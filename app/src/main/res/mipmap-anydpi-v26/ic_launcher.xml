@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Adaptive launcher icon.
+
+    `monochrome` now points at its own asset. It previously reused @mipmap/ic_launcher_foreground,
+    a full-colour navy-on-transparent image. Android 13+ themed icons read only the alpha channel
+    and recolour the result, so passing the colour foreground was harmless for the alpha but meant
+    the two layers could never diverge — and the foreground uses an occluded planet in some
+    variants, which themes as a filled blob rather than a ring. A dedicated monochrome asset is
+    drawn stroke-only for exactly that reason.
+
+    Foreground and background stay separate files rather than one pre-composited image because the
+    launcher animates them independently (parallax on pull, and the mask differs per OEM).
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
+</adaptive-icon>

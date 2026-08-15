@@ -1,0 +1,51 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Release signing keystore - must never be committed
+*.jks
+*.keystore
+
+# ── Secrets ───────────────────────────────────────────────────────────────────
+# backend/.env and backend/functions/.env hold live Prokerala OAuth credentials
+# and a Gemini API key. They were sitting untracked next to .env.example in a
+# directory with no version control at all; these patterns exist so that adding
+# version control does not become the thing that publishes them. The committed
+# copies still need rotating — ignoring a secret does not un-leak it.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# ── Dependencies ──────────────────────────────────────────────────────────────
+node_modules/
+**/node_modules/
+
+# ── Build and tool caches ─────────────────────────────────────────────────────
+# .gradlehome is a project-local GRADLE_USER_HOME (~489 MB, and it contains a
+# downloaded JDK tarball). .kotlin is the compiler session dir.
+.gradlehome/
+.kotlin/
+**/build/
+.firebase/
+
+# ── Local agent scratch ───────────────────────────────────────────────────────
+.claude/.cc-writes/
+
+# CLI-only Gradle project cache, kept separate from the IDE's .gradle so
+# command-line builds and Android Studio sync cannot deadlock on the same lock files.
+.gradle-cli/

@@ -1,0 +1,278 @@
+package com.orbitara.astrology.data
+
+import kotlin.math.abs
+import kotlin.math.min
+
+/**
+ * One dimension of a synastry reading.
+ *
+ * Four of them rather than one number because "83%" alone tells a couple nothing they can
+ * act on, and because a report that scores every axis identically reads as a random
+ * number generator wearing a robe.
+ */
+data class CompatibilityFacet(
+    val label: String,
+    val score: Int,
+    /** One line on what this score actually means for these two people. */
+    val note: String,
+)
+
+/**
+ * A finished synastry calculation.
+ *
+ * [aspect] is the classical angle between the two sun signs — the thing the loading copy
+ * narrates and the report names. It is derived, not decorative.
+ */
+data class CompatibilityReading(
+    val overall: Int,
+    val verdict: String,
+    val aspect: String,
+    val aspectNote: String,
+    val facets: List<CompatibilityFacet>,
+)
+
+/**
+ * Deterministic synastry scoring.
+ *
+ * Everything here is computed from the two charts, so the same pair always produces the
+ * same reading — a user who checks their partner twice and gets 91% then 78% has caught
+ * the app inventing numbers, and there is no recovering from that. Where the old matcher
+ * hashed the two names into a score, this walks the classical relationships: the angular
+ * aspect between the signs, their elements, and their modalities. The small per-couple
+ * variation comes from the birth dates rather than the spelling of a name.
+ */
+object CompatibilityEngine {
+
+    private val SIGN_ORDER = listOf(
+        "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
+        "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
+    )
+
+    /** Angle between two signs, in sign-steps, folded to 0..6 so 10 apart reads as 2. */
+    private fun separation(a: String, b: String): Int {
+        val i = SIGN_ORDER.indexOf(a).takeIf { it >= 0 } ?: 0
+        val j = SIGN_ORDER.indexOf(b).takeIf { it >= 0 } ?: 0
+        val raw = abs(i - j)
+        return min(raw, 12 - raw)
+    }
+
+    /** Cardinal / Fixed / Mutable, which is what decides who moves first in an argument. */
+    private fun modality(sign: String): String =
+        when ((SIGN_ORDER.indexOf(sign).takeIf { it >= 0 } ?: 0) % 3) {
+            0 -> "Cardinal"
+            1 -> "Fixed"
+            else -> "Mutable"
+        }
+
+    private fun elementOf(sign: String): String =
+        zodiacSigns.firstOrNull { it.name == sign }?.element ?: "Fire"
+
+    /**
+     * The classical aspect for a separation, with the weight it carries.
+     *
+     * Weights are what make one couple's report differ from another's in a way that
+     * matches what an astrologer would actually say: a trine is the easy one, a square is
+     * the hard one, an opposition is magnetic and exhausting in equal measure.
+     */
+    private fun aspectFor(separation: Int): Triple<String, Int, String> = when (separation) {
+        0 -> Triple("Conjunction", 88, "Same sign — you recognise each other instantly, including the parts you'd rather not see.")
+        1 -> Triple("Semi-sextile", 72, "Neighbouring signs. You want similar things and go about them differently enough to grate.")
+        2 -> Triple("Sextile", 84, "An easy angle. Friendship underneath the romance, which is the part that survives a bad year.")
+        3 -> Triple("Square", 74, "A square. The tension is real and it's also the reason neither of you gets bored.")
+        4 -> Triple("Trine", 93, "A trine — the kindest angle in the book. Things that cost other couples effort cost you almost none.")
+        5 -> Triple("Quincunx", 70, "An awkward angle. You'll each have to translate yourself; the ones who bother end up unusually close.")
+        else -> Triple("Opposition", 86, "Opposite signs. You hold the half of life the other one dropped, and the pull between you never fully settles.")
+    }
+
+    /** Fire/Air and Earth/Water feed each other; the cross pairs need translating. */
+    private fun elementBonus(a: String, b: String): Int = when {
+        a == b -> 8
+        (a == "Fire" && b == "Air") || (a == "Air" && b == "Fire") -> 7
+        (a == "Earth" && b == "Water") || (a == "Water" && b == "Earth") -> 7
+        (a == "Fire" && b == "Water") || (a == "Water" && b == "Fire") -> -4
+        (a == "Earth" && b == "Air") || (a == "Air" && b == "Earth") -> -3
+        else -> 2
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────────────
+    //  REMOVED: jitter(salt, userDay, userMonth, partnerDay, partnerMonth)
+    //
+    //      val seed = salt * 31 + userDay * 7 + userMonth * 13 + partnerDay * 3 + partnerMonth * 17
+    //      return (seed % 7) - 3
+    //
+    //  A stable per-couple offset of -3..3 added to every facet score. Its KDoc defended it on
+    //  the grounds that "two Leos born a week apart genuinely have different charts" — which is
+    //  true, and is precisely the argument against this function. Two Leos born a week apart
+    //  differ because their Moon, Venus, Mars and ascendant differ. This did not compute any of
+    //  those. It computed `(salt * 31 + day * 7 + month * 13 + ...) % 7 - 3`, which is arithmetic
+    //  on calendar numbers, and used it to *stand in for* the precision a real chart comparison
+    //  would have.
+    //
+    //  That is the "do not invent degrees or aspects ... expose the limitation rather than
+    //  generating fake precision" rule, in the one place it was least visible. The noise made the
+    //  scores look derived from something finer than sun signs, which made the surrounding claim
+    //  ("Two charts, not two signs") feel supported when it was not. Removing it makes the output
+    //  exactly as precise as its inputs, which is the only honest option available while the
+    //  partner's birth time and place are not collected.
+    //
+    //  Consequence, stated plainly: two couples with the same pair of sun signs now receive the
+    //  same facet scores. That is correct. They gave the app the same information.
+    //
+    //  If real synastry is wanted, the blocker is data, not this file: CompatibilityMatcher
+    //  collects the partner's name and date of birth only. Add birth time and place, cast the
+    //  second chart through AstrologyApiClient, and compare actual planet longitudes — then the
+    //  scores can legitimately differ between couples who share a sun-sign pair, because
+    //  something real will be different.
+    // ─────────────────────────────────────────────────────────────────────────────────────
+
+    /**
+     * How this score is built, in the user's language.
+     *
+     * Exposed so the UI can state the methodology next to the number rather than presenting a
+     * bare percentage. A score whose derivation is not stated is indistinguishable from one that
+     * was invented, and this one has nothing to hide: sign-to-sign angle, elements, modality.
+     */
+    const val METHODOLOGY: String =
+        "Scored from the angle between your two sun signs, your elements, and whether your " +
+            "signs share a modality \u2014 the traditional sign-level comparison. It does not " +
+            "use your birth times, so it reads the two signs rather than the two full charts."
+
+    /**
+     * Scores a pair.
+     *
+     * @param userSign the profile owner's sun sign
+     * @param partnerSign the partner's sun sign
+     * @param userDay/[userMonth] the owner's birth date, for the per-couple offset
+     * @param partnerDay/[partnerMonth] the partner's birth date
+     */
+    fun read(
+        userSign: String,
+        partnerSign: String,
+        userDay: Int,
+        userMonth: Int,
+        partnerDay: Int,
+        partnerMonth: Int,
+    ): CompatibilityReading {
+        val sep = separation(userSign, partnerSign)
+        val (aspectName, aspectWeight, aspectNote) = aspectFor(sep)
+
+        val elemA = elementOf(userSign)
+        val elemB = elementOf(partnerSign)
+        val elemBonus = elementBonus(elemA, elemB)
+
+        val sameModality = modality(userSign) == modality(partnerSign)
+
+        // No salt and no jitter: a facet is its aspect weight plus its own bonuses, and nothing
+        // else. See the removal note above `METHODOLOGY` for why the offset had to go.
+        fun facet(weight: Int, bonus: Int): Int = (weight + bonus).coerceIn(58, 98)
+
+        // Every conditional term below is parenthesised on purpose. An `if` is an
+        // expression in Kotlin, so `a + if (p) 6 else 0 + if (q) 3 else 0` parses as
+        // `a + (if (p) 6 else (0 + if (q) 3 else 0))` — the second bonus lands inside the
+        // first one's else branch and is silently dropped whenever p holds. The bug is
+        // invisible in the output (every score still looks plausible) which is exactly why
+        // the parentheses stay even where they look redundant.
+
+        // Passion runs on the fire/air axis and on the hard angles — squares and
+        // oppositions are what make a couple electric rather than comfortable.
+        val passion = facet(
+            weight = aspectWeight,
+            bonus = elemBonus +
+                (if (sep == 3 || sep == 6) 6 else 0) +
+                (if (elemA == "Fire" || elemB == "Fire") 3 else 0),
+        )
+
+        // Trust rewards the settled angles and the shared element.
+        val trust = facet(
+            weight = aspectWeight,
+            bonus = elemBonus +
+                (if (sep == 0 || sep == 4) 5 else 0) -
+                (if (sameModality) 3 else 0),
+        )
+
+        // Communication is an air-and-sextile story.
+        val communication = facet(
+            weight = aspectWeight,
+            bonus = elemBonus +
+                (if (sep == 2 || sep == 4) 6 else 0) +
+                (if (elemA == "Air" || elemB == "Air") 3 else 0),
+        )
+
+        // Longevity is Saturn's column: fixed signs and earth hold, cardinal clashes cost.
+        val longevity = facet(
+            weight = aspectWeight,
+            bonus = elemBonus +
+                (if (elemA == "Earth" || elemB == "Earth") 4 else 0) -
+                (if (sameModality && modality(userSign) == "Cardinal") 5 else 0),
+        )
+
+        val overall = ((passion + trust + communication + longevity) / 4).coerceIn(58, 98)
+
+        return CompatibilityReading(
+            overall = overall,
+            verdict = verdictFor(overall),
+            aspect = aspectName,
+            aspectNote = aspectNote,
+            facets = listOf(
+                CompatibilityFacet("Passion", passion, passionNote(passion)),
+                CompatibilityFacet("Trust", trust, trustNote(trust)),
+                CompatibilityFacet("Communication", communication, communicationNote(communication)),
+                CompatibilityFacet("Longevity", longevity, longevityNote(longevity)),
+            ),
+        )
+    }
+
+    private fun verdictFor(score: Int): String = when {
+        score >= 92 -> "Written in the chart"
+        score >= 85 -> "Rare alignment"
+        score >= 78 -> "Strong match"
+        score >= 70 -> "Worth the work"
+        else -> "A slow burn"
+    }
+
+    private fun passionNote(score: Int): String = when {
+        score >= 88 -> "Immediate and physical. Neither of you has to work at wanting the other."
+        score >= 76 -> "Real chemistry that builds rather than arrives all at once."
+        else -> "Warmth over fireworks. It grows on the days nothing dramatic happens."
+    }
+
+    private fun trustNote(score: Int): String = when {
+        score >= 88 -> "You'd both tell the other the difficult thing first. That's rarer than it sounds."
+        score >= 76 -> "Trust is earned here rather than assumed, and it holds once it's built."
+        else -> "Reassurance matters more for you two than it does for most. Say the obvious thing out loud."
+    }
+
+    private fun communicationNote(score: Int): String = when {
+        score >= 88 -> "You finish each other's reasoning, not just each other's sentences."
+        score >= 76 -> "You talk well when it's calm. Under stress, one of you goes quiet — name it early."
+        else -> "You speak different dialects of the same language. Slower conversations, fewer assumptions."
+    }
+
+    private fun longevityNote(score: Int): String = when {
+        score >= 88 -> "Saturn is kind to this pairing. Time makes it heavier in the good sense."
+        score >= 76 -> "This can go the distance, provided neither of you mistakes routine for the end of it."
+        else -> "The long game needs deliberate effort here — chosen, not assumed."
+    }
+
+    /**
+     * The one-line hook the transition builds toward.
+     *
+     * Written from the aspect rather than the score so it never contradicts the report
+     * printed underneath it.
+     */
+    fun teaser(partnerName: String, reading: CompatibilityReading): String {
+        val who = partnerName.ifBlank { "they" }
+        return when {
+            reading.overall >= 92 ->
+                "Saturn holds this one. You and $who are built to last."
+            reading.overall >= 85 ->
+                "The ${reading.aspect.lowercase()} between you is unusually strong — $who is not a coincidence."
+            reading.overall >= 78 ->
+                "There's real gravity between you and $who. The chart is on your side."
+            reading.overall >= 70 ->
+                "You and $who have a ${reading.aspect.lowercase()} to work with. Nothing about this is boring."
+            else ->
+                "You and $who take the slow road. What's built that way tends to stay built."
+        }
+    }
+}

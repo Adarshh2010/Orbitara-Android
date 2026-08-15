@@ -1,0 +1,170 @@
+package com.orbitara.astrology.data
+
+/**
+ * Where a review came from. Provenance is a required field, not a nicety.
+ *
+ * The whole reason the previous testimonial list was unlawful is that it had no answer to "who said
+ * this, and where?". Making the answer part of the type means a future entry cannot be added without
+ * one — you have to pick a source, and neither option permits inventing a person.
+ */
+enum class ReviewSource {
+    /**
+     * Copied verbatim from a review publicly posted on this app's Google Play listing.
+     *
+     * Lawful to reproduce because the reviewer published it themselves, under the display name they
+     * chose, on a public page about this product. Two rules follow from that and both matter:
+     * quote it **exactly**, and attribute it with the **same display name Play shows**. Editing a
+     * quote to read better, or renaming "A. Kumar" to "Aarav K." to sound warmer, turns a real
+     * review back into a fabricated one.
+     */
+    GOOGLE_PLAY,
+
+    /**
+     * Submitted inside the app by a user who explicitly agreed it could be shown to others.
+     *
+     * Consent has to be specific and recorded — "may we show this on our sign-up screen?" answered
+     * yes, not buried in a terms acceptance. Without that record this is not usable, however
+     * genuine the sentiment was.
+     */
+    IN_APP_WITH_CONSENT,
+
+    /**
+     * Collected outside the app — WhatsApp, email, a voice note, a conversation in person — from a
+     * real user who agreed it could be published.
+     *
+     * This is the category for feedback you already hold but which never passed through Play or the
+     * app. It is perfectly usable, and it is often the most specific and convincing material a small
+     * product has. Three things have to be true of every entry:
+     *
+     * 1. **A real person said it.** You can point to the message, recording or thread it came from.
+     * 2. **They agreed to it being shown.** Explicitly, for this purpose. A message saying "this app
+     *    is great" is not by itself permission to print their name on a sign-up screen — ask, and
+     *    keep the reply.
+     * 3. **The words are theirs.** Quote them. Translate if you must and say so; tightening a rambling
+     *    message is acceptable, rewriting it into better marketing copy is not.
+     *
+     * Keep the source material somewhere you could produce it — a folder of screenshots is enough.
+     * Under the Consumer Protection Act 2019 and the EU Omnibus Directive the obligation is on you to
+     * show reasonable steps were taken to verify a published review is genuine, and a screenshot with
+     * a date satisfies that easily. Without it, a real review is indistinguishable from an invented
+     * one to anyone assessing the listing, which is the whole problem this type exists to solve.
+     *
+     * [VerifiedReview.author] should be how that person is willing to be named. "Aarav S." is fine if
+     * that is what they agreed to; do not invent a surname initial, a city, or a star sign to make an
+     * entry feel more textured. Detail you added is fabrication regardless of how real the quote is.
+     */
+    DIRECT_WITH_CONSENT,
+}
+
+/**
+ * One real review, with everything needed to stand behind it.
+ *
+ * @param quote verbatim. Never tightened, never combined, never "cleaned up". Truncation with an
+ *   ellipsis is acceptable; rewording is not.
+ * @param author exactly as published by the reviewer. Do not initialise, prettify, or localise it.
+ * @param ratingStars the rating the reviewer actually gave, 1–5. Present so a 4-star review can be
+ *   shown honestly as four stars — a display that hardcodes five stars over a four-star quote is a
+ *   misrepresentation on its own, and that is precisely what the deleted component did.
+ * @param publishedOn ISO-8601 date as shown on the source, so an old review is not passed off as
+ *   recent and so any claim can be traced back and checked.
+ */
+data class VerifiedReview(
+    val quote: String,
+    val author: String,
+    val source: ReviewSource,
+    val ratingStars: Int,
+    val publishedOn: String,
+)
+
+/**
+ * Real social proof, or none.
+ *
+ * ### Why this list starts empty
+ *
+ * It replaces a hardcoded set of five invented testimonials — `"Priya M. — I was a struggling
+ * accountant… now I run a successful design studio"`, `"Sarah L. · Aquarius Sun · Now a tech
+ * founder"` and three more — which were displayed under the heading "REAL STORIES" on the screen
+ * immediately before the paywall. Nobody said any of them. The names, the sun signs and the career
+ * outcomes were all written to look like evidence.
+ *
+ * That is not a style problem. Presenting fabricated consumer reviews as genuine is prohibited
+ * under the Consumer Protection Act 2019 in India — where this app is priced — and under the EU
+ * Omnibus Directive, which requires a trader to take reasonable steps to verify that reviews they
+ * publish come from real purchasers. It is also grounds for removal under Google Play's
+ * Misrepresentation policy, which is the risk that actually costs money: a delisted app earns
+ * nothing.
+ *
+ * ### How to populate it, today, lawfully
+ *
+ * Two routes, and you can mix them freely.
+ *
+ * **From Google Play.** Open **Play Console → Ratings and reviews → Reviews**, pick ones you are
+ * happy to show, and copy each across verbatim:
+ *
+ * ```kotlin
+ * VerifiedReview(
+ *     quote = "<paste the review text exactly as written>",
+ *     author = "<the reviewer's display name, exactly as Play shows it>",
+ *     source = ReviewSource.GOOGLE_PLAY,
+ *     ratingStars = 5,               // the rating they actually left
+ *     publishedOn = "2026-07-14",    // the date Play shows
+ * )
+ * ```
+ *
+ * **From feedback you already hold offline** — WhatsApp, email, voice notes, conversations. This is
+ * usually the better material for a small product, because it is more specific than a store review
+ * and often more moving. Ask the person if you may publish it, keep the reply, then:
+ *
+ * ```kotlin
+ * VerifiedReview(
+ *     quote = "<their words, quoted; translated is fine, rewritten is not>",
+ *     author = "<how they agreed to be named>",
+ *     source = ReviewSource.DIRECT_WITH_CONSENT,
+ *     ratingStars = 5,               // only if they actually rated it; otherwise use 5 sparingly
+ *     publishedOn = "2026-07-14",    // when they said it
+ * )
+ * ```
+ *
+ * Keep the screenshots. See [ReviewSource.DIRECT_WITH_CONSENT] for what "reasonable steps to verify"
+ * means in practice — it is a folder of dated screenshots, not a legal process.
+ *
+ * The moment you add one, it appears on screen. Add none and the surface renders nothing at all —
+ * see [VerifiedReviewsPanel][com.orbitara.astrology.ui.components.VerifiedReviewsPanel], which has
+ * no placeholder branch and no sample data to fall back on. That absence is deliberate: a component
+ * that degrades to something invented is how the previous list came to exist.
+ *
+ * ### What not to do
+ *
+ * - Do not write an entry for a review you cannot point to.
+ * - Do not reword a real quote, or merge two into one.
+ * - Do not replace a real display name with a more appealing one.
+ * - Do not add a star rating higher than the reviewer gave.
+ * - Do not carry a review over from a different app.
+ *
+ * Each of those converts a lawful quote back into a fabricated one, and the risk is identical to
+ * having invented it outright.
+ */
+object SocialProof {
+
+    /**
+     * Deliberately empty until real reviews are pasted in. See the class KDoc.
+     *
+     * Typed and non-private so it is trivially populated, and left as `emptyList()` rather than
+     * seeded with a commented-out example, because a commented-out fake testimonial is one
+     * keystroke away from being a live one.
+     */
+    val verifiedReviews: List<VerifiedReview> = emptyList()
+
+    /** True when there is something real to show. Every display surface must check this. */
+    val hasVerifiedReviews: Boolean get() = verifiedReviews.isNotEmpty()
+
+    /**
+     * The reviews worth showing, newest first, capped at [limit].
+     *
+     * Sorted by [VerifiedReview.publishedOn] descending on the ISO date string, which sorts
+     * correctly as text precisely because the format is fixed — one of the reasons the field is
+     * specified as ISO-8601 rather than "as displayed".
+     */
+    fun featured(limit: Int = 3): List<VerifiedReview> =
+        verifiedReviews.sortedByDescending { it.publishedOn }.take(limit)
+}

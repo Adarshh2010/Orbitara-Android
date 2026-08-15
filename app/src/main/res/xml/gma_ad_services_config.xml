@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Mobile Ads Privacy Sandbox configuration.
+     Required by the AdMob SDK on Android 13+ for the Privacy Sandbox / Topics API.
+     Without this file the manifest reference causes a resource-not-found crash
+     on devices running Android 13 with Privacy Sandbox enabled. -->
+<ad-services-config>
+    <!-- Opted into Topics API for interest-based ads -->
+    <topics allowAllToAccess="false">
+        <sdk-topic-access allowSdkAccess="true" sdkName="com.google.android.gms.ads" />
+    </topics>
+    <!-- Attribution Reporting for conversion measurement -->
+    <attribution allowAllToAccess="false">
+        <sdk-attribution-access allowSdkAccess="true" sdkName="com.google.android.gms.ads" />
+    </attribution>
+    <!-- Custom Audiences for remarketing -->
+    <custom-audiences allowAllToAccess="false">
+        <sdk-custom-audience-access allowSdkAccess="true" sdkName="com.google.android.gms.ads" />
+    </custom-audiences>
+</ad-services-config>

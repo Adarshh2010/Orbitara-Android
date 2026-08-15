@@ -1,0 +1,87 @@
+# Baseline profile — ahead-of-time compilation hints for startup and first-scroll.
+#
+# ## Why this file exists
+#
+# The app had no baseline profile and no profileinstaller dependency. For a Jetpack Compose
+# app that is one of the largest free performance wins available: without it, every class on
+# the startup path is JIT-interpreted on first launch, and Compose's runtime is a great many
+# classes. Published measurements put the effect at roughly 20-30% on cold start and,
+# separately, on the jank of the first scroll through a screen — which for this app is a
+# ~1,400-line Home tab that composes eagerly.
+#
+# ## What these rules mean
+#
+# Each line names a class or method to compile AOT at install time. The flags are:
+#   H  hot        — called often; compile it
+#   S  startup    — on the startup path
+#   P  post-startup
+#
+# ## Why hand-written rather than generated
+#
+# A generated profile from a Macrobenchmark module is strictly better, because it records
+# what *actually* ran rather than what someone guessed ran, and it should replace this file
+# as soon as a benchmark module exists. But a generated profile requires a second Gradle
+# module, a connected device and a benchmark run, and none of that is a reason to ship with
+# no profile at all. Wildcard rules over the app's own packages plus the composables on the
+# startup path capture most of the available benefit and cannot go stale in a harmful way —
+# a rule naming a class that no longer exists is ignored, not an error.
+#
+# Deliberately scoped, not `**` over everything: profiling the entire app would bloat the
+# install-time compilation step and dilute the signal that makes the hot paths fast.
+
+# ── Application, activity and navigation: everything on the cold-start path ──
+Lcom/orbitara/astrology/CosmicApplication;
+HSPLcom/orbitara/astrology/CosmicApplication;-><init>()V
+HSPLcom/orbitara/astrology/CosmicApplication;->onCreate()V
+Lcom/orbitara/astrology/MainActivity;
+HSPLcom/orbitara/astrology/MainActivity;-><init>()V
+HSPLcom/orbitara/astrology/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/orbitara/astrology/NavigationKt;->**(**)**
+Lcom/orbitara/astrology/NavigationKeys;
+HSPLcom/orbitara/astrology/NavigationKeys**->**(**)**
+
+# ── Theme: read on the very first frame, before any content ──
+HSPLcom/orbitara/astrology/theme/ColorKt;->**(**)**
+HSPLcom/orbitara/astrology/theme/ThemeKt;->**(**)**
+HSPLcom/orbitara/astrology/theme/TypeKt;->**(**)**
+Lcom/orbitara/astrology/theme/CosmicRadius;
+Lcom/orbitara/astrology/theme/CosmicSpacing;
+Lcom/orbitara/astrology/theme/CosmicIconSize;
+Lcom/orbitara/astrology/theme/CosmicAlpha;
+Lcom/orbitara/astrology/theme/CosmicDuration;
+Lcom/orbitara/astrology/theme/CosmicElevation;
+
+# ── Data layer initialised synchronously in onCreate ──
+HSPLcom/orbitara/astrology/data/UserManager;->**(**)**
+HSPLcom/orbitara/astrology/data/SubscriptionManager;->**(**)**
+HSPLcom/orbitara/astrology/data/StreakManager;->**(**)**
+HSPLcom/orbitara/astrology/data/AnalyticsManager;->**(**)**
+HSPLcom/orbitara/astrology/data/UserProfile;-><init>(**)V
+HSPLcom/orbitara/astrology/data/ZodiacDataKt;->**(**)**
+HSPLcom/orbitara/astrology/data/PreGeneratedContent;->**(**)**
+HSPLcom/orbitara/astrology/data/ChartCacheManager;->**(**)**
+
+# ── Astronomy: pure math, run on first Home composition and in the widget ──
+HSPLcom/orbitara/astrology/data/PlanetaryTransitEngine;->**(**)**
+HSPLcom/orbitara/astrology/data/VimshottariDasha;->**(**)**
+
+# ── The first screens a user sees ──
+HSPLcom/orbitara/astrology/ui/main/MainScreenKt;->**(**)**
+HSPLcom/orbitara/astrology/ui/main/BottomNavBarKt;->**(**)**
+HSPLcom/orbitara/astrology/ui/home/HomeScreenKt;->**(**)**
+HSPLcom/orbitara/astrology/ui/onboarding/OnboardingScreenKt;->**(**)**
+HSPLcom/orbitara/astrology/ui/onboarding/WelcomeScreenKt;->**(**)**
+
+# ── Shared component primitives, composed on nearly every screen ──
+HSPLcom/orbitara/astrology/ui/components/GlassmorphicCardKt;->**(**)**
+HSPLcom/orbitara/astrology/ui/components/IosControlsKt;->**(**)**
+HSPLcom/orbitara/astrology/ui/components/IosShadowKt;->**(**)**
+HSPLcom/orbitara/astrology/ui/components/SkeletonLoadersKt;->**(**)**
+HSPLcom/orbitara/astrology/ui/components/StarfieldBackgroundKt;->**(**)**
+HSPLcom/orbitara/astrology/ui/components/OrbitaraLogoKt;->**(**)**
+HSPLcom/orbitara/astrology/ui/components/CosmicActivityRingsKt;->**(**)**
+HSPLcom/orbitara/astrology/utils/HapticUtilsKt;->**(**)**
+HSPLcom/orbitara/astrology/utils/DayTickerKt;->**(**)**
+
+# ── Widget: rendered by the launcher process, entirely off the app's own startup path ──
+HSPLcom/orbitara/astrology/widget/DailyHoroscopeWidget;->**(**)**

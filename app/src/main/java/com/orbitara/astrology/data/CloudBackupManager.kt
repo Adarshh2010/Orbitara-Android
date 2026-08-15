@@ -1,0 +1,253 @@
+package com.orbitara.astrology.data
+
+import android.content.Context
+import android.util.Log
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+object CloudBackupManager {
+    private const val TAG = "CloudBackup"
+
+    private val auth by lazy { FirebaseAuth.getInstance() }
+    private val firestore by lazy { FirebaseFirestore.getInstance() }
+
+    /**
+     * Ceiling applied to the streak read back from the backup document.
+     *
+     * `users/{uid}/backups/latest` is writable by its owner, so every field in it is
+     * attacker-controlled. These are not business limits — they are the point past
+     * which a restored value is definitionally forged.
+     */
+    private const val MAX_RESTORABLE_STREAK = 3650
+
+    /**
+     * Largest journal payload we will put in the backup document.
+     *
+     * A Firestore document is hard-capped at 1 MiB including field names and overhead.
+     * Exceeding it fails the *whole* `set()`, which would take profile and streak
+     * down with it — a heavy journal user would silently stop being backed up entirely.
+     * [JournalManager.exportJsonWithin] trims the oldest entries to stay under this.
+     */
+    private const val MAX_JOURNAL_BYTES = 700_000
+
+    /**
+     * Records the account whose restore attempt failed, so uploads stay blocked.
+     *
+     * Deliberately a plain prefs file: the only thing stored is a Firebase uid, which is
+     * not a secret, and this must be readable without the Keystore round-trip that the
+     * encrypted stores need.
+     */
+    private const val SYNC_PREFS = "cosmic_sync_prefs"
+    private const val KEY_BLOCKED_UID = "upload_blocked_uid"
+
+    private fun syncPrefs(context: Context) =
+        context.applicationContext.getSharedPreferences(SYNC_PREFS, Context.MODE_PRIVATE)
+
+    /**
+     * True when the last restore for [uid] failed with an error.
+     *
+     * The dangerous sequence this exists for: a user reinstalls, the restore GET fails on
+     * a flaky network, onboarding then writes a fresh default profile, and the resulting
+     * autoSync overwrites a good cloud backup with a streak of 1.
+     * The account is destroyed by one dropped request. While this flag is set the device
+     * is treated as not knowing the true state, so it may read from the cloud but never
+     * write to it.
+     */
+    fun isUploadBlocked(context: Context): Boolean {
+        val uid = auth.currentUser?.uid ?: return false
+        return syncPrefs(context).getString(KEY_BLOCKED_UID, null) == uid
+    }
+
+    private fun setUploadBlocked(context: Context, uid: String) {
+        Log.w(TAG, "Restore failed for ${uid.take(8)}; blocking uploads until a restore succeeds")
+        syncPrefs(context).edit().putString(KEY_BLOCKED_UID, uid).apply()
+    }
+
+    private fun clearUploadBlock(context: Context) {
+        syncPrefs(context).edit().remove(KEY_BLOCKED_UID).apply()
+    }
+
+    /**
+     * Drops the block on logout. Called from [UserManager.clear] — the flag is keyed by
+     * uid, so leaving it behind would silently disable syncing for whoever signs in next
+     * if they happened to be the same account.
+     */
+    fun clearSyncState(context: Context) {
+        clearUploadBlock(context)
+    }
+
+    /**
+     * Set while a restore is in flight.
+     *
+     * Restoring writes to local stores (profile, streak), and several of those
+     * writes call [autoSync] on their own. Without this guard the first of them uploads
+     * the half-restored state — pre-restore defaults for everything not yet applied —
+     * and permanently overwrites the good cloud backup we are in the middle of reading.
+     */
+    @Volatile
+    private var isRestoring = false
+
+    // One long-lived scope for fire-and-forget syncs. Creating a fresh
+    // CoroutineScope per call leaks a scope that nothing can ever cancel.
+    private val syncScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+    )
+    private val syncMutex = Mutex()
+
+    fun autoSync(context: Context) {
+        if (isRestoring) return
+        if (isUploadBlocked(context)) return
+        syncScope.launch {
+            syncToCloud(context)
+        }
+    }
+
+    suspend fun syncToCloud(context: Context): Boolean = syncMutex.withLock {
+        try {
+            val user = auth.currentUser ?: return@withLock false
+
+            // A device whose restore failed does not know the account's true state.
+            // Uploading from here replaces a good backup with local defaults.
+            if (isUploadBlocked(context)) {
+                Log.w(TAG, "Upload suppressed for ${user.uid.take(8)}: last restore failed")
+                return@withLock false
+            }
+
+            // 2. Gather all local data
+            val profile = UserManager.loadProfile(context)
+            val streak = StreakManager.streakState.value.currentStreak
+            val unlocked = StreakManager.streakState.value.unlockedMilestones.toList()
+
+            // SECURITY: entitlement ("isPremium") is deliberately NOT backed up.
+            // It is owned by RevenueCat + the server-side webhook, never by the client.
+            val backupData = hashMapOf<String, Any>(
+                "updatedAt" to FieldValue.serverTimestamp(),
+                "streak" to streak,
+                "unlockedMilestones" to unlocked
+            )
+
+            if (profile != null) {
+                backupData["profile_name"] = profile.name
+                backupData["profile_birthDay"] = profile.birthDay
+                backupData["profile_birthMonth"] = profile.birthMonth
+                backupData["profile_birthYear"] = profile.birthYear
+                backupData["profile_birthTime"] = profile.birthTime
+                backupData["profile_birthPlace"] = profile.birthPlace
+                backupData["profile_gender"] = profile.gender
+                backupData["profile_prof_status"] = profile.professionalStatus
+                backupData["profile_coreFocus"] = profile.coreFocus
+            }
+
+            // Journal entries are user-authored content — the one thing in this app a
+            // user cannot recreate after switching devices. Written as the already
+            // serialized string so the format stays owned by JournalManager, and
+            // size-bounded so an oversized journal can never fail the whole document.
+            val journalJson = JournalManager.exportJsonWithin(context, MAX_JOURNAL_BYTES)
+            if (journalJson != null) {
+                backupData["journal"] = journalJson
+            }
+
+            firestore.collection("users").document(user.uid)
+                .collection("backups").document("latest")
+                .set(backupData)
+                .await()
+
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Sync to cloud failed for user ${auth.currentUser?.uid?.take(8)}: ${e.message}")
+            false
+        }
+    }
+
+    suspend fun restoreFromCloudIfAvailable(context: Context): Boolean {
+        isRestoring = true
+        return try {
+            val user = auth.currentUser
+            if (user == null) {
+                return false
+            }
+
+            val doc = firestore.collection("users").document(user.uid)
+                .collection("backups").document("latest")
+                .get()
+                .await()
+
+            if (doc.exists()) {
+                val name = doc.getString("profile_name")
+                val birthDay = doc.getLong("profile_birthDay")?.toInt() ?: 0
+                val birthMonth = doc.getLong("profile_birthMonth")?.toInt() ?: 0
+                val birthYear = doc.getString("profile_birthYear") ?: ""
+                val birthTime = doc.getString("profile_birthTime") ?: ""
+                val birthPlace = doc.getString("profile_birthPlace") ?: ""
+                val gender = doc.getString("profile_gender") ?: ""
+                val profStatus = doc.getString("profile_prof_status") ?: ""
+                val coreFocus = doc.getString("profile_coreFocus") ?: ""
+
+                if (!name.isNullOrEmpty()) {
+                    val profile = UserProfile(
+                        name = name,
+                        birthDay = birthDay,
+                        birthMonth = birthMonth,
+                        birthYear = birthYear,
+                        birthTime = birthTime,
+                        birthPlace = birthPlace,
+                        zodiacSign = if (birthMonth in 1..12 && birthDay in 1..31) getZodiacByMonth(birthMonth, birthDay) else null,
+                        gender = gender,
+                        professionalStatus = profStatus,
+                        coreFocus = coreFocus
+                    )
+                    UserManager.saveProfile(context, profile)
+                }
+
+                // SECURITY FIX: Never trust client-writable Firestore for entitlement
+                // Premium status must only come from RevenueCat verification
+                // Removed: SubscriptionManager.setPremium(isPremium)
+
+                val streak = doc.getLong("streak")?.toInt()
+                if (streak != null && streak > 0) {
+                    StreakManager.overrideStreak(context, streak.coerceAtMost(MAX_RESTORABLE_STREAK))
+                }
+
+                val unlockedList = (doc.get("unlockedMilestones") as? List<*>)?.mapNotNull { (it as? Long)?.toInt() ?: (it as? Int) }
+                if (!unlockedList.isNullOrEmpty()) {
+                    // Restore the unlocked set only — no payout. Client-writable backup
+                    // data must never grant credits.
+                    StreakManager.markMilestonesUnlocked(context, unlockedList)
+                }
+
+                // Journal. Only imported when non-blank: restore runs on a device with
+                // no local profile, so there is nothing here worth overwriting, and a
+                // blank field must never be treated as "erase the user's entries".
+                val journalJson = doc.getString("journal")
+                if (!journalJson.isNullOrBlank()) {
+                    JournalManager.importJson(context, journalJson)
+                }
+
+                // Local state now reflects the cloud, so writing back is safe again.
+                clearUploadBlock(context)
+                true
+            } else {
+                // No backup exists yet — a genuinely new account. There is nothing to
+                // clobber, so this device is free to become the source of truth.
+                clearUploadBlock(context)
+                false
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Restore from cloud failed for user ${auth.currentUser?.uid?.take(8)}: ${e.message}")
+            // We reached Firestore and it failed, so a backup may well exist that we
+            // simply could not read. Refuse to upload until a later restore proves
+            // otherwise, rather than overwriting it with whatever is on this device.
+            auth.currentUser?.uid?.let { setUploadBlocked(context, it) }
+            false
+        } finally {
+            // Must clear on every exit path, including the failure paths above —
+            // leaving this set would silently disable all future syncing.
+            isRestoring = false
+        }
+    }
+}

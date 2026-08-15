@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12+ launch screen.
+
+    From API 31 the platform owns the launch screen and ignores windowBackground for it, so the
+    layer-list in values/themes.xml would simply not appear. These attributes are the only way
+    to brand it on a modern device — which is to say, on the majority of devices that will
+    install this app.
+
+    Same colour and same vector as the pre-12 path, so the two are indistinguishable.
+
+    windowSplashScreenAnimatedIcon takes a drawable sized for a 240dp window with the icon
+    occupying the inner 160dp. ic_splash_mark is a 108-viewport vector, so the platform scales
+    it cleanly; a raster here would be resampled on most screen densities.
+
+    postSplashScreenTheme is what hands control back to the real theme. Without it the activity
+    would keep the splash theme for its whole lifetime.
+-->
+<resources>
+    <style name="Theme.CosmicPath.Splash" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_mark</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+<!--
+        No postSplashScreenTheme here. It reads like a platform attribute but is not one: it
+        belongs to androidx.core:core-splashscreen, is referenced without the `android:` prefix,
+        and needs that library plus a Theme.SplashScreen parent. Written as
+        `android:postSplashScreenTheme` it fails resource linking outright —
+        "style attribute 'android:attr/postSplashScreenTheme' not found" — which broke the build.
+
+        Nothing is lost by dropping it. MainActivity calls setTheme(R.style.Theme_CosmicPath)
+        before super.onCreate, which performs the same handover on every API level including
+        31+, so the launch theme is already swapped for the real one by the time the window
+        exists.
+    -->
+
+        <item name="android:statusBarColor">#0A0A1A</item>
+        <item name="android:navigationBarColor">#0A0A1A</item>
+    </style>
+</resources>

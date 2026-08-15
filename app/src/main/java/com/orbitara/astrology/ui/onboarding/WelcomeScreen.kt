@@ -1,0 +1,158 @@
+package com.orbitara.astrology.ui.onboarding
+
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.R
+import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.ui.components.GoldenButton
+import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.ui.components.SwipeToUnlockSlider
+import kotlinx.coroutines.delay
+
+@Composable
+fun WelcomeScreen(
+    onNext: () -> Unit,
+    onLoginClick: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    var showLogo by remember { mutableStateOf(false) }
+    var showTitle by remember { mutableStateOf(false) }
+    var showSubtitle by remember { mutableStateOf(false) }
+    var showButton by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        delay(150)
+        showLogo = true
+        delay(350)
+        showTitle = true
+        delay(300)
+        showSubtitle = true
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        StarfieldBackground()
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp)
+                .statusBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(modifier = Modifier.weight(0.25f))
+
+            // Premium iOS style Logo Block
+            AnimatedVisibility(
+                visible = showLogo,
+                enter = fadeIn(tween(800)) + slideInVertically(
+                    initialOffsetY = { 40 },
+                    animationSpec = tween(800, easing = FastOutSlowInEasing),
+                ),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_splash_mark),
+                        contentDescription = null,
+                        modifier = Modifier.size(100.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "ORBITARA",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontFamily = InterFamily,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 6.sp,
+                        color = AccentIvory,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics {
+                            contentDescription = "Orbitara"
+                        },
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(56.dp))
+
+            // Premium Typography Headers
+            AnimatedVisibility(
+                visible = showTitle,
+                enter = fadeIn(tween(800)) + slideInVertically(
+                    initialOffsetY = { 30 },
+                    animationSpec = tween(800, easing = FastOutSlowInEasing),
+                ),
+            ) {
+                Text(
+                    text = "Unlock Your\nCosmic Potential",
+                    style = MaterialTheme.typography.displayMedium,
+                    color = LabelPrimary,
+                    textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.Light,
+                    lineHeight = 44.sp,
+                    letterSpacing = (-0.5).sp,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            AnimatedVisibility(
+                visible = showSubtitle,
+                enter = fadeIn(tween(800)),
+            ) {
+                Text(
+                    text = "A hyper-personalized journey integrating Vedic wisdom, Tarot, and Numerology into one seamless compass.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = LabelSecondary,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 24.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.weight(0.4f))
+
+            // CTA Block
+            AnimatedVisibility(
+                visible = showButton,
+                enter = fadeIn(tween(600)),
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth(0.9f)
+                ) {
+                    SwipeToUnlockSlider(
+                        text = "Swipe to Begin",
+                        onUnlock = onNext,
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                    androidx.compose.material3.TextButton(onClick = onLoginClick) {
+                        Text(
+                            text = "Already have an account? Log in",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = LabelSecondary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(40.dp))
+        }
+    }
+}
+

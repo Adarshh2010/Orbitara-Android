@@ -1,0 +1,596 @@
+'use strict';
+
+/**
+ * One daily horoscope per zodiac sign, shared by every user of that sign.
+ *
+ * WHY THIS EXISTS
+ *
+ * The reading used to be generated on the device, once per user, per day. Each reveal cost
+ * three Prokerala calls (daily horoscope, current sky for the ring scores, live transits for
+ * the prompt context) plus one AI completion. That is ~4 upstream calls per daily active
+ * user: at 10k DAU, 40,000 calls a day to say twelve different things.
+ *
+ * A sun-sign horoscope is not a personal document. Every Taurus gets the same reading on
+ * every site that publishes one, including the ones this app competes with, because the
+ * input — "the sky today, viewed from Taurus" — has exactly twelve values. Generating it per
+ * user paid N times for 12 answers and made them *inconsistent*: two Taurus users comparing
+ * phones saw different predictions for the same day, which reads as made up, because it is.
+ *
+ * So it is generated once per sign per day, server-side, and cached in Firestore:
+ *
+ *   dailyTransits/{date}            one ephemeris call, reused by all twelve signs
+ *   dailyHoroscopes/{date}_{sign}   one AI call + one Prokerala call per sign
+ *
+ * Steady-state upstream cost is 12 AI + 12 Prokerala horoscope + 1 ephemeris = 25 calls per
+ * day for the entire user base, regardless of how many users there are. Every user read after
+ * the first is a single Firestore document get, and the client caches that locally for the
+ * rest of the day (see DailyHoroscopeRepository), so the common case is zero network.
+ *
+ * WHAT THIS DELIBERATELY DOES NOT DO
+ *
+ * It does not personalise. The old prompt included the reader's name, age, natal chart and
+ * dasha, which is genuinely better content — and is why the *personal* layer did not move
+ * here. It stayed on the device, where the cached chart and the locally computed Vimshottari
+ * timeline already are, and costs nothing to render. Shared text is shared; personal text is
+ * local. Nothing in between needs a per-user API call.
+ *
+ * This endpoint is also unmetered: it does not spend credits and does not draw on the
+ * per-user ephemeris quota, because serving it costs nothing per user. Charging for a
+ * Firestore read would be charging for the cache.
+ */
+
+const ZODIAC_SIGNS = [
+  'aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo',
+  'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces',
+];
+
+const SIGN_LABEL = Object.fromEntries(
+  ZODIAC_SIGNS.map((s) => [s, s.charAt(0).toUpperCase() + s.slice(1)])
+);
+
+/** How long a generation claim is honoured before another worker may retry it. */
+const LEASE_MS = 45_000;
+
+/** How long a request will wait on someone else's in-flight generation. */
+const WAIT_TIMEOUT_MS = 8_000;
+const WAIT_POLL_MS = 600;
+
+/** Days of history kept. Two is enough for every timezone plus a rollover straddle. */
+const RETAIN_DAYS = 3;
+
+/**
+ * Reference frame for the shared transit snapshot.
+ *
+ * Noon UTC at 0,0. The observer position is arbitrary *because nothing observer-dependent is
+ * used*: only the geocentric sidereal longitude of each body, which is the same from every
+ * point on Earth to far better precision than a sign boundary. The Ascendant and Midheaven
+ * are the two rows that would depend on it, and both are dropped in [usablePlanets] rather
+ * than left in to be silently wrong for everyone but a fictional observer in the Gulf of
+ * Guinea.
+ */
+const SNAPSHOT_COORDINATES = '0,0';
+const SNAPSHOT_TIME = 'T12:00:00+00:00';
+
+/**
+ * Contribution of each transiting body, before house weighting.
+ *
+ * Classical benefic/malefic assignment. The magnitudes are a deliberate simplification —
+ * this drives progress bars, not a prediction — but the signs are not arbitrary: a Jupiter
+ * transit lifting the house it occupies and a Saturn transit weighing on it is the one thing
+ * every school of this agrees about.
+ *
+ * The Sun is mildly positive here (vitality, visibility) rather than malefic, which is the
+ * usual treatment for gochara as opposed to natal affliction.
+ */
+const PLANET_WEIGHT = {
+  jupiter: 0.22,
+  venus: 0.18,
+  mercury: 0.12,
+  moon: 0.10,
+  sun: 0.06,
+  mars: -0.10,
+  ketu: -0.08,
+  rahu: -0.10,
+  saturn: -0.14,
+};
+
+/**
+ * Which houses feed which life area, counted *from the sign* — gochara, not the natal chart.
+ *
+ * A negative multiplier means occupancy works against the category: a body in the 6th or 8th
+ * counting from the sign pulls physique and health down rather than up. This is why twelve
+ * signs get twelve different score sets from one sky: the planets do not move, the house
+ * numbering does.
+ */
+const CATEGORY_HOUSES = {
+  physique: { 1: 1.0, 6: -0.6, 8: -0.4 },
+  status: { 10: 1.0, 1: 0.6, 11: 0.4 },
+  finances: { 2: 1.0, 11: 0.8, 9: 0.3 },
+  relationship: { 7: 1.0, 5: 0.6, 2: 0.3 },
+  career: { 10: 1.0, 6: 0.5, 2: 0.3 },
+  travel: { 9: 1.0, 3: 0.8, 12: 0.5 },
+  family: { 4: 1.0, 2: 0.6, 7: 0.3 },
+  friends: { 11: 1.0, 3: 0.6, 5: 0.4 },
+  health: { 1: 0.8, 6: -1.0, 8: -0.6 },
+  mind: { 5: 0.6, 3: 0.5, 9: 0.4, 1: 0.4, 12: -0.4 },
+};
+
+/** The three the home screen rings read, mapped onto the category set. */
+const RING_CATEGORIES = { love: 'relationship', mind: 'mind', career: 'career' };
+
+/**
+ * The planet whose day it is, and the life area to lead with.
+ *
+ * Keyed on the requested date rather than "now" — this module generates tomorrow's reading
+ * today, and a rotation read off the server clock would give Wednesday's angle to Thursday.
+ */
+const WEEKDAY_FOCUS = [
+  ['Sun', 'identity, confidence and creative expression'],       // 0 Sunday
+  ['Moon', 'emotional intelligence and home life'],
+  ['Mars', 'ambition, courage and physical energy'],
+  ['Mercury', 'communication, learning and clarity of mind'],
+  ['Jupiter', 'growth, luck and higher purpose'],
+  ['Venus', 'relationships, money and beauty'],
+  ['Saturn', 'discipline, structure and long-term goals'],
+];
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function utcDateId(offsetDays = 0) {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + offsetDays);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * True when [dateId] is a real date inside the window this service will generate for.
+ *
+ * The window is what bounds how many documents — and therefore how many AI calls — a client
+ * can cause to exist. Without it, a loop over `?date=1900-01-01` onwards is a bill.
+ * Yesterday through the day after tomorrow covers every timezone on Earth asking for "today"
+ * or "tomorrow" at any instant.
+ */
+function isServableDate(dateId) {
+  if (!DATE_RE.test(dateId)) return false;
+  const parsed = new Date(`${dateId}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== dateId) {
+    return false;
+  }
+  return dateId >= utcDateId(-1) && dateId <= utcDateId(2);
+}
+
+function docId(dateId, sign) {
+  return `${dateId}_${sign}`;
+}
+
+function signIndexFromLongitude(longitude) {
+  const normalised = ((Number(longitude) % 360) + 360) % 360;
+  return Math.floor(normalised / 30);
+}
+
+/**
+ * The bodies that carry a usable sidereal longitude.
+ *
+ * Ascendant and Midheaven are excluded: they are functions of the observer's place and
+ * moment, and this snapshot has no real observer. Including them would put a house cusp
+ * derived from a fictional location into every reader's scores.
+ */
+function usablePlanets(planetPositions) {
+  return planetPositions
+    .filter((p) => {
+      const name = String(p?.name || '').toLowerCase();
+      return name && name !== 'ascendant' && name !== 'midheaven';
+    })
+    .map((p) => ({
+      name: String(p.name),
+      longitude: Number(p.longitude) || 0,
+      signIndex: signIndexFromLongitude(p.longitude),
+      rasi: String(p?.rasi?.name || ''),
+      retrograde: p?.is_retrograde === true,
+    }));
+}
+
+/**
+ * Today's sky, fetched once and shared by all twelve signs.
+ *
+ * Written to Firestore before it is used so that the twelve generations triggered by the
+ * scheduler — or by twelve unlucky users at midnight — make one ephemeris call between them
+ * rather than twelve. Returns null when the provider is unreachable; callers degrade to a
+ * reading with no score data rather than inventing positions.
+ */
+async function transitSnapshot(dateId, deps) {
+  const ref = deps.db.collection('dailyTransits').doc(dateId);
+  const existing = await ref.get();
+  if (existing.exists && Array.isArray(existing.data()?.planets) && existing.data().planets.length) {
+    return existing.data().planets;
+  }
+
+  const payload = await deps.fetchProkeralaJson('/planet-position', {
+    ayanamsa: 1,
+    datetime: `${dateId}${SNAPSHOT_TIME}`,
+    coordinates: SNAPSHOT_COORDINATES,
+  });
+  const positions = payload?.data?.planet_position;
+  if (!Array.isArray(positions) || positions.length === 0) return null;
+
+  const planets = usablePlanets(positions);
+  if (planets.length === 0) return null;
+
+  await ref.set({
+    planets,
+    dateId,
+    fetchedAtMs: Date.now(),
+  });
+  return planets;
+}
+
+/** House occupied by a body in [planetSignIndex], counted from [signIndex]. */
+function houseFrom(signIndex, planetSignIndex) {
+  return (((planetSignIndex - signIndex) % 12) + 12) % 12 + 1;
+}
+
+/**
+ * Percentage bars for one sign, from one sky.
+ *
+ * Deterministic: the same date and sign always produce the same numbers, so the bars do not
+ * shift while the user is looking at them and two users of the same sign see the same
+ * reading — which is the entire point of sharing it. The previous implementation added a
+ * `((longitude * 17.3) % 30) / 100` term, which is a pseudo-random number wearing an
+ * ephemeris costume; there is no astrology in the constant 17.3. Nothing here is random.
+ */
+function scoresForSign(sign, planets) {
+  const signIndex = ZODIAC_SIGNS.indexOf(sign);
+  if (signIndex < 0 || !Array.isArray(planets) || planets.length === 0) return null;
+
+  const scores = {};
+  for (const [category, houses] of Object.entries(CATEGORY_HOUSES)) {
+    let value = 0.5;
+    for (const planet of planets) {
+      const weight = PLANET_WEIGHT[planet.name.toLowerCase()];
+      if (weight === undefined) continue;
+      const multiplier = houses[houseFrom(signIndex, planet.signIndex)];
+      if (multiplier === undefined) continue;
+      // Retrogression is treated as a muted, delayed expression rather than a reversal.
+      // Halving would erase it; flipping the sign would claim a doctrine this does not hold.
+      value += weight * multiplier * (planet.retrograde ? 0.7 : 1);
+    }
+    scores[category] = Math.round(Math.min(0.96, Math.max(0.12, value)) * 100) / 100;
+  }
+  return scores;
+}
+
+/** One line per body: where it is, and which house that is from this sign. */
+function transitLinesForSign(sign, planets) {
+  const signIndex = ZODIAC_SIGNS.indexOf(sign);
+  return planets
+    .map((p) => {
+      const house = houseFrom(signIndex, p.signIndex);
+      const rasi = p.rasi || ZODIAC_SIGNS[p.signIndex];
+      return `${p.name} in ${rasi} (house ${house} from ${SIGN_LABEL[sign]})${p.retrograde ? ', retrograde' : ''}`;
+    })
+    .join('; ');
+}
+
+function buildPrompt(sign, dateId, planets, prokeralaText) {
+  const weekday = new Date(`${dateId}T00:00:00Z`).getUTCDay();
+  const [ruler, focus] = WEEKDAY_FOCUS[weekday];
+  const label = SIGN_LABEL[sign];
+
+  const transitBlock = planets
+    ? `Real sidereal positions for ${dateId} (Lahiri): ${transitLinesForSign(sign, planets)}.`
+    : 'No verified transit data is available for this date.';
+
+  const seed = prokeralaText
+    ? `A published prediction for ${label} today reads: "${prokeralaText}"`
+    : '';
+
+  const systemOverride = [
+    `You are writing the daily horoscope for ${label} on ${dateId}.`,
+    '',
+    transitBlock,
+    seed,
+    '',
+    `Today's planetary ruler is ${ruler}. Lead with ${focus}.`,
+    '',
+    'HOW TO WRITE (this matters more than what you say):',
+    '- Short sentences. Around 12 words. One idea per sentence.',
+    '- Everyday words only. Write "money" not "financial abundance", "job" not "career path",',
+    '  "hard day" not "period of adversity", "talk to" not "communicate with".',
+    '- A 14-year-old and a 60-year-old must both understand it on the first read. Most readers',
+    '  are reading English as a second language. Assume that.',
+    '- These words are banned: journey, realm, tapestry, embark, delve, navigate, profound,',
+    '  testament, myriad, resonate, elevate, unleash, harness, cosmic dance, divine timing,',
+    '  trust the process, the universe is telling you.',
+    '- Never start a sentence with "As", "Indeed", "Moreover", or "Remember that".',
+    '- When you name a planet or a house, say what it means straight after, in plain words.',
+    '- Say something the reader can act on. Vague encouragement is worth nothing to them.',
+    '',
+    'RULES:',
+    `1. Every ${label} reads this, so write to the sign, not to one person. Never use a name,`,
+    '   an age, a birth time, or anything only one reader could know.',
+    '2. Name at least one real placement from the positions above and say what it means for',
+    `   ${label} today. A reading that names nothing is a newspaper column, which is the thing`,
+    '   this replaces.',
+    '3. Never invent a placement. If no positions are given above, write about the day',
+    '   qualitatively and name nothing.',
+    '4. No medical, legal or money instructions. Nothing about death or illness.',
+    '5. No markdown, no emoji, no asterisks.',
+    '',
+    // Three separate fields rather than one paragraph, because the app renders them as three
+    // cards. Asking one `text` field to "use short paragraphs" produced a single block that the
+    // client then had to guess the seams of; naming the parts moves that structure into the
+    // contract, where it cannot be lost. `text` keeps its meaning so the home widget and the
+    // share sheet, which both read it alone, still get a complete short reading.
+    'Reply with strictly this JSON object and nothing else:',
+    '{',
+    '  "text": "What today feels like. 2 short sentences, 30 words maximum.",',
+    '  "why": "The one planet or house behind it, and what that means in plain words. 1 sentence, 20 words maximum.",',
+    '  "todo": "One thing to actually do today. 1 sentence, 15 words maximum. Start with a verb.",',
+    '  "mood": "one or two everyday words",',
+    '  "luckyColor": "a common colour",',
+    '  "luckyNumber": a number from 1 to 99,',
+    '  "focus": "three to five everyday words naming today\'s theme"',
+    '}',
+  ].filter(Boolean).join('\n');
+
+  return {
+    prompt: `Write today's ${label} horoscope.`,
+    systemOverride,
+  };
+}
+
+/** Pull the JSON object out of a model response that may have wrapped it in prose. */
+function parseGenerated(raw) {
+  if (typeof raw !== 'string') return null;
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(raw.slice(start, end + 1));
+  } catch (_) {
+    return null;
+  }
+  const text = typeof parsed.text === 'string' ? parsed.text.trim() : '';
+  if (!text) return null;
+  const luckyNumber = Number.parseInt(parsed.luckyNumber, 10);
+  const clip = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+  return {
+    text,
+    // Optional, deliberately. `text` alone is a complete reading, so a model that returns only
+    // that is degraded rather than broken: the app renders however many cards it was given.
+    why: clip(parsed.why, 220),
+    todo: clip(parsed.todo, 200),
+    mood: clip(parsed.mood, 40),
+    luckyColor: clip(parsed.luckyColor, 40),
+    luckyNumber: Number.isInteger(luckyNumber) && luckyNumber > 0 && luckyNumber < 100 ? luckyNumber : 0,
+    focus: clip(parsed.focus, 60),
+  };
+}
+
+function publicShape(data) {
+  return {
+    sign: data.sign,
+    date: data.dateId,
+    text: data.text,
+    why: data.why || '',
+    todo: data.todo || '',
+    mood: data.mood || '',
+    luckyColor: data.luckyColor || '',
+    luckyNumber: data.luckyNumber || 0,
+    focus: data.focus || '',
+    scores: data.scores || null,
+    ringScores: data.ringScores || null,
+    generatedAtMs: data.generatedAtMs || 0,
+  };
+}
+
+/**
+ * Claim the right to generate, or report who else holds it.
+ *
+ * A transaction, not a read-then-write, because the case this exists for is simultaneity: at
+ * a timezone midnight every user of a sign asks at once. Without the claim each of them
+ * generates, and the saving this whole module exists for evaporates on the one request per
+ * day where it matters most.
+ *
+ * The lease expires so a worker that dies mid-generation — a function timeout, a cold-start
+ * kill — does not wedge that sign for the rest of the day.
+ */
+async function claimGeneration(ref, sign, dateId, db) {
+  const now = Date.now();
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const data = snap.exists ? snap.data() : null;
+    if (data?.status === 'ready' && data.text) return { ready: data };
+    if (data?.status === 'generating' && now - Number(data.leaseAtMs || 0) < LEASE_MS) {
+      return { busy: true };
+    }
+    tx.set(ref, { sign, dateId, status: 'generating', leaseAtMs: now }, { merge: true });
+    return { claimed: true };
+  });
+}
+
+/**
+ * The shared reading for [sign] on [dateId], generating it if this caller wins the claim.
+ *
+ * `wait` is false for the scheduler — a pre-warm that finds another worker already on a sign
+ * should move to the next sign, not block. It is true for a user request, where waiting a few
+ * seconds for the in-flight generation is better than serving that user a fallback.
+ */
+async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
+  const ref = deps.db.collection('dailyHoroscopes').doc(docId(dateId, sign));
+
+  const claim = await claimGeneration(ref, sign, dateId, deps.db);
+  if (claim.ready) return publicShape(claim.ready);
+
+  if (claim.busy) {
+    if (!wait) return null;
+    const deadline = Date.now() + WAIT_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, WAIT_POLL_MS));
+      const snap = await ref.get();
+      const data = snap.exists ? snap.data() : null;
+      if (data?.status === 'ready' && data.text) return publicShape(data);
+      if (data?.status === 'failed') return null;
+    }
+    return null;
+  }
+
+  // This caller holds the lease.
+  try {
+    const planets = await transitSnapshot(dateId, deps).catch(() => null);
+    const scores = scoresForSign(sign, planets);
+
+    // Seed text is best-effort. A missing seed produces a reading grounded in the real
+    // positions instead, which is not worse; a failed seed must not cost the whole sign.
+    const seedPayload = await deps
+      .fetchProkeralaJson('/horoscope/daily', { sign, datetime: `${dateId}${SNAPSHOT_TIME}` })
+      .catch(() => null);
+    const seedText = seedPayload?.data?.daily_horoscope?.prediction || '';
+
+    const { prompt, systemOverride } = buildPrompt(sign, dateId, planets, seedText);
+    const raw = await deps.generateOracleResponse({ prompt, systemOverride, isDeep: false });
+    const generated = parseGenerated(raw);
+
+    // A model reply that is not the requested JSON still usually contains the reading. The
+    // seed is the last resort, and if there is neither, the sign is marked failed rather than
+    // stored empty — the client has offline content for exactly this case and must not cache
+    // a blank as if it were today's reading.
+    const text = generated?.text
+      || (typeof raw === 'string' && raw.trim() && !raw.trim().startsWith('{') ? raw.trim() : '')
+      || seedText;
+
+    if (!text) {
+      await ref.set({ status: 'failed', failedAtMs: Date.now() }, { merge: true });
+      return null;
+    }
+
+    const record = {
+      sign,
+      dateId,
+      status: 'ready',
+      text,
+      why: generated?.why || '',
+      todo: generated?.todo || '',
+      mood: generated?.mood || '',
+      luckyColor: generated?.luckyColor || '',
+      luckyNumber: generated?.luckyNumber || 0,
+      focus: generated?.focus || '',
+      scores: scores || null,
+      ringScores: scores
+        ? Object.fromEntries(
+            Object.entries(RING_CATEGORIES).map(([ring, category]) => [ring, scores[category]])
+          )
+        : null,
+      generatedAtMs: Date.now(),
+      leaseAtMs: null,
+    };
+    await ref.set(record, { merge: true });
+    return publicShape(record);
+  } catch (error) {
+    // Release the lease. Left held, the sign would be unservable until the lease aged out,
+    // and a transient provider error would cost every reader of that sign their reading.
+    await ref.set({ status: 'failed', failedAtMs: Date.now() }, { merge: true }).catch(() => undefined);
+    console.error(`Shared horoscope generation failed for ${sign} ${dateId}:`, error.message);
+    return null;
+  }
+}
+
+/**
+ * Pre-generate every sign for today and tomorrow.
+ *
+ * Both days, because "today" is a different date in Auckland and Los Angeles at the same
+ * instant, and a user who opens the app just after their local midnight should find a warm
+ * document rather than trigger a generation and wait for it. Already-ready signs are a single
+ * transaction each, so re-running this is cheap and idempotent.
+ */
+async function warmSharedHoroscopes(deps) {
+  const dates = [utcDateId(0), utcDateId(1)];
+  const summary = { generated: 0, alreadyWarm: 0, skipped: 0, failed: 0 };
+
+  for (const dateId of dates) {
+    for (const sign of ZODIAC_SIGNS) {
+      const ref = deps.db.collection('dailyHoroscopes').doc(docId(dateId, sign));
+      const snap = await ref.get();
+      if (snap.exists && snap.data()?.status === 'ready' && snap.data()?.text) {
+        summary.alreadyWarm += 1;
+        continue;
+      }
+      const result = await getSharedHoroscope(sign, dateId, deps, { wait: false });
+      if (result) summary.generated += 1;
+      else if (snap.exists && snap.data()?.status === 'generating') summary.skipped += 1;
+      else summary.failed += 1;
+    }
+  }
+  return summary;
+}
+
+/** Drop readings and transit snapshots older than the retention window. */
+async function pruneSharedHoroscopes(deps) {
+  const cutoff = utcDateId(-RETAIN_DAYS);
+  const writer = deps.db.bulkWriter();
+  let deleted = 0;
+
+  for (const collection of ['dailyHoroscopes', 'dailyTransits']) {
+    const stale = await deps.db.collection(collection).where('dateId', '<', cutoff).get();
+    stale.docs.forEach((document) => {
+      writer.delete(document.ref);
+      deleted += 1;
+    });
+  }
+  await writer.close();
+  return deleted;
+}
+
+/**
+ * GET /horoscope/daily?sign=taurus&date=2026-08-11
+ *
+ * Authenticated and rate-limited like every other route, but not metered: it spends no
+ * credits and no ephemeris quota, because after the first reader of a sign it is a single
+ * document read. The date comes from the client so that every timezone can ask for its own
+ * "today" and "tomorrow"; [isServableDate] is what stops that from being an open invitation
+ * to generate arbitrary dates.
+ */
+function registerDailyHoroscopeRoutes(app, deps) {
+  app.get(
+    '/horoscope/daily',
+    deps.verifyAuthenticatedRequest,
+    deps.perUserLimiter,
+    async (req, res) => {
+      const sign = String(req.query.sign || '').toLowerCase();
+      const dateId = String(req.query.date || utcDateId(0));
+
+      if (!ZODIAC_SIGNS.includes(sign)) {
+        return res.status(400).json({ error: 'Valid zodiac sign is required' });
+      }
+      if (!isServableDate(dateId)) {
+        return res.status(400).json({ error: 'Date is outside the servable window' });
+      }
+
+      try {
+        const horoscope = await getSharedHoroscope(sign, dateId, deps);
+        if (!horoscope) {
+          // 503, not 200-with-empty: the client has offline content for this and must be able
+          // to tell "not ready" from "this is today's reading", or it caches a blank all day.
+          return res.status(503).json({ error: 'Reading is still being prepared', retryAfterMs: 4000 });
+        }
+        return res.json(horoscope);
+      } catch (error) {
+        console.error('Error in /horoscope/daily:', error.message);
+        return res.status(503).json({ error: 'Reading service temporarily unavailable' });
+      }
+    }
+  );
+}
+
+module.exports = {
+  ZODIAC_SIGNS,
+  CATEGORY_HOUSES,
+  registerDailyHoroscopeRoutes,
+  warmSharedHoroscopes,
+  pruneSharedHoroscopes,
+  // Exported for tests and for reasoning about the model in isolation.
+  scoresForSign,
+  houseFrom,
+  isServableDate,
+};

@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App Name -->
+    <string name="app_name">Orbitara</string>
+    
+    <!-- Navigation -->
+    <string name="nav_home">Inicio</string>
+    <string name="nav_ask">Preguntar</string>
+    <string name="nav_journal">Diario</string>
+    <string name="nav_explore">Explorar</string>
+    <string name="nav_profile">Perfil</string>
+    
+    <!-- Common Actions -->
+    <string name="action_retry">Reintentar</string>
+    <string name="action_dismiss">Descartar</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_continue">Continuar</string>
+    <string name="action_close">Cerrar</string>
+    <string name="action_share">Compartir</string>
+    <string name="action_upgrade">Actualizar</string>
+    <string name="action_get_tokens">Obtener créditos</string>
+    
+    <!-- Greetings -->
+    <string name="greeting_morning">Buenos días</string>
+    <string name="greeting_afternoon">Buenas tardes</string>
+    <string name="greeting_evening">Buenas noches</string>
+    
+    <!-- Home Screen -->
+    <string name="home_daily_horoscope">Horóscopo Diario</string>
+    <string name="home_cosmic_weather">Clima Cósmico</string>
+    <string name="home_quick_questions">Preguntas Rápidas</string>
+    <string name="home_reveal_horoscope">Revelar Horóscopo de Hoy</string>
+    <string name="home_streak_title">Racha de %d Días</string>
+    <string name="home_tokens_count">%d créditos</string>
+    
+    <!-- Ask Screen -->
+    <string name="ask_title">Pregunta al Oráculo</string>
+    <string name="ask_placeholder">Haz tu pregunta…</string>
+    <string name="ask_category_career">Carrera</string>
+    <string name="ask_category_love">Amor</string>
+    <string name="ask_category_spiritual">Espiritual</string>
+    <string name="ask_category_health">Salud</string>
+    <string name="ask_category_finance">Finanzas</string>
+    <string name="ask_category_general">General</string>
+    <string name="ask_cost">Cuesta %d créditos</string>
+    <string name="ask_premium_unlimited">Preguntas ilimitadas</string>
+    
+    <!-- Journal Screen -->
+    <string name="journal_title">Diario</string>
+    <string name="journal_new_entry">Nueva Entrada</string>
+    <string name="journal_mood_prompt">¿Cómo te sientes?</string>
+    <string name="journal_reflection_prompt">¿Qué piensas?</string>
+    <string name="journal_empty_state">No hay entradas en el diario aún</string>
+    
+    <!-- Explore Screen -->
+    <string name="explore_title">Explorar</string>
+    <string name="explore_birth_chart">Carta Natal</string>
+    <string name="explore_compatibility">Compatibilidad</string>
+    <string name="explore_transits">Tránsitos</string>
+    <string name="explore_vastu">Vastu</string>
+    <string name="explore_gemstones">Piedras Preciosas</string>
+    
+    <!-- Profile Screen -->
+    <string name="profile_title">Perfil</string>
+    <string name="profile_premium">Pro</string>
+    <string name="profile_streak">Racha</string>
+    <string name="profile_tokens">Créditos</string>
+    <string name="profile_settings">Configuración</string>
+    <string name="profile_logout">Cerrar sesión</string>
+    
+    <!-- Onboarding -->
+    <string name="onboarding_welcome">Bienvenido a CosmicPath</string>
+    <string name="onboarding_name">¿Cuál es tu nombre?</string>
+    <string name="onboarding_birth_date">¿Cuándo naciste?</string>
+    <string name="onboarding_birth_time">¿A qué hora naciste?</string>
+    <string name="onboarding_birth_place">¿Dónde naciste?</string>
+    <string name="onboarding_gender">Género</string>
+    <string name="onboarding_profession">Estado profesional</string>
+    <string name="onboarding_focus">Enfoque principal</string>
+    
+    <!-- Authentication -->
+    <string name="auth_login">Iniciar sesión</string>
+    <string name="auth_signup">Registrarse</string>
+    <string name="auth_email">Correo electrónico</string>
+    <string name="auth_password">Contraseña</string>
+    <string name="auth_google">Continuar con Google</string>
+    <string name="auth_forgot_password">¿Olvidaste tu contraseña?</string>
+    
+    <!-- Subscription -->
+    <string name="subscription_title">Actualizar a Pro</string>
+    <string name="subscription_benefit_unlimited">Preguntas ilimitadas</string>
+    <string name="subscription_benefit_priority">Soporte prioritario</string>
+    <string name="subscription_benefit_exclusive">Funciones exclusivas</string>
+    <string name="subscription_benefit_noads">Experiencia sin anuncios</string>
+    <string name="subscription_monthly">Mensual</string>
+    <string name="subscription_yearly">Anual</string>
+    <string name="subscription_restore">Restaurar Compras</string>
+    
+    <!-- Errors -->
+    <string name="error_network">Problema de conexión. Verifica tu internet.</string>
+    <string name="error_timeout">Tiempo de espera agotado. Inténtalo de nuevo.</string>
+    <string name="error_authentication">Autenticación fallida. Por favor inicia sesión.</string>
+    <string name="error_rate_limit">Demasiadas solicitudes. Por favor espera.</string>
+    <string name="error_server">Servicio no disponible. Inténtalo más tarde.</string>
+    <string name="error_unknown">Algo salió mal. Inténtalo de nuevo.</string>
+    <string name="error_insufficient_tokens">No hay suficientes créditos. Obtén más o actualiza.</string>
+    
+    <!-- Loading States -->
+    <string name="loading_horoscope">Cargando tus perspectivas cósmicas…</string>
+    <string name="loading_answer">El oráculo está pensando…</string>
+    <string name="loading_chart">Calculando posiciones planetarias…</string>
+    <string name="loading_compatibility">Verificando compatibilidad cósmica…</string>
+    
+    <!-- Success Messages -->
+    <string name="success_saved">Guardado exitosamente</string>
+    <string name="success_updated">Actualizado exitosamente</string>
+    <string name="success_deleted">Eliminado exitosamente</string>
+    <string name="success_synced">Sincronizado con la nube</string>
+    
+    <!-- Zodiac Signs -->
+    <string name="zodiac_aries">Aries</string>
+    <string name="zodiac_taurus">Tauro</string>
+    <string name="zodiac_gemini">Géminis</string>
+    <string name="zodiac_cancer">Cáncer</string>
+    <string name="zodiac_leo">Leo</string>
+    <string name="zodiac_virgo">Virgo</string>
+    <string name="zodiac_libra">Libra</string>
+    <string name="zodiac_scorpio">Escorpio</string>
+    <string name="zodiac_sagittarius">Sagitario</string>
+    <string name="zodiac_capricorn">Capricornio</string>
+    <string name="zodiac_aquarius">Acuario</string>
+    <string name="zodiac_pisces">Piscis</string>
+    
+    <!-- Elements -->
+    <string name="element_fire">Fuego</string>
+    <string name="element_earth">Tierra</string>
+    <string name="element_air">Aire</string>
+    <string name="element_water">Agua</string>
+
+    <!-- Accessibility -->
+    <string name="accessibility_close">Cerrar</string>
+    <string name="accessibility_back">Atrás</string>
+    <string name="accessibility_menu">Menú</string>
+    <string name="accessibility_refresh">Actualizar</string>
+    <string name="accessibility_notifications">Notificaciones</string>
+    <string name="accessibility_zodiac_sign">Signo del zodiaco</string>
+    <string name="accessibility_energy_ring">Anillo de energía</string>
+    <string name="ask_sign_in_title">Inicia sesión para preguntar</string>
+    <string name="ask_auth_title">El chat necesita configuración</string>
+    <string name="ask_auth_message">Falló la autenticación del chat. Inténtalo de nuevo; si continúa, contacta con soporte porque la autenticación de la app está mal configurada.</string>
+    <string name="ask_network_title">Sin conexión</string>
+    <string name="ask_network_message">No se pudo conectar con Orbitara. Comprueba tu conexión e inténtalo de nuevo. No se descontaron créditos.</string>
+    <string name="ask_upstream_title">El servicio está ocupado</string>
+    <string name="ask_upstream_message">Orbitara está ocupado ahora mismo. Inténtalo de nuevo en un momento. No se descontaron créditos.</string>
+    <string name="horoscope_unavailable">El horóscopo de hoy no está disponible. Comprueba tu conexión y toca para reintentar.</string>
+    <string name="horoscope_unavailable_description">Horóscopo no disponible</string>
+    <string name="live_sky_unavailable">Los datos del cielo en vivo no están disponibles. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="current_transits_unavailable">Tránsitos actuales no disponibles</string>
+    <string name="live_sky_loading">Los datos del cielo en vivo aún se están cargando.</string>
+    <string name="weekly_report_requires_transits">El informe semanal necesita datos de tránsitos actuales. Inténtalo cuando el cielo en vivo esté disponible.</string>
+    <string name="compatibility_access_unavailable">No se pudo verificar el acceso al informe. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="compatibility_text_unavailable">El texto detallado de compatibilidad no está disponible. La puntuación por signos y sus aspectos siguen siendo válidos. Inténtalo de nuevo en un momento.</string>
+    <string name="reading_preview_title">Vista previa de la lectura</string>
+    <string name="reading_preview_disclosure">Esta vista previa solo usa tu signo. Las lecturas completas se generan después de calcular la carta.</string>
+</resources>

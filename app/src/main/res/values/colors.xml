@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Brand colours for the parts of the app that cannot read theme/Color.kt.
+
+  RemoteViews layouts are inflated by the launcher process, outside Compose and outside
+  CosmicPathTheme, so a widget has no access to the Kotlin palette. These are the same
+  values, duplicated here because the platform gives no way to share them. Anything
+  changed in theme/Color.kt must be changed here too — the names are matched deliberately
+  so the pair is easy to find.
+-->
+<resources>
+    <!-- theme/Color.kt: SystemDarkBackground / GradientDarkBottom -->
+    <color name="widget_background_top">#FF0C0C0E</color>
+    <color name="widget_background_bottom">#FF111118</color>
+
+    <!-- theme/Color.kt: StardustGold — the brand accent -->
+    <color name="widget_gold">#FFC6A76A</color>
+
+    <!-- A hairline of the accent, for the card edge -->
+    <color name="widget_hairline">#33C6A76A</color>
+
+    <!-- theme/Color.kt: LabelPrimary / LabelSecondary / LabelTertiary -->
+    <color name="widget_label_primary">#FFFFFFFF</color>
+    <color name="widget_label_secondary">#FF8E8E93</color>
+    <color name="widget_label_tertiary">#FF636366</color>
+
+    <!-- theme/Color.kt: EnergyLove / EnergyMind / EnergyCareer — the same three
+         colours the home screen draws its energy rings in, so the widget reads as
+         the same product rather than a lookalike. -->
+    <color name="widget_energy_love">#FFFF375F</color>
+    <color name="widget_energy_mind">#FF30D158</color>
+    <color name="widget_energy_career">#FF5AC8FA</color>
+
+    <!-- Unfilled portion of a score bar -->
+    <color name="widget_track">#1FFFFFFF</color>
+
+    <!-- theme/Color.kt: DeepSpace. The launch screen, on both the pre-12 layer-list and the
+         Android 12+ platform splash, so the two paths cannot drift apart. Matches the app's
+         own background so opening the app shows no flash. -->
+    <color name="splash_background">#FF0A0A12</color>
+
+    <!-- The adaptive icon's background. Duplicated from drawable/ic_launcher_background.xml so
+         the Play listing and any future icon variant read one value. Measured from the source
+         artwork by tools/trace_logo.py, not sampled by eye. -->
+    <color name="icon_background">#FFF2EDE2</color>
+
+    <!-- The mark's navy, also measured. Here for any surface that needs to draw the brand on a
+         light background — the print product and the share cards. -->
+    <color name="brand_navy">#FF1F273C</color>
+</resources>

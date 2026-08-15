@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App Name -->
+    <string name="app_name">Orbitara</string>
+    
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_ask">Ask</string>
+    <string name="nav_journal">Journal</string>
+    <string name="nav_explore">Explore</string>
+    <string name="nav_profile">Profile</string>
+    
+    <!-- Common Actions -->
+    <string name="action_retry">Retry</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_close">Close</string>
+    <string name="action_share">Share</string>
+    <string name="action_upgrade">Upgrade</string>
+    <string name="action_get_tokens">Get Credits</string>
+    
+    <!-- Greetings -->
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    
+    <!-- Home Screen -->
+    <string name="home_daily_horoscope">Daily Horoscope</string>
+    <string name="home_cosmic_weather">Cosmic Weather</string>
+    <string name="home_quick_questions">Quick Questions</string>
+    <string name="home_reveal_horoscope">Reveal Today\'s Horoscope</string>
+    <string name="home_streak_title">%d Day Streak</string>
+    <string name="home_tokens_count">%d credits</string>
+    
+    <!-- Ask Screen -->
+    <string name="ask_title">Ask the Oracle</string>
+    <string name="ask_placeholder">Ask your question…</string>
+    <string name="ask_category_career">Career</string>
+    <string name="ask_category_love">Love</string>
+    <string name="ask_category_spiritual">Spiritual</string>
+    <string name="ask_category_health">Health</string>
+    <string name="ask_category_finance">Finance</string>
+    <string name="ask_category_general">General</string>
+    <string name="ask_cost">Costs %d credits</string>
+    <string name="ask_premium_unlimited">Unlimited questions</string>
+    
+    <!-- Journal Screen -->
+    <string name="journal_title">Journal</string>
+    <string name="journal_new_entry">New Entry</string>
+    <string name="journal_mood_prompt">How are you feeling?</string>
+    <string name="journal_reflection_prompt">What\'s on your mind?</string>
+    <string name="journal_empty_state">No journal entries yet</string>
+    
+    <!-- Explore Screen -->
+    <string name="explore_title">Explore</string>
+    <string name="explore_birth_chart">Birth Chart</string>
+    <string name="explore_compatibility">Compatibility</string>
+    <string name="explore_transits">Transits</string>
+    <string name="explore_vastu">Vastu</string>
+    <string name="explore_gemstones">Gemstones</string>
+    
+    <!-- Profile Screen -->
+    <string name="profile_title">Profile</string>
+    <string name="profile_premium">Pro</string>
+    <string name="profile_streak">Streak</string>
+    <string name="profile_tokens">Credits</string>
+    <string name="profile_settings">Settings</string>
+    <string name="profile_logout">Logout</string>
+    
+    <!-- Onboarding -->
+    <string name="onboarding_welcome">Welcome to Orbitara</string>
+    <string name="onboarding_name">What\'s your name?</string>
+    <string name="onboarding_birth_date">When were you born?</string>
+    <string name="onboarding_birth_time">What time were you born?</string>
+    <string name="onboarding_birth_place">Where were you born?</string>
+    <string name="onboarding_gender">Gender</string>
+    <string name="onboarding_profession">Professional Status</string>
+    <string name="onboarding_focus">Core Focus</string>
+    
+    <!-- Authentication -->
+    <string name="auth_login">Login</string>
+    <string name="auth_signup">Sign Up</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_google">Continue with Google</string>
+    <string name="auth_forgot_password">Forgot Password?</string>
+    
+    <!-- Subscription -->
+    <string name="subscription_title">Upgrade to Pro</string>
+    <string name="subscription_benefit_unlimited">Unlimited Oracle readings</string>
+    <string name="subscription_benefit_priority">Priority support</string>
+    <string name="subscription_benefit_exclusive">Exclusive features</string>
+    <string name="subscription_benefit_noads">Ad-free experience</string>
+    <string name="subscription_monthly">Monthly</string>
+    <string name="subscription_yearly">Yearly</string>
+    <string name="subscription_restore">Restore Purchases</string>
+    
+    <!-- Errors -->
+    <string name="error_network">Connection issue. Check your internet.</string>
+    <string name="error_timeout">Request timed out. Try again.</string>
+    <string name="error_authentication">Authentication failed. Please sign in.</string>
+    <string name="error_rate_limit">Too many requests. Please wait.</string>
+    <string name="error_server">Service unavailable. Try again later.</string>
+    <string name="error_unknown">Something went wrong. Try again.</string>
+    <string name="error_insufficient_tokens">Not enough credits. Get more or upgrade.</string>
+    
+    <!-- Loading States -->
+    <string name="loading_horoscope">Loading your cosmic insights…</string>
+    <string name="loading_answer">The oracle is thinking…</string>
+    <string name="loading_chart">Calculating planetary positions…</string>
+    <string name="loading_compatibility">Checking cosmic compatibility…</string>
+    
+    <!-- Success Messages -->
+    <string name="success_saved">Saved successfully</string>
+    <string name="success_updated">Updated successfully</string>
+    <string name="success_deleted">Deleted successfully</string>
+    <string name="success_synced">Synced with cloud</string>
+    
+    <!-- Accessibility -->
+    <string name="accessibility_close">Close</string>
+    <string name="accessibility_back">Go back</string>
+    <string name="accessibility_menu">Menu</string>
+    <string name="accessibility_refresh">Refresh</string>
+    <string name="accessibility_notifications">Notifications</string>
+    <string name="accessibility_zodiac_sign">%s zodiac sign</string>
+    <string name="accessibility_energy_ring">%1$s energy: %2$d percent</string>
+    
+    <!-- Zodiac Signs -->
+    <string name="zodiac_aries">Aries</string>
+    <string name="zodiac_taurus">Taurus</string>
+    <string name="zodiac_gemini">Gemini</string>
+    <string name="zodiac_cancer">Cancer</string>
+    <string name="zodiac_leo">Leo</string>
+    <string name="zodiac_virgo">Virgo</string>
+    <string name="zodiac_libra">Libra</string>
+    <string name="zodiac_scorpio">Scorpio</string>
+    <string name="zodiac_sagittarius">Sagittarius</string>
+    <string name="zodiac_capricorn">Capricorn</string>
+    <string name="zodiac_aquarius">Aquarius</string>
+    <string name="zodiac_pisces">Pisces</string>
+    
+    <!-- Elements -->
+    <string name="element_fire">Fire</string>
+    <string name="element_earth">Earth</string>
+    <string name="element_air">Air</string>
+    <string name="element_water">Water</string>
+
+    <!-- Home Screen Widget -->
+    <!--
+      Shown before today's reading is revealed. Two live values, so the card carries
+      something true and current instead of only an instruction: the moon phase and the
+      planet currently retrograde (or a notable placement when none is).
+    -->
+
+    <!-- Truthful unavailable states added while removing fabricated reading fallbacks. -->
+    <string name="ask_sign_in_title">Sign in to ask</string>
+    <string name="ask_auth_title">Chat needs setup</string>
+    <string name="ask_auth_message">Chat authentication failed. Please try again; if it continues, contact support because app authentication is misconfigured.</string>
+    <string name="ask_network_title">No connection</string>
+    <string name="ask_network_message">Couldn\'t reach Orbitara. Check your connection and try again. You weren\'t charged.</string>
+    <string name="ask_upstream_title">Service is busy</string>
+    <string name="ask_upstream_message">Orbitara is busy right now. Please retry in a moment. You weren\'t charged.</string>
+    <string name="horoscope_unavailable">Today\'s horoscope is unavailable. Check your connection and tap to retry.</string>
+    <string name="horoscope_unavailable_description">Horoscope unavailable</string>
+    <string name="live_sky_unavailable">Live sky data is unavailable. Check your connection and try again.</string>
+    <string name="current_transits_unavailable">Current transits unavailable</string>
+    <string name="live_sky_loading">Live sky data is still loading.</string>
+    <string name="weekly_report_requires_transits">A weekly report needs current transit data. Try again when the live sky is available.</string>
+    <string name="compatibility_access_unavailable">Couldn\'t verify report access right now. Check your connection and try again.</string>
+    <string name="compatibility_text_unavailable">Detailed compatibility text is unavailable right now. Your sign-level score and facets are still valid. Try again in a moment.</string>
+    <string name="reading_preview_title">Reading Preview</string>
+    <string name="reading_preview_disclosure">This preview uses your sign only. Full readings are generated after chart calculation.</string>
+</resources>

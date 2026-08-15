@@ -1,0 +1,437 @@
+import java.util.Properties
+import java.io.FileInputStream
+
+plugins {
+  alias(libs.plugins.android.application)
+  alias(libs.plugins.compose.compiler)
+  alias(libs.plugins.kotlin.serialization)
+  id("com.google.gms.google-services")
+  id("com.google.firebase.crashlytics")
+}
+
+val localProperties = Properties()
+val localPropertiesFile = project.rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    FileInputStream(localPropertiesFile).use { localProperties.load(it) }
+}
+
+// ANTHROPIC_API_KEY intentionally removed: the app no longer calls Anthropic directly.
+// All AI calls go through the backend proxy, which holds the key server-side.
+val geminiApiKey = localProperties.getProperty("GEMINI_API_KEY") ?: "NO_API_KEY"
+val astrologyClientId = localProperties.getProperty("ASTROLOGY_CLIENT_ID") ?: "NO_API_KEY"
+val astrologyClientSecret = localProperties.getProperty("ASTROLOGY_CLIENT_SECRET") ?: "NO_API_KEY"
+val revenueCatApiKey = localProperties.getProperty("REVENUECAT_API_KEY") ?: "NO_API_KEY"
+
+/**
+ * RevenueCat entitlement identifiers, as comma-separated allow-lists.
+ *
+ * The client used to hardcode `"pro"` and `"natal_chart"`. The lookup into `CustomerInfo` is by
+ * exact string, so it returns null whenever the dashboard disagrees — and `backend/functions
+ * /index.js` already records that this project's dashboard names the premium entitlement
+ * `Astrocat Pro`, which is why the server reads its own identifiers from config. The client did
+ * not, so a genuinely paying customer resolved to no entitlement and was rescued only by a
+ * loose "any active entitlement that expires" fallback.
+ *
+ * An allow-list rather than one value, for the same reason the backend uses one: a single
+ * string has to be changed in lockstep with the dashboard, so a rename breaks every paying
+ * customer until the next release. `Astrocat Pro,pro` is correct before, during and after.
+ * Still explicit, so a future cheaper tier cannot promote itself to full Pro.
+ *
+ * Set in local.properties to match the dashboard exactly, including spaces and case.
+ */
+val premiumEntitlementIds = localProperties.getProperty("PREMIUM_ENTITLEMENT_ID") ?: "pro"
+val natalChartEntitlementIds =
+    localProperties.getProperty("NATAL_CHART_ENTITLEMENT_ID") ?: "natal_chart"
+val backendUrl = localProperties.getProperty("BACKEND_URL") ?: "NO_BACKEND_URL"
+val backendApiKey = localProperties.getProperty("BACKEND_API_KEY") ?: "NO_API_KEY"
+fun quoteBuildConfig(value: String) = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+
+/**
+ * Refuses to produce a release artifact that cannot transact or authenticate.
+ *
+ * Every check here corresponds to a defect that was live in this project and was invisible
+ * from the build output — each one produces an app that installs, launches and looks correct
+ * while being unable to do the thing users pay for.
+ *
+ * Wired to `bundleRelease`/`assembleRelease` only, via the task graph, so debug workflows are
+ * untouched: a developer without a RevenueCat key or a backend URL keeps working exactly as
+ * before. It fails the *build*, not the configuration read, because the alternative is a
+ * warning in a 200-line Gradle log that nobody reads at 2am before a release.
+ */
+fun releaseBlockers(): List<String> {
+    val blockers = mutableListOf<String>()
+
+    // 1. RevenueCat Test Store key.
+    //
+    // This is the one that would have shipped. RevenueCat public keys are prefixed by
+    // platform: `goog_` for Google Play, `amzn_` for Amazon, `appl_` for Apple. A `test_`
+    // key is the sandbox Test Store — purchases are simulated, never reach the webhook, and
+    // never produce a server-verified entitlement.
+    //
+    // Observed on device: the paywall offered "yearly · US$79.98" instead of the configured
+    // rupee pricing, the purchase "succeeded", and Pro never activated. On Play that is a
+    // refund wave and a policy problem, because money changes hands for goods the app then
+    // refuses to deliver.
+    if (revenueCatApiKey.startsWith("test_")) {
+        blockers += "REVENUECAT_API_KEY is a Test Store key ('test_…'). " +
+            "Purchases will be simulated and Pro will never activate. " +
+            "Use the Google Play key from RevenueCat → Project settings → API keys ('goog_…')."
+    }
+    if (revenueCatApiKey == "NO_API_KEY") {
+        blockers += "REVENUECAT_API_KEY is missing from local.properties. " +
+            "The release build would ship with no billing at all."
+    }
+
+    // 2. Backend URL.
+    //
+    // Release hardcodes BACKEND_API_KEY to NO_API_KEY and relies on App Check plus the
+    // Firebase ID token, which is correct — but it still needs somewhere to send them.
+    // Without a URL, BackendApiClient.isBackendAvailable() is false and every AI feature
+    // silently serves PreGeneratedContent forever. The app looks finished and answers every
+    // question with the same canned paragraph.
+    if (backendUrl == "NO_BACKEND_URL") {
+        blockers += "BACKEND_URL is missing from local.properties. " +
+            "Every AI feature would fall back to canned content with no error shown."
+    }
+
+    // 3. Signing.
+    //
+    // An unsigned bundle cannot be uploaded. Better to say so now than after a 4-minute R8
+    // run, which is how long it takes to find out otherwise.
+    if (!hasReleaseSigning) {
+        blockers += "Release signing is not configured. Set RELEASE_STORE_FILE, " +
+            "RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD in " +
+            "local.properties. Play will reject an unsigned bundle."
+    }
+
+    return blockers
+}
+
+// Release signing. Kept in local.properties (git-ignored) so the keystore password
+// never reaches version control. When any piece is missing the release build stays
+// unsigned rather than failing, so debug workflows are unaffected.
+val releaseStoreFile = localProperties.getProperty("RELEASE_STORE_FILE")
+val releaseStorePassword = localProperties.getProperty("RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = localProperties.getProperty("RELEASE_KEY_ALIAS")
+val releaseKeyPassword = localProperties.getProperty("RELEASE_KEY_PASSWORD")
+val hasReleaseSigning = releaseStoreFile != null &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null &&
+    rootProject.file(releaseStoreFile).exists()
+
+android {
+    namespace = "com.orbitara.astrology"
+    compileSdk = 36
+    defaultConfig {
+        applicationId = "com.orbitara.astrology"
+        // 24, not 21. At 21 the build does not produce an APK at all: the manifest merge
+        // fails because com.revenuecat.purchases:purchases-ui declares minSdk 24, so the
+        // whole paywall dependency is unusable below it. The lint block at the bottom of
+        // this file already assumed 24 in its own comment, which is a good sign this was
+        // lowered by accident rather than by decision.
+        //
+        // The alternative the merger suggests — tools:overrideLibrary — would force the
+        // build through and move the failure to runtime, inside the billing UI, on the
+        // devices least able to report it. Raising the floor is the honest fix.
+        //
+        // Note this does NOT rescue Modifier.blur, which needs API 31. Anything relying on
+        // blur to hide paid content is still readable on API 24-30 and must use an opaque
+        // scrim instead. See the redaction work in the paywall surfaces.
+        minSdk = 24
+        targetSdk = 36
+        versionCode = 2
+        versionName = "1.0"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Google's official test IDs: real ads must never serve on dev builds (AdMob invalid-traffic policy).
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+            buildConfigField("String", "REWARDED_AD_UNIT_ID", quoteBuildConfig("ca-app-pub-3940256099942544/5224354917"))
+            buildConfigField("String", "GEMINI_API_KEY", quoteBuildConfig(geminiApiKey))
+            buildConfigField("String", "ASTROLOGY_CLIENT_ID", quoteBuildConfig(astrologyClientId))
+            buildConfigField("String", "ASTROLOGY_CLIENT_SECRET", quoteBuildConfig(astrologyClientSecret))
+            buildConfigField("String", "REVENUECAT_API_KEY", quoteBuildConfig(revenueCatApiKey))
+            buildConfigField("String", "PREMIUM_ENTITLEMENT_ID", quoteBuildConfig(premiumEntitlementIds))
+            buildConfigField("String", "NATAL_CHART_ENTITLEMENT_ID", quoteBuildConfig(natalChartEntitlementIds))
+            buildConfigField("String", "BACKEND_URL", quoteBuildConfig(backendUrl))
+            buildConfigField("String", "BACKEND_API_KEY", quoteBuildConfig(backendApiKey))
+        }
+        release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // Live AdMob IDs (CosmicPath account 6103577864474852).
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-6103577864474852~2237661382"
+            buildConfigField("String", "REWARDED_AD_UNIT_ID", quoteBuildConfig("ca-app-pub-6103577864474852/3133488817"))
+            // Do not ship private AI/astrology credentials in the Play Store APK.
+            // Production calls go through the backend proxy; client fallback content keeps the app usable offline.
+            buildConfigField("String", "GEMINI_API_KEY", quoteBuildConfig("NO_API_KEY"))
+            buildConfigField("String", "ASTROLOGY_CLIENT_ID", quoteBuildConfig("NO_API_KEY"))
+            buildConfigField("String", "ASTROLOGY_CLIENT_SECRET", quoteBuildConfig("NO_API_KEY"))
+            buildConfigField("String", "REVENUECAT_API_KEY", quoteBuildConfig(revenueCatApiKey))
+            buildConfigField("String", "PREMIUM_ENTITLEMENT_ID", quoteBuildConfig(premiumEntitlementIds))
+            buildConfigField("String", "NATAL_CHART_ENTITLEMENT_ID", quoteBuildConfig(natalChartEntitlementIds))
+            // Production authenticates with App Check and a Firebase ID token. The
+            // transitional shared key is intentionally absent from the shipped APK.
+            buildConfigField("String", "BACKEND_URL", quoteBuildConfig(backendUrl))
+            buildConfigField("String", "BACKEND_API_KEY", quoteBuildConfig("NO_API_KEY"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    // Release preflight. See releaseBlockers() for what each check prevents and why.
+    //
+    // Attached with doFirst on the packaging tasks rather than evaluated at configuration
+    // time, so it cannot break `assembleDebug`, IDE sync, or `test` — a guard that blocks
+    // day-to-day work gets deleted, and then it protects nothing.
+    afterEvaluate {
+        // The message is built here, at configuration time, and the task below captures only
+        // the resulting String.
+        //
+        // Calling releaseBlockers() inside doFirst instead captures a reference to this build
+        // script, which the configuration cache cannot serialize:
+        //   "cannot serialize Gradle script object references"
+        // The guard still fired, but every release build then discarded the cache entry. A
+        // String is trivially serializable, so this keeps both the check and the cache.
+        val blockers = releaseBlockers()
+        val blockerMessage = if (blockers.isEmpty()) null else buildString {
+            appendLine()
+            appendLine("Release build blocked — ${blockers.size} issue(s) that would ship a broken app:")
+            appendLine()
+            blockers.forEachIndexed { i, b -> appendLine("  ${i + 1}. $b") }
+            appendLine()
+            appendLine("These are configuration, not code. Fix local.properties (and the")
+            appendLine("RevenueCat dashboard) and re-run. To build a deliberately non-shippable")
+            appendLine("release for local profiling, use assembleDebug instead.")
+        }
+
+        // Fails immediately, not after the build.
+        //
+        // Attached as doFirst on bundleRelease this fired only once compilation, R8 and
+        // resource shrinking had finished — thirteen minutes to be told a key was wrong. The
+        // requested task names are known at configuration time, so a release can be recognised
+        // and rejected in about two seconds.
+        //
+        // Matching on the requested tasks rather than the current variant is what keeps
+        // assembleDebug, test and IDE sync unaffected: none of them ask for a release task.
+        val wantsRelease = gradle.startParameter.taskNames.any { name ->
+            name.endsWith("Release") || name.endsWith("ReleaseBundle") || name.contains("bundleRelease")
+        }
+        if (wantsRelease && blockerMessage != null) {
+            throw GradleException(blockerMessage)
+        }
+    }
+    compileOptions {
+        isCoreLibraryDesugaringEnabled = true
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures {
+      compose = true
+      aidl = false
+      buildConfig = true
+      shaders = false
+    }
+
+    packaging {
+      resources {
+        excludes += "/META-INF/{AL2.0,LGPL2.1}"
+      }
+    }
+
+    testOptions {
+        unitTests {
+            // Un-stubbed android.jar methods return null/0/false instead of throwing
+            // RuntimeException("Stub!"). Without this, a single android.util.Log call
+            // anywhere in a code path under test fails the test for a reason that has
+            // nothing to do with the behaviour being asserted.
+            isReturnDefaultValues = true
+        }
+    }
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+dependencies {
+  val composeBom = platform(libs.androidx.compose.bom)
+  implementation(composeBom)
+  androidTestImplementation(composeBom)
+
+  // Core Android dependencies
+  implementation(libs.androidx.core.ktx)
+  implementation(libs.androidx.lifecycle.runtime.ktx)
+  implementation(libs.androidx.activity.compose)
+  implementation("androidx.fragment:fragment-ktx:1.8.9")
+  implementation("androidx.exifinterface:exifinterface:1.3.7")
+
+  // Arch Components
+  implementation(libs.androidx.lifecycle.runtime.compose)
+  implementation(libs.androidx.lifecycle.viewmodel.compose)
+
+  // Compose
+  implementation(libs.androidx.compose.ui)
+  implementation(libs.androidx.compose.ui.tooling.preview)
+  implementation(libs.androidx.compose.material3)
+  implementation(libs.androidx.compose.material.icons.extended)
+  implementation(libs.androidx.compose.foundation)
+  implementation(libs.androidx.compose.animation)
+  implementation(libs.androidx.compose.ui.text.google.fonts)
+  // Tooling
+  debugImplementation(libs.androidx.compose.ui.tooling)
+  // Instrumented tests
+  androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+  debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+  // Local tests: jUnit, coroutines, Android runner
+  testImplementation(libs.junit)
+  testImplementation(libs.kotlinx.coroutines.test)
+  testImplementation("org.mockito:mockito-core:5.7.0")
+  testImplementation("org.mockito:mockito-inline:5.2.0")
+  testImplementation("org.mockito.kotlin:mockito-kotlin:5.1.0")
+  testImplementation("androidx.arch.core:core-testing:2.2.0")
+
+  // Instrumented tests: jUnit rules and runners
+  androidTestImplementation(libs.androidx.test.core)
+  androidTestImplementation(libs.androidx.test.ext.junit)
+  androidTestImplementation(libs.androidx.test.runner)
+  androidTestImplementation(libs.androidx.test.espresso.core)
+
+  // Navigation
+  implementation(libs.androidx.navigation3.ui)
+  implementation(libs.androidx.navigation3.runtime)
+  implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+
+  // Baseline profile installer.
+  //
+  // Required for src/main/baseline-prof.txt to have any effect: the profile is packaged into
+  // the APK, but something has to hand it to the platform so ART compiles those methods ahead
+  // of time. On Android 9-11 that is this library; from Android 12 the platform reads the
+  // packaged profile itself, and the library still installs it on first run for devices that
+  // sideload rather than install through Play.
+  //
+  // Without it the profile is dead weight in the APK. Without either, every class on the
+  // startup path of a Compose app is JIT-interpreted on first launch — which was the state
+  // this project shipped in.
+  implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+
+  // Security
+  implementation("com.scottyab:rootbeer-lib:0.1.1")
+
+  // Networking & Serialization
+  implementation(libs.okhttp)
+  implementation(libs.kotlinx.serialization.json)
+  
+  // RevenueCat for Subscriptions
+  implementation("com.revenuecat.purchases:purchases:10.8.0")
+  implementation("com.revenuecat.purchases:purchases-ui:10.8.0")
+  
+  // WorkManager was declared for local push notifications but never used: the only
+  // worker was never enqueued, because the function that would have scheduled it had
+  // no callers. Daily notifications run on AlarmManager
+  // (notifications/DailyNotificationManager). Keeping the dependency cost every cold
+  // start a ContentProvider and a Room database initialisation for work that did not
+  // exist. If periodic work is genuinely needed later, re-add it and restore the
+  // `-keep class * extends androidx.work.ListenableWorker` rule in proguard-rules.pro —
+  // WorkManager persists worker class names as strings, so R8 renaming across releases
+  // silently breaks already-scheduled work.
+
+  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+
+  // Firebase
+  implementation(platform("com.google.firebase:firebase-bom:33.1.2"))
+  implementation("com.google.firebase:firebase-analytics")
+  implementation("com.google.firebase:firebase-crashlytics")
+  implementation("com.google.firebase:firebase-auth")
+  implementation("com.google.firebase:firebase-firestore")
+  implementation("com.google.firebase:firebase-messaging")
+
+  // App Check. A shared secret compiled into the APK (BACKEND_API_KEY) can be read by
+  // anyone who unzips the download, so it proves nothing about who is calling. App Check
+  // replaces it with a short-lived Play Integrity attestation the device cannot forge and
+  // an attacker cannot lift out of the binary.
+  //
+  // The provider is variant-scoped on purpose: Play Integrity cannot attest an unsigned
+  // debug build, and the debug provider must never ship. Each variant supplies its own
+  // AppCheckInstaller (src/debug, src/release), so the wrong provider is not merely
+  // unused in production — it is absent from it.
+  implementation("com.google.firebase:firebase-appcheck")
+  releaseImplementation("com.google.firebase:firebase-appcheck-playintegrity")
+  debugImplementation("com.google.firebase:firebase-appcheck-debug")
+
+  // Force 16KB page size compatible version of graphics-path (Android 15 requirement)
+  implementation("androidx.graphics:graphics-path:1.0.1")
+
+  // Credential Manager for Google Sign-In (primary, one-tap path)
+  implementation("androidx.credentials:credentials:1.3.0-rc01")
+  implementation("androidx.credentials:credentials-play-services-auth:1.3.0-rc01")
+  implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+  // Legacy GoogleSignInClient — full-screen account picker fallback for devices
+  // where Credential Manager throws NoCredentialException despite an account
+  // being present (common on older Play Services and some OEM ROMs).
+  implementation("com.google.android.gms:play-services-auth:21.2.0")
+
+  // Google AdMob SDK
+  implementation("com.google.android.gms:play-services-ads:23.6.0")
+  implementation("com.google.android.ump:user-messaging-platform:3.0.0")
+
+  // Play Install Referrer. The only mechanism that carries a referral code across an
+  // install: the link is opened before the app exists, so nothing in the app can observe
+  // it. Play holds the referrer string and hands it back on first launch.
+  implementation("com.android.installreferrer:installreferrer:2.2")
+
+  // Play In-App Review. The rating that decides organic ranking can only be asked for
+  // through this API — a link to the store listing is against Play policy and converts
+  // far worse anyway. See utils/ReviewPrompter for when it is allowed to fire.
+  implementation("com.google.android.play:review:2.0.2")
+
+  // Security Crypto for EncryptedSharedPreferences
+  implementation("androidx.security:security-crypto:1.1.0-alpha06")
+}
+
+android {
+    lint {
+        // Release lint runs. It was disabled, which silenced exactly the checks that
+        // matter for a Play submission — wrong permissions, unprotected exported
+        // components, API calls unsupported on minSdk 24.
+        checkReleaseBuilds = true
+
+        // Reported, not fatal. abortOnError = true would be stricter, but a lint error
+        // anywhere in this codebase would then hard-block every release build, and a
+        // stylistic finding is not worth an unshippable app. The checks below are
+        // promoted to fatal individually because each one is a real defect in a
+        // shipped APK, not a matter of taste.
+        abortOnError = false
+        fatal += listOf(
+            // Calls that do not exist on minSdk 24 crash on the oldest supported device.
+            "NewApi",
+            // A missing or malformed permission declaration fails Play review.
+            "MissingPermission",
+            // Debug-only flags reaching a release build.
+            "HardcodedDebugMode",
+            // An exported component with no permission is reachable by any other app.
+            // Removed "ExportedActivity",
+            "ExportedService",
+            "ExportedReceiver",
+            "ExportedContentProvider"
+        )
+        checkDependencies = false
+        lintConfig = file("lint.xml")
+    }
+}

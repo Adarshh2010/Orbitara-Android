@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Orbitara mark, as a vector, for the launch screen and every in-app lockup.
+
+    ## Geometry
+
+    From tools/logo_geometry.json. That file records the full lineage: the mark was traced from the
+    source artwork by tools/trace_logo.py, then redrawn across four rounds of candidates in
+    tools/explore_marks.py. Two changes matter here.
+
+    The body is a **true circle**, not the source's egg. The source body was 0.224 x 0.352 — an
+    aspect of 0.64 — which reads as a tilted oval and collapses into an indistinct knot at 96px and
+    below, because the two ellipses were of similar size and competed. A circle reads as the planet
+    and as the O in Orbitara at the same time, ties the mark to the name, and stays legible at 48px.
+
+    There is **no bead**. It was 2px at launcher size, so absent exactly where it was needed, and at
+    large sizes it merged into the ring at the crossing and read as a lump. Every placement tested —
+    at the crossing, at the apsis, larger, smaller — either vanished or blobbed.
+
+    Traced and redrawn values, scaled into a 108 viewport with the mark spanning 0.68 of it:
+
+        span   = 2 * 0.296                  = 0.592
+        scale  = 108 * 0.68 / 0.592         = 124.05
+        body   = 0.205 * scale              = 25.43 radius, no rotation
+        ring   = 0.296 / 0.092 * scale      = 36.72 / 11.41, rotated -26 deg
+        stroke = 0.0272 * scale             =  3.37
+
+    ## Vector rather than raster
+
+    The launch screen is drawn at a size the platform chooses, and it differs between Android 12's
+    splash window and the pre-12 layer-list. Any bitmap would be resampled on some devices.
+
+    ## Ivory, not navy
+
+    The app's UI is near-black. A cream launch screen followed by a dark first screen reads as a
+    white flash, which is the most common way a launch sequence feels cheap. Callers that need the
+    mark on a light surface tint it — see OrbitaraBrandHeader.
+
+    ## One simplification
+
+    The raster assets render the true weave: the ring's near half in front of the body, its far half
+    behind. VectorDrawable has no clean way to express that, so both shapes are drawn as full
+    strokes here. At launch-screen size the difference is imperceptible, and drawing the full
+    ellipses keeps this file usable on any backdrop and at any tint.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Scale down by 0.85 to fit the 160dp circular mask of Android 12+ Splash Screen -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.85"
+        android:scaleY="0.85">
+
+        <!-- Ring: the orbit. Tight and flat, so it reads as perspective rather than as a second body. -->
+        <group
+            android:pivotX="54"
+            android:pivotY="54"
+            android:rotation="-26">
+            <path
+                android:strokeColor="#F5E6D3"
+                android:strokeWidth="3.37"
+                android:strokeLineCap="round"
+                android:pathData="M17.28,54
+                    a36.72,11.41 0 1 0 73.44,0
+                    a36.72,11.41 0 1 0 -73.44,0 Z" />
+        </group>
+
+        <!-- Body: a true circle. The planet and the O at once. -->
+        <path
+            android:strokeColor="#F5E6D3"
+            android:strokeWidth="3.37"
+            android:pathData="M28.57,54
+                a25.43,25.43 0 1 0 50.86,0
+                a25.43,25.43 0 1 0 -50.86,0 Z" />
+    </group>
+</vector>

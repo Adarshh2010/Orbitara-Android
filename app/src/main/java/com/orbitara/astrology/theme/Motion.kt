@@ -1,0 +1,171 @@
+package com.orbitara.astrology.theme
+
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.semantics.Role
+import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.utils.rememberHapticFeedback
+
+/**
+ * Animation timing and press feedback, as tokens.
+ *
+ * ## Why this file exists
+ *
+ * Durations were scattered as literals across the UI — `tween(220)`, `tween(300)`, `tween(360)`,
+ * `tween(420)`, `tween(500)`, `tween(800)`, `delay(1400)` — chosen per call site with no shared
+ * scale. The visible consequence is that two adjacent transitions on the same screen ran at
+ * different speeds for no reason, which is precisely the "nothing should feel like a different
+ * developer built it" problem: inconsistent motion reads as inconsistent quality even when every
+ * individual choice is defensible.
+ *
+ * Four durations cover essentially everything this app does. Naming them makes the outlier
+ * obvious — a `tween(800)` is now visibly not one of the four, and has to justify itself.
+ *
+ * ## Why the numbers are these numbers
+ *
+ * They follow Apple's own scale, which is tighter than Material's. iOS interface animations
+ * cluster around 200-350 ms, and the platform's default view transition is 250 ms; Material's
+ * standard is 300 ms with large-surface transitions running to 500. Since the product is
+ * explicitly iOS-inspired, matching the shorter scale is what makes it feel native to the thing
+ * it is imitating rather than like a Material app in a dark theme. Anything above [Deliberate] is
+ * slow enough that a user notices they are waiting for the interface.
+ */
+object CosmicMotion {
+
+    /** 120 ms. Press states, selection changes, anything that must feel instantaneous. */
+    const val Instant = 120
+
+    /** 200 ms. The default. Fades, colour changes, small reveals. */
+    const val Quick = 200
+
+    /** 300 ms. Content swaps, sheet contents, list item entrances. */
+    const val Standard = 300
+
+    /**
+     * 420 ms. Screen-level transitions and anything crossing a large distance.
+     *
+     * The ceiling on purpose. A transition longer than this is either moving too far or is being
+     * used to conceal work, and the honest fix for concealed work is a progress indicator.
+     */
+    const val Deliberate = 420
+
+    /** The one easing curve. iOS decelerates into rest; nothing here should bounce. */
+    val Easing: Easing = FastOutSlowInEasing
+
+    /**
+     * How far a control shrinks while held.
+     *
+     * 0.97 rather than the 0.9-ish that reads as playful. On a control the size of a button the
+     * smaller value is legible as a press without becoming an animation the user watches, which
+     * is the distinction between feedback and decoration.
+     */
+    const val PressScale = 0.97f
+
+    /** A slightly deeper press for large tappable surfaces, where 0.97 is imperceptible. */
+    const val PressScaleLarge = 0.95f
+}
+
+/**
+ * Make any surface feel like an iOS control: scale on press, optional haptic, no ripple.
+ *
+ * ## Why this is a modifier rather than three copies of the same twelve lines
+ *
+ * It was three copies. `LiveSkyModule` had one for the planet card and another for the retry
+ * pill, `SystemNoticeCard` had a third for its actions, and each independently declared a
+ * `MutableInteractionSource`, collected `isPressed`, and animated a scale — with slightly
+ * different values, because they were written at different times. That is the "reusable
+ * components rather than one-off styling" requirement failing in the small, and it is how a
+ * design system erodes: never in one large decision, always in the fourth copy of something.
+ *
+ * ## Why the ripple is suppressed
+ *
+ * `indication = null` is doing real work. A Material ripple spreads from the touch point and is
+ * one of the strongest platform tells there is — a user who has used an iPhone reads it
+ * immediately as "this is an Android app", regardless of the rest of the styling. A uniform scale
+ * is what iOS does, and on a dark surface it is also more legible than a ripple.
+ *
+ * ## Accessibility
+ *
+ * Honours the system's reduce-motion setting through [LocalMotionPreferences]: with animation
+ * scale at zero the scale change is skipped entirely rather than merely shortened, because a
+ * 1-frame jump between two sizes is worse than no feedback at all. The haptic still fires, so the
+ * control still confirms the press through a channel that is not motion.
+ *
+ * @param enabled false disables both the click and the feedback, so a disabled control does not
+ *   animate under a press it is going to ignore.
+ * @param haptic the pattern to play on press, or null for silent controls. Defaults to
+ *   [HapticFeedbackType.Selection], which is the right weight for a tap that navigates or picks.
+ * @param scaleTo the pressed scale. Use [CosmicMotion.PressScaleLarge] for full-width surfaces.
+ */
+fun Modifier.pressable(
+    enabled: Boolean = true,
+    haptic: HapticFeedbackType? = HapticFeedbackType.Selection,
+    scaleTo: Float = CosmicMotion.PressScale,
+    role: Role = Role.Button,
+    onClick: () -> Unit,
+): Modifier = composed {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val motion = LocalMotionPreferences.current
+    val hapticFeedback = rememberHapticFeedback()
+
+    val target = if (pressed && enabled) scaleTo else 1f
+    val scale by animateFloatAsState(
+        targetValue = if (motion.reduceMotion) 1f else target,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "pressable_scale",
+    )
+
+    this
+        .scale(scale)
+        .clickable(
+            interactionSource = interaction,
+            indication = null,
+            enabled = enabled,
+            role = role,
+        ) {
+            haptic?.let { hapticFeedback.play(it) }
+            onClick()
+        }
+}
+
+/**
+ * The press scale on its own, for surfaces whose click is already wired elsewhere.
+ *
+ * Exists because a few call sites need the feel without taking over the click — a row inside a
+ * `LazyColumn` whose click carries item state, for instance. Prefer [pressable] where possible;
+ * this cannot suppress a ripple it does not own.
+ */
+@Composable
+fun rememberPressScale(
+    interactionSource: MutableInteractionSource,
+    scaleTo: Float = CosmicMotion.PressScale,
+): Float {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val motion = LocalMotionPreferences.current
+    val scale by animateFloatAsState(
+        targetValue = if (motion.reduceMotion) 1f else if (pressed) scaleTo else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "press_scale",
+    )
+    return scale
+}

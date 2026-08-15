@@ -1,0 +1,892 @@
+package com.orbitara.astrology.data
+
+import android.app.Activity
+import android.content.Context
+import com.revenuecat.purchases.CustomerInfo
+import com.revenuecat.purchases.Package
+import com.revenuecat.purchases.Purchases
+import com.revenuecat.purchases.PurchasesError
+import com.revenuecat.purchases.interfaces.ReceiveCustomerInfoCallback
+import com.revenuecat.purchases.interfaces.LogInCallback
+import com.revenuecat.purchases.interfaces.ReceiveOfferingsCallback
+import com.revenuecat.purchases.models.StoreTransaction
+import com.revenuecat.purchases.Offerings
+import com.revenuecat.purchases.interfaces.PurchaseCallback
+import com.revenuecat.purchases.PurchaseParams
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.lang.ref.WeakReference
+import kotlin.coroutines.resume
+
+/**
+ * Outcome of the most recent billing operation, so the UI can report success and
+ * failure instead of silently doing nothing.
+ *
+ * Every RevenueCat callback in this class previously had an empty `onError` body, which
+ * meant a declined card, an unconfigured product, or a network failure all looked
+ * identical to the user: the button did nothing at all.
+ */
+sealed interface PurchaseResult {
+    /** Nothing in flight; nothing to report. */
+    data object Idle : PurchaseResult
+
+    /** A purchase or restore is running. Screens use this to disable their buttons. */
+    data object InProgress : PurchaseResult
+
+    /**
+     * Purchase completed. [creditsGranted] is 0 for subscription purchases.
+     *
+     * [deliveryPending] marks the case where the receipt is verified but the entitlement has
+     * not landed yet — a real success whose effect is still in flight, which happens when the
+     * backend is unreachable at the moment of purchase. It is a flag rather than something a
+     * screen infers from [message], because both this and the genuinely-already-reconciled
+     * case arrive as a Success with `creditsGranted == 0`, and the two need opposite copy:
+     * telling a buyer their "balance is up to date" when the credits have not arrived is a
+     * false confirmation on the one path where money has already left their account.
+     */
+    data class Success(
+        val message: String,
+        val creditsGranted: Int = 0,
+        val deliveryPending: Boolean = false,
+    ) : PurchaseResult
+
+    /** The user backed out. Not an error — screens should not show an alert for this. */
+    data object Cancelled : PurchaseResult
+
+    /** Something failed. [message] is safe to display. */
+    data class Error(val message: String) : PurchaseResult
+}
+
+class BillingManager(context: Context) {
+
+    /**
+     * Application context. This class is held by [SubscriptionManager] for the life of
+     * the process, so it must never retain an Activity — doing so leaks the Activity
+     * and leaves a stale reference behind after configuration change.
+     */
+    private val appContext: Context = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * The Activity to launch billing flows from, held weakly and refreshed by
+     * [attachActivity]. Weak so a destroyed Activity can still be collected, and
+     * re-attached so the reference is never stale across recreation.
+     */
+    private var activityRef: WeakReference<Activity?> = WeakReference(null)
+
+    private val _isBillingClientReady = MutableStateFlow(true) // RevenueCat handles its own readiness
+    val isBillingClientReady: StateFlow<Boolean> = _isBillingClientReady.asStateFlow()
+
+    private val _premiumProductDetails = MutableStateFlow<Package?>(null)
+    val premiumProductDetails: StateFlow<Package?> = _premiumProductDetails.asStateFlow()
+
+    private val _yearlyProductDetails = MutableStateFlow<Package?>(null)
+    val yearlyProductDetails: StateFlow<Package?> = _yearlyProductDetails.asStateFlow()
+
+    private val _allPackages = MutableStateFlow<List<Package>>(emptyList())
+    val allPackages: StateFlow<List<Package>> = _allPackages.asStateFlow()
+
+    /**
+     * The one-time natal chart unlock, resolved from RevenueCat.
+     *
+     * Null until offerings load, or if the product is not configured in the dashboard. The
+     * unlock page reads [Package.product]'s localised price from this rather than printing
+     * a hardcoded "$7.99", so a user in India sees rupees and a repricing needs no release.
+     */
+    private val _natalChartPackage = MutableStateFlow<Package?>(null)
+    val natalChartPackage: StateFlow<Package?> = _natalChartPackage.asStateFlow()
+
+    /**
+     * The extra compatibility report, resolved from RevenueCat. Same reason as
+     * [natalChartPackage] for reading the price off the package: the paywall prints the
+     * localised store price, not a hardcoded "$5".
+     */
+    private val _compatibilityReportPackage = MutableStateFlow<Package?>(null)
+    val compatibilityReportPackage: StateFlow<Package?> = _compatibilityReportPackage.asStateFlow()
+
+    /**
+     * Resolved credit-pack packages, keyed by [CreditPack.productId].
+     *
+     * Resolved once when offerings load, rather than by a fresh `getOfferings` call inside
+     * every purchase. The old shape fetched the catalogue again on each tap and searched only
+     * `offerings.current`, so the buy screen could not tell an unavailable pack from an
+     * unfetched one and had to render "Fetching…" or "Unavailable" by guessing from a
+     * separate flag.
+     */
+    private val _creditPackages = MutableStateFlow<Map<String, Package>>(emptyMap())
+    val creditPackages: StateFlow<Map<String, Package>> = _creditPackages.asStateFlow()
+
+    data class PurchaseState(
+        val surface: AnalyticsManager.PaywallSurface? = null,
+        val result: PurchaseResult = PurchaseResult.Idle,
+    )
+
+    private val _purchaseState = MutableStateFlow(PurchaseState())
+    val purchaseState: StateFlow<PurchaseState> = _purchaseState.asStateFlow()
+
+    /** True once offerings have loaded, so screens can tell "loading" from "unavailable". */
+    private val _offeringsLoaded = MutableStateFlow(false)
+    val offeringsLoaded: StateFlow<Boolean> = _offeringsLoaded.asStateFlow()
+
+    /** True while an offerings fetch is in flight, so a retry button can show progress. */
+    private val _offeringsRefreshing = MutableStateFlow(false)
+    val offeringsRefreshing: StateFlow<Boolean> = _offeringsRefreshing.asStateFlow()
+
+    init {
+        refreshOfferings()
+        scope.launch {
+            FirebaseAuthTokenProvider.uid()?.let(::bindToUser)
+            BackendApiClient.refreshAccountState(reconcilePurchases = true)
+        }
+
+        // Restore/Check current status. Guarded for the same reason as refreshOfferings():
+        // `Purchases.sharedInstance` throws when configure() was skipped for a missing key.
+        if (Purchases.isConfigured) {
+            Purchases.sharedInstance.getCustomerInfo(object : ReceiveCustomerInfoCallback {
+                override fun onReceived(customerInfo: CustomerInfo) {
+                    handleCustomerInfo(customerInfo)
+                }
+
+                override fun onError(error: PurchasesError) {
+                    // Startup entitlement check. Deliberately not surfaced: the user did not
+                    // ask for anything yet, and locally persisted premium state still stands.
+                }
+            })
+        }
+    }
+
+    /** Called from the Activity's onCreate/onResume so billing flows have a live host. */
+    fun attachActivity(activity: Activity) {
+        activityRef = WeakReference(activity)
+    }
+
+    /** Called from the Activity's onDestroy. Only clears if it still owns the reference. */
+    fun detachActivity(activity: Activity) {
+        if (activityRef.get() === activity) activityRef.clear()
+    }
+
+    private fun currentActivity(): Activity? = activityRef.get()?.takeIf { !it.isFinishing }
+
+    fun consumePurchaseResult() {
+        _purchaseState.value = PurchaseState()
+    }
+
+    /**
+     * Mark a purchase as starting on [surface].
+     *
+     * The surface is recorded before the result so that a collector reading both in one
+     * recomposition can never see `InProgress` attributed to the previous surface.
+     */
+    private fun beginPurchase(surface: AnalyticsManager.PaywallSurface) {
+        _purchaseState.value = PurchaseState(surface, PurchaseResult.InProgress)
+    }
+
+    /** Report a failure that happened before the store was ever reached. */
+    private fun failBeforeCheckout(
+        surface: AnalyticsManager.PaywallSurface,
+        message: String,
+    ) {
+        _purchaseState.value = PurchaseState(surface, PurchaseResult.Error(message))
+    }
+
+    /**
+     * Re-verify entitlement against the store, and re-fetch the catalogue if it is missing.
+     *
+     * Called when the app returns to the foreground. Before this existed, entitlement was
+     * reconciled only in `init` — that is, once per process — plus on purchase and restore. Three
+     * consequences, all of which look like bugs in the paywall rather than in the refresh policy:
+     *
+     * 1. **A purchase that completes while the app is backgrounded was never noticed.** Play can
+     *    finish a transaction after the user leaves for a bank authentication step or a payment
+     *    method fix; on return, the app still showed the paywall for something they had just paid
+     *    for. Nothing retried until the process died.
+     * 2. **A cancellation or refund persisted until the next cold start.** Since the entitlement
+     *    cache is now read on launch (see `SubscriptionManager.initialize`), a process that stays
+     *    alive for days would keep serving Pro after it lapsed.
+     * 3. **A failed first offerings fetch was permanent.** A user who opened the app offline, went
+     *    to settings to enable data, and came back still saw "unavailable" on every purchase
+     *    surface.
+     *
+     * Cheap to call: RevenueCat serves `getCustomerInfo` from its own cache within a short window,
+     * and offerings are only re-fetched when a package is actually missing — so a warm resume
+     * costs nothing.
+     */
+    fun refreshEntitlements() {
+        if (!Purchases.isConfigured) return
+
+        // Only re-fetch the catalogue when something is genuinely absent. Refreshing
+        // unconditionally on every resume would be a network call per foreground for a catalogue
+        // that changes at the pace of a dashboard edit.
+        if (_premiumProductDetails.value == null ||
+            _natalChartPackage.value == null ||
+            _compatibilityReportPackage.value == null
+        ) {
+            refreshOfferings()
+        }
+
+        Purchases.sharedInstance.getCustomerInfo(object : ReceiveCustomerInfoCallback {
+            override fun onReceived(customerInfo: CustomerInfo) {
+                handleCustomerInfo(customerInfo)
+            }
+
+            override fun onError(error: PurchasesError) {
+                // Silent, deliberately. The user did not ask for this and the locally cached
+                // entitlement still stands; surfacing a store error on every offline resume would
+                // train people to dismiss errors that matter.
+            }
+        })
+    }
+
+    fun bindToUser(uid: String) {
+        if (!Purchases.isConfigured || uid.isBlank()) return
+        if (Purchases.sharedInstance.appUserID == uid) return
+        Purchases.sharedInstance.logIn(uid, object : LogInCallback {
+            override fun onReceived(customerInfo: CustomerInfo, created: Boolean) {
+                handleCustomerInfo(customerInfo)
+            }
+
+            override fun onError(error: PurchasesError) = Unit
+        })
+    }
+
+    suspend fun logOutCurrentUser() {
+        if (!Purchases.isConfigured || Purchases.sharedInstance.isAnonymous) return
+        suspendCancellableCoroutine { continuation ->
+            Purchases.sharedInstance.logOut(object : ReceiveCustomerInfoCallback {
+                override fun onReceived(customerInfo: CustomerInfo) {
+                    if (continuation.isActive) continuation.resume(Unit)
+                }
+
+                override fun onError(error: PurchasesError) {
+                    if (continuation.isActive) continuation.resume(Unit)
+                }
+            })
+        }
+    }
+
+    /**
+     * Re-fetch the store catalogue.
+     *
+     * Public, and that is the point. This used to be private and called only from `init`,
+     * which meant a single failed fetch was permanent for the life of the process: a cold
+     * start with no connection left every package null, `offeringsLoaded` true, and every
+     * paywall in the app stuck saying the product was unavailable until the user killed and
+     * relaunched. Nothing retried, and there was no way for the UI to ask.
+     *
+     * That is the highest-value repair in this layer because of *when* it fails. A user who
+     * opens the app on mobile data in a lift, taps a locked feature, and is told the purchase
+     * is unavailable does not come back to try again — and the store reports no error,
+     * because no purchase was ever attempted.
+     *
+     * Safe to call repeatedly and from any surface: RevenueCat caches offerings, so a call
+     * that follows a successful fetch is answered locally.
+     */
+    fun refreshOfferings() {
+        // CosmicApplication skips Purchases.configure entirely when REVENUECAT_API_KEY is
+        // absent, and `Purchases.sharedInstance` throws rather than returning null in that
+        // state. This runs from `init`, so without the guard a build with no billing key
+        // crashed on startup instead of simply having no store. Marked loaded so the
+        // paywalls say something truthful rather than spinning forever.
+        if (!Purchases.isConfigured) {
+            _offeringsLoaded.value = true
+            _offeringsRefreshing.value = false
+            return
+        }
+        _offeringsRefreshing.value = true
+        Purchases.sharedInstance.getOfferings(object : ReceiveOfferingsCallback {
+            override fun onReceived(offerings: Offerings) {
+                if (com.orbitara.astrology.BuildConfig.DEBUG) {
+                    val allOfferingIds = offerings.all.keys.joinToString()
+                    val currentId = offerings.current?.identifier ?: "(none)"
+                    val allPkgIds = offerings.all.values
+                        .flatMap { it.availablePackages }
+                        .joinToString { "${it.identifier}:${it.product.id}" }
+                    android.util.Log.d("BillingManager",
+                        "Offerings received — current=$currentId all=[$allOfferingIds] " +
+                        "packages=[$allPkgIds]")
+                }
+                val premiumPackage =
+                    offerings.current?.monthly ?: offerings.current?.availablePackages?.firstOrNull()
+                _premiumProductDetails.value = premiumPackage
+                _yearlyProductDetails.value = offerings.current?.annual
+                _allPackages.value = offerings.current?.availablePackages ?: emptyList()
+                _natalChartPackage.value =
+                    findPackage(offerings, SubscriptionManager.NATAL_CHART_PRODUCT_ID)
+                _compatibilityReportPackage.value =
+                    findPackage(offerings, SubscriptionManager.COMPAT_REPORT_PRODUCT_ID)
+                if (com.orbitara.astrology.BuildConfig.DEBUG) {
+                    android.util.Log.d("BillingManager",
+                        "Resolved: natalChart=${_natalChartPackage.value?.product?.id ?: "NULL"} " +
+                        "compat=${_compatibilityReportPackage.value?.product?.id ?: "NULL"} " +
+                        "premium=${_premiumProductDetails.value?.product?.id ?: "NULL"} " +
+                        "yearly=${_yearlyProductDetails.value?.product?.id ?: "NULL"}")
+                }
+                // Credit packs resolved the same way as the other one-time products.
+                //
+                // These were previously looked up in `offerings.current` only, at purchase
+                // time, while the chart and report searched every offering. The natural
+                // RevenueCat setup puts consumables in their own offering — which makes
+                // `current`, the subscription offering, the one place they are not — so a
+                // correctly configured dashboard produced "that credit pack isn't available
+                // right now" for every pack.
+                _creditPackages.value = CreditCatalog.packs.mapNotNull { pack ->
+                    findPackage(offerings, pack.productId)?.let { pack.productId to it }
+                }.toMap()
+                _offeringsLoaded.value = true
+                _offeringsRefreshing.value = false
+            }
+
+            override fun onError(error: PurchasesError) {
+                if (com.orbitara.astrology.BuildConfig.DEBUG) {
+                    android.util.Log.e("BillingManager",
+                        "Offerings fetch failed: ${error.code} — ${error.message}")
+                }
+                // Mark as loaded so the UI can stop showing "Fetching…" forever and say
+                // something truthful instead. The packages stay null, which is what the
+                // paywalls read to offer a retry.
+                _offeringsLoaded.value = true
+                _offeringsRefreshing.value = false
+            }
+        })
+    }
+
+    /**
+     * Locate a one-time product across every offering.
+     *
+     * Searches all offerings rather than only `current`, because the natural way to set
+     * these up in RevenueCat is a separate non-subscription offering — making `current`
+     * (the subscription offering) the one place they will not be found. Matching is on the
+     * product identifier, which is stable, rather than on package position.
+     */
+    private fun findPackage(offerings: Offerings, productId: String): Package? {
+        val everyPackage = offerings.all.values.flatMap { it.availablePackages }
+        return everyPackage.firstOrNull { it.product.id == productId }
+        // Play appends a base-plan suffix ("product:base-plan") to some identifiers, so
+        // fall back to a prefix match before giving up and hiding the purchase entirely.
+            ?: everyPackage.firstOrNull { it.product.id.substringBefore(':') == productId }
+    }
+
+    /**
+     * Buy the lifetime natal chart unlock.
+     *
+     * Separate from [purchaseSubscription] because the success path differs: there is no
+     * credit grant and no renewal, and the confirmation copy has to say "yours for good"
+     * rather than "welcome to Pro" — a buyer who paid once and is then told they joined a
+     * subscription reasonably assumes they have been signed up for recurring charges.
+     */
+    fun purchaseNatalChart() {
+        val surface = AnalyticsManager.PaywallSurface.NatalChart
+        val activity = currentActivity()
+        if (activity == null) {
+            failBeforeCheckout(surface, "Couldn't open checkout. Please reopen the app and try again.")
+            return
+        }
+        val pkg = _natalChartPackage.value
+        if (pkg == null) {
+            if (com.orbitara.astrology.BuildConfig.DEBUG) {
+                android.util.Log.w("BillingManager",
+                    "purchaseNatalChart: package is null. " +
+                    "Expected product id='${SubscriptionManager.NATAL_CHART_PRODUCT_ID}'. " +
+                    "offeringsLoaded=${_offeringsLoaded.value}. " +
+                    "Retrying offerings fetch…")
+            }
+            // Retry the catalogue rather than only complaining about it. The overwhelmingly
+            // common cause is a first fetch that failed on a cold, offline start, and that
+            // fetch had no other chance to happen.
+            refreshOfferings()
+            failBeforeCheckout(surface, "Your chart isn't available for purchase right now. Please try again shortly.")
+            return
+        }
+
+        beginPurchase(surface)
+        AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+        Purchases.sharedInstance.purchase(
+            purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
+            callback = object : PurchaseCallback {
+                override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
+                    handleCustomerInfo(customerInfo)
+                    // Grant on a completed transaction even if the entitlement has not
+                    // propagated yet. RevenueCat is still the authority — the next
+                    // handleCustomerInfo confirms it — but a paid customer must never
+                    // watch a spinner resolve into a locked chart.
+                    SubscriptionManager.activateNatalChart()
+                    CloudBackupManager.autoSync(appContext)
+                    _purchaseState.value = _purchaseState.value.copy(result = PurchaseResult.Success("Your natal chart is unlocked — yours for life."))
+                }
+
+                override fun onError(error: PurchasesError, userCancelled: Boolean) {
+                    reportPurchaseFailure(
+                        SubscriptionManager.NATAL_CHART_PRODUCT_ID, error, userCancelled
+                    )
+                }
+            }
+        )
+    }
+
+    /**
+     * Buy one extra compatibility report.
+     *
+     * Consumable, so unlike [purchaseNatalChart] this can be bought over and over. The
+     * grant runs through [SubscriptionManager.creditCompatibilityPurchases] keyed on the
+     * store transaction id, which is what stops the same receipt being counted twice when
+     * `handleCustomerInfo` replays it on the next launch.
+     */
+    fun purchaseCompatibilityReport() {
+        val surface = AnalyticsManager.PaywallSurface.CompatibilityReport
+        val activity = currentActivity()
+        if (activity == null) {
+            failBeforeCheckout(surface, "Couldn't open checkout. Please reopen the app and try again.")
+            return
+        }
+        val pkg = _compatibilityReportPackage.value
+        if (pkg == null) {
+            refreshOfferings()
+            failBeforeCheckout(surface, "Extra reports aren't available right now. Please try again shortly.")
+            return
+        }
+
+        beginPurchase(surface)
+        AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+        Purchases.sharedInstance.purchase(
+            purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
+            callback = object : PurchaseCallback {
+                override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
+                    // Exactly one credit path, deliberately. This used to also credit
+                    // `storeTransaction.orderId` before calling handleCustomerInfo, which
+                    // double-granted every purchase: the two paths key the same report
+                    // under different strings — Play's order id here, RevenueCat's own
+                    // transaction identifier there — so the idempotency ledger could not
+                    // recognise them as one purchase and counted it twice. One report paid
+                    // for, two reports granted.
+                    //
+                    // handleCustomerInfo is the surviving path because its identifiers come
+                    // from RevenueCat's verified transaction list, while orderId is
+                    // unverified local Play data.
+                    handleCustomerInfo(customerInfo)
+                    CloudBackupManager.autoSync(appContext)
+                    _purchaseState.value = _purchaseState.value.copy(result = PurchaseResult.Success(
+                        "Your reading is ready. The full chart-against-chart analysis, yours " +
+                            "to reopen whenever you like."
+                    ))
+                }
+
+                override fun onError(error: PurchasesError, userCancelled: Boolean) {
+                    reportPurchaseFailure(
+                        SubscriptionManager.COMPAT_REPORT_PRODUCT_ID, error, userCancelled
+                    )
+                }
+            }
+        )
+    }
+
+    /**
+     * Apply a verified RevenueCat entitlement to local state.
+     *
+     * The SDK result updates the immediate UI. Credits and durable purchase state are
+     * reconciled by the backend, which is the idempotent source of truth.
+     */
+    /**
+     * Record a purchase attempt that ended without a receipt, and set the UI state.
+     *
+     * Every `onError` branch in this class previously set `_purchaseResult` and emitted no
+     * analytics at all. The consequence is that declined cards, unconfigured products and
+     * plain user cancellations were indistinguishable from users who simply never tapped —
+     * so a misconfigured SKU in one region looked exactly like weak demand, and there was no
+     * cancel rate to compare a paywall change against.
+     *
+     * `user_cancelled` is separated from a real error deliberately: they are opposite
+     * problems. A high cancel rate is a pricing conversation; a high error rate is an
+     * outage. Averaged into one number, neither is visible.
+     */
+    private fun reportPurchaseFailure(
+        itemId: String,
+        error: PurchasesError,
+        userCancelled: Boolean,
+    ) {
+        AnalyticsManager.logPurchaseFailed(
+            itemId = itemId,
+            reason = if (userCancelled) "user_cancelled" else error.code.name,
+        )
+        _purchaseState.value = _purchaseState.value.copy(result =
+            if (userCancelled) PurchaseResult.Cancelled else PurchaseResult.Error(describe(error))
+        )
+    }
+
+    // monthlyCreditAllowanceFor(entitlement) is gone.
+    //
+    // It chose between two allowances by substring-matching the RevenueCat product identifier
+    // for "annual" / "yearly" / "year". The allowance is now a single figure —
+    // SubscriptionManager.PREMIUM_MONTHLY_CREDITS — so there is nothing to infer, and the
+    // failure mode it carried is gone with it: a Play base-plan id of `p1y`, or any dashboard
+    // rename, matched none of those substrings and silently paid an annual subscriber the lower
+    // monthly amount, against a paywall that advertised the higher one. See the KDoc on
+    // PREMIUM_MONTHLY_CREDITS for why one number is also the honest shape of the offer.
+    //
+    // The grant itself no longer happens on this side of the wire at all. See
+    // SubscriptionManager.grantMonthlyPremiumCredits.
+
+    fun handleCustomerInfo(customerInfo: CustomerInfo) {
+        // The per-account ledgers (granted period, credited transactions, reports used)
+        // are namespaced by Firebase uid, and that uid can have changed since these values
+        // were last read — this callback is the first thing to run after a sign-in. Reload
+        // before granting anything, or the grant is decided against the previous account's
+        // ledger.
+        SubscriptionManager.reloadAccountLedger()
+
+        // First allow-listed identifier this customer actually holds. The list comes from
+        // PREMIUM_ENTITLEMENT_ID in local.properties, so a dashboard that names the
+        // entitlement "Astrocat Pro" resolves without a code change — previously this was a
+        // hardcoded "pro" lookup that returned null for exactly that case, and a paying
+        // customer's Pro depended entirely on the loose fallback below.
+        val configuredEntitlement = SubscriptionManager.PREMIUM_ENTITLEMENT_IDS
+            .firstNotNullOfOrNull { id -> customerInfo.entitlements[id]?.takeIf { it.isActive } }
+            ?: SubscriptionManager.PREMIUM_ENTITLEMENT_IDS
+                .firstNotNullOfOrNull { id -> customerInfo.entitlements[id] }
+
+        // Recover a subscription whose entitlement is named something other than "pro".
+        //
+        // Premium is resolved by string: the app asks for PREMIUM_ENTITLEMENT_ID and RevenueCat
+        // answers with whatever the dashboard calls it. When those disagree the lookup returns
+        // null, and a customer who has genuinely paid gets nothing — no Pro, no error, no clue.
+        // That is a configuration mistake, but the cost of it falls entirely on the buyer, and
+        // the app is in a position to recognise what they bought regardless of its label.
+        //
+        // The distinguishing property is expiry, not the name. A subscription always carries an
+        // expirationDate; the lifetime natal-chart unlock is non-consumable and never does. So
+        // an active entitlement with an expiry is a subscription to this app — there is only
+        // one — while the chart unlock and the consumable reports can never satisfy it. That is
+        // why this cannot accidentally promote a chart-only buyer to Pro, which a looser
+        // "any active entitlement" check would.
+        val fallbackEntitlement = if (configuredEntitlement?.isActive == true) null else {
+            customerInfo.entitlements.active.values.firstOrNull { it.expirationDate != null }
+        }
+
+        val entitlement = configuredEntitlement ?: fallbackEntitlement
+        val hasPremium = entitlement?.isActive == true
+
+        if (fallbackEntitlement != null) {
+            // Loud, because the dashboard still needs correcting. Recovering the purchase must
+            // not make the misconfiguration invisible — silently papering over it is how the
+            // wrong identifier survives to the next release and to every other client.
+            val message = "premium granted via fallback: expected " +
+                "'${SubscriptionManager.PREMIUM_ENTITLEMENT_ID}', found " +
+                "'${fallbackEntitlement.identifier}' " +
+                "(product '${fallbackEntitlement.productIdentifier}'). " +
+                "Rename the RevenueCat entitlement to " +
+                "'${SubscriptionManager.PREMIUM_ENTITLEMENT_ID}'."
+            if (com.orbitara.astrology.BuildConfig.DEBUG) {
+                android.util.Log.w("BillingManager", message)
+            }
+            AnalyticsManager.logCustomAttribute("entitlement_fallback", message.take(200))
+        }
+
+        // An entitlement-identifier mismatch is otherwise completely silent.
+        //
+        // This lookup is by string: the app asks for "pro" (SubscriptionManager
+        // .PREMIUM_ENTITLEMENT_ID) and RevenueCat answers with whatever the dashboard is
+        // configured to call it. If those disagree — "premium", "Pro", "pro_access" — the map
+        // access returns null, hasPremium is false, and a customer who has genuinely paid gets
+        // no Pro, no error and no clue. The purchase itself succeeded, the receipt is valid,
+        // Play has taken the money, and the only symptom is that nothing happens.
+        //
+        // That is a configuration bug the code cannot fix, but it can refuse to hide it. This
+        // reports what RevenueCat actually returned against what was expected, so the mismatch
+        // is a one-line answer instead of an afternoon.
+        if (!hasPremium) {
+            val available = customerInfo.entitlements.all.keys
+            val activeIds = customerInfo.entitlements.active.keys
+            val message = "premium entitlement '${SubscriptionManager.PREMIUM_ENTITLEMENT_ID}' " +
+                "not active. configured=$available active=$activeIds " +
+                "nonSubscriptionTransactions=${customerInfo.nonSubscriptionTransactions.size}"
+
+            if (com.orbitara.astrology.BuildConfig.DEBUG) {
+                android.util.Log.w("BillingManager", message)
+            }
+            // Crashlytics rather than an analytics event: this is diagnostic state for a
+            // specific install, not a metric to aggregate. Only recorded when the customer
+            // actually has *something* — an entitlement configured or a transaction on file —
+            // because a free user with an empty CustomerInfo is the normal case and logging
+            // that on every launch would bury the signal.
+            if (available.isNotEmpty() || customerInfo.nonSubscriptionTransactions.isNotEmpty()) {
+                AnalyticsManager.logCustomAttribute("entitlement_mismatch", message.take(200))
+            }
+        }
+
+        if (hasPremium) {
+            SubscriptionManager.activatePremium()
+
+            // Record which calendar period this device has seen a top-up for. Does not grant.
+            //
+            // The grant lives in the backend's `getAccountState`, inside the same Firestore
+            // transaction that moves the balance, and `refreshAccountState` at the bottom of
+            // this function is what brings the result back. Granting here as well is what
+            // produced the duplicate credits — see the long note on
+            // SubscriptionManager.grantMonthlyPremiumCredits for the full sequence, including
+            // why it depended on how quickly Firebase Auth restored the session and was
+            // therefore intermittent.
+            SubscriptionManager.grantMonthlyPremiumCredits()
+        } else {
+            SubscriptionManager.setPremium(false)
+        }
+
+        // Refresh the property every analytics event is segmented by. Passing a null sign
+        // leaves zodiac_sign untouched — it is owned by the profile, not by billing.
+        AnalyticsManager.setUserProperties(zodiacSign = null, isPremium = hasPremium)
+
+        // The lifetime chart unlock is independent of the subscription: a lapsed
+        // subscriber who also bought the chart keeps the chart. Only ever grants —
+        // see SubscriptionManager.activateNatalChart for why absence is not revocation.
+        val chartEntitlement = SubscriptionManager.NATAL_CHART_ENTITLEMENT_IDS
+            .firstNotNullOfOrNull { id -> customerInfo.entitlements[id] }
+        if (chartEntitlement?.isActive == true) {
+            SubscriptionManager.activateNatalChart()
+        }
+
+        // Extra compatibility reports are consumables, so they never appear as an active
+        // entitlement — they arrive as non-subscription transactions and have to be
+        // counted. Replaying the full list on every launch is intentional: it is how a
+        // reinstall recovers reports that were paid for and not yet spent.
+        SubscriptionManager.creditCompatibilityPurchases(
+            customerInfo.nonSubscriptionTransactions
+                .filter {
+                    it.productIdentifier == SubscriptionManager.COMPAT_REPORT_PRODUCT_ID ||
+                        it.productIdentifier.substringBefore(':') ==
+                        SubscriptionManager.COMPAT_REPORT_PRODUCT_ID
+                }
+                .map { it.transactionIdentifier }
+        )
+        scope.launch { BackendApiClient.refreshAccountState(reconcilePurchases = true) }
+    }
+
+    fun launchBillingFlow(activity: Activity) {
+        attachActivity(activity)
+        val premiumPackage = _premiumProductDetails.value
+        if (premiumPackage == null) {
+            refreshOfferings()
+            failBeforeCheckout(
+                AnalyticsManager.PaywallSurface.Subscription,
+                "Subscriptions aren't available right now. Please check your connection and try again."
+            )
+            return
+        }
+        purchaseSubscription(premiumPackage)
+    }
+
+    /**
+     * Buy a specific subscription package (monthly or annual).
+     *
+     * Screens call this instead of driving `Purchases.sharedInstance` themselves, so
+     * that entitlement handling, the monthly credit grant, and error reporting all run
+     * on one path. The paywall previously cast its Compose context to an Activity and
+     * had an empty `onError`, so a failed purchase just silently reset the button.
+     */
+    fun purchaseSubscription(pkg: Package) {
+        val surface = AnalyticsManager.PaywallSurface.Subscription
+        val activity = currentActivity()
+        if (activity == null) {
+            failBeforeCheckout(surface, "Couldn't open checkout. Please reopen the app and try again.")
+            return
+        }
+
+        beginPurchase(surface)
+        AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+        Purchases.sharedInstance.purchase(
+            purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
+            callback = object : PurchaseCallback {
+                override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
+                    handleCustomerInfo(customerInfo)
+                    _purchaseState.value = _purchaseState.value.copy(result = PurchaseResult.Success("You're all set — welcome to Orbitara Pro."))
+                    AnalyticsManager.logPurchaseCompleted(
+                        pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode
+                    )
+                }
+
+                override fun onError(error: PurchasesError, userCancelled: Boolean) {
+                    reportPurchaseFailure(pkg.product.id, error, userCancelled)
+                }
+            }
+        )
+    }
+
+    /**
+     * Buy a credit pack and grant `amount + bonus`.
+     *
+     * The granted total comes from [CreditCatalog], which is the same data the purchase
+     * card renders. The previous implementation derived the amount by parsing the
+     * product id, so the advertised bonus was never delivered.
+     */
+    fun purchaseCredits(pack: CreditPack) {
+        val surface = AnalyticsManager.PaywallSurface.CreditPack
+        val activity = currentActivity()
+        if (activity == null) {
+            failBeforeCheckout(surface, "Couldn't open checkout. Please reopen the app and try again.")
+            return
+        }
+
+        // Resolved from the catalogue already loaded, instead of a second getOfferings on
+        // every tap. Besides the round trip, the old nested-callback shape searched only
+        // `offerings.current`, so consumables configured in their own offering — the normal
+        // arrangement — never resolved at all.
+        val pkg = _creditPackages.value[pack.productId]
+        if (pkg == null) {
+            refreshOfferings()
+            failBeforeCheckout(surface, "That credit pack isn't available right now.")
+            return
+        }
+
+        // Read on the caller's thread, which is the main thread.
+        //
+        // `walletTokens` is Compose snapshot state, and this was previously read inside
+        // `scope.launch` on Dispatchers.IO — a snapshot read from a thread with no snapshot
+        // context, which is unsupported and can observe a torn value. It is also the baseline
+        // the granted amount is computed against, so a wrong read here silently reports the
+        // wrong number of credits to somebody who just paid.
+        val balanceBefore = SubscriptionManager.walletTokens.intValue
+
+        beginPurchase(surface)
+        AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+
+        Purchases.sharedInstance.purchase(
+            purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
+            callback = object : PurchaseCallback {
+                override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
+                    handleCustomerInfo(customerInfo)
+                    AnalyticsManager.logPurchaseCompleted(
+                        pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode
+                    )
+                    AnalyticsManager.logTokenPurchase(
+                        pack.total, pkg.majorUnitAmount, pkg.currencyCode
+                    )
+                    scope.launch {
+                        // Credits are granted server-side, so the balance has to be read back
+                        // rather than added locally. `reconcilePurchases` is the call that
+                        // makes the server aware of the receipt in the first place.
+                        val state = BackendApiClient.refreshAccountState(reconcilePurchases = true)
+                        val granted = state?.let { (it.credits - balanceBefore).coerceAtLeast(0) }
+                        val result = when {
+                            // A verified receipt with an unreachable backend is a success
+                            // whose effect has not landed yet, not a failure. It used to be
+                            // reported as an Error, which puts a red banner in front of
+                            // someone who has just been charged.
+                            state == null -> PurchaseResult.Success(
+                                message = "Payment confirmed. Your credits will appear as soon " +
+                                    "as you're back online.",
+                                creditsGranted = 0,
+                                deliveryPending = true,
+                            )
+                            granted != null && granted > 0 -> PurchaseResult.Success(
+                                message = "$granted credits added to your balance.",
+                                creditsGranted = granted,
+                            )
+                            else -> PurchaseResult.Success(
+                                message = "Purchase verified. Your credit balance is up to date.",
+                                creditsGranted = 0,
+                            )
+                        }
+                        _purchaseState.value = _purchaseState.value.copy(result = result)
+                    }
+                }
+
+                override fun onError(error: PurchasesError, userCancelled: Boolean) {
+                    reportPurchaseFailure(pack.productId, error, userCancelled)
+                }
+            }
+        )
+    }
+
+    /** Overload kept so existing callers that only have a product id keep compiling. */
+    fun purchaseCredits(productId: String) {
+        val pack = CreditCatalog.findByProductId(productId)
+        if (pack == null) {
+            _purchaseState.value = _purchaseState.value.copy(result = PurchaseResult.Error("That credit pack isn't available right now."))
+            return
+        }
+        purchaseCredits(pack)
+    }
+
+    /** Turns a RevenueCat error into something worth showing a user. */
+    private fun describe(error: PurchasesError): String {
+        val underlying = error.underlyingErrorMessage?.takeIf { it.isNotBlank() }
+        return error.message.takeIf { it.isNotBlank() }
+            ?: underlying
+            ?: "Something went wrong with the store. Please try again."
+    }
+
+    /**
+     * The store's own amount for this user's region, in major units.
+     *
+     * Read from `amountMicros` rather than parsed out of `formatted`: that string is
+     * localised ("1.299,00 €", "₹2,999") and was never a number. Micros are integers, so
+     * the conversion is exact for every currency Play supports.
+     */
+    private val Package.majorUnitAmount: Double
+        get() = product.price.amountMicros / 1_000_000.0
+
+    /** ISO currency code from the store. Never assumed — see [AnalyticsManager]. */
+    private val Package.currencyCode: String
+        get() = product.price.currencyCode
+
+    /**
+     * Restore purchases from the store.
+     *
+     * Useful when a user has already purchased the natal chart on another device or
+     * after reinstalling. RevenueCat re-verifies receipts with the store and replays
+     * the full entitlement set through [handleCustomerInfo].
+     */
+    fun restorePurchases() {
+        if (!Purchases.isConfigured) {
+            _purchaseState.value = PurchaseState(
+                surface = null,
+                result = PurchaseResult.Error("The store isn't available right now.")
+            )
+            return
+        }
+        _purchaseState.value = PurchaseState(
+            surface = null,
+            result = PurchaseResult.InProgress
+        )
+        Purchases.sharedInstance.restorePurchases(object : ReceiveCustomerInfoCallback {
+            override fun onReceived(customerInfo: CustomerInfo) {
+                handleCustomerInfo(customerInfo)
+                val chartRestored = SubscriptionManager.hasNatalChartAccess
+                val proRestored = SubscriptionManager.isPremiumUser.value
+                val message = when {
+                    chartRestored && proRestored -> "Your chart and Pro subscription have been restored."
+                    chartRestored -> "Your natal chart has been restored."
+                    proRestored -> "Your Pro subscription has been restored."
+                    else -> "No previous purchases were found on this account."
+                }
+                _purchaseState.value = PurchaseState(
+                    surface = null,
+                    result = if (chartRestored || proRestored)
+                        PurchaseResult.Success(message)
+                    else
+                        PurchaseResult.Error(message)
+                )
+            }
+
+            override fun onError(error: PurchasesError) {
+                _purchaseState.value = PurchaseState(
+                    surface = null,
+                    result = PurchaseResult.Error(
+                        "Couldn't restore purchases: ${describe(error)}"
+                    )
+                )
+            }
+        })
+    }
+
+    fun terminate() {
+        activityRef.clear()
+        scope.cancel()
+        // RevenueCat manages its own lifecycle via the Application context; there is no
+        // connection to close.
+    }
+}
