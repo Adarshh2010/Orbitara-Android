@@ -1,0 +1,600 @@
+package com.orbitara.astrology.data
+
+import com.orbitara.astrology.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import org.json.JSONArray
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import java.util.UUID
+
+class InsufficientCreditsException(val balance: Int) : Exception("Insufficient credits")
+class PremiumRequiredException : Exception("Premium entitlement required")
+open class AskBackendException(
+    message: String,
+    val statusCode: Int? = null,
+    cause: Throwable? = null,
+) : IOException(message, cause)
+class AskAuthConfigurationException(statusCode: Int, detail: String?) : AskBackendException(
+    message = "Authentication failed for /ask (${detail ?: "unauthorized"})",
+    statusCode = statusCode,
+)
+class AskUpstreamException(statusCode: Int, detail: String?) : AskBackendException(
+    message = "Upstream failure from /ask (${detail ?: "http $statusCode"})",
+    statusCode = statusCode,
+)
+class AskClientRequestException(statusCode: Int, detail: String?) : AskBackendException(
+    message = "Request rejected by /ask (${detail ?: "http $statusCode"})",
+    statusCode = statusCode,
+)
+class AskNetworkException(cause: Throwable) : AskBackendException(
+    message = "Network failure while calling /ask",
+    cause = cause,
+)
+
+/**
+ * There is no signed-in user, so no Firebase ID token can be attached.
+ *
+ * Distinct from [AskAuthConfigurationException] because the two need opposite words. A 401 that
+ * arrives *with* a token is a project misconfiguration and the user can do nothing but wait; a
+ * request with no token at all is simply a signed-out user, and the only useful thing to say is
+ * "sign in". Collapsing them told every new user that authentication was "misconfigured" and to
+ * "contact support", behind a Try again button that could never succeed.
+ *
+ * This project has Anonymous sign-in switched off deliberately, which makes signed-out the
+ * default state of a fresh install rather than an edge case — so this is the first thing most
+ * users would have hit.
+ */
+class AskSignInRequiredException : AskBackendException(
+    message = "No signed-in user; /ask requires a Firebase ID token",
+    statusCode = 401,
+)
+
+data class AccountState(
+    val credits: Int,
+    val isPremium: Boolean,
+    val natalChartUnlocked: Boolean,
+    val compatibilityReportsRemaining: Int,
+    val adsRemainingToday: Int
+)
+
+data class CompatibilityConsumeResult(
+    val consumed: Boolean,
+    val account: AccountState?,
+)
+
+/**
+ * Backend API client for secure server-side API calls.
+ * Falls back to direct API calls if backend is unavailable.
+ */
+object BackendApiClient {
+    
+    private const val BACKEND_URL = BuildConfig.BACKEND_URL
+    private const val API_KEY = BuildConfig.BACKEND_API_KEY
+    
+    private val client = OkHttpClient.Builder()
+        .callTimeout(30, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .writeTimeout(10, TimeUnit.SECONDS)
+        .build()
+    
+    private fun isBackendAvailable(): Boolean {
+        return BACKEND_URL.isNotBlank() && BACKEND_URL != "NO_BACKEND_URL"
+    }
+
+    /**
+     * Largest response body this client will hold in memory.
+     *
+     * The backend is trusted, but "trusted" is not "incapable of returning something
+     * enormous" — a misrouted response or a compromised upstream would otherwise be read
+     * to completion on a phone. 1 MiB is far above any real payload here: the biggest is
+     * a full planet-position chart at a few KB.
+     */
+    private const val MAX_RESPONSE_BYTES = 1 * 1024 * 1024
+    private const val MAX_SYSTEM_OVERRIDE_CHARS = 12_000
+
+    /**
+     * Read at most [MAX_RESPONSE_BYTES] from a response body.
+     *
+     * Returns null when the body exceeds the cap rather than a truncated string —
+     * half a JSON document is not data, and silently parsing a prefix is how partial
+     * content turns into wrong content.
+     */
+    private fun readBounded(body: okhttp3.ResponseBody): String? {
+        val buffer = ByteArray(8 * 1024)
+        val out = java.io.ByteArrayOutputStream()
+        body.byteStream().use { stream ->
+            while (true) {
+                val read = stream.read(buffer)
+                if (read == -1) break
+                if (out.size() + read > MAX_RESPONSE_BYTES) return null
+                out.write(buffer, 0, read)
+            }
+        }
+        return out.toString("UTF-8").takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * Adds the headers every backend call needs.
+     *
+     * `X-Firebase-AppCheck` is the actual authenticator: a short-lived, device-bound,
+     * Google-signed attestation that this is a genuine install of this app. It is what
+     * makes `x-backend-api-key` obsolete — that key is compiled into the APK and is
+     * therefore public the moment the app is downloadable, so it never distinguished a
+     * real client from an extracted one. The key is still sent so a backend that has not
+     * yet had App Check enforcement switched on keeps working; once
+     * `APPCHECK_REQUIRED=true` is set server-side, the key alone stops being sufficient.
+     *
+     * `x-client-id` is what the backend rate limiter keys on. Without it the limiter
+     * falls back to the source IP, and on mobile carriers that means thousands of
+     * users sharing one NAT address burn each other's request budget. Omitted rather
+     * than faked when unavailable — an absent header is handled server-side, a
+     * fabricated one would pool unrelated users under a single key.
+     */
+    private suspend fun Request.Builder.withStandardHeaders(): Request.Builder {
+        if (BuildConfig.DEBUG && API_KEY.isNotBlank() && API_KEY != "NO_API_KEY") {
+            addHeader("x-backend-api-key", API_KEY)
+        }
+        AppCheckProvider.token()?.let { addHeader("X-Firebase-AppCheck", it) }
+        FirebaseAuthTokenProvider.token()?.let { addHeader("Authorization", "Bearer $it") }
+        ClientIdProvider.current()?.let { addHeader("x-client-id", it) }
+        return this
+    }
+    
+    /**
+     * Generate an astrological reading through the backend Cloud Function proxy (/ask).
+     *
+     * The tier is chosen by [ModelClassifier]: everyday questions go to Haiku 4.5, deep
+     * chart work to Sonnet 4.6. Each tier walks its own fallback chain, ending at Gemini
+     * Flash purely as outage insurance. The backend re-checks the model against its own
+     * allowlist, so this value is a request, not a guarantee.
+     *
+     * [deepAnalysis] is the single cost dial. It is not "does this user pay" — it is
+     * "has this user asked for the expensive answer", which a subscriber controls from
+     * the Ask header. See SubscriptionManager.isDeepAnalysisActive.
+     */
+    suspend fun askCosmos(
+        prompt: String,
+        systemOverride: String? = null,
+        userName: String? = null,
+        requestedModel: String? = null,
+        category: String = "",
+        deepAnalysis: Boolean = false,
+        metered: Boolean = false,
+        requestId: String = UUID.randomUUID().toString(),
+        surfaceErrors: Boolean = false,
+    ): String? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) {
+            if (surfaceErrors) {
+                throw AskNetworkException(IllegalStateException("BACKEND_URL is not configured"))
+            }
+            return@withContext null
+        }
+
+        // /ask rejects systemOverride > 12_000 characters with a 400, and this used to collapse
+        // into the same generic REQUEST_FAILED card as a timeout. Clamping at the transport
+        // boundary keeps large chart contexts diagnosable instead of masquerading as "chat broke".
+        val boundedSystemOverride = systemOverride
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { raw ->
+                if (raw.length <= MAX_SYSTEM_OVERRIDE_CHARS) raw
+                else {
+                    AnalyticsManager.logBreadcrumb(
+                        "ask /ask systemOverride clipped ${raw.length}->$MAX_SYSTEM_OVERRIDE_CHARS chars"
+                    )
+                    raw.take(MAX_SYSTEM_OVERRIDE_CHARS)
+                }
+            }
+
+        val (keywordTier, _) = ModelClassifier.classifyRequest(prompt, category)
+        val tier = if (deepAnalysis) ModelTier.DEEP_REASONING else keywordTier
+        val selectedModel = requestedModel
+            ?.takeIf { it.isNotBlank() }
+            ?: ModelClassifier.getFallbackChain(tier).firstOrNull()
+
+        val jsonBody = JSONObject().apply {
+            put("prompt", prompt)
+            if (!boundedSystemOverride.isNullOrBlank()) put("systemOverride", boundedSystemOverride)
+            if (!userName.isNullOrBlank()) put("userName", userName)
+            if (!selectedModel.isNullOrBlank()) put("model", selectedModel)
+            put("depth", if (deepAnalysis) "deep" else "brief")
+            put("metered", metered)
+            put("requestId", requestId)
+        }
+
+        // Checked before the request is sent, not after the 401 comes back, so the reason is
+        // known rather than inferred. With Anonymous sign-in disabled for this project there is
+        // no token for a signed-out user, and the round trip can only ever return 401 — spending
+        // it also spends the daily rate-limit budget and shows the user a network error for what
+        // is really a missing account.
+        if (surfaceErrors && FirebaseAuthTokenProvider.token() == null) {
+            throw AskSignInRequiredException()
+        }
+
+        val request = Request.Builder()
+            .url("$BACKEND_URL/ask")
+            .withStandardHeaders()
+            .addHeader("content-type", "application/json")
+            .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+
+        try {
+            client.newCall(request).execute().use { response ->
+                val responseBody = response.body?.let(::readBounded)
+                val json = responseBody?.let { runCatching { JSONObject(it) }.getOrNull() }
+                json?.optJSONObject("account")?.let(::applyAccountState)
+                val backendError = json?.optString("error")?.takeIf { it.isNotBlank() }
+
+                when (response.code) {
+                    402 -> throw InsufficientCreditsException(
+                        json?.optInt("creditsBalance", SubscriptionManager.walletTokens.intValue)
+                            ?: SubscriptionManager.walletTokens.intValue
+                    )
+                    403 -> throw PremiumRequiredException()
+                    401 -> {
+                        AnalyticsManager.logBreadcrumb("ask /ask http=401 ${backendError ?: "Unauthorized"}")
+                        if (surfaceErrors) throw AskAuthConfigurationException(401, backendError)
+                        return@withContext fallbackToDirectGemini(prompt, boundedSystemOverride)
+                    }
+                }
+                if (!response.isSuccessful) {
+                    AnalyticsManager.logBreadcrumb("ask /ask http=${response.code} ${backendError ?: ""}".trim())
+                    if (surfaceErrors) {
+                        if (response.code == 429 || response.code >= 500) {
+                            throw AskUpstreamException(response.code, backendError)
+                        }
+                        throw AskClientRequestException(response.code, backendError)
+                    }
+                    return@withContext fallbackToDirectGemini(prompt, boundedSystemOverride)
+                }
+                val answer = json?.optString("responseText", "")?.takeIf { it.isNotBlank() }
+                if (answer != null) return@withContext answer
+                if (surfaceErrors) throw AskUpstreamException(502, "Empty response from /ask")
+                return@withContext fallbackToDirectGemini(prompt, boundedSystemOverride)
+            }
+        } catch (e: InsufficientCreditsException) {
+            throw e
+        } catch (e: PremiumRequiredException) {
+            throw e
+        } catch (e: AskBackendException) {
+            throw e
+        } catch (e: Exception) {
+            if (surfaceErrors) throw AskNetworkException(e)
+            return@withContext fallbackToDirectGemini(prompt, boundedSystemOverride)
+        }
+    }
+
+    private fun fallbackToDirectGemini(prompt: String, systemOverride: String?): String? {
+        if (!BuildConfig.DEBUG) return null
+        val apiKey = BuildConfig.GEMINI_API_KEY
+        if (apiKey.isBlank() || apiKey == "NO_API_KEY") return null
+
+        try {
+            val jsonBody = JSONObject().apply {
+                val contentsArray = JSONArray()
+                val userContent = JSONObject().apply {
+                    put("role", "user")
+                    val partsArray = JSONArray()
+                    partsArray.put(JSONObject().apply { put("text", prompt) })
+                    put("parts", partsArray)
+                }
+                contentsArray.put(userContent)
+                put("contents", contentsArray)
+
+                if (!systemOverride.isNullOrBlank()) {
+                    val sysContent = JSONObject().apply {
+                        val partsArray = JSONArray()
+                        partsArray.put(JSONObject().apply { put("text", systemOverride) })
+                        put("parts", partsArray)
+                    }
+                    put("systemInstruction", sysContent)
+                }
+            }
+
+            val request = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey")
+                .addHeader("content-type", "application/json")
+                .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                val responseBody = response.body?.let(::readBounded)
+                val json = responseBody?.let { runCatching { JSONObject(it) }.getOrNull() }
+                
+                val candidates = json?.optJSONArray("candidates")
+                if (candidates != null && candidates.length() > 0) {
+                    val content = candidates.optJSONObject(0)?.optJSONObject("content")
+                    val parts = content?.optJSONArray("parts")
+                    if (parts != null && parts.length() > 0) {
+                        return parts.optJSONObject(0)?.optString("text")
+                    }
+                }
+                return null
+            }
+        } catch (e: Exception) {
+            return null
+        }
+    }
+
+    suspend fun refreshAccountState(reconcilePurchases: Boolean = false): AccountState? =
+        withContext(Dispatchers.IO) {
+            if (!isBackendAvailable()) return@withContext null
+            val builder = Request.Builder()
+                .url("$BACKEND_URL/${if (reconcilePurchases) "sync-purchases" else "account-state"}")
+                .withStandardHeaders()
+            val request = if (reconcilePurchases) {
+                builder.post("{}".toRequestBody("application/json".toMediaType())).build()
+            } else {
+                builder.get().build()
+            }
+
+            try {
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@withContext null
+                    val json = response.body?.let(::readBounded)?.let(::JSONObject)
+                        ?: return@withContext null
+                    applyAccountState(json)
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+    suspend fun consumeCompatibilityReport(): CompatibilityConsumeResult? =
+        withContext(Dispatchers.IO) {
+            if (!isBackendAvailable()) return@withContext null
+            val request = Request.Builder()
+                .url("$BACKEND_URL/consume-compatibility-report")
+                .withStandardHeaders()
+                .post("{}".toRequestBody("application/json".toMediaType()))
+                .build()
+
+            try {
+                client.newCall(request).execute().use { response ->
+                    val json = response.body?.let(::readBounded)?.let { body ->
+                        runCatching { JSONObject(body) }.getOrNull()
+                    }
+                    val account = json?.optJSONObject("account")?.let(::applyAccountState)
+
+                    if (response.code == 402) {
+                        return@withContext CompatibilityConsumeResult(
+                            consumed = false,
+                            account = account,
+                        )
+                    }
+                    if (!response.isSuccessful) return@withContext null
+
+                    val consumed = json?.optBoolean("consumed", false) ?: false
+                    return@withContext CompatibilityConsumeResult(
+                        consumed = consumed,
+                        account = account,
+                    )
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+    private fun applyAccountState(json: JSONObject): AccountState {
+        val state = AccountState(
+            credits = json.optInt("credits", 0).coerceAtLeast(0),
+            isPremium = json.optBoolean("isPremium", false),
+            natalChartUnlocked = json.optBoolean("natalChartUnlocked", false),
+            compatibilityReportsRemaining = json.optInt("compatibilityReportsRemaining", 0).coerceAtLeast(0),
+            adsRemainingToday = json.optInt("adsRemainingToday", 0).coerceAtLeast(0)
+        )
+        SubscriptionManager.applyAuthoritativeState(state)
+        AdManager.applyAuthoritativeState(state.adsRemainingToday)
+        return state
+    }
+
+    /**
+     * POST to an /astrology/ proxy route and return the raw Prokerala body.
+     *
+     * The proxy relays Prokerala's payload verbatim, so callers keep parsing the exact
+     * same response shapes they used when the device called Prokerala directly. Returns
+     * null on any failure — never a synthesized body, because a fabricated chart is
+     * indistinguishable from a real one once it reaches the UI.
+     */
+    suspend fun astrologyRequest(path: String, body: JSONObject): String? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) {
+            return@withContext null
+        }
+        try {
+            val request = Request.Builder()
+                .url("$BACKEND_URL/astrology/$path")
+                .withStandardHeaders()
+                .addHeader("content-type", "application/json")
+                .post(body.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                // Bounded read: an unexpectedly large body would otherwise be pulled
+                // fully into memory on a device before parsing rejects it.
+                response.body?.let { readBounded(it) }
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Today's reading for a zodiac sign — the same one every user of that sign receives.
+     *
+     * A sun-sign horoscope has twelve possible values a day, so it is generated twelve times
+     * a day server-side and cached, not once per user. This call is a Firestore read behind
+     * the proxy in the overwhelming majority of cases: no AI completion, no ephemeris call,
+     * no credit spend. See backend/functions/dailyHoroscope.js.
+     *
+     * [date] is the caller's local date, not the server's. The server's "today" is wrong for
+     * roughly half the planet at any given moment, and a reader in Auckland asking after
+     * midnight must not be handed the previous day's reading.
+     *
+     * Returns null on 503, which is what the backend answers while a sign is still being
+     * generated. Null must not be cached by the caller — it means "not yet", not "nothing
+     * today".
+     */
+    suspend fun fetchSharedHoroscope(sign: String, date: String): JSONObject? =
+        withContext(Dispatchers.IO) {
+            if (!isBackendAvailable()) return@withContext null
+            try {
+                val url = "$BACKEND_URL/horoscope/daily".toHttpUrl().newBuilder()
+                    .addQueryParameter("sign", sign.lowercase())
+                    .addQueryParameter("date", date)
+                    .build()
+
+                val request = Request.Builder()
+                    .url(url)
+                    .withStandardHeaders()
+                    .get()
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@withContext null
+                    response.body?.let(::readBounded)?.let(::JSONObject)
+                }
+            } catch (e: Exception) {
+                null
+            }
+        }
+
+    /**
+     * Fetch Live Real-Time Astronomical Moon Phase Data from Backend Proxy
+     */
+    suspend fun fetchLiveMoonPhase(): JSONObject? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) {
+            return@withContext null
+        }
+        try {
+            val request = Request.Builder()
+                .url("$BACKEND_URL/moon-phase")
+                .withStandardHeaders()
+                .get()
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val responseBody = response.body?.string()
+                    if (responseBody != null) {
+                        return@withContext JSONObject(responseBody)
+                    }
+                }
+            }
+            null
+        } catch (e: Exception) {
+            null
+        }
+    }
+    
+    /**
+     * Analyze Palm photo using backend OpenRouter Vision API (/palmistry)
+     */
+    suspend fun analyzePalm(bitmap: android.graphics.Bitmap, userName: String): PalmReadingResult? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) {
+            return@withContext null
+        }
+
+        try {
+            val outputStream = java.io.ByteArrayOutputStream()
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, outputStream)
+            val base64Image = android.util.Base64.encodeToString(outputStream.toByteArray(), android.util.Base64.NO_WRAP)
+
+            val jsonBody = JSONObject().apply {
+                put("base64Image", base64Image)
+                put("userName", userName)
+            }
+
+            val request = Request.Builder()
+                .url("$BACKEND_URL/palmistry")
+                .withStandardHeaders()
+                .addHeader("content-type", "application/json")
+                .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                // A gate is not an outage, and the two need opposite copy.
+                //
+                // Every failure here used to collapse to null, which the scanner reports as
+                // "check your connection and try again" — advice that cannot work. /palmistry
+                // answers 403 for an account without Pro and 401 when no Firebase ID token was
+                // attached, and a user told to check their connection will retry on a perfect
+                // connection forever. Surfaced as the same exception the /ask path already uses
+                // for this case, so the caller can open the paywall instead of lying.
+                if (response.code == 403) throw PremiumRequiredException()
+                if (response.code == 401) {
+                    throw java.io.IOException("Palm reading needs a signed-in session")
+                }
+                if (response.isSuccessful) {
+                    val responseBody = response.body?.string()
+                    if (responseBody != null) {
+                        val json = JSONObject(responseBody)
+                        val isValidPalm = json.optBoolean("isValidPalm", false)
+                        if (!isValidPalm) {
+                            // A rejected image is a real, meaningful answer — the user
+                            // photographed something that is not a palm and needs to be
+                            // told so, not handed a reading.
+                            return@withContext PalmReadingResult(
+                                isValidPalm = false,
+                                healthScore = 0, loveScore = 0, wealthScore = 0, wisdomScore = 0,
+                                lifeLine = "", heartLine = "", headLine = "", mounts = ""
+                            )
+                        }
+
+                        // No defaults. These used to fall back to fixed flattering copy
+                        // and 88-95 scores, so a malformed or truncated response produced
+                        // a confident reading that no vision model ever generated. An
+                        // incomplete payload is now a failed reading.
+                        val lifeLine = json.optString("lifeLine", "")
+                        val heartLine = json.optString("heartLine", "")
+                        val headLine = json.optString("headLine", "")
+                        val mounts = json.optString("mounts", "")
+                        if (lifeLine.isBlank() || heartLine.isBlank() ||
+                            headLine.isBlank() || mounts.isBlank()
+                        ) {
+                            return@withContext null
+                        }
+
+                        return@withContext PalmReadingResult(
+                            isValidPalm = true,
+                            healthScore = json.optInt("healthScore", 0).coerceIn(0, 99),
+                            loveScore = json.optInt("loveScore", 0).coerceIn(0, 99),
+                            wealthScore = json.optInt("wealthScore", 0).coerceIn(0, 99),
+                            wisdomScore = json.optInt("wisdomScore", 0).coerceIn(0, 99),
+                            lifeLine = lifeLine,
+                            heartLine = heartLine,
+                            headLine = headLine,
+                            mounts = mounts
+                        )
+                    }
+                }
+            }
+            null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    suspend fun deleteAccountData(): Boolean = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext false
+        try {
+            val request = Request.Builder()
+                .url("$BACKEND_URL/account-data")
+                .withStandardHeaders()
+                .delete()
+                .build()
+            client.newCall(request).execute().use { it.isSuccessful }
+        } catch (e: Exception) {
+            false
+        }
+    }
+}

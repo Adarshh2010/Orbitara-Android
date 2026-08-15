@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The adaptive icon's background.
+
+    #F2EDE2, measured from the source artwork by tools/trace_logo.py rather than guessed. The
+    previous value, #F7F5F0, was eyeballed and read cooler and lighter than the real cream — which
+    matters here because this colour meets the mark on every launcher and any drift shows as a
+    faint seam between the icon and the Play listing.
+-->
+<color xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#F2EDE2" />

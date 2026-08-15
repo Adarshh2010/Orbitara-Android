@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Lint configuration for release builds.
+
+  Release lint was previously disabled outright. It is now on, with the severity
+  adjustments below. Anything not listed keeps its default severity — the point of
+  turning lint back on is to see those findings, not to silence them wholesale.
+-->
+<lint>
+
+    <!--
+      Compose puts display strings in Kotlin, not strings.xml. This app is
+      English-only with no translation pipeline, so these findings are noise that
+      would bury real results. Revisit when localisation starts.
+    -->
+    <issue id="HardcodedText" severity="ignore" />
+
+    <!--
+      Dependency freshness is a release decision, not a build-time one: bumping a
+      library the day before submission is how a working build breaks.
+    -->
+    <issue id="GradleDependency" severity="informational" />
+    <issue id="NewerVersionAvailable" severity="informational" />
+
+    <!-- Play submission blockers. Each is a genuine defect in a shipped APK. -->
+    <issue id="MissingPermission" severity="fatal" />
+    <issue id="NewApi" severity="fatal" />
+    <issue id="HardcodedDebugMode" severity="fatal" />
+
+    <!-- Security. An unprotected exported component is reachable by any installed app. -->
+    <!-- Removed invalid ExportedActivity rule -->
+    <issue id="ExportedService" severity="fatal" />
+    <issue id="ExportedReceiver" severity="fatal" />
+    <issue id="ExportedContentProvider" severity="fatal" />
+    <issue id="UnsafeProtectedBroadcastReceiver" severity="error" />
+    <issue id="TrustAllX509TrustManager" severity="fatal" />
+    <issue id="AllowAllHostnameVerifier" severity="fatal" />
+    <issue id="UnsafeDynamicallyLoadedCode" severity="fatal" />
+
+</lint>

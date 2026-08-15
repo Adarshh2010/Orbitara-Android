@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App Name -->
+    <string name="app_name">Orbitara</string>
+    
+    <!-- Navigation -->
+    <string name="nav_home">होम</string>
+    <string name="nav_ask">पूछें</string>
+    <string name="nav_journal">डायरी</string>
+    <string name="nav_explore">खोजें</string>
+    <string name="nav_profile">प्रोफाइल</string>
+    
+    <!-- Common Actions -->
+    <string name="action_retry">पुनः प्रयास करें</string>
+    <string name="action_dismiss">बंद करें</string>
+    <string name="action_save">सहेजें</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="action_continue">जारी रखें</string>
+    <string name="action_close">बंद करें</string>
+    <string name="action_share">साझा करें</string>
+    <string name="action_upgrade">अपग्रेड करें</string>
+    <string name="action_get_tokens">क्रेडिट प्राप्त करें</string>
+    
+    <!-- Greetings -->
+    <string name="greeting_morning">सुप्रभात</string>
+    <string name="greeting_afternoon">नमस्कार</string>
+    <string name="greeting_evening">शुभ संध्या</string>
+    
+    <!-- Home Screen -->
+    <string name="home_daily_horoscope">आज का राशिफल</string>
+    <string name="home_cosmic_weather">ब्रह्मांडीय मौसम</string>
+    <string name="home_quick_questions">त्वरित प्रश्न</string>
+    <string name="home_reveal_horoscope">आज का राशिफल देखें</string>
+    <string name="home_streak_title">%d दिन की लकीर</string>
+    <string name="home_tokens_count">%d क्रेडिट</string>
+    
+    <!-- Ask Screen -->
+    <string name="ask_title">ज्योतिषी से पूछें</string>
+    <string name="ask_placeholder">अपना सवाल पूछें…</string>
+    <string name="ask_category_career">करियर</string>
+    <string name="ask_category_love">प्रेम</string>
+    <string name="ask_category_spiritual">आध्यात्मिक</string>
+    <string name="ask_category_health">स्वास्थ्य</string>
+    <string name="ask_category_finance">वित्त</string>
+    <string name="ask_category_general">सामान्य</string>
+    <string name="ask_cost">%d क्रेडिट खर्च होंगे</string>
+    <string name="ask_premium_unlimited">असीमित प्रश्न</string>
+    
+    <!-- Journal Screen -->
+    <string name="journal_title">डायरी</string>
+    <string name="journal_new_entry">नई प्रविष्टि</string>
+    <string name="journal_mood_prompt">आप कैसा महसूस कर रहे हैं?</string>
+    <string name="journal_reflection_prompt">आपके मन में क्या है?</string>
+    <string name="journal_empty_state">अभी तक कोई डायरी प्रविष्टि नहीं</string>
+    
+    <!-- Explore Screen -->
+    <string name="explore_title">खोजें</string>
+    <string name="explore_birth_chart">जन्म कुंडली</string>
+    <string name="explore_compatibility">अनुकूलता</string>
+    <string name="explore_transits">ग्रह गोचर</string>
+    <string name="explore_vastu">वास्तु</string>
+    <string name="explore_gemstones">रत्न</string>
+    
+    <!-- Profile Screen -->
+    <string name="profile_title">प्रोफाइल</string>
+    <string name="profile_premium">प्रो</string>
+    <string name="profile_streak">लकीर</string>
+    <string name="profile_tokens">क्रेडिट</string>
+    <string name="profile_settings">सेटिंग्स</string>
+    <string name="profile_logout">लॉग आउट</string>
+    
+    <!-- Onboarding -->
+    <string name="onboarding_welcome">CosmicPath में आपका स्वागत है</string>
+    <string name="onboarding_name">आपका नाम क्या है?</string>
+    <string name="onboarding_birth_date">आप कब पैदा हुए थे?</string>
+    <string name="onboarding_birth_time">आप किस समय पैदा हुए थे?</string>
+    <string name="onboarding_birth_place">आप कहाँ पैदा हुए थे?</string>
+    <string name="onboarding_gender">लिंग</string>
+    <string name="onboarding_profession">व्यावसायिक स्थिति</string>
+    <string name="onboarding_focus">मुख्य फोकस</string>
+    
+    <!-- Authentication -->
+    <string name="auth_login">लॉगिन</string>
+    <string name="auth_signup">साइन अप करें</string>
+    <string name="auth_email">ईमेल</string>
+    <string name="auth_password">पासवर्ड</string>
+    <string name="auth_google">Google से जारी रखें</string>
+    <string name="auth_forgot_password">पासवर्ड भूल गए?</string>
+    
+    <!-- Subscription -->
+    <string name="subscription_title">प्रो में अपग्रेड करें</string>
+    <string name="subscription_benefit_unlimited">असीमित प्रश्न</string>
+    <string name="subscription_benefit_priority">प्राथमिकता सहायता</string>
+    <string name="subscription_benefit_exclusive">विशेष सुविधाएं</string>
+    <string name="subscription_benefit_noads">विज्ञापन-मुक्त अनुभव</string>
+    <string name="subscription_monthly">मासिक</string>
+    <string name="subscription_yearly">वार्षिक</string>
+    <string name="subscription_restore">खरीदारी पुनर्स्थापित करें</string>
+    
+    <!-- Errors -->
+    <string name="error_network">कनेक्शन समस्या। अपना इंटरनेट जांचें।</string>
+    <string name="error_timeout">अनुरोध समय समाप्त। पुनः प्रयास करें।</string>
+    <string name="error_authentication">प्रमाणीकरण विफल। कृपया साइन इन करें।</string>
+    <string name="error_rate_limit">बहुत अधिक अनुरोध। कृपया प्रतीक्षा करें।</string>
+    <string name="error_server">सेवा अनुपलब्ध। बाद में पुनः प्रयास करें।</string>
+    <string name="error_unknown">कुछ गलत हो गया। पुनः प्रयास करें।</string>
+    <string name="error_insufficient_tokens">पर्याप्त क्रेडिट नहीं हैं। अधिक प्राप्त करें या अपग्रेड करें।</string>
+    
+    <!-- Loading States -->
+    <string name="loading_horoscope">आपकी ब्रह्मांडीय अंतर्दृष्टि लोड हो रही है…</string>
+    <string name="loading_answer">ज्योतिषी सोच रहा है…</string>
+    <string name="loading_chart">ग्रहों की स्थिति गणना की जा रही है…</string>
+    <string name="loading_compatibility">ब्रह्मांडीय अनुकूलता जांची जा रही है…</string>
+    
+    <!-- Success Messages -->
+    <string name="success_saved">सफलतापूर्वक सहेजा गया</string>
+    <string name="success_updated">सफलतापूर्वक अपडेट किया गया</string>
+    <string name="success_deleted">सफलतापूर्वक हटाया गया</string>
+    <string name="success_synced">क्लाउड के साथ सिंक किया गया</string>
+    
+    <!-- Zodiac Signs -->
+    <string name="zodiac_aries">मेष</string>
+    <string name="zodiac_taurus">वृषभ</string>
+    <string name="zodiac_gemini">मिथुन</string>
+    <string name="zodiac_cancer">कर्क</string>
+    <string name="zodiac_leo">सिंह</string>
+    <string name="zodiac_virgo">कन्या</string>
+    <string name="zodiac_libra">तुला</string>
+    <string name="zodiac_scorpio">वृश्चिक</string>
+    <string name="zodiac_sagittarius">धनु</string>
+    <string name="zodiac_capricorn">मकर</string>
+    <string name="zodiac_aquarius">कुंभ</string>
+    <string name="zodiac_pisces">मीन</string>
+    
+    <!-- Elements -->
+    <string name="element_fire">अग्नि</string>
+    <string name="element_earth">पृथ्वी</string>
+    <string name="element_air">वायु</string>
+    <string name="element_water">जल</string>
+    
+    <!-- Accessibility -->
+    <string name="accessibility_close">बंद करें</string>
+    <string name="accessibility_back">वापस</string>
+    <string name="accessibility_menu">मेनू</string>
+    <string name="accessibility_refresh">रिफ्रेश</string>
+    <string name="accessibility_notifications">सूचनाएं</string>
+    <string name="accessibility_zodiac_sign">राशि चक्र</string>
+    <string name="accessibility_energy_ring">ऊर्जा रिंग</string>
+    <string name="ask_sign_in_title">पूछने के लिए साइन इन करें</string>
+    <string name="ask_auth_title">चैट सेटअप आवश्यक है</string>
+    <string name="ask_auth_message">चैट प्रमाणीकरण विफल हुआ। फिर से प्रयास करें; समस्या बनी रहे तो सहायता से संपर्क करें क्योंकि ऐप प्रमाणीकरण गलत कॉन्फ़िगर है।</string>
+    <string name="ask_network_title">कनेक्शन नहीं है</string>
+    <string name="ask_network_message">Orbitara से संपर्क नहीं हो सका। अपना कनेक्शन जाँचें और फिर प्रयास करें। कोई क्रेडिट नहीं काटा गया।</string>
+    <string name="ask_upstream_title">सेवा व्यस्त है</string>
+    <string name="ask_upstream_message">Orbitara अभी व्यस्त है। थोड़ी देर में फिर प्रयास करें। कोई क्रेडिट नहीं काटा गया।</string>
+    <string name="horoscope_unavailable">आज का राशिफल उपलब्ध नहीं है। कनेक्शन जाँचें और दोबारा प्रयास करने के लिए टैप करें।</string>
+    <string name="horoscope_unavailable_description">राशिफल उपलब्ध नहीं है</string>
+    <string name="live_sky_unavailable">लाइव आकाश डेटा उपलब्ध नहीं है। अपना कनेक्शन जाँचें और फिर प्रयास करें।</string>
+    <string name="current_transits_unavailable">वर्तमान गोचर उपलब्ध नहीं हैं</string>
+    <string name="live_sky_loading">लाइव आकाश डेटा अभी लोड हो रहा है।</string>
+    <string name="weekly_report_requires_transits">साप्ताहिक रिपोर्ट के लिए वर्तमान गोचर डेटा चाहिए। लाइव आकाश उपलब्ध होने पर फिर प्रयास करें।</string>
+    <string name="compatibility_access_unavailable">अभी रिपोर्ट की पहुँच सत्यापित नहीं हो सकी। कनेक्शन जाँचें और फिर प्रयास करें।</string>
+    <string name="compatibility_text_unavailable">विस्तृत अनुकूलता पाठ अभी उपलब्ध नहीं है। राशि-स्तर का स्कोर और पहलू मान्य हैं। थोड़ी देर में फिर प्रयास करें।</string>
+    <string name="reading_preview_title">रीडिंग पूर्वावलोकन</string>
+    <string name="reading_preview_disclosure">यह पूर्वावलोकन केवल आपकी राशि का उपयोग करता है। कुंडली की गणना के बाद पूरी रीडिंग तैयार होती है।</string>
+</resources>

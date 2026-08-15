@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Launch screen for API 24-30, where the platform splash-screen API does not exist.
+
+    Before this, the launch theme set `windowBackground` to plain black and nothing else. So
+    every cold start showed an empty black rectangle for as long as the process and the first
+    Compose frame took — which on a mid-range phone is several hundred milliseconds of looking
+    like the app has failed to open. That blank window is the first thing a new user sees, and
+    it is the cheapest possible first impression to fix.
+
+    A layer-list gives a branded window background with no code and no extra frame cost: the
+    system draws it as the window opens, before any of the app's own code runs.
+
+    Deep space rather than cream. The mark's own background is cream, but the app's UI is
+    near-black, and a cream launch screen followed by a dark first screen reads as a white
+    flash. Matching the app removes the transition entirely.
+
+    Android 12+ ignores this in favour of the platform splash screen — see values-v31/themes.xml,
+    which uses the same colour and the same vector so the two paths look identical.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background" />
+
+    <item
+        android:gravity="center"
+        android:width="155dp"
+        android:height="155dp"
+        android:drawable="@drawable/ic_splash_mark" />
+</layer-list>

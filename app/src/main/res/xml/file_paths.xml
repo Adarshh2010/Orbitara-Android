@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="shared_images" path="images/"/>
+    <!-- Print-ready chart PDFs from ChartPrintRenderer. Separate from shared_images so
+         the export cannot be served by the images path, which only grants PNGs. -->
+    <cache-path name="shared_prints" path="prints/"/>
+    <!-- Where the camera writes a palm capture. This has to be declared: a file the
+         provider has no path for makes getUriForFile throw IllegalArgumentException,
+         which is exactly how the palm scanner's capture button came to do nothing. -->
+    <cache-path name="camera_captures" path="camera/"/>
+    <!-- The API 24-28 download path writes straight into the public Downloads folder and
+         hands back a file:// Uri, which DownloadSaver.open must re-issue through the
+         provider before it can leave the process. That file lives outside every cache-path
+         above, so without this entry getUriForFile throws and the Open button reports "no
+         app can open a PDF" for a PDF that saved perfectly well. -->
+    <external-path name="public_downloads" path="Download/"/>
+</paths>

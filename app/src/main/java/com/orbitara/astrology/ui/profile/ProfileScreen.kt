@@ -1,0 +1,1825 @@
+package com.orbitara.astrology.ui.profile
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.*
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.data.*
+import com.orbitara.astrology.notifications.DailyNotificationManager
+import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.ui.components.*
+import com.orbitara.astrology.ui.premium.design.PaywallPalette
+import com.orbitara.astrology.ui.premium.design.TermsAndPrivacySheet
+import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.utils.rememberHapticFeedback
+import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable
+fun ProfileScreen(
+    userProfile: UserProfile,
+    onLogout: () -> Unit = {},
+    onNavigateToAsk: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val sign = userProfile.zodiacSign
+    // Shared with the data layer so the avatar cannot disagree with the header about how a name
+    // is read. The inline version here silently produced one initial for "Adarsh  upadhyay".
+    val initials = com.orbitara.astrology.data.initialsFor(userProfile.name)
+        
+    val context = LocalContext.current
+    val haptic = rememberHapticFeedback()
+    val coroutineScope = rememberCoroutineScope()
+    
+    var chartData by remember { mutableStateOf<NatalChartData?>(null) }
+
+    /**
+     * Why there is no chart, when there is no chart.
+     *
+     * Null while a cast is in flight and once one has succeeded. This screen used to
+     * respond to a failed cast by calling `generateFallbackNatalChartData`, which built a
+     * complete kundali out of the sun sign alone — invented degrees, invented nakshatras,
+     * an ascendant that was simply the sun sign plus eight — and rendered it with no
+     * indication that anything had gone wrong. The chart is a paid lifetime unlock and can
+     * be printed and shared, so that was a fabricated document handed to a paying user. A
+     * missing chart is recoverable; a wrong one that looks right is not.
+     */
+    var chartFailure by remember { mutableStateOf<NatalChartResult?>(null) }
+
+    /**
+     * Which step of the cast is running, for the loading caption.
+     *
+     * Starts at [NatalChartPhase.CheckingSaved] so the placeholder has something honest to say
+     * on its very first frame, before `getNatalChart` has reported anything.
+     */
+    var chartPhase by remember { mutableStateOf(NatalChartPhase.CheckingSaved) }
+    var chartAttempt by remember { mutableIntStateOf(0) }
+    var isSyncing by remember { mutableStateOf(false) }
+
+    var adminTapCount by remember { mutableIntStateOf(0) }
+    var showAdminPanel by remember { mutableStateOf(false) }
+    var showStreakRoadmap by remember { mutableStateOf(false) }
+    var showPrintStudio by remember { mutableStateOf(false) }
+    var showMethodology by remember { mutableStateOf(false) }
+
+    /**
+     * Confirmed coordinates for the birth place, or null if it never resolved.
+     *
+     * [GeoLocationProvider.searchCities] rather than getCoordinates because this needs the
+     * display name as well as the numbers, and the print carries both as printed fact — an
+     * unresolved place has to read as absent, never as somewhere else.
+     */
+    var birthCoordinates by remember { mutableStateOf<CitySuggestion?>(null) }
+    LaunchedEffect(userProfile.birthPlace) {
+        birthCoordinates = runCatching {
+            GeoLocationProvider.searchCities(userProfile.birthPlace, limit = 1).firstOrNull()
+        }.getOrNull()
+    }
+
+    // Dialog state controllers
+    // Opens the birth-details editor. The name is kept from when this row showed a
+    // "details are fixed" refusal, so every existing call site keeps working.
+    var showFixedBirthDetailsAlert by remember { mutableStateOf(false) }
+
+    /** Shown after a successful correction, since the change is not instantly visible here. */
+    var birthDetailsSavedNotice by remember { mutableStateOf(false) }
+    var showNotificationsDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
+    var pendingLanguageToConfirm by remember { mutableStateOf<String?>(null) }
+    var showSupportDialog by remember { mutableStateOf(false) }
+    var showPrivacyDialog by remember { mutableStateOf(false) }
+    var showLogoutConfirm by remember { mutableStateOf(false) }
+    var showDeleteAccountConfirm by remember { mutableStateOf(false) }
+    var isDeletingAccount by remember { mutableStateOf(false) }
+    var deleteAccountError by remember { mutableStateOf<String?>(null) }
+
+    // Selected settings state
+    //
+    // How many notification slots are currently on, for the settings row's subtitle. Read
+    // from the persisted preference rather than held as UI state — the two booleans this
+    // replaced were local-only and controlled nothing at all.
+    val enabledSlotCount = DailyNotificationManager.SLOTS.count {
+        DailyNotificationManager.isSlotEnabled(context, it.type)
+    }
+    var selectedLanguage by remember { mutableStateOf(UserManager.getSelectedLanguage(context)) }
+
+    LaunchedEffect(Unit) {
+        CloudBackupManager.autoSync(context)
+    }
+
+    LaunchedEffect(userProfile, chartAttempt) {
+        // Cleared up front rather than left in place: keyed on userProfile, so anything
+        // still on screen here belongs to a different set of birth details.
+        chartData = null
+        chartFailure = null
+        chartPhase = NatalChartPhase.CheckingSaved
+
+        val cached = ChartCacheManager.getChart(context, userProfile)
+        if (cached != null && cached.planets.isNotEmpty() && cached.ascendant != "Unknown") {
+            chartData = cached
+            return@LaunchedEffect
+        }
+
+        // A thrown exception is a failed cast like any other, and is reported as one. It
+        // must never be answered with a chart.
+        //
+        // The phase callback drives the loading state's caption. It reports the step that has
+        // actually begun — never a percentage, and never on a timer: the three steps here are a
+        // Firestore read, a geocode and a metered ephemeris call, none of which has a knowable
+        // duration, and inventing one is how a progress bar ends up sitting at 95%.
+        val result = runCatching { getNatalChart(userProfile) { phase -> chartPhase = phase } }
+            .getOrElse { NatalChartResult.ServiceUnavailable }
+
+        if (result is NatalChartResult.Success) {
+            chartData = result.chart
+            ChartCacheManager.saveChart(context, userProfile, result.chart)
+        } else {
+            chartFailure = result
+        }
+    }
+
+    val streakState by StreakManager.streakState.collectAsState()
+    val currentStreak = streakState.currentStreak
+
+    var showPlacements by rememberSaveable { mutableStateOf(false) }
+
+    Box(modifier = modifier.fillMaxSize().orbitaraGround(base = SystemDarkBackground)) {
+        if (showAdminPanel && com.orbitara.astrology.BuildConfig.DEBUG) {
+            AdminPanelScreen(onBack = { showAdminPanel = false }, modifier = Modifier.fillMaxSize())
+        } else if (showStreakRoadmap) {
+            StreakRoadmapScreen(onClose = { showStreakRoadmap = false }, modifier = Modifier.fillMaxSize())
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                // Avatar + Name Card
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    // SECURITY: the hidden 5-tap admin gesture is compiled out of release
+                    // builds. In a release APK there is no path to AdminPanelScreen at all,
+                    // so a user can no longer grant themselves (or anyone) Pro or credits.
+                    val avatarModifier = if (com.orbitara.astrology.BuildConfig.DEBUG) {
+                        Modifier
+                            .size(80.dp)
+                            .clip(CircleShape)
+                            .background(SystemDarkElevated)
+                            .clickable {
+                                adminTapCount++
+                                if (adminTapCount >= 5) {
+                                    haptic.play(HapticFeedbackType.Success)
+                                    showAdminPanel = true
+                                    adminTapCount = 0
+                                }
+                            }
+                    } else {
+                        Modifier
+                            .size(80.dp)
+                            .clip(CircleShape)
+                            .background(SystemDarkElevated)
+                    }
+
+                    Box(
+                        modifier = avatarModifier,
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = initials,
+                            style = MaterialTheme.typography.displaySmall,
+                            color = LabelPrimary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = userProfile.name.ifEmpty { "Explorer" },
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = LabelPrimary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (sign != null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "${sign.symbol} ${sign.name} Sun",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = LabelSecondary,
+                        )
+                        // This sign comes from getZodiacByMonth — a tropical date range — while
+                        // the natal wheel a few hundred pixels below is sidereal (Lahiri) and so
+                        // names a different sun sign for the same person. Unlabelled, the screen
+                        // simply contradicted itself. "Western" here and "Sidereal · Lahiri"
+                        // under the wheel is what turns a apparent bug back into two traditions.
+                        Text(
+                            text = "Western (tropical) · used for your daily horoscope",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LabelTertiary,
+                        )
+                    }
+                    
+                    Spacer(modifier = Modifier.height(12.dp))
+                    
+                    // Streak Badge (Tapping opens Streak Roadmap)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
+                            .background(AccentOrange.copy(alpha = 0.15f))
+                            .clickable {
+                                haptic.play(HapticFeedbackType.Medium)
+                                showStreakRoadmap = true
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = Icons.Rounded.LocalFireDepartment, contentDescription = "Streak", tint = AccentOrange, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "$currentStreak Day Streak",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AccentOrange,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                // Birth Chart section
+                if (sign != null) {
+                    var selectedChartStyle by remember { mutableStateOf("cosmic") }
+
+                    // Reads ONLY the one-time unlock state. The chart and its PDF are a 
+                    // separate purchase from the Pro subscription (as defined in SubscriptionManager).
+                    val hasChartAccess = SubscriptionManager.hasNatalChartAccess
+
+                    // Losing access while the kundli is on screen (sign-out, or a refund
+                    // landing mid-session) would otherwise leave the paid chart rendered
+                    // until the next navigation. Fall back to the free wheel instead.
+                    LaunchedEffect(hasChartAccess) {
+                        if (!hasChartAccess && selectedChartStyle == "vedic") {
+                            selectedChartStyle = "cosmic"
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = CosmicSpacing.Medium.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "YOUR NATAL CHART",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LabelSecondary,
+                            letterSpacing = 1.sp,
+                        )
+                        // Only offered once there is something to share. A share button
+                        // that silently does nothing reads as a broken app.
+                        val shareableChart = chartData
+                        if (shareableChart != null) {
+                            IconButton(
+                                onClick = {
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    coroutineScope.launch {
+                                        com.orbitara.astrology.utils.ShareUtils.shareNatalChart(
+                                            context, userProfile.name, shareableChart, selectedChartStyle
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(imageVector = Icons.Rounded.Share, contentDescription = "Share", tint = AccentBlue)
+                            }
+                        }
+                    }
+
+                    // Chart style toggle. Hidden while there is no chart — switching
+                    // between two views of nothing is not a choice worth offering.
+                    if (chartData != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = CosmicSpacing.Medium.dp)
+                                .padding(bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("cosmic" to "Cosmic Wheel", "vedic" to "Vedic Chart").forEach { (style, label) ->
+                                // The wheel is free for everyone. Only the kundli is gated, so
+                                // every user still sees their own planets placed before being
+                                // asked for anything.
+                                val locked = style == "vedic" && !hasChartAccess
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
+                                        .background(if (selectedChartStyle == style) AccentBlue.copy(alpha = 0.2f) else CardBackground)
+                                        .clickable {
+                                            haptic.play(HapticFeedbackType.Light)
+                                            if (locked) {
+                                                SubscriptionManager.showNatalChartUnlock.value = true
+                                            } else {
+                                                selectedChartStyle = style
+                                            }
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (locked) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Lock,
+                                                contentDescription = null,
+                                                tint = StardustGold,
+                                                modifier = Modifier.size(CosmicIconSize.XXSmall.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = when {
+                                                selectedChartStyle == style -> AccentBlue
+                                                locked -> StardustGold
+                                                else -> LabelSecondary
+                                            },
+                                            fontWeight = if (selectedChartStyle == style) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CosmicSpacing.Medium.dp)
+                    ) {
+                        LiquidGlassCard(
+                            onClick = { haptic.play(HapticFeedbackType.Light) }
+                        ) {
+                            Column {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(8.dp)
+                                ) {
+                                    val chart = chartData
+                                    val failure = chartFailure
+                                    
+                                    if (chart != null) {
+                                        // A slowly pulsating aura behind the cosmic wheel
+                                        AnimatedCosmicAura(
+                                            modifier = Modifier.matchParentSize(),
+                                            color1 = AccentBlue.copy(alpha = 0.2f),
+                                            color2 = AccentPurple.copy(alpha = 0.1f),
+                                            durationMillis = 6000
+                                        )
+                                    }
+                                    
+                                    when {
+                                        chart != null -> AnimatedContent(
+                                            targetState = selectedChartStyle,
+                                            label = "chartStyleSwitch",
+                                            transitionSpec = {
+                                                fadeIn(tween(300)) togetherWith fadeOut(tween(300))
+                                            }
+                                        ) { style ->
+                                            when (style) {
+                                                "cosmic" -> CosmicWheel(natalChart = chart)
+                                                // Guarded as well as toggle-gated: paid
+                                                // content should not depend on a single
+                                                // check holding.
+                                                "vedic" -> if (hasChartAccess) {
+                                                    NorthIndianKundaliChart(
+                                                        chartData = chart,
+                                                        // A noon-cast chart must not present
+                                                        // its lagna as settled fact.
+                                                        ascendantIsApproximate =
+                                                            userProfile.hasUnknownBirthTime(),
+                                                    )
+                                                } else {
+                                                    CosmicWheel(natalChart = chart)
+                                                }
+                                            }
+                                        }
+
+                                        failure != null -> ChartUnavailableCallout(
+                                            failure = failure,
+                                            onRetry = {
+                                                haptic.play(HapticFeedbackType.Medium)
+                                                chartAttempt++
+                                            },
+                                            onContactSupport = {
+                                                haptic.play(HapticFeedbackType.Medium)
+                                                showSupportDialog = true
+                                            },
+                                        )
+
+                                        else -> ChartCastingPlaceholder(phase = chartPhase)
+                                    }
+                                }
+                                val chart = chartData
+                                if (chart != null) {
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    if (userProfile.hasUnknownBirthTime()) {
+                                        // Disclosed, not hidden. Without a birth time the
+                                        // chart is cast for noon — the sign placements are
+                                        // right, the ascendant and the houses are only as
+                                        // right as noon happens to be. Saying so is the
+                                        // difference between a convention and a fiction.
+                                        UnknownBirthTimeNotice()
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                    }
+
+                                    if (!hasChartAccess) {
+                                        // The wheel above is already drawn and free. What is
+                                        // sold here is the reading of it, so the pitch sits
+                                        // where the user just looked at their own planets.
+                                        NatalReadingLockedCallout(
+                                            onClick = {
+                                                haptic.play(HapticFeedbackType.Medium)
+                                                SubscriptionManager.showNatalChartUnlock.value = true
+                                            },
+                                        )
+                                    } else if (!showPlacements) {
+                                        GoldenButton(
+                                            text = "Show my placements",
+                                            onClick = {
+                                                haptic.play(HapticFeedbackType.Medium)
+                                                showPlacements = true
+                                            },
+                                            modifier = Modifier.padding(bottom = 8.dp)
+                                        )
+                                    } else {
+                                        Text(
+                                            text = "Your Natal Placements",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = LabelPrimary
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = chart.getSummary(),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = LabelSecondary,
+                                            lineHeight = 22.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    val chartForAsk = chartData
+                    if (chartForAsk != null && hasChartAccess) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = CosmicSpacing.Medium.dp)
+                        ) {
+                            LiquidGlassCard(
+                                onClick = {
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value = 
+                                        "Analyze my exact planetary placements and tell me my core strengths and destiny."
+                                    onNavigateToAsk()
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        // The sparkle emoji is gone rather than replaced. The
+                                        // emoji audit forbids pictographs in user-facing copy
+                                        // because they render inconsistently across OEM fonts and
+                                        // read as decoration in a product whose case rests on
+                                        // being precise. Astronomical symbols stay; sparkles do not.
+                                        text = "Ask Orbitara about my placements",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = AccentIvory,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Print studio. Sits directly under the chart because that is the
+                    // moment the chart feels like an object worth owning. Rendered inside
+                    // this block so it can read the wheel/kundali toggle above: the poster
+                    // prints whichever chart the user is currently looking at.
+                    val chartForPrint = chartData
+                    if (chartForPrint != null) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        PrintStudioCallout(
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Medium)
+                                showPrintStudio = true
+                            },
+                        )
+
+                        if (showPrintStudio) {
+                            ChartPrintStudioSheet(
+                                userProfile = userProfile,
+                                chart = chartForPrint,
+                                chartStyle = selectedChartStyle,
+                                latitude = birthCoordinates?.latitude,
+                                longitude = birthCoordinates?.longitude,
+                                onDismissRequest = { showPrintStudio = false },
+                            )
+                        }
+
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                // ── Accuracy & method ──
+                //
+                // Its own section rather than a card tucked under the chart, for two reasons.
+                // It was previously nested inside the `chartData != null` branch, so the one
+                // page explaining how the app computes anything was unreachable for exactly
+                // the users most likely to want it: anyone whose chart had not loaded, failed
+                // to geocode, or was still casting. And a reader who wants to know whether to
+                // trust the app looks for a section, not for a row inside another feature.
+                Text(
+                    text = "ACCURACY & METHOD",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelSecondary,
+                    modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
+                    letterSpacing = 1.sp,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                    CalculationProvenanceCard(
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Light)
+                            showMethodology = true
+                        },
+                    )
+                }
+                if (showMethodology) {
+                    CalculationMethodologySheet(onDismiss = { showMethodology = false })
+                }
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                // Account section
+                Text(
+                    text = "ACCOUNT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelSecondary,
+                    modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
+                    letterSpacing = 1.sp,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                    IosGroupedCard {
+                        val isPremium = SubscriptionManager.isPremiumUser.value
+                        
+                        // Subscription Row
+                        IosListRow(
+                            title = if (isPremium) "Pro Plan" else "Free Plan",
+                            subtitle = if (isPremium) "Active" else "Upgrade for unlimited access",
+                            trailingContent = if (!isPremium) {
+                                {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(CosmicRadius.Small.dp))
+                                            .background(AccentBlue)
+                                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Upgrade",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = LabelPrimary,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            } else null,
+                            onClick = if (!isPremium) {
+                                {
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Profile Insights"))
+                                }
+                            } else null
+                        )
+                        
+                        IosRowDivider()
+                        
+                        // Wallet Row
+                        IosListRow(
+                            title = "Wallet Balance",
+                            // "credits", not "tokens". Every other surface the user sees — the Ask
+                            // header pill, the per-question line, the rewarded-ad dialog — calls
+                            // this currency credits. Only this row said tokens, which reads as a
+                            // second, separate balance rather than the same number under a
+                            // different name. The internal field keeps its name; the label is what
+                            // the user has to reconcile.
+                            subtitle = "${SubscriptionManager.walletTokens.intValue} credits remaining",
+                            trailingContent = {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(CosmicRadius.Small.dp))
+                                        .background(SystemDarkElevated)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = "Add",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = AccentBlue,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            },
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Medium)
+                                SubscriptionManager.showWalletDialog.value = true
+                            }
+                        )
+
+                        IosRowDivider()
+
+                        // Invite row. Directly under the balance on purpose — the number of
+                        // tokens left is what makes free ones worth having, and this is the
+                        // one screen where the user is already looking at that number.
+                        IosListRow(
+                            title = "Invite Friends",
+                            subtitle = "You both get ${ReferralManager.rewardQuestions} free questions",
+                            trailingContent = {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(CosmicRadius.Small.dp))
+                                        .background(SystemDarkElevated)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = "Invite",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = AccentBlue,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            },
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Medium)
+                                com.orbitara.astrology.utils.ShareUtils.shareInvite(context)
+                            }
+                        )
+
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                // Settings List (All rows 100% interactive)
+                Text(
+                    text = "SETTINGS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelSecondary,
+                    modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
+                    letterSpacing = 1.sp,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                    IosGroupedCard {
+                        IosListRow(
+                            title = "Notifications",
+                            subtitle = when (enabledSlotCount) {
+                                0 -> "All muted"
+                                DailyNotificationManager.SLOTS.size -> "All moments on"
+                                else -> "$enabledSlotCount of ${DailyNotificationManager.SLOTS.size} moments on"
+                            },
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Light)
+                                showNotificationsDialog = true
+                            }
+                        )
+                        IosRowDivider()
+                        IosListRow(
+                            // "(Fixed)" was accurate when this row opened an alert saying
+                            // birth details could never be changed. It now opens
+                            // BirthDetailsEditorDialog, so the label was the last piece of
+                            // the old behaviour still on screen — and the one telling users
+                            // not to bother tapping it. A correction typo'd at onboarding is
+                            // the single thing most likely to make every reading wrong, so
+                            // the row has to invite the tap, not warn against it.
+                            title = "Birth details",
+                            subtitle = "${userProfile.birthDay}/${userProfile.birthMonth}/${userProfile.birthYear} • ${userProfile.birthPlace.ifEmpty { "Location set" }}",
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Light)
+                                showFixedBirthDetailsAlert = true
+                            }
+                        )
+                        IosRowDivider()
+                        IosListRow(
+                            title = "Language",
+                            detailText = selectedLanguage,
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Light)
+                                showLanguageDialog = true
+                            }
+                        )
+                        IosRowDivider()
+                        IosListRow(
+                            title = "Help & Support",
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Light)
+                                showSupportDialog = true
+                            }
+                        )
+                        IosRowDivider()
+                        IosListRow(
+                            title = "Terms & Privacy",
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Light)
+                                showPrivacyDialog = true
+                            }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                // Logout, and the permanent exit underneath it.
+                Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                    IosGroupedCard {
+                        IosListRow(
+                            title = "Logout",
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Warning)
+                                showLogoutConfirm = true
+                            }
+                        )
+                        IosRowDivider()
+                        // Play policy: an account created in the app has to be
+                        // destroyable from inside the app. Kept visually quiet and last
+                        // so it is never mistaken for the logout row above it.
+                        IosListRow(
+                            title = "Delete Account",
+                            subtitle = "Permanently erases your readings and chart",
+                            titleColor = DestructiveRed,
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Warning)
+                                showDeleteAccountConfirm = true
+                            }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(100.dp))
+            }
+        }
+    }
+
+    // ── 1. BIRTH DETAILS EDITOR ──
+    //
+    // This row used to open an alert titled "Birth Details Are Fixed", explaining that the
+    // date could not be changed "to preserve cosmic chart alignment". That reasoning does not
+    // survive contact with how the app works: the chart is recomputed from the stored values
+    // on demand and cached under a hash of exactly those values (see ChartCacheManager), so
+    // correcting them produces a correct chart — the cache key changes and the old entry is
+    // simply never hit again.
+    //
+    // What the dialog actually protected was a data-entry mistake. Onboarding auto-advances
+    // the moment a gender is tapped, hides its progress bar on some steps, and asks for the
+    // birth date on screen six of fourteen. Typos happen there, and a typo in the birth date
+    // is not a cosmetic defect — it silently invalidates every reading, every transit and
+    // every compatibility score the user will ever see, and the only remedy on offer was to
+    // delete the account and start over.
+    //
+    // The warning is kept, because a *casual* change is worth discouraging: recomputing
+    // invalidates cached readings and the natal chart PDF. It is now a warning attached to
+    // an action, rather than a refusal.
+    if (showFixedBirthDetailsAlert) {
+        BirthDetailsEditorDialog(
+            userProfile = userProfile,
+            onDismiss = { showFixedBirthDetailsAlert = false },
+            onSave = { day, month, year, time, place ->
+                // saveProfile already clears the chart cache, deletes the server-side
+                // natalChart document and re-syncs, so a corrected date cannot leave a
+                // chart computed from the old one behind.
+                UserManager.saveProfile(
+                    context,
+                    userProfile.copy(
+                        birthDay = day,
+                        birthMonth = month,
+                        birthYear = year,
+                        birthTime = time,
+                        birthPlace = place,
+                        zodiacSign = if (month in 1..12 && day in 1..31) {
+                            com.orbitara.astrology.data.getZodiacByMonth(month, day)
+                        } else null,
+                    )
+                )
+                AnalyticsManager.logFeatureUsed("birth_details_corrected")
+                showFixedBirthDetailsAlert = false
+                birthDetailsSavedNotice = true
+            }
+        )
+    }
+
+    // Confirmation that the correction landed, and that readings will refresh.
+    //
+    // Needed because the change is not visible on this screen until the profile propagates
+    // up through the navigation key, which takes a moment. Without it the dialog closes and
+    // nothing appears to have happened, which reads as a failed save.
+    if (birthDetailsSavedNotice) {
+        AlertDialog(
+            onDismissRequest = { birthDetailsSavedNotice = false },
+            containerColor = SystemDarkElevated,
+            title = { Text("Birth details updated", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = "Your chart is being recalculated. Today's reading and your " +
+                        "natal chart will refresh the next time you open them.",
+                    color = LabelSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    lineHeight = 20.sp
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { birthDetailsSavedNotice = false }) {
+                    Text("Done", color = AccentBlue, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
+    // ── 2. NOTIFICATIONS DIALOG ──
+    //
+    // This dialog previously held two switches — "Daily Horoscopes" and "Planetary
+    // Transits" — backed by `var x by remember { mutableStateOf(true) }` and nothing else.
+    // They persisted nothing, were read by nothing, and cancelled no alarm. A user who
+    // turned notifications off watched the switch move and then kept receiving all five
+    // daily pushes. A control that visibly does nothing is worse than no control: it spends
+    // the user's trust and then leaves them with no remaining option but the OS-level mute,
+    // which takes the 9pm streak warning with it.
+    //
+    // These switches are real: each writes a preference and immediately schedules or cancels
+    // that slot's alarm. Per-slot rather than all-or-nothing, because the interruption budget
+    // is five a day and the reader who dislikes the 5.30pm nudge should not have to silence
+    // the morning reading to escape it.
+    if (showNotificationsDialog) {
+        AlertDialog(
+            onDismissRequest = { showNotificationsDialog = false },
+            containerColor = SystemDarkElevated,
+            title = { Text("Notifications", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = "Choose which moments you want to hear from us.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LabelSecondary,
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    DailyNotificationManager.SLOTS.forEach { slot ->
+                        // Read once per slot when the dialog opens, then owned locally so the
+                        // switch responds instantly rather than waiting on a prefs round-trip.
+                        var enabled by remember(slot.type) {
+                            mutableStateOf(DailyNotificationManager.isSlotEnabled(context, slot.type))
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = slot.label,
+                                        color = LabelPrimary,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    // The actual delivery time, so the reader can decide by
+                                    // when it interrupts them rather than by its name.
+                                    Text(
+                                        text = String.format(
+                                            java.util.Locale.getDefault(),
+                                            "%02d:%02d", slot.hour, slot.minute
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = LabelTertiary,
+                                    )
+                                }
+                                Text(
+                                    text = slot.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LabelSecondary,
+                                    lineHeight = 16.sp,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = enabled,
+                                onCheckedChange = { next ->
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    enabled = next
+                                    // Applied immediately. Deferring to the next launch would
+                                    // leave an already-registered repeating alarm firing.
+                                    DailyNotificationManager.setSlotEnabled(context, slot.type, next)
+                                    // Which slot people mute first is the clearest signal of
+                                    // which interruption is not worth its cost.
+                                    AnalyticsManager.logNotificationSlotToggled(slot.type, next)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = LabelPrimary,
+                                    checkedTrackColor = AccentBlue
+                                )
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "System notification permission is managed in Android settings.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LabelTertiary,
+                        lineHeight = 15.sp,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showNotificationsDialog = false }) {
+                    Text("Done", color = AccentBlue, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
+    // ── 3. LANGUAGE DIALOG & CONFIRMATION ──
+    if (showLanguageDialog) {
+        val languages = listOf("English", "Hindi", "Spanish", "French", "German", "Portuguese")
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            containerColor = SystemDarkElevated,
+            title = { Text("Select Language", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text(
+                        text = "Note: Selecting a new language will instruct your Cosmic Guide to generate all your horoscopes, readings, chat responses, and follow-up questions in that language. System navigation remains in English.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LabelSecondary,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    languages.forEach { lang ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    haptic.play(HapticFeedbackType.Light)
+                                    showLanguageDialog = false
+                                    if (lang != selectedLanguage) {
+                                        pendingLanguageToConfirm = lang
+                                    }
+                                }
+                                .padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(lang, color = LabelPrimary)
+                            if (selectedLanguage == lang) {
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = AccentBlue)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguageDialog = false }) {
+                    Text("Close", color = LabelSecondary)
+                }
+            }
+        )
+    }
+
+    if (pendingLanguageToConfirm != null) {
+        val newLang = pendingLanguageToConfirm!!
+        AlertDialog(
+            onDismissRequest = { pendingLanguageToConfirm = null },
+            containerColor = SystemDarkElevated,
+            title = { Text("Confirm Language Change", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = "Are you sure you want to switch your Cosmic Guide language to $newLang?\n\nAll chat answers, horoscopes, and predictions will now be generated in $newLang. App navigation titles will remain standard.",
+                    color = LabelSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    lineHeight = 20.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        haptic.play(HapticFeedbackType.Success)
+                        selectedLanguage = newLang
+                        UserManager.setSelectedLanguage(context, newLang)
+                        pendingLanguageToConfirm = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentBlue)
+                ) {
+                    Text("Confirm $newLang", color = LabelPrimary, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingLanguageToConfirm = null }) {
+                    Text("Cancel", color = LabelSecondary)
+                }
+            }
+        )
+    }
+
+    // ── 4. HELP & SUPPORT DIALOG ──
+    if (showSupportDialog) {
+        AlertDialog(
+            onDismissRequest = { showSupportDialog = false },
+            containerColor = SystemDarkElevated,
+            title = { Text("Help & Support", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("Need help with your readings, credits, or account?", color = LabelSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("Contact our support team directly:", color = LabelPrimary, fontWeight = FontWeight.Medium)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Medium)
+                            val intent = Intent(Intent.ACTION_SENDTO).apply {
+                                data = Uri.parse("mailto:support@orbitara.app")
+                                putExtra(Intent.EXTRA_SUBJECT, "Orbitara Support Request - ${userProfile.name}")
+                            }
+                            try {
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentBlue)
+                    ) {
+                        Icon(Icons.Rounded.Email, contentDescription = null, tint = LabelPrimary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Email support@orbitara.app", color = LabelPrimary, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSupportDialog = false }) {
+                    Text("Close", color = LabelSecondary)
+                }
+            }
+        )
+    }
+
+    // ── 5. TERMS & PRIVACY ──
+    //
+    // The same sheet the paywalls link to, rather than a second copy of the policy text.
+    //
+    // The wording used to live inline here, in an AlertDialog, and that is the only reason the
+    // purchase surfaces had no Terms link at all: adding one would have meant pasting these two
+    // paragraphs into three more files, and three divergent copies of a policy statement is worse
+    // than none. It now also covers billing terms, which a purchase surface has to disclose and
+    // which this dialog never mentioned.
+    if (showPrivacyDialog) {
+        TermsAndPrivacySheet(
+            palette = PaywallPalette.Pro,
+            onDismiss = { showPrivacyDialog = false },
+        )
+    }
+
+    // ── 6. REAL WORKING LOGOUT CONFIRMATION DIALOG ──
+    if (showLogoutConfirm) {
+        AlertDialog(
+            onDismissRequest = { showLogoutConfirm = false },
+            containerColor = SystemDarkElevated,
+            title = { Text("Log Out", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Are you sure you want to log out of your Orbitara account?", color = LabelSecondary)
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        haptic.play(HapticFeedbackType.Warning)
+                        showLogoutConfirm = false
+                        coroutineScope.launch {
+                            AuthManager.logout(context)
+                            onLogout()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = DestructiveRed)
+                ) {
+                    Text("Log Out", color = LabelPrimary, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutConfirm = false }) {
+                    Text("Cancel", color = LabelSecondary)
+                }
+            }
+        )
+    }
+
+    // ── 7. DELETE ACCOUNT ──
+    // Names what actually goes, and says plainly that it cannot be undone. A vague
+    // "are you sure?" on an irreversible action is how people delete things by accident.
+    if (showDeleteAccountConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!isDeletingAccount) showDeleteAccountConfirm = false },
+            containerColor = SystemDarkElevated,
+            title = { Text("Delete Account", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text(
+                        text = "This permanently deletes your Orbitara account, your birth " +
+                            "details and natal chart, your saved readings and journal, and " +
+                            "your cloud backup. It cannot be undone.",
+                        color = LabelSecondary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        lineHeight = 20.sp,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Any active subscription is billed by Google Play and is not " +
+                            "cancelled by this. Cancel it in the Play Store to stop renewals.",
+                        color = LabelTertiary,
+                        style = MaterialTheme.typography.bodySmall,
+                        lineHeight = 16.sp,
+                    )
+                    deleteAccountError?.let { message ->
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = message,
+                            color = DestructiveRed,
+                            style = MaterialTheme.typography.bodySmall,
+                            lineHeight = 16.sp,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        haptic.play(HapticFeedbackType.Warning)
+                        isDeletingAccount = true
+                        deleteAccountError = null
+                        coroutineScope.launch {
+                            when (val result = AuthManager.deleteAccount(context)) {
+                                is DeleteAccountResult.Success -> {
+                                    // Straight back to onboarding: there is no account left
+                                    // for this screen to describe.
+                                    (context as? Activity)?.recreate()
+                                }
+                                is DeleteAccountResult.RequiresRecentLogin -> {
+                                    isDeletingAccount = false
+                                    deleteAccountError = "For your security, please log out, " +
+                                        "sign in again, and then delete your account."
+                                }
+                                is DeleteAccountResult.Error -> {
+                                    isDeletingAccount = false
+                                    deleteAccountError = result.message
+                                }
+                            }
+                        }
+                    },
+                    enabled = !isDeletingAccount,
+                    colors = ButtonDefaults.buttonColors(containerColor = DestructiveRed)
+                ) {
+                    if (isDeletingAccount) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = LabelPrimary,
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Text("Delete Forever", color = LabelPrimary, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteAccountConfirm = false },
+                    enabled = !isDeletingAccount,
+                ) {
+                    Text("Cancel", color = LabelSecondary)
+                }
+            }
+        )
+    }
+}
+
+/**
+ * Entry point to the chart studio, where the chart is downloaded as a PDF.
+ *
+ * Deliberately quiet — a gold-bordered row rather than a promotional banner. The chart
+ * directly above it has already done the selling; a loud ad here would cheapen the
+ * thing being sold.
+ */
+@Composable
+private fun PrintStudioCallout(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(CosmicRadius.Large.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = CosmicSpacing.Medium.dp)
+            .clip(shape)
+            .background(AccentGold.copy(alpha = 0.07f))
+            .border(1.dp, AccentGold.copy(alpha = 0.35f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = CosmicSpacing.Medium.dp, vertical = CosmicSpacing.Small.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.FilterFrames,
+            contentDescription = null,
+            tint = AccentGold,
+            modifier = Modifier.size(CosmicIconSize.Medium.dp),
+        )
+        Spacer(modifier = Modifier.width(CosmicSpacing.Small.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Download this chart as a PDF",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LabelPrimary,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = "Print-ready, your exact birth data",
+                style = MaterialTheme.typography.bodySmall,
+                color = LabelSecondary,
+            )
+        }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = AccentGold,
+            modifier = Modifier.size(CosmicIconSize.Small.dp),
+        )
+    }
+}
+
+
+/**
+ * Shown in place of the chart while the cast is in flight.
+ *
+ * ### Why this is not a spinner
+ *
+ * It was: a 24dp `CircularProgressIndicator` and the words "Casting your chart", held for the
+ * entire duration of a Firestore read, a geocode and a metered ephemeris call in series. On a
+ * cold start over mobile data that is several seconds of an indeterminate spinner, which is
+ * indistinguishable from a hang — and the natal chart is a paid product, so a user who concludes
+ * it has stalled is a user who leaves before seeing what they bought.
+ *
+ * What replaces it does two things a spinner cannot. It **reserves the chart's own geometry**, so
+ * the wheel arrives into the space it already occupies rather than making the card jump. And it
+ * **names the step actually running**, from [NatalChartPhase] — a real boundary in
+ * `getNatalChart`, not a timer. The steps are listed in order with the current one lit, so
+ * progress is visible without claiming a percentage none of the three steps can supply.
+ *
+ * If the cast resolves from cache in ten milliseconds this is on screen for one frame. Nothing
+ * is delayed to make the sequence legible; a loading state that outlives its work is a worse lie
+ * than a spinner.
+ */
+@Composable
+private fun ChartCastingPlaceholder(phase: NatalChartPhase) {
+    val motion = LocalMotionPreferences.current
+
+    // The ring sweeps only if ambient motion is allowed. Gated at the transition's creation, not
+    // on its value: a created-and-ignored infinite transition invalidates its scope every frame
+    // for as long as the screen lives.
+    val sweep = if (motion.allowAmbientMotion) {
+        val transition = rememberInfiniteTransition(label = "chart_casting")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "sweep",
+        ).value
+    } else {
+        0f
+    }
+
+    val steps = listOf(
+        NatalChartPhase.CheckingSaved to "Checking your saved chart",
+        NatalChartPhase.LocatingBirthPlace to "Placing your birth location",
+        NatalChartPhase.CalculatingPositions to "Calculating planetary positions",
+    )
+    val currentIndex = steps.indexOfFirst { it.first == phase }.coerceAtLeast(0)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            // The height the chart will occupy, so nothing reflows when it lands.
+            .height(220.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        // An empty chart frame: the rings and cusps of the wheel, with no placements on them.
+        // Deliberately empty — this app deleted a function that invented a whole kundali from the
+        // sun sign, and a loading state that drew plausible planets would be the same mistake in
+        // a smaller place.
+        Canvas(modifier = Modifier.size(104.dp)) {
+            val centre = Offset(size.width / 2f, size.height / 2f)
+            val outer = size.minDimension / 2f
+
+            drawCircle(
+                color = AccentGold.copy(alpha = 0.22f),
+                radius = outer,
+                center = centre,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            drawCircle(
+                color = AccentGold.copy(alpha = 0.12f),
+                radius = outer * 0.68f,
+                center = centre,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            for (i in 0 until 12) {
+                val angle = Math.toRadians(i * 30.0)
+                drawLine(
+                    color = AccentGold.copy(alpha = 0.10f),
+                    start = Offset(
+                        centre.x + outer * 0.68f * cos(angle).toFloat(),
+                        centre.y + outer * 0.68f * sin(angle).toFloat(),
+                    ),
+                    end = Offset(
+                        centre.x + outer * cos(angle).toFloat(),
+                        centre.y + outer * sin(angle).toFloat(),
+                    ),
+                    strokeWidth = 0.8.dp.toPx(),
+                )
+            }
+            // One bright arc travelling the outer ring: the only moving part, and it reads as
+            // work in progress without implying a fraction complete.
+            drawArc(
+                brush = Brush.sweepGradient(
+                    listOf(
+                        Color.Transparent,
+                        Color.Transparent,
+                        AccentGold.copy(alpha = 0.85f),
+                    ),
+                    center = centre,
+                ),
+                startAngle = sweep,
+                sweepAngle = 84f,
+                useCenter = false,
+                topLeft = Offset(centre.x - outer, centre.y - outer),
+                size = androidx.compose.ui.geometry.Size(outer * 2, outer * 2),
+                style = Stroke(width = 1.6.dp.toPx()),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(CosmicSpacing.Medium.dp))
+
+        steps.forEachIndexed { index, (_, label) ->
+            val done = index < currentIndex
+            val active = index == currentIndex
+            Row(
+                modifier = Modifier.padding(vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                done -> AccentGold.copy(alpha = 0.55f)
+                                active -> AccentGold
+                                else -> LabelQuaternary
+                            }
+                        )
+                )
+                Spacer(modifier = Modifier.width(CosmicSpacing.XSmall.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = when {
+                        active -> LabelPrimary
+                        done -> LabelSecondary
+                        else -> LabelTertiary
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Shown in place of the chart when it could not be cast.
+ *
+ * This exists so the screen has somewhere honest to go. The alternative it replaced was
+ * `generateFallbackNatalChartData`, which answered every failure with an invented kundali
+ * built from the sun sign — the user could not tell the difference, and neither could the
+ * print and share paths downstream.
+ *
+ * The copy is split by cause because the cause determines what the user can do. A
+ * transient service failure is worth retrying; birth details that cannot produce a chart
+ * are not, and since birth details are immutable after onboarding, support is the only
+ * real route.
+ */
+@Composable
+private fun ChartUnavailableCallout(
+    failure: NatalChartResult,
+    onRetry: () -> Unit,
+    onContactSupport: () -> Unit,
+) {
+    val (headline, detail) = when (failure) {
+        is NatalChartResult.IncompleteBirthData ->
+            "We need your full birth details" to
+                "A natal chart is cast from an exact date and place of birth. Yours are " +
+                    "incomplete, so there is nothing we can calculate honestly. Support " +
+                    "can correct them for you."
+
+        is NatalChartResult.UnresolvedBirthPlace ->
+            "We could not locate your birth place" to
+                "Your houses and ascendant are calculated from the coordinates of the " +
+                    "place you were born. We would rather show you nothing than cast your " +
+                    "chart for the wrong city."
+
+        else ->
+            "Your chart could not be calculated" to
+                "We could not reach the ephemeris service. Nothing is lost — your birth " +
+                    "details are saved, and the chart will be cast the moment it is back."
+    }
+
+    val retryable = failure !is NatalChartResult.IncompleteBirthData
+    val icon = if (failure is NatalChartResult.ServiceUnavailable) {
+        Icons.Rounded.CloudOff
+    } else {
+        Icons.Rounded.ErrorOutline
+    }
+    val shape = RoundedCornerShape(CosmicRadius.Large.dp)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(CardBackground)
+            .border(1.dp, AccentBlue.copy(alpha = 0.25f), shape)
+            .padding(CosmicSpacing.Medium.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = AccentBlue,
+            modifier = Modifier.size(CosmicIconSize.Large.dp),
+        )
+        Spacer(modifier = Modifier.height(CosmicSpacing.Small.dp))
+        Text(
+            text = headline,
+            style = MaterialTheme.typography.titleSmall,
+            color = LabelPrimary,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = detail,
+            style = MaterialTheme.typography.bodySmall,
+            color = LabelSecondary,
+            lineHeight = 18.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(CosmicSpacing.Medium.dp))
+        if (retryable) {
+            GoldenButton(text = "Try again", onClick = onRetry)
+            Spacer(modifier = Modifier.height(CosmicSpacing.XSmall.dp))
+        }
+        TextButton(onClick = onContactSupport) {
+            Text(
+                text = "Contact support",
+                style = MaterialTheme.typography.labelMedium,
+                color = AccentBlue,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+/**
+ * The noon-chart disclosure, shown under a chart cast without a known birth time.
+ */
+@Composable
+private fun UnknownBirthTimeNotice() {
+    val shape = RoundedCornerShape(CosmicRadius.Medium.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(AccentBlue.copy(alpha = 0.07f))
+            .padding(horizontal = CosmicSpacing.Small.dp, vertical = CosmicSpacing.XSmall.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Info,
+            contentDescription = null,
+            tint = AccentBlue,
+            modifier = Modifier.size(CosmicIconSize.XSmall.dp),
+        )
+        Spacer(modifier = Modifier.width(CosmicSpacing.XSmall.dp))
+        Text(
+            text = "Cast for 12:00, as no birth time was recorded. Your sign placements " +
+                "are exact; your ascendant and houses are approximate.",
+            style = MaterialTheme.typography.bodySmall,
+            color = LabelSecondary,
+            lineHeight = 16.sp,
+        )
+    }
+}
+
+
+/**
+ * The unlock pitch, shown in place of the placements button for users who have not
+ * bought the chart.
+ *
+ * Deliberately placed below the wheel rather than over it. Blurring or covering the
+ * chart would hide the one thing that proves the calculation was done for this person
+ * specifically — and a teaser that shows nothing converts worse than one that shows the
+ * real thing and withholds its meaning.
+ */
+@Composable
+private fun NatalReadingLockedCallout(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(CosmicRadius.Large.dp)
+    val chartPackage by SubscriptionManager.billingManager?.natalChartPackage
+        ?.collectAsState(initial = null)
+        ?: remember { mutableStateOf(null) }
+    val unlockCta = PricingFormatter.ctaWithPrice("Unlock", chartPackage)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(StardustGold.copy(alpha = 0.07f))
+            .border(1.dp, StardustGold.copy(alpha = 0.35f), shape)
+            .clickable(onClick = onClick)
+            .padding(CosmicSpacing.Medium.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = null,
+                tint = StardustGold,
+                modifier = Modifier.size(CosmicIconSize.Small.dp),
+            )
+            Spacer(modifier = Modifier.width(CosmicSpacing.XSmall.dp))
+            Text(
+                text = "Read your full chart",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LabelPrimary,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Every placement interpreted, the Vedic kundli, and the PDF " +
+                "download — unlocked for life.",
+            style = MaterialTheme.typography.bodySmall,
+            color = LabelSecondary,
+            lineHeight = 18.sp,
+        )
+        Spacer(modifier = Modifier.height(CosmicSpacing.Small.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = unlockCta,
+                style = MaterialTheme.typography.bodyMedium,
+                color = StardustGold,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(modifier = Modifier.width(2.dp))
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = StardustGold,
+                modifier = Modifier.size(CosmicIconSize.Small.dp),
+            )
+        }
+    }
+}
+
+private fun android.content.Context.findActivity(): android.app.Activity? {
+    var currentContext = this
+    while (currentContext is android.content.ContextWrapper) {
+        if (currentContext is android.app.Activity) {
+            return currentContext
+        }
+        currentContext = currentContext.baseContext
+    }
+    return null
+}
+
+/**
+ * Lets the reader correct the birth details every reading is derived from.
+ *
+ * ## Validation
+ *
+ * Save is blocked until the date is genuinely valid, not merely non-empty. The check uses
+ * [java.time.LocalDate.of], which rejects 31 February and 29 February in a common year —
+ * both of which a range check on day and month would happily accept, producing a profile
+ * that looks fine and yields no zodiac sign. That state is exactly what left the Home tab
+ * blank before it was given a recovery screen.
+ *
+ * Time and place stay optional, matching onboarding, which allows both to be skipped. An
+ * empty time is handled downstream by the documented noon fallback and the notice that
+ * explains it, so requiring one here would be stricter than the app itself.
+ */
+@Composable
+private fun BirthDetailsEditorDialog(
+    userProfile: UserProfile,
+    onDismiss: () -> Unit,
+    onSave: (day: Int, month: Int, year: String, time: String, place: String) -> Unit,
+) {
+    var day by remember { mutableStateOf(userProfile.birthDay.takeIf { it > 0 }?.toString() ?: "") }
+    var month by remember { mutableStateOf(userProfile.birthMonth.takeIf { it > 0 }?.toString() ?: "") }
+    var year by remember { mutableStateOf(userProfile.birthYear) }
+    var time by remember { mutableStateOf(userProfile.birthTime) }
+    var place by remember { mutableStateOf(userProfile.birthPlace) }
+
+    val dayInt = day.toIntOrNull() ?: 0
+    val monthInt = month.toIntOrNull() ?: 0
+    val yearInt = year.toIntOrNull() ?: 0
+
+    // A real calendar date, not three numbers in plausible ranges.
+    val isDateValid = remember(dayInt, monthInt, yearInt) {
+        if (yearInt < 1900 || yearInt > java.time.LocalDate.now().year) {
+            false
+        } else {
+            try {
+                java.time.LocalDate.of(yearInt, monthInt, dayInt)
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+    }
+
+    // Only offer to save something that differs. An unchanged "save" would still clear the
+    // chart cache and delete the server-side chart document for no reason.
+    val hasChanges = dayInt != userProfile.birthDay ||
+        monthInt != userProfile.birthMonth ||
+        year != userProfile.birthYear ||
+        time != userProfile.birthTime ||
+        place != userProfile.birthPlace
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SystemDarkElevated,
+        title = { Text("Edit birth details", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = "These are the values your whole chart is calculated from. " +
+                        "Correcting them recalculates your chart and clears cached readings.",
+                    color = LabelSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    lineHeight = 18.sp,
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = "DATE OF BIRTH",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelSecondary,
+                    letterSpacing = 1.sp,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = day,
+                        onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) day = it },
+                        label = { Text("Day") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = month,
+                        onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) month = it },
+                        label = { Text("Month") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = year,
+                        onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) year = it },
+                        label = { Text("Year") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1.3f),
+                    )
+                }
+
+                // Says which value is wrong rather than only disabling the button. A greyed
+                // Save with no explanation is the most common way a form dead-ends.
+                if (day.isNotEmpty() && month.isNotEmpty() && year.length == 4 && !isDateValid) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "That is not a real date. Check the day and month.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = DestructiveRed,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = time,
+                    onValueChange = { time = it },
+                    label = { Text("Birth time (HH:mm, optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Leave empty if you do not know it. Noon is assumed, which keeps " +
+                        "planets accurate but makes the ascendant approximate.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelTertiary,
+                    lineHeight = 15.sp,
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = place,
+                    onValueChange = { place = it },
+                    label = { Text("Birth place") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = isDateValid && hasChanges,
+                onClick = { onSave(dayInt, monthInt, year, time.trim(), place.trim()) }
+            ) {
+                Text(
+                    text = "Save",
+                    color = if (isDateValid && hasChanges) AccentBlue else LabelQuaternary,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = LabelSecondary)
+            }
+        }
+    )
+}

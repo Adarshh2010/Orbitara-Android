@@ -1,0 +1,89 @@
+package com.orbitara.astrology.data
+
+import android.content.Context
+import android.net.Uri
+import androidx.compose.runtime.mutableStateOf
+
+/** The tabs a link is allowed to land on, in the order the bottom bar shows them. */
+enum class DeepLinkTab { Home, Ask, Journal, Explore, Profile, Tarot }
+
+/**
+ * Turns an incoming `orbitara://` link into somewhere to be.
+ *
+ * The app's navigation is hand-rolled — a tab index inside `MainScreen`, not a NavHost —
+ * so there is nothing for a link to address directly. This is the adapter: the Activity
+ * parses the URI and leaves a destination here, and the composable that owns the tab state
+ * consumes it. That keeps URI parsing out of the UI and tab indices out of the Activity,
+ * and means a link that arrives before the UI exists is honoured the moment it does.
+ *
+ * ### Why nothing here spends anything
+ *
+ * The scheme is registered `BROWSABLE`, so any web page, chat message or QR code can fire
+ * one of these. Every destination is therefore navigation only. A question carried by a
+ * link is dropped into the Ask box for the user to send — see
+ * [SubscriptionManager.prefillQuestion] — rather than submitted, because submitting would
+ * let a stranger's link spend a user's credits on text the stranger wrote.
+ */
+object DeepLinkRouter {
+
+    /** Registered in the manifest. Kept here so the two cannot drift apart unnoticed. */
+    const val SCHEME = "orbitara"
+
+    /** Set by the Activity, consumed once by the screen that owns the tabs. */
+    val pendingTab = mutableStateOf<DeepLinkTab?>(null)
+
+    /**
+     * @return true when the link was recognised. A false means the URI was not ours (or
+     *   names something this version does not have) and the app simply opens normally,
+     *   which is the right outcome for a link from a newer build.
+     */
+    fun handle(context: Context, uri: Uri?): Boolean {
+        if (uri == null || !SCHEME.equals(uri.scheme, ignoreCase = true)) return false
+
+        // `orbitara://ask` puts the target in the host; `orbitara:ask` puts it in the path.
+        // Both forms get typed into address bars and pasted into messages, so both are read.
+        val target = (uri.host ?: uri.pathSegments.firstOrNull())
+            ?.lowercase()
+            ?: return false
+
+        return when (target) {
+            "home", "today" -> goTo(DeepLinkTab.Home)
+
+            "ask" -> {
+                val question = uri.getQueryParameter("q")?.trim()
+                if (!question.isNullOrEmpty()) {
+                    // Capped because this string is drawn in a text field and, if the user
+                    // presses send, prefixed to a model prompt. A link carrying a page of
+                    // text is not a question.
+                    SubscriptionManager.prefillQuestion.value = question.take(300)
+                }
+                goTo(DeepLinkTab.Ask)
+            }
+
+            "journal" -> goTo(DeepLinkTab.Journal)
+            "explore" -> goTo(DeepLinkTab.Explore)
+            "profile" -> goTo(DeepLinkTab.Profile)
+            "tarot" -> goTo(DeepLinkTab.Tarot)
+
+            // The compatibility matcher lives inside Explore.
+            "match", "compatibility" -> goTo(DeepLinkTab.Explore)
+
+            "invite" -> {
+                ReferralManager.captureCode(context, uri.getQueryParameter("ref"))
+                goTo(DeepLinkTab.Profile)
+            }
+
+            "premium", "upgrade" -> {
+                SubscriptionManager.showPaywall(PaywallContext.Generic)
+                true
+            }
+
+            else -> false
+        }
+    }
+
+    private fun goTo(tab: DeepLinkTab): Boolean {
+        pendingTab.value = tab
+        return true
+    }
+}

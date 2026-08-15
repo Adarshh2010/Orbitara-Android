@@ -1,0 +1,464 @@
+package com.orbitara.astrology.data
+
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import java.time.LocalDate
+
+object UserManager {
+    private const val PREFS_NAME = "cosmic_prefs"
+    private const val KEY_NAME = "profile_name"
+    private const val KEY_BIRTH_DAY = "profile_birth_day"
+    private const val KEY_BIRTH_MONTH = "profile_birth_month"
+    private const val KEY_BIRTH_YEAR = "profile_birth_year"
+    private const val KEY_BIRTH_TIME = "profile_birth_time"
+    private const val KEY_BIRTH_PLACE = "profile_birth_place"
+    private const val KEY_GENDER = "profile_gender"
+    private const val KEY_PROF_STATUS = "profile_prof_status"
+    private const val KEY_CORE_FOCUS = "profile_core_focus"
+
+    /**
+     * Cached prefs handle.
+     *
+     * Building a [MasterKey] and calling [EncryptedSharedPreferences.create] each time
+     * costs an Android Keystore round-trip plus a file open and crypto init. This object
+     * is read on nearly every screen, so rebuilding per call put that cost on the main
+     * thread repeatedly during composition. The handle is process-wide and thread-safe,
+     * so one instance is correct.
+     */
+    @Volatile
+    private var cachedPrefs: SharedPreferences? = null
+
+    private fun getPrefs(context: Context): SharedPreferences {
+        cachedPrefs?.let { return it }
+        return synchronized(this) {
+            cachedPrefs ?: createPrefs(context).also { cachedPrefs = it }
+        }
+    }
+
+    private fun createPrefs(context: Context): SharedPreferences {
+        return try {
+            val masterKey = MasterKey.Builder(context)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            EncryptedSharedPreferences.create(
+                context,
+                PREFS_NAME,
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        } catch (e: Exception) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        }
+    }
+
+    /**
+     * Collapses runs of whitespace and trims the ends of a typed name.
+     *
+     * The name is stored exactly as typed and then interpolated into greetings across the app —
+     * "Adarsh  upadhyay, what would you like to explore?" on Ask, the Profile header, the
+     * poster in Chart Print Studio. A stray second space between first and last name, which is
+     * trivially easy to type on a phone keyboard, therefore shipped straight to every one of
+     * those surfaces and read as a rendering fault.
+     *
+     * Normalising on write fixes new profiles; normalising on read repairs the ones already
+     * saved, without a migration.
+     */
+    private fun normalizeName(raw: String): String = normalizeDisplayName(raw)
+
+    fun saveProfile(context: Context, profile: UserProfile) {
+        getPrefs(context).edit().apply {
+            putString(KEY_NAME, normalizeName(profile.name))
+            putInt(KEY_BIRTH_DAY, profile.birthDay)
+            putInt(KEY_BIRTH_MONTH, profile.birthMonth)
+            putString(KEY_BIRTH_YEAR, profile.birthYear)
+            putString(KEY_BIRTH_TIME, profile.birthTime)
+            putString(KEY_BIRTH_PLACE, profile.birthPlace)
+            putString(KEY_GENDER, profile.gender)
+            putString(KEY_PROF_STATUS, profile.professionalStatus)
+            putString(KEY_CORE_FOCUS, profile.coreFocus)
+            apply()
+        }
+        ChartCacheManager.clearCache(context)
+        FirebaseAuth.getInstance().currentUser?.uid?.let { uid ->
+            FirebaseFirestore.getInstance().collection("users").document(uid)
+                .collection("userdata").document("natalChart").delete()
+        }
+        CloudBackupManager.autoSync(context)
+    }
+
+    fun loadProfile(context: Context): UserProfile? {
+        val prefs = getPrefs(context)
+        val name = prefs.getString(KEY_NAME, null) ?: return null
+        
+        val birthDay = prefs.getInt(KEY_BIRTH_DAY, 0)
+        val birthMonth = prefs.getInt(KEY_BIRTH_MONTH, 0)
+        
+        val zodiac = if (birthMonth in 1..12 && birthDay in 1..31) {
+            getZodiacByMonth(birthMonth, birthDay)
+        } else null
+
+        return UserProfile(
+            name = normalizeName(name),
+            birthDay = birthDay,
+            birthMonth = birthMonth,
+            birthYear = prefs.getString(KEY_BIRTH_YEAR, "") ?: "",
+            birthTime = prefs.getString(KEY_BIRTH_TIME, "") ?: "",
+            birthPlace = prefs.getString(KEY_BIRTH_PLACE, "") ?: "",
+            zodiacSign = zodiac,
+            gender = prefs.getString(KEY_GENDER, "") ?: "",
+            professionalStatus = prefs.getString(KEY_PROF_STATUS, "") ?: "",
+            coreFocus = prefs.getString(KEY_CORE_FOCUS, "") ?: ""
+        )
+    }
+
+    /**
+     * Clears every trace of the signed-in user from this device.
+     *
+     * Each manager owns a separate prefs file, so this must name all of them
+     * explicitly. Anything added later that persists per-user data belongs here
+     * too — otherwise it survives logout and leaks to the next account that
+     * signs in on the same device.
+     */
+    fun clear(context: Context) {
+        getPrefs(context).edit().clear().apply()
+        SubscriptionManager.resetLocalState()
+        StreakManager.clear(context)
+        JournalManager.clear(context)
+        ChartCacheManager.clearCache(context)
+        CloudBackupManager.clearSyncState(context)
+    }
+
+
+    /**
+     * The device's copy of today's reading for a sign.
+     *
+     * Keyed on sign and date, which is now the same key the server uses — the reading is
+     * shared by every user of the sign, so this is a local mirror of a shared document rather
+     * than a private one. That is what makes the second and every later open of the app cost
+     * no network at all.
+     *
+     * The three ring scores are required; everything added later is optional, so a reading
+     * written by an older build still loads instead of being discarded and re-fetched.
+     */
+    fun getDailyHoroscope(context: Context, signName: String, dateKey: String): CosmicOracleManager.DailyHoroscopeResult? {
+        val jsonStr = getPrefs(context).getString("horoscope_v2_${signName}_$dateKey", null) ?: return null
+        return try {
+            val jsonObj = org.json.JSONObject(jsonStr)
+            if (
+                jsonObj.optString("text").isBlank() ||
+                !jsonObj.has("loveScore") ||
+                !jsonObj.has("mindScore") ||
+                !jsonObj.has("careerScore")
+            ) {
+                return null
+            }
+            val categories = jsonObj.optJSONObject("categoryScores")
+            CosmicOracleManager.DailyHoroscopeResult(
+                text = jsonObj.optString("text", ""),
+                loveScore = jsonObj.getDouble("loveScore").toFloat(),
+                mindScore = jsonObj.getDouble("mindScore").toFloat(),
+                careerScore = jsonObj.getDouble("careerScore").toFloat(),
+                categoryScores = categories?.let { obj ->
+                    obj.keys().asSequence()
+                        .mapNotNull { key ->
+                            val value = obj.optDouble(key, Double.NaN)
+                            if (value.isNaN()) null else key to value.toFloat()
+                        }
+                        .toMap()
+                } ?: emptyMap(),
+                why = jsonObj.optString("why", ""),
+                todo = jsonObj.optString("todo", ""),
+                mood = jsonObj.optString("mood", ""),
+                luckyColor = jsonObj.optString("luckyColor", ""),
+                luckyNumber = jsonObj.optInt("luckyNumber", 0),
+                focus = jsonObj.optString("focus", ""),
+                personalNote = jsonObj.optString("personalNote", "")
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun saveDailyHoroscope(context: Context, signName: String, dateKey: String, result: CosmicOracleManager.DailyHoroscopeResult) {
+        val jsonStr = org.json.JSONObject().apply {
+            put("text", result.text)
+            put("loveScore", result.loveScore.toDouble())
+            put("mindScore", result.mindScore.toDouble())
+            put("careerScore", result.careerScore.toDouble())
+            if (result.categoryScores.isNotEmpty()) {
+                put(
+                    "categoryScores",
+                    org.json.JSONObject().apply {
+                        result.categoryScores.forEach { (key, value) -> put(key, value.toDouble()) }
+                    }
+                )
+            }
+            if (result.why.isNotBlank()) put("why", result.why)
+            if (result.todo.isNotBlank()) put("todo", result.todo)
+            if (result.mood.isNotBlank()) put("mood", result.mood)
+            if (result.luckyColor.isNotBlank()) put("luckyColor", result.luckyColor)
+            if (result.luckyNumber > 0) put("luckyNumber", result.luckyNumber)
+            if (result.focus.isNotBlank()) put("focus", result.focus)
+            if (result.personalNote.isNotBlank()) put("personalNote", result.personalNote)
+        }.toString()
+        getPrefs(context).edit().putString("horoscope_v2_${signName}_$dateKey", jsonStr).apply()
+    }
+
+    fun getDailyWhisper(context: Context, signName: String, dateKey: String): String? {
+        return getPrefs(context).getString("whisper_${signName}_$dateKey", null)
+    }
+
+    fun saveDailyWhisper(context: Context, signName: String, dateKey: String, whisper: String) {
+        getPrefs(context).edit().putString("whisper_${signName}_$dateKey", whisper).apply()
+    }
+
+    fun appendChatHistory(context: Context, newQuestion: String) {
+        val prefs = getPrefs(context)
+        val current = prefs.getString("recent_chat_history", "") ?: ""
+        // Keep the history string manageable
+        var updated = current + " | " + newQuestion
+        if (updated.length > 1000) {
+            updated = updated.takeLast(1000)
+        }
+        prefs.edit().putString("recent_chat_history", updated).apply()
+    }
+
+    fun getChatHistory(context: Context): String {
+        return getPrefs(context).getString("recent_chat_history", "") ?: ""
+    }
+
+    fun getDashboardQuestions(context: Context): List<String>? {
+        val prefs = getPrefs(context)
+        val timestamp = prefs.getLong("dashboard_q_timestamp", 0)
+        // 6 hours cache
+        if (System.currentTimeMillis() - timestamp > 6 * 60 * 60 * 1000) {
+            return null
+        }
+        val qStr = prefs.getString("dashboard_questions_json", null) ?: return null
+        return try {
+            val jsonArray = org.json.JSONArray(qStr)
+            val list = mutableListOf<String>()
+            for (i in 0 until jsonArray.length()) {
+                list.add(jsonArray.getString(i))
+            }
+            list
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun saveDashboardQuestions(context: Context, questions: List<String>) {
+        val jsonArray = org.json.JSONArray()
+        questions.forEach { jsonArray.put(it) }
+        getPrefs(context).edit()
+            .putString("dashboard_questions_json", jsonArray.toString())
+            .putLong("dashboard_q_timestamp", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun isCosmicWeatherUnread(context: Context, dateKey: String): Boolean {
+        return !getPrefs(context).getBoolean("cosmic_weather_read_$dateKey", false)
+    }
+
+    fun markCosmicWeatherRead(context: Context, dateKey: String) {
+        getPrefs(context).edit().putBoolean("cosmic_weather_read_$dateKey", true).apply()
+    }
+
+    /** Daily cache entries older than this are dropped. A week is plenty of slack. */
+    private const val DAILY_CACHE_RETENTION_DAYS = 7L
+
+    /** Matches the `yyyy-MM-dd` suffix every daily cache key ends with. */
+    private val DATE_SUFFIX = Regex("""\d{4}-\d{2}-\d{2}$""")
+
+    private val DAILY_CACHE_PREFIXES = listOf("horoscope_v2_", "horoscope_", "whisper_", "cosmic_weather_read_")
+
+    /**
+     * Deletes daily cache entries for days that have passed.
+     *
+     * Each day writes a horoscope blob, a whisper and a read-flag keyed by date, and
+     * nothing ever removed them. SharedPreferences holds the whole file in memory and
+     * rewrites all of it on every `apply()`, and this one is encrypted, so each key is
+     * a decrypt on load. A year of daily use meant ~1,100 keys and a growing pause on
+     * every write — the penalty landing hardest on the most engaged users.
+     *
+     * Safe to call at any time: only keys strictly older than the retention window go,
+     * so today's content is never touched.
+     */
+    fun pruneStaleDailyCache(context: Context) {
+        try {
+            val prefs = getPrefs(context)
+            val cutoff = LocalDate.now().minusDays(DAILY_CACHE_RETENTION_DAYS)
+            val doomed = prefs.all.keys.filter { key ->
+                if (DAILY_CACHE_PREFIXES.none { key.startsWith(it) }) return@filter false
+                val date = DATE_SUFFIX.find(key)?.value ?: return@filter false
+                try {
+                    LocalDate.parse(date).isBefore(cutoff)
+                } catch (e: Exception) {
+                    // Unparseable date suffix: leave it alone rather than guess.
+                    false
+                }
+            }
+            if (doomed.isEmpty()) return
+            val editor = prefs.edit()
+            doomed.forEach { editor.remove(it) }
+            editor.apply()
+        } catch (e: Exception) {
+            // Housekeeping must never take the app down.
+        }
+    }
+
+    // ── Onboarding draft ──────────────────────────────────────────────────────────
+    //
+    // Onboarding collects nine fields across fourteen screens and, until this existed,
+    // wrote none of them until the very last one. `saveProfile` was reachable from exactly
+    // one place: PricingScreen's `onComplete`. A user who closed the app on the paywall —
+    // or whose process the OS reclaimed there, which is likely, because the paywall is
+    // where people go away to think — came back to step zero with every answer gone.
+    // `rememberSaveable` covers process death only while the composable is still alive.
+    //
+    // The draft is deliberately a SEPARATE key namespace from the live profile rather than
+    // an early `saveProfile`, and that distinction is the whole design. `loadProfile`
+    // returning non-null is what routes a cold start into the app instead of onboarding,
+    // and `saveProfile` triggers `CloudBackupManager.autoSync`. Writing a half-finished
+    // profile would therefore (a) drop a user into the app mid-onboarding and (b) upload an
+    // incomplete profile over a good cloud backup — the precise failure the comments in
+    // Navigation.kt warn about. A draft does neither: nothing reads it except onboarding,
+    // and it never syncs.
+    //
+    // It is promoted to a real profile in one place, on completion, and cleared there too.
+
+    private const val KEY_DRAFT_PREFIX = "onboarding_draft_"
+    private const val KEY_DRAFT_STEP = "onboarding_draft_step"
+    private const val KEY_DRAFT_SAVED_AT = "onboarding_draft_saved_at"
+
+    /** Drafts older than this are ignored — a half-finished funnel from months ago is noise. */
+    private const val DRAFT_RETENTION_DAYS = 30L
+
+    /** Everything onboarding has gathered so far, plus where the user had got to. */
+    data class OnboardingDraft(
+        val step: Int,
+        val name: String,
+        val birthDay: Int,
+        val birthMonth: Int,
+        val birthYear: String,
+        val birthTime: String,
+        val birthPlace: String,
+        val gender: String,
+        val professionalStatus: String,
+        val coreFocus: String,
+    )
+
+    /**
+     * Persist onboarding progress. Called on every step change, so it must stay cheap.
+     *
+     * Uses `apply()` rather than `commit()`: this is a background write of recoverable
+     * convenience data, and blocking the step transition on disk I/O to protect against a
+     * crash in the next few milliseconds is the wrong trade.
+     */
+    fun saveOnboardingDraft(context: Context, draft: OnboardingDraft) {
+        try {
+            getPrefs(context).edit()
+                .putInt(KEY_DRAFT_STEP, draft.step)
+                .putString(KEY_DRAFT_PREFIX + "name", draft.name)
+                .putInt(KEY_DRAFT_PREFIX_DAY, draft.birthDay)
+                .putInt(KEY_DRAFT_PREFIX_MONTH, draft.birthMonth)
+                .putString(KEY_DRAFT_PREFIX + "year", draft.birthYear)
+                .putString(KEY_DRAFT_PREFIX + "time", draft.birthTime)
+                .putString(KEY_DRAFT_PREFIX + "place", draft.birthPlace)
+                .putString(KEY_DRAFT_PREFIX + "gender", draft.gender)
+                .putString(KEY_DRAFT_PREFIX + "prof", draft.professionalStatus)
+                .putString(KEY_DRAFT_PREFIX + "focus", draft.coreFocus)
+                .putString(KEY_DRAFT_SAVED_AT, LocalDate.now().toString())
+                .apply()
+        } catch (e: Exception) {
+            // Losing a draft is a worse experience, never a crash.
+        }
+    }
+
+    private const val KEY_DRAFT_PREFIX_DAY = KEY_DRAFT_PREFIX + "day"
+    private const val KEY_DRAFT_PREFIX_MONTH = KEY_DRAFT_PREFIX + "month"
+
+    /**
+     * The saved draft, or null when there is nothing worth resuming.
+     *
+     * Returns null for a draft that never got past the marketing screens: resuming someone
+     * onto step 3 of a persuasion sequence they had already abandoned is not a courtesy.
+     * The value of a draft is entirely in the birth details, so [MIN_RESUMABLE_STEP] is set
+     * at the first screen that collects any.
+     */
+    fun loadOnboardingDraft(context: Context): OnboardingDraft? {
+        return try {
+            val prefs = getPrefs(context)
+            val step = prefs.getInt(KEY_DRAFT_STEP, -1)
+            if (step < MIN_RESUMABLE_STEP) return null
+
+            val savedAt = prefs.getString(KEY_DRAFT_SAVED_AT, null) ?: return null
+            val stale = try {
+                LocalDate.parse(savedAt).isBefore(LocalDate.now().minusDays(DRAFT_RETENTION_DAYS))
+            } catch (e: Exception) {
+                true
+            }
+            if (stale) {
+                clearOnboardingDraft(context)
+                return null
+            }
+
+            OnboardingDraft(
+                step = step,
+                name = prefs.getString(KEY_DRAFT_PREFIX + "name", "") ?: "",
+                birthDay = prefs.getInt(KEY_DRAFT_PREFIX_DAY, 0),
+                birthMonth = prefs.getInt(KEY_DRAFT_PREFIX_MONTH, 0),
+                birthYear = prefs.getString(KEY_DRAFT_PREFIX + "year", "") ?: "",
+                birthTime = prefs.getString(KEY_DRAFT_PREFIX + "time", "") ?: "",
+                birthPlace = prefs.getString(KEY_DRAFT_PREFIX + "place", "") ?: "",
+                gender = prefs.getString(KEY_DRAFT_PREFIX + "gender", "") ?: "",
+                professionalStatus = prefs.getString(KEY_DRAFT_PREFIX + "prof", "") ?: "",
+                coreFocus = prefs.getString(KEY_DRAFT_PREFIX + "focus", "") ?: "",
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * First onboarding step worth returning someone to.
+     *
+     * 1 is the gender question — the first screen that asks for anything. Step 0 is the
+     * welcome screen, and a draft pointing at it carries no data to protect.
+     *
+     * Was 5, when four marketing screens sat between the welcome screen and the first
+     * question. Those screens are gone, so the index moved with them. This constant is
+     * coupled to the page numbering in `OnboardingScreen`; the two must be changed together,
+     * because a value that is too high silently stops resuming drafts and a value that is too
+     * low resumes users onto a screen with nothing on it.
+     */
+    const val MIN_RESUMABLE_STEP = 1
+
+    /** Drop the draft. Called once onboarding completes and the real profile is written. */
+    fun clearOnboardingDraft(context: Context) {
+        try {
+            val prefs = getPrefs(context)
+            val editor = prefs.edit()
+            prefs.all.keys
+                .filter { it.startsWith(KEY_DRAFT_PREFIX) || it == KEY_DRAFT_STEP }
+                .forEach { editor.remove(it) }
+            editor.apply()
+        } catch (e: Exception) {
+            // A stale draft is harmless — it expires on its own.
+        }
+    }
+
+    fun getSelectedLanguage(context: Context): String {
+        return getPrefs(context).getString("app_language", "English") ?: "English"
+    }
+
+    fun setSelectedLanguage(context: Context, language: String) {
+        getPrefs(context).edit().putString("app_language", language).apply()
+    }
+}

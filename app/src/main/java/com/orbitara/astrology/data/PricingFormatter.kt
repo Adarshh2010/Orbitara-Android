@@ -1,0 +1,130 @@
+package com.orbitara.astrology.data
+
+import com.revenuecat.purchases.Package
+
+/**
+ * Turns store packages into the strings a paywall shows.
+ *
+ * This exists because the two paywalls had drifted. [com.orbitara.astrology.ui.premium.PremiumScreen]
+ * derived its prices from the live RevenueCat package; the onboarding `PricingScreen`
+ * fetched the same package, assigned it to a variable, and then rendered a hardcoded
+ * `"$2.99 / mo"` and `"billed yearly at $35.88"` instead. With regional pricing enabled
+ * that put a rupee monthly price beside a US-dollar annual price on one screen, and made
+ * the store charge an amount the app never displayed.
+ *
+ * Formatting lives here, once, so a price shown to a user is always a price the store
+ * quoted. The percentage arithmetic is separated from the RevenueCat types deliberately —
+ * [savingPercent] is pure and unit-testable, while the [Package] overloads are thin
+ * adapters over it.
+ */
+object PricingFormatter {
+
+    /**
+     * Shown in place of a price for the moment before offerings resolve.
+     *
+     * An em dash rather than a plausible-looking number. A hardcoded "$4.99" is correct
+     * for one country and wrong everywhere the store charges something else, and it is
+     * on screen for exactly as long as the network takes — which on a cold first launch
+     * is the whole time a user is deciding.
+     */
+    const val PRICE_PENDING = "—"
+
+    /**
+     * How much the annual plan saves against twelve monthly payments, or null when that
+     * cannot be stated honestly.
+     *
+     * Returns null on mismatched currencies rather than comparing the raw numbers: a
+     * fallback that quietly divides rupees by dollars would print a confident, absurd
+     * discount. Also null when the annual plan is not actually cheaper, so a pricing
+     * mistake surfaces as a missing badge rather than as "Save -8%".
+     *
+     * Micros are integers, so this is exact — no floating-point drift on money.
+     */
+    fun savingPercent(
+        yearlyMicros: Long,
+        yearlyCurrency: String,
+        monthlyMicros: Long,
+        monthlyCurrency: String,
+    ): Int? {
+        if (yearlyCurrency != monthlyCurrency) return null
+        if (yearlyMicros <= 0L || monthlyMicros <= 0L) return null
+
+        val twelveMonths = monthlyMicros * 12
+        if (twelveMonths <= yearlyMicros) return null
+
+        val percent = ((twelveMonths - yearlyMicros) * 100 / twelveMonths).toInt()
+        return if (percent < 1) null else percent
+    }
+
+    /** [savingPercent] over the live packages. Null until offerings load. */
+    fun savingPercent(yearly: Package?, monthly: Package?): Int? {
+        val y = yearly?.product?.price ?: return null
+        val m = monthly?.product?.price ?: return null
+        return savingPercent(y.amountMicros, y.currencyCode, m.amountMicros, m.currencyCode)
+    }
+
+    /**
+     * The store's own localised price string, with [suffix] appended.
+     *
+     * Returns null rather than a placeholder while offerings are loading. Callers decide
+     * what to show in the gap — but they must not substitute a hardcoded dollar amount,
+     * which is the bug this object was written to remove.
+     *
+     * Some stores already fold a period into the formatted price ("₹399/month"); appending
+     * to those would produce "₹399/month/mo", so a price that already carries one is
+     * returned untouched.
+     */
+    fun priceLabel(pkg: Package?, suffix: String): String? {
+        val formatted = pkg?.product?.price?.formatted ?: return null
+        val alreadyPeriodic = formatted.contains("/") ||
+            formatted.contains("per", ignoreCase = true)
+        return if (alreadyPeriodic) formatted else formatted + suffix
+    }
+
+    /**
+     * The localised price of a one-time purchase, or [PRICE_PENDING] while offerings load.
+     *
+     * The natal chart unlock and the extra compatibility report each used to fall back to
+     * a `"$18"` / `"$5"` constant, which is the same defect the subscription cards had:
+     * correct in the US, wrong in every market with its own tier, and on screen for the
+     * whole of a cold first launch.
+     */
+    fun oneTimePrice(pkg: Package?): String =
+        pkg?.product?.price?.formatted ?: PRICE_PENDING
+
+    /**
+     * A call to action that names its price only once the store has quoted one.
+     *
+     * "Unlock my chart · —" is honest but reads like a rendering bug, so the price segment
+     * is dropped entirely rather than filled with a placeholder. The button still works;
+     * it just does not claim an amount the app cannot yet source.
+     */
+    fun ctaWithPrice(base: String, pkg: Package?): String {
+        val formatted = pkg?.product?.price?.formatted ?: return base
+        return "$base · $formatted"
+    }
+
+    /**
+     * What the annual plan works out to per month, in the store's currency.
+     *
+     * Annual pricing converts on the per-month comparison, not the yearly total, so this
+     * is worth showing — but only when it can be derived from the real package. There is
+     * no fallback on purpose.
+     */
+    fun annualPerMonthLabel(yearly: Package?): String? {
+        val price = yearly?.product?.price ?: return null
+        if (price.amountMicros <= 0L) return null
+
+        val perMonthMicros = price.amountMicros / 12
+        val formatted = price.formatted
+        // Rebuild the label around the store's own formatted string so the currency symbol,
+        // separator and symbol placement stay correct for the locale — deriving those by
+        // hand is what breaks for currencies that lead with the code or use a comma decimal.
+        val symbol = formatted.takeWhile { !it.isDigit() && !it.isWhitespace() }
+        if (symbol.isEmpty()) return null
+
+        val whole = perMonthMicros / 1_000_000
+        val cents = (perMonthMicros % 1_000_000) / 10_000
+        return "$symbol$whole.${cents.toString().padStart(2, '0')}"
+    }
+}
