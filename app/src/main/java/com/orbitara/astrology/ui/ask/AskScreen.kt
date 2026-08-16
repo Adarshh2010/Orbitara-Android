@@ -762,7 +762,7 @@ fun AskScreen(
                     )
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(44.dp)
                             .scale(helpScale)
                             .clip(CircleShape)
                             .background(AccentBlue.copy(alpha = 0.16f))
@@ -844,7 +844,7 @@ fun AskScreen(
 
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(44.dp)
                             .scale(sendScale)
                             .clip(CircleShape)
                             .background(sendColor)
