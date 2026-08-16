@@ -243,7 +243,7 @@ fun HomeScreen(
                         if (isPremium) {
                             Row(
                                 modifier = Modifier
-                                    .height(36.dp)
+                                    .height(44.dp)
                                     .clip(RoundedCornerShape(18.dp))
                                     .background(AccentGold.copy(alpha = 0.15f))
                                     .border(0.5.dp, AccentGold.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
@@ -276,8 +276,8 @@ fun HomeScreen(
                         val streakTint = if (canRestore) AccentGold else AccentOrange
                         Row(
                             modifier = Modifier
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(18.dp))
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(22.dp))
                                 .background(
                                     streakTint.copy(alpha = if (canRestore) 0.24f else 0.15f)
                                 )
@@ -313,7 +313,7 @@ fun HomeScreen(
                         // Notification Bell Icon with Red Dot
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(SystemDarkElevated)
                                 .clickable {

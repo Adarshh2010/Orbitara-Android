@@ -292,7 +292,7 @@ fun ProfileScreen(
                                         )
                                     }
                                 },
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(imageVector = Icons.Rounded.Share, contentDescription = "Share", tint = AccentBlue)
                             }
