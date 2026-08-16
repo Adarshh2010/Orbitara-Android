@@ -37,7 +37,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import com.orbitara.astrology.theme.InterFamily
+import com.orbitara.astrology.theme.OrbitaraSansFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -280,7 +280,7 @@ fun OrbitaraBrandHeader(
         Text(
             text = "ORBITARA",
             style = MaterialTheme.typography.titleMedium,
-            fontFamily = InterFamily,
+            fontFamily = OrbitaraSansFamily,
             fontWeight = FontWeight.Light,
             letterSpacing = 6.sp,
             color = textColor,
@@ -354,7 +354,7 @@ fun OrbitaraLockup(
         Text(
             text = "ORBITARA",
             style = MaterialTheme.typography.titleMedium,
-            fontFamily = InterFamily,
+            fontFamily = OrbitaraSansFamily,
             fontWeight = FontWeight.Normal,
             letterSpacing = 4.sp,
             color = textColor,

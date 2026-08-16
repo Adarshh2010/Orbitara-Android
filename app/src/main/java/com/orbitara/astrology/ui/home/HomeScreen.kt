@@ -41,6 +41,8 @@ import com.orbitara.astrology.ui.components.*
 import com.orbitara.astrology.ui.profile.StreakRoadmapScreen
 import com.orbitara.astrology.data.StreakManager
 import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.entrance
+import com.orbitara.astrology.utils.rememberEntranceProgress
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -83,9 +85,6 @@ fun HomeScreen(
         MissingBirthDateRecovery(modifier = modifier)
         return
     }
-    var dynamicQuestions by remember { mutableStateOf<List<String>>(emptyList()) }
-    var isRefreshingQuestions by remember { mutableStateOf(false) }
-
     // The live sky, as a state machine rather than a list with a fabricated default.
     //
     // This was `var livePlanets by remember { mutableStateOf(weatherPlanets(userProfile)) }`,
@@ -163,26 +162,9 @@ fun HomeScreen(
             isHoroscopeRevealed = false
         }
         
-        // Fetch or Generate Dashboard Questions
-        val cachedQuestions = UserManager.getDashboardQuestions(context)
-        if (cachedQuestions != null) {
-            dynamicQuestions = cachedQuestions
-        } else {
-            isRefreshingQuestions = true
-            val chatHistory = UserManager.getChatHistory(context)
-            val generated = CosmicOracleManager.generateDashboardQuestions(userProfile, chatHistory)
-            if (generated != null) {
-                dynamicQuestions = generated
-                UserManager.saveDashboardQuestions(context, generated)
-            } else {
-                dynamicQuestions = CosmicOracleManager.FIRST_TIME_DASHBOARD_QUESTIONS
-            }
-            isRefreshingQuestions = false
-        }
     }
 
-    var showGreeting by remember { mutableStateOf(false) }
-    var showContent by remember { mutableStateOf(false) }
+
     var showCosmicInsightSheet by remember { mutableStateOf(false) }
     var showNotificationCenterSheet by remember { mutableStateOf(false) }
     var isCosmicWeatherUnread by remember { mutableStateOf(UserManager.isCosmicWeatherUnread(context, cacheDateKey)) }
@@ -192,14 +174,20 @@ fun HomeScreen(
         isCosmicWeatherUnread = UserManager.isCosmicWeatherUnread(context, cacheDateKey)
     }
 
-    LaunchedEffect(Unit) {
-        delay(150)
-        showGreeting = true
-        delay(250)
-        showContent = true
-    }
+    // One entrance for the whole screen, replacing a hand-written delay chain.
+    //
+    // This was `delay(150); showGreeting = true; delay(250); showContent = true` driving two
+    // AnimatedVisibility blocks — so the dashboard arrived in two lumps, the second of them
+    // 400ms after the screen appeared, and the two delays were measured against nothing. The
+    // shared progress means Home now reveals at exactly the same speed as onboarding and the
+    // paywalls. See EntranceMotion.
+    val entrance = rememberEntranceProgress()
 
-    // Determine greeting based on time
+    // Time of day, but only as the fallback.
+    //
+    // "Good morning" is what an app says when it has nothing to say. This screen knows the
+    // current sky and the reader's chart, so the greeting below prefers an actual transit and
+    // falls back to this only when the sky could not be read.
     val greeting = remember {
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         when {
@@ -209,20 +197,30 @@ fun HomeScreen(
         }
     }
 
-    val firstName = remember {
-        userProfile.name.split(" ").firstOrNull() ?: "Explorer"
+    val firstName = remember(userProfile.name) {
+        userProfile.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Explorer"
     }
 
     val scrollState = rememberScrollState()
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        StarfieldBackground(modifier = Modifier.fillMaxSize())
-        com.orbitara.astrology.ui.premium.design.CosmicAura(
+        // One ambient layer, not two.
+        //
+        // This was `StarfieldBackground` stacked on `CosmicAura(particleCount = 60)` — two
+        // full-screen composables, each with its own infinite transition, ~160 animated
+        // primitives between them, behind a screen that then scrolls over the top. It was the
+        // most expensive thing the app drew and it was drawn behind the first screen users
+        // open. CelestialOrbitSystem is one node, one clock, one draw pass, and it scales
+        // itself to the device tier.
+        //
+        // `scrollOffset` is passed as a lambda deliberately: read inside the draw block it
+        // invalidates only the draw, whereas passing `scrollState.value` would recompose this
+        // whole screen on every scroll frame.
+        CelestialOrbitSystem(
             modifier = Modifier.fillMaxSize(),
-            particleColor = AccentPurple,
-            particleCount = 60
+            scrollOffset = { scrollState.value.toFloat() },
         )
-        
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -232,14 +230,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // ── Header / Greeting (Apple Large Title Layout) ──
-            AnimatedVisibility(
-                visible = showGreeting,
-                enter = fadeIn(tween(500)) + slideInVertically(
-                    initialOffsetY = { -it / 4 },
-                    animationSpec = tween(500, easing = FastOutSlowInEasing),
-                ),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth().entrance(0, entrance)) {
                     // Top Actions Cluster Row
                     Row(
                         modifier = Modifier
@@ -283,22 +274,12 @@ fun HomeScreen(
                         // so a silent "1" here is how a 40-day streak gets lost for good.
                         val canRestore = streakState.recoverableStreak > 0
                         val streakTint = if (canRestore) AccentGold else AccentOrange
-                        val restorePulse = rememberInfiniteTransition(label = "restorePulse")
-                        val restoreGlow by restorePulse.animateFloat(
-                            initialValue = 0.15f,
-                            targetValue = 0.34f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(1100, easing = FastOutSlowInEasing),
-                                repeatMode = RepeatMode.Reverse
-                            ),
-                            label = "restoreGlow"
-                        )
                         Row(
                             modifier = Modifier
                                 .height(36.dp)
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(
-                                    streakTint.copy(alpha = if (canRestore) restoreGlow else 0.15f)
+                                    streakTint.copy(alpha = if (canRestore) 0.24f else 0.15f)
                                 )
                                 .clickable {
                                     haptic.play(HapticFeedbackType.Medium)
@@ -413,92 +394,30 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(4.dp))
 
                     // Apple Large Title Greeting (Full Width)
+                    //
+                    // The subtitle prefers a real transit over the reader's sign. "♈ Aries Sun"
+                    // was correct and identical every day, which trains people not to read the
+                    // header at all; "Mars is moving through your sign" is different most days
+                    // and checkable against any ephemeris. Falls back to the sign line when the
+                    // sky is still loading or could not be read — never to an invented transit.
+                    // See transitSubtitle.
                     AppleLargeTitle(
                         title = "$greeting,\n$firstName",
-                        subtitle = "${sign.symbol} ${sign.name} Sun",
+                        subtitle = transitSubtitle(liveSky, sign)
+                            ?: "${sign.symbol} ${sign.name} Sun",
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = CosmicSpacing.Medium.dp)
                     )
                 }
-            }
 
             Spacer(modifier = Modifier.height(12.dp))
 
             // ── All content below ──
-            AnimatedVisibility(
-                visible = showContent,
-                enter = fadeIn(tween(400)) + slideInVertically(
-                    initialOffsetY = { it / 6 },
-                    animationSpec = tween(400, easing = FastOutSlowInEasing),
-                ),
-            ) {
-                Column(modifier = Modifier.padding(bottom = 100.dp)) {
+                Column(modifier = Modifier.padding(bottom = 100.dp).entrance(1, entrance)) {
                     
                     // ── DAILY HOROSCOPE (Hero Card) ──
-                    SectionHeader("DAILY HOROSCOPE")
-
-                    // ── Premium CTA strip ─────────────────────────────────────
-                    // Free: actionable upgrade prompt.  Premium: subtle confirmation badge.
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = CosmicSpacing.Medium.dp)
-                            .padding(bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        if (!isPremium) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(AccentBlue.copy(alpha = 0.12f))
-                                    .border(0.5.dp, AccentBlue.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
-                                    .clickable {
-                                        haptic.play(HapticFeedbackType.Medium)
-                                        SubscriptionManager.showPaywall(PaywallContext.Generic)
-                                    }
-                                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Explore,
-                                    contentDescription = null,
-                                    tint = AccentBlue,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "Unlock Deeper Chart",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = AccentBlue,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        } else {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(AccentGold.copy(alpha = 0.10f))
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(AccentGold)
-                                )
-                                Text(
-                                    text = "Deeper Chart Unlocked",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = AccentGold.copy(alpha = 0.85f),
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
+                    SectionHeader("TODAY'S COSMIC READING")
 
                     Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
                         LiquidGlassCard(
@@ -510,7 +429,22 @@ fun HomeScreen(
                             }
                         ) {
                             if (!isHoroscopeRevealed) {
-                                // Tap to Reveal State
+                                // The unrevealed state.
+                                //
+                                // What changed: the pulsing circled icon and the line "Today's
+                                // transit report expires at midnight — reveal guidance" are
+                                // gone.
+                                //
+                                // The pulse was a slot-machine cue. An infinitely pulsing badge
+                                // over a blurred panel is the visual grammar of a loot box, and
+                                // it was the most animated thing on the screen — so the reader's
+                                // eye was pulled to a *button* rather than to the reading. The
+                                // expiry line was worse: it manufactured urgency about a reading
+                                // that regenerates every day at no cost, which is a fabricated
+                                // scarcity claim.
+                                //
+                                // Replaced with a plain, confident invitation. The card is still
+                                // one tap; it just no longer flashes at the reader to earn it.
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -550,13 +484,19 @@ fun HomeScreen(
                                     
                                     if (isFetchingHoroscope) {
                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            CircularProgressIndicator(color = AccentBlue, strokeWidth = 3.dp, modifier = Modifier.size(36.dp))
-                                            Spacer(modifier = Modifier.height(12.dp))
+                                            // CosmicPulse rather than a Material spinner. A
+                                            // spinner at 1.5 revolutions a second says "hurry";
+                                            // this is a chart being read. See CosmicPulse.
+                                            CosmicPulse(
+                                                size = 40.dp,
+                                                color = AccentIvory,
+                                                label = "Reading your chart",
+                                            )
+                                            Spacer(modifier = Modifier.height(14.dp))
                                             Text(
-                                                text = "Reading your chart...",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = AccentBlue,
-                                                fontWeight = FontWeight.SemiBold
+                                                text = "Reading your chart",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = LabelSecondary,
                                             )
                                         }
                                     } else if (horoscopeError.isNotBlank()) {
@@ -580,54 +520,25 @@ fun HomeScreen(
                                             )
                                         }
                                     } else {
-                                        // Pulsing icon draws the eye to the reveal action
-                                        val revealPulse = rememberInfiniteTransition(label = "reveal_pulse")
-                                        val pulseScale by revealPulse.animateFloat(
-                                            initialValue = 1f,
-                                            targetValue = 1.12f,
-                                            animationSpec = infiniteRepeatable(
-                                                animation = tween(1100, easing = FastOutSlowInEasing),
-                                                repeatMode = RepeatMode.Reverse
-                                            ),
-                                            label = "pulse_scale"
-                                        )
-                                        val pulseAlpha by revealPulse.animateFloat(
-                                            initialValue = 0.15f,
-                                            targetValue = 0.28f,
-                                            animationSpec = infiniteRepeatable(
-                                                animation = tween(1100, easing = FastOutSlowInEasing),
-                                                repeatMode = RepeatMode.Reverse
-                                            ),
-                                            label = "pulse_alpha"
-                                        )
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(48.dp)
-                                                    .scale(pulseScale)
-                                                    .clip(CircleShape)
-                                                    .background(AccentBlue.copy(alpha = pulseAlpha)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Explore,
-                                                    contentDescription = "Reveal",
-                                                    tint = AccentBlue,
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.height(12.dp))
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier.padding(horizontal = 24.dp),
+                                        ) {
                                             Text(
-                                                text = "Tap to Reveal Today's Reading",
-                                                style = MaterialTheme.typography.titleMedium,
+                                                text = "Today's reading is ready",
+                                                style = MaterialTheme.typography.serifHeadline,
                                                 color = LabelPrimary,
-                                                fontWeight = FontWeight.Bold
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                             )
+                                            Spacer(modifier = Modifier.height(6.dp))
                                             Text(
-                                                text = "Today's transit report expires at midnight — reveal guidance",
-                                                style = MaterialTheme.typography.labelSmall,
+                                                // States what the reading is derived from, which
+                                                // is both true and a better reason to tap than a
+                                                // deadline that does not exist.
+                                                text = "General guidance from today's sky and your Sun sign",
+                                                style = MaterialTheme.typography.bodySmall,
                                                 color = LabelSecondary,
-                                                modifier = Modifier.padding(top = 4.dp)
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                             )
                                         }
                                     }
@@ -686,26 +597,42 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // ── HOROSCOPE VARIETY CHIPS ──
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = CosmicSpacing.Medium.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val varieties = listOf(
-                            "Daily" to "Give me today's detailed daily horoscope",
-                            "Love" to "What does my chart say about love and relationships today?",
-                            "Career" to "How are the planets influencing my career today?",
-                            "Weekly" to "Give me a detailed 7-day weekly forecast",
-                            "Monthly" to "What should I expect this month based on my chart?"
-                        )
-                        items(varieties.size, key = { varieties[it].first }) { index ->
-                            val (label, question) = varieties[index]
-                            HoroscopeVarietyChip(
-                                label = label,
+                    // ── ONE CONTEXTUAL FOLLOW-UP ──
+                    //
+                    // This was a horizontally scrolling row of five chips — Daily, Love,
+                    // Career, Weekly, Monthly — each firing a canned question into Ask. Three
+                    // problems, in order of cost:
+                    //
+                    // It read as a toolbar. Five equal-weight options presented as a scrolling
+                    // strip is a filter bar, and a filter bar directly under the day's reading
+                    // says "that reading was one of five things you could have picked" — which
+                    // devalues the thing above it.
+                    //
+                    // The choice was work. Five options with no default means the reader has to
+                    // decide before they can act, at the exact moment the reading has just given
+                    // them something specific to be curious about.
+                    //
+                    // And the chips were coloured with hardcoded literals — Color(0xFFFF375F)
+                    // and Color(0xFF5AC8FA), Apple's Fitness ring values — so they sat outside
+                    // the palette entirely and were the loudest thing on the screen.
+                    //
+                    // One suggestion, derived from the sky that is actually active, is less work
+                    // to act on and reads as continuous with the reading rather than as chrome
+                    // around it. See contextualPrompt.
+                    if (isHoroscopeRevealed) {
+                        val prompt = remember(liveSky, sign.name, dailyHoroscopeResult?.focus) {
+                            contextualPrompt(liveSky, sign, dailyHoroscopeResult?.focus)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = CosmicSpacing.Medium.dp)
+                        ) {
+                            ContextualAskRow(
+                                label = prompt.label,
                                 onClick = {
                                     haptic.play(HapticFeedbackType.Selection)
-                                    SubscriptionManager.autoSubmitQuestion.value = question
+                                    SubscriptionManager.autoSubmitQuestion.value = prompt.question
                                     onAskQuestion()
                                 }
                             )
@@ -713,8 +640,6 @@ fun HomeScreen(
                     }
 
                     Spacer(modifier = Modifier.height(28.dp))
-
-                    // ── LIVE MOON PHASE & LUNAR MANIFESTATION ──
                     Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
                         com.orbitara.astrology.ui.components.MoonPhaseComponent(
                             livePlanets = livePlanets,
@@ -767,22 +692,6 @@ fun HomeScreen(
                                 showWeatherSheet = true
                             }
                         )
-                    }
-
-                    // ── WEEKLY FORECAST GRAPH ──
-                    //
-                    // Only drawn from real positions. The graph derives its curve from planetary
-                    // longitudes, so feeding it the old placeholder — every body at longitude
-                    // 0.0 — produced a flat, identical line for every user on Earth, presented
-                    // as their personal weekly energy.
-                    if (liveSky.hasLiveData) {
-                        Spacer(modifier = Modifier.height(28.dp))
-                        SectionHeader("WEEKLY ENERGY GRAPH")
-                        Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                            LiquidGlassCard {
-                                WeeklyForecastGraph(livePlanets = livePlanets)
-                            }
-                        }
                     }
 
                     Spacer(modifier = Modifier.height(28.dp))
@@ -907,89 +816,7 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(28.dp))
-
-                    // ── QUICK QUESTIONS ──
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(end = CosmicSpacing.Medium.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SectionHeader("QUICK QUESTIONS")
-                        if (isRefreshingQuestions) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = AccentBlue, strokeWidth = 2.dp)
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Refresh Questions",
-                                tint = AccentBlue,
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clickable {
-                                        haptic.play(HapticFeedbackType.Selection)
-                                        isRefreshingQuestions = true
-                                        // Launch coroutine to fetch new questions
-                                        scope.launch {
-                                            val chatHistory = UserManager.getChatHistory(context)
-                                            val generated = CosmicOracleManager.generateDashboardQuestions(userProfile, chatHistory, context)
-                                            if (generated != null) {
-                                                dynamicQuestions = generated
-                                                UserManager.saveDashboardQuestions(context, generated)
-                                            }
-                                            isRefreshingQuestions = false
-                                        }
-                                    }
-                            )
-                        }
-                    }
-                    Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                        IosGroupedCard {
-                            if (dynamicQuestions.isEmpty()) {
-                                // First launch has no cached questions, so the oracle call
-                                // leaves this card rendering as an empty box. Shimmer rows
-                                // hold the shape until the real questions arrive.
-                                repeat(4) { index ->
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(
-                                                horizontal = CosmicSpacing.Medium.dp,
-                                                vertical = 14.dp
-                                            )
-                                    ) {
-                                        ShimmerBlock(
-                                            width = when (index) {
-                                                0 -> 220.dp
-                                                1 -> 178.dp
-                                                2 -> 244.dp
-                                                else -> 162.dp
-                                            },
-                                            height = 15.dp
-                                        )
-                                    }
-                                    if (index < 3) {
-                                        IosRowDivider()
-                                    }
-                                }
-                            } else {
-                                dynamicQuestions.take(4).forEachIndexed { index, question ->
-                                    IosListRow(
-                                        title = question,
-                                        onClick = {
-                                            haptic.play(HapticFeedbackType.Selection)
-                                            SubscriptionManager.autoSubmitQuestion.value = question
-                                            onAskQuestion()
-                                        },
-                                    )
-                                    if (index < dynamicQuestions.size - 1) {
-                                        IosRowDivider()
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
-            }
         }
 
         // ── Daily Insight Bottom Sheet ──
@@ -1012,6 +839,12 @@ fun HomeScreen(
                         text = "Today's Horoscope",
                         style = MaterialTheme.typography.headlineLarge,
                         color = LabelPrimary,
+                    )
+                    Text(
+                        text = "GENERAL GUIDANCE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AccentIvory,
+                        letterSpacing = 1.2.sp,
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1042,94 +875,25 @@ fun HomeScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(24.dp))
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Column {
-                            // If not premium, show the first ~100 characters clearly, then blur the rest
-                            val isPremium = com.orbitara.astrology.data.SubscriptionManager.isPremiumUser.value
-                            val fullText = dailyHoroscopeResult?.text ?: ""
-
-                            if (isPremium) {
-                                Text(
-                                    text = fullText,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = LabelPrimary,
-                                    lineHeight = 24.sp,
-                                )
-                            } else {
-                                val splitIndex = if (fullText.length > 100) fullText.indexOf('.', 100) + 1 else fullText.length
-                                val visiblePart = if (splitIndex > 0) fullText.substring(0, splitIndex) else fullText
-                                val withheldPart = if (splitIndex > 0 && splitIndex < fullText.length) fullText.substring(splitIndex) else ""
-                                
-                                Text(
-                                    text = visiblePart,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = LabelPrimary,
-                                    lineHeight = 24.sp,
-                                )
-                                if (withheldPart.isNotEmpty()) {
-                                    // The withheld half is NOT composed.
-                                    //
-                                    // This previously rendered the real remainder with
-                                    // Modifier.blur(8.dp) over it. That modifier does
-                                    // nothing below API 31, so on Android 7 through 11 the
-                                    // paid text rendered in full, in focus, directly above
-                                    // a button asking the reader to pay for it. And on every
-                                    // API level, including 31+, the blurred Text remained in
-                                    // the semantics tree — TalkBack read the whole paid
-                                    // reading aloud, and OCR on a screenshot recovered it.
-                                    //
-                                    // A placeholder sized from the real text keeps the tease
-                                    // (they can see how much is behind it) while leaving
-                                    // nothing to defeat: the string is never given to the UI.
-                                    Box(contentAlignment = Alignment.Center) {
-                                        LockedTextPlaceholder(
-                                            lines = lockedLineCountFor(withheldPart.length),
-                                            lineHeight = 15.dp,
-                                            label = "The rest of today's reading is locked. " +
-                                                "Unlock with Orbitara Pro to read it.",
-                                        )
-
-                                        Button(
-                                            onClick = { 
-                                                haptic.play(HapticFeedbackType.Selection)
-                                                showCosmicInsightSheet = false
-                                                com.orbitara.astrology.data.SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Cosmic Insight"))
-                                            },
-                                            colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                                            shape = RoundedCornerShape(CosmicRadius.Medium.dp),
-                                            modifier = Modifier.padding(top = 24.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Lock,
-                                                contentDescription = "Unlock",
-                                                tint = SystemBlack,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = "Unlock with Premium",
-                                                color = SystemBlack,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    Text(
+                        text = dailyHoroscopeResult?.text.orEmpty(),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = LabelPrimary,
+                        lineHeight = 24.sp,
+                    )
                     
                     Spacer(modifier = Modifier.height(32.dp))
                     HorizontalDivider(color = SeparatorColor)
                     Spacer(modifier = Modifier.height(24.dp))
                     
                     Text(
-                        text = "Today's Energy",
+                        text = "Today's sign guide",
                         style = MaterialTheme.typography.headlineMedium,
                         color = LabelPrimary,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "How the planets are influencing your day:",
+                        text = "Traditional category indexes for your Sun sign, informed by today's sky:",
                         style = MaterialTheme.typography.bodyLarge,
                         color = LabelSecondary,
                     )
@@ -1140,9 +904,9 @@ fun HomeScreen(
                         Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(EnergyLove))
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
-                            Text(text = "Love & Harmony (Venus)", style = MaterialTheme.typography.titleMedium, color = LabelPrimary)
+                            Text(text = "Love & Harmony", style = MaterialTheme.typography.titleMedium, color = LabelPrimary)
                             Spacer(modifier = Modifier.height(2.dp))
-                            Text(text = "${(loveScore * 100).toInt()}% Energy • Indicates emotional connection and romance.", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
+                            Text(text = "${(loveScore * 100).toInt()} / 100 guidance index", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
                         }
                     }
                     Spacer(modifier = Modifier.height(20.dp))
@@ -1152,9 +916,9 @@ fun HomeScreen(
                         Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(EnergyMind))
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
-                            Text(text = "Mind & Intellect (Mercury)", style = MaterialTheme.typography.titleMedium, color = LabelPrimary)
+                            Text(text = "Mind & Intellect", style = MaterialTheme.typography.titleMedium, color = LabelPrimary)
                             Spacer(modifier = Modifier.height(2.dp))
-                            Text(text = "${(mindScore * 100).toInt()}% Energy • Governs communication and decision-making.", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
+                            Text(text = "${(mindScore * 100).toInt()} / 100 guidance index", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
                         }
                     }
                     Spacer(modifier = Modifier.height(20.dp))
@@ -1164,9 +928,9 @@ fun HomeScreen(
                         Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(EnergyCareer))
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
-                            Text(text = "Career & Discipline (Saturn)", style = MaterialTheme.typography.titleMedium, color = LabelPrimary)
+                            Text(text = "Career & Discipline", style = MaterialTheme.typography.titleMedium, color = LabelPrimary)
                             Spacer(modifier = Modifier.height(2.dp))
-                            Text(text = "${(careerScore * 100).toInt()}% Energy • Reflects drive, responsibility, and growth.", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
+                            Text(text = "${(careerScore * 100).toInt()} / 100 guidance index", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
                         }
                     }
 
@@ -1406,6 +1170,63 @@ private fun SectionHeader(title: String) {
     Spacer(modifier = Modifier.height(4.dp))
 }
 
+/**
+ * The line under the greeting: something true about today's sky, or the reader's sign.
+ *
+ * ## Why this replaces a static subtitle
+ *
+ * The header said "♈ Aries Sun" every single day. That is the one fact about the reader the
+ * app can restate most cheaply and the one they are least likely to need reminding of — they
+ * chose this app, they know their sign. A dashboard whose top line is identical on every visit
+ * teaches the reader that nothing up there changes, and they stop reading it.
+ *
+ * The sky genuinely does change, and this screen already has it: [LiveSkyRepository] has
+ * resolved real sidereal positions by the time the header is on screen. Naming a planet
+ * currently in the reader's own sign, or one that is retrograde, is a different sentence most
+ * days and is checkable against any ephemeris.
+ *
+ * ## The ordering of the cases
+ *
+ * A body in the reader's own sign comes first because it is the most personal thing available —
+ * it is about *their* sign rather than about the sky in general. Retrogrades come second: they
+ * are general, but they are the transit non-astrologers already have a word for, so the line
+ * lands without needing explanation. The Moon's sign is the fallback because it changes every
+ * two and a half days, which guarantees the line is not stale even on a quiet sky.
+ *
+ * ## Why it returns null rather than inventing something
+ *
+ * On [LiveSkyState.Loading] and [LiveSkyState.Unavailable] there is no sky to describe, and the
+ * caller falls back to the sign line. Manufacturing a transit here would put a fabricated
+ * astronomical claim in the largest text on the app's landing screen — the same class of defect
+ * as the placeholder positions this repository's state machine exists to prevent.
+ *
+ * The Sun is excluded from the first case on purpose: the Sun is in the reader's sign for a
+ * month around their birthday every year, and "The Sun is in your sign" during that window is
+ * true but says only "it is nearly your birthday", which the app should say properly or not at
+ * all.
+ */
+private fun transitSubtitle(
+    sky: LiveSkyState,
+    sign: com.orbitara.astrology.data.ZodiacSign,
+): String? {
+    val planets = (sky as? LiveSkyState.Live)?.planets ?: return null
+    if (planets.isEmpty()) return null
+
+    // A body visiting the reader's own sign. Most personal, so it wins.
+    planets.firstOrNull { it.rasiName.equals(sign.name, ignoreCase = true) && it.name != "Sun" }
+        ?.let { return "${it.name} is moving through your sign" }
+
+    // A retrograde. General, but it is the transit the audience already has language for.
+    planets.firstOrNull { it.isRetrograde && it.name != "Moon" }
+        ?.let { return "${it.name} is retrograde" }
+
+    // The Moon changes sign every two and a half days, so this is never stale.
+    planets.firstOrNull { it.name == "Moon" && it.rasiName.isNotBlank() }
+        ?.let { return "Moon in ${it.rasiName} today" }
+
+    return null
+}
+
 @Composable
 private fun RingLegendItem(letter: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1415,37 +1236,126 @@ private fun RingLegendItem(letter: String, color: Color) {
     }
 }
 
+/**
+ * One personalised question, offered in the app's own voice.
+ *
+ * Replaces `IosListRow` for the Quick Questions block. Same tap target and same divider
+ * rhythm, different typography: [OrbitaraRitual] instead of the 17sp semibold sans that
+ * `IosListRow` shares with the Profile settings list.
+ *
+ * That swap is the whole change. The strings are questions about the reader's own life,
+ * generated from their chart and chat history, and setting them identically to "Restore
+ * Purchases" told the reader they were chrome. Nothing about the layout needed fixing.
+ *
+ * No trailing chevron, deliberately. A chevron means "this opens a screen"; these send a
+ * message, and the absence of one is what stops the block reading as navigation.
+ */
 @Composable
-private fun HoroscopeVarietyChip(label: String, onClick: () -> Unit) {
-    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
-        label = "chip_scale"
-    )
-    val chipColor = when (label) {
-        "Love"    -> Color(0xFFFF375F)
-        "Career"  -> Color(0xFF5AC8FA)
-        "Weekly"  -> AccentPurple
-        "Monthly" -> AccentGold
-        else      -> AccentBlue           // Daily
-    }
+private fun QuestionRow(question: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .scale(scale)
-            .clip(RoundedCornerShape(CosmicRadius.Full.dp))
-            .background(chipColor.copy(alpha = 0.15f))
-            .border(1.dp, chipColor.copy(alpha = 0.4f), RoundedCornerShape(CosmicRadius.Full.dp))
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+            .fillMaxWidth()
+            .pressable(onClick = onClick)
+            .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 16.dp),
+    ) {
+        Text(
+            text = question,
+            style = OrbitaraRitual,
+            color = LabelPrimary,
+        )
+    }
+}
+
+/** A suggested next question, and the label that offers it. */
+private class ContextualPrompt(val label: String, val question: String)
+
+/**
+ * One question worth asking, chosen from what is actually happening in the sky.
+ *
+ * Replaces a five-option chip row. The selection is ordered so the most specific available
+ * signal wins, and every branch produces a question the model can answer well from data this
+ * app genuinely holds:
+ *
+ * - A body in the reader's own sign gives a question about a real, current, personal transit.
+ * - A retrograde gives the one transit the audience already has a word for.
+ * - The reading's own `focus` field is the server's summary of what today is about, so asking
+ *   about it continues the reading the reader just finished rather than changing the subject.
+ * - The final fallback is the only branch that is not sky-derived, and it is deliberately about
+ *   *today* rather than a generic "tell me about my career" — a suggestion that ignores the
+ *   screen it is printed on is worse than no suggestion.
+ *
+ * Not a composable and takes no context: pure selection, so it is cheap to `remember` against
+ * the sky and trivially checkable.
+ */
+private fun contextualPrompt(
+    sky: LiveSkyState,
+    sign: com.orbitara.astrology.data.ZodiacSign,
+    focus: String?,
+): ContextualPrompt {
+    val planets = (sky as? LiveSkyState.Live)?.planets.orEmpty()
+
+    planets.firstOrNull { it.rasiName.equals(sign.name, ignoreCase = true) && it.name != "Sun" }
+        ?.let { planet ->
+            return ContextualPrompt(
+                label = "What ${planet.name} in your sign means",
+                question = "${planet.name} is moving through ${sign.name}, my own sign. " +
+                    "What does that mean for me right now?",
+            )
+        }
+
+    planets.firstOrNull { it.isRetrograde && it.name != "Moon" }
+        ?.let { planet ->
+            return ContextualPrompt(
+                label = "How ${planet.name} retrograde affects you",
+                question = "${planet.name} is retrograde at the moment. How does that affect " +
+                    "me specifically, based on my chart?",
+            )
+        }
+
+    if (!focus.isNullOrBlank()) {
+        return ContextualPrompt(
+            label = "Go deeper on ${focus.lowercase()}",
+            question = "Today's reading pointed at ${focus.lowercase()}. Can you go deeper on " +
+                "that for me?",
+        )
+    }
+
+    return ContextualPrompt(
+        label = "Ask about today",
+        question = "What is the most important thing in my chart today, and what should I do " +
+            "about it?",
+    )
+}
+
+/**
+ * The single suggestion under the day's reading.
+ *
+ * Styled as a line of text with a chevron rather than as a filled pill. A pill competes with the
+ * reading above it for the eye; a text row reads as a continuation of it — which is what this
+ * is. Uses [pressable] so the press feel and haptic match every other control in the app and
+ * the Material ripple is suppressed.
+ */
+@Composable
+private fun ContextualAskRow(label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
+            .pressable(onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = chipColor,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+            style = MaterialTheme.typography.bodyMedium,
+            color = AccentBlue,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = AccentBlue,
+            modifier = Modifier.size(18.dp),
         )
     }
 }

@@ -16,12 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.background
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.material3.CircularProgressIndicator
 import com.orbitara.astrology.data.CloudBackupManager
 import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.data.AuthManager
@@ -67,14 +61,11 @@ fun MainNavigation() {
     }
 
     if (isCheckingBackup) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(com.orbitara.astrology.theme.SystemDarkBackground),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(color = com.orbitara.astrology.theme.AccentIvory)
-        }
+        // Was an unlabelled Material spinner on a flat fill. This state has a 15-second
+        // timeout by design (the backup can be the only copy of the user's chart), so it is
+        // potentially the longest screen in the app — and it was the one that looked most like
+        // a hang. See OrbitaraRestoreScreen.
+        com.orbitara.astrology.ui.components.OrbitaraRestoreScreen()
         return
     }
 

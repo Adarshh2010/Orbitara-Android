@@ -30,11 +30,19 @@ import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.ui.components.StarfieldBackground
 import kotlinx.coroutines.delay
 
+/**
+ * Name and date of birth.
+ *
+ * @param onDetailsCollected reports the four fields this screen owns. It deliberately does
+ *   **not** carry birth time or birth place: this screen does not collect them, and reporting
+ *   them as empty strings was destroying data the next screen had already gathered. See the
+ *   note at the call site of this callback.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BirthDetailsScreen(
     onNext: () -> Unit,
-    onDetailsCollected: (name: String, day: Int, month: Int, year: String, time: String, place: String) -> Unit = { _, _, _, _, _, _ -> },
+    onDetailsCollected: (name: String, day: Int, month: Int, year: String) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     var firstName by remember { mutableStateOf("") }
@@ -233,7 +241,7 @@ fun BirthDetailsScreen(
                         text = "Continue",
                         onClick = {
                             val fullName = "$firstName $lastName".trim()
-                            onDetailsCollected(fullName, selectedDay, selectedMonth, selectedYear, "", "")
+                            onDetailsCollected(fullName, selectedDay, selectedMonth, selectedYear)
                             onNext()
                         },
                         enabled = zodiacSign != null && firstName.isNotBlank() && lastName.isNotBlank() && selectedYear.isNotBlank(),

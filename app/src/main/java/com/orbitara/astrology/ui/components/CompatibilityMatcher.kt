@@ -198,10 +198,7 @@ fun CompatibilityMatcher(
                         "${userProfile.name.ifBlank { "this person" }} ($userSign) and " +
                         "${partnerName.ifBlank { "their partner" }} ($partnerSign). " +
                         "This is a SIGN-LEVEL reading only: the two sun signs stand " +
-                        "${reading.aspect.lowercase()} apart, scoring ${reading.overall} " +
-                        "overall — passion ${reading.facets[0].score}, trust " +
-                        "${reading.facets[1].score}, communication " +
-                        "${reading.facets[2].score}, longevity ${reading.facets[3].score}. " +
+                        "${reading.aspect.lowercase()} apart. " +
                         "You do NOT have either person's birth time, ascendant, houses, or any " +
                         "planet other than the Sun. Never mention a specific placement, degree, " +
                         "house or planetary contact — you would be inventing it. Work only from " +
@@ -408,8 +405,8 @@ fun CompatibilityMatcher(
                                     bitmap = bitmap,
                                     cardType = "compatibility",
                                     shareText = "${userProfile.name.ifBlank { "Me" }} and " +
-                                        "${partnerName.ifBlank { "them" }} — ${reading.overall}%, " +
-                                        "a ${reading.aspect.lowercase()}. Read yours on Orbitara.",
+                                        "${partnerName.ifBlank { "them" }} — a traditional " +
+                                        "${reading.aspect.lowercase()} sun-sign pairing. Read yours on Orbitara.",
                                     chooserTitle = "Share your compatibility",
                                 )
                                 if (!shared) {
@@ -708,7 +705,7 @@ private fun AnalyzingPane(lines: List<String>, index: Int) {
                     MaterialTheme.typography.bodyMedium
                 },
                 color = if (isFinal) LabelPrimary else LabelSecondary,
-                fontFamily = if (isFinal) PlayfairDisplayFamily else null,
+                fontFamily = if (isFinal) OrbitaraSerifFamily else null,
                 fontWeight = if (isFinal) FontWeight.Normal else FontWeight.Medium,
                 textAlign = TextAlign.Center,
                 lineHeight = 22.sp,
@@ -834,10 +831,10 @@ private fun ReadyPane(
         Spacer(modifier = Modifier.height(18.dp))
 
         Text(
-            text = "$score%",
+            text = "$score / 100",
             style = MaterialTheme.typography.displayLarge,
             color = LabelPrimary,
-            fontFamily = PlayfairDisplayFamily,
+            fontFamily = OrbitaraSerifFamily,
             fontSize = 54.sp,
         )
         Text(
@@ -847,6 +844,13 @@ private fun ReadyPane(
             letterSpacing = 2.sp,
             fontWeight = FontWeight.Bold,
             fontSize = 10.sp,
+        )
+        Text(
+            text = "SUN-SIGN INDEX",
+            style = MaterialTheme.typography.labelSmall,
+            color = LabelTertiary,
+            letterSpacing = 1.2.sp,
+            fontSize = 9.sp,
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -1299,10 +1303,10 @@ private fun SynastryGauge(reading: CompatibilityReading) {
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "$overall%",
+                text = "$overall / 100",
                 style = MaterialTheme.typography.displayMedium,
                 color = LabelPrimary,
-                fontFamily = PlayfairDisplayFamily,
+                fontFamily = OrbitaraSerifFamily,
                 fontSize = 42.sp,
             )
             Text(
@@ -1370,7 +1374,7 @@ private fun FacetRow(label: String, score: Int, note: String, colour: Color) {
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
-                    text = "${score}%",
+                    text = "$score / 100",
                     style = MaterialTheme.typography.labelSmall,
                     color = colour,
                     fontSize = 10.sp,
@@ -1423,6 +1427,5 @@ private fun IosDropdownSelector(label: String, onClick: () -> Unit) {
         }
     }
 }
-
 
 

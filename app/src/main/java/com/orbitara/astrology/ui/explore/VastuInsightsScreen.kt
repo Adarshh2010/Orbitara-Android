@@ -80,12 +80,21 @@ fun VastuInsightsScreen(
 
     ReportScaffold(
         title = "Vastu Insights",
-        subtitle = "Align your space with your cosmic energy.",
+        subtitle = "Traditional, general guidance associated with your Sun sign.",
         isLoading = isLoading,
         onBack = onBack,
         modifier = modifier,
     ) {
         val data = vastuData ?: return@ReportScaffold
+
+        Text(
+            text = "GENERAL GUIDANCE · NOT A READING OF YOUR HOME OR BIRTH CHART",
+            style = MaterialTheme.typography.labelSmall,
+            color = AccentIvory,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+        )
+        Spacer(modifier = Modifier.height(12.dp))
 
         Box(
             modifier = Modifier

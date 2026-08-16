@@ -50,7 +50,7 @@ import com.orbitara.astrology.data.PlanetPosition
 import com.orbitara.astrology.data.ascendantLongitudeOrNull
 import com.orbitara.astrology.data.getPlanetSymbol
 import com.orbitara.astrology.data.plottableBodies
-import com.orbitara.astrology.theme.InterFamily
+import com.orbitara.astrology.theme.OrbitaraSansFamily
 import com.orbitara.astrology.theme.TabularFigures
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import kotlin.math.cos
@@ -287,7 +287,7 @@ private fun DrawScope.drawPlacements(
         val layout: TextLayoutResult = measurer.measure(
             text = getPlanetSymbol(glyph.body.name),
             style = TextStyle(
-                fontFamily = InterFamily,
+                fontFamily = OrbitaraSansFamily,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 color = glyph.color.copy(alpha = glyph.color.alpha * alpha),
@@ -503,7 +503,7 @@ private fun DrawScope.drawIdentityDisc(
     val layout = measurer.measure(
         text = initial.take(1).uppercase(),
         style = TextStyle(
-            fontFamily = InterFamily,
+            fontFamily = OrbitaraSansFamily,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             color = PaywallTokens.TextPrimary.copy(alpha = 0.92f * progress),

@@ -179,7 +179,7 @@ private fun ReportSkeleton() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "Reading your chart",
+            text = "Preparing your guidance",
             style = MaterialTheme.typography.labelMedium,
             color = AccentBlue,
             letterSpacing = 1.5.sp,

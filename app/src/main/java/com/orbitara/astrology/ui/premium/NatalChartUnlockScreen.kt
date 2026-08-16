@@ -160,7 +160,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                     text = "Your Natal Chart",
                     style = MaterialTheme.typography.displayMedium,
                     color = Color.White,
-                    fontFamily = PlayfairDisplayFamily,
+                    fontFamily = OrbitaraSerifFamily,
                     textAlign = TextAlign.Center,
                     lineHeight = 44.sp,
                 )
@@ -398,7 +398,7 @@ private fun PriceAnchor(price: String) {
             text = price,
             style = MaterialTheme.typography.displayMedium,
             color = Color.White,
-            fontFamily = PlayfairDisplayFamily,
+            fontFamily = OrbitaraSerifFamily,
             fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.height(4.dp))

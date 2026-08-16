@@ -55,7 +55,7 @@ import com.orbitara.astrology.theme.DeepSpace
 import com.orbitara.astrology.theme.LabelPrimary
 import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.LabelTertiary
-import com.orbitara.astrology.theme.PlayfairDisplayFamily
+import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.SeparatorColor
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.utils.HapticFeedbackType
@@ -402,7 +402,7 @@ private fun StepScaffold(
         Text(
             text = title,
             style = TextStyle(
-                fontFamily = PlayfairDisplayFamily,
+                fontFamily = OrbitaraSerifFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 26.sp,
                 color = LabelPrimary,

@@ -323,14 +323,16 @@ function buildPrompt(sign, dateId, planets, prokeralaText) {
     // share sheet, which both read it alone, still get a complete short reading.
     'Reply with strictly this JSON object and nothing else:',
     '{',
-    '  "text": "What today feels like. 2 short sentences, 30 words maximum.",',
-    '  "why": "The one planet or house behind it, and what that means in plain words. 1 sentence, 20 words maximum.",',
-    '  "todo": "One thing to actually do today. 1 sentence, 15 words maximum. Start with a verb.",',
-    '  "mood": "one or two everyday words",',
-    '  "luckyColor": "a common colour",',
-    '  "luckyNumber": a number from 1 to 99,',
-    '  "focus": "three to five everyday words naming today\'s theme"',
+    '  "text": "A detailed daily horoscope covering: general energy, relationships, career/money, and one practical tip. Write 4-6 sentences, 80-120 words. This must feel like a real horoscope, not generic motivation.",',
+    '  "why": "The key planet or transit behind today\'s energy, and what it means in plain words. 2 sentences, 30-40 words.",',
+    '  "todo": "One specific thing to do today based on the chart. Start with a verb. 1 sentence, 15 words max.",',
+    '  "mood": "one or two everyday words describing the day\'s mood (e.g. Steady, Restless, Optimistic, Careful)",',
+    '  "luckyColor": "a common colour (e.g. Blue, Gold, White, Green)",',
+    '  "luckyNumber": a single number between 1 and 99,',
+    '  "focus": "3-5 everyday words naming today\'s theme (e.g. Money decisions, Family first, Bold action)"',
     '}',
+    '',
+    'ALL SEVEN FIELDS ARE REQUIRED. Never omit mood, luckyColor, luckyNumber, or focus.',
   ].filter(Boolean).join('\n');
 
   return {

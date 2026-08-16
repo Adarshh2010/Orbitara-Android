@@ -171,7 +171,7 @@ object ShareUtils {
             textAlign = Paint.Align.CENTER
             isAntiAlias = true
         }
-        canvas.drawText("Synastry score from your birth charts", CARD_W / 2f, 1520f, subPaint)
+        canvas.drawText("Traditional sun-sign compatibility index", CARD_W / 2f, 1520f, subPaint)
 
         drawCardFooter(canvas, cardInvitation(CARD_MATCH))
         shareBitmap(context, bitmap, CARD_MATCH, "My Cosmic Match", "Share Cosmic Match")
@@ -457,7 +457,7 @@ object ShareUtils {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
         }
-        canvas.drawText("$percent%", cx, cy + 50f, scorePaint)
+        canvas.drawText("$percent / 100", cx, cy + 50f, scorePaint)
 
         val labelPaint = Paint().apply {
             color = Color.parseColor(MUTED)

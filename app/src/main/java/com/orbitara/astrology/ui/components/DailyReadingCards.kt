@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.CosmicOracleManager.DailyHoroscopeResult
 import com.orbitara.astrology.theme.AccentBlue
 import com.orbitara.astrology.theme.AccentGold
+import com.orbitara.astrology.theme.AccentIndigo
 import com.orbitara.astrology.theme.AccentMint
 import com.orbitara.astrology.theme.CosmicRadius
 import com.orbitara.astrology.theme.LabelPrimary
@@ -72,7 +73,23 @@ fun readingSections(result: DailyHoroscopeResult): List<ReadingSection> = listOf
     ReadingSection("Today", result.text, AccentBlue).takeIf { result.text.isNotBlank() },
     ReadingSection("Why", result.why, AccentGold).takeIf { result.why.isNotBlank() },
     ReadingSection("Do this today", result.todo, AccentMint).takeIf { result.todo.isNotBlank() },
+    // Horoscope metadata — mood, focus, lucky color/number. Shown as a compact summary
+    // so the daily reading feels complete rather than just 2-3 cards.
+    buildHoroscopeMeta(result)?.let { ReadingSection("Today's energy", it, AccentIndigo) },
 )
+
+/**
+ * Compact one-line summary of mood, focus, color, and number when the server provides them.
+ * Returns null if none are available, so the card is simply omitted.
+ */
+private fun buildHoroscopeMeta(result: DailyHoroscopeResult): String? {
+    val parts = mutableListOf<String>()
+    if (result.mood.isNotBlank()) parts += "Mood: ${result.mood}"
+    if (result.focus.isNotBlank()) parts += "Focus: ${result.focus}"
+    if (result.luckyColor.isNotBlank()) parts += "Colour: ${result.luckyColor}"
+    if (result.luckyNumber > 0) parts += "Number: ${result.luckyNumber}"
+    return parts.joinToString(" · ").takeIf { it.isNotBlank() }
+}
 
 /**
  * The daily reading as two or three cards instead of one block of prose.
@@ -108,17 +125,18 @@ fun DailyReadingCards(
         if (isPremium) {
             ReadingTeaser.Split(sections, lockedCount = 0, lockedCharacters = 0)
         } else {
-            ReadingTeaser.half(
-                sections = sections,
-                lengthOf = { it.body.length },
-                splitSingle = { section ->
-                    val text = section.body
-                    val splitIdx = text.indexOf('.', 100)
-                    val cut = if (splitIdx != -1) splitIdx + 1 else text.length / 2
-                    val visible = section.copy(body = text.substring(0, cut).trim())
-                    val locked = text.length - cut
-                    visible to locked
-                }
+            // Free users: show only first 2-3 lines of the first card, lock everything else.
+            // This makes the paywall clearly visible and motivates Pro upgrade.
+            val firstSection = sections.first()
+            val text = firstSection.body
+            // Show roughly 2-3 lines (about 120 characters, cut at sentence boundary)
+            val cutPoint = text.indexOf('.', 80).let { if (it > 0) it + 1 else minOf(120, text.length) }
+            val visibleText = text.substring(0, cutPoint).trim()
+            val lockedChars = sections.sumOf { it.body.length } - visibleText.length
+            ReadingTeaser.Split(
+                visible = listOf(firstSection.copy(body = visibleText)),
+                lockedCount = sections.size,
+                lockedCharacters = lockedChars
             )
         }
     }
@@ -223,11 +241,7 @@ private fun LockedReadingCard(
         entrance.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow))
     }
 
-    val label = if (lockedCount == 1) {
-        "One more part of today's reading is locked."
-    } else {
-        "$lockedCount more parts of today's reading are locked."
-    }
+    val label = "Unlock Pro to see your full daily reading."
 
     Box(
         modifier = Modifier

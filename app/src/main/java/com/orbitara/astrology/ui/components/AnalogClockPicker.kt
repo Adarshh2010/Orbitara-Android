@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 import com.orbitara.astrology.theme.AccentGold
-import com.orbitara.astrology.theme.PlayfairDisplayFamily
+import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -98,7 +98,7 @@ fun AnalogClockPicker(
                 Text(
                     text = String.format(Locale.getDefault(), "%02d", hour),
                     style = TextStyle(
-                        fontFamily = PlayfairDisplayFamily,
+                        fontFamily = OrbitaraSerifFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 54.sp,
                         color = if (isAdjustingHours) AccentGold else Color.White
@@ -110,7 +110,7 @@ fun AnalogClockPicker(
             Text(
                 text = ":",
                 style = TextStyle(
-                    fontFamily = PlayfairDisplayFamily,
+                    fontFamily = OrbitaraSerifFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 54.sp,
                     color = Color.White.copy(alpha = 0.6f)
@@ -126,7 +126,7 @@ fun AnalogClockPicker(
                 Text(
                     text = String.format(Locale.getDefault(), "%02d", minute),
                     style = TextStyle(
-                        fontFamily = PlayfairDisplayFamily,
+                        fontFamily = OrbitaraSerifFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 54.sp,
                         color = if (!isAdjustingHours) AccentGold else Color.White

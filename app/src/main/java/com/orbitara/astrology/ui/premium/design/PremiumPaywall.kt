@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.OrbitaraEyebrow
-import com.orbitara.astrology.theme.PlayfairDisplayFamily
+import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -201,7 +201,7 @@ fun PremiumPaywall(
                         text = headline,
                         style = if (serifHeadline) {
                             MaterialTheme.typography.displayMedium.copy(
-                                fontFamily = PlayfairDisplayFamily,
+                                fontFamily = OrbitaraSerifFamily,
                                 fontWeight = FontWeight.Medium,
                             )
                         } else {
