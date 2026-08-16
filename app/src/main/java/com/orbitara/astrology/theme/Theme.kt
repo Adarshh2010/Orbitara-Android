@@ -13,7 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.toArgb
+import com.orbitara.astrology.utils.LocalDeviceTier
 import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.utils.rememberDeviceTier
 import com.orbitara.astrology.utils.rememberMotionPreferences
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -95,7 +97,17 @@ fun CosmicPathTheme(
     // forgetting to look it up.
     val motionPreferences = rememberMotionPreferences()
 
-    CompositionLocalProvider(LocalMotionPreferences provides motionPreferences) {
+    // Graded alongside the motion preference, and for the same reason: the read is a
+    // getMemoryInfo call, the answer never changes for the life of the process, and every
+    // ambient animation in the app needs it. Installing it here means no screen can forget to
+    // scale itself to the hardware it landed on — see DeviceCapabilityTier for why the
+    // isLowRamDevice flag alone was not enough to make that decision with.
+    val deviceTier = rememberDeviceTier()
+
+    CompositionLocalProvider(
+        LocalMotionPreferences provides motionPreferences,
+        LocalDeviceTier provides deviceTier,
+    ) {
         MaterialTheme(
             colorScheme = CosmicColorScheme,
             typography = CosmicTypography,

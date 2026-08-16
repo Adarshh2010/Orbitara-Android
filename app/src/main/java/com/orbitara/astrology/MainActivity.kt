@@ -119,7 +119,14 @@ class MainActivity : ComponentActivity() {
                 LocalOverscrollFactory provides null
             ) {
                 CosmicPathTheme {
-                    MainNavigation()
+                    // Bridges the system splash into the first screen instead of hard-cutting
+                    // to it. Costs nothing at launch — the real content is composed from frame
+                    // one and only its opacity animates — and plays once per process, so
+                    // returning from the camera or a billing sheet does not replay it. See
+                    // LaunchReveal.
+                    com.orbitara.astrology.ui.components.LaunchReveal {
+                        MainNavigation()
+                    }
                 }
             }
         }

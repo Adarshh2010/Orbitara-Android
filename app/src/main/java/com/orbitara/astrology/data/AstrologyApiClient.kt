@@ -333,7 +333,14 @@ object AstrologyApiClient {
     private var cachedTransitsLocationKey: String = ""
     private var transitsExpiryTimeMs: Long = 0
 
-    suspend fun getLiveTransitsSummary(userProfile: UserProfile? = null): String = withContext(Dispatchers.IO) {
+    /**
+     * A summary built only from verified current-sky positions.
+     *
+     * Null is intentional: general sun-sign guidance is not a substitute for an ephemeris.
+     * Callers must label the sky as unavailable instead of presenting fallback copy as a
+     * current transit.
+     */
+    suspend fun getLiveTransitsSummary(userProfile: UserProfile? = null): String? = withContext(Dispatchers.IO) {
         val currentTime = System.currentTimeMillis()
         // Keyed on the observer's zone, not the birth place. The old key was the birth place
         // alone, which never changes, so a user who flew to another timezone kept being served
@@ -344,11 +351,11 @@ object AstrologyApiClient {
         }
 
         val geo = ObserverLocation.current(userProfile?.birthPlace.orEmpty())
-            ?: return@withContext PreGeneratedContent.transitSummary(userProfile)
+            ?: return@withContext null
         val chartData = currentSkyPositions(geo.latitude, geo.longitude)
         
         if (chartData == null) {
-            return@withContext PreGeneratedContent.transitSummary(userProfile)
+            return@withContext null
         }
 
         val sb = java.lang.StringBuilder("Current Live Cosmic Transits: ")
@@ -363,7 +370,7 @@ object AstrologyApiClient {
         val summary = sb.toString().trimEnd(',', ' ')
         cachedTransitsSummary = summary
         cachedTransitsLocationKey = locationKey
-        transitsExpiryTimeMs = currentTime + (60 * 60 * 1000) // 1 hour cache
+        transitsExpiryTimeMs = currentTime + (6 * 60 * 60 * 1000) // 6 hour cache — planetary positions are global
         summary
     }
 }

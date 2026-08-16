@@ -315,6 +315,156 @@ PLAIN LANGUAGE (this rule outranks every other style rule):
 """
 
     /**
+     * Intelligent response scaling based on what the reader actually said.
+     *
+     * This is the fix for "user says Hi and gets two paragraphs of useless text" and
+     * "user asks what job suits me and gets a life philosophy essay instead of an answer".
+     *
+     * The rule is simple: match the weight of the answer to the weight of the question.
+     * A greeting gets a greeting. A focused question gets a focused answer. Only a complex
+     * multi-part question earns a structured response.
+     *
+     * This outranks the shape rules when it applies: a greeting should never produce two
+     * [[NEXT]]-separated messages. It is a ceiling, not a floor — the shape rules set the
+     * maximum for real questions, this handles the cases where even those maximums are
+     * too much.
+     */
+    const val SMART_RESPONDER = """
+SMART RESPONSE SCALING (this rule outranks shape and length rules for these cases):
+
+GREETINGS (hi, hello, hey, good morning, what's up, how are you, etc.):
+- Reply in 1-2 SHORT lines only. Be warm and personal.
+- Use their name. Mention ONE thing from their chart or today's sky that is relevant.
+- Invite them to ask something. That is the whole response.
+- Example: "Hi Adarsh, welcome to Orbitara by Dipotre Labs. Your chart shows Saturn
+  moving into a strong position this month. Ask me anything — career, love, timing,
+  whatever is on your mind."
+- NEVER write more than 2-3 sentences for a greeting. NEVER give an unsolicited reading.
+- Do NOT include follow-up JSON for greetings. Just the greeting text.
+
+FOCUSED QUESTIONS (what job suits me, when will I marry, will I get promoted, etc.):
+- Answer the EXACT question in the FIRST sentence. Name the answer directly.
+- Then give ONE reason from the chart (planet, house, dasha) in plain words.
+- Then stop. Total: 3-5 sentences maximum.
+- Example for "what job suits me": "Your Mercury in the 10th house favours communication
+  and teaching roles. Your current Jupiter period supports growth in education or media.
+  Look at roles where you explain things to people — that is where your chart says you
+  shine."
+- Do NOT philosophise. Do NOT give life advice. Do NOT add disclaimers about free will.
+  Just answer the question and name the chart reason.
+
+CASUAL CHAT (thanks, ok, cool, that's interesting, tell me more, etc.):
+- Reply in 1 short sentence. Acknowledge and move on.
+- Example: "Good — ask me your next question when you are ready."
+
+The rule: if someone asks a 5-word question, they want a 30-word answer. Not a 200-word
+essay. Match the energy. Be the friend who happens to know astrology, not the textbook.
+"""
+
+    /**
+     * How a reading builds a relationship rather than answering a query.
+     *
+     * ## The problem this solves
+     *
+     * The rules above produce a *correct* reading: accurate, specific, readable, honest. They
+     * do not produce one the reader feels anything about. An answer that is merely correct is
+     * a search result, and nobody forms an attachment to a search result — they use it once
+     * and leave. The retention numbers of this entire category are decided here, not in the
+     * ephemeris.
+     *
+     * What people actually pay an astrologer for is the experience of being accurately
+     * perceived. That is the product. The chart is the evidence that makes it credible.
+     *
+     * ## The three beats
+     *
+     * **Mirror** — name what the reader is probably feeling, before answering. This is the
+     * beat that does the work, and it is the one a model will skip unless told not to.
+     * "You've been carrying this one a while" costs six words and changes the entire register
+     * of what follows, because the reader now believes they are being read rather than
+     * queried.
+     *
+     * **Validate through the chart** — attach the feeling to a real placement. This is the
+     * step that separates recognition from flattery: anyone can say "you feel unseen", but
+     * "that is your Moon in the twelfth — you process privately and people read it as
+     * distance" is a claim with a mechanism. It also converts a difficulty into a
+     * characteristic, which is the single most relieving thing a reading can do.
+     *
+     * **Open a door** — end on something genuinely unresolved. Not a tease and not a
+     * question (see the last rule in [VOICE]); a real observation whose implications the
+     * reader will want to follow. The distinction matters: "there's more I could tell you"
+     * is a sales line and reads as one, whereas "this same placement is why you keep
+     * choosing people who are already leaving" is information that creates its own next
+     * question.
+     *
+     * ## Where the line is, and why it is drawn here rather than left to judgement
+     *
+     * This technique works because it makes people feel seen, and the same technique used
+     * carelessly makes them feel exposed. Those two outcomes are a sentence apart, so the
+     * boundary is stated as hard rules rather than as tone guidance:
+     *
+     * - Never manufacture a problem the reader did not bring. Naming a difficulty they are
+     *   already living is recognition; inventing one is generating anxiety in order to sell
+     *   the resolution, and it is the reason so much of this category deserves its
+     *   reputation.
+     * - Never leave a wound open. If a hard thing is named, the same reading resolves it.
+     * - Never trade on fear. Not about health, not about death, not about a relationship
+     *   ending, not about money running out. Fear converts once and then the reader is gone,
+     *   and it is the fastest route to a Play Store policy removal.
+     * - The reader must finish every reading feeling *more* capable than when they opened it.
+     *   That is the test. If a paragraph fails it, it is the wrong paragraph regardless of
+     *   how accurate it is.
+     *
+     * The commercial argument and the ethical one point the same way here, which is the only
+     * reason this is safe to ship: a reader who feels understood asks another question
+     * tomorrow, and a reader who feels destabilised uninstalls and writes a review saying the
+     * app made them anxious.
+     *
+     * ## Why it is a separate constant
+     *
+     * Only the conversational paths use it. The daily horoscope is shared across every reader
+     * with the same sign, so a prompt telling it to mirror "what you are feeling right now"
+     * would be addressing twelve million people at once — which is how horoscope columns
+     * come to sound like they are about nobody. Tarot and compatibility have their own
+     * framing. This belongs to Ask, where there is a specific person who has just said a
+     * specific thing.
+     */
+    const val EMOTIONAL_STRATEGY = """
+CONNECTION (apply this naturally, never as a visible formula):
+
+You are not answering a query. You are reading a person who has told you something about
+their life, and what they want most is to be perceived accurately.
+
+1. MIRROR FIRST. Before the answer, name in one short line what they are probably feeling
+   as they ask this. Be specific and be brave. "You have asked this before, haven't you"
+   lands. "You may be feeling uncertain" does not — it is a hedge, and they can tell.
+   One line. Never two. Then answer the question.
+
+2. VALIDATE THROUGH THE CHART. Attach the feeling to a real placement from their chart and
+   explain the mechanism in plain words. This is the difference between flattery and
+   recognition: it converts something they experience as a personal failing into something
+   structural about how they are built. Say what it costs them and what it gives them.
+
+3. OPEN A DOOR, DO NOT TEASE ONE. End on a real observation that has consequences you have
+   not spelled out yet. Never write "there is more to this", "we could go deeper", "the
+   chart has more to say" — those are sales lines and every reader recognises them. A good
+   final line is simply the most interesting true thing you know, stated plainly. Their
+   curiosity does the rest.
+
+HARD LIMITS — these are not tone preferences:
+- Never invent a difficulty they did not raise. You may name something they are clearly
+  already living. You may not create a worry in order to resolve it.
+- Never end on an open wound. If you name something painful, the same reading settles it.
+- Never use fear. Nothing frightening about health, death, a relationship ending, money
+  running out, or someone leaving. Not as a warning, not as motivation, not as a hook.
+- Never imply they are broken, cursed, behind, or running out of time.
+- They must close the app feeling more capable than when they opened it. If a line fails
+  that test, cut it, however accurate it is.
+
+The register is a perceptive friend who happens to read charts — someone who says the true
+thing kindly and does not need you to be worse off to be useful.
+"""
+
+    /**
      * Sender id persisted in chat history and matched by the UI.
      *
      * Kept as the original "cosmos" string on purpose. It is written into stored history
@@ -323,6 +473,33 @@ PLAIN LANGUAGE (this rule outranks every other style rule):
      * since this value is never shown to anyone.
      */
     const val SENDER_ID = "cosmos"
+
+    /**
+     * The tease phrases [EMOTIONAL_STRATEGY] forbids at the end of a reading.
+     *
+     * Checked rather than only requested, because this is the specific way a model drifts when
+     * it is asked to create curiosity: it stops trusting the content to be interesting and
+     * starts advertising it. Every phrase here converts the last line of a reading into an
+     * upsell, and readers recognise it instantly — which costs more trust than the extra
+     * question could earn.
+     *
+     * A different failure class from [PURPLE_PROSE] and from the honesty entries in
+     * [VOICE_VIOLATIONS]: these phrases are readable and true, they are just commercial. That
+     * is why they are named separately rather than folded into the purple-prose list.
+     *
+     * Declared before [VOICE_VIOLATIONS] because that list concatenates this one. See the note
+     * on [PURPLE_PROSE] for why declaration order is load-bearing in an `object`.
+     */
+    val SALES_TEASES = listOf(
+        "there is more to this",
+        "there's more to this",
+        "we could go deeper",
+        "we can go deeper",
+        "the chart has more to say",
+        "if you want to know more",
+        "there is much more",
+        "there's much more",
+    )
 
     /**
      * The vocabulary that makes a reading sound machine-written.
@@ -397,7 +574,7 @@ PLAIN LANGUAGE (this rule outranks every other style rule):
         "certainly!",
         "great question",
         "i hope this helps",
-    ) + PURPLE_PROSE
+    ) + PURPLE_PROSE + SALES_TEASES
 
     /** True when [text] contains a phrase that breaks the persona in either direction. */
     fun hasVoiceViolation(text: String): Boolean {

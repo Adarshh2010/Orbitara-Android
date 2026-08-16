@@ -419,7 +419,7 @@ private fun StudioHeader(onClose: () -> Unit) {
                     text = "Your chart, as a PDF",
                     style = MaterialTheme.typography.titleMedium,
                     color = LabelPrimary,
-                    fontFamily = PlayfairDisplayFamily,
+                    fontFamily = OrbitaraSerifFamily,
                 )
             }
         }

@@ -75,12 +75,21 @@ fun GemstoneRecommendationsScreen(
 
     ReportScaffold(
         title = "Cosmic Gemstones",
-        subtitle = "Discover crystals that resonate with your chart.",
+        subtitle = "Traditional gemstone associations for your Sun sign.",
         isLoading = isLoading,
         onBack = onBack,
         modifier = modifier,
     ) {
         val data = gemData ?: return@ReportScaffold
+
+        Text(
+            text = "GENERAL GUIDANCE · CULTURAL, NOT MEDICAL",
+            style = MaterialTheme.typography.labelSmall,
+            color = AccentIvory,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+        )
+        Spacer(modifier = Modifier.height(12.dp))
 
         Box(
             modifier = Modifier
@@ -171,7 +180,7 @@ fun GemstoneRecommendationsScreen(
 
         ReportAskRail(
             prompts = listOf(
-                "Why is ${data.primaryStone} right for my chart?",
+                "Why is ${data.primaryStone} traditionally linked to my Sun sign?",
                 "Which finger or metal should I wear it in?",
                 "Is there a cheaper stone with the same effect?",
             ),

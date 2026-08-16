@@ -208,7 +208,7 @@ class AskViewModel : ViewModel() {
     private val _activeRitualQuestion = MutableStateFlow("")
     val activeRitualQuestion: StateFlow<String> = _activeRitualQuestion.asStateFlow()
 
-    private val _selectedCategory = MutableStateFlow("Astrology")
+    private val _selectedCategory = MutableStateFlow("Love")
     val selectedCategory: StateFlow<String> = _selectedCategory.asStateFlow()
 
     // ── Rate limiting state ──────────────────────────────────────────────────
@@ -622,13 +622,6 @@ class AskViewModel : ViewModel() {
         viewModelScope.launch {
             val categorySnapshot = _selectedCategory.value
 
-            // Wall clock at the moment the question was sent, and the floor this particular
-            // answer must not beat. Randomised per question so repeated asks never land on
-            // the same beat. See MIN_TIME_TO_FIRST_WORD_MS for why a floor exists at all.
-            val askedAtMs = System.currentTimeMillis()
-            val timeToFirstWordFloorMs = MIN_TIME_TO_FIRST_WORD_MS +
-                (Math.random() * (MAX_TIME_TO_FIRST_WORD_MS - MIN_TIME_TO_FIRST_WORD_MS)).toLong()
-
             try {
                 val answer = CosmicOracleManager.generateAskResponse(
                     _activeRitualQuestion.value,
@@ -696,26 +689,12 @@ class AskViewModel : ViewModel() {
                     throw IllegalStateException("Empty answer from oracle")
                 }
 
-                // Hold the analysing state until the floor is met, so the first word never
-                // arrives faster than the chart-reading the UI is claiming to do. Only the
-                // remainder is waited out: a response that already took longer than the
-                // floor proceeds immediately, so this never makes a slow answer slower.
-                val elapsedMs = System.currentTimeMillis() - askedAtMs
-                if (elapsedMs < timeToFirstWordFloorMs) {
-                    delay(timeToFirstWordFloorMs - elapsedMs)
-                }
-
                 _askState.value = AskState.RESPONDING
 
-                // Beats arrive one at a time rather than all at once. The delay is what
-                // makes it read as someone typing instead of a page appearing; without it
-                // the split would look like arbitrary chopping. Follow-ups ride on the
-                // final beat only — three chips under every bubble would bury the answer.
-                //
-                // The pause is now derived from the beat that is *about to arrive* rather
-                // than the one that just finished, because that is the quantity a real
-                // pause correlates with: someone about to say something long takes longer
-                // to begin. See composingPauseMs.
+                // The request is complete, so reveal its result immediately. Artificial
+                // typewriter and between-bubble delays made a finished network response look
+                // as though further calculation was happening. The real loading state above is
+                // the only progress indicator; these beats are just readable grouping.
                 beats.forEachIndexed { index, beat ->
                     val isLast = index == beats.lastIndex
                     appendMessage(
@@ -724,31 +703,13 @@ class AskViewModel : ViewModel() {
                             id = UUID.randomUUID().toString(),
                             sender = AstrologerPersona.SENDER_ID,
                             text = beat,
-                            showTypewriter = true,
+                            showTypewriter = false,
                             followUps = if (isLast) parsedFollowUps else emptyList(),
                         )
                     )
-                    if (!isLast) {
-                        val next = beats[index + 1]
-                        val nextIsFinal = index + 1 == beats.lastIndex
-                        delay(
-                            typingDurationMs(beat) + composingPauseMs(next, nextIsFinal)
-                        )
-                    }
                 }
-
-                // The typewriter reports completion from the composable, so a user who
-                // scrolls the last bubble out of view during a long answer disposes it
-                // before it ever calls back — and the composer stays locked for the rest
-                // of the session. Releasing on a timer sized to the text is the backstop.
-                val lastBeat = beats.last()
                 releaseJob?.cancel()
-                releaseJob = viewModelScope.launch {
-                    delay(typingDurationMs(lastBeat) + TYPEWRITER_GRACE_MS)
-                    if (_askState.value == AskState.RESPONDING) {
-                        _askState.value = AskState.IDLE
-                    }
-                }
+                _askState.value = AskState.IDLE
             } catch (e: Exception) {
                 // A notice, not a chat bubble. These are statements about the account or the
                 // connection, and routing them through the astrologer's voice made billing look

@@ -149,7 +149,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                     text = "Compatibility Report",
                     style = MaterialTheme.typography.displayMedium,
                     color = Color.White,
-                    fontFamily = PlayfairDisplayFamily,
+                    fontFamily = OrbitaraSerifFamily,
                     textAlign = TextAlign.Center,
                     lineHeight = 44.sp,
                 )
@@ -429,7 +429,7 @@ private fun SynastryPrice(isPremium: Boolean, price: String) {
             text = if (isPremium) price else "${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} reports",
             style = MaterialTheme.typography.displayMedium,
             color = Color.White,
-            fontFamily = PlayfairDisplayFamily,
+            fontFamily = OrbitaraSerifFamily,
             fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.height(4.dp))
@@ -450,9 +450,9 @@ private fun SynastryPrice(isPremium: Boolean, price: String) {
 @Composable
 private fun SynastryContents() {
     val rows = listOf(
-        "Planet against planet" to "Your Venus read against their Mars, your Moon against their Saturn — the aspects that decide whether a bond is easy or hard-won.",
-        "Where the friction actually is" to "The squares and oppositions named plainly, with what each one tends to look like in an ordinary week together.",
-        "What holds it together" to "The trines and conjunctions your charts share, and the part of the bond you can rely on when the rest is noisy.",
+        "Your sign dynamic" to "How the two sun signs, their elements, and their traditional relationship tend to meet.",
+        "Likely friction" to "The habits this sign pairing may need to translate, described without pretending to know either full chart.",
+        "What supports the bond" to "The strengths commonly associated with this pairing and how to use them in everyday life.",
         "A card worth sharing" to "The finished report saves as an image you can share — made to be shown to the person it's about."
     )
 

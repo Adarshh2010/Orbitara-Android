@@ -403,7 +403,7 @@ private fun storyFor(context: PaywallContext): ProStory = when (context) {
         // anywhere in the compatibility path — the matcher never collects a partner's birth time,
         // so houses cannot be computed even in principle. What Pro actually adds is the written
         // report, which is real and is what the sentence now sells.
-        subheadline = "Scores are free and unlimited. Pro adds the full written reading " +
+        subheadline = "The sign-level index is free. Pro adds the full written reading " +
             "for the two of you.",
         benefits = RelationshipBenefits,
         ctaBase = "Start Orbitara Pro",
@@ -415,8 +415,8 @@ private fun storyFor(context: PaywallContext): ProStory = when (context) {
         palette = PaywallPalette.Pro,
         eyebrow = "Orbitara Pro",
         headline = "Stop counting\ncredits",
-        subheadline = "Pro asks aren't metered. Keep going as long as the conversation " +
-            "is useful.",
+        subheadline = "Pro asks don't spend credits. Keep exploring within fair-use " +
+            "safeguards.",
         benefits = ProBenefits,
         ctaBase = "Start Orbitara Pro",
         hero = ProHeroKind.System,
@@ -430,8 +430,8 @@ private fun storyFor(context: PaywallContext): ProStory = when (context) {
         // from StreakManager — so naming it is honest; dressing it as an expiring offer would
         // be manufactured urgency, which this design does not use.
         headline = "Keep your\n${context.streakDays}-day streak",
-        subheadline = "Pro gives you a reason to open Orbitara every day: a reading that " +
-            "changes with the sky, written against your chart.",
+        subheadline = "Pro adds deeper chart questions and live-sky interpretation to your " +
+            "daily practice.",
         benefits = ProBenefits,
         ctaBase = "Start Orbitara Pro",
         hero = ProHeroKind.System,
@@ -442,8 +442,8 @@ private fun storyFor(context: PaywallContext): ProStory = when (context) {
         palette = PaywallPalette.Pro,
         eyebrow = "Orbitara Pro",
         headline = "Unlock\n${context.feature}",
-        subheadline = "It's part of Pro, along with everything else Orbitara reads from " +
-            "your chart.",
+        subheadline = "It's part of Pro, alongside deeper chart interpretation and guided " +
+            "readings.",
         benefits = ProBenefits,
         ctaBase = "Start Orbitara Pro",
         hero = ProHeroKind.System,
@@ -491,13 +491,13 @@ private val ProBenefits = listOf(
     ),
     Benefit(
         icon = Icons.Rounded.Today,
-        label = "Changes with the sky",
-        detail = "Daily readings built from live transits against your own chart.",
+        label = "Live transit interpretation",
+        detail = "Current-sky guidance is used only when verified live positions are available.",
     ),
     Benefit(
         icon = Icons.Rounded.QuestionAnswer,
         label = "Ask without counting",
-        detail = "Questions aren't metered on Pro — no credits, no ads to watch.",
+        detail = "Questions don't spend credits on Pro. Fair-use safeguards still apply.",
     ),
     // The credit allowance, stated for the one thing it genuinely does for a subscriber.
     //

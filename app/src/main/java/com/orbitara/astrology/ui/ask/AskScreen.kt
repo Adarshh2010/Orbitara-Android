@@ -126,12 +126,12 @@ fun AskScreen(
                 // reader to already know the vocabulary before they are allowed to ask their
                 // first question. Most of the audience reads English as a second language, and
                 // a chip nobody understands is a chip nobody taps.
-                "Astrology" -> CosmicOracleManager.FIRST_TIME_DASHBOARD_QUESTIONS
+                "Love" -> listOf("What pattern do I repeat in love?", "What do I need in a partner?", "When is love more supported?", "How can I communicate better?")
+                "Career" -> listOf("What work suits my chart?", "Where should I focus next?", "When is change more supported?", "What strength am I underusing?")
                 "Future" -> listOf("What is coming in 6 months?", "When will money improve?", "When will this hard time end?", "Which year is my best?", "What change should I expect?")
-                "Compatibility" -> listOf("When will I get married?", "What is my partner like?", "Which signs suit me?", "Will this relationship last?", "Why do I pick wrong people?")
-                "Numerology" -> listOf("What is my life path number?", "What does my number mean?", "Which numbers are lucky?", "Which number should I avoid?", "Is this a good year?")
-                "Past Life" -> listOf("Who was I before?", "What am I still carrying?", "Why do old fears stay?", "Have I met them before?", "What gift did I bring?")
-                "Soul Urge" -> listOf("What do I really want?", "What holds me back?", "What work suits me?", "Why do I feel empty?", "Which way should I go?")
+                "Self" -> listOf("What is my core strength?", "What am I learning now?", "Why do I react this way?", "How can I feel more grounded?")
+                "Compatibility" -> listOf("What dynamic do we create?", "Where do we misunderstand each other?", "What supports this bond?", "What should we work on?")
+                "Money" -> listOf("What is my money pattern?", "Where can I grow income?", "When is planning more supported?", "What blocks financial confidence?")
                 else -> listOf("What do the stars say today?")
             }
         } else {
@@ -447,7 +447,7 @@ fun AskScreen(
             )
 
             // ── Category Tabs ──
-            val categories = listOf("Astrology", "Future", "Compatibility", "Numerology", "Past Life", "Soul Urge")
+            val categories = listOf("Love", "Career", "Future", "Self", "Compatibility", "Money", "More")
             
             Row(
                 modifier = Modifier
@@ -472,7 +472,11 @@ fun AskScreen(
                             )
                             .clickable {
                                 haptic.play(HapticFeedbackType.Selection)
-                                viewModel.setCategory(category) // All categories free to browse
+                                if (category == "More") {
+                                    showSuggestedSheet = true
+                                } else {
+                                    viewModel.setCategory(category)
+                                }
                             }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
@@ -532,7 +536,7 @@ fun AskScreen(
                                 Text(
                                     text = greeting,
                                     style = androidx.compose.ui.text.TextStyle(
-                                        fontFamily = PlayfairDisplayFamily,
+                                        fontFamily = OrbitaraSerifFamily,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 18.sp,
                                         color = LabelPrimary
@@ -1194,9 +1198,6 @@ private fun SuggestedQuestionsSheet(
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit
 ) {
-    val sign = userProfile.zodiacSign?.name ?: "your sign"
-    val name = userProfile.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Seeker"
-
     // One page of questions per category, in the reader's own words.
     //
     // These were chart-aware and unreadable: "What does my solar return chart say about this
@@ -1207,35 +1208,21 @@ private fun SuggestedQuestionsSheet(
     //
     // Rewritten to the shape people actually search for: the life event first, plain words, and
     // short enough to read at a glance. The topics are the same.
-    val questionsByCategory = remember(sign, name) {
+    val questionsByCategory = remember {
         mapOf(
-            "Astrology" to listOf(
-                "Which planet is affecting me most right now?",
-                "What is my biggest strength as a $sign?",
-                "What lesson am I being taught this year?",
-                "Why does everything feel slow at the moment?",
-                "What should I focus on this month?"
-            ),
-            "Future" to listOf(
-                "What is coming in the next 6 months?",
-                "When will my hard time end?",
-                "Which year will be my best year?",
-                "When will my money situation improve?",
-                "What big change should I get ready for?"
-            ),
-            "Compatibility" to listOf(
-                "When will I get married?",
-                "What will my life partner be like?",
-                "Which signs are a good match for $sign?",
-                "Why do I keep meeting the wrong people?",
-                "Will my current relationship last?"
-            ),
             "Numerology" to listOf(
                 "What is my life path number?",
                 "What does my birth date say about me?",
                 "Which numbers are lucky for me?",
                 "Which number should I avoid?",
                 "What should I focus on this year?"
+            ),
+            "Tarot" to listOf(
+                "What theme should I reflect on today?",
+                "What am I not seeing clearly?",
+                "What should I release?",
+                "What supports my next step?",
+                "Which lesson needs my attention?"
             ),
             "Past Life" to listOf(
                 "Who was I in my past life?",
@@ -1244,7 +1231,7 @@ private fun SuggestedQuestionsSheet(
                 "Why do some fears feel so old?",
                 "What gift did I bring into this life?"
             ),
-            "Soul Urge" to listOf(
+            "Soul Themes" to listOf(
                 "What do I really want in life?",
                 "What keeps holding me back?",
                 "What work would make me happy?",
@@ -1255,9 +1242,8 @@ private fun SuggestedQuestionsSheet(
     }
 
     // Active tab mirrors the current category; user can switch inside the sheet
-    var activeTab by remember { mutableStateOf(selectedCategory) }
-    val tabs = listOf("Astrology", "Future", "Compatibility", "Numerology", "Past Life", "Soul Urge")
-    val questions = questionsByCategory[activeTab] ?: questionsByCategory["Astrology"]!!
+    val tabs = listOf("Numerology", "Tarot", "Past Life", "Soul Themes")
+    var activeTab by remember { mutableStateOf(selectedCategory.takeIf { it in tabs } ?: tabs.first()) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1369,7 +1355,7 @@ private fun SuggestedQuestionsSheet(
                 },
                 label = "sheetCategory"
             ) { tab ->
-                val qs = questionsByCategory[tab] ?: questionsByCategory["Astrology"]!!
+                val qs = questionsByCategory[tab] ?: questionsByCategory.getValue(tabs.first())
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

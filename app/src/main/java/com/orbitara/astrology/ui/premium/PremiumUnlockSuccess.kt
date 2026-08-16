@@ -49,7 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.OrbitaraEyebrow
-import com.orbitara.astrology.theme.PlayfairDisplayFamily
+import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.ui.premium.design.PaywallPalette
 import com.orbitara.astrology.ui.premium.design.PaywallTokens
 import com.orbitara.astrology.ui.premium.design.PaywallTextAction
@@ -289,7 +289,7 @@ fun PremiumUnlockSuccess(
                 Text(
                     text = product.headline,
                     style = MaterialTheme.typography.displayMedium.copy(
-                        fontFamily = PlayfairDisplayFamily,
+                        fontFamily = OrbitaraSerifFamily,
                         fontWeight = FontWeight.Medium,
                     ),
                     color = PaywallTokens.TextPrimary,
