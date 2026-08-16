@@ -1099,7 +1099,7 @@ fun HomeScreen(
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text("Real astronomical planetary positions and transit alignments updated for today.", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
+                                Text("Verified live planetary positions updated for today.", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
                             }
                         }
                     }
@@ -1136,7 +1136,7 @@ fun HomeScreen(
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text("Your personalized daily reading is ready to reveal.", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
+                                Text("Your general Sun-sign guidance for today is ready.", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
                             }
                         }
                     }
