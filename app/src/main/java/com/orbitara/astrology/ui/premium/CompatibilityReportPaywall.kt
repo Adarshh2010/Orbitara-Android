@@ -162,12 +162,10 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                     // compatibility path and no partner chart to compare against — the matcher
                     // collects a name and a date of birth. See CompatibilityEngine.
                     //
-                    // The score being "only the headline" is true and is the actual pitch: what is
-                    // sold here is the written reading, not a deeper calculation.
                     text = if (isPremium) {
                         "You've used the two your plan includes. Here's the third — the same full written reading, for one more person."
                     } else {
-                        "The score is only the headline. The full report is the written reading behind it — what each of the four scores means for the two of you, at length."
+                        "Go beyond the free sign pattern with a written reading of the four themes — including likely ease, friction and practical reflection prompts."
                     },
                     style = MaterialTheme.typography.bodyLarge,
                     color = Color.White.copy(alpha = 0.7f),
@@ -178,7 +176,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
 
                 Spacer(modifier = Modifier.height(32.dp))
 
-                // The "Blurred/Locked Score" to invoke curiosity
+                // A preview of the deeper interpretation, without inventing another score.
                 LockedScoreGlass()
 
                 Spacer(modifier = Modifier.height(32.dp))
@@ -374,7 +372,7 @@ private fun LockedScoreGlass() {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Detailed Match Score Hidden",
+                text = "Detailed Sign Reading",
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White.copy(alpha = 0.7f),
                 fontWeight = FontWeight.SemiBold
@@ -502,7 +500,7 @@ private fun SynastryQuotaNote(isPremium: Boolean) {
         text = if (isPremium) {
             "Your plan includes ${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} reports. Extra ones are a one-time payment each and stay unlocked — you can reopen them whenever you like."
         } else {
-            "Orbitara Pro includes ${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} full reports. Checking a score is always free — no limit on how many people you run."
+            "Orbitara Pro includes ${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} written reports. Checking a sign-level pattern is always free — no limit on how many people you run."
         },
         style = MaterialTheme.typography.bodyMedium,
         color = Color.White.copy(alpha = 0.8f),

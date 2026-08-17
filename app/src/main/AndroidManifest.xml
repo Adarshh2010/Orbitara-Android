@@ -45,7 +45,6 @@
              APIs retain camera/document flow state across normal recreation. -->
         <activity
             android:name=".MainActivity"
-            android:screenOrientation="portrait"
             android:launchMode="singleTask"
             android:alwaysRetainTaskState="true"
             android:exported="true">

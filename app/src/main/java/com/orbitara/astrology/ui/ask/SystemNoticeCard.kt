@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.R
 import com.orbitara.astrology.data.SubscriptionManager
-import com.orbitara.astrology.theme.AccentTeal
+import com.orbitara.astrology.theme.AccentBlue
 import com.orbitara.astrology.theme.CosmicRadius
 import com.orbitara.astrology.theme.LabelPrimary
 import com.orbitara.astrology.theme.LabelSecondary
@@ -259,7 +259,7 @@ private fun NoticeAction(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (filled) Color.Black else AccentTeal,
+                tint = if (filled) Color.Black else AccentBlue,
                 modifier = Modifier.size(15.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
@@ -267,7 +267,7 @@ private fun NoticeAction(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (filled) Color.Black else AccentTeal,
+            color = if (filled) Color.Black else AccentBlue,
             fontWeight = FontWeight.SemiBold,
         )
     }

@@ -105,7 +105,7 @@ val TeaserData = mapOf(
         slides = listOf(
             TeaserSlide(
                 "The sign-level reading, done properly",
-                "The angle between your two signs, your elements, and your modalities — the traditional comparison, scored the same way every time so it means something.",
+                "The angle between your two signs, your elements, and your modalities — interpreted consistently as a traditional pattern, without a made-up percentage.",
             ),
             TeaserSlide(
                 "Both kinds of aspect",

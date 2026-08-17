@@ -44,7 +44,7 @@ data class JournalEntry(
 enum class CosmicMood(val label: String, val color: androidx.compose.ui.graphics.Color) {
     RADIANT("Radiant", SuccessGreen),
     CALM("Calm", AccentBlue),
-    ANXIOUS("Anxious", AccentOrange),
+    ANXIOUS("Anxious", WarningYellow),
     LOW("Low", ErrorRed),
     REFLECTIVE("Reflective", LabelTertiary)
 }

@@ -103,10 +103,6 @@ object CosmicOracleManager {
         isInitialized = true
     }
 
-    suspend fun generateResponse(prompt: String, fallbackResponse: String): String {
-        return generateResponseRaw(prompt, fallbackResponse, systemOverride = systemInstructionText)
-    }
-
     suspend fun generateAskResponse(
         prompt: String,
         userProfile: UserProfile,
@@ -346,40 +342,6 @@ object CosmicOracleManager {
         }
 
         return generateResponseRaw(prompt, fallback, systemOverride = systemOverride)
-    }
-
-    suspend fun generateCompatibilityMatch(userProfile: UserProfile, partnerName: String, partnerDob: String, fallbackResponse: String, context: android.content.Context? = null): String {
-        val sign = userProfile.zodiacSign?.name ?: "Unknown"
-        val deepProfile = buildDeepProfileContext(userProfile, context, includeFollowUps = false)
-        // The word "synastry" and the phrase "comparison of two charts" are both gone, and the
-        // constraint below is explicit rather than implied.
-        //
-        // Only the partner's *name and date of birth* are ever collected — no birth time, no birth
-        // place — so there is no partner chart in existence, let alone a synastry comparison. A
-        // model told it is "reading synastry" writes as though it has both charts, and will happily
-        // reference the partner's ascendant, their seventh house, a Venus-Mars contact. Every one
-        // of those is invented, and it arrives inside a paid report where it looks exactly like the
-        // real placements in the user's own half of the reading.
-        //
-        // The partner's Sun sign is genuinely derivable from a date of birth, so that is what the
-        // model is given and what it is confined to.
-        val prompt = "I am a $sign. My partner is named $partnerName, born on $partnerDob. " +
-            "Write two concise paragraphs about our sign-level connection, one likely strength, " +
-            "and one growth area. Do not invent a percentage or include follow-up questions."
-        return generateGeminiResponseRaw(
-            prompt,
-            fallbackResponse,
-            systemOverride = "$SAFETY_INSTRUCTION $deepProfile " +
-                "You are writing a SIGN-LEVEL relationship reading. You have the reader's own " +
-                "chart, but for the partner you have only a name and a date of birth: you may " +
-                "derive their Sun sign from that date and nothing else. You do NOT have the " +
-                "partner's birth time, ascendant, houses, Moon, Venus, Mars, or any other " +
-                "placement. Never state or imply a partner placement, a house overlay, or an " +
-                "aspect between two specific planets — you would be inventing it. Work from the " +
-                "two Sun signs, their elements and the angle between them. Be encouraging and " +
-                "frame challenges as growth opportunities, but never promise or rule out a " +
-                "relationship outcome."
-        )
     }
 
     /**
@@ -1007,7 +969,7 @@ object CosmicOracleManager {
 
 data class PalmReadingResult(
     val isValidPalm: Boolean = false,
-    val healthScore: Int = 0,
+    val vitalityScore: Int = 0,
     val loveScore: Int = 0,
     val wealthScore: Int = 0,
     val wisdomScore: Int = 0,

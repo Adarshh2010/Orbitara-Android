@@ -9,15 +9,15 @@ import com.orbitara.astrology.data.UserProfile
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Generates crispy, Zomato/Swiggy-style notification copy for real transit events.
+ * Generates concise notification copy for real transit events.
  *
  * Two-tier strategy:
  *  1. Instant offline templates — always available, personalised by name + event
  *  2. AI-generated copy via backend proxy — richer, premium feel, 8s timeout fallback
  *
- * Copy philosophy (mirroring Zomato/Swiggy):
- *  - Short title (≤50 chars), bold claim, no fluff
- *  - Body (≤120 chars) is the hook — make them need to tap
+ * Copy philosophy:
+ *  - Short title (≤50 chars), factual event name, no fluff
+ *  - Body (≤120 chars) distinguishes astronomical fact from traditional interpretation
  *  - No emoji anywhere. Plain words read as written by a person; a decorated title reads
  *    as generated, and that is the one impression this app cannot afford.
  *  - Never generic ("Venus moves today") — always specific to THE event
@@ -52,53 +52,53 @@ object TransitNotificationCopyEngine {
         return when (event.type) {
 
             TransitEventType.MOON_NEW -> NotificationCopy(
-                title = "NEW MOON in $rashi — $name, reset time",
-                body  = "This moon wipes the slate. What you plant in the next 48 hours grows. Don't waste it.",
-                autoAskQuestion = "The New Moon is in $rashi right now. How can I use this energy to start something new as a $sign?"
+                title = "New Moon in $rashi",
+                body  = "$name, traditional astrology treats this as a point for reflection and new intentions.",
+                autoAskQuestion = "The New Moon is in $rashi. How is this traditionally interpreted for my available chart context as a $sign?"
             )
 
             TransitEventType.MOON_FULL -> NotificationCopy(
-                title = "FULL MOON in $rashi is live",
-                body  = "Something you've been holding onto is ready to release. $name, the sky is pushing this.",
-                autoAskQuestion = "Full Moon in $rashi is happening now. What is it asking me to release as a $sign, and what's about to peak?"
+                title = "Full Moon in $rashi",
+                body  = "$name, this phase is traditionally associated with culmination, review, and release.",
+                autoAskQuestion = "The Full Moon is in $rashi. What themes are traditionally associated with it for a $sign?"
             )
 
             TransitEventType.MOON_QUARTER -> NotificationCopy(
-                title = "QUARTER MOON — course-correct now",
-                body  = "Mid-cycle tension. A decision you've been stalling? The stars say it's time, $name.",
-                autoAskQuestion = "Quarter Moon tension is active. What decision have my stars been waiting for me to make?"
+                title = "Quarter Moon checkpoint",
+                body  = "$name, use this verified lunar phase as a simple moment to review your progress.",
+                autoAskQuestion = "What is the traditional meaning of today's Quarter Moon, without treating it as a prediction?"
             )
 
             TransitEventType.RETROGRADE_STATION -> {
                 val planet = event.primaryPlanet
                 when (planet) {
                     "Mercury" -> NotificationCopy(
-                        title = "MERCURY RETROGRADE starts NOW",
-                        body  = "Back up everything. Do not sign contracts. $name — reread every message before sending.",
-                        autoAskQuestion = "Mercury just went retrograde. What specific areas of my life as a $sign will be most affected, and what should I avoid?"
+                        title = "Mercury stations retrograde",
+                        body  = "$name, traditional guidance emphasizes review and clearer communication—not guaranteed disruption.",
+                        autoAskQuestion = "Mercury has stationed retrograde. How is that traditionally interpreted for a $sign without predicting events?"
                     )
                     "Venus" -> NotificationCopy(
-                        title = "VENUS Rx in $rashi — love gets complicated",
-                        body  = "Exes resurface. Old feelings return. $name, don't make permanent decisions in temporary feelings.",
-                        autoAskQuestion = "Venus retrograde just started in $rashi. What does this mean for my relationships and finances as a $sign?"
+                        title = "Venus retrograde in $rashi",
+                        body  = "$name, this is traditionally used to review values, relationships, and spending patterns.",
+                        autoAskQuestion = "Venus is retrograde in $rashi. What reflective themes are traditionally associated with this for a $sign?"
                     )
                     "Mars" -> NotificationCopy(
-                        title = "MARS Rx — your drive stalls in $rashi",
-                        body  = "Pushing hard right now backfires. $name, this is a strategy phase, not an action phase.",
-                        autoAskQuestion = "Mars went retrograde in $rashi. How should I redirect my ambition and energy as a $sign during this period?"
+                        title = "Mars retrograde in $rashi",
+                        body  = "$name, traditional interpretation favors reviewing effort, conflict, and motivation.",
+                        autoAskQuestion = "Mars is retrograde in $rashi. What does traditional astrology suggest reflecting on as a $sign?"
                     )
                     else -> NotificationCopy(
                         title = "$planet Retrograde in $rashi",
-                        body  = "Old themes resurface. $name, the cosmos wants you to revisit something unfinished.",
-                        autoAskQuestion = "$planet retrograde just started in $rashi. What unresolved theme is the universe asking me to revisit as a $sign?"
+                        body  = "$name, traditional astrology treats a retrograde station as a period of review.",
+                        autoAskQuestion = "$planet is retrograde in $rashi. What themes are traditionally associated with this for a $sign?"
                     )
                 }
             }
 
             TransitEventType.DIRECT_STATION -> NotificationCopy(
-                title = "${event.primaryPlanet} goes Direct — unblocked",
-                body  = "The hold is lifted, $name. Move on whatever you paused during retrograde. Window is open.",
-                autoAskQuestion = "${event.primaryPlanet} just turned direct in $rashi. What can I finally move forward with as a $sign?"
+                title = "${event.primaryPlanet} stations direct",
+                body  = "$name, this verified station is traditionally read as a shift from review toward movement.",
+                autoAskQuestion = "${event.primaryPlanet} stationed direct in $rashi. How is that traditionally interpreted for a $sign?"
             )
 
             TransitEventType.CONJUNCTION -> {
@@ -107,38 +107,38 @@ object TransitNotificationCopyEngine {
                 val priority = event.priority
                 when {
                     p1 == "Jupiter" || p2 == "Jupiter" -> NotificationCopy(
-                        title = "JUPITER meets $p2 — expansion unlocked",
-                        body  = "$name, this conjunction opens a rare growth window in ${event.rashiName ?: sign}. Act before it passes.",
-                        autoAskQuestion = "Jupiter is conjunct $p2 right now in ${event.rashiName}. What opportunities does this create for me as a $sign, and how long does the window last?"
+                        title = "Jupiter conjunct $p2",
+                        body  = "$name, traditional interpretation combines Jupiter's themes with $p2; it does not guarantee an outcome.",
+                        autoAskQuestion = "Jupiter is conjunct $p2 in ${event.rashiName}. What is the traditional interpretation for a $sign?"
                     )
                     p1 == "Saturn" || p2 == "Saturn" -> NotificationCopy(
-                        title = "SATURN-$p2 conjunction — reality check",
-                        body  = "Hard truths surface, $name. But Saturn rewards those who face them. What structure needs fixing?",
-                        autoAskQuestion = "Saturn is conjunct $p2 in ${event.rashiName}. What hard lesson or structural change is this asking of me as a $sign?"
+                        title = "Saturn conjunct $p2",
+                        body  = "$name, this conjunction is traditionally read through structure, patience, and responsibility.",
+                        autoAskQuestion = "Saturn is conjunct $p2 in ${event.rashiName}. What themes are traditionally associated with it for a $sign?"
                     )
                     p1 == "Mars" || p2 == "Mars" -> NotificationCopy(
-                        title = "MARS conjunct $p2 — peak energy day",
-                        body  = "This is a power window, $name. Attack your biggest challenge today — the stars are at your back.",
-                        autoAskQuestion = "Mars is conjunct $p2 in ${event.rashiName}. How can I use this intense energy most effectively as a $sign today?"
+                        title = "Mars conjunct $p2",
+                        body  = "$name, traditional interpretation combines Mars themes of action and assertion with $p2.",
+                        autoAskQuestion = "Mars is conjunct $p2 in ${event.rashiName}. What is the traditional interpretation for a $sign?"
                     )
                     else -> NotificationCopy(
-                        title = "$p1 meets $p2 in ${event.rashiName}",
-                        body  = "Two planetary energies fuse today, $name. This combination only happens a few times a year.",
-                        autoAskQuestion = "$p1 and $p2 are conjunct in ${event.rashiName}. What does this mean for a $sign, and what should I do with this energy?"
+                        title = "$p1 conjunct $p2",
+                        body  = "$name, these bodies are within Orbitara's calculated conjunction orb in the current sky.",
+                        autoAskQuestion = "$p1 and $p2 are conjunct in ${event.rashiName}. How is this traditionally interpreted for a $sign?"
                     )
                 }
             }
 
             TransitEventType.OPPOSITION -> NotificationCopy(
                 title = "${event.primaryPlanet} opposes ${event.secondaryPlanet}",
-                body  = "Tension between two pulls, $name. The breakthrough lives on the other side of this friction.",
-                autoAskQuestion = "${event.primaryPlanet} is opposing ${event.secondaryPlanet} right now. How does this tension affect a $sign, and how do I navigate it?"
+                body  = "$name, traditional astrology reads an opposition as contrasting themes to hold in balance.",
+                autoAskQuestion = "${event.primaryPlanet} opposes ${event.secondaryPlanet}. What is the traditional interpretation for a $sign?"
             )
 
             TransitEventType.PLANET_SIGN_INGRESS -> NotificationCopy(
                 title = "${event.primaryPlanet} enters $rashi",
-                body  = "A new chapter begins for ${event.primaryPlanet}'s themes, $name. This energy stays for weeks.",
-                autoAskQuestion = "${event.primaryPlanet} just moved into $rashi. How does this shift impact a $sign for the coming weeks?"
+                body  = "$name, this is a verified sign change. Open its traditional meaning and available chart context.",
+                autoAskQuestion = "${event.primaryPlanet} entered $rashi. What is its traditional meaning for a $sign without predicting outcomes?"
             )
 
             TransitEventType.NATAL_ASPECT -> {
@@ -147,9 +147,9 @@ object TransitNotificationCopyEngine {
                 val house   = event.affectedNatalHouse
                 val houseStr = if (house != null) " (House $house)" else ""
                 NotificationCopy(
-                    title = "$transit activates your natal $natal$houseStr",
-                    body  = "Personal activation, $name — this transit is hitting your chart directly. It's not background noise.",
-                    autoAskQuestion = "Transit $transit is conjunct my natal $natal in house $house right now as a $sign. What does this personal activation mean and what should I pay attention to?"
+                    title = "$transit conjunct natal $natal$houseStr",
+                    body  = "$name, this current position is within the calculated orb of your natal $natal.",
+                    autoAskQuestion = "Transit $transit is conjunct my natal $natal${house?.let { " in house $it" }.orEmpty()}. How is this traditionally interpreted?"
                 )
             }
         }
@@ -163,20 +163,23 @@ object TransitNotificationCopyEngine {
         val eventDesc = buildEventDescription(event)
 
         val prompt = """You are writing a push notification for an astrology app.
-Style: Zomato/Swiggy — crispy, urgent, one-line hooks. No fluff. First name: $name, Sun sign: $sign.
+Style: concise, calm, direct. No manufactured urgency. First name: $name, Sun sign: $sign.
 Transit event happening RIGHT NOW: $eventDesc
 
 Never use emojis, emoticons, or decorative symbols. Plain text only — a single emoji makes the
 notification read as automated and undoes the human voice the app depends on.
+State the astronomical event as fact, but label astrological meaning as traditional interpretation.
+Never predict a concrete event, guarantee an outcome, give financial/medical/legal instructions,
+or imply the event is personal unless the description explicitly names a natal placement.
 
 Return EXACTLY this format (3 lines, nothing else):
 TITLE: [max 50 chars, name the actual event, no emoji]
-BODY: [max 100 chars, make them need to open the app]
+BODY: [max 100 chars, useful and honest; no clickbait]
 ASK: [a natural question they'd ask about this event — used to auto-fill the chat]"""
 
         return withTimeoutOrNull(8_000L) {
             val raw = BackendApiClient.askCosmos(prompt = prompt, category = "transit_notification")
-            raw?.let { parseAiCopy(it, event, user) }
+            raw?.let(::parseAiCopy)
         }
     }
 
@@ -192,7 +195,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
         TransitEventType.NATAL_ASPECT      -> "Transit ${e.primaryPlanet} conjunct natal ${e.affectedNatalPlanet} in house ${e.affectedNatalHouse}"
     }
 
-    private fun parseAiCopy(raw: String, fallbackEvent: TransitEvent, user: UserProfile): NotificationCopy? {
+    private fun parseAiCopy(raw: String): NotificationCopy? {
         val lines = raw.lines().map { it.trim() }.filter { it.isNotBlank() }
         val titleLine = lines.firstOrNull { it.startsWith("TITLE:") }?.removePrefix("TITLE:")?.trim()
         val bodyLine  = lines.firstOrNull { it.startsWith("BODY:") }?.removePrefix("BODY:")?.trim()
@@ -251,7 +254,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
             DailyNotificationManager.TYPE_MORNING_TAROT -> {
                 NotificationCopy(
                     title = "Your Daily Tarot Draw is ready",
-                    body = "$name, your cards for today are waiting to be drawn. What does the universe want you to know?",
+                    body = "$name, draw a card and explore its traditional meaning as a reflection prompt.",
                     autoAskQuestion = null // We route directly to Tarot
                 )
             }
@@ -297,12 +300,11 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
 
     private fun morningFallback(user: UserProfile): NotificationCopy {
         val name = user.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Seeker"
-        val sign = user.zodiacSign?.name ?: "your sign"
         val moon = PlanetaryTransitEngine.moonPhaseName()
         return NotificationCopy(
-            title = "Your chart just updated, $name",
-            body  = "Moon is $moon in $sign season. Today's planetary energy is personalized and ready.",
-            autoAskQuestion = "The Moon is $moon today. What specific energy and themes are active for me as a $sign right now?"
+            title = "Today's Moon phase: $moon",
+            body  = "$name, open Orbitara for the verified sky data and guidance currently available.",
+            autoAskQuestion = "The Moon phase is $moon today. What is its general traditional meaning for reflection?"
         )
     }
 
@@ -318,7 +320,8 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
     // saves a lapsing user. Two identical daily pushes are not a copy problem; they are a
     // retention problem wearing a copy problem's clothes.
     //
-    // Rotation is keyed on the day of the year rather than random, so it is deterministic
+    // These slots are editorial prompts, not calculated planetary hours. Rotation is keyed on
+    // the day of the year rather than random, so it is deterministic
     // (a notification and the app agree about the day), never repeats twice running, and
     // cycles over weeks rather than days.
 
@@ -333,97 +336,78 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
 
     private fun afternoonFallback(user: UserProfile): NotificationCopy {
         val name = user.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Seeker"
-        val sign = user.zodiacSign?.name ?: "your sign"
         val moon = PlanetaryTransitEngine.moonPhaseName()
 
-        // Every variant carries the live moon phase and the reader's name, so even a repeat
-        // of the same line is not the same notification.
+        // These are explicitly reflection prompts. A fixed clock time is not a Venus hora;
+        // labelling it one would fabricate an astronomical/astrological event.
         val bank = listOf(
-            "Venus hour, $name" to
-                "Moon is $moon. Reach out to the person you have been meaning to message.",
-            "Money and affection share a ruler" to
-                "$name, Venus governs both. Which one has been getting less of your attention?",
-            "Your afternoon window is open" to
-                "Moon is $moon. This is the stretch for the conversation you have been rehearsing.",
-            "$name, a small generous act lands well now" to
-                "Venus rewards the unprompted gesture more than the planned one.",
-            "Something you own is worth more than you think" to
-                "Venus hour is for valuing what you already have, not acquiring more.",
-            "The Moon is $moon" to
-                "$name, notice who you think of first this afternoon. That is the reading.",
-            "Beauty is a Venus argument" to
-                "Spend ten minutes making one space in your home better, $name.",
-            "$name, an old connection is due a reply" to
-                "Venus hour favours repair over introduction.",
-            "Your taste is information" to
-                "What you are drawn to this afternoon says where your energy wants to go.",
+            "An afternoon check-in, $name" to
+                "The Moon phase is $moon. What deserves a little more care today?",
+            "What have you been postponing saying?" to
+                "$name, write the honest version first. You can decide later whether to send it.",
+            "Notice what you value" to
+                "Choose one person, object, or commitment you do not want to take for granted.",
+            "Make one space feel better" to
+                "$name, ten quiet minutes of attention is enough for this reflection prompt.",
+            "A relationship check-in" to
+                "What needs appreciation, a boundary, or a clearer question today?",
+            "The Moon phase is $moon" to
+                "$name, pause and notice what has held your attention this afternoon.",
+            "Review before you acquire" to
+                "Would improving what you already have serve you better than adding something new?",
+            "A gentle money reflection" to
+                "$name, where did your spending align—or fail to align—with what matters to you?",
             "Ease is allowed" to
-                "$name, Venus does not reward strain. What could be simpler today?",
-            "A price is being decided somewhere" to
-                "Venus hour is a poor time to undervalue your work, $name.",
-            "Moon is $moon, and Venus is listening" to
-                "The thing you would say if you were braver — say a smaller version of it.",
-            "$name, attraction is not only romantic" to
-                "Notice what your attention keeps returning to this afternoon.",
-            "Comfort has a cost and a value" to
-                "Venus hour asks which of your comforts is actually serving you.",
-            "The afternoon belongs to what you love" to
-                "$name, fifteen minutes on it counts. Moon is $moon.",
+                "What could be made simpler without avoiding what matters?",
+            "Give attention deliberately" to
+                "$name, choose one thing you care about and spend fifteen uninterrupted minutes on it.",
         )
 
         val (title, body) = bank[variantIndexForToday(bank.size, slotSalt = 0)]
         return NotificationCopy(
             title = title,
             body = body,
-            autoAskQuestion = "The Moon is $moon and it is the Venus window. " +
-                "What does this mean for my relationships and money as a $sign today?"
+            autoAskQuestion = "Give me a general reflection prompt about relationships or values for today. " +
+                "Do not present it as a live transit or prediction."
         )
     }
 
     private fun eveningFallback(user: UserProfile): NotificationCopy {
         val name = user.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Seeker"
-        val sign = user.zodiacSign?.name ?: "your sign"
         val moon = PlanetaryTransitEngine.moonPhaseName()
 
+        // Likewise, this is an editorial action/reflection slot—not a calculated Mars hora.
         val bank = listOf(
-            "Mars window, $name" to
-                "The task you moved to tomorrow — Mars says it takes twenty minutes.",
-            "Your drive peaks and then it goes" to
-                "$name, use it on the hard thing, not the easy one. Moon is $moon.",
+            "One useful thing before you rest" to
+                "$name, choose a task small enough to finish rather than three things to begin.",
+            "An evening energy check" to
+                "The Moon phase is $moon. Notice whether you need movement, focus, or rest.",
             "Finish one thing before you rest" to
-                "Mars hour rewards completion far more than it rewards starting.",
+                "Completion can be more useful than opening another task.",
             "$name, what did you avoid today?" to
-                "Name it. Mars only helps with the thing you can name.",
+                "Name it without judging yourself. Then choose the smallest next step.",
             "Anger is information, not instruction" to
                 "Moon is $moon. What irritated you today is pointing at something.",
             "The evening is for the unfinished" to
                 "$name, pick the smallest piece of the biggest task.",
-            "Mars does not reward hesitation" to
-                "The decision you keep re-opening — close it tonight, $name.",
             "$name, your body has an opinion" to
-                "Mars hour is a good time to move it. Even ten minutes.",
-            "One hard conversation is cheaper than ten soft ones" to
-                "Moon is $moon. Which one have you been softening?",
+                "Would ten minutes of movement or rest support you better tonight?",
+            "A conversation worth clarifying" to
+                "Moon is $moon. What question would reduce confusion without forcing an answer?",
             "Momentum is easier to keep than to start" to
                 "$name, do the smallest version now so tomorrow is not a cold start.",
-            "Courage is a Mars word" to
-                "What would you do this evening if it were already decided, $name?",
-            "The Moon is $moon and Mars is up" to
-                "Push on one thing. Not three. One.",
             "$name, effort spent late still counts" to
-                "Mars hour does not check whether you felt like it.",
+                "A small deliberate step can be enough for tonight.",
             "Protect one boundary tonight" to
-                "Mars governs what you defend as much as what you chase.",
-            "Your evening has one useful hour in it" to
-                "$name, spend it on the thing that has been waiting longest.",
+                "Choose a calm, specific sentence instead of rehearsing an argument.",
         )
 
         val (title, body) = bank[variantIndexForToday(bank.size, slotSalt = 7)]
         return NotificationCopy(
             title = title,
             body = body,
-            autoAskQuestion = "It is the Mars evening window and the Moon is $moon. " +
-                "What should a $sign push on tonight?"
+            autoAskQuestion = "Give me one grounded evening reflection prompt. " +
+                "Do not present it as a live transit, planetary hour, or prediction."
         )
     }
 }

@@ -132,12 +132,8 @@ fun ChartPrintStudioSheet(
     val birthDate = remember(userProfile) { ChartPrintRenderer.formatBirthDate(userProfile) }
     val canOrder = birthDate != null
 
-    // An unknown birth time does not block the sale — the Sun, Moon and every other
-    // placement on the sheet are exact regardless, because the planets do not move far
-    // in twelve hours. The ascendant does: it crosses all twelve signs in a day, so a
-    // noon cast is right for roughly two hours out of twenty-four. The buyer is told
-    // before paying, and the poster itself carries the same note, so nobody frames an
-    // approximate rising sign believing it exact.
+    // An unknown birth time does not block the sale, but it changes what can be promised.
+    // The poster uses a disclosed noon estimate for planets and withholds Rising and houses.
     val hasExactBirthTime = remember(userProfile) { !userProfile.hasUnknownBirthTime() }
 
     val spec = remember(
@@ -313,7 +309,7 @@ fun ChartPrintStudioSheet(
                 }
 
                 Spacer(modifier = Modifier.height(CosmicSpacing.Large.dp))
-                StudioIncludes()
+                StudioIncludes(hasExactBirthTime = hasExactBirthTime)
 
                 if (!canOrder) {
                     Spacer(modifier = Modifier.height(CosmicSpacing.Medium.dp))
@@ -328,8 +324,8 @@ fun ChartPrintStudioSheet(
                     Spacer(modifier = Modifier.height(CosmicSpacing.Medium.dp))
                     StudioNotice(
                         "No birth time is recorded, so your chart is cast for noon. " +
-                            "Your sun, moon and planetary placements are exact; the " +
-                            "rising sign is approximate, and the poster is marked as such."
+                            "Planet positions are noon estimates; Rising and house " +
+                            "placements are withheld on the poster."
                     )
                 }
 
@@ -541,10 +537,14 @@ private fun StudioOption(
 
 /** What the buyer gets. Concrete specifics, because vagueness reads as a downgrade. */
 @Composable
-private fun StudioIncludes() {
+private fun StudioIncludes(hasExactBirthTime: Boolean) {
     val lines = listOf(
         "Vector PDF at true page size — sharp at any enlargement",
-        "Your exact birth time, place and coordinates",
+        if (hasExactBirthTime) {
+            "Your recorded birth time, place and coordinates"
+        } else {
+            "Your recorded birth date and place, with unknown-time limits marked"
+        },
         "Planets plotted from your calculated chart",
         "Print it at any shop, or keep the file",
         "Yours for life — re-download it any time",
@@ -583,12 +583,12 @@ private fun StudioNotice(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
-        color = AccentOrange,
+        color = StardustGold,
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-            .background(AccentOrange.copy(alpha = 0.10f))
+            .background(StardustGold.copy(alpha = 0.10f))
             .padding(CosmicSpacing.Small.dp),
     )
 }
@@ -645,7 +645,7 @@ private fun StudioFooter(
                     is DownloadState.ShareInstead -> DownloadReceipt(
                         message = "Your PDF is ready. Downloads isn't writable on this device.",
                         actionLabel = "Save it elsewhere",
-                        tint = AccentOrange,
+                        tint = StardustGold,
                         onAction = { onShare(state.file) },
                     )
                     is DownloadState.Failed -> DownloadReceipt(
@@ -655,7 +655,7 @@ private fun StudioFooter(
                         // to Idle as a side effect — or closing the sheet. A dead end on a paid
                         // artefact is where a refund request begins.
                         actionLabel = "Try again",
-                        tint = AccentOrange,
+                        tint = StardustGold,
                         onAction = onRetry,
                     )
                     else -> Spacer(modifier = Modifier.height(0.dp))

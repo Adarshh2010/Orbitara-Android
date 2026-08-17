@@ -9,7 +9,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import org.json.JSONArray
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.UUID
@@ -70,13 +69,12 @@ data class CompatibilityConsumeResult(
 )
 
 /**
- * Backend API client for secure server-side API calls.
- * Falls back to direct API calls if backend is unavailable.
+ * Backend API client for secure server-side API calls. Provider credentials never cross this
+ * boundary into the Android client.
  */
 object BackendApiClient {
     
     private const val BACKEND_URL = BuildConfig.BACKEND_URL
-    private const val API_KEY = BuildConfig.BACKEND_API_KEY
     
     private val client = OkHttpClient.Builder()
         .callTimeout(30, TimeUnit.SECONDS)
@@ -126,11 +124,8 @@ object BackendApiClient {
      *
      * `X-Firebase-AppCheck` is the actual authenticator: a short-lived, device-bound,
      * Google-signed attestation that this is a genuine install of this app. It is what
-     * makes `x-backend-api-key` obsolete — that key is compiled into the APK and is
-     * therefore public the moment the app is downloadable, so it never distinguished a
-     * real client from an extracted one. The key is still sent so a backend that has not
-     * yet had App Check enforcement switched on keeps working; once
-     * `APPCHECK_REQUIRED=true` is set server-side, the key alone stops being sufficient.
+     * replaces the old shared backend key, which was extractable from any APK and therefore
+     * never distinguished a genuine client from a copied request.
      *
      * `x-client-id` is what the backend rate limiter keys on. Without it the limiter
      * falls back to the source IP, and on mobile carriers that means thousands of
@@ -139,9 +134,6 @@ object BackendApiClient {
      * fabricated one would pool unrelated users under a single key.
      */
     private suspend fun Request.Builder.withStandardHeaders(): Request.Builder {
-        if (BuildConfig.DEBUG && API_KEY.isNotBlank() && API_KEY != "NO_API_KEY") {
-            addHeader("x-backend-api-key", API_KEY)
-        }
         AppCheckProvider.token()?.let { addHeader("X-Firebase-AppCheck", it) }
         FirebaseAuthTokenProvider.token()?.let { addHeader("Authorization", "Bearer $it") }
         ClientIdProvider.current()?.let { addHeader("x-client-id", it) }
@@ -242,7 +234,7 @@ object BackendApiClient {
                     401 -> {
                         AnalyticsManager.logBreadcrumb("ask /ask http=401 ${backendError ?: "Unauthorized"}")
                         if (surfaceErrors) throw AskAuthConfigurationException(401, backendError)
-                        return@withContext fallbackToDirectGemini(prompt, boundedSystemOverride)
+                        return@withContext null
                     }
                 }
                 if (!response.isSuccessful) {
@@ -253,12 +245,12 @@ object BackendApiClient {
                         }
                         throw AskClientRequestException(response.code, backendError)
                     }
-                    return@withContext fallbackToDirectGemini(prompt, boundedSystemOverride)
+                    return@withContext null
                 }
                 val answer = json?.optString("responseText", "")?.takeIf { it.isNotBlank() }
                 if (answer != null) return@withContext answer
                 if (surfaceErrors) throw AskUpstreamException(502, "Empty response from /ask")
-                return@withContext fallbackToDirectGemini(prompt, boundedSystemOverride)
+                return@withContext null
             }
         } catch (e: InsufficientCreditsException) {
             throw e
@@ -268,60 +260,7 @@ object BackendApiClient {
             throw e
         } catch (e: Exception) {
             if (surfaceErrors) throw AskNetworkException(e)
-            return@withContext fallbackToDirectGemini(prompt, boundedSystemOverride)
-        }
-    }
-
-    private fun fallbackToDirectGemini(prompt: String, systemOverride: String?): String? {
-        if (!BuildConfig.DEBUG) return null
-        val apiKey = BuildConfig.GEMINI_API_KEY
-        if (apiKey.isBlank() || apiKey == "NO_API_KEY") return null
-
-        try {
-            val jsonBody = JSONObject().apply {
-                val contentsArray = JSONArray()
-                val userContent = JSONObject().apply {
-                    put("role", "user")
-                    val partsArray = JSONArray()
-                    partsArray.put(JSONObject().apply { put("text", prompt) })
-                    put("parts", partsArray)
-                }
-                contentsArray.put(userContent)
-                put("contents", contentsArray)
-
-                if (!systemOverride.isNullOrBlank()) {
-                    val sysContent = JSONObject().apply {
-                        val partsArray = JSONArray()
-                        partsArray.put(JSONObject().apply { put("text", systemOverride) })
-                        put("parts", partsArray)
-                    }
-                    put("systemInstruction", sysContent)
-                }
-            }
-
-            val request = Request.Builder()
-                .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey")
-                .addHeader("content-type", "application/json")
-                .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
-                .build()
-
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                val responseBody = response.body?.let(::readBounded)
-                val json = responseBody?.let { runCatching { JSONObject(it) }.getOrNull() }
-                
-                val candidates = json?.optJSONArray("candidates")
-                if (candidates != null && candidates.length() > 0) {
-                    val content = candidates.optJSONObject(0)?.optJSONObject("content")
-                    val parts = content?.optJSONArray("parts")
-                    if (parts != null && parts.length() > 0) {
-                        return parts.optJSONObject(0)?.optString("text")
-                    }
-                }
-                return null
-            }
-        } catch (e: Exception) {
-            return null
+            return@withContext null
         }
     }
 
@@ -484,7 +423,7 @@ object BackendApiClient {
 
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
-                    val responseBody = response.body?.string()
+                    val responseBody = response.body?.let(::readBounded)
                     if (responseBody != null) {
                         return@withContext JSONObject(responseBody)
                     }
@@ -545,7 +484,7 @@ object BackendApiClient {
                             // told so, not handed a reading.
                             return@withContext PalmReadingResult(
                                 isValidPalm = false,
-                                healthScore = 0, loveScore = 0, wealthScore = 0, wisdomScore = 0,
+                                vitalityScore = 0, loveScore = 0, wealthScore = 0, wisdomScore = 0,
                                 lifeLine = "", heartLine = "", headLine = "", mounts = ""
                             )
                         }
@@ -566,7 +505,12 @@ object BackendApiClient {
 
                         return@withContext PalmReadingResult(
                             isValidPalm = true,
-                            healthScore = json.optInt("healthScore", 0).coerceIn(0, 99),
+                            // Accept the old field during backend rollout, but expose only the
+                            // non-medical name in the Android model and all UI.
+                            vitalityScore = json.optInt(
+                                "vitalityScore",
+                                json.optInt("healthScore", 0),
+                            ).coerceIn(0, 99),
                             loveScore = json.optInt("loveScore", 0).coerceIn(0, 99),
                             wealthScore = json.optInt("wealthScore", 0).coerceIn(0, 99),
                             wisdomScore = json.optInt("wisdomScore", 0).coerceIn(0, 99),

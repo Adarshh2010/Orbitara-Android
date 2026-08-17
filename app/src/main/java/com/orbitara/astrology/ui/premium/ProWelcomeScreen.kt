@@ -228,7 +228,7 @@ fun ProWelcomeScreen(
                 Triple(
                     Icons.Rounded.Insights,
                     "Your full natal chart",
-                    "Every placement, house and nakshatra, computed from your exact birth time",
+                    "Placements calculated from your recorded birth details; Rising and houses require a birth time",
                 ),
                 Triple(
                     Icons.Rounded.AutoAwesome,
@@ -237,8 +237,8 @@ fun ProWelcomeScreen(
                 ),
                 Triple(
                     Icons.Rounded.QuestionAnswer,
-                    "Unlimited questions",
-                    "Ask as much as you like, with your chart and dasha in every answer",
+                    "Questions without credits",
+                    "Keep asking with your chart and dasha in every answer, subject to fair use",
                 ),
                 Triple(
                     Icons.Rounded.PictureAsPdf,

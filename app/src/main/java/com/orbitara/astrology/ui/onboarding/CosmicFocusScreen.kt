@@ -15,7 +15,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -23,7 +22,6 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
-import kotlinx.coroutines.delay
 
 @Composable
 fun CosmicFocusScreen(
@@ -31,18 +29,11 @@ fun CosmicFocusScreen(
     onFocusSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showTitle by remember { mutableStateOf(false) }
+    val showTitle = true
     // Selectable immediately. Same reason as ProfessionalStatusScreen: a list that is on
     // screen but not yet composed swallows the first tap.
-    var showList by remember { mutableStateOf(true) }
-    var selectedOptions by remember { mutableStateOf(setOf("Romantic Relationships")) }
-
-    LaunchedEffect(Unit) {
-        delay(200)
-        showTitle = true
-        delay(300)
-        showList = true
-    }
+    val showList = true
+    var selectedOptions by remember { mutableStateOf(emptySet<String>()) }
 
     val options = listOf(
         "Wealth & Money",
@@ -65,9 +56,9 @@ fun CosmicFocusScreen(
 
             AnimatedVisibility(
                 visible = showTitle,
-                enter = fadeIn(tween(600)) + slideInVertically(
+                enter = fadeIn(tween(CosmicMotion.Deliberate)) + slideInVertically(
                     initialOffsetY = { -it / 4 },
-                    animationSpec = tween(600, easing = FastOutSlowInEasing),
+                    animationSpec = tween(CosmicMotion.Deliberate, easing = CosmicMotion.Easing),
                 ),
             ) {
                 Column(
@@ -103,25 +94,16 @@ fun CosmicFocusScreen(
                     AnimatedVisibility(
                         visible = showList,
                         enter = fadeIn(
-                            tween(400, delayMillis = index * 80)
+                            tween(CosmicMotion.Standard, delayMillis = index * 40)
                         ) + slideInVertically(
                             initialOffsetY = { it / 4 },
-                            animationSpec = tween(400, delayMillis = index * 80)
+                            animationSpec = tween(CosmicMotion.Standard, delayMillis = index * 40)
                         )
                     ) {
-                        val cardScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.025f else 1f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium,
-                            ),
-                            label = "scale_$index",
-                        )
                         val shape = RoundedCornerShape(14.dp)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .scale(cardScale)
                                 .clip(shape)
                                 .background(if (isSelected) AccentBlue.copy(alpha = 0.15f) else CardBackgroundSubtle)
                                 .border(
@@ -129,7 +111,7 @@ fun CosmicFocusScreen(
                                     if (isSelected) AccentIvory else SeparatorColor.copy(alpha = 0.2f),
                                     shape
                                 )
-                                .clickable {
+                                .pressable(scaleTo = 0.985f) {
                                     selectedOptions = if (isSelected) {
                                         selectedOptions - option
                                     } else {
@@ -154,8 +136,8 @@ fun CosmicFocusScreen(
 
             AnimatedVisibility(
                 visible = selectedOptions.isNotEmpty(),
-                enter = fadeIn(tween(300)) + slideInVertically(initialOffsetY = { it / 2 }),
-                exit = fadeOut(tween(300)) + slideOutVertically(targetOffsetY = { it / 2 })
+                enter = fadeIn(tween(CosmicMotion.Quick)) + slideInVertically(initialOffsetY = { it / 2 }),
+                exit = fadeOut(tween(CosmicMotion.Quick)) + slideOutVertically(targetOffsetY = { it / 2 })
             ) {
                 Column {
                     GoldenButton(

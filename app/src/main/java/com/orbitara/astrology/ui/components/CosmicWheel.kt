@@ -103,6 +103,18 @@ private fun wheelPoint(
 private fun NatalChartData.ascendantLongitude(): Double? = ascendantLongitudeOrNull()
 
 /**
+ * Returns the angle the UI is allowed to present as personal chart data.
+ *
+ * A noon-cast chart still contains a numerical ascendant, so checking the chart alone cannot
+ * distinguish a real birth angle from a convention. Keeping this decision as a small pure
+ * function makes the trust boundary regression-testable without screenshot heuristics.
+ */
+internal fun displayedAscendantLongitude(
+    natalChart: NatalChartData,
+    showTimeDependentData: Boolean,
+): Double? = natalChart.ascendantLongitude().takeIf { showTimeDependentData }
+
+/**
  * Radius a body sits at for a given conjunction [tier], for a wheel [width] px wide.
  *
  * Floored just outside the core so an unusually tight stellium cannot push its later bodies
@@ -118,7 +130,8 @@ private fun bodyOrbitRadius(width: Float, tier: Int): Float =
 @Composable
 fun CosmicWheel(
     natalChart: NatalChartData,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showTimeDependentData: Boolean = true,
 ) {
     var selectedPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
 
@@ -140,7 +153,12 @@ fun CosmicWheel(
     // 0° Aries at the left. The sign ring is absolute and stays correct either way; what is
     // suppressed below is everything that would be a claim about the ascendant — the horizon
     // line, the "ASC" label and the house numbers, none of which exist without it.
-    val ascendantLongitude = remember(natalChart) { natalChart.ascendantLongitude() }
+    // A noon convention produces a valid numerical ascendant, but not the user's ascendant.
+    // The caller knows whether a real birth time exists, so it must be able to suppress every
+    // downstream claim derived from Earth's rotation: orientation, angles, houses and Rising.
+    val ascendantLongitude = remember(natalChart, showTimeDependentData) {
+        displayedAscendantLongitude(natalChart, showTimeDependentData)
+    }
     val ascLongitude = ascendantLongitude ?: 0.0
     val fontScale = LocalDensity.current.fontScale
 
@@ -560,7 +578,10 @@ fun CosmicWheel(
             exit = fadeOut(tween(200))
         ) {
             selectedPlanet?.let { planet ->
-                PlanetDetailCard(planet = planet)
+                PlanetDetailCard(
+                    planet = planet,
+                    showHouse = showTimeDependentData && ascendantLongitude != null,
+                )
             }
         }
 
@@ -574,7 +595,9 @@ fun CosmicWheel(
         ) {
             ChartStatChip(label = "Sun", value = natalChart.sunSign, symbol = "☉")
             ChartStatChip(label = "Moon", value = natalChart.moonSign, symbol = "☽")
-            ChartStatChip(label = "Rising", value = natalChart.ascendant, symbol = "↑")
+            if (showTimeDependentData && ascendantLongitude != null) {
+                ChartStatChip(label = "Rising", value = natalChart.ascendant, symbol = "↑")
+            }
         }
 
         // These three come from the sidereal (Lahiri) chart, while the profile header and the
@@ -599,7 +622,7 @@ fun CosmicWheel(
 }
 
 @Composable
-private fun PlanetDetailCard(planet: PlanetPosition) {
+private fun PlanetDetailCard(planet: PlanetPosition, showHouse: Boolean) {
     val planetColor = Color(getPlanetColor(planet.name))
     Box(
         modifier = Modifier
@@ -644,7 +667,7 @@ private fun PlanetDetailCard(planet: PlanetPosition) {
                             append(planet.rasiName)
                             append(" \u00B7 ")
                             append(planet.degree)
-                            if (planet.house in 1..12) {
+                            if (showHouse && planet.house in 1..12) {
                                 append(" \u00B7 House ")
                                 append(planet.house)
                             }

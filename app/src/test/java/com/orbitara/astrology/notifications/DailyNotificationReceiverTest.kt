@@ -15,6 +15,22 @@ class DailyNotificationReceiverTest {
     )
 
     @Test
+    fun `fresh installs default to one calm notification moment`() {
+        val enabledByDefault = DailyNotificationManager.SLOTS.filter { it.defaultEnabled }
+
+        assertEquals(1, enabledByDefault.size)
+        assertEquals(DailyNotificationManager.TYPE_MORNING, enabledByDefault.single().type)
+    }
+
+    @Test
+    fun `slot descriptions do not claim planetary hours that are not calculated`() {
+        val descriptions = DailyNotificationManager.SLOTS.joinToString(" ") { it.description }
+
+        assertFalse(descriptions.contains("Venus-hour", ignoreCase = true))
+        assertFalse(descriptions.contains("Mars-hour", ignoreCase = true))
+    }
+
+    @Test
     fun `21_00 night slot prioritizing at-risk streak when app not opened today and streak above 3`() = runBlocking {
         val streakAtRisk = StreakData(
             currentStreak = 5,

@@ -22,6 +22,24 @@ import kotlinx.coroutines.withContext
  */
 object ClaudeApiClient {
 
+    enum class GuidanceSource {
+        GENERATED,
+        OFFLINE_FALLBACK,
+    }
+
+    /** Content plus its provenance, so fallback copy cannot masquerade as a fresh response. */
+    data class GuidanceResult(
+        val content: String,
+        val source: GuidanceSource,
+    )
+
+    internal fun guidanceResult(generated: String?, fallback: String): GuidanceResult =
+        if (!generated.isNullOrBlank()) {
+            GuidanceResult(generated, GuidanceSource.GENERATED)
+        } else {
+            GuidanceResult(fallback, GuidanceSource.OFFLINE_FALLBACK)
+        }
+
     /**
      * The backend system prompt always appends three follow-up questions as a trailing
      * JSON array. These callers parse strict pipe-delimited shapes, so that array is
@@ -45,24 +63,30 @@ object ClaudeApiClient {
         return raw?.let { stripFollowUps(it) }?.takeIf { it.isNotBlank() }
     }
 
-    suspend fun getVastuInsights(userProfile: UserProfile): String? = withContext(Dispatchers.IO) {
+    suspend fun getVastuInsights(userProfile: UserProfile): GuidanceResult = withContext(Dispatchers.IO) {
         val prompt = "Give traditional Vastu guidance for a ${userProfile.zodiacSign?.name ?: "Unknown"} Sun sign (${userProfile.zodiacSign?.element ?: "Unknown"} element). " +
                 "This is general sign-level guidance, not a reading of the user's home or birth chart. " +
                 "Format the response exactly as 'Ideal Direction|Description|Decor Tip' with no line breaks. " +
                 "Reply with that single line and nothing else. " +
                 "Keep it concise and practical. Do not claim certainty."
 
-        ask(prompt, "Vastu") ?: PreGeneratedContent.vastuInsight(userProfile)
+        guidanceResult(
+            generated = ask(prompt, "Vastu"),
+            fallback = PreGeneratedContent.vastuInsight(userProfile),
+        )
     }
 
-    suspend fun getGemstoneRecommendations(userProfile: UserProfile): String? = withContext(Dispatchers.IO) {
+    suspend fun getGemstoneRecommendations(userProfile: UserProfile): GuidanceResult = withContext(Dispatchers.IO) {
         val prompt = "Give one traditional gemstone association for a ${userProfile.zodiacSign?.name ?: "Unknown"} Sun sign. " +
                 "This is cultural and interpretive guidance, not medical treatment or a guaranteed effect. " +
                 "Format the response exactly as 'Gemstone Name|Traditional association|Practical use tip' with no line breaks. " +
                 "Reply with that single line and nothing else. " +
                 "Keep it concise and avoid health, healing, or certainty claims."
 
-        ask(prompt, "Gemstone") ?: PreGeneratedContent.gemstoneRecommendation(userProfile)
+        guidanceResult(
+            generated = ask(prompt, "Gemstone"),
+            fallback = PreGeneratedContent.gemstoneRecommendation(userProfile),
+        )
     }
 
 }

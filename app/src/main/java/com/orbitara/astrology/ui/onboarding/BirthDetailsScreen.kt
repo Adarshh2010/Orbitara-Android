@@ -28,7 +28,6 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.ui.components.StarfieldBackground
-import kotlinx.coroutines.delay
 
 /**
  * Name and date of birth.
@@ -51,33 +50,19 @@ fun BirthDetailsScreen(
     var selectedMonth by remember { mutableIntStateOf(0) }
     var selectedYear by remember { mutableStateOf("") }
     
-    var showZodiacReveal by remember { mutableStateOf(false) }
-    var showPercentages by remember { mutableStateOf(false) }
-    var showTitle by remember { mutableStateOf(false) }
+    val showTitle = true
     // The form is present immediately. It gates the name fields, the date pickers *and* the
     // Continue button, so a ~500ms delay here meant the highest-intent screen in the funnel —
     // the one that collects the data every reading depends on — could not be typed into yet.
     // The zodiac reveal below still animates; the input does not wait for it.
-    var showForm by remember { mutableStateOf(true) }
+    val showForm = true
 
-    LaunchedEffect(Unit) {
-        delay(200)
-        showTitle = true
-        delay(300)
-        showForm = true
-    }
-
-    // Auto-reveal zodiac when valid date entered
-    LaunchedEffect(selectedMonth, selectedDay) {
-        if (selectedMonth in 1..12 && selectedDay in 1..31) {
-            delay(400)
-            showZodiacReveal = true
-            delay(600)
-            showPercentages = true
-        }
-    }
-
-    val zodiacSign = if (selectedMonth in 1..12 && selectedDay in 1..31) {
+    val isValidBirthDate = isValidCalendarDate(
+        day = selectedDay,
+        month = selectedMonth,
+        year = selectedYear.toIntOrNull(),
+    )
+    val zodiacSign = if (isValidBirthDate) {
         getZodiacByMonth(selectedMonth, selectedDay)
     } else null
 
@@ -103,9 +88,9 @@ fun BirthDetailsScreen(
             // Header
             AnimatedVisibility(
                 visible = showTitle,
-                enter = fadeIn(tween(600)) + slideInVertically(
+                enter = fadeIn(tween(CosmicMotion.Deliberate)) + slideInVertically(
                     initialOffsetY = { -it / 4 },
-                    animationSpec = tween(600, easing = FastOutSlowInEasing),
+                    animationSpec = tween(CosmicMotion.Deliberate, easing = CosmicMotion.Easing),
                 ),
             ) {
                 Column(
@@ -133,9 +118,9 @@ fun BirthDetailsScreen(
             // Form
             AnimatedVisibility(
                 visible = showForm,
-                enter = fadeIn(tween(400)) + slideInVertically(
+                enter = fadeIn(tween(CosmicMotion.Standard)) + slideInVertically(
                     initialOffsetY = { it / 4 },
-                    animationSpec = tween(400),
+                    animationSpec = tween(CosmicMotion.Standard),
                 ),
             ) {
                 Column {
@@ -196,10 +181,10 @@ fun BirthDetailsScreen(
 
                     // Zodiac reveal
                     AnimatedVisibility(
-                        visible = showZodiacReveal && zodiacSign != null,
-                        enter = fadeIn(tween(600)) + scaleIn(
+                        visible = zodiacSign != null,
+                        enter = fadeIn(tween(CosmicMotion.Deliberate)) + scaleIn(
                             initialScale = 0.9f,
-                            animationSpec = tween(600, easing = FastOutSlowInEasing),
+                            animationSpec = tween(CosmicMotion.Deliberate, easing = CosmicMotion.Easing),
                         ),
                     ) {
                         zodiacSign?.let { sign ->
@@ -252,6 +237,17 @@ fun BirthDetailsScreen(
             }
         }
     }
+}
+
+internal fun isValidCalendarDate(day: Int, month: Int, year: Int?): Boolean {
+    if (month !in 1..12 || day < 1) return false
+    val leapYear = year?.let { it % 400 == 0 || (it % 4 == 0 && it % 100 != 0) } ?: true
+    val daysInMonth = when (month) {
+        2 -> if (leapYear) 29 else 28
+        4, 6, 9, 11 -> 30
+        else -> 31
+    }
+    return day <= daysInMonth
 }
 
 @Composable
@@ -361,18 +357,18 @@ private fun CosmicDropdown(
                     items(items.size - 1) { idx ->
                         val index = idx + 1
                         val item = items[index]
-                        androidx.compose.foundation.text.ClickableText(
-                            text = androidx.compose.ui.text.AnnotatedString(item),
+                        Text(
+                            text = item,
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 color = if (selectedIndex == index) AccentBlue else LabelPrimary,
                                 textAlign = TextAlign.Center
                             ),
-                            onClick = {
-                                onSelect(index)
-                                showSheet = false
-                            },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clickable {
+                                    onSelect(index)
+                                    showSheet = false
+                                }
                                 .padding(vertical = 16.dp)
                         )
                     }

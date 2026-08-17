@@ -31,7 +31,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.ClaudeApiClient
-import com.orbitara.astrology.data.PreGeneratedContent
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.theme.AccentBlue
 import com.orbitara.astrology.theme.AccentIvory
@@ -61,11 +60,11 @@ fun GemstoneRecommendationsScreen(
 
     LaunchedEffect(userProfile, attempt) {
         isLoading = true
-        val generated = ClaudeApiClient.getGemstoneRecommendations(userProfile)
-        val parsed = generated?.let(::parseGemstoneData)
+        val result = ClaudeApiClient.getGemstoneRecommendations(userProfile)
+        val parsed = parseGemstoneData(result.content)
         if (parsed != null) {
             gemData = parsed
-            isFallback = false
+            isFallback = result.source == ClaudeApiClient.GuidanceSource.OFFLINE_FALLBACK
         } else {
             gemData = fallbackGemstoneData(userProfile)
             isFallback = true
@@ -182,7 +181,7 @@ fun GemstoneRecommendationsScreen(
             prompts = listOf(
                 "Why is ${data.primaryStone} traditionally linked to my Sun sign?",
                 "Which finger or metal should I wear it in?",
-                "Is there a cheaper stone with the same effect?",
+                "What is a less expensive traditional alternative?",
             ),
             onAsk = onAskQuestion,
         )
@@ -205,7 +204,9 @@ private fun parseGemstoneData(response: String): GemstoneData? {
 }
 
 private fun fallbackGemstoneData(userProfile: UserProfile): GemstoneData {
-    return parseGemstoneData(PreGeneratedContent.gemstoneRecommendation(userProfile))
+    return parseGemstoneData(
+        com.orbitara.astrology.data.PreGeneratedContent.gemstoneRecommendation(userProfile)
+    )
         ?: GemstoneData(
             primaryStone = "Amethyst",
             description = "A general support stone for calm, reflection, and spiritual focus.",

@@ -25,6 +25,19 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+    /** Request notification access only after the user chooses it in Profile settings. */
+    fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            com.orbitara.astrology.notifications.DailyNotificationManager
+                .scheduleAllNotifications(this)
+            return
+        }
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     @OptIn(ExperimentalFoundationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         // Hand back from the launch theme to the real one, before super.onCreate.
@@ -77,9 +90,8 @@ class MainActivity : ComponentActivity() {
         com.orbitara.astrology.data.SubscriptionManager.initialize(this)
         com.orbitara.astrology.data.StreakManager.initialize(this)
 
-        // Referrals. Ordered after SubscriptionManager because a reward granted during the
-        // install-referrer read is credited through it, and a grant before its wallet has
-        // been loaded from disk would be overwritten by the load.
+        // Stable referral lifecycle boundary. Rewards remain disabled until grants are
+        // server-authoritative; see ReferralManager.
         com.orbitara.astrology.data.ReferralManager.initialize(this)
 
 

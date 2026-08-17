@@ -57,12 +57,12 @@ object CalculationProvenance {
      * second is both more impressive and safe to print.
      */
     const val SUMMARY: String =
-        "Astronomically accurate positions, solved from orbital elements published by NASA's " +
-            "Jet Propulsion Laboratory. Sidereal, on the Government of India's Lahiri ayanamsa."
+        "Current positions calculated from approximate orbital elements published by NASA's " +
+            "Jet Propulsion Laboratory. Sidereal, using Lahiri ayanamsa."
 
     val METHODS: List<Method> = listOf(
         Method(
-            title = "Planetary positions, from NASA JPL orbital elements",
+            title = "Estimated planetary positions, from NASA JPL orbital elements",
             body = "Kepler's equation is solved iteratively for each planet, and again for " +
                 "Earth's own orbit, and the two position vectors are differenced. That is " +
                 "what produces a true geocentric longitude — the sky as seen from here, not " +
@@ -79,19 +79,20 @@ object CalculationProvenance {
         Method(
             title = "Sun and Moon",
             body = "Computed on your device with no network call, so the sky is current even " +
-                "offline. The Sun is accurate to about a hundredth of a degree, the Moon to " +
-                "about a degree.",
+                "offline. These are numerical estimates rather than observatory-grade " +
+                "ephemeris values; the live-sky source line identifies when the on-device " +
+                "solver was used.",
             source = "Jean Meeus, Astronomical Algorithms",
             implementedBy = "PlanetaryTransitEngine, LocalMoon",
         ),
         Method(
             title = "Your natal chart",
-            body = "Cast from an ephemeris service for the exact minute, latitude and " +
-                "longitude of your birth. Houses are whole-sign, the Vedic convention, so " +
-                "the sign numbers on your kundali and the house numbers on your placements " +
-                "always agree.",
-            source = "Prokerala ephemeris, sidereal with ayanamsa=1",
-            implementedBy = "AstrologyApiClient, KundliData",
+            body = "Cast from your birth date, time and coordinates. Orbitara prefers the " +
+                "Prokerala ephemeris and can calculate an approximate chart on the device " +
+                "when that service is unavailable. Houses are whole-sign and are shown only " +
+                "when a usable birth time is recorded.",
+            source = "Prokerala ephemeris (sidereal, ayanamsa=1), with an on-device fallback",
+            implementedBy = "AstrologyApiClient, KundliData, LocalNatalChart",
         ),
         Method(
             title = "Lahiri sidereal frame, the Indian national standard",
@@ -113,9 +114,8 @@ object CalculationProvenance {
                 "and looks for what has actually changed: a planet turning retrograde or " +
                 "direct, a sign ingress, two planets closing within orb of each other, the " +
                 "Moon reaching a new phase, and any transit landing on one of your own natal " +
-                "placements. Stations are caught on the day they happen because each body's " +
-                "daily motion is measured as a centred difference either side of now, so the " +
-                "moment its speed changes sign is detected rather than inferred a day late.",
+                "placements. Each body's daily motion is estimated from positions either side " +
+                "of the current instant; alerts are guidance, not precision event timing.",
             source = "Computed on device with no network call, so monitoring continues offline",
             implementedBy = "PlanetaryTransitEngine.detectEvents, currentPositions",
         ),
@@ -142,18 +142,6 @@ object CalculationProvenance {
             implementedBy = "LocalMoon",
         ),
         Method(
-            title = "Checked against published tables",
-            body = "The parts that can be independently verified, have been. Moonrise and " +
-                "moonset computed for a given city and date were compared against published " +
-                "almanac times and agreed to within a minute, and the illuminated percentage " +
-                "at a published full moon comes out at 100 per cent. That is the point of " +
-                "naming methods rather than asserting authority: each one is a claim you can " +
-                "go and test.",
-            source = "Verified against published moonrise/moonset tables and published " +
-                "new/full moon instants",
-            implementedBy = "LocalMoon",
-        ),
-        Method(
             title = "Vimshottari Dasha",
             body = "Your dasha timeline is derived from the Moon's sidereal position at " +
                 "birth, which fixes both your starting lord and how much of that period had " +
@@ -172,11 +160,12 @@ object CalculationProvenance {
      */
     val LIMITS: List<String> = listOf(
         "Without a birth time we cast your chart for noon. That is a standard convention and " +
-            "it is right for every planet's sign, but your ascendant and all twelve house " +
-            "positions are only as right as noon happens to be. The app labels the chart when " +
-            "this applies rather than letting you read a noon ascendant as your own.",
-        "On-device positions are good to roughly a degree. That is ample for signs, houses, " +
-            "nakshatras and transits, and it is not arc-second work — we do not claim it is.",
+            "it gives a noon estimate for the planets. The Moon and any placement near a sign " +
+            "boundary can differ at the actual birth time. Rising and all house placements are " +
+            "withheld rather than presenting the noon angles as your own.",
+        "On-device longitudes are approximate, typically within roughly 1–2°. A body close " +
+            "to a sign, nakshatra or aspect boundary can therefore be classified differently " +
+            "by a precision ephemeris.",
         "If the ephemeris cannot be reached, the app says so. It will not fill the gap with a " +
             "chart derived from your sun sign, which is the one failure that would be " +
             "invisible to you.",
@@ -221,12 +210,11 @@ object CalculationProvenance {
         ),
         Faq(
             question = "How accurate is it?",
-            answer = "The Sun is accurate to about a hundredth of a degree and the planets to " +
-                "well inside a degree, which is finer than any sign, house or nakshatra " +
-                "boundary needs. Moonrise and moonset for your location have been checked " +
-                "against published almanac tables and agreed to within a minute. Orbitara does " +
-                "not claim arc-second precision, and it will not pretend to: where a figure is " +
-                "approximate, it is labelled.",
+            answer = "Ephemeris-service results are preferred for natal work. The offline " +
+                "planet solver is an estimate, with longitudes typically within roughly " +
+                "1–2°. That is useful for general sky context but can change a classification " +
+                "near a sign, nakshatra or aspect boundary. The source is labelled so you know " +
+                "which calculation you are reading.",
         ),
         Faq(
             question = "Why does my chart look different in another app?",
@@ -243,13 +231,13 @@ object CalculationProvenance {
         ),
         Faq(
             question = "Do I need my exact birth time?",
-            answer = "For your Sun, Moon and planetary signs, no — those are right regardless. " +
-                "For your ascendant and your twelve houses, yes, because those depend on the " +
+            answer = "For a complete chart, yes. Most slower planets will remain in the same " +
+                "sign across a day, but the Moon and placements near a boundary can change. " +
+                "Your ascendant and twelve houses require the time because they depend on the " +
                 "rotation of the Earth and move about one degree every four minutes. Without a " +
-                "birth time Orbitara casts your chart for noon, which is the standard " +
-                "convention, and labels the chart wherever that approximation is doing the " +
-                "work rather than letting you read a noon ascendant as your own. Adding your " +
-                "time later recasts the chart immediately.",
+                "birth time Orbitara uses noon for an explicitly labelled planet estimate and " +
+                "withholds Rising and house placements. Adding your time later recasts the " +
+                "chart immediately.",
         ),
         Faq(
             question = "What happens to my birth details?",
