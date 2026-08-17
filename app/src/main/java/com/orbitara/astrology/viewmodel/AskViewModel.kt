@@ -208,7 +208,10 @@ class AskViewModel : ViewModel() {
     private val _activeRitualQuestion = MutableStateFlow("")
     val activeRitualQuestion: StateFlow<String> = _activeRitualQuestion.asStateFlow()
 
-    private val _selectedCategory = MutableStateFlow("Love")
+    // Neutral until a curated prompt, deep link, or feature entry point supplies a topic.
+    // Defaulting to Love made a free-typed career or money question inherit relationship
+    // instructions after the visible category toolbar was removed.
+    private val _selectedCategory = MutableStateFlow("Astrology")
     val selectedCategory: StateFlow<String> = _selectedCategory.asStateFlow()
 
     // ── Rate limiting state ──────────────────────────────────────────────────

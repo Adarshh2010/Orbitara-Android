@@ -376,6 +376,16 @@ object SubscriptionManager {
      */
     var prefillQuestion = mutableStateOf("")
 
+    /**
+     * The in-memory question that opened a credit surface.
+     *
+     * This is presentation context, not chat history and not an entitlement signal. It is never
+     * persisted or sent anywhere by the purchase screen; it only lets that screen explain what
+     * the top-up will allow the reader to continue. Keeping it in memory also means a sensitive
+     * question disappears with the process instead of being written to preferences.
+     */
+    var pendingAskQuestion = mutableStateOf("")
+
     private var appContext: Context? = null
 
     @Volatile

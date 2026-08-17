@@ -83,11 +83,11 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
 
     val packs = CreditCatalog.packs
 
-    // Defaults to the pack marked popular in the catalogue, falling back to the first. Not to
-    // the largest: pre-selecting the most expensive option and letting a hurried tap confirm it
-    // is the pattern this redesign is meant to remove.
+    // Default to the smallest pack. A "most popular" claim requires purchase analytics, and
+    // the catalogue is not evidence of popularity. Bonus labels still make real pack value
+    // visible without presenting an invented crowd preference.
     var selectedId by remember {
-        mutableStateOf((packs.firstOrNull { it.isPopular } ?: packs.first()).productId)
+        mutableStateOf(packs.first().productId)
     }
     val selectedPack = remember(selectedId) {
         CreditCatalog.findByProductId(selectedId) ?: packs.first()
@@ -146,18 +146,26 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
     val plans = remember(creditPackages, offeringsLoaded) {
         packs.map { pack -> pack.toPlan(creditPackages[pack.productId]) }
     }
+    val pendingQuestion = SubscriptionManager.pendingAskQuestion.value
 
     Box {
         PremiumPaywall(
             palette = CreditsPalette,
             eyebrow = "Credits",
-            headline = "Top up and\nkeep asking",
-            subheadline = "Each question costs " +
-                "${SubscriptionManager.QUESTION_COST} credits. Credits never expire, and " +
-                "they're yours whether or not you subscribe.",
+            headline = if (pendingQuestion.isNotBlank()) {
+                "Continue the\nconversation"
+            } else {
+                "Your questions\nare waiting"
+            },
+            subheadline = if (pendingQuestion.isNotBlank()) {
+                "\u201c${pendingQuestion.take(96)}${if (pendingQuestion.length > 96) "\u2026" else ""}\u201d\n" +
+                    "Choose how many questions you want to unlock."
+            } else {
+                "Choose how many questions you want to unlock. Credits never expire and do not renew."
+            },
             benefits = CreditBenefits,
             ctaLabel = PricingFormatter.ctaWithPrice(
-                "Add ${selectedPack.total} credits",
+                "Unlock ${selectedPack.approxQuestions} questions",
                 selectedPackage,
             ),
             renewalDisclosure = "One-time purchase · Credits don't expire and don't renew",
@@ -228,15 +236,21 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
  */
 private fun CreditPack.toPlan(
     resolved: com.revenuecat.purchases.Package?,
-): PaywallPlan = PaywallPlan(
-    id = productId,
-    title = "$total credits",
-    price = resolved?.product?.price?.formatted,
-    savingsLabel = if (bonus > 0) "+$bonus bonus" else null,
-    footnote = "About $approxQuestions questions",
-    recommended = isPopular,
-    available = resolved != null,
-)
+): PaywallPlan {
+    val perQuestion = PricingFormatter.perUnitPriceLabel(resolved, approxQuestions)
+    return PaywallPlan(
+        id = productId,
+        title = "$approxQuestions questions",
+        price = resolved?.product?.price?.formatted,
+        savingsLabel = if (bonus > 0) "+$bonus bonus" else null,
+        footnote = buildString {
+            append("$total credits")
+            if (perQuestion != null) append(" · $perQuestion / question")
+        },
+        recommended = false,
+        available = resolved != null,
+    )
+}
 
 private val CreditBenefits = listOf(
     Benefit(

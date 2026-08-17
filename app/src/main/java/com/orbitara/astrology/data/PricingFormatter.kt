@@ -1,6 +1,11 @@
 package com.orbitara.astrology.data
 
 import com.revenuecat.purchases.Package
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.NumberFormat
+import java.util.Currency
+import java.util.Locale
 
 /**
  * Turns store packages into the strings a paywall shows.
@@ -102,6 +107,29 @@ object PricingFormatter {
     fun ctaWithPrice(base: String, pkg: Package?): String {
         val formatted = pkg?.product?.price?.formatted ?: return base
         return "$base · $formatted"
+    }
+
+    /** A store-currency per-unit value, or null when it cannot be calculated honestly. */
+    fun perUnitPriceLabel(
+        amountMicros: Long,
+        currencyCode: String,
+        units: Int,
+        locale: Locale = Locale.getDefault(),
+    ): String? {
+        if (amountMicros <= 0L || units <= 0) return null
+        val currency = runCatching { Currency.getInstance(currencyCode) }.getOrNull() ?: return null
+        val fractionDigits = currency.defaultFractionDigits.coerceAtLeast(0)
+        val amount = BigDecimal.valueOf(amountMicros, 6)
+            .divide(BigDecimal.valueOf(units.toLong()), fractionDigits, RoundingMode.HALF_UP)
+        return runCatching {
+            NumberFormat.getCurrencyInstance(locale).apply { this.currency = currency }.format(amount)
+        }.getOrNull()
+    }
+
+    /** [perUnitPriceLabel] over a live RevenueCat package. */
+    fun perUnitPriceLabel(pkg: Package?, units: Int): String? {
+        val price = pkg?.product?.price ?: return null
+        return perUnitPriceLabel(price.amountMicros, price.currencyCode, units)
     }
 
     /**
