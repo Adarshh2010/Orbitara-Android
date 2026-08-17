@@ -189,21 +189,36 @@ internal fun readDeviceTier(context: Context): DeviceCapabilityTier {
     // An OEM-declared low-RAM device is Low regardless of what it reports elsewhere. The flag
     // is rare, but when it is set the platform itself has already disabled expensive effects
     // and is asking apps to do the same.
-    if (activityManager?.isLowRamDevice == true) return DeviceCapabilityTier.Low
-
     val totalMemory = runCatching {
         val info = ActivityManager.MemoryInfo()
         activityManager?.getMemoryInfo(info)
         info.totalMem
     }.getOrDefault(0L)
 
+    val cores = runCatching { Runtime.getRuntime().availableProcessors() }.getOrDefault(4)
+    val api = Build.VERSION.SDK_INT
+
+    return classifyDeviceTier(
+        totalMemory = totalMemory,
+        cores = cores,
+        api = api,
+        isLowRamDevice = activityManager?.isLowRamDevice == true,
+    )
+}
+
+/** Pure tier policy, separated from platform reads so threshold regressions are testable. */
+internal fun classifyDeviceTier(
+    totalMemory: Long,
+    cores: Int,
+    api: Int,
+    isLowRamDevice: Boolean,
+): DeviceCapabilityTier {
+    if (isLowRamDevice) return DeviceCapabilityTier.Low
+
     // Zero means the read failed rather than that the device has no memory. Medium is the
     // right answer for an unknown device: it is the tier the app is tuned against, so an
     // unrecognised device gets the well-tested path rather than the most expensive one.
     if (totalMemory <= 0L) return DeviceCapabilityTier.Medium
-
-    val cores = runCatching { Runtime.getRuntime().availableProcessors() }.getOrDefault(4)
-    val api = Build.VERSION.SDK_INT
 
     return when {
         totalMemory >= HIGH_TIER_MEMORY_BYTES &&

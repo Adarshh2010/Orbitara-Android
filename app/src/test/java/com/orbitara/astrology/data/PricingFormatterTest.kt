@@ -2,6 +2,7 @@ package com.orbitara.astrology.data
 
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.Locale
 
 /**
  * Covers the arithmetic behind every price and discount the paywalls print.
@@ -119,5 +120,25 @@ class PricingFormatterTest {
         // "Unlock my chart · —" reads as a rendering fault, so the segment is dropped
         // entirely. The button still works; it just claims no amount.
         assertEquals("Unlock my chart", PricingFormatter.ctaWithPrice("Unlock my chart", null))
+    }
+
+    @Test
+    fun `per unit price uses the store currency and requested unit count`() {
+        assertEquals(
+            "$0.83",
+            PricingFormatter.perUnitPriceLabel(
+                amountMicros = 9_990_000L,
+                currencyCode = "USD",
+                units = 12,
+                locale = Locale.US,
+            )
+        )
+    }
+
+    @Test
+    fun `per unit price refuses invalid inputs`() {
+        assertNull(PricingFormatter.perUnitPriceLabel(0L, "USD", 12, Locale.US))
+        assertNull(PricingFormatter.perUnitPriceLabel(9_990_000L, "USD", 0, Locale.US))
+        assertNull(PricingFormatter.perUnitPriceLabel(9_990_000L, "NOT_A_CURRENCY", 12, Locale.US))
     }
 }
