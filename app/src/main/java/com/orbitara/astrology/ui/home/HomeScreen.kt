@@ -273,7 +273,7 @@ fun HomeScreen(
                         // offer expires tonight, and it lives two taps away on the roadmap,
                         // so a silent "1" here is how a 40-day streak gets lost for good.
                         val canRestore = streakState.recoverableStreak > 0
-                        val streakTint = if (canRestore) AccentGold else AccentOrange
+                        val streakTint = if (canRestore) AccentGold else StardustGold
                         Row(
                             modifier = Modifier
                                 .height(44.dp)

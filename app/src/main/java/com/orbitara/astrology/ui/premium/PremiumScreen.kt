@@ -520,13 +520,13 @@ private val ProBenefits = listOf(
     Benefit(
         icon = Icons.Rounded.AccountBalanceWallet,
         label = "${SubscriptionManager.PREMIUM_MONTHLY_CREDITS} credits a month, yours to keep",
-        detail = "Added every month on top of unmetered questions. Credits never expire, so " +
+        detail = "Added every month on top of Pro questions that do not spend credits. Credits never expire, so " +
             "they stay in your wallet even if you stop.",
     ),
     Benefit(
         icon = Icons.Rounded.Favorite,
         label = "Relationships",
-        detail = "${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} full compatibility " +
+        detail = "${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} written sign-pair " +
             "reports included.",
     ),
     Benefit(
@@ -550,7 +550,7 @@ private val TarotBenefits = listOf(
     Benefit(
         icon = Icons.Rounded.QuestionAnswer,
         label = "Ask about the pull",
-        detail = "Follow a reading with as many questions as you like, unmetered.",
+        detail = "Follow a reading without spending credits, subject to fair-use safeguards.",
     ),
     Benefit(
         icon = Icons.Rounded.Bolt,
@@ -575,7 +575,7 @@ private val RelationshipBenefits = listOf(
     Benefit(
         icon = Icons.Rounded.Favorite,
         label = "The full written reading",
-        detail = "${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} complete compatibility " +
+        detail = "${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} detailed sign-pair " +
             "reports included with Pro.",
     ),
     Benefit(

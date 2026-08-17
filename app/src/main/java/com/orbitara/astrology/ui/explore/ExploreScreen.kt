@@ -42,12 +42,26 @@ import com.orbitara.astrology.utils.rememberHapticFeedback
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
+/** Product-level grouping used by the screen and pinned by a regression test. */
+internal object ExploreInformationArchitecture {
+    const val KNOW_YOURSELF = "Know yourself"
+    const val UNDERSTAND_TODAY = "Understand today"
+    const val EXPLORE = "Explore"
+
+    val features: Map<String, List<String>> = linkedMapOf(
+        KNOW_YOURSELF to listOf("Birth chart", "Numerology", "Palmistry"),
+        UNDERSTAND_TODAY to listOf("Daily reading", "Transits", "Weekly forecast"),
+        EXPLORE to listOf("Ask Orbitara", "Tarot", "Compatibility", "Vastu", "Gemstones"),
+    )
+}
+
 @Composable
 fun ExploreScreen(
     userProfile: UserProfile,
+    modifier: Modifier = Modifier,
     onNavigateToAsk: () -> Unit = {},
     onNavigateToTarot: () -> Unit = {},
-    modifier: Modifier = Modifier,
+    onNavigateToProfile: () -> Unit = {},
 ) {
     val sign = userProfile.zodiacSign
     var selectedZodiacIndex by remember { mutableIntStateOf(-1) }
@@ -138,16 +152,25 @@ fun ExploreScreen(
             rawPlanets = chartData.planets
             hasLiveTransitData = true
 
-            // Group planets by sign to detect real active planetary conjunctions
-            val conjunctionGroups = chartData.planets
+            // A shared sign is not a conjunction: bodies can be almost 30° apart inside one
+            // sign. Compare their actual longitudes with the same explicit 8° orb used by the
+            // transit engine, including wrap-around at 0°/360°.
+            val aspectBodies = chartData.planets
                 .filter { it.name.lowercase() in listOf("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn") }
-                .groupBy { it.rasiName }
-                .filter { it.value.size >= 2 }
+            val conjunctionPairs = aspectBodies.flatMapIndexed { index, first ->
+                aspectBodies.drop(index + 1).mapNotNull { second ->
+                    val separation = PlanetaryTransitEngine.angularSeparation(
+                        first.longitude,
+                        second.longitude,
+                    )
+                    if (separation <= 8.0) Triple(first, second, separation) else null
+                }
+            }
 
-            val conjunctionStories = conjunctionGroups.map { (rasi, planetsInRasi) ->
-                val planetNames = planetsInRasi.joinToString(" & ") { it.name }
-                val symbols = planetsInRasi.joinToString(" ") { p ->
-                    when(p.name.lowercase()) {
+            val conjunctionStories = conjunctionPairs.map { (first, second, separation) ->
+                val planetNames = "${first.name} & ${second.name}"
+                val symbols = listOf(first, second).joinToString(" ") { planet ->
+                    when(planet.name.lowercase()) {
                         "sun" -> "☉"
                         "moon" -> "☽"
                         "mars" -> "♂"
@@ -158,17 +181,20 @@ fun ExploreScreen(
                         else -> "☄"
                     }
                 }
+                val separationLabel = String.format(java.util.Locale.US, "%.1f°", separation)
                 PlanetTransitStory(
-                    id = "conjunction-$rasi",
+                    id = "conjunction-${first.name.lowercase()}-${second.name.lowercase()}",
                     name = "Conjunction",
                     symbol = symbols,
-                    placement = "$planetNames in $rasi",
+                    placement = "$planetNames · $separationLabel apart",
                     isPremium = false,
                     backgroundImageRes = R.drawable.transit_sun,
                     slides = listOf(
                         StorySlide(
-                            title = "Active Planetary Conjunction",
-                            description = "Today in the sky, $planetNames are aligned together in $rasi. This powerful conjunction amplifies intuition, focus, and cosmic momentum for all signs."
+                            title = "Current Sky Conjunction",
+                            description = "$planetNames are $separationLabel apart in the current sky, " +
+                                "within Orbitara's 8° conjunction orb. This describes the live sky; " +
+                                "a personal interpretation requires comparison with your natal chart."
                         )
                     )
                 )
@@ -256,7 +282,56 @@ fun ExploreScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             ExploreSectionHeading(
-                title = "Understand today",
+                title = ExploreInformationArchitecture.KNOW_YOURSELF,
+                subtitle = "Your chart, numbers and traditional self-reflection tools.",
+            )
+
+            Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                IosGroupedCard {
+                    IosListRow(
+                        title = "Birth chart",
+                        subtitle = "Your planets, signs and calculated placements",
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Medium)
+                            onNavigateToProfile()
+                        },
+                    )
+                    IosRowDivider()
+                    IosListRow(
+                        title = "Numerology",
+                        subtitle = "Traditional life path and personal-year calculations",
+                        trailingContent = { ProBadge() },
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Medium)
+                            if (isPremium) showSoulMetrics = true
+                            else SubscriptionManager.showPaywall(
+                                PaywallContext.FeatureGate("Numerology")
+                            )
+                        },
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
+                text = "TRADITIONAL PALM READING",
+                style = MaterialTheme.typography.labelSmall,
+                color = LabelSecondary,
+                modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
+                letterSpacing = 1.sp,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            PalmistryScanner(
+                userProfile = userProfile,
+                onNavigateToAsk = onNavigateToAsk,
+                modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
+            )
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            ExploreSectionHeading(
+                title = ExploreInformationArchitecture.UNDERSTAND_TODAY,
                 subtitle = "What the sky is doing, and what it means for you now.",
             )
 
@@ -561,26 +636,25 @@ fun ExploreScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // ── Palmistry Reading Scanner ──
-            Text(
-                text = "PALM READING",
-                style = MaterialTheme.typography.labelSmall,
-                color = LabelSecondary,
-                modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
-                letterSpacing = 1.sp,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            PalmistryScanner(
-                userProfile = userProfile,
-                onNavigateToAsk = onNavigateToAsk,
-                modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
+            ExploreSectionHeading(
+                title = ExploreInformationArchitecture.EXPLORE,
+                subtitle = "Questions, symbolic tools and relationship reflection.",
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
-            ExploreSectionHeading(
-                title = "Explore",
-                subtitle = "Everything else Orbitara can read for you.",
-            )
+            Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                IosGroupedCard {
+                    IosListRow(
+                        title = "Ask Orbitara",
+                        subtitle = "Interpret your chart and current context",
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Medium)
+                            onNavigateToAsk()
+                        },
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             // ── Hero Tarot Feature Banner ──
             Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
@@ -694,51 +768,20 @@ fun ExploreScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
 
-            // ── Premium Features Group ──
+            // ── Additional interpretive tools ──
             Text(
-                text = "PREMIUM REPORTS",
+                text = "MORE TO EXPLORE",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelSecondary,
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
                 letterSpacing = 1.sp,
             )
             Spacer(modifier = Modifier.height(8.dp))
-            // Two rows were removed from this list, and one of them was a dead control.
-            //
-            // **Palmistry Scanner.** A duplicate — the full scanner block already lives under
-            // "Know yourself" above — and its handler was broken for exactly the people who had
-            // paid for it:
-            //
-            //     onClick = { if (!isPremium) showPaywall(FeatureGate("Palmistry Scanner")) }
-            //
-            // There is no branch for a subscriber. A free user got the paywall; a Pro user tapped
-            // a row advertising a feature they owned and *nothing happened*. No navigation, no
-            // error, just a haptic. That is the worst kind of bug to ship because it is invisible
-            // in testing — a tester with a debug entitlement sees a row that does nothing and
-            // assumes the screen is unfinished rather than that the branch is missing.
-            //
-            // **Cosmic Tarot.** Also a duplicate: the hero banner under "Explore" navigates to the
-            // same destination with a far better surface.
-            //
-            // The rows went rather than the blocks, deliberately. The blocks are the richer
-            // entry points and predate this list; the list was added later and re-advertised
-            // things that already had homes, which is how the screen became a supermarket with
-            // two of several items.
             Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
                 IosGroupedCard {
                     IosListRow(
-                        title = "Numerology",
-                        subtitle = "Life path and soul number",
-                        trailingContent = { ProBadge() },
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Medium)
-                            if (isPremium) showSoulMetrics = true else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology"))
-                        }
-                    )
-                    IosRowDivider()
-                    IosListRow(
                         title = "Vastu Insights",
-                        subtitle = "Cosmic home alignment",
+                        subtitle = "Traditional spatial guidance",
                         trailingContent = { ProBadge() },
                         onClick = {
                             haptic.play(HapticFeedbackType.Medium)
@@ -748,7 +791,7 @@ fun ExploreScreen(
                     IosRowDivider()
                     IosListRow(
                         title = "Gemstones",
-                        subtitle = "Personalized stone recommendations",
+                        subtitle = "Traditional stone guide by Sun sign",
                         trailingContent = { ProBadge() },
                         onClick = {
                             haptic.play(HapticFeedbackType.Medium)
@@ -952,27 +995,10 @@ private fun ProBadge() {
  *
  * ## Why Explore needed grouping at all
  *
- * It was a flat vertical list of ten large feature blocks in the order they happened to be built:
- * daily card, journal, compatibility, palmistry, transits, tarot, natal chart, weekly report,
- * premium reports, zodiac signs. Nothing told the reader what kind of thing they were scrolling
- * past, so the screen read as a supermarket — every feature shouting at the same volume, and the
- * only way to find anything was to scroll the whole thing and remember where it was.
- *
- * Three areas, because there are genuinely only three questions a reader arrives with. What is
- * happening now (**Understand today**), what am I like (**Know yourself**), and what else can this
- * thing do (**Explore**). The blocks were reordered into those groups without altering a single
- * one of them internally — the surgery here is entirely structural, which is deliberate: mixing a
- * reorganisation with content edits in one pass makes a layout regression impossible to attribute.
- *
- * ## What this does not fix
- *
- * The reorganisation exposed real duplication rather than removing it. **Palmistry appears twice**
- * on this screen — once as a full scanner block and again as a row in the Premium Reports list —
- * and so does **Tarot**, as the hero banner and as another row in the same list. Both pairs
- * navigate to the same destinations. That is a content decision (which entry point is the real
- * one?) rather than a layout one, so it is left visible and documented here instead of being
- * quietly half-resolved. Whoever picks it up should delete the list rows, not the rich blocks: the
- * blocks are the better surfaces and the rows exist only because the list was added later.
+ * Three areas answer three distinct intents: understand yourself, understand today, and explore
+ * symbolic or relationship tools. Their membership is declared in
+ * [ExploreInformationArchitecture], which prevents later feature additions from silently
+ * rebuilding the flat “feature supermarket” this hierarchy replaced.
  *
  * ## Type
  *

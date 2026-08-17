@@ -272,7 +272,8 @@ sealed interface NatalChartResult {
  * unlock and happened to be offline was shown a complete, confident birth chart that
  * described nobody, precise to the arc-minute, which they could then print and share.
  * That function is gone, and this file has no path that produces a chart without a
- * response from the ephemeris service.
+ * real ephemeris response or a deterministic on-device calculation from the actual birth
+ * instant and coordinates.
  *
  * The birth date is required rather than defaulted. Substituting 1 January 1990 for a
  * missing date does not degrade a chart, it replaces it: every planet, house and
@@ -303,7 +304,6 @@ suspend fun getNatalChart(
     }.getOrNull() ?: return NatalChartResult.IncompleteBirthData
 
     val birthTime = parseBirthTimeTo24Hour(userProfile.birthTime) ?: UNKNOWN_BIRTH_TIME_NOON
-    Log.d("KundliData", "Birth time resolved: input='${userProfile.birthTime}' -> parsed='$birthTime' (noon fallback=${userProfile.birthTime.isNullOrBlank() || userProfile.birthTime.equals("Don't know", ignoreCase = true)})")
 
     // Resolved before the cache is consulted, and from local data only, so checking
     // freshness costs nothing.

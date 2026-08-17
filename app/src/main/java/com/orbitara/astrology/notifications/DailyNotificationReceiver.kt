@@ -128,7 +128,7 @@ class DailyNotificationReceiver : BroadcastReceiver() {
                 // Heads-up channel for transit events, and for any slot whose copy is
                 // time-critical — the night slot is normally quiet, but a streak expiring
                 // at midnight is useless if it sits unseen in the shade.
-                val channelId = if (type != DailyNotificationManager.TYPE_NIGHT_JOURNAL || copy.urgent)
+                val channelId = if (copy.urgent)
                     DailyNotificationManager.CHANNEL_ID_TRANSIT
                 else
                     DailyNotificationManager.CHANNEL_ID

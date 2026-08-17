@@ -18,9 +18,10 @@ firebase login
 
 ### Step 2: Set the server-side secrets
 
-These live in Google Secret Manager and are never exposed to the client app. The
-astrology credentials are required: without them the app has no source of real
-chart data, and it will show pre-generated fallback content instead.
+These live in Google Secret Manager and are never exposed to the client app. The v2
+function declarations explicitly bind them at runtime. Missing astrology credentials
+make live chart endpoints return an unavailable response; they never generate substitute
+planetary positions.
 
 ```bash
 firebase functions:secrets:set OPENROUTER_API_KEY
@@ -39,12 +40,6 @@ firebase functions:secrets:set ASTROLOGY_CLIENT_SECRET
 ```
 
 ```bash
-firebase functions:secrets:set BACKEND_API_KEY
-```
-
-`BACKEND_API_KEY` is a transitional credential only — see Step 4.
-
-```bash
 firebase functions:secrets:set REVENUECAT_WEBHOOK_SECRET
 ```
 
@@ -53,15 +48,8 @@ firebase functions:secrets:set REVENUECAT_SECRET_KEY
 ```
 
 ```bash
-firebase functions:secrets:set PUSH_ADMIN_SECRET
-```
-
-```bash
 firebase functions:secrets:set ADMOB_REWARDED_AD_UNIT_ID
 ```
-
-`PUSH_ADMIN_SECRET` is only for trusted notification automation. Send it as
-`x-push-admin-secret`; never include it in the Android app.
 
 Set the rewarded ad unit's server-side verification callback in AdMob to:
 `https://us-central1-YOUR_FIREBASE_PROJECT_ID.cloudfunctions.net/api/admob-reward`.
@@ -81,12 +69,10 @@ firebase deploy --only functions,firestore:rules
 
 ---
 
-### Step 4: Enable App Check enforcement (required before public release)
+### Step 4: Verify mandatory App Check (required before public release)
 
-`BACKEND_API_KEY` is compiled into the APK. Anyone who downloads the app from Play
-can unzip it and read the key, so on its own it does not identify a caller — it
-only adds a step. App Check replaces it with a per-device Play Integrity
-attestation that cannot be extracted from the binary.
+Orbitara does not ship a shared backend key. The API requires a per-device App Check
+attestation backed by Play Integrity.
 
 1. In the Firebase console, open **App Check** and register the Android app with
    the **Play Integrity** provider.
@@ -95,23 +81,15 @@ attestation that cannot be extracted from the binary.
 3. Deploy a build of the app that sends `X-Firebase-AppCheck` (any build from this
    revision onward does) and confirm in the function logs that requests are
    arriving with valid tokens.
-4. Only then close the legacy path — add this line to `backend/functions/.env`:
-
-```properties
-APPCHECK_REQUIRED=true
-```
-
-and redeploy:
+4. Redeploy and verify that requests without App Check return 401:
 
 ```bash
 firebase deploy --only functions
 ```
 
-Once set, a request with no valid App Check token is rejected with 401 and the
-embedded key stops being sufficient.
-
-Do not set `APPCHECK_REQUIRED=true` before step 3 is confirmed working: it will
-reject every request from every installed client, including released ones.
+App Check is enforced in code; there is no environment flag or shared-key bypass. Do not deploy
+this backend until step 3 is confirmed working, because clients without valid attestation are
+intentionally rejected with 401.
 
 ---
 

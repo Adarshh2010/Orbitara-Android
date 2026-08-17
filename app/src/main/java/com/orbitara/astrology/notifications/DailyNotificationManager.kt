@@ -100,6 +100,7 @@ object DailyNotificationManager {
         /** Shown in Profile's notification settings. */
         val label: String,
         val description: String,
+        val defaultEnabled: Boolean,
     )
 
     /**
@@ -114,15 +115,15 @@ object DailyNotificationManager {
      */
     val SLOTS: List<Slot> = listOf(
         Slot(TYPE_MORNING, ALARM_REQ_CODE_MORNING, 8, 0,
-            "Morning reading", "Today's chart and the transit that matters most"),
+            "Morning reading", "Today's chart and the transit that matters most", true),
         Slot(TYPE_MORNING_TAROT, ALARM_REQ_CODE_TAROT, 9, 0,
-            "Daily card", "A reminder to draw your card for the day"),
+            "Daily card", "A reminder to draw your card for the day", false),
         Slot(TYPE_AFTERNOON_VENUS, ALARM_REQ_CODE_AFTERNOON, 13, 30,
-            "Afternoon window", "Venus-hour guidance on love and money"),
+            "Afternoon reflection", "A calm midday prompt for love and money", false),
         Slot(TYPE_EVENING_MARS, ALARM_REQ_CODE_EVENING, 17, 30,
-            "Evening window", "Mars-hour push on what you have been putting off"),
+            "Evening reflection", "An end-of-day prompt for unfinished intentions", false),
         Slot(TYPE_NIGHT_JOURNAL, ALARM_REQ_CODE_NIGHT, 21, 0,
-            "Night reflection", "A journal nudge, and a warning if your streak is about to end"),
+            "Night reflection", "A journal nudge, and a warning if your streak is about to end", false),
     )
 
     private const val PREFS_NAME = "orbitara_notification_prefs"
@@ -133,7 +134,10 @@ object DailyNotificationManager {
     /** Whether [type] is enabled. Defaults to on, matching the previous behaviour. */
     fun isSlotEnabled(context: Context, type: String): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(slotKey(type), true)
+            .getBoolean(
+                slotKey(type),
+                SLOTS.firstOrNull { it.type == type }?.defaultEnabled ?: false,
+            )
 
     /**
      * Enable or disable one slot, and apply it immediately.

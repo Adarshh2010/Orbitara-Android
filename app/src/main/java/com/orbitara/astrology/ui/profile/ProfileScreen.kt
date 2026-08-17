@@ -238,7 +238,7 @@ fun ProfileScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-                            .background(AccentOrange.copy(alpha = 0.15f))
+                            .background(StardustGold.copy(alpha = 0.15f))
                             .clickable {
                                 haptic.play(HapticFeedbackType.Medium)
                                 showStreakRoadmap = true
@@ -246,12 +246,12 @@ fun ProfileScreen(
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Rounded.LocalFireDepartment, contentDescription = "Streak", tint = AccentOrange, modifier = Modifier.size(16.dp))
+                            Icon(imageVector = Icons.Rounded.LocalFireDepartment, contentDescription = "Streak", tint = StardustGold, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "$currentStreak Day Streak",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = AccentOrange,
+                                color = StardustGold,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -288,7 +288,12 @@ fun ProfileScreen(
                                     haptic.play(HapticFeedbackType.Medium)
                                     coroutineScope.launch {
                                         com.orbitara.astrology.utils.ShareUtils.shareNatalChart(
-                                            context, userProfile.name, shareableChart, selectedChartStyle
+                                            context = context,
+                                            userName = userProfile.name,
+                                            chart = shareableChart,
+                                            style = selectedChartStyle,
+                                            hasExactBirthTime =
+                                                !userProfile.hasUnknownBirthTime(),
                                         )
                                     }
                                 },
@@ -377,7 +382,11 @@ fun ProfileScreen(
                                             }
                                         ) { style ->
                                             when (style) {
-                                                "cosmic" -> CosmicWheel(natalChart = chart)
+                                                "cosmic" -> CosmicWheel(
+                                                    natalChart = chart,
+                                                    showTimeDependentData =
+                                                        !userProfile.hasUnknownBirthTime(),
+                                                )
                                                 "vedic" -> NorthIndianKundaliChart(
                                                     chartData = chart,
                                                     // A noon-cast chart must not present its
@@ -575,7 +584,7 @@ fun ProfileScreen(
                         // Subscription Row
                         IosListRow(
                             title = if (isPremium) "Pro Plan" else "Free Plan",
-                            subtitle = if (isPremium) "Active" else "Upgrade for unlimited access",
+                            subtitle = if (isPremium) "Active" else "Upgrade for Pro access",
                             trailingContent = if (!isPremium) {
                                 {
                                     Box(
@@ -641,7 +650,7 @@ fun ProfileScreen(
                         // one screen where the user is already looking at that number.
                         IosListRow(
                             title = "Invite Friends",
-                            subtitle = "You both get ${ReferralManager.rewardQuestions} free questions",
+                            subtitle = "Share Orbitara with someone you trust",
                             trailingContent = {
                                 Box(
                                     modifier = Modifier
@@ -870,6 +879,34 @@ fun ProfileScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
 
+                    val needsNotificationPermission =
+                        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                            androidx.core.content.ContextCompat.checkSelfPermission(
+                                context,
+                                android.Manifest.permission.POST_NOTIFICATIONS,
+                            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (needsNotificationPermission) {
+                        IosGroupedCard {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Text(
+                                    text = "Allow notifications to receive the moments you enable.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LabelSecondary,
+                                )
+                                TextButton(
+                                    onClick = {
+                                        (context.findActivity() as? com.orbitara.astrology.MainActivity)
+                                            ?.requestNotificationPermission()
+                                    },
+                                    contentPadding = PaddingValues(0.dp),
+                                ) {
+                                    Text("Allow notifications", color = AccentBlue)
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+
                     DailyNotificationManager.SLOTS.forEach { slot ->
                         // Read once per slot when the dialog opens, then owned locally so the
                         // switch responds instantly rather than waiting on a prefs round-trip.
@@ -930,7 +967,7 @@ fun ProfileScreen(
                     }
 
                     Text(
-                        text = "System notification permission is managed in Android settings.",
+                        text = "You can also change system notification permission in Android settings.",
                         style = MaterialTheme.typography.labelSmall,
                         color = LabelTertiary,
                         lineHeight = 15.sp,
@@ -1755,7 +1792,7 @@ private fun BirthDetailsEditorDialog(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "Leave empty if you do not know it. Noon is assumed, which keeps " +
-                        "planets accurate but makes the ascendant approximate.",
+                        "planet positions as estimates; Rising and houses are withheld.",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelTertiary,
                     lineHeight = 15.sp,

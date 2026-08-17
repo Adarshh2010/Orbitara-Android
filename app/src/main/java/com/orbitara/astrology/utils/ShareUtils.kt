@@ -95,7 +95,6 @@ object ShareUtils {
     // Card ids. Each one is three things at once — the cached file name, the analytics
     // content type, and the link's utm_medium — so they are named once and reused rather
     // than retyped at every call.
-    private const val CARD_MATCH = "match_card"
     private const val CARD_NATAL = "natal_chart"
     private const val CARD_READING = "reading"
     private const val CARD_STREAK = "streak"
@@ -108,73 +107,10 @@ object ShareUtils {
      * questions, and answers neither.
      */
     private fun cardInvitation(cardType: String): String = when (cardType) {
-        CARD_MATCH -> "Check your compatibility on Orbitara"
         CARD_NATAL -> "Get your free birth chart on Orbitara"
         CARD_READING -> "Read yours on Orbitara"
         CARD_STREAK -> "Start your streak on Orbitara"
         else -> "Read yours on Orbitara"
-    }
-
-    fun shareMatchCard(context: Context, userName: String, partnerName: String, score: Int) {
-        val bitmap = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        drawCardBackground(canvas)
-
-        val pct = score.coerceIn(0, 100)
-
-        val eyebrowPaint = Paint().apply {
-            color = Color.parseColor(GOLD)
-            textSize = 46f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-            letterSpacing = 0.3f
-        }
-        canvas.drawText("COSMIC COMPATIBILITY", CARD_W / 2f, 300f, eyebrowPaint)
-
-        // Names, auto-shrunk so long pairings never clip the edges.
-        val namePaint = Paint().apply {
-            color = Color.WHITE
-            textSize = 76f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
-        val u = userName.ifBlank { "You" }
-        val namesText = if (partnerName.isNotBlank()) "$u  &  $partnerName" else u
-        while (namePaint.measureText(namesText) > CARD_W - 160f && namePaint.textSize > 42f) {
-            namePaint.textSize = namePaint.textSize - 4f
-        }
-        canvas.drawText(namesText, CARD_W / 2f, 440f, namePaint)
-
-        drawScoreRing(canvas, CARD_W / 2f, 960f, 300f, pct)
-
-        val (verdict, accent) = when {
-            pct >= 90 -> "A match written in the stars" to CYAN
-            pct >= 75 -> "Strong cosmic alignment" to CYAN
-            pct >= 60 -> "A promising connection" to GOLD
-            pct >= 45 -> "Worth the cosmic effort" to GOLD
-            else -> "Karmic lessons ahead" to MUTED
-        }
-        val verdictPaint = Paint().apply {
-            color = Color.parseColor(accent)
-            textSize = 62f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
-        canvas.drawText(verdict, CARD_W / 2f, 1440f, verdictPaint)
-
-        val subPaint = Paint().apply {
-            color = Color.parseColor(MUTED)
-            textSize = 44f
-            textAlign = Paint.Align.CENTER
-            isAntiAlias = true
-        }
-        canvas.drawText("Traditional sun-sign compatibility index", CARD_W / 2f, 1520f, subPaint)
-
-        drawCardFooter(canvas, cardInvitation(CARD_MATCH))
-        shareBitmap(context, bitmap, CARD_MATCH, "My Cosmic Match", "Share Cosmic Match")
     }
 
     /**
@@ -191,6 +127,7 @@ object ShareUtils {
         userName: String,
         chart: com.orbitara.astrology.data.NatalChartData,
         style: String = "cosmic",
+        hasExactBirthTime: Boolean = true,
     ) {
         val bitmap = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -217,17 +154,24 @@ object ShareUtils {
         val centerY = 900f
         val radius = 400f
         if (style == "vedic") {
-            drawVedicSquare(canvas, chart, CARD_W / 2f, centerY, radius)
+            drawVedicSquare(
+                canvas, chart, CARD_W / 2f, centerY, radius,
+                showTimeDependentData = hasExactBirthTime,
+            )
         } else {
-            drawCosmicWheel(canvas, chart, CARD_W / 2f, centerY, radius)
+            drawCosmicWheel(
+                canvas, chart, CARD_W / 2f, centerY, radius,
+                showTimeDependentData = hasExactBirthTime,
+            )
         }
 
-        // The big three — the part people actually screenshot.
-        val bigThree = listOf(
-            "☉ Sun" to chart.sunSign,
-            "☽ Moon" to chart.moonSign,
-            "↑ Rising" to chart.ascendant,
-        )
+        // Rising is not an approximate personality trait: without a recorded time it is an
+        // unknown angle, so it is omitted from the artefact rather than printing the noon cast.
+        val keyPlacements = buildList {
+            add("☉ Sun" to chart.sunSign)
+            add("☽ Moon" to chart.moonSign)
+            if (hasExactBirthTime) add("↑ Rising" to chart.ascendant)
+        }
         val labelPaint = Paint().apply {
             color = Color.parseColor(MUTED)
             textSize = 40f
@@ -241,10 +185,20 @@ object ShareUtils {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
         }
-        bigThree.forEachIndexed { index, (label, value) ->
-            val x = CARD_W * (index + 0.5f) / 3f
+        keyPlacements.forEachIndexed { index, (label, value) ->
+            val x = CARD_W * (index + 0.5f) / keyPlacements.size
             canvas.drawText(label, x, 1500f, labelPaint)
             canvas.drawText(value, x, 1570f, valuePaint)
+        }
+
+        if (!hasExactBirthTime) {
+            labelPaint.textSize = 34f
+            canvas.drawText(
+                "Birth time unknown · Rising and houses withheld",
+                CARD_W / 2f,
+                1660f,
+                labelPaint,
+            )
         }
 
         drawCardFooter(canvas, cardInvitation(CARD_NATAL))
@@ -369,26 +323,18 @@ object ShareUtils {
     /**
      * The plain invite: no card, just the offer and the link.
      *
-     * Text rather than an image on purpose. The four cards above are shared because the
-     * user wants to show something off; this is shared because they want the credits, and
-     * a bare message goes anywhere — SMS, email, a group chat — without a picture to
-     * download first.
+     * Text rather than an image so it works equally well in SMS, email or a group chat.
      *
-     * The link carries the referral code when one has been registered. Without it the
-     * message still installs the app and still attributes the campaign; it simply pays
-     * nobody, which is the correct behaviour for the few seconds after a fresh sign-in
-     * before the code comes back.
+     * Referral rewards are disabled until grants are server-authoritative, so this carries
+     * campaign attribution without promising or attempting a wallet payout.
      */
     fun shareInvite(context: Context) {
-        val code = ReferralManager.shareCode(context)
-        val reward = ReferralManager.rewardQuestions
-
         val message = buildString {
             append("I've been using Orbitara for my birth chart and daily readings.")
             append("\n\n")
-            append("Install it with my link and we each get $reward free questions:")
+            append("If you want to explore your chart too, here is the app:")
             append("\n")
-            append(InviteLink.forInvite(code))
+            append(InviteLink.forInvite(referralCode = null))
         }
 
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -396,78 +342,14 @@ object ShareUtils {
             putExtra(Intent.EXTRA_SUBJECT, "Join me on Orbitara")
             putExtra(Intent.EXTRA_TEXT, message)
         }
-        // Coded vs uncoded rather than the code itself: one is a two-value dimension that
-        // says whether the loop is actually wired, the other is a unique string per user
-        // that would make the report unreadable and put an identifier in analytics.
         AnalyticsManager.logShare(
             contentType = "invite",
-            itemId = if (code != null) "coded" else "uncoded",
+            itemId = "uncoded",
         )
         context.startActivity(Intent.createChooser(intent, "Invite Friends"))
     }
 
     // ── Drawing helpers ──────────────────────────────────────────────────────
-
-    /**
-     * Hero compatibility dial for the match card. A soft radial glow sits behind a
-     * muted full-circle track; a gradient arc sweeps [percent] of the ring from the
-     * top; the score reads in the centre. Fully vector, so it stays crisp at 1080px.
-     */
-    private fun drawScoreRing(canvas: Canvas, cx: Float, cy: Float, radius: Float, percent: Int) {
-        val glowPaint = Paint().apply {
-            isAntiAlias = true
-            shader = android.graphics.RadialGradient(
-                cx, cy, radius * 1.5f,
-                intArrayOf(Color.parseColor("#3366FCF1"), Color.TRANSPARENT),
-                floatArrayOf(0f, 1f),
-                android.graphics.Shader.TileMode.CLAMP,
-            )
-        }
-        canvas.drawCircle(cx, cy, radius * 1.5f, glowPaint)
-
-        val stroke = 26f
-        val box = android.graphics.RectF(cx - radius, cy - radius, cx + radius, cy + radius)
-
-        val trackPaint = Paint().apply {
-            style = Paint.Style.STROKE
-            strokeWidth = stroke
-            color = Color.parseColor(MUTED)
-            alpha = 55
-            isAntiAlias = true
-        }
-        canvas.drawCircle(cx, cy, radius, trackPaint)
-
-        val arcPaint = Paint().apply {
-            style = Paint.Style.STROKE
-            strokeWidth = stroke
-            strokeCap = Paint.Cap.ROUND
-            isAntiAlias = true
-            shader = android.graphics.SweepGradient(
-                cx, cy,
-                intArrayOf(Color.parseColor(GOLD), Color.parseColor(CYAN), Color.parseColor(GOLD)),
-                floatArrayOf(0f, 0.5f, 1f),
-            )
-        }
-        canvas.drawArc(box, -90f, 360f * (percent / 100f), false, arcPaint)
-
-        val scorePaint = Paint().apply {
-            color = Color.WHITE
-            textSize = if (percent >= 100) 150f else 185f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
-        canvas.drawText("$percent / 100", cx, cy + 50f, scorePaint)
-
-        val labelPaint = Paint().apply {
-            color = Color.parseColor(MUTED)
-            textSize = 42f
-            textAlign = Paint.Align.CENTER
-            isAntiAlias = true
-            letterSpacing = 0.3f
-        }
-        canvas.drawText("COSMIC MATCH", cx, cy + 145f, labelPaint)
-    }
 
     /**
      * Vector ember for the streak card, drawn instead of the flame emoji.
@@ -549,6 +431,7 @@ object ShareUtils {
         cy: Float,
         radius: Float,
         palette: ChartPalette = ChartPalette.Midnight,
+        showTimeDependentData: Boolean = true,
     ) {
         // Proportions carried over from the composable, expressed against its outer radius.
         val outerRadius = radius
@@ -557,6 +440,7 @@ object ShareUtils {
         val coreRadius = radius * 0.391f
 
         val ascendantLongitude = chart.ascendantLongitudeOrNull()
+            .takeIf { showTimeDependentData }
         // Without an ascendant there is no orientation and there are no houses. The sign
         // ring is still absolute and still correct, so it is drawn from 0° Aries and the
         // house numbers and horizon are omitted rather than invented.
@@ -730,6 +614,7 @@ object ShareUtils {
         cy: Float,
         radius: Float,
         palette: ChartPalette = ChartPalette.Midnight,
+        showTimeDependentData: Boolean = true,
     ) {
         val side = radius * 2f
         val originX = cx - radius
@@ -763,6 +648,7 @@ object ShareUtils {
         canvas.drawLine(px(0f), py(0.5f), px(0.5f), py(0f), divider)
 
         val ascendantRashi = KundaliChartLayout.ascendantRashi(chart)
+            .takeIf { showTimeDependentData }
 
         val signPaint = Paint().apply {
             color = palette.glyph
@@ -771,7 +657,11 @@ object ShareUtils {
             isAntiAlias = true
             alpha = 200
         }
-        val byHouse = KundaliChartLayout.chartBodies(chart).groupBy { it.house }
+        val byHouse = if (showTimeDependentData) {
+            KundaliChartLayout.chartBodies(chart).groupBy { it.house }
+        } else {
+            emptyMap()
+        }
 
         for (house in 1..12) {
             val index = house - 1
@@ -1000,10 +890,8 @@ object ShareUtils {
         // untagged, so the card that caused it can never be identified. Attached here
         // rather than at the four call sites so no future card can ship without one.
         //
-        // The referral code rides along when there is one, which turns every card that was
-        // already being shared into a paid invite at no extra ask. It is null until the code
-        // has been registered — see ReferralManager.shareCode — and the link still works
-        // without it, so nothing here waits on the network.
+        // ReferralManager returns no code until rewards are owned by a trusted server
+        // transaction. The campaign link still attributes the share without promising payout.
         val message = buildString {
             append(title)
             append("\n\n")

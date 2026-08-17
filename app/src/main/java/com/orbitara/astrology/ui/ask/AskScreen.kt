@@ -128,11 +128,11 @@ fun AskScreen(
                 // a chip nobody understands is a chip nobody taps.
                 "Love" -> listOf("What pattern do I repeat in love?", "What do I need in a partner?", "When is love more supported?", "How can I communicate better?")
                 "Career" -> listOf("What work suits my chart?", "Where should I focus next?", "When is change more supported?", "What strength am I underusing?")
-                "Future" -> listOf("What is coming in 6 months?", "When will money improve?", "When will this hard time end?", "Which year is my best?", "What change should I expect?")
+                "Future" -> listOf("What themes may shape the next 6 months?", "When is financial planning more supported?", "What can help me through this period?", "Which upcoming period deserves attention?", "What change am I ready to make?")
                 "Self" -> listOf("What is my core strength?", "What am I learning now?", "Why do I react this way?", "How can I feel more grounded?")
                 "Compatibility" -> listOf("What dynamic do we create?", "Where do we misunderstand each other?", "What supports this bond?", "What should we work on?")
-                "Money" -> listOf("What is my money pattern?", "Where can I grow income?", "When is planning more supported?", "What blocks financial confidence?")
-                else -> listOf("What do the stars say today?")
+                "Money" -> listOf("What is my money pattern?", "What strengths shape how I earn?", "When is planning more supported?", "What blocks financial confidence?")
+                else -> listOf("What should I reflect on today?")
             }
         } else {
             val lastMsg = chatMessages.lastOrNull()

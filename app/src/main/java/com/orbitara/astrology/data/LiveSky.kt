@@ -77,8 +77,9 @@ sealed interface LiveSkyState {
     /** Where a set of positions came from. Both options are real astronomy. */
     enum class Source {
         /**
-         * Computed on this device from JPL Keplerian elements. Works offline, accurate to
-         * well under a degree, which is finer than any sign or nakshatra boundary needs.
+         * Computed on this device from approximate JPL Keplerian elements. Works offline;
+         * longitudes are approximate and can differ by roughly 1–2°, especially near a
+         * sign or nakshatra boundary.
          */
         ON_DEVICE,
 

@@ -60,6 +60,7 @@ object StreakManager {
     private const val KEY_CURRENT_STREAK = "current_streak"
     private const val KEY_LONGEST_STREAK = "longest_streak"
     private const val KEY_UNLOCKED_MILESTONES = "unlocked_milestones"
+    private const val KEY_MILESTONE_CONTENT_PREFIX = "milestone_content_"
     private const val KEY_RECOVERABLE_STREAK = "recoverable_streak"
     private const val KEY_RECOVERY_DEADLINE = "recovery_deadline"
     private const val KEY_MONTH_KEY = "month_key"
@@ -75,9 +76,6 @@ object StreakManager {
      */
     private const val KEY_LAST_FREEZE_GRANT_AT = "last_freeze_grant_at"
     private const val KEY_VACATION_UNTIL = "vacation_until"
-
-    /** Credit cost to buy back a lost streak. Premium restores for free. */
-    const val RESTORE_COST = 120
 
     /** Streaks shorter than this are not worth a recovery prompt. */
     private const val MIN_RECOVERABLE = 3
@@ -441,21 +439,16 @@ object StreakManager {
     /**
      * Buy back the streak lost to a missed day.
      *
-     * Free for premium subscribers; otherwise costs [RESTORE_COST] credits and fails
-     * (returning false, wallet untouched) when the balance is short. The offer is
-     * consumed either way on success, so a single break cannot be restored twice.
+     * Available to premium subscribers. The previous free-tier path deducted only the local
+     * wallet mirror, so the server restored those credits on the next sync while the streak
+     * remained restored. Until recovery is a server-owned transaction, failing closed keeps
+     * wallet and product state consistent.
      */
     fun restoreStreak(context: Context): Boolean {
         val recoverable = _streakState.value.recoverableStreak
         if (recoverable <= 0) return false
 
-        val wasFree = SubscriptionManager.isPremiumUser.value
-        if (!wasFree) {
-            if (SubscriptionManager.walletTokens.intValue < RESTORE_COST) return false
-            SubscriptionManager.setWalletTokens(
-                SubscriptionManager.walletTokens.intValue - RESTORE_COST
-            )
-        }
+        if (!SubscriptionManager.isPremiumUser.value) return false
 
         val prefs = getPrefs(context)
         val longest = maxOf(_streakState.value.longestStreak, recoverable)
@@ -477,7 +470,7 @@ object StreakManager {
         // app — a user spending 120 credits purely on loss aversion — and it emitted nothing.
         // wasFree separates the premium perk from the paid purchase; they are different
         // behaviours and averaging them together tells you about neither.
-        AnalyticsManager.logStreakRestored(restoredDays = recoverable, wasFree = wasFree)
+        AnalyticsManager.logStreakRestored(restoredDays = recoverable, wasFree = true)
         return true
     }
 
@@ -507,30 +500,27 @@ object StreakManager {
      * every 500 credits granted for showing up is roughly sixteen questions the user no longer
      * needs to buy or subscribe for.
      *
-     * The early milestones are now *readings*: a card pull, the weekly forecast, a deep reading, a
+     * The early milestones are now *readings*: a card pull, a weekly reflection, a deep reading, a
      * personal year report. Each is something the product already generates, each is worth more to
      * the user than the credits it replaces, and none of them is fungible — you cannot bank a
      * reading and spend it on something else, so it stays connected to the habit that earned it.
      *
-     * Credits are kept, deliberately, at the milestones far enough out that reaching them is a
-     * genuine investment (day 50 onward, and the 100-day centuries). At that distance a payout
-     * reads as recognition rather than as a wage.
+     * Later milestones continue as reflection rewards. Wallet grants are server-authoritative,
+     * so a local streak claim must never pretend to mint spendable credits.
      *
      * ## What a perk has to be
      *
      * Only things the app can actually deliver. `perk` is a display string and nothing enforces
-     * that it corresponds to a real feature, so every entry below names something that exists:
-     * the daily card (DailyCardPull), the weekly forecast (WeeklyForecastGraph), the deep-analysis
-     * reading tier (SubscriptionManager.isDeepAnalysisActive), and the hidden-mystery reading
-     * (PreGeneratedContent.hiddenMystery, surfaced by StreakRoadmapScreen). Inventing a perk here
-     * would be a promise the roadmap makes and the app cannot keep.
+     * that it corresponds to a real feature, so every entry below has a matching delivery path in
+     * StreakRoadmapScreen and cached content for reopening. Inventing a perk here would be a
+     * promise the roadmap makes and the app cannot keep.
      */
     fun milestonesFor(currentStreak: Int): List<StreakMilestone> {
         val list = mutableListOf(
             StreakMilestone(3, "Cosmic Spark", credits = 0, perk = "Cosmic Card pull"),
-            StreakMilestone(7, "Celestial Sight", credits = 0, perk = "Weekly Forecast"),
-            StreakMilestone(14, "Stellar Bloom", credits = 0, perk = "One deep reading"),
-            StreakMilestone(30, "The Void", credits = 0, perk = "Your personal year reading")
+            StreakMilestone(7, "Celestial Sight", credits = 0, perk = "Weekly reflection guide"),
+            StreakMilestone(14, "Stellar Bloom", credits = 0, perk = "One deep chart reflection"),
+            StreakMilestone(30, "Personal Year", credits = 0, perk = "Your personal year reading")
         )
 
         var nextDay = 50
@@ -547,7 +537,8 @@ object StreakManager {
                 StreakMilestone(
                     day = nextDay,
                     title = title,
-                    credits = if (nextDay % 100 == 0) 500 else 100
+                    credits = 0,
+                    perk = "Milestone reflection",
                 )
             )
             nextDay += if (nextDay < 100) 25 else 50
@@ -559,18 +550,25 @@ object StreakManager {
     fun milestoneFor(day: Int): StreakMilestone? =
         milestonesFor(maxOf(day, _streakState.value.currentStreak)).firstOrNull { it.day == day }
 
-    fun addTokens(context: Context, amount: Int) {
-        SubscriptionManager.addTokens(amount)
+    fun milestoneContent(context: Context, day: Int): String? =
+        getPrefs(context).getString("$KEY_MILESTONE_CONTENT_PREFIX$day", null)
+            ?.takeIf { it.isNotBlank() }
+
+    fun saveMilestoneContent(context: Context, day: Int, content: String) {
+        if (content.isBlank()) return
+        getPrefs(context).edit()
+            .putString("$KEY_MILESTONE_CONTENT_PREFIX$day", content.trim())
+            .apply()
     }
 
     /**
      * Claim a milestone the user has reached.
      *
-     * The credit amount is looked up from [milestonesFor] rather than passed in, so a
-     * caller cannot grant an amount that differs from what was displayed. Idempotent:
-     * the unlocked set is the guard, so a milestone can only ever pay out once.
+     * The reward is looked up from [milestonesFor] rather than passed in. Idempotent: the
+     * unlocked set is the guard, so a milestone can only ever unlock once.
      *
-     * @return credits granted by this call, or 0 if already claimed.
+     * @return the configured credit value. This is currently always zero because wallet grants
+     * are server-owned.
      */
     fun claimMilestone(context: Context, day: Int): Int {
         val prefs = getPrefs(context)
@@ -578,13 +576,12 @@ object StreakManager {
         if (!currentUnlocked.add(day)) return 0
 
         val reward = milestoneFor(day)?.credits ?: 0
-        if (reward > 0) SubscriptionManager.addTokens(reward)
 
         prefs.edit()
             .putStringSet(KEY_UNLOCKED_MILESTONES, currentUnlocked.map { it.toString() }.toSet())
             .apply()
         _streakState.value = _streakState.value.copy(unlockedMilestones = currentUnlocked)
-        // Fires once per milestone, guarded by the same `add` that guards the payout, so
+        // Fires once per milestone, guarded by the same `add` that guards the unlock, so
         // this counts people who genuinely reached day N rather than screen impressions.
         AnalyticsManager.logStreakMilestone(day)
         return reward
@@ -593,9 +590,7 @@ object StreakManager {
     /**
      * Mark milestones as already claimed **without** paying out.
      *
-     * Used by cloud restore: the restored wallet balance already contains those credits,
-     * so running them back through [claimMilestone] would pay a second time. Restoring
-     * the unlocked set separately keeps the Claim buttons correctly hidden.
+     * Used by cloud restore so restored milestones do not show Claim again.
      */
     fun markMilestonesUnlocked(context: Context, days: Collection<Int>) {
         if (days.isEmpty()) return

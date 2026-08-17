@@ -191,7 +191,8 @@ fun MainScreen(
                         3 -> ExploreScreen(
                             userProfile = userProfile,
                             onNavigateToAsk = { goToTab(1) },
-                            onNavigateToTarot = onNavigateToTarot
+                            onNavigateToTarot = onNavigateToTarot,
+                            onNavigateToProfile = { goToTab(4) },
                         )
                         4 -> ProfileScreen(
                             userProfile = userProfile,

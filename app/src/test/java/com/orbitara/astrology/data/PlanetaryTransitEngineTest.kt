@@ -29,6 +29,13 @@ import java.time.ZoneOffset
  */
 class PlanetaryTransitEngineTest {
 
+    @Test
+    fun `angular separation wraps across zero degrees`() {
+        assertEquals(2.0, PlanetaryTransitEngine.angularSeparation(359.0, 1.0), 0.0001)
+        assertEquals(180.0, PlanetaryTransitEngine.angularSeparation(0.0, 180.0), 0.0001)
+        assertEquals(29.0, PlanetaryTransitEngine.angularSeparation(1.0, 30.0), 0.0001)
+    }
+
     private fun jdOf(year: Int, month: Int, day: Int): Double =
         PlanetaryTransitEngine.julianDay(
             LocalDate.of(year, month, day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()

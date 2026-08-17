@@ -41,10 +41,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.PaywallContext
-import com.orbitara.astrology.data.PreGeneratedContent
+import com.orbitara.astrology.data.CosmicOracleManager
+import com.orbitara.astrology.data.NumerologyEngine
 import com.orbitara.astrology.data.StreakManager
 import com.orbitara.astrology.data.StreakMilestone
 import com.orbitara.astrology.data.SubscriptionManager
+import com.orbitara.astrology.data.TarotManager
 import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
@@ -110,9 +112,10 @@ fun StreakRoadmapScreen(
         onClose()
     }
 
-    var showMysteryDialog by remember { mutableStateOf(false) }
-    var mysteryText by remember { mutableStateOf("") }
-    var isFetchingMystery by remember { mutableStateOf(false) }
+    var showRewardDialog by remember { mutableStateOf(false) }
+    var rewardTitle by remember { mutableStateOf("Streak Reward") }
+    var rewardText by remember { mutableStateOf("") }
+    var isFetchingReward by remember { mutableStateOf(false) }
     var restoreError by remember { mutableStateOf<String?>(null) }
 
     val currentStreak = streakState.currentStreak
@@ -127,24 +130,85 @@ fun StreakRoadmapScreen(
         milestones.lastOrNull { it.day <= currentStreak }?.day ?: 0
     }
 
-    // The day-30 reveal is reachable twice — once when the milestone is claimed and
-    // again from "View Treasury Box" afterwards — so the fetch lives in one place.
-    val revealMystery: () -> Unit = {
-        isFetchingMystery = true
-        showMysteryDialog = true
-        scope.launch {
-            if (userProfile != null) {
-                val prompt = "Based on ${userProfile.name}'s birth profile (Zodiac: ${userProfile.zodiacSign?.name}, Birthplace: ${userProfile.birthPlace}), reveal a deep, secret cosmic truth about their destiny, karmic strength, and soul calling in 3 short, inspiring paragraphs."
-                mysteryText = com.orbitara.astrology.data.CosmicOracleManager.generateAskResponse(
-                    prompt,
-                    userProfile,
-                    "Astrology",
-                    true,
-                    PreGeneratedContent.hiddenMystery(userProfile),
-                    metered = false
-                )
+    // Every advertised reading reward opens something real. Generated rewards are cached under
+    // the milestone so reopening them cannot silently produce a different answer.
+    val openReward: (StreakMilestone) -> Unit = { milestone ->
+        rewardTitle = milestone.perk ?: milestone.title
+        rewardText = ""
+        showRewardDialog = true
+
+        val cached = StreakManager.milestoneContent(context, milestone.day)
+        if (cached != null) {
+            isFetchingReward = false
+            rewardText = cached
+        } else {
+            when (milestone.day) {
+                3 -> {
+                    val card = TarotManager.drawRandomCards(1).first()
+                    rewardText = buildString {
+                        append(card.name)
+                        append("\n\n")
+                        append(card.detailedMeaning)
+                        append("\n\nTraditional tarot interpretation. The card was drawn at random; it is not astronomical data or a prediction.")
+                    }
+                    StreakManager.saveMilestoneContent(context, milestone.day, rewardText)
+                    isFetchingReward = false
+                }
+                30 -> {
+                    val year = LocalDate.now().year
+                    val number = userProfile?.let {
+                        NumerologyEngine.personalYear(it.birthDay, it.birthMonth, year)
+                    }
+                    rewardText = if (number != null) {
+                        "Personal Year $number · $year\n\n" +
+                            NumerologyEngine.personalYearMeaning(number).orEmpty() +
+                            "\n\nTraditional numerology calculated from your birth day, birth month, and the calendar year. It is reflective guidance, not astronomy or a guaranteed forecast."
+                    } else {
+                        "Add a valid birth date to your profile to calculate this personal-year reading."
+                    }
+                    if (number != null) {
+                        StreakManager.saveMilestoneContent(context, milestone.day, rewardText)
+                    }
+                    isFetchingReward = false
+                }
+                7, 14 -> {
+                    val profile = userProfile
+                    if (profile == null) {
+                        rewardText = "Your profile is unavailable. Reopen this reward after your birth profile loads."
+                        isFetchingReward = false
+                    } else {
+                        isFetchingReward = true
+                        scope.launch {
+                            val prompt = if (milestone.day == 7) {
+                                "Create a concise weekly reflection guide for me. Use only verified natal or current-sky data explicitly present in your context. If live sky data is unavailable, say so and do not infer transits. Give three grounded reflection prompts, not predictions."
+                            } else {
+                                "Give me one deep chart reflection using only exact natal placements explicitly present in your context. Name the placement you use, explain the pattern in plain language, and end with one practical journaling prompt. If no verified natal chart is available, say so rather than inferring from my Sun sign."
+                            }
+                            val unavailable = "This generated reward is temporarily unavailable. Your milestone remains unlocked; tap View Reward to retry."
+                            rewardText = CosmicOracleManager.generateAskResponse(
+                                prompt = prompt,
+                                userProfile = profile,
+                                category = "Astrology",
+                                deepAnalysis = true,
+                                fallbackResponse = unavailable,
+                                metered = false,
+                            ).ifBlank { unavailable }
+                            if (rewardText != unavailable) {
+                                StreakManager.saveMilestoneContent(context, milestone.day, rewardText)
+                            }
+                            isFetchingReward = false
+                        }
+                    }
+                }
+                else -> {
+                    rewardText = "Day ${milestone.day} reflection\n\n" +
+                        "What has become easier since you began this ritual? What still asks " +
+                        "for your attention? Name one small way you want to carry this " +
+                        "consistency into the next chapter."
+                    StreakManager.saveMilestoneContent(context, milestone.day, rewardText)
+                    isFetchingReward = false
+                }
             }
-            isFetchingMystery = false
         }
     }
 
@@ -190,13 +254,17 @@ fun StreakRoadmapScreen(
                     isPremium = SubscriptionManager.isPremiumUser.value,
                     errorMessage = restoreError,
                     onRestore = {
-                        if (StreakManager.restoreStreak(context)) {
+                        if (!SubscriptionManager.isPremiumUser.value) {
+                            haptic.play(HapticFeedbackType.Medium)
+                            SubscriptionManager.showPaywall(
+                                PaywallContext.StreakRisk(streakState.recoverableStreak)
+                            )
+                        } else if (StreakManager.restoreStreak(context)) {
                             haptic.play(HapticFeedbackType.Success)
                             restoreError = null
                         } else {
                             haptic.play(HapticFeedbackType.Error)
-                            restoreError =
-                                "You need ${StreakManager.RESTORE_COST} credits to bring it back."
+                            restoreError = "This streak can no longer be restored."
                         }
                     },
                     // Someone who just lost a long streak and cannot afford the buy-back is
@@ -254,8 +322,8 @@ fun StreakRoadmapScreen(
                     // the same table this card rendered, so what was advertised is what
                     // gets granted.
                     StreakManager.claimMilestone(context, milestone.day)
-                    if (milestone.day == 30) {
-                        revealMystery()
+                    if (milestone.perk != null) {
+                        openReward(milestone)
                     } else if (milestone.day >= REVIEW_PROMPT_FROM_DAY) {
                         // The best moment this app ever gets to ask for a rating: a reward
                         // just landed, on a screen the user opened themselves, on the
@@ -266,9 +334,9 @@ fun StreakRoadmapScreen(
                         ReviewPrompter.requestReview(context, "streak_milestone_${milestone.day}")
                     }
                 },
-                onViewTreasury = {
+                onViewReward = { milestone ->
                     haptic.play(HapticFeedbackType.Medium)
-                    revealMystery()
+                    openReward(milestone)
                 },
             )
 
@@ -276,11 +344,12 @@ fun StreakRoadmapScreen(
         }
     }
 
-    if (showMysteryDialog) {
-        MysteryDialog(
-            isFetching = isFetchingMystery,
-            text = mysteryText,
-            onDismiss = { showMysteryDialog = false },
+    if (showRewardDialog) {
+        RewardDialog(
+            title = rewardTitle,
+            isFetching = isFetchingReward,
+            text = rewardText,
+            onDismiss = { showRewardDialog = false },
         )
     }
 }
@@ -299,7 +368,7 @@ private fun StreakTopBar(onClose: () -> Unit, onShare: () -> Unit) {
             Text(
                 text = "DAILY RITUAL",
                 style = OrbitaraEyebrow,
-                color = AccentOrange,
+                color = StardustGold,
             )
             Text(
                 text = "Your Streak",
@@ -309,7 +378,7 @@ private fun StreakTopBar(onClose: () -> Unit, onShare: () -> Unit) {
             )
         }
         IconButton(onClick = onShare) {
-            Icon(Icons.Rounded.Share, contentDescription = "Share streak", tint = AccentOrange)
+            Icon(Icons.Rounded.Share, contentDescription = "Share streak", tint = StardustGold)
         }
     }
 }
@@ -384,7 +453,7 @@ private fun StreakHero(currentStreak: Int, nextDay: Int, previousDay: Int) {
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                AccentOrange.copy(alpha = halo),
+                                StardustGold.copy(alpha = halo),
                                 Color.Transparent,
                             ),
                         ),
@@ -409,7 +478,7 @@ private fun StreakHero(currentStreak: Int, nextDay: Int, previousDay: Int) {
                 if (progress > 0f) {
                     drawArc(
                         brush = Brush.sweepGradient(
-                            colors = listOf(AccentOrange, AccentGold, AccentOrange),
+                            colors = listOf(StardustGold, AccentGold, StardustGold),
                         ),
                         startAngle = 130f,
                         sweepAngle = 280f * progress,
@@ -424,7 +493,7 @@ private fun StreakHero(currentStreak: Int, nextDay: Int, previousDay: Int) {
                 Icon(
                     imageVector = Icons.Rounded.LocalFireDepartment,
                     contentDescription = null,
-                    tint = AccentOrange,
+                    tint = StardustGold,
                     modifier = Modifier
                         .size(40.dp)
                         .graphicsLayer {
@@ -483,13 +552,13 @@ private fun RecoveryCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(AccentOrange.copy(alpha = 0.14f)),
+                        .background(StardustGold.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.HistoryToggleOff,
                         contentDescription = null,
-                        tint = AccentOrange,
+                        tint = StardustGold,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -513,7 +582,7 @@ private fun RecoveryCard(
                 text = if (isPremium) {
                     "Your subscription covers this. Restore it at no cost — today only."
                 } else {
-                    "Bring back your $lostStreak-day streak for ${StreakManager.RESTORE_COST} credits. Available today only."
+                    "Streak recovery is included with Pro. Upgrade today to bring back your $lostStreak-day streak."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = LabelSecondary,
@@ -521,7 +590,7 @@ private fun RecoveryCard(
             )
             Spacer(modifier = Modifier.height(14.dp))
             GoldenButton(
-                text = if (isPremium) "Restore Free" else "Restore for ${StreakManager.RESTORE_COST}",
+                text = if (isPremium) "Restore Free" else "Restore with Pro",
                 onClick = onRestore,
                 modifier = Modifier.fillMaxWidth().height(44.dp),
             )
@@ -530,7 +599,7 @@ private fun RecoveryCard(
                 Text(
                     text = errorMessage,
                     style = MaterialTheme.typography.bodySmall,
-                    color = AccentOrange,
+                    color = StardustGold,
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 TextButton(
@@ -571,7 +640,7 @@ private fun StreakStatsRow(longestStreak: Int, credits: Int, daysThisMonth: Int)
         )
         StatTile(
             icon = Icons.Rounded.CalendarMonth,
-            tint = AccentTeal,
+            tint = AccentBlue,
             value = "$daysThisMonth",
             label = "THIS MONTH",
             modifier = Modifier.weight(1f),
@@ -627,7 +696,7 @@ private fun NextRewardCard(milestone: StreakMilestone, currentStreak: Int) {
                     .clip(RoundedCornerShape(14.dp))
                     .background(
                         Brush.linearGradient(
-                            listOf(AccentGold.copy(alpha = 0.24f), AccentOrange.copy(alpha = 0.10f)),
+                            listOf(AccentGold.copy(alpha = 0.24f), StardustGold.copy(alpha = 0.10f)),
                         ),
                     ),
                 contentAlignment = Alignment.Center,
@@ -697,7 +766,7 @@ private fun MonthProgressCard(activeDays: Set<Int>) {
                 Text(
                     text = "${activeDays.size} of $daysInMonth days",
                     style = MaterialTheme.typography.labelSmall,
-                    color = AccentTeal,
+                    color = AccentBlue,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -724,13 +793,13 @@ private fun MonthProgressCard(activeDays: Set<Int>) {
                                 .aspectRatio(1f)
                                 .clip(RoundedCornerShape(9.dp))
                                 .background(
-                                    if (isActive) AccentOrange.copy(alpha = 0.22f)
+                                    if (isActive) StardustGold.copy(alpha = 0.22f)
                                     else SystemDarkGrouped.copy(alpha = 0.5f),
                                 )
                                 .then(
                                     if (isToday) Modifier.border(
                                         1.5.dp,
-                                        AccentOrange,
+                                        StardustGold,
                                         RoundedCornerShape(9.dp),
                                     ) else Modifier,
                                 ),
@@ -740,7 +809,7 @@ private fun MonthProgressCard(activeDays: Set<Int>) {
                                 text = "$day",
                                 fontSize = 11.sp,
                                 color = when {
-                                    isActive -> AccentOrange
+                                    isActive -> StardustGold
                                     isToday -> LabelPrimary
                                     else -> LabelQuaternary
                                 },
@@ -783,13 +852,13 @@ private fun StreakProtectionCard(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(AccentTeal.copy(alpha = 0.15f)),
+                        .background(AccentBlue.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = if (onVacation) Icons.Rounded.BeachAccess else Icons.Rounded.Shield,
                         contentDescription = null,
-                        tint = AccentTeal,
+                        tint = AccentBlue,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -805,7 +874,7 @@ private fun StreakProtectionCard(
                     Text(
                         text = when {
                             onVacation ->
-                                "Protected through ${vacationUntil!!.format(HOLD_DATE_FORMAT)}. " +
+                                "Protected through ${vacationUntil.format(HOLD_DATE_FORMAT)}. " +
                                     "Missed days will not break your run."
                             freezesAvailable > 0 ->
                                 "$freezesAvailable of ${StreakManager.MAX_FREEZES} banked. " +
@@ -830,7 +899,7 @@ private fun StreakProtectionCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-                        .background(AccentTeal.copy(alpha = 0.12f))
+                        .background(AccentBlue.copy(alpha = 0.12f))
                         .padding(12.dp),
                 ) {
                     Text(
@@ -840,7 +909,7 @@ private fun StreakProtectionCard(
                             "$freezesJustUsed freezes covered the days you missed. Your streak is intact."
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = AccentTeal,
+                        color = AccentBlue,
                         lineHeight = 18.sp,
                     )
                 }
@@ -852,7 +921,7 @@ private fun StreakProtectionCard(
                 Text(
                     text = "End hold",
                     style = MaterialTheme.typography.labelLarge,
-                    color = AccentTeal,
+                    color = AccentBlue,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(CosmicRadius.Small.dp))
@@ -877,7 +946,7 @@ private fun StreakProtectionCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(CosmicRadius.Full.dp))
-                                .background(AccentTeal.copy(alpha = 0.12f))
+                                .background(AccentBlue.copy(alpha = 0.12f))
                                 .clickable { onStartVacation(days) }
                                 .padding(horizontal = 14.dp, vertical = 7.dp)
                                 .semantics {
@@ -887,7 +956,7 @@ private fun StreakProtectionCard(
                             Text(
                                 text = "$days days",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = AccentTeal,
+                                color = AccentBlue,
                                 fontWeight = FontWeight.SemiBold,
                             )
                         }
@@ -940,7 +1009,7 @@ private fun PremiumPerkCard(isPremium: Boolean) {
                     text = if (isPremium) {
                         "Miss a day and you can restore your streak for free."
                     } else {
-                        "Subscribers restore a lost streak for free instead of ${StreakManager.RESTORE_COST} credits."
+                        "Subscribers can restore an eligible lost streak at no extra cost."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = LabelSecondary,
@@ -957,7 +1026,7 @@ private fun MilestoneTimeline(
     currentStreak: Int,
     unlockedMilestones: Set<Int>,
     onClaim: (StreakMilestone) -> Unit,
-    onViewTreasury: () -> Unit,
+    onViewReward: (StreakMilestone) -> Unit,
 ) {
     Text(
         text = "MILESTONES",
@@ -1000,12 +1069,12 @@ private fun MilestoneTimeline(
                         .size(34.dp)
                         .clip(CircleShape)
                         .background(
-                            if (isReached) AccentOrange.copy(alpha = 0.18f)
+                            if (isReached) StardustGold.copy(alpha = 0.18f)
                             else SystemDarkGrouped,
                         )
                         .border(
                             width = if (isReached) 1.5.dp else 1.dp,
-                            color = if (isReached) AccentOrange else SeparatorColor,
+                            color = if (isReached) StardustGold else SeparatorColor,
                             shape = CircleShape,
                         ),
                     contentAlignment = Alignment.Center,
@@ -1018,7 +1087,7 @@ private fun MilestoneTimeline(
                             else -> Icons.Rounded.Lock
                         },
                         contentDescription = null,
-                        tint = if (isReached) AccentOrange else LabelTertiary,
+                        tint = if (isReached) StardustGold else LabelTertiary,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -1027,7 +1096,7 @@ private fun MilestoneTimeline(
                         modifier = Modifier
                             .width(2.dp)
                             .height(if (isClaimable) 96.dp else 62.dp)
-                            .background(if (isReached) AccentOrange.copy(alpha = 0.45f) else SeparatorColor),
+                            .background(if (isReached) StardustGold.copy(alpha = 0.45f) else SeparatorColor),
                     )
                 }
             }
@@ -1059,14 +1128,14 @@ private fun MilestoneTimeline(
                 if (isClaimable) {
                     Spacer(modifier = Modifier.height(10.dp))
                     GoldenButton(
-                        text = if (milestone.day == 30) "Open Treasury Box" else "Claim Reward",
+                        text = "Claim Reward",
                         onClick = { onClaim(milestone) },
                         modifier = Modifier.height(38.dp),
                     )
-                } else if (milestone.day == 30 && isUnlocked) {
+                } else if (milestone.perk != null && isUnlocked) {
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
-                        onClick = onViewTreasury,
+                        onClick = { onViewReward(milestone) },
                         modifier = Modifier.height(38.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentPurple),
                         border = androidx.compose.foundation.BorderStroke(1.dp, AccentPurple),
@@ -1077,7 +1146,7 @@ private fun MilestoneTimeline(
                             modifier = Modifier.size(15.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("View Treasury Box", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("View Reward", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1086,7 +1155,7 @@ private fun MilestoneTimeline(
 }
 
 @Composable
-private fun MysteryDialog(isFetching: Boolean, text: String, onDismiss: () -> Unit) {
+private fun RewardDialog(title: String, isFetching: Boolean, text: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = SystemDarkElevated,
@@ -1094,7 +1163,7 @@ private fun MysteryDialog(isFetching: Boolean, text: String, onDismiss: () -> Un
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = AccentPurple)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Cosmic Revelation", color = LabelPrimary)
+                Text(text = title, color = LabelPrimary)
             }
         },
         text = {
@@ -1106,7 +1175,7 @@ private fun MysteryDialog(isFetching: Boolean, text: String, onDismiss: () -> Un
                     ShimmerTextBlock(lines = 5, lineHeight = 16.dp)
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "The cosmos is gathering your secrets...",
+                        text = "Preparing your reward...",
                         color = LabelSecondary,
                         style = MaterialTheme.typography.bodySmall,
                     )
