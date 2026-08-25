@@ -3,8 +3,8 @@ package com.orbitara.astrology.ui.onboarding
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,17 +14,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.border
-import androidx.compose.ui.text.font.FontWeight
-import com.orbitara.astrology.utils.HapticFeedbackType
-import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.orbitara.astrology.data.GeoLocationProvider
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
 
 // Comprehensive Worldwide & Indian Metropolises Autocomplete
@@ -80,8 +80,9 @@ fun BirthTimePlaceScreen(
     onTimePlaceCollected: (time: String, place: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
-    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val haptic = rememberHapticFeedback()
+    val scrollState = rememberScrollState()
 
     var selectedHour by remember { mutableIntStateOf(0) }
     var selectedMinute by remember { mutableIntStateOf(0) }
@@ -89,10 +90,11 @@ fun BirthTimePlaceScreen(
     var birthPlace by remember { mutableStateOf("") }
     var isTimeKnown by remember { mutableStateOf(true) }
 
-    // Instant local matches
+    // Instant local matches with 0ms delay as soon as 2 letters are typed
     val localMatches = remember(birthPlace) {
-        if (birthPlace.trim().length >= 2) {
-            allCities.filter { it.contains(birthPlace.trim(), ignoreCase = true) }.take(6)
+        val q = birthPlace.trim()
+        if (q.length >= 2) {
+            allCities.filter { it.contains(q, ignoreCase = true) }.take(5)
         } else {
             emptyList()
         }
@@ -101,21 +103,23 @@ fun BirthTimePlaceScreen(
     var remoteMatches by remember { mutableStateOf<List<String>>(emptyList()) }
     var suppressLookup by remember { mutableStateOf(false) }
 
+    // Fast debounced remote lookup
     LaunchedEffect(birthPlace) {
         if (suppressLookup) {
             suppressLookup = false
             return@LaunchedEffect
         }
-        if (birthPlace.trim().length < 2) {
+        val q = birthPlace.trim()
+        if (q.length < 2) {
             remoteMatches = emptyList()
             return@LaunchedEffect
         }
-        delay(250)
-        remoteMatches = GeoLocationProvider.searchCities(birthPlace).map { it.displayName }
+        delay(160)
+        remoteMatches = GeoLocationProvider.searchCities(q).map { it.displayName }
     }
 
     val citySuggestions = remember(remoteMatches, localMatches) {
-        (remoteMatches + localMatches).distinct().take(6)
+        (remoteMatches + localMatches).distinct().take(5)
     }
 
     fun getTimeString(): String {
@@ -131,7 +135,12 @@ fun BirthTimePlaceScreen(
         return String.format(java.util.Locale.US, "%02d:%02d", hour24, selectedMinute)
     }
 
-    Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(SystemDarkBackground)
+            .imePadding()
+    ) {
         StarfieldBackground(modifier = Modifier.fillMaxSize())
 
         Column(
@@ -141,14 +150,14 @@ fun BirthTimePlaceScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp),
         ) {
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
             Text(
                 text = "TIME & PLACE",
                 style = OrbitaraEyebrow,
                 color = AccentGold,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
-                letterSpacing = 2.sp
+                letterSpacing = 2.4.sp
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -166,13 +175,13 @@ fun BirthTimePlaceScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // Scrollable Form
+            // Main Scrollable Area
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
             ) {
                 // Analog Clock
                 if (isTimeKnown) {
@@ -188,7 +197,7 @@ fun BirthTimePlaceScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Time Toggle
                 Row(
@@ -196,7 +205,7 @@ fun BirthTimePlaceScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
                         .clickable { isTimeKnown = !isTimeKnown }
-                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                        .padding(vertical = 4.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(
@@ -215,7 +224,72 @@ fun BirthTimePlaceScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // ── SUGGESTIONS DISPLAYED ABOVE THE SEARCH BAR (Never covered by keyboard) ──
+                AnimatedVisibility(
+                    visible = citySuggestions.isNotEmpty() && birthPlace.trim().length >= 2,
+                    enter = fadeIn(tween(180)) + expandVertically(),
+                    exit = fadeOut(tween(140)) + shrinkVertically()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(SystemDarkElevated)
+                            .border(0.8.dp, AccentGold.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(CardBackgroundElevated)
+                                .padding(horizontal = 14.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "SELECT MATCHING CITY",
+                                style = OrbitaraEyebrow,
+                                color = AccentGold,
+                                fontSize = 10.sp,
+                                letterSpacing = 1.5.sp
+                            )
+                        }
+                        HorizontalDivider(color = SeparatorColor, thickness = 0.5.dp)
+
+                        citySuggestions.forEachIndexed { index, city ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        haptic.play(HapticFeedbackType.Selection)
+                                        suppressLookup = true
+                                        birthPlace = city
+                                        remoteMatches = emptyList()
+                                        keyboardController?.hide()
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "📍",
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.padding(end = 10.dp)
+                                    )
+                                    Text(
+                                        text = city,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = LabelPrimary,
+                                        maxLines = 1,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                            if (index < citySuggestions.lastIndex) {
+                                HorizontalDivider(color = SeparatorColor, thickness = 0.5.dp)
+                            }
+                        }
+                    }
+                }
 
                 // City Input Field
                 val shape = RoundedCornerShape(12.dp)
@@ -245,57 +319,12 @@ fun BirthTimePlaceScreen(
                     singleLine = true,
                 )
 
-                // Instant Autocomplete Suggestion Cards
-                if (citySuggestions.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(SystemDarkElevated)
-                            .border(0.5.dp, SeparatorColor, RoundedCornerShape(12.dp))
-                    ) {
-                        citySuggestions.forEachIndexed { index, city ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        haptic.play(HapticFeedbackType.Selection)
-                                        suppressLookup = true
-                                        birthPlace = city
-                                        remoteMatches = emptyList()
-                                        keyboardController?.hide()
-                                    }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "📍",
-                                        fontSize = 14.sp,
-                                        modifier = Modifier.padding(end = 10.dp)
-                                    )
-                                    Text(
-                                        text = city,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = LabelPrimary,
-                                        maxLines = 1,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                            }
-                            if (index < citySuggestions.lastIndex) {
-                                HorizontalDivider(color = SeparatorColor, thickness = 0.5.dp)
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
             }
 
-            // Bottom Continue CTA
+            // Bottom CTA
             Column(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 GoldenButton(
