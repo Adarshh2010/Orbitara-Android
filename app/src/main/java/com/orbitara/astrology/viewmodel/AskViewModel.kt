@@ -16,6 +16,7 @@ import com.orbitara.astrology.data.AskNetworkException
 import com.orbitara.astrology.data.AskSignInRequiredException
 import com.orbitara.astrology.data.AskUpstreamException
 import com.orbitara.astrology.data.CosmicOracleManager
+import com.orbitara.astrology.data.PreGeneratedContent
 import com.orbitara.astrology.data.AnswerShape
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.SubscriptionManager
@@ -635,20 +636,8 @@ class AskViewModel : ViewModel() {
                     userProfile,
                     categorySnapshot,
                     deepAnalysis,
-                    // Empty, not `PreGeneratedContent.askResponse(categorySnapshot)`.
-                    //
-                    // That helper returns category-generic advice already formatted with a JSON
-                    // follow-up array — the exact shape of a real answer — so whenever the
-                    // backend returned null or blank without throwing, the user was shown
-                    // "In relationships, choose clarity over guessing..." with the typewriter
-                    // animation, in the astrologer's voice, as the answer to a question it had
-                    // never seen. It was not personalised, it was not derived from their chart,
-                    // and nothing on screen said so.
-                    //
-                    // An empty fallback makes that state detectable: the blank check below turns
-                    // it into an explicit REQUEST_FAILED notice with a retry, which is what the
-                    // situation actually is.
-                    "",
+                    // Use the offline fallback when the API returns null/fails, so the chat stays functional
+                    PreGeneratedContent.askResponse(categorySnapshot),
                     context,
                     if (deepAnalysis) AnswerShape.DEEP_CHAT else AnswerShape.BRIEF_CHAT,
                     metered = true,

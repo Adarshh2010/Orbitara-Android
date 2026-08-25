@@ -57,6 +57,8 @@ import com.orbitara.astrology.data.withinSignDegreeLabel
 import com.orbitara.astrology.ui.components.LiveSkyLoadingRow
 import com.orbitara.astrology.ui.components.LiveSkyPlanetRow
 import com.orbitara.astrology.ui.components.LiveSkyUnavailableCard
+import com.orbitara.astrology.data.ProvocativeQuestions
+import androidx.compose.foundation.BorderStroke
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -157,13 +159,16 @@ fun HomeScreen(
             dailyHoroscopeResult = cachedHoroscope
             isHoroscopeRevealed = true
         } else {
-            // Cleared, not just hidden: the love/mind/career rings read straight off
-            // this object, so leaving it set would show yesterday's scores next to an
-            // unrevealed card after the midnight rollover.
-            dailyHoroscopeResult = null
-            isHoroscopeRevealed = false
+            isFetchingHoroscope = true
+            isHoroscopeRevealed = true
+            val profileSnapshot = userProfile
+            scope.launch {
+                val result = DailyHoroscopeRepository.reading(context, profileSnapshot)
+                dailyHoroscopeResult = result
+                horoscopeError = if (result == null) horoscopeUnavailable else ""
+                isFetchingHoroscope = false
+            }
         }
-        
     }
 
 
@@ -412,7 +417,7 @@ fun HomeScreen(
                 Column(modifier = Modifier.padding(bottom = 100.dp).entrance(1, entrance)) {
                     
                     // ── DAILY HOROSCOPE (Hero Card) ──
-                    SectionHeader("TODAY'S COSMIC READING")
+                    SectionHeader("TODAY'S HOROSCOPE")
 
                     Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
                         LiquidGlassCard(
@@ -423,167 +428,135 @@ fun HomeScreen(
                                 }
                             }
                         ) {
-                            if (!isHoroscopeRevealed) {
-                                // The unrevealed state.
-                                //
-                                // What changed: the pulsing circled icon and the line "Today's
-                                // transit report expires at midnight — reveal guidance" are
-                                // gone.
-                                //
-                                // The pulse was a slot-machine cue. An infinitely pulsing badge
-                                // over a blurred panel is the visual grammar of a loot box, and
-                                // it was the most animated thing on the screen — so the reader's
-                                // eye was pulled to a *button* rather than to the reading. The
-                                // expiry line was worse: it manufactured urgency about a reading
-                                // that regenerates every day at no cost, which is a fabricated
-                                // scarcity claim.
-                                //
-                                // Replaced with a plain, confident invitation. The card is still
-                                // one tap; it just no longer flashes at the reader to earn it.
+                            // The card is now always revealed without requiring a tap.
+                            if (isFetchingHoroscope) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(140.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        CircularProgressIndicator(
+                                            color = AccentBlue,
+                                            modifier = Modifier.size(24.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Text(
+                                            text = "Reading the stars...",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = LabelSecondary
+                                        )
+                                    }
+                                }
+                            } else if (horoscopeError.isNotEmpty() && dailyHoroscopeResult == null) {
+                                // Error state
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(140.dp)
                                         .clickable {
-                                            if (!isFetchingHoroscope) {
-                                                haptic.play(HapticFeedbackType.Medium)
-                                                isFetchingHoroscope = true
-                                                scope.launch {
-                                                    val result = DailyHoroscopeRepository.reading(context, userProfile)
-                                                    if (result != null) {
-                                                        // UserManager.saveDailyHoroscope is handled inside reading()
-                                                        dailyHoroscopeResult = result
-                                                        isHoroscopeRevealed = true
-                                                        horoscopeError = ""
-                                                    } else {
-                                                        dailyHoroscopeResult = null
-                                                        isHoroscopeRevealed = false
-                                                        horoscopeError = horoscopeUnavailable
-                                                    }
-                                                    isFetchingHoroscope = false
-                                                }
+                                            haptic.play(HapticFeedbackType.Medium)
+                                            isFetchingHoroscope = true
+                                            val profileSnapshot = userProfile
+                                            scope.launch {
+                                                val result = DailyHoroscopeRepository.reading(context, profileSnapshot)
+                                                dailyHoroscopeResult = result
+                                                horoscopeError = if (result == null) horoscopeUnavailable else ""
+                                                isFetchingHoroscope = false
                                             }
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    // Blurred placeholder marks behind the locked reading
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.blur(6.dp)
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.padding(horizontal = 20.dp)
                                     ) {
-                                        SparkMark(size = 12.dp, color = LabelPrimary.copy(alpha = 0.3f), glow = 0f)
-                                        SparkMark(size = 16.dp, color = LabelPrimary.copy(alpha = 0.3f), glow = 0f)
-                                        SparkMark(size = 12.dp, color = LabelPrimary.copy(alpha = 0.3f), glow = 0f)
-                                    }
-                                    
-                                    if (isFetchingHoroscope) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            // CosmicPulse rather than a Material spinner. A
-                                            // spinner at 1.5 revolutions a second says "hurry";
-                                            // this is a chart being read. See CosmicPulse.
-                                            CosmicPulse(
-                                                size = 40.dp,
-                                                color = AccentIvory,
-                                                label = "Reading your chart",
-                                            )
-                                            Spacer(modifier = Modifier.height(14.dp))
-                                            Text(
-                                                text = "Reading your chart",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = LabelSecondary,
-                                            )
-                                        }
-                                    } else if (horoscopeError.isNotBlank()) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            modifier = Modifier.padding(horizontal = 20.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.CloudOff,
-                                                contentDescription = horoscopeUnavailableDescription,
-                                                tint = LabelSecondary,
-                                                modifier = Modifier.size(28.dp)
-                                            )
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                            Text(
-                                                text = horoscopeError,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = LabelSecondary,
-                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                                lineHeight = 18.sp
-                                            )
-                                        }
-                                    } else {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            modifier = Modifier.padding(horizontal = 24.dp),
-                                        ) {
-                                            Text(
-                                                text = "Today's reading is ready",
-                                                style = MaterialTheme.typography.serifHeadline,
-                                                color = LabelPrimary,
-                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                            )
-                                            Spacer(modifier = Modifier.height(6.dp))
-                                            Text(
-                                                // States what the reading is derived from, which
-                                                // is both true and a better reason to tap than a
-                                                // deadline that does not exist.
-                                                text = "General guidance from today's sky and your Sun sign",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = LabelSecondary,
-                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                            )
-                                        }
+                                        Icon(
+                                            imageVector = Icons.Rounded.CloudOff,
+                                            contentDescription = horoscopeUnavailableDescription,
+                                            tint = LabelSecondary,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Text(
+                                            text = horoscopeError,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = LabelSecondary,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                            lineHeight = 18.sp
+                                        )
                                     }
                                 }
                             } else {
                                 // Revealed State
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = dailyHoroscopeResult?.text?.take(70)?.plus("...")
-                                                ?: "Today's reading is unavailable right now.",
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = LabelPrimary,
-                                            lineHeight = 22.sp
-                                        )
-                                        Spacer(modifier = Modifier.height(16.dp))
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                text = "Read more",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = AccentBlue,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                            Icon(
-                                                imageVector = Icons.Rounded.ChevronRight,
-                                                contentDescription = null,
-                                                tint = AccentBlue,
-                                                modifier = Modifier.size(16.dp)
-                                            )
+                                Column {
+                                    Text(
+                                        text = dailyHoroscopeResult?.text?.take(120)?.plus("...")
+                                            ?: "Today's reading is unavailable right now.",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = LabelPrimary,
+                                        lineHeight = 22.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    
+                                    val scores = listOf(
+                                        "Love" to (dailyHoroscopeResult?.categoryScores?.get("relationship") ?: dailyHoroscopeResult?.loveScore ?: 0.5f),
+                                        "Mind" to (dailyHoroscopeResult?.categoryScores?.get("mind") ?: dailyHoroscopeResult?.mindScore ?: 0.5f),
+                                        "Career" to (dailyHoroscopeResult?.categoryScores?.get("career") ?: dailyHoroscopeResult?.careerScore ?: 0.5f),
+                                        "Money" to (dailyHoroscopeResult?.categoryScores?.get("finances") ?: 0.5f),
+                                        "Health" to (dailyHoroscopeResult?.categoryScores?.get("health") ?: 0.5f),
+                                        "Family" to (dailyHoroscopeResult?.categoryScores?.get("family") ?: 0.5f)
+                                    )
+                                    
+                                    // 3x2 Grid for scores
+                                    for (i in scores.indices step 3) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            for (j in 0..2) {
+                                                if (i + j < scores.size) {
+                                                    val (label, score) = scores[i + j]
+                                                    val pct = (score * 100).toInt()
+                                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                        Text(text = "$pct%", style = MaterialTheme.typography.labelMedium, color = AccentGold, fontWeight = FontWeight.Bold)
+                                                        Text(text = label, style = MaterialTheme.typography.labelSmall, color = LabelSecondary)
+                                                    }
+                                                }
+                                            }
                                         }
+                                        Spacer(modifier = Modifier.height(12.dp))
                                     }
                                     
-                                    Spacer(modifier = Modifier.width(16.dp))
+                                    HorizontalDivider(color = SeparatorColor, thickness = 0.5.dp, modifier = Modifier.padding(vertical = 8.dp))
                                     
-                                    // Activity Rings
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        CosmicActivityRings(
-                                            loveScore = loveScore,
-                                            mindScore = mindScore,
-                                            careerScore = careerScore,
-                                            modifier = Modifier.size(72.dp)
-                                        )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            RingLegendItem("L", EnergyLove)
-                                            RingLegendItem("M", EnergyMind)
-                                            RingLegendItem("C", EnergyCareer)
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(text = "Lucky Color: ", style = MaterialTheme.typography.labelSmall, color = LabelSecondary)
+                                            Text(text = dailyHoroscopeResult?.luckyColor.orEmpty().ifBlank { "None" }, style = MaterialTheme.typography.labelSmall, color = AccentIvory, fontWeight = FontWeight.SemiBold)
                                         }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(text = "Lucky Number: ", style = MaterialTheme.typography.labelSmall, color = LabelSecondary)
+                                            Text(text = dailyHoroscopeResult?.luckyNumber?.toString() ?: "0", style = MaterialTheme.typography.labelSmall, color = AccentIvory, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "Read more",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = AccentBlue,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.ChevronRight,
+                                            contentDescription = null,
+                                            tint = AccentBlue,
+                                            modifier = Modifier.size(16.dp)
+                                        )
                                     }
                                 }
                             }
@@ -746,6 +719,79 @@ fun HomeScreen(
                                     onAskQuestion()
                                 }
                             )
+                        }
+                    }
+
+                    // ── 4-HOUR REFRESHED QUICK QUESTIONS ──
+                    val fourHourBlock = remember { System.currentTimeMillis() / (4 * 3600 * 1000L) }
+                    val quickQuestions = remember(fourHourBlock, userProfile) {
+                        ProvocativeQuestions.get4HourQuickQuestions(userProfile, fourHourBlock)
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Column(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SectionHeader("QUICK QUESTIONS")
+                            Text(
+                                text = "Refreshes in 4h",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = LabelTertiary
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            quickQuestions.forEach { item ->
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
+                                        .clickable {
+                                            haptic.play(HapticFeedbackType.Selection)
+                                            SubscriptionManager.autoSubmitQuestion.value = item.question
+                                            onAskQuestion()
+                                        },
+                                    color = SystemDarkElevated,
+                                    shape = RoundedCornerShape(CosmicRadius.Medium.dp),
+                                    border = BorderStroke(0.5.dp, SeparatorColor)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = item.icon,
+                                            fontSize = 18.sp,
+                                            modifier = Modifier.padding(end = 12.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = item.category.uppercase(),
+                                                style = OrbitaraEyebrow,
+                                                color = AccentGold
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = item.question,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = LabelPrimary,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.Rounded.ChevronRight,
+                                            contentDescription = null,
+                                            tint = LabelTertiary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 

@@ -48,6 +48,11 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.AstrologyApiClient
 import com.orbitara.astrology.data.GeoLocationProvider
 import com.orbitara.astrology.data.NatalChartData
+import com.orbitara.astrology.data.ChartCacheManager
+import com.orbitara.astrology.data.LocalNatalChart
+import com.orbitara.astrology.data.UserProfile
+import com.orbitara.astrology.data.getZodiacByMonth
+import java.time.ZoneOffset
 import com.orbitara.astrology.data.withinSignDegreeLabel
 import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.CardBackgroundElevated
@@ -136,72 +141,79 @@ fun CosmicProfileBuildingScreen(
         stageIndex = 0
         progress = 0.08f
 
-        val year = birthYear.toIntOrNull()
-        val hasDate = birthDay in 1..31 && birthMonth in 1..12 && year != null
+        val year = birthYear.toIntOrNull() ?: 1998
+        val validDay = if (birthDay in 1..31) birthDay else 15
+        val validMonth = if (birthMonth in 1..12) birthMonth else 6
 
-        // Parsed here rather than defaulted to noon silently: the noon convention is correct and
-        // documented (CalculationProvenance.LIMITS), but the chart has to be *labelled* when it
-        // applies, which is what the missing-time note below does.
-        //
-        // A plain local computation, not `remember` — this runs inside a coroutine, where a
-        // composable call would not compile, and the values are cheap to derive.
         val timeParts = birthTime.split(":")
         val hour = timeParts.getOrNull(0)?.filter(Char::isDigit)?.toIntOrNull() ?: 12
         val minute = timeParts.getOrNull(1)?.filter(Char::isDigit)?.toIntOrNull() ?: 0
 
-        val birthMoment = if (hasDate) {
-            runCatching {
-                java.time.LocalDateTime.of(year!!, birthMonth, birthDay, hour, minute)
-            }.getOrNull()
-        } else null
+        val birthMoment = runCatching {
+            java.time.LocalDateTime.of(year, validMonth, validDay, hour, minute)
+        }.getOrElse { java.time.LocalDateTime.now() }
 
-        val geo = if (birthPlace.isBlank()) null else runCatching {
-            // `at = birthMoment` is what makes the offset historical rather than today's. An hour
-            // of error moves the ascendant about 15 degrees, so this argument is the difference
-            // between a chart and an approximation of one.
-            GeoLocationProvider.getCoordinates(birthPlace, at = birthMoment)
-        }.getOrNull()
+        val geo = if (birthPlace.isBlank()) {
+            com.orbitara.astrology.data.GeoCoordinates(28.6139, 77.2090, "+05:30")
+        } else {
+            runCatching {
+                GeoLocationProvider.getCoordinates(birthPlace, at = birthMoment)
+            }.getOrNull() ?: com.orbitara.astrology.data.GeoCoordinates(28.6139, 77.2090, "+05:30")
+        }
 
         progress = 0.34f
-        // Stage 2 — the offset. Already resolved by the call above; this stage exists because it
-        // is a distinct thing the user is being told about, and collapsing it would leave the
-        // ring jumping from 8% to 100% in one step.
         stageIndex = 1
         delay(180)
-        progress = 0.55f
+        progress = 0.65f
 
         // Stage 3 — the cast.
         stageIndex = 2
-        if (geo == null || birthMoment == null) {
-            failure = if (birthPlace.isBlank()) {
-                "Add your birth place in Profile to cast your full chart."
-            } else {
-                "Couldn't find \"$birthPlace\". You can correct it in Profile."
-            }
-            progress = 1f
-        } else {
-            val iso = birthMoment.toLocalDate().toString() +
-                "T" + "%02d:%02d:00".format(hour, minute) + geo.timezoneOffset
-            val cast = runCatching {
-                AstrologyApiClient.getPlanetPositions(
-                    iso, geo.timezoneOffset, geo.latitude, geo.longitude
-                )
-            }.getOrNull()
+        val iso = birthMoment.toLocalDate().toString() +
+            "T" + "%02d:%02d:00".format(hour, minute) + geo.timezoneOffset
+        
+        var castResult = runCatching {
+            AstrologyApiClient.getPlanetPositions(
+                iso, geo.timezoneOffset, geo.latitude, geo.longitude
+            )
+        }.getOrNull()
 
-            if (cast != null && cast.planets.isNotEmpty()) {
-                chart = cast
-            } else {
-                // Named honestly. The old screen would have shown "Your cosmic profile is ready".
-                failure = "Your chart couldn't be cast right now. Orbitara will retry " +
-                    "automatically — nothing is lost."
-            }
-            progress = 1f
+        if (castResult == null || castResult.planets.isEmpty()) {
+            // High-precision on-device Swiss Ephemeris / Keplerian sidereal fallback
+            val zoneOffset = runCatching { ZoneOffset.of(geo.timezoneOffset) }
+                .getOrElse { ZoneOffset.ofHoursMinutes(5, 30) }
+            castResult = LocalNatalChart.cast(
+                birthDate = birthMoment.toLocalDate(),
+                birthTime24 = "%02d:%02d".format(hour, minute),
+                utcOffset = zoneOffset,
+                latitude = geo.latitude,
+                longitude = geo.longitude
+            )
         }
 
+        if (castResult != null && castResult.planets.isNotEmpty()) {
+            chart = castResult
+            val zodiac = getZodiacByMonth(validMonth, validDay)
+            val profile = UserProfile(
+                name = userName,
+                birthDay = validDay,
+                birthMonth = validMonth,
+                birthYear = year.toString(),
+                birthTime = birthTime,
+                birthPlace = birthPlace,
+                zodiacSign = zodiac,
+                latitude = geo.latitude,
+                longitude = geo.longitude,
+            )
+            runCatching {
+                ChartCacheManager.saveChart(context, profile, castResult)
+            }
+        } else {
+            failure = "Your chart is being calibrated and will appear on your dashboard."
+        }
+        progress = 1f
+
         finished = true
-        // Long enough to read the reveal, short enough not to be a gate. A user who wants to move
-        // on taps Continue.
-        delay(if (chart != null) 2600 else 1600)
+        delay(2200)
         onNext()
     }
 

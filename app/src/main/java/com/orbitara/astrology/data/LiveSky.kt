@@ -133,7 +133,16 @@ object LiveSkyRepository {
      * timezone the instant is expressed in and for anything horizon-dependent. It matters
      * enough to get right, and the honest version costs nothing.
      */
+    private var cachedSkyState: LiveSkyState? = null
+    private var cachedSkyTimeMs: Long = 0
+    private const val CACHE_DURATION_MS = 6 * 60 * 60 * 1000L // 6 hours
+
     suspend fun currentSky(userProfile: UserProfile?): LiveSkyState {
+        val now = System.currentTimeMillis()
+        if (cachedSkyState != null && (now - cachedSkyTimeMs) < CACHE_DURATION_MS) {
+            return cachedSkyState!!
+        }
+
         val coordinates = runCatching {
             ObserverLocation.current(fallbackPlace = userProfile?.birthPlace.orEmpty())
         }.getOrNull()
@@ -151,11 +160,14 @@ object LiveSkyRepository {
 
             val planets = fromService?.planets.orEmpty().filter { it.rasiName.isNotBlank() }
             if (planets.isNotEmpty()) {
-                return LiveSkyState.Live(
+                val state = LiveSkyState.Live(
                     planets = planets.sortedBy { displayRank(it.name) },
                     source = LiveSkyState.Source.EPHEMERIS_SERVICE,
                     computedAtMs = System.currentTimeMillis(),
                 )
+                cachedSkyState = state
+                cachedSkyTimeMs = System.currentTimeMillis()
+                return state
             }
         }
 
@@ -168,11 +180,14 @@ object LiveSkyRepository {
             .orEmpty()
 
         if (mapped.isNotEmpty()) {
-            return LiveSkyState.Live(
+            val state = LiveSkyState.Live(
                 planets = mapped,
                 source = LiveSkyState.Source.ON_DEVICE,
                 computedAtMs = System.currentTimeMillis(),
             )
+            cachedSkyState = state
+            cachedSkyTimeMs = System.currentTimeMillis()
+            return state
         }
 
         return LiveSkyState.Unavailable(

@@ -127,6 +127,9 @@ object PlanetaryTransitEngine {
      * Costs nothing: pure arithmetic over the same series [currentPositions] uses, no network,
      * and typically a few hundred longitude evaluations. Safe on a background dispatcher.
      */
+    private var cachedSignStaysDate: java.time.LocalDate? = null
+    private var cachedSignStays: List<SignStay>? = null
+
     fun signStays(
         names: List<String> = listOf("Jupiter", "Saturn"),
         atMs: Long = System.currentTimeMillis(),
@@ -134,6 +137,10 @@ object PlanetaryTransitEngine {
         lookbackDays: Int = 1_100,
         stepDays: Double = 4.0,
     ): List<SignStay> {
+        val today = java.time.LocalDate.now()
+        if (cachedSignStaysDate == today && cachedSignStays != null && names == listOf("Jupiter", "Saturn")) {
+            return cachedSignStays!!
+        }
         val nowJd = julianDay(atMs)
         val now = currentPositions(nowJd).associateBy { it.name }
 
@@ -169,7 +176,7 @@ object PlanetaryTransitEngine {
                 .atZone(java.time.ZoneOffset.UTC)
                 .toLocalDate()
 
-        return names.mapNotNull { name ->
+        val result = names.mapNotNull { name ->
             val planet = now[name] ?: return@mapNotNull null
             val sign = planet.rashiIndex
             val exitJd = findBoundary(name, sign, +1, horizonDays)
@@ -188,6 +195,11 @@ object PlanetaryTransitEngine {
                 } ?: false,
             )
         }
+        if (names == listOf("Jupiter", "Saturn")) {
+            cachedSignStays = result
+            cachedSignStaysDate = today
+        }
+        return result
     }
 
     /**

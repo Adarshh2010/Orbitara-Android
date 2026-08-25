@@ -61,7 +61,14 @@ fun VideoBackground(
 
     val exoPlayer = remember(videoUri) {
         ExoPlayer.Builder(context).build().apply {
-            val mediaItem = MediaItem.fromUri(videoUri)
+            val mediaItem = MediaItem.Builder()
+                .setUri(videoUri)
+                .setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(3500L)
+                        .build()
+                )
+                .build()
             setMediaItem(mediaItem)
             repeatMode = Player.REPEAT_MODE_ALL
             volume = 0f // Environmental background video is always muted

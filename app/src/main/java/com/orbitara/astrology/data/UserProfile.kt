@@ -43,4 +43,6 @@ data class UserProfile(
     val gender: String = "",
     val professionalStatus: String = "",
     val coreFocus: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
 )

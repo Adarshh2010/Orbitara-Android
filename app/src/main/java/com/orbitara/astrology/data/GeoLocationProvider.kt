@@ -36,41 +36,37 @@ object GeoLocationProvider {
         .build()
     private val jsonParser = Json { ignoreUnknownKeys = true }
 
+    private const val GEOAPIFY_API_KEY = "***REMOVED_GEOAPIFY_KEY***"
+
     /** Cache of query -> suggestions. Typing "mumbai" letter by letter must not fire six calls. */
     private val suggestionCache = LinkedHashMap<String, List<CitySuggestion>>()
-    private const val SUGGESTION_CACHE_LIMIT = 40
+    private const val SUGGESTION_CACHE_LIMIT = 60
 
     /**
-     * Live city search for the birth-place field.
+     * Live worldwide city search for the birth-place field.
      *
-     * Uses the same Open-Meteo geocoding service as [getCoordinates], so a name the
-     * user picks here is guaranteed to resolve to coordinates later — the failure mode
-     * of a separate offline dataset (a city that autocompletes but cannot be geocoded)
-     * is impossible by construction.
-     *
-     * Returns an empty list on any failure rather than throwing: the caller falls back
-     * to its local shortlist, so the field keeps working offline.
+     * Tier 1: Geoapify Autocomplete API (High-precision global coverage, small towns, districts).
+     * Tier 2: Open-Meteo Geocoding API (Fallback if Geoapify rate limit reached or offline).
      */
-    suspend fun searchCities(query: String, limit: Int = 6): List<CitySuggestion> =
+    suspend fun searchCities(query: String, limit: Int = 8): List<CitySuggestion> =
         withContext(Dispatchers.IO) {
             val trimmed = query.trim()
-            if (trimmed.length < 3) return@withContext emptyList()
+            if (trimmed.length < 2) return@withContext emptyList()
 
             val cacheKey = "${trimmed.lowercase()}|$limit"
             synchronized(suggestionCache) { suggestionCache[cacheKey] }?.let { return@withContext it }
 
             val encodedQuery = URLEncoder.encode(trimmed, "UTF-8")
-            val url =
-                "https://geocoding-api.open-meteo.com/v1/search?name=$encodedQuery&count=$limit&language=en&format=json"
-            val request = Request.Builder().url(url).get().build()
 
-            val results: List<CitySuggestion> = try {
+            // 1. Try Geoapify Autocomplete API
+            var results: List<CitySuggestion> = try {
+                val url = "https://api.geoapify.com/v1/geocode/autocomplete?text=$encodedQuery&type=city&format=json&limit=$limit&apiKey=$GEOAPIFY_API_KEY"
+                val request = Request.Builder().url(url).get().build()
                 client.newCall(request).execute().use { response ->
                     val bodyStr = if (response.isSuccessful) response.body?.string() else null
-                    if (bodyStr.isNullOrEmpty()) {
-                        emptyList()
-                    } else {
-                        jsonParser.decodeFromString<GeocodingResponse>(bodyStr).results
+                    if (bodyStr.isNullOrEmpty()) emptyList()
+                    else {
+                        jsonParser.decodeFromString<GeoapifyResponse>(bodyStr).results
                             ?.map { it.toSuggestion() }
                             ?.filter { it.displayName.isNotBlank() }
                             ?.distinctBy { it.displayName }
@@ -79,6 +75,35 @@ object GeoLocationProvider {
                 }
             } catch (e: Exception) {
                 emptyList()
+            }
+
+            // 2. Fallback to Open-Meteo if Geoapify returned empty or failed
+            if (results.isEmpty()) {
+                results = try {
+                    val url = "https://geocoding-api.open-meteo.com/v1/search?name=$encodedQuery&count=$limit&language=en&format=json"
+                    val request = Request.Builder().url(url).get().build()
+                    client.newCall(request).execute().use { response ->
+                        val bodyStr = if (response.isSuccessful) response.body?.string() else null
+                        if (bodyStr.isNullOrEmpty()) emptyList()
+                        else {
+                            jsonParser.decodeFromString<GeocodingResponse>(bodyStr).results
+                                ?.map { it.toSuggestion() }
+                                ?.filter { it.displayName.isNotBlank() }
+                                ?.distinctBy { it.displayName }
+                                ?: emptyList()
+                        }
+                    }
+                } catch (e: Exception) {
+                    emptyList()
+                }
+            }
+
+            // 3. Fallback to Pre-encoded Offline Cities Database
+            if (results.isEmpty()) {
+                results = OFFLINE_CITIES_BACKUP
+                    .filter { it.name.contains(trimmed, ignoreCase = true) }
+                    .take(limit)
+                    .map { CitySuggestion(it.name, it.latitude, it.longitude) }
             }
 
             if (results.isNotEmpty()) {
@@ -93,44 +118,7 @@ object GeoLocationProvider {
         }
 
     /**
-     * Resolves a birth place to coordinates and a UTC offset, or null when it cannot be
-     * resolved.
-     *
-     * Null is the important part. Every branch here used to return London
-     * (51.5074, -0.1278, "+00:00") — on a blank query, on a network failure, on a result
-     * with no timezone, on an unparseable timezone. The signature was already nullable and
-     * every caller was already written against null ([KundliData] returns no chart,
-     * [AstrologyApiClient.getLiveTransitsSummary] falls back to pre-generated copy, the
-     * screens fall back to a default latitude) — but none of those guards could ever fire.
-     *
-     * The cost landed hardest on the natal chart, which is a paid lifetime unlock. Houses
-     * and the ascendant are derived from the birth latitude, longitude and offset, so a
-     * silent substitution does not degrade the chart, it replaces it: the user is shown a
-     * complete, confident kundali cast for a city they have never been to, with no
-     * indication anything went wrong. A missing chart is recoverable; a wrong one that
-     * looks right is not.
-     *
-     * The one deliberate exception is a resolved city whose timezone the service omits or
-     * that the JVM cannot parse — see below.
-     *
-     * ## [at] is not optional for a natal chart
-     *
-     * A place does not have *a* UTC offset, it has one per instant. This used to resolve
-     * every offset at `Instant.now()`, which is right for a transit and wrong for a birth:
-     *
-     * - A user born in London in July 1990 was born at +01:00 (BST). Cast their chart in
-     *   December and `now` yields +00:00, so the birth instant is shifted an hour. One hour
-     *   moves the ascendant about 15° — half a sign — which changes the rising sign, every
-     *   house cusp, and therefore every placement in the kundali.
-     * - Worse, it made the chart *non-deterministic*: the same user got a different chart
-     *   depending on the month they first opened the app, and whichever one they happened to
-     *   get was then cached permanently.
-     * - Countries that have moved their standard offset outright (and the many that adopted
-     *   or dropped DST between 1950 and now) were wrong year-round, not just seasonally.
-     *
-     * Passing the birth local date-time resolves the offset from the tz database rules *at
-     * that moment*, which is the only correct answer. Callers plotting current transits pass
-     * null and get today's offset, which is correct for them.
+     * Resolves a birth place to coordinates and a UTC offset, or null when it cannot be resolved.
      */
     suspend fun getCoordinates(
         query: String,
@@ -138,39 +126,69 @@ object GeoLocationProvider {
     ): GeoCoordinates? = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext null
 
-        val encodedQuery = URLEncoder.encode(query, "UTF-8")
-        val url = "https://geocoding-api.open-meteo.com/v1/search?name=$encodedQuery&count=1&language=en&format=json"
+        val encodedQuery = URLEncoder.encode(query.trim(), "UTF-8")
 
-        val request = Request.Builder()
-            .url(url)
-            .get()
-            .build()
-
-        try {
+        // 1. Try Geoapify Geocoding
+        val geoapifyResult = try {
+            val url = "https://api.geoapify.com/v1/geocode/search?text=$encodedQuery&type=city&format=json&limit=1&apiKey=$GEOAPIFY_API_KEY"
+            val request = Request.Builder().url(url).get().build()
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext null
-                val bodyStr = response.body?.string()
-                if (bodyStr.isNullOrEmpty()) return@withContext null
-
-                val result = jsonParser.decodeFromString<GeocodingResponse>(bodyStr)
-                val topResult = result.results?.firstOrNull() ?: return@withContext null
-
-                // A timezone we cannot resolve is not a place we cannot resolve. The
-                // latitude and longitude are real and are what the houses are actually
-                // cast from; only the offset is missing, and it is derivable from the
-                // longitude closely enough to be better than discarding a good match.
-                // Fifteen degrees of longitude is one hour, so this lands on the correct
-                // nominal zone for the great majority of places and is off by at most an
-                // hour where political borders cut across it.
-                val offset = topResult.timezone
-                    ?.let { zoneOffsetFor(it, at) }
-                    ?: approximateOffsetFromLongitude(topResult.longitude)
-
-                return@withContext GeoCoordinates(topResult.latitude, topResult.longitude, offset)
+                val bodyStr = if (response.isSuccessful) response.body?.string() else null
+                if (bodyStr.isNullOrEmpty()) null
+                else jsonParser.decodeFromString<GeoapifyResponse>(bodyStr).results?.firstOrNull()
             }
         } catch (e: Exception) {
             null
         }
+
+        if (geoapifyResult != null) {
+            val tz = geoapifyResult.timezone?.name
+            val offset = if (tz != null) zoneOffsetFor(tz, at) else geoapifyResult.timezone?.offset_STD
+            val resolvedOffset = offset ?: approximateOffsetFromLongitude(geoapifyResult.lon)
+            return@withContext GeoCoordinates(
+                latitude = geoapifyResult.lat,
+                longitude = geoapifyResult.lon,
+                timezoneOffset = resolvedOffset
+            )
+        }
+
+        // 2. Fallback to Open-Meteo Geocoding
+        val url = "https://geocoding-api.open-meteo.com/v1/search?name=$encodedQuery&count=1&language=en&format=json"
+        val request = Request.Builder().url(url).get().build()
+
+        val openMeteoResult = try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) null
+                else {
+                    val bodyStr = response.body?.string()
+                    if (bodyStr.isNullOrEmpty()) null
+                    else jsonParser.decodeFromString<GeocodingResponse>(bodyStr).results?.firstOrNull()
+                }
+            }
+        } catch (e: Exception) {
+            null
+        }
+
+        if (openMeteoResult != null) {
+            val offset = openMeteoResult.timezone
+                ?.let { zoneOffsetFor(it, at) }
+                ?: approximateOffsetFromLongitude(openMeteoResult.longitude)
+            return@withContext GeoCoordinates(openMeteoResult.latitude, openMeteoResult.longitude, offset)
+        }
+
+        // 3. Fallback to Pre-encoded Offline Cities Database
+        val localMatch = OFFLINE_CITIES_BACKUP.firstOrNull {
+            query.contains(it.name, ignoreCase = true) || it.name.contains(query, ignoreCase = true)
+        }
+        if (localMatch != null) {
+            return@withContext GeoCoordinates(
+                latitude = localMatch.latitude,
+                longitude = localMatch.longitude,
+                timezoneOffset = localMatch.timezoneOffset
+            )
+        }
+
+        return@withContext null
     }
 
     /**
@@ -216,6 +234,46 @@ object GeoLocationProvider {
 }
 
 @Serializable
+private data class GeoapifyResponse(
+    val results: List<GeoapifyResult>? = null
+)
+
+@Serializable
+private data class GeoapifyResult(
+    val lat: Double,
+    val lon: Double,
+    val city: String? = null,
+    val state: String? = null,
+    val country: String? = null,
+    val formatted: String? = null,
+    val timezone: GeoapifyTimezone? = null
+)
+
+@Serializable
+private data class GeoapifyTimezone(
+    val name: String? = null,
+    val offset_STD: String? = null,
+    val offset_STD_seconds: Int? = null
+)
+
+private fun GeoapifyResult.toSuggestion(): CitySuggestion {
+    val cleanName = if (!formatted.isNullOrBlank()) {
+        formatted
+    } else {
+        listOfNotNull(
+            city?.takeIf { it.isNotBlank() },
+            state?.takeIf { it.isNotBlank() },
+            country?.takeIf { it.isNotBlank() },
+        ).joinToString(", ")
+    }
+    return CitySuggestion(
+        displayName = cleanName,
+        latitude = lat,
+        longitude = lon,
+    )
+}
+
+@Serializable
 private data class GeocodingResponse(
     val results: List<GeocodingResult>? = null
 )
@@ -242,4 +300,110 @@ private fun GeocodingResult.toSuggestion(): CitySuggestion = CitySuggestion(
     ).joinToString(", "),
     latitude = latitude,
     longitude = longitude,
+)
+
+data class OfflineCity(
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val timezoneOffset: String
+)
+
+private val OFFLINE_CITIES_BACKUP = listOf(
+    // India Major Metros & Cities
+    OfflineCity("Mumbai, Maharashtra, India", 19.0760, 72.8777, "+05:30"),
+    OfflineCity("Delhi, NCR, India", 28.6139, 77.2090, "+05:30"),
+    OfflineCity("Bangalore, Karnataka, India", 12.9716, 77.5946, "+05:30"),
+    OfflineCity("Hyderabad, Telangana, India", 17.3850, 78.4867, "+05:30"),
+    OfflineCity("Ahmedabad, Gujarat, India", 23.0225, 72.5714, "+05:30"),
+    OfflineCity("Chennai, Tamil Nadu, India", 13.0827, 80.2707, "+05:30"),
+    OfflineCity("Kolkata, West Bengal, India", 22.5726, 88.3639, "+05:30"),
+    OfflineCity("Pune, Maharashtra, India", 18.5204, 73.8567, "+05:30"),
+    OfflineCity("Jaipur, Rajasthan, India", 26.9124, 75.7873, "+05:30"),
+    OfflineCity("Lucknow, Uttar Pradesh, India", 26.8467, 80.9462, "+05:30"),
+    OfflineCity("Kanpur, Uttar Pradesh, India", 26.4499, 80.3319, "+05:30"),
+    OfflineCity("Nagpur, Maharashtra, India", 21.1458, 79.0882, "+05:30"),
+    OfflineCity("Indore, Madhya Pradesh, India", 22.7196, 75.8577, "+05:30"),
+    OfflineCity("Thane, Maharashtra, India", 19.2183, 72.9781, "+05:30"),
+    OfflineCity("Bhopal, Madhya Pradesh, India", 23.2599, 77.4126, "+05:30"),
+    OfflineCity("Visakhapatnam, Andhra Pradesh, India", 17.6868, 83.2185, "+05:30"),
+    OfflineCity("Patna, Bihar, India", 25.5941, 85.1376, "+05:30"),
+    OfflineCity("Vadodara, Gujarat, India", 22.3072, 73.1812, "+05:30"),
+    OfflineCity("Ghaziabad, Uttar Pradesh, India", 28.6692, 77.4538, "+05:30"),
+    OfflineCity("Ludhiana, Punjab, India", 30.9010, 75.8573, "+05:30"),
+    OfflineCity("Agra, Uttar Pradesh, India", 27.1767, 78.0081, "+05:30"),
+    OfflineCity("Nashik, Maharashtra, India", 19.9975, 73.7898, "+05:30"),
+    OfflineCity("Ranchi, Jharkhand, India", 23.3441, 85.3096, "+05:30"),
+    OfflineCity("Faridabad, Haryana, India", 28.4089, 77.3178, "+05:30"),
+    OfflineCity("Meerut, Uttar Pradesh, India", 28.9845, 77.7064, "+05:30"),
+    OfflineCity("Rajkot, Gujarat, India", 22.3039, 70.8022, "+05:30"),
+    OfflineCity("Varanasi, Uttar Pradesh, India", 25.3176, 82.9739, "+05:30"),
+    OfflineCity("Srinagar, Jammu & Kashmir, India", 34.0837, 74.7973, "+05:30"),
+    OfflineCity("Amritsar, Punjab, India", 31.6340, 74.8723, "+05:30"),
+    OfflineCity("Chandigarh, India", 30.7333, 76.7794, "+05:30"),
+    OfflineCity("Guwahati, Assam, India", 26.1445, 91.7362, "+05:30"),
+    OfflineCity("Mysore, Karnataka, India", 12.2958, 76.6394, "+05:30"),
+    OfflineCity("Surat, Gujarat, India", 21.1702, 72.8311, "+05:30"),
+    OfflineCity("Coimbatore, Tamil Nadu, India", 11.0168, 76.9558, "+05:30"),
+    OfflineCity("Kochi, Kerala, India", 9.9312, 76.2673, "+05:30"),
+    OfflineCity("Dehradun, Uttarakhand, India", 30.3165, 78.0322, "+05:30"),
+    OfflineCity("Udaipur, Rajasthan, India", 24.5854, 73.7125, "+05:30"),
+    OfflineCity("Goa, India", 15.2993, 74.1240, "+05:30"),
+    OfflineCity("Noida, Uttar Pradesh, India", 28.5355, 77.3910, "+05:30"),
+
+    // USA & Canada
+    OfflineCity("New York, NY, USA", 40.7128, -74.0060, "-05:00"),
+    OfflineCity("Los Angeles, CA, USA", 34.0522, -118.2437, "-08:00"),
+    OfflineCity("Chicago, IL, USA", 41.8781, -87.6298, "-06:00"),
+    OfflineCity("Houston, TX, USA", 29.7604, -95.3698, "-06:00"),
+    OfflineCity("San Francisco, CA, USA", 37.7749, -122.4194, "-08:00"),
+    OfflineCity("San Diego, CA, USA", 32.7157, -117.1611, "-08:00"),
+    OfflineCity("Austin, TX, USA", 30.2672, -97.7431, "-06:00"),
+    OfflineCity("Dallas, TX, USA", 32.7767, -96.7970, "-06:00"),
+    OfflineCity("Seattle, WA, USA", 47.6062, -122.3321, "-08:00"),
+    OfflineCity("Boston, MA, USA", 42.3601, -71.0589, "-05:00"),
+    OfflineCity("Miami, FL, USA", 25.7617, -80.1918, "-05:00"),
+    OfflineCity("Denver, CO, USA", 39.7392, -104.9903, "-07:00"),
+    OfflineCity("Atlanta, GA, USA", 33.7490, -84.3880, "-05:00"),
+    OfflineCity("Toronto, ON, Canada", 43.6532, -79.3832, "-05:00"),
+    OfflineCity("Vancouver, BC, Canada", 49.2827, -123.1207, "-08:00"),
+    OfflineCity("Montreal, QC, Canada", 45.5017, -73.5673, "-05:00"),
+
+    // UK & Europe
+    OfflineCity("London, UK", 51.5074, -0.1278, "+00:00"),
+    OfflineCity("Manchester, UK", 53.4808, -2.2426, "+00:00"),
+    OfflineCity("Birmingham, UK", 52.4862, -1.8904, "+00:00"),
+    OfflineCity("Paris, France", 48.8566, 2.3522, "+01:00"),
+    OfflineCity("Berlin, Germany", 52.5200, 13.4050, "+01:00"),
+    OfflineCity("Munich, Germany", 48.1351, 11.5820, "+01:00"),
+    OfflineCity("Frankfurt, Germany", 50.1109, 8.6821, "+01:00"),
+    OfflineCity("Rome, Italy", 41.9028, 12.4964, "+01:00"),
+    OfflineCity("Milan, Italy", 45.4642, 9.1900, "+01:00"),
+    OfflineCity("Madrid, Spain", 40.4168, -3.7038, "+01:00"),
+    OfflineCity("Barcelona, Spain", 41.3851, 2.1734, "+01:00"),
+    OfflineCity("Amsterdam, Netherlands", 52.3676, 4.9041, "+01:00"),
+    OfflineCity("Vienna, Austria", 48.2082, 16.3738, "+01:00"),
+    OfflineCity("Zurich, Switzerland", 47.3769, 8.5417, "+01:00"),
+    OfflineCity("Dublin, Ireland", 53.3498, -6.2603, "+00:00"),
+    OfflineCity("Stockholm, Sweden", 59.3293, 18.0686, "+01:00"),
+
+    // Middle East & Africa
+    OfflineCity("Dubai, UAE", 25.2048, 55.2708, "+04:00"),
+    OfflineCity("Abu Dhabi, UAE", 24.4539, 54.3773, "+04:00"),
+    OfflineCity("Doha, Qatar", 25.2854, 51.5310, "+03:00"),
+    OfflineCity("Riyadh, Saudi Arabia", 24.7136, 46.6753, "+03:00"),
+    OfflineCity("Istanbul, Turkey", 41.0082, 28.9784, "+03:00"),
+    OfflineCity("Cairo, Egypt", 30.0444, 31.2357, "+02:00"),
+    OfflineCity("Johannesburg, South Africa", -26.2041, 28.0473, "+02:00"),
+
+    // Asia & Pacific
+    OfflineCity("Singapore", 1.3521, 103.8198, "+08:00"),
+    OfflineCity("Tokyo, Japan", 35.6762, 139.6503, "+09:00"),
+    OfflineCity("Osaka, Japan", 34.6937, 135.5023, "+09:00"),
+    OfflineCity("Seoul, South Korea", 37.5665, 126.9780, "+09:00"),
+    OfflineCity("Bangkok, Thailand", 13.7563, 100.5018, "+07:00"),
+    OfflineCity("Kuala Lumpur, Malaysia", 3.1390, 101.6869, "+08:00"),
+    OfflineCity("Sydney, Australia", -33.8688, 151.2093, "+10:00"),
+    OfflineCity("Melbourne, Australia", -37.8136, 144.9631, "+10:00"),
+    OfflineCity("Auckland, New Zealand", -36.8485, 174.7633, "+12:00")
 )
