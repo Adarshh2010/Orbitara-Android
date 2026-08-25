@@ -46,6 +46,7 @@ import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.StatusBarScrim
+import com.orbitara.astrology.ui.components.VideoBackground
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
@@ -90,7 +91,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
             .fillMaxSize()
             .background(ObservatoryNavyDeep)
     ) {
-        com.orbitara.astrology.ui.components.VideoBackground(
+        VideoBackground(
             rawResId = CosmicVideo.SOLAR_ECLIPSE,
             modifier = Modifier.fillMaxSize(),
             overlayColor = CosmicVideo.SOLAR_ECLIPSE_SCRIM

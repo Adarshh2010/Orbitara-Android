@@ -58,6 +58,7 @@ import com.orbitara.astrology.theme.CosmicVideo
 import com.orbitara.astrology.theme.SystemDarkBackground
 import com.orbitara.astrology.theme.serifHeadline
 import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.ui.components.VideoBackground
 import com.orbitara.astrology.ui.components.CosmicPulse
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.utils.EntranceMotion
@@ -185,7 +186,7 @@ fun ChartRevealScreen(
     val entrance = rememberEntranceProgress()
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        com.orbitara.astrology.ui.components.VideoBackground(
+        VideoBackground(
             rawResId = CosmicVideo.GALAXY_GOLD,
             modifier = Modifier.matchParentSize(),
             overlayColor = CosmicVideo.GALAXY_GOLD_SCRIM
