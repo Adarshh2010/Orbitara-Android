@@ -20,6 +20,8 @@ object UserManager {
     private const val KEY_GENDER = "profile_gender"
     private const val KEY_PROF_STATUS = "profile_prof_status"
     private const val KEY_CORE_FOCUS = "profile_core_focus"
+    private const val KEY_LATITUDE = "profile_latitude"
+    private const val KEY_LONGITUDE = "profile_longitude"
 
     /**
      * Cached prefs handle.
@@ -82,6 +84,8 @@ object UserManager {
             putString(KEY_GENDER, profile.gender)
             putString(KEY_PROF_STATUS, profile.professionalStatus)
             putString(KEY_CORE_FOCUS, profile.coreFocus)
+            if (profile.latitude != null) putFloat(KEY_LATITUDE, profile.latitude.toFloat()) else remove(KEY_LATITUDE)
+            if (profile.longitude != null) putFloat(KEY_LONGITUDE, profile.longitude.toFloat()) else remove(KEY_LONGITUDE)
             apply()
         }
         ChartCacheManager.clearCache(context)
@@ -103,6 +107,9 @@ object UserManager {
             getZodiacByMonth(birthMonth, birthDay)
         } else null
 
+        val lat = if (prefs.contains(KEY_LATITUDE)) prefs.getFloat(KEY_LATITUDE, 0f).toDouble() else null
+        val lon = if (prefs.contains(KEY_LONGITUDE)) prefs.getFloat(KEY_LONGITUDE, 0f).toDouble() else null
+
         return UserProfile(
             name = normalizeName(name),
             birthDay = birthDay,
@@ -113,7 +120,9 @@ object UserManager {
             zodiacSign = zodiac,
             gender = prefs.getString(KEY_GENDER, "") ?: "",
             professionalStatus = prefs.getString(KEY_PROF_STATUS, "") ?: "",
-            coreFocus = prefs.getString(KEY_CORE_FOCUS, "") ?: ""
+            coreFocus = prefs.getString(KEY_CORE_FOCUS, "") ?: "",
+            latitude = lat,
+            longitude = lon
         )
     }
 

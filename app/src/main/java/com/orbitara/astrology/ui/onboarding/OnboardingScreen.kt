@@ -44,31 +44,24 @@ fun isValidCalendarDate(day: Int, month: Int, year: Int?): Boolean {
  */
 private fun onboardingStepName(page: Int): String = when (page) {
     0 -> "Onboarding_00_Welcome"
-    1 -> "Onboarding_01_BirthDetails"
-    2 -> "Onboarding_02_BirthTimePlace"
-    3 -> "Onboarding_03_CosmicFocus"
-    4 -> "Onboarding_04_ChartReveal"
-    5 -> "Onboarding_05_TeaserReading"
-    6 -> "Onboarding_06_Signup"
-    7 -> "Onboarding_07_Pricing"
+    1 -> "Onboarding_01_BrandStory"
+    2 -> "Onboarding_02_BirthDetails"
+    3 -> "Onboarding_03_BirthTimePlace"
+    4 -> "Onboarding_04_CosmicFocus"
+    5 -> "Onboarding_05_ChartBuilding"
+    6 -> "Onboarding_06_CosmicFingerprint"
+    7 -> "Onboarding_07_Signup"
+    8 -> "Onboarding_08_Pricing"
     else -> "Onboarding_Unknown_$page"
 }
 
-/**
- * Steps the progress indicator counts: page 1 (birth details) through page 6 (signup).
- *
- * Page 0 is the welcome screen, which is not progress through anything, and the last page is
- * the paywall — deliberately excluded, because counting it would mean the bar only reaches
- * 100% once the user has paid. A progress indicator that cannot complete without a purchase
- * is a pressure device, not a progress indicator.
- */
-private const val PROGRESS_STEP_COUNT = 6
+private const val PROGRESS_STEP_COUNT = 7
 
 /** The signup page index, referenced by the auto-skip and the back handler. */
-private const val PAGE_SIGNUP = 6
+private const val PAGE_SIGNUP = 7
 
 /** The page to land on when stepping back over an auto-skipped signup. */
-private const val PAGE_BEFORE_SIGNUP = 5
+private const val PAGE_BEFORE_SIGNUP = 6
 
 @Composable
 fun OnboardingScreen(
@@ -76,49 +69,7 @@ fun OnboardingScreen(
     onLoginClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    /**
-     * Eight steps: welcome, two data screens, one preference, the chart, one insight, account,
-     * paywall.
-     *
-     * ## What was removed, and why each one had to go
-     *
-     * The KDoc that used to sit here claimed nine steps "down from fourteen" and listed
-     * SurveyProof and CosmicProfileBuilding among the screens already deleted. Neither had been:
-     * `totalPages` was 13 and both were still in the `when` below. The comment described an
-     * intention; this one describes the code.
-     *
-     * **SocialProofScreen — deleted, and it was a launch blocker.** It was step 1, the second
-     * thing a new user ever saw, and every claim on it was invented. A list literally named
-     * `fakeTestimonials` held three fictional people with fictional careers ("I never believed in
-     * this stuff until the planetary transit engine predicted exactly when my big break would
-     * happen"), above three statistics — "400M+ predictions delivered globally", "98% of users
-     * ... report higher satisfaction", "87% felt a significant life improvement within 90 days"
-     * — that no survey produced, under the heading "The Universe Agrees" and the line "Join
-     * millions of believers". Presenting fabricated consumer reviews as genuine is an unfair
-     * trade practice under India's Consumer Protection Act 2019, which is this app's primary
-     * market; it breaches the EU Omnibus Directive's verification duty; and it is removable on
-     * report under Google Play's Misrepresentation policy. The same content had already been
-     * deleted from `TestimonialData` and `SurveyProofScreen` in an earlier pass — this file was
-     * missed, which is why it is worth naming the pattern rather than only the file.
-     *
-     * **SurveyProofScreen — deleted.** Its fabrications were already removed, leaving a screen
-     * that restated method claims the user meets again on the chart screen. A screen with
-     * nothing left to say is dwell time.
-     *
-     * **GenderScreen and ProfessionalStatusScreen — deleted.** Both are demographic questions
-     * asked *before* the user has seen a single thing the app can do, which is the specific
-     * ordering mistake this restructure exists to fix. Neither field is required: `UserProfile`
-     * defaults both to empty, `CosmicOracleManager` renders an empty professional status as "Not
-     * specified", and `ConsultationWizardDialog` does the same for gender. They remain editable
-     * from Profile, so nothing is lost except two screens between install and value.
-     *
-     * **BrandStoryScreen — deleted.** A brand story is what a product earns after it has been
-     * useful, not a toll on the way in.
-     *
-     * What survives collects something the app reads, casts the chart, shows one real insight,
-     * authenticates, or is the purchase surface. Six of the eight are load-bearing.
-     */
-    val totalPages = 8
+    val totalPages = 9
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // Any progress from a previous, abandoned run of this funnel.
@@ -258,9 +209,6 @@ fun OnboardingScreen(
         AnimatedContent(
             targetState = currentPage,
             transitionSpec = {
-                // iOS-style directional parallax slide: forward pages slide in from
-                // the right and push the outgoing page 1/3 of the way left; back does
-                // the mirror image. The asymmetric offset gives a natural depth feel.
                 val forward = targetState > initialState
                 if (forward) {
                     (slideInHorizontally(tween(360, easing = FastOutSlowInEasing)) { it } +
@@ -279,7 +227,8 @@ fun OnboardingScreen(
         ) { page ->
             when (page) {
                 0 -> WelcomeScreen(onNext = goToNext, onLoginClick = onLoginClick)
-                1 -> BirthDetailsScreen(
+                1 -> BrandStoryScreen(onNext = goToNext)
+                2 -> BirthDetailsScreen(
                     onNext = goToNext,
                     onDetailsCollected = { name, day, month, year, time, place ->
                         userName = name
@@ -290,22 +239,19 @@ fun OnboardingScreen(
                         birthPlace = place
                     },
                 )
-                2 -> BirthTimePlaceScreen(
+                3 -> BirthTimePlaceScreen(
                     onNext = goToNext,
                     onTimePlaceCollected = { time, place ->
                         birthTime = time
                         birthPlace = place
                     }
                 )
-                3 -> CosmicFocusScreen(
+                4 -> CosmicFocusScreen(
                     onNext = goToNext,
                     onFocusSelected = { coreFocus = it }
                 )
-                4 -> CosmicProfileBuildingScreen(
+                5 -> CosmicProfileBuildingScreen(
                     onNext = goToNext,
-                    // The chart screen now casts the chart. Passing the collected details is what
-                    // makes its progress indicator report real work instead of a scripted
-                    // animation — see the KDoc on CosmicProfileBuildingScreen.
                     userName = userName,
                     birthDay = birthDay,
                     birthMonth = birthMonth,
@@ -313,15 +259,13 @@ fun OnboardingScreen(
                     birthTime = birthTime,
                     birthPlace = birthPlace,
                 )
-                5 -> TeaserReadingScreen(
+                6 -> CosmicFingerprintScreen(
                     onNext = goToNext,
                     birthDay = birthDay,
                     birthMonth = birthMonth,
                     userName = userName
                 )
                 PAGE_SIGNUP -> {
-                    // Already signed in: skip signup. Guarded by hasAutoSkippedSignup
-                    // so back from pricing doesn't immediately bounce forward again.
                     if (AuthManager.isLoggedIn() && !hasAutoSkippedSignup) {
                         LaunchedEffect(Unit) {
                             hasAutoSkippedSignup = true
@@ -333,19 +277,12 @@ fun OnboardingScreen(
                 }
                 PAGE_SIGNUP + 1 -> PricingScreen(
                     onComplete = {
-                        // The draft is promoted to a real profile by the callback below,
-                        // which is the only place UserManager.saveProfile is reached from
-                        // onboarding. Clearing first would lose everything if that write
-                        // failed, so the order is: write the profile, then drop the draft.
                         onOnboardingComplete(
                             userName, birthDay, birthMonth,
                             birthYear, birthTime, birthPlace,
                             gender,
                             professionalStatus, coreFocus
                         )
-                        // The funnel's terminal event. `resumedFromDraft` measures whether the
-                        // recovery added in this change is actually rescuing abandoned runs —
-                        // which is the only way to know the draft was worth building.
                         AnalyticsManager.logOnboardingCompleted(resumedFromDraft = draft != null)
                         UserManager.clearOnboardingDraft(context)
                     },
@@ -354,14 +291,8 @@ fun OnboardingScreen(
         }
 
         // Progress indicator and Back button.
-        //
-        // Shown on the steps the user is being asked to do something on: birth details through
-        // the insight. Not on welcome (page 0, not progress through anything), not on the chart
-        // reveal (page 4, which owns its own progress indicator and would otherwise show two),
-        // and not on signup or the paywall — a progress bar over a purchase surface implies the
-        // purchase is a step you have to complete.
         AnimatedVisibility(
-            visible = currentPage in 1..PROGRESS_STEP_COUNT - 1 && currentPage != 4,
+            visible = currentPage in 2..PROGRESS_STEP_COUNT - 1 && currentPage != 5,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -384,40 +315,15 @@ fun OnboardingScreen(
                     )
                 }
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    // What the copy used to say, and why none of it was true:
-                    //
-                    //   "Calculating cosmic blueprint (25%)"      on step 1
-                    //   "Your birth chart is 55% calculated..."   on step 4
-                    //   "Mapping planetary transits (80%)..."     on step 7
-                    //
-                    // No chart was calculated at any point during onboarding. The birth date
-                    // was not even collected until step 6, so "your birth chart is 55%
-                    // calculated" appeared two screens *before* the app knew the user's
-                    // birthday. The real cast happens later, on the profile screen, and
-                    // `saveProfile` explicitly clears the chart cache on the way out of this
-                    // flow.
-                    //
-                    // The percentages also disagreed with the bar drawn beneath them —
-                    // text said 55% where the bar drew 48.6% — jumped 20 points between two
-                    // screens that collected nothing, and then flat-lined at 95% for the last
-                    // three steps. And the `0 ->` branch was dead: the row is only visible
-                    // from step 1.
-                    //
-                    // A step count is honest, is the one thing a user actually wants here
-                    // (how much longer?), and cannot drift from the bar because both derive
-                    // from the same two numbers.
-                    val stepNumber = currentPage.coerceIn(1, PROGRESS_STEP_COUNT)
+                    val stepNumber = (currentPage - 1).coerceIn(1, PROGRESS_STEP_COUNT - 1)
+                    val totalDisplaySteps = PROGRESS_STEP_COUNT - 1
                     CosmicProgressBar(
-                        // Questionnaire-relative, so the bar measures the same thing the label
-                        // says. Passing the raw page index against totalPages = 9 would draw
-                        // 2/9 while the label read "Step 1 of 7" — the same disagreement this
-                        // change exists to remove, just with smaller numbers.
-                        currentPage = currentPage - 1,
-                        totalPages = PROGRESS_STEP_COUNT,
-                        statusText = "Step $stepNumber of $PROGRESS_STEP_COUNT",
+                        currentPage = stepNumber - 1,
+                        totalPages = totalDisplaySteps,
+                        statusText = "Step $stepNumber of $totalDisplaySteps",
                     )
                 }
-                Spacer(modifier = Modifier.size(36.dp)) // balance layout
+                Spacer(modifier = Modifier.size(36.dp))
             }
         }
     }

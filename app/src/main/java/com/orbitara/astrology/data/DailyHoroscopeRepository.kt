@@ -73,8 +73,7 @@ object DailyHoroscopeRepository {
 
         cached(context, sign, dateKey)?.let { return it }
 
-        val fetched = fetch(sign, dateKey) ?: generateDirectDailyHoroscope(context, userProfile, date)
-        if (fetched == null) return null
+        val fetched = fetch(sign, dateKey) ?: generateDirectDailyHoroscope(context, userProfile, date) ?: PreGeneratedContent.dailyHoroscope(userProfile)
         val withNote = fetched.copy(personalNote = personalNote(context, userProfile, date))
         UserManager.saveDailyHoroscope(context, sign, dateKey, withNote)
         return withLocalScoreFallback(withNote, sign)

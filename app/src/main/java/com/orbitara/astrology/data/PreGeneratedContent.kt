@@ -88,13 +88,16 @@ object PreGeneratedContent {
             loveScore = scoreFromProfile(userProfile, 11),
             mindScore = scoreFromProfile(userProfile, 23),
             careerScore = scoreFromProfile(userProfile, 37),
-            // The one honest thing this object can say about itself.
-            //
-            // `text` above is a fixed paragraph per sun sign — twelve paragraphs for every user
-            // of the app. That is legitimate general astrology content and the brief permits it,
-            // on the condition that it is labelled rather than presented as a reading built for
-            // today. Nothing labelled it, so this flag exists to let the UI do so; see the KDoc
-            // on DailyHoroscopeResult.isGeneralGuidance.
+            categoryScores = mapOf(
+                "relationship" to scoreFromProfile(userProfile, 11),
+                "mind" to scoreFromProfile(userProfile, 23),
+                "career" to scoreFromProfile(userProfile, 37),
+                "finances" to scoreFromProfile(userProfile, 41),
+                "health" to scoreFromProfile(userProfile, 53),
+                "family" to scoreFromProfile(userProfile, 67)
+            ),
+            luckyColor = "Indigo",
+            luckyNumber = (userProfile.birthDay % 9) + 1,
             isGeneralGuidance = true,
         )
     }

@@ -41,11 +41,12 @@ object CosmicOracleManager {
      * characters and did exactly that.
      */
     val FIRST_TIME_DASHBOARD_QUESTIONS = listOf(
-        "What is coming next for me?",
-        "How will my career go?",
-        "When will money improve?",
-        "What should I focus on now?",
-        "Is a big change coming?"
+        "Will I find true love or marry soon?",
+        "When will my financial breakthrough happen?",
+        "Will I get the career success & status I deserve?",
+        "Is my current partner truly the one?",
+        "What is secretly blocking my wealth right now?",
+        "When will this difficult phase finally end?"
     )
 
     private var systemInstructionText: String = ""
@@ -534,7 +535,17 @@ object CosmicOracleManager {
 
         val userName = if (userProfile.name.isNotEmpty()) userProfile.name else "Seeker"
         val timeStr = if (userProfile.birthTime.isNotBlank()) userProfile.birthTime else "Not specified"
-        val placeStr = if (userProfile.birthPlace.isNotBlank()) userProfile.birthPlace else "Not specified"
+        val placeStr = if (userProfile.birthPlace.isNotBlank()) {
+            if (userProfile.latitude != null && userProfile.longitude != null) {
+                "${userProfile.birthPlace} (Coordinates: %.4f° lat, %.4f° lon)".format(
+                    java.util.Locale.US,
+                    userProfile.latitude,
+                    userProfile.longitude
+                )
+            } else {
+                userProfile.birthPlace
+            }
+        } else "Not specified"
         val signStr = if (userProfile.zodiacSign != null) userProfile.zodiacSign.name else "Unknown"
         val elementStr = if (userProfile.zodiacSign != null) userProfile.zodiacSign.element else "Cosmic Energy"
 

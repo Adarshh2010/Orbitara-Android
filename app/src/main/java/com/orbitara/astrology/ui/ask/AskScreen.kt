@@ -128,12 +128,12 @@ fun AskScreen(
                 // first question. Most of the audience reads English as a second language, and
                 // a chip nobody understands is a chip nobody taps.
                 "Astrology" -> CosmicOracleManager.FIRST_TIME_DASHBOARD_QUESTIONS
-                "Future" -> listOf("What is coming in 6 months?", "When will money improve?", "When will this hard time end?", "Which year is my best?", "What change should I expect?")
-                "Compatibility" -> listOf("When will I get married?", "What is my partner like?", "Which signs suit me?", "Will this relationship last?", "Why do I pick wrong people?")
-                "Numerology" -> listOf("What is my life path number?", "What does my number mean?", "Which numbers are lucky?", "Which number should I avoid?", "Is this a good year?")
-                "Past Life" -> listOf("Who was I before?", "What am I still carrying?", "Why do old fears stay?", "Have I met them before?", "What gift did I bring?")
-                "Soul Urge" -> listOf("What do I really want?", "What holds me back?", "What work suits me?", "Why do I feel empty?", "Which way should I go?")
-                else -> listOf("What do the stars say today?")
+                "Future" -> listOf("Will I become wealthy & successful?", "When will this difficult phase end?", "Is a major career change coming in 6 months?", "Which year will bring my biggest breakthrough?", "Will I relocate or travel soon?")
+                "Compatibility" -> listOf("Will I find true love & marry soon?", "Is my partner truly loyal and committed to me?", "Will our relationship lead to marriage?", "Why do I keep attracting the wrong partners?", "What is secretly missing in my love life?")
+                "Numerology" -> listOf("What is my lucky number for money & career?", "What does my life path reveal about my wealth?", "Is this year auspicious for big financial decisions?", "What karmic debts am I carrying?")
+                "Past Life" -> listOf("What karmic lessons am I repeating in this life?", "Have I known my current partner in a past life?", "What hidden talent did I carry over?", "Why do I have unexplainable fears or attachments?")
+                "Soul Urge" -> listOf("What is my true soul purpose and destiny?", "What is secretly holding me back from greatness?", "Which career path aligns with my soul power?", "How do I attract total abundance and peace?")
+                else -> listOf("What major cosmic transit is affecting my destiny right now?", "How can I maximize my luck and wealth today?")
             }
         } else {
             val lastMsg = chatMessages.lastOrNull()
@@ -980,21 +980,32 @@ private fun UserBubble(text: String) {
         entrance.animateTo(1f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f))
     }
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                alpha = entrance.value.coerceIn(0f, 1f)
-                translationY = (1f - entrance.value) * 16f
-            }
-            .padding(vertical = 12.dp, horizontal = 8.dp)
+            .padding(vertical = 4.dp, horizontal = 8.dp),
+        horizontalArrangement = Arrangement.End
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.serifHeadline,
-            color = AccentIvory,
-            textAlign = TextAlign.Start
-        )
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    alpha = entrance.value.coerceIn(0f, 1f)
+                    translationY = (1f - entrance.value) * 16f
+                    scaleX = 0.95f + 0.05f * entrance.value
+                    scaleY = 0.95f + 0.05f * entrance.value
+                    transformOrigin = TransformOrigin(1f, 1f)
+                }
+                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 4.dp))
+                .background(AccentBlue)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color.White,
+                textAlign = TextAlign.Start
+            )
+        }
     }
 }
 
@@ -1050,52 +1061,48 @@ private fun CosmosBubble(
                 )
             }
             else -> {
-                Column(
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 16.dp)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 20.dp))
+                        .background(SystemDarkElevated)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    val cleanText = remember(msg.text) {
-                        msg.text.replace("**", "").replace("## ", "").replace("### ", "").trim()
-                    }
+                    Column {
+                        val cleanText = remember(msg.text) {
+                            msg.text.replace("**", "").replace("## ", "").replace("### ", "").trim()
+                        }
 
-                    if (msg.showTypewriter) {
-                        TypewriterText(
-                            text = cleanText,
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontSize = 17.sp,
-                                lineHeight = 28.sp,
-                                fontWeight = FontWeight.Normal
-                            ),
-                            color = LabelPrimary.copy(alpha = 0.9f),
-                            onCompleted = onComplete,
-                            charDelayMs = 10L
-                        )
-                    } else {
-                        Text(
-                            text = cleanText,
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontSize = 17.sp,
-                                lineHeight = 28.sp,
-                                fontWeight = FontWeight.Normal
-                            ),
-                            color = LabelPrimary.copy(alpha = 0.9f)
-                        )
-                    }
-
-                    // Share button appears after typewriter completes
-                    if (!msg.showTypewriter && msg.text.length > 100) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Start
-                        ) {
-                            Text(
-                                text = "SHARE READING",
-                                style = OrbitaraEyebrow,
-                                color = AccentBlue,
-                                modifier = Modifier.clickable { onShare(cleanText) }
+                        if (msg.showTypewriter) {
+                            TypewriterText(
+                                text = cleanText,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = LabelPrimary,
+                                onCompleted = onComplete,
+                                charDelayMs = 10L
                             )
+                        } else {
+                            Text(
+                                text = cleanText,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = LabelPrimary
+                            )
+                        }
+
+                        // Share button appears after typewriter completes
+                        if (!msg.showTypewriter && msg.text.length > 100) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Start
+                            ) {
+                                Text(
+                                    text = "SHARE READING",
+                                    style = OrbitaraEyebrow,
+                                    color = AccentBlue,
+                                    modifier = Modifier.clickable { onShare(cleanText) }
+                                )
+                            }
                         }
                     }
                 }

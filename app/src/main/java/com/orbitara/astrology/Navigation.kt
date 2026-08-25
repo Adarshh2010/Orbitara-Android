@@ -41,7 +41,7 @@ fun MainNavigation() {
             // the cloud backup is the only copy of the user's data. Give the read enough
             // time to finish on a slow connection — a premature timeout here used to
             // fabricate a placeholder profile whose auto-sync destroyed the real backup.
-            kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+            kotlinx.coroutines.withTimeoutOrNull(4_000L) {
                 val restored = CloudBackupManager.restoreFromCloudIfAvailable(context)
                 if (restored) {
                     savedProfile = UserManager.loadProfile(context)
@@ -57,7 +57,7 @@ fun MainNavigation() {
             // autoSync would be a no-op and it would stay stuck that way forever. Retry
             // the read first: succeeding here reconciles this device and lifts the block.
             if (CloudBackupManager.isUploadBlocked(context)) {
-                kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                kotlinx.coroutines.withTimeoutOrNull(4_000L) {
                     if (CloudBackupManager.restoreFromCloudIfAvailable(context)) {
                         savedProfile = UserManager.loadProfile(context)
                     }
