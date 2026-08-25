@@ -112,93 +112,93 @@ sealed class AppError(
     val isRetryable: Boolean = true
 ) {
     data class NetworkError(val context: ErrorContext) : AppError(
-        title = "Connection Issue",
+        title = "The sky went quiet for a second.",
         message = when (context) {
-            ErrorContext.AI_GENERATION -> "Unable to connect right now. Check your internet connection."
-            ErrorContext.ASTROLOGY_DATA -> "Can't load planetary data right now. Check your connection."
-            ErrorContext.CLOUD_SYNC -> "Can't sync your data. Check your internet."
-            else -> "Network connection unavailable. Please check your internet."
+            ErrorContext.AI_GENERATION -> "We couldn't reach your reading. Check your connection."
+            ErrorContext.ASTROLOGY_DATA -> "Planetary data needs a connection to load."
+            ErrorContext.CLOUD_SYNC -> "Your data couldn't sync right now."
+            else -> "Check your connection and try again."
         },
-        actionText = "Retry",
+        actionText = "Try again",
         isRetryable = true
     )
     
     data class NetworkTimeout(val context: ErrorContext) : AppError(
-        title = "Request Timeout",
+        title = "That took longer than expected.",
         message = when (context) {
-            ErrorContext.AI_GENERATION -> "Your reading is taking too long. Please try again."
-            ErrorContext.ASTROLOGY_DATA -> "Planetary data is taking too long to load."
-            else -> "Request timed out. Please try again."
+            ErrorContext.AI_GENERATION -> "Your reading is still out there. Try again."
+            ErrorContext.ASTROLOGY_DATA -> "The planetary data took too long to arrive."
+            else -> "Something slowed down. Try once more."
         },
-        actionText = "Retry",
+        actionText = "Try again",
         isRetryable = true
     )
     
     data class AuthenticationError(val context: ErrorContext) : AppError(
-        title = "Authentication Failed",
+        title = "We couldn't verify who you are.",
         message = when (context) {
-            ErrorContext.CLOUD_SYNC -> "Session expired. Please sign in again to sync your data."
-            ErrorContext.SUBSCRIPTION -> "Please sign in to manage your subscription."
-            else -> "Authentication error. Please sign in again."
+            ErrorContext.CLOUD_SYNC -> "Your session expired. Sign in again to sync."
+            ErrorContext.SUBSCRIPTION -> "Sign in to manage your subscription."
+            else -> "Try signing in again."
         },
-        actionText = "Sign In",
+        actionText = "Sign in",
         isRetryable = false
     )
     
     data class RateLimitError(val context: ErrorContext) : AppError(
-        title = "Too Many Requests",
+        title = "Too many questions at once.",
         message = when (context) {
-            ErrorContext.AI_GENERATION -> "You're asking too quickly! Take a breath and try again in a moment."
-            ErrorContext.ASTROLOGY_DATA -> "Too many requests. Please wait a moment."
-            else -> "Rate limit reached. Please wait a moment and try again."
+            ErrorContext.AI_GENERATION -> "Give it a moment. The sky isn't going anywhere."
+            ErrorContext.ASTROLOGY_DATA -> "Too many requests. A moment, then try again."
+            else -> "Slow down a little. Try again shortly."
         },
         actionText = "OK",
         isRetryable = true
     )
     
     data class ServerError(val context: ErrorContext) : AppError(
-        title = "Service Unavailable",
+        title = "Something shifted unexpectedly.",
         message = when (context) {
-            ErrorContext.AI_GENERATION -> "Your reading is temporarily unavailable. Try again soon."
-            ErrorContext.ASTROLOGY_DATA -> "Astrological services are temporarily down. Try again soon."
-            else -> "Service temporarily unavailable. Please try again later."
+            ErrorContext.AI_GENERATION -> "Your reading is temporarily out of reach."
+            ErrorContext.ASTROLOGY_DATA -> "The data source is briefly unavailable."
+            else -> "We're looking into it. Try again shortly."
         },
-        actionText = "Try Later",
+        actionText = "Try later",
         isRetryable = true
     )
     
     data class InsufficientTokens(val required: Int, val available: Int) : AppError(
-        title = "Not Enough Credits",
-        message = "You need $required credits but only have $available. Get more credits or upgrade to Premium.",
-        actionText = "Get Credits",
+        title = "You've used your questions for now.",
+        message = "You need $required credits but have $available. Upgrade to Pro or earn more.",
+        actionText = "See options",
         isRetryable = false
     )
     
     data class SubscriptionError(val details: String? = null) : AppError(
-        title = "Subscription Issue",
-        message = details ?: "Unable to process subscription. Please try again or contact support.",
-        actionText = "Retry",
+        title = "Something didn't go through.",
+        message = details ?: "We couldn't process that. Try again or reach out to support.",
+        actionText = "Try again",
         isRetryable = true
     )
     
     data class DataValidationError(val field: String) : AppError(
-        title = "Invalid Data",
-        message = "Please check your $field and try again.",
+        title = "Something doesn't look right.",
+        message = "Check your $field and try again.",
         actionText = "OK",
         isRetryable = false
     )
     
     data class CloudSyncError(val details: String? = null) : AppError(
-        title = "Sync Failed",
-        message = details ?: "Unable to sync your data with the cloud. Your local data is safe.",
-        actionText = "Retry Sync",
+        title = "Your data couldn't sync.",
+        message = details ?: "Everything local is safe. We'll try again.",
+        actionText = "Try again",
         isRetryable = true
     )
     
     data class UnknownError(val context: ErrorContext, val details: String? = null) : AppError(
-        title = "Something Went Wrong",
-        message = details ?: "An unexpected error occurred. Please try again.",
-        actionText = "Retry",
+        title = "Something didn't work.",
+        message = details ?: "Try again — it usually does.",
+        actionText = "Try again",
         isRetryable = true
     )
 }

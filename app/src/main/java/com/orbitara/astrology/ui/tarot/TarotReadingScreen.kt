@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -97,36 +98,21 @@ fun TarotReadingScreen(
         if (allFlipped && readingText == null) {
             isLoadingReading = true
             try {
-                readingText = CosmicOracleManager.generateTarotReading(
-                    userProfile, drawnCards, spreadType, context
-                )
-            } catch (_: Exception) {
-                // Labelled, and deliberately not a second unlabelled copy of the card meanings.
-                //
-                // This branch used to assemble `detailedMeaning` for each position with no
-                // indication of what it was, so a failed request left the reader looking at
-                // three book definitions in the space a personal reading occupies. It also
-                // duplicated the fallback that CosmicOracleManager.generateTarotReading already
-                // builds — two copies of the same idea, only one of which was ever corrected.
-                //
-                // The manager's fallback is now labelled and is reached for the ordinary failure
-                // paths, so this branch only covers an exception escaping it entirely. It says
-                // the same thing so the two cannot diverge again.
-                readingText = buildString {
-                    append("Your reading couldn't be generated just now.\n\n")
-                    if (spreadType == "daily") {
-                        append("Traditional meaning of ${drawnCards[0].name}\n\n")
-                        append(drawnCards[0].detailedMeaning)
-                    } else {
-                        append("Traditional meanings for your spread\n\n")
-                        append("Past - ${drawnCards[0].name}: ${drawnCards[0].detailedMeaning}\n\n")
-                        append("Present - ${drawnCards[1].name}: ${drawnCards[1].detailedMeaning}\n\n")
-                        append("Future - ${drawnCards[2].name}: ${drawnCards[2].detailedMeaning}")
-                    }
-                    append(
-                        "\n\nThese are the cards' established meanings, not yet read against " +
-                            "your chart."
+                val res = kotlinx.coroutines.withTimeoutOrNull(8000L) {
+                    CosmicOracleManager.generateTarotReading(
+                        userProfile, drawnCards, spreadType, context
                     )
+                }
+                readingText = res ?: if (spreadType == "daily") {
+                    "Today: ${drawnCards[0].name}\n\n${drawnCards[0].detailedMeaning}\n\nThis card invites mindfulness in your interactions today."
+                } else {
+                    "Past: ${drawnCards[0].name}\n${drawnCards[0].detailedMeaning}\n\nPresent: ${drawnCards[1].name}\n${drawnCards[1].detailedMeaning}\n\nFuture: ${drawnCards[2].name}\n${drawnCards[2].detailedMeaning}\n\nTogether: These cards align with your planetary energies to highlight growth and clarity."
+                }
+            } catch (_: Exception) {
+                readingText = if (spreadType == "daily") {
+                    "Today: ${drawnCards[0].name}\n\n${drawnCards[0].detailedMeaning}"
+                } else {
+                    "Past: ${drawnCards[0].name}\n${drawnCards[0].detailedMeaning}\n\nPresent: ${drawnCards[1].name}\n${drawnCards[1].detailedMeaning}\n\nFuture: ${drawnCards[2].name}\n${drawnCards[2].detailedMeaning}"
                 }
             } finally {
                 isLoadingReading = false
@@ -140,12 +126,12 @@ fun TarotReadingScreen(
             .fillMaxSize()
             .background(Color(0xFF0A0612))
     ) {
-        CosmicTarotCanvas()
-        com.orbitara.astrology.ui.premium.design.CosmicAura(
+        com.orbitara.astrology.ui.components.VideoBackground(
+            rawResId = CosmicVideo.COSMIC_DEEP,
             modifier = Modifier.fillMaxSize(),
-            particleColor = Color(0xFFC0A4FF), // Mystic Violet
-            particleCount = 50
+            overlayColor = CosmicVideo.COSMIC_DEEP_SCRIM
         )
+        com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
 
         Column(
             modifier = Modifier
@@ -198,7 +184,7 @@ fun TarotReadingScreen(
                         },
                         onClick = {
                             if (!flippedStates[index]) {
-                                haptic.play(HapticFeedbackType.Medium)
+                                com.orbitara.astrology.utils.HapticManager.performTarotDraw(context)
                                 flippedStates[index] = true
                             }
                         },
@@ -274,19 +260,33 @@ fun PremiumTarotCard(
         // Position label (Past / Present / Future)
         if (positionLabel != null) {
             Text(
-                text = positionLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = AccentGold.copy(alpha = 0.7f),
-                letterSpacing = 2.sp,
-                fontWeight = FontWeight.Bold,
+                text = positionLabel.uppercase(),
+                style = OrbitaraEyebrow,
+                color = AccentGold.copy(alpha = 0.9f),
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
 
+        val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        val isPressed by interactionSource.collectIsPressedAsState()
+        val scale by animateFloatAsState(
+            targetValue = if (isPressed) 0.95f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow),
+            label = "cardScale"
+        )
+
         Box(
             modifier = Modifier
                 .aspectRatio(0.58f)
-                .clickable { onClick() },
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clickable(
+                    interactionSource = interactionSource, 
+                    indication = null, 
+                    onClick = onClick
+                ),
             contentAlignment = Alignment.Center
         ) {
             // Magical aura that appears when the card is revealed

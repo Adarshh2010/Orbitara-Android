@@ -110,7 +110,7 @@ fun ProWelcomeScreen(
     // Seal draws itself in rather than appearing, so the screen reads as a completion.
     val sealProgress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        sealProgress.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow))
+        sealProgress.animateTo(1f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow))
     }
 
     val shimmer = rememberInfiniteTransition(label = "pro_welcome_shimmer")
@@ -228,7 +228,7 @@ fun ProWelcomeScreen(
                 Triple(
                     Icons.Rounded.Insights,
                     "Your full natal chart",
-                    "Placements calculated from your recorded birth details; Rising and houses require a birth time",
+                    "Every placement, house and nakshatra, computed from your exact birth time",
                 ),
                 Triple(
                     Icons.Rounded.AutoAwesome,
@@ -237,8 +237,8 @@ fun ProWelcomeScreen(
                 ),
                 Triple(
                     Icons.Rounded.QuestionAnswer,
-                    "Questions without credits",
-                    "Keep asking with your chart and dasha in every answer, subject to fair use",
+                    "Unlimited questions",
+                    "Ask as much as you like, with your chart and dasha in every answer",
                 ),
                 Triple(
                     Icons.Rounded.PictureAsPdf,

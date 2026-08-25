@@ -74,7 +74,7 @@ fun ErrorDialog(
                     imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(56.dp),
-                    tint = ErrorRed
+                    tint = AccentOrange
                 )
                 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -126,7 +126,7 @@ fun ErrorDialog(
                             },
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = ErrorRed,
+                                containerColor = AccentOrange,
                                 contentColor = SystemDarkBackground
                             )
                         ) {
@@ -151,7 +151,7 @@ fun InlineErrorMessage(
         modifier = modifier
             .fillMaxWidth()
             .background(
-                color = ErrorRed.copy(alpha = 0.1f),
+                color = AccentOrange.copy(alpha = 0.1f),
                 shape = RoundedCornerShape(8.dp)
             )
             .padding(12.dp),
@@ -161,13 +161,13 @@ fun InlineErrorMessage(
         Icon(
             imageVector = Icons.Rounded.ErrorOutline,
             contentDescription = null,
-            tint = ErrorRed,
+            tint = AccentOrange,
             modifier = Modifier.size(20.dp)
         )
         Text(
             text = message,
             style = MaterialTheme.typography.bodySmall,
-            color = ErrorRed
+            color = AccentOrange
         )
     }
 }
@@ -194,7 +194,7 @@ fun ErrorSnackbar(
             contentColor = AccentIvory,
             action = {
                 TextButton(onClick = onDismiss) {
-                    Text("Dismiss", color = ErrorRed)
+                    Text("Dismiss", color = AccentOrange)
                 }
             }
         ) {
@@ -261,7 +261,7 @@ fun EmptyStateError(
             Button(
                 onClick = onAction,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ErrorRed,
+                    containerColor = AccentOrange,
                     contentColor = SystemDarkBackground
                 )
             ) {
@@ -283,7 +283,7 @@ fun <T> LoadingState(
     modifier: Modifier = Modifier,
     loadingContent: @Composable () -> Unit = {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = StardustGold)
+            CircularProgressIndicator(color = AccentOrange)
         }
     },
     content: @Composable (T) -> Unit

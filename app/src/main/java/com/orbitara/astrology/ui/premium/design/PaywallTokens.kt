@@ -81,13 +81,13 @@ object PaywallTokens {
      * control that wobbles reads as playful; this one should read as mechanical and certain.
      */
     fun <T> pressSpring(): SpringSpec<T> = spring(
-        dampingRatio = 0.75f,
+        dampingRatio = Spring.DampingRatioNoBouncy,
         stiffness = Spring.StiffnessMediumLow,
     )
 
     /** Selection changes: a plan card taking or losing emphasis. */
     fun <T> selectionSpring(): SpringSpec<T> = spring(
-        dampingRatio = 0.85f,
+        dampingRatio = Spring.DampingRatioNoBouncy,
         stiffness = Spring.StiffnessMedium,
     )
 

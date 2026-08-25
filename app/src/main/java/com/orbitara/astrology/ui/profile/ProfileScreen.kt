@@ -92,6 +92,8 @@ fun ProfileScreen(
     var chartAttempt by remember { mutableIntStateOf(0) }
     var isSyncing by remember { mutableStateOf(false) }
 
+    var adminTapCount by remember { mutableIntStateOf(0) }
+    var showAdminPanel by remember { mutableStateOf(false) }
     var showStreakRoadmap by remember { mutableStateOf(false) }
     var showPrintStudio by remember { mutableStateOf(false) }
     var showMethodology by remember { mutableStateOf(false) }
@@ -176,27 +178,51 @@ fun ProfileScreen(
     val currentStreak = streakState.currentStreak
 
     var showPlacements by rememberSaveable { mutableStateOf(false) }
+    val profileScrollState = rememberScrollState()
 
-    Box(modifier = modifier.fillMaxSize().orbitaraGround(base = SystemDarkBackground)) {
-        if (showStreakRoadmap) {
+    Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
+        StarfieldBackground(modifier = Modifier.fillMaxSize())
+        if (showAdminPanel && com.orbitara.astrology.BuildConfig.DEBUG) {
+            AdminPanelScreen(onBack = { showAdminPanel = false }, modifier = Modifier.fillMaxSize())
+        } else if (showStreakRoadmap) {
             StreakRoadmapScreen(onClose = { showStreakRoadmap = false }, modifier = Modifier.fillMaxSize())
         } else {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(profileScrollState),
             ) {
                 // Avatar + Name Card
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(
-                        modifier = Modifier
+                    // SECURITY: the hidden 5-tap admin gesture is compiled out of release
+                    // builds. In a release APK there is no path to AdminPanelScreen at all,
+                    // so a user can no longer grant themselves (or anyone) Pro or credits.
+                    val avatarModifier = if (com.orbitara.astrology.BuildConfig.DEBUG) {
+                        Modifier
                             .size(80.dp)
                             .clip(CircleShape)
-                            .background(SystemDarkElevated),
+                            .background(SystemDarkElevated)
+                            .clickable {
+                                adminTapCount++
+                                if (adminTapCount >= 5) {
+                                    haptic.play(HapticFeedbackType.Success)
+                                    showAdminPanel = true
+                                    adminTapCount = 0
+                                }
+                            }
+                    } else {
+                        Modifier
+                            .size(80.dp)
+                            .clip(CircleShape)
+                            .background(SystemDarkElevated)
+                    }
+
+                    Box(
+                        modifier = avatarModifier,
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -238,7 +264,7 @@ fun ProfileScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-                            .background(StardustGold.copy(alpha = 0.15f))
+                            .background(AccentOrange.copy(alpha = 0.15f))
                             .clickable {
                                 haptic.play(HapticFeedbackType.Medium)
                                 showStreakRoadmap = true
@@ -246,13 +272,11 @@ fun ProfileScreen(
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Rounded.LocalFireDepartment, contentDescription = "Streak", tint = StardustGold, modifier = Modifier.size(16.dp))
+                            Icon(imageVector = Icons.Rounded.LocalFireDepartment, contentDescription = "Streak", tint = AccentOrange, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "$currentStreak Day Streak",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = StardustGold,
-                                fontWeight = FontWeight.Bold
+                                style = OrbitaraNumeric.copy(fontSize = 12.sp, color = AccentOrange),
                             )
                         }
                     }
@@ -268,6 +292,15 @@ fun ProfileScreen(
                     // separate purchase from the Pro subscription (as defined in SubscriptionManager).
                     val hasChartAccess = SubscriptionManager.hasNatalChartAccess
 
+                    // Losing access while the kundli is on screen (sign-out, or a refund
+                    // landing mid-session) would otherwise leave the paid chart rendered
+                    // until the next navigation. Fall back to the free wheel instead.
+                    LaunchedEffect(hasChartAccess) {
+                        if (!hasChartAccess && selectedChartStyle == "vedic") {
+                            selectedChartStyle = "cosmic"
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = CosmicSpacing.Medium.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -275,9 +308,8 @@ fun ProfileScreen(
                     ) {
                         Text(
                             text = "YOUR NATAL CHART",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = OrbitaraEyebrow,
                             color = LabelSecondary,
-                            letterSpacing = 1.sp,
                         )
                         // Only offered once there is something to share. A share button
                         // that silently does nothing reads as a broken app.
@@ -288,16 +320,11 @@ fun ProfileScreen(
                                     haptic.play(HapticFeedbackType.Medium)
                                     coroutineScope.launch {
                                         com.orbitara.astrology.utils.ShareUtils.shareNatalChart(
-                                            context = context,
-                                            userName = userProfile.name,
-                                            chart = shareableChart,
-                                            style = selectedChartStyle,
-                                            hasExactBirthTime =
-                                                !userProfile.hasUnknownBirthTime(),
+                                            context, userProfile.name, shareableChart, selectedChartStyle
                                         )
                                     }
                                 },
-                                modifier = Modifier.size(48.dp)
+                                modifier = Modifier.size(24.dp)
                             ) {
                                 Icon(imageVector = Icons.Rounded.Share, contentDescription = "Share", tint = AccentBlue)
                             }
@@ -315,6 +342,10 @@ fun ProfileScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             listOf("cosmic" to "Cosmic Wheel", "vedic" to "Vedic Chart").forEach { (style, label) ->
+                                // The wheel is free for everyone. Only the kundli is gated, so
+                                // every user still sees their own planets placed before being
+                                // asked for anything.
+                                val locked = style == "vedic" && !hasChartAccess
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
@@ -322,7 +353,11 @@ fun ProfileScreen(
                                         .background(if (selectedChartStyle == style) AccentBlue.copy(alpha = 0.2f) else CardBackground)
                                         .clickable {
                                             haptic.play(HapticFeedbackType.Light)
-                                            selectedChartStyle = style
+                                            if (locked) {
+                                                SubscriptionManager.showNatalChartUnlock.value = true
+                                            } else {
+                                                selectedChartStyle = style
+                                            }
                                         }
                                         .padding(vertical = 8.dp),
                                     contentAlignment = Alignment.Center
@@ -331,11 +366,20 @@ fun ProfileScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
+                                        if (locked) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Lock,
+                                                contentDescription = null,
+                                                tint = StardustGold,
+                                                modifier = Modifier.size(CosmicIconSize.XXSmall.dp)
+                                            )
+                                        }
                                         Text(
                                             text = label,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = when {
                                                 selectedChartStyle == style -> AccentBlue
+                                                locked -> StardustGold
                                                 else -> LabelSecondary
                                             },
                                             fontWeight = if (selectedChartStyle == style) FontWeight.Bold else FontWeight.Normal
@@ -382,18 +426,21 @@ fun ProfileScreen(
                                             }
                                         ) { style ->
                                             when (style) {
-                                                "cosmic" -> CosmicWheel(
-                                                    natalChart = chart,
-                                                    showTimeDependentData =
-                                                        !userProfile.hasUnknownBirthTime(),
-                                                )
-                                                "vedic" -> NorthIndianKundaliChart(
-                                                    chartData = chart,
-                                                    // A noon-cast chart must not present its
-                                                    // lagna as settled fact.
-                                                    ascendantIsApproximate =
-                                                        userProfile.hasUnknownBirthTime(),
-                                                )
+                                                "cosmic" -> CosmicWheel(natalChart = chart)
+                                                // Guarded as well as toggle-gated: paid
+                                                // content should not depend on a single
+                                                // check holding.
+                                                "vedic" -> if (hasChartAccess) {
+                                                    NorthIndianKundaliChart(
+                                                        chartData = chart,
+                                                        // A noon-cast chart must not present
+                                                        // its lagna as settled fact.
+                                                        ascendantIsApproximate =
+                                                            userProfile.hasUnknownBirthTime(),
+                                                    )
+                                                } else {
+                                                    CosmicWheel(natalChart = chart)
+                                                }
                                             }
                                         }
 
@@ -426,7 +473,17 @@ fun ProfileScreen(
                                         Spacer(modifier = Modifier.height(12.dp))
                                     }
 
-                                    if (!showPlacements) {
+                                    if (!hasChartAccess) {
+                                        // The wheel above is already drawn and free. What is
+                                        // sold here is the reading of it, so the pitch sits
+                                        // where the user just looked at their own planets.
+                                        NatalReadingLockedCallout(
+                                            onClick = {
+                                                haptic.play(HapticFeedbackType.Medium)
+                                                SubscriptionManager.showNatalChartUnlock.value = true
+                                            },
+                                        )
+                                    } else if (!showPlacements) {
                                         GoldenButton(
                                             text = "Show my placements",
                                             onClick = {
@@ -443,25 +500,10 @@ fun ProfileScreen(
                                         )
                                         Spacer(modifier = Modifier.height(8.dp))
                                         Text(
-                                            text = basicPlacementSummary(
-                                                chart,
-                                                includeHouses = !userProfile.hasUnknownBirthTime(),
-                                            ),
+                                            text = chart.getSummary(),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = LabelSecondary,
                                             lineHeight = 22.sp
-                                        )
-                                    }
-
-                                    if (!hasChartAccess) {
-                                        Spacer(modifier = Modifier.height(16.dp))
-                                        // Facts are free. This sells the interpretation, report,
-                                        // and AI layer without withholding the user's own chart.
-                                        NatalReadingLockedCallout(
-                                            onClick = {
-                                                haptic.play(HapticFeedbackType.Medium)
-                                                SubscriptionManager.showNatalChartUnlock.value = true
-                                            },
                                         )
                                     }
                                 }
@@ -548,10 +590,9 @@ fun ProfileScreen(
                 // trust the app looks for a section, not for a row inside another feature.
                 Text(
                     text = "ACCURACY & METHOD",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = OrbitaraEyebrow,
                     color = LabelSecondary,
                     modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
-                    letterSpacing = 1.sp,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
@@ -571,10 +612,9 @@ fun ProfileScreen(
                 // Account section
                 Text(
                     text = "ACCOUNT",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = OrbitaraEyebrow,
                     color = LabelSecondary,
                     modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
-                    letterSpacing = 1.sp,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
@@ -584,7 +624,7 @@ fun ProfileScreen(
                         // Subscription Row
                         IosListRow(
                             title = if (isPremium) "Pro Plan" else "Free Plan",
-                            subtitle = if (isPremium) "Active" else "Upgrade for Pro access",
+                            subtitle = if (isPremium) "Active" else "Upgrade for unlimited access",
                             trailingContent = if (!isPremium) {
                                 {
                                     Box(
@@ -650,7 +690,7 @@ fun ProfileScreen(
                         // one screen where the user is already looking at that number.
                         IosListRow(
                             title = "Invite Friends",
-                            subtitle = "Share Orbitara with someone you trust",
+                            subtitle = "You both get ${ReferralManager.rewardQuestions} free questions",
                             trailingContent = {
                                 Box(
                                     modifier = Modifier
@@ -679,11 +719,10 @@ fun ProfileScreen(
 
                 // Settings List (All rows 100% interactive)
                 Text(
-                    text = "SETTINGS",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "PREFERENCES",
+                    style = OrbitaraEyebrow,
                     color = LabelSecondary,
                     modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
-                    letterSpacing = 1.sp,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
@@ -879,34 +918,6 @@ fun ProfileScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    val needsNotificationPermission =
-                        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
-                            androidx.core.content.ContextCompat.checkSelfPermission(
-                                context,
-                                android.Manifest.permission.POST_NOTIFICATIONS,
-                            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                    if (needsNotificationPermission) {
-                        IosGroupedCard {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Text(
-                                    text = "Allow notifications to receive the moments you enable.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = LabelSecondary,
-                                )
-                                TextButton(
-                                    onClick = {
-                                        (context.findActivity() as? com.orbitara.astrology.MainActivity)
-                                            ?.requestNotificationPermission()
-                                    },
-                                    contentPadding = PaddingValues(0.dp),
-                                ) {
-                                    Text("Allow notifications", color = AccentBlue)
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                    }
-
                     DailyNotificationManager.SLOTS.forEach { slot ->
                         // Read once per slot when the dialog opens, then owned locally so the
                         // switch responds instantly rather than waiting on a prefs round-trip.
@@ -967,7 +978,7 @@ fun ProfileScreen(
                     }
 
                     Text(
-                        text = "You can also change system notification permission in Android settings.",
+                        text = "System notification permission is managed in Android settings.",
                         style = MaterialTheme.typography.labelSmall,
                         color = LabelTertiary,
                         lineHeight = 15.sp,
@@ -1537,27 +1548,6 @@ private fun ChartUnavailableCallout(
 /**
  * The noon-chart disclosure, shown under a chart cast without a known birth time.
  */
-/** Factual chart data stays free; only interpretation and report products are gated. */
-private fun basicPlacementSummary(chart: NatalChartData, includeHouses: Boolean): String =
-    chart.planets
-        .asSequence()
-        .filter { includeHouses || it.name.trim().lowercase() !in CHART_ANGLE_NAMES }
-        .joinToString("\n") { planet ->
-            buildString {
-                append(getPlanetSymbol(planet.name))
-                append(' ')
-                append(planet.name)
-                append(" in ")
-                append(planet.rasiName.ifBlank { "Unknown sign" })
-                val degree = planet.withinSignDegreeLabel
-                    ?: planet.degree.takeIf { it.contains('\u00B0') }
-                if (!degree.isNullOrBlank()) append(" · $degree")
-                if (planet.nakshatraName.isNotBlank()) append(" · ${planet.nakshatraName}")
-                if (includeHouses && planet.house in 1..12) append(" · House ${planet.house}")
-                if (planet.isRetrograde) append(" · Retrograde")
-            }
-        }
-
 @Composable
 private fun UnknownBirthTimeNotice() {
     val shape = RoundedCornerShape(CosmicRadius.Medium.dp)
@@ -1577,8 +1567,8 @@ private fun UnknownBirthTimeNotice() {
         )
         Spacer(modifier = Modifier.width(CosmicSpacing.XSmall.dp))
         Text(
-            text = "Cast for 12:00 because no birth time was recorded. The Moon can change " +
-                "sign during a day; the ascendant and houses are hidden until an exact time is added.",
+            text = "Cast for 12:00, as no birth time was recorded. Your sign placements " +
+                "are exact; your ascendant and houses are approximate.",
             style = MaterialTheme.typography.bodySmall,
             color = LabelSecondary,
             lineHeight = 16.sp,
@@ -1588,7 +1578,8 @@ private fun UnknownBirthTimeNotice() {
 
 
 /**
- * The interpretation pitch shown after the free chart facts.
+ * The unlock pitch, shown in place of the placements button for users who have not
+ * bought the chart.
  *
  * Deliberately placed below the wheel rather than over it. Blurring or covering the
  * chart would hide the one thing that proves the calculation was done for this person
@@ -1621,7 +1612,7 @@ private fun NatalReadingLockedCallout(onClick: () -> Unit) {
             )
             Spacer(modifier = Modifier.width(CosmicSpacing.XSmall.dp))
             Text(
-                text = "Interpret my full chart",
+                text = "Read your full chart",
                 style = MaterialTheme.typography.bodyMedium,
                 color = LabelPrimary,
                 fontWeight = FontWeight.SemiBold,
@@ -1629,8 +1620,8 @@ private fun NatalReadingLockedCallout(onClick: () -> Unit) {
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Deep placement and house interpretation, timing themes, and the " +
-                "printable report — unlocked for life.",
+            text = "Every placement interpreted, the Vedic kundli, and the PDF " +
+                "download — unlocked for life.",
             style = MaterialTheme.typography.bodySmall,
             color = LabelSecondary,
             lineHeight = 18.sp,
@@ -1792,7 +1783,7 @@ private fun BirthDetailsEditorDialog(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "Leave empty if you do not know it. Noon is assumed, which keeps " +
-                        "planet positions as estimates; Rising and houses are withheld.",
+                        "planets accurate but makes the ascendant approximate.",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelTertiary,
                     lineHeight = 15.sp,

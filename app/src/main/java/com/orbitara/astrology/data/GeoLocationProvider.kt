@@ -100,8 +100,8 @@ object GeoLocationProvider {
      * (51.5074, -0.1278, "+00:00") — on a blank query, on a network failure, on a result
      * with no timezone, on an unparseable timezone. The signature was already nullable and
      * every caller was already written against null ([KundliData] returns no chart,
-     * [AstrologyApiClient.getLiveTransitsSummary] reports live sky data unavailable and chart
-     * screens show a recoverable error — but none of those guards could ever fire.
+     * [AstrologyApiClient.getLiveTransitsSummary] falls back to pre-generated copy, the
+     * screens fall back to a default latitude) — but none of those guards could ever fire.
      *
      * The cost landed hardest on the natal chart, which is a paid lifetime unlock. Houses
      * and the ascendant are derived from the birth latitude, longitude and offset, so a

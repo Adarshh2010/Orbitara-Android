@@ -1,48 +1,27 @@
 rules_version = '2';
 
-// Orbitara Firestore security rules.
-//
-// Threat model this closes:
-//   1. A user granting themselves Pro by writing isPremium=true to their own
-//      backup document and letting the app restore it.
-//   2. A user (via the old in-app admin panel, or a hand-rolled client) writing
-//      to ANOTHER user's document to grant them Pro or credits.
-//   3. Any unauthenticated read of user data.
-//
-// Entitlement is owned by RevenueCat + the server-side webhook, which runs with
-// Admin SDK privileges and therefore bypasses these rules. Clients never write it.
-
+// Orbitara Firestore security rules (V2 Architecture)
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---- helpers -------------------------------------------------------
     function isOwner(userId) {
       return request.auth != null && request.auth.uid == userId;
     }
 
-    // Fields only the server (Admin SDK) may ever set or change.
-    function entitlementKeys() {
-      return ['isPremium', 'isPro', 'subscriptionStatus', 'lastSubscriptionEvent'];
+    // Fields only the server (Admin SDK via Cloud Functions) may ever set or change.
+    function protectedKeys() {
+      return [
+        'credits', 'isPremium', 'premiumExpiresAtMs', 'premiumProductId',
+        'natalChartUnlocked', 'compatibilityReportsRemaining', 'compatibilityUsed',
+        'adRewardDate', 'adRewardCount'
+      ];
     }
 
-    // True when the write cannot escalate entitlement. Allowed when either:
-    //
-    //   A. the resulting document contains no entitlement field at all — this is
-    //      the normal case for CloudBackupManager's full .set() overwrite, and it
-    //      also lets a legacy client-written isPremium field get cleaned away; or
-    //   B. the entitlement fields are byte-identical to what is already stored —
-    //      needed because FCMManager writes with SetOptions.merge(), so a legacy
-    //      isPremium on the existing doc survives into request.resource.data
-    //      through no fault of the caller.
-    //
-    // A client that introduces or changes an entitlement value satisfies neither
-    // branch and is denied. Creates carrying entitlement are denied because
-    // branch B requires an existing document.
-    function noEntitlementWrite() {
-      return !request.resource.data.keys().hasAny(entitlementKeys())
+    // Prevents client-side manipulation of credits or entitlements.
+    function noProtectedWrite() {
+      return !request.resource.data.keys().hasAny(protectedKeys())
         || (resource != null
-            && !request.resource.data.diff(resource.data)
-                  .affectedKeys().hasAny(entitlementKeys()));
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(protectedKeys()));
     }
 
     function validBackupShape() {
@@ -57,70 +36,63 @@ service cloud.firestore {
     // ---- user profile --------------------------------------------------
     match /users/{userId} {
       allow read: if isOwner(userId);
-      allow create, update: if isOwner(userId) && noEntitlementWrite();
+      // Client can ONLY write non-protected fields (like preferences or old backup shape fields)
+      allow create, update: if isOwner(userId) && noProtectedWrite();
       allow delete: if isOwner(userId);
+
+      // New Immutable Ledger 
+      match /ledger/{transactionId} {
+        allow read: if isOwner(userId);
+        allow write: if false; // Server-only
+      }
 
       // Local app data (e.g. cached Natal Charts)
       match /userdata/{document=**} {
         allow read, write: if isOwner(userId);
       }
 
-      // Local backup / restore payload written by CloudBackupManager.
+      // Local backup / restore payload
       match /backups/{backupId} {
         allow read: if isOwner(userId);
         allow create, update: if isOwner(userId)
-          && noEntitlementWrite()
+          && noProtectedWrite()
           && validBackupShape();
         allow delete: if isOwner(userId);
       }
 
-      // Chat history.
       match /chats/{chatId} {
         allow read, write: if isOwner(userId);
       }
     }
 
-    // ---- server-only entitlement mirror --------------------------------
-    // Written exclusively by the RevenueCat webhook via the Admin SDK.
+    // ---- Server-Side Shared Caches (Read-Only to users) ----------------
+    match /shared_cache/{docId} {
+      allow read: if request.auth != null;
+      allow write: if false; 
+    }
+
+    // ---- Legacy Data ---------------------------------------------------
+    // Block all client writes. Migrated automatically by Cloud Functions.
+    match /wallets/{userId} {
+      allow read: if isOwner(userId);
+      allow write: if false; 
+    }
     match /entitlements/{userId} {
       allow read: if isOwner(userId);
       allow write: if false;
     }
 
     // ---- referrals -----------------------------------------------------
-    //
-    // Two collections, and every write a client is allowed to make is one it
-    // cannot profit from twice:
-    //
-    //   referralCodes/{code} — who a code belongs to. Create-only: a code, once
-    //     claimed, is permanent. Allowing update would let anyone overwrite the
-    //     owner of a code already in circulation and collect its rewards.
-    //
-    //   referrals/{refereeUid} — one document per referred user, keyed on the
-    //     referee so a second account cannot be credited to the same person and
-    //     a replay simply overwrites nothing.
-    //
-    // The payout flag is writable only by the referrer named in the document,
-    // and only in one direction. The referee cannot flip it back to false, which
-    // is the write that would otherwise let a pair of accounts farm credits from
-    // a single referral indefinitely.
-
     match /referralCodes/{code} {
-      // Readable by any signed-in user: redeeming a code means looking up who it
-      // belongs to. The document holds nothing but that uid and a timestamp.
       allow read: if request.auth != null;
-
       allow create: if request.auth != null
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
         && request.resource.data.createdAt is timestamp;
-
       allow update, delete: if false;
     }
 
     match /referrals/{refereeUid} {
-      // The referee reads their own record; the referrer reads the ones naming
-      // them, which is exactly what the collectEarnedRewards query asks for.
       allow read: if request.auth != null
         && (request.auth.uid == refereeUid
             || resource.data.referrerUid == request.auth.uid);
@@ -135,17 +107,14 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(
              ['code', 'referrerUid', 'refereeUid', 'referrerPaid', 'createdAt']);
 
-      // Only the referrer, only the flag, only false to true.
       allow update: if request.auth != null
         && resource.data.referrerUid == request.auth.uid
-        && request.resource.data.diff(resource.data)
-             .affectedKeys().hasOnly(['referrerPaid'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['referrerPaid'])
         && request.resource.data.referrerPaid == true;
 
       allow delete: if false;
     }
 
-    // ---- everything else is denied -------------------------------------
     match /{document=**} {
       allow read, write: if false;
     }

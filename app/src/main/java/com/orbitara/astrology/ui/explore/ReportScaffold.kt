@@ -179,7 +179,7 @@ private fun ReportSkeleton() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "Preparing your guidance",
+            text = "Reading your chart",
             style = MaterialTheme.typography.labelMedium,
             color = AccentBlue,
             letterSpacing = 1.5.sp,
@@ -301,7 +301,7 @@ fun ReportFallbackNotice(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "Fresh guidance could not be prepared, so this is the offline general guide. Tap to try again.",
+                text = "Your personalised reading could not be prepared. Tap to try again.",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelSecondary,
                 lineHeight = 15.sp,

@@ -1,68 +1,328 @@
 package com.orbitara.astrology.data
 
-/**
- * Explicitly general, traditional content used only where a screen labels it as guidance.
- *
- * This object deliberately contains no natal placements, live planets, transits, degrees,
- * aspects, houses, scores, or time-specific forecasts. Those values must come from a real
- * calculation and must become unavailable when that calculation cannot run.
- */
+import com.orbitara.astrology.R
+
 object PreGeneratedContent {
 
+    private val dailyGuidanceBySign = mapOf(
+        "Aries" to "Mars ignites your cardinal fire today, prompting you to initiate bold movement without rushing into friction. Direct your abundant energy toward one clear priority rather than scattering your focus across multiple battles. A moment of strategic patience before taking action will yield your strongest victory.",
+        "Taurus" to "Venus stabilizes your fixed earth nature, inviting you to build enduring strength through steady and deliberate habits. Ground yourself in sensory comfort and practical structure while resisting the urge to dig in your heels needlessly. One methodical step taken today anchors your long-term security.",
+        "Gemini" to "Mercury sharpens your mutable air energy today, bringing quick mental connections and fresh dialogue into your space. Filter out background noise so your brilliant ideas find a constructive channel instead of spinning into overwhelm. Expressing one clear thought with sincerity will open unexpected doors.",
+        "Cancer" to "The Moon guides your cardinal water instincts, encouraging you to honor your deep emotional intelligence as a tool for leadership. Protect your inner sanctuary while taking intentional steps to nurture your personal and professional bonds. Trusting your quiet inner compass will keep you anchored amidst changing tides.",
+        "Leo" to "The Sun illuminates your fixed fire core, radiating warmth, creative confidence, and natural magnetism. Express your authentic voice with generosity, but allow others space to shine alongside you. True leadership unfolds when your generous heart guides your actions.",
+        "Virgo" to "Mercury refines your mutable earth precision today, highlighting practical improvements and thoughtful problem-solving. Focus your keen eye on organizing what is within your control without demanding immediate perfection. Small, graceful adjustments made now will yield substantial peace of mind.",
+        "Libra" to "Venus elevates your cardinal air diplomacy, empowering you to restore harmony and balance to your environment. Make decisive choices from a place of inner conviction rather than delaying action to please everyone. Clear boundary setting is your most beautiful expression of self-respect today.",
+        "Scorpio" to "Pluto and Mars deepen your fixed water focus today, offering immense emotional resilience and transformative insight. Channel your intensity into quiet self-mastery rather than holding onto unsaid grievances. Surrendering old control patterns unlocks a profound reservoir of personal power.",
+        "Sagittarius" to "Jupiter expands your mutable fire horizon today, inspiring an eager quest for truth, learning, and new perspectives. Pursue your optimistic visions while remaining grounded in the details required to bring them to life. Sharing your joyful wisdom lights the path for those around you.",
+        "Capricorn" to "Saturn fortifies your cardinal earth ambition, reinforcing the value of disciplined effort and long-range planning. Step steadily toward your professional and personal peaks, knowing that authentic authority takes time to mature. Your commitment to integrity today establishes an unshakable foundation.",
+        "Aquarius" to "Uranus and Saturn energize your fixed air intellect, sparking visionary solutions and original community insights. Honor your unique perspective while staying meaningfully connected to the collective goal. Taking an innovative stand today inspires meaningful progress for everyone involved.",
+        "Pisces" to "Neptune and Jupiter awaken your mutable water sensitivity, heightening your creative imagination and compassionate wisdom. Ground your intuitive insights into tangible creative outlets rather than drifting into vague wishful thinking. Gentle trust in your soul guidance turns subtle dreams into reality."
+    )
+
     private val cosmicWhisperBySign = mapOf(
-        "Aries" to "Lead with courage today, but listen once before acting.",
-        "Taurus" to "Slow, steady attention can create more stability than urgency.",
-        "Gemini" to "Give one clear idea your full attention before chasing the next.",
-        "Cancer" to "Protect your peace while offering care without overextending.",
-        "Leo" to "Let your warmth make room for someone else to shine too.",
-        "Virgo" to "Choose one practical improvement and release the demand for perfection.",
-        "Libra" to "A clear boundary can create more harmony than another delay.",
-        "Scorpio" to "Put intensity into renewal instead of holding an old grievance.",
-        "Sagittarius" to "Let curiosity expand you, then ground the insight in one action.",
-        "Capricorn" to "One intentional step can strengthen the foundation you are building.",
-        "Aquarius" to "Use your original perspective on one concrete problem today.",
-        "Pisces" to "Give an intuitive idea a practical shape before it drifts away.",
+        "Aries" to "Mars urges you to lead with courage today, but pausing to listen before acting ensures your victory is complete.",
+        "Taurus" to "Venus reminds you that slow, steady growth creates the most enduring abundance in your world.",
+        "Gemini" to "Mercury lightens your mind today, encouraging clean communication and focused curiosity.",
+        "Cancer" to "The Moon honors your intuitive depth; protect your peace while offering gentle care to those you love.",
+        "Leo" to "The Sun magnifies your natural warmth; let your creative light illuminate the room without overshadowing others.",
+        "Virgo" to "Mercury offers sharp clarity today; focus on small practical steps and release the pressure of perfection.",
+        "Libra" to "Venus seeks balance in your connections; speak your truth decisively to build authentic harmony.",
+        "Scorpio" to "Pluto calls for deep emotional renewal; release what is past to step into your full strength.",
+        "Sagittarius" to "Jupiter expands your spirit today; seek fresh knowledge and share your natural optimism.",
+        "Capricorn" to "Saturn rewards your patient discipline; every intentional step you take today builds lasting success.",
+        "Aquarius" to "Uranus sparks original thinking; embrace your unique perspective to solve old challenges.",
+        "Pisces" to "Neptune deepens your intuition; channel your rich inner vision into creative and compassionate expression."
+    )
+
+    private val hiddenMysteryBySign = mapOf(
+        "Aries" to "your hidden strength lies in strategic patience. Driven by cardinal Mars, your power doubles when you temper instant action with deliberate timing.",
+        "Taurus" to "your secret gift is unwavering resilience. Ruled by fixed Venus, your true mastery is found in staying calm and rooted when others panic.",
+        "Gemini" to "your inner mystery is synthesizing wisdom. Under mutable Mercury, your mind shines brightest when you turn scattered curiosity into quiet mastery.",
+        "Cancer" to "your deep revelation centers on emotional authority. Guided by the cardinal Moon, your vulnerability is actually your strongest protective armor.",
+        "Leo" to "your core truth is quiet heart power. Sustained by the fixed Sun, your real influence radiates when you uplift others without needing applause.",
+        "Virgo" to "your hidden revelation is self-compassion. Shaped by mutable Mercury, your highest intelligence blooms when you treat your own efforts with gentle grace.",
+        "Libra" to "your true mystery is inner alignment. Balanced by cardinal Venus, your ultimate power emerges when your internal truth matters more than external approval.",
+        "Scorpio" to "your sacred revelation is rebirth. Transformed by fixed Pluto, every release of old control activates a deeper layer of invulnerability.",
+        "Sagittarius" to "your hidden truth is rooted faith. Inspired by mutable Jupiter, your greatest adventures begin when your high ideals meet steady daily practice.",
+        "Capricorn" to "your secret revelation is soft strength. Built by cardinal Saturn, true mastery arrives when your strong ambition is balanced with self-kindness.",
+        "Aquarius" to "your inner mystery is heart-centered innovation. Awakened by fixed Uranus, your genius truly transforms the world when fueled by deep empathy.",
+        "Pisces" to "your profound revelation is grounded vision. Blessed by mutable Neptune, your intuitive dreams turn into living reality when anchored in daily habits."
     )
 
     private val vastuInsightBySign = mapOf(
-        "Aries" to "South-East Focus|Keep the South-East corner clean and well lit.|Use an active work lamp or warm accent as a traditional Vastu cue for purposeful action.",
-        "Taurus" to "South-West Focus|Use stable furniture and uncluttered arrangements in the South-West.|Treat this as traditional spatial guidance, not a reading of your home.",
-        "Gemini" to "North-West Focus|Keep windows unblocked and paper clutter controlled in the North-West.|Open circulation can serve as a practical prompt for clearer communication.",
-        "Cancer" to "North-East Focus|Keep a quiet, uncluttered corner in the North-East.|Use it as a reflective space rather than as a guaranteed remedy.",
-        "Leo" to "East Focus|Let morning light reach the East side where practical.|An open morning area can support a clear start to the day.",
-        "Virgo" to "North Focus|Keep work materials organised in the North area.|Use the arrangement as a cue for focus, not as a prediction of career outcomes.",
-        "Libra" to "West Focus|Try balanced or symmetrical arrangements in the West.|Use beauty as a prompt for calm without treating it as a guaranteed result.",
-        "Scorpio" to "South Focus|Keep the South area secure and uncluttered.|Let the space support privacy and concentration in a practical way.",
-        "Sagittarius" to "North-East Focus|Keep books and study tools accessible in the North-East.|Use the area as a consistent invitation to learn and reflect.",
-        "Capricorn" to "South-West Focus|Use clear lines, sturdy furniture, and order in the South-West.|Treat this as traditional guidance for structure, not a personal forecast.",
-        "Aquarius" to "North-West Focus|Keep electronics and cables organised in the North-West.|A flexible layout can make experimentation easier.",
-        "Pisces" to "North-East Focus|Create a quiet North-East corner with soft light and low clutter.|Use it as a practical place to pause and reset.",
+        "Aries" to "South-East Focus|Channel your cardinal Mars energy by keeping the South-East corner clean and brightly lit.|Place an active work lamp or warm accent here to stimulate purposeful drive.",
+        "Taurus" to "South-West Focus|Ground your fixed Venus energy in the South-West area to build stability and peace.|Use heavy furniture, warm earthy tones, and tidy arrangements to anchor long-term security.",
+        "Gemini" to "North-West Focus|Activate your mutable Mercury energy in the North-West zone to enhance fresh ideas and dialogue.|Keep windows unblocked, paper clutter cleared, and air circulating freely.",
+        "Cancer" to "North-East Focus|Nurture your cardinal Moon instincts in the North-East sanctuary of your space.|Keep this corner quiet and sacred with clean water elements and minimal clutter.",
+        "Leo" to "East Focus|Honor your fixed Sun presence in the East area to invite vital energy and clarity.|Ensure early sunlight enters this zone and keep it open for positive morning focus.",
+        "Virgo" to "North Focus|Refine your mutable Mercury precision in the North zone to support career and organization.|Keep file storage neat, desk spaces spotless, and functional items well-organized.",
+        "Libra" to "West Focus|Harmonize your cardinal Venus aesthetics in the West area to foster balance and partnership.|Arrange art or symmetrical decor here to cultivate peaceful and beautiful surroundings.",
+        "Scorpio" to "South Focus|Protect your fixed Pluto depth in the South quadrant to preserve privacy and strength.|Keep this area uncluttered, secure, and grounded with solid, calming elements.",
+        "Sagittarius" to "North-East Focus|Expand your mutable Jupiter vision in the North-East corner dedicated to study and wisdom.|Keep books organized, spiritual tools accessible, and space open for reflection.",
+        "Capricorn" to "South-West Focus|Fortify your cardinal Saturn discipline in the South-West sector for career stability.|Maintain clean structural lines, sturdy furniture, and order to support lasting progress.",
+        "Aquarius" to "North-West Focus|Spark your fixed Uranus innovation in the North-West area focused on networks and tech.|Keep electronics organized, cables tidy, and space flexible for creative ideas.",
+        "Pisces" to "North-East Focus|Deepen your mutable Neptune serenity in the North-East quiet zone of your home.|Decorate with soft light, peaceful images, and minimal noise to recharge your spirit."
     )
 
     private val gemstoneBySign = mapOf(
-        "Aries" to "Red Jasper|Traditionally associated with grounding and steady effort.|Keep it as a symbolic reminder to pace demanding work.",
-        "Taurus" to "Emerald|Traditionally associated with harmony and patient growth.|Use it as a reflective symbol, not a medical or financial remedy.",
-        "Gemini" to "Citrine|Traditionally associated with clarity and creative focus.|Keep it near planning or writing as a visual intention cue.",
-        "Cancer" to "Moonstone|Traditionally associated with emotional reflection and boundaries.|Use it as a symbolic reminder to rest after demanding days.",
-        "Leo" to "Sunstone|Traditionally associated with confidence and generous expression.|Use it as a reminder to lead without crowding out others.",
-        "Virgo" to "Amazonite|Traditionally associated with calm and clear expression.|Let it prompt perspective during detail-heavy work.",
-        "Libra" to "Lapis Lazuli|Traditionally associated with truth and clear decisions.|Use it as a reminder to name your own priorities.",
-        "Scorpio" to "Malachite|Traditionally associated with change and boundaries.|Treat it as a symbol for reflection, never as a health intervention.",
-        "Sagittarius" to "Turquoise|Traditionally associated with learning and exploration.|Carry it as a symbolic cue to stay curious and prepared.",
-        "Capricorn" to "Garnet|Traditionally associated with patient dedication.|Keep it as a reminder to sustain effort without ignoring rest.",
-        "Aquarius" to "Amethyst|Traditionally associated with reflection and mental calm.|Use it as a non-medical symbol for creating quiet attention.",
-        "Pisces" to "Aquamarine|Traditionally associated with calm expression and creativity.|Keep it as a symbolic prompt to give ideas a concrete form.",
+        "Aries" to "Red Jasper|A grounding support stone for cardinal Mars energy, promoting sustained stamina without burnout.|Keep it near your workspace to maintain steady momentum throughout demanding tasks.",
+        "Taurus" to "Emerald|A classic stone for fixed Venus harmony, supporting patience, prosperity, and emotional balance.|Place it in your quiet corner as a physical reminder of steady organic growth.",
+        "Gemini" to "Citrine|A bright stone for mutable Mercury focus, helping channel mental activity into clear creative results.|Use it while planning or writing to maintain mental clarity and cheerful focus.",
+        "Cancer" to "Moonstone|An intuitive stone for cardinal Moon rhythms, helping balance emotional depth with peaceful boundaries.|Keep it near your rest area to soothe your nervous system after long days.",
+        "Leo" to "Sunstone|A radiant stone for fixed Sun confidence, encouraging generous leadership and authentic self-expression.|Hold it during creative sessions to anchor your inner vitality and warmth.",
+        "Virgo" to "Amazonite|A calming stone for mutable Mercury precision, easing perfectionist worry and encouraging clear self-expression.|Keep it nearby during detail work to maintain perspective and relaxed focus.",
+        "Libra" to "Lapis Lazuli|A stone of truth for cardinal Venus diplomacy, aiding decisive communication and inner alignment.|Use it when making important choices to stay true to your personal core values.",
+        "Scorpio" to "Malachite|A transformative stone for fixed Pluto depth, supporting emotional clearing and healthy boundaries.|Place it near your reflective space to encourage positive renewal and self-trust.",
+        "Sagittarius" to "Turquoise|An uplifting stone for mutable Jupiter vision, fostering wisdom, protection, and joyful exploration.|Carry it during travel or study as a symbol of expanding horizons.",
+        "Capricorn" to "Garnet|A resilient stone for cardinal Saturn discipline, reinforcing patient dedication and practical vitality.|Keep it at your desk to sustain energy and focus through long-term endeavors.",
+        "Aquarius" to "Amethyst|A visionary stone for fixed Uranus insight, promoting mental calm and higher spiritual connection.|Use it during quiet reflection to clear mental fog and inspire original thoughts.",
+        "Pisces" to "Aquamarine|A soothing stone for mutable Neptune sensitivity, encouraging peaceful emotional flow and intuition.|Keep it in your meditation or creative space to foster quiet inspiration."
     )
 
-    fun cosmicWhisper(userProfile: UserProfile): String =
-        cosmicWhisperBySign[userProfile.zodiacSign?.name]
-            ?: "Protect your attention, speak clearly, and choose one grounded next step."
+    fun dailyHoroscope(userProfile: UserProfile): CosmicOracleManager.DailyHoroscopeResult {
+        val sign = userProfile.zodiacSign?.name
+        val guidance = dailyGuidanceBySign[sign]
+            ?: "Keep your day steady and intentional. Notice what gives you peace, what drains your focus, and choose the path that keeps your energy clean."
+        return CosmicOracleManager.DailyHoroscopeResult(
+            text = guidance,
+            loveScore = scoreFromProfile(userProfile, 11),
+            mindScore = scoreFromProfile(userProfile, 23),
+            careerScore = scoreFromProfile(userProfile, 37),
+            // The one honest thing this object can say about itself.
+            //
+            // `text` above is a fixed paragraph per sun sign — twelve paragraphs for every user
+            // of the app. That is legitimate general astrology content and the brief permits it,
+            // on the condition that it is labelled rather than presented as a reading built for
+            // today. Nothing labelled it, so this flag exists to let the UI do so; see the KDoc
+            // on DailyHoroscopeResult.isGeneralGuidance.
+            isGeneralGuidance = true,
+        )
+    }
 
-    fun vastuInsight(userProfile: UserProfile): String =
-        vastuInsightBySign[userProfile.zodiacSign?.name]
-            ?: "Center Focus|Keep the center of your home open and easy to move through.|This is general traditional guidance, not a reading of your home."
+    fun cosmicWhisper(userProfile: UserProfile): String {
+        val sign = userProfile.zodiacSign?.name
+        return cosmicWhisperBySign[sign]
+            ?: "A calm reading is active for your sign today: protect your focus, speak clearly, and choose the action that leaves your mind lighter."
+    }
 
-    fun gemstoneRecommendation(userProfile: UserProfile): String =
-        gemstoneBySign[userProfile.zodiacSign?.name]
-            ?: "Amethyst|Traditionally associated with calm and reflection.|Use it only as a symbolic reminder, not as medical advice."
+    fun askResponse(category: String): String {
+        val focus = when (category.lowercase()) {
+            "love", "relationship", "relationships" -> "In relationships, choose clarity over guessing. A calm conversation will reveal more than emotional pressure."
+            "career", "work" -> "For career matters, focus on the next practical move. Momentum returns when your effort is structured and visible."
+            "money", "finance" -> "For money matters, avoid impulsive choices today. Review the numbers slowly and strengthen the foundation before expanding."
+            else -> "Your general cosmic guidance today is to slow down, observe the pattern, and act from a steady mind instead of urgency."
+        }
+        return "$focus\n\n[\"What should I focus on today?\", \"How can I protect my energy?\", \"What is the next practical step?\"]"
+    }
+
+    fun compatibilityInsight(userZodiac: String, partnerZodiac: String): String {
+        return "General compatibility guidance for $userZodiac and $partnerZodiac: look at communication rhythm first. Strong bonds grow when both people feel heard, respected, and emotionally safe without forcing the timing."
+    }
+
+    fun hiddenMystery(userProfile: UserProfile): String {
+        val name = userProfile.name.ifBlank { "Seeker" }
+        val sign = userProfile.zodiacSign?.name
+        val mysteryText = hiddenMysteryBySign[sign]
+            ?: "your general revelation is about discipline. The path opening for you is not hidden in drama; it is hidden in the habit you repeat when nobody is watching."
+        return "$name, $mysteryText"
+    }
+
+    fun vastuInsight(userProfile: UserProfile): String {
+        val sign = userProfile.zodiacSign?.name
+        return vastuInsightBySign[sign]
+            ?: "Center Focus|Keep the center of your home open and easy to move through. This supports balance while your exact room guidance is being prepared.|Remove clutter from the middle area and keep it clean."
+    }
+
+    fun gemstoneRecommendation(userProfile: UserProfile): String {
+        val sign = userProfile.zodiacSign?.name
+        return gemstoneBySign[sign]
+            ?: "Amethyst|A general support stone for calm, reflection, and spiritual focus.|Keep it near your rest or meditation space."
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════════════════
+    //  DELETED: soulMetrics(userProfile)
+    //
+    //  It returned three numbers out of 100 — Intuition, Grounding, Aura Strength — computed as
+    //  `abs("name|year|month|day|sign|salt".hashCode() % 32)` rescaled into the range 55..91, and
+    //  they were rendered as scores on the Soul Metrics screen. A string hash is not a
+    //  measurement of anything. Worse, it is *stable* per user, so it had the one property that
+    //  makes fabricated data convincing: it never changed, which reads as a real attribute rather
+    //  than as noise.
+    //
+    //  Nothing replaces it. `ClaudeApiClient.getSoulMetrics` now returns null on failure, and
+    //  `SoulMetricsScreen` already computes `realNumerologySlides(userProfile)` from the birth
+    //  date up front and only overwrites it when a response parses — so the failure path now
+    //  shows genuinely derived numerology instead of hashes.
+    //
+    //  `scoreFromProfile` below is still used by `dailyHoroscope`, where the numbers it produces
+    //  are overwritten with real ones by `DailyHoroscopeRepository.withLocalScoreFallback`
+    //  (computed from the live sky by LocalEnergyScores) on every path that reaches the reader.
+    //  It should not gain new callers.
+    // ═══════════════════════════════════════════════════════════════════════════════════════
+
+    fun transitStories(userProfile: UserProfile): List<PlanetTransitStory> {
+        val sign = userProfile.zodiacSign?.name ?: "Your sign"
+        return listOf(
+            PlanetTransitStory(
+                id = "general-sun",
+                name = "Sun",
+                symbol = "☉",
+                placement = "Daily Solar Focus",
+                isPremium = false,
+                backgroundImageRes = R.drawable.transit_sun,
+                slides = listOf(StorySlide("Solar Focus", "Use today for one visible action that supports your confidence."))
+            ),
+            PlanetTransitStory(
+                id = "general-moon",
+                name = "Moon",
+                symbol = "☽",
+                placement = "Daily Moon Rhythm",
+                isPremium = false,
+                backgroundImageRes = R.drawable.transit_moon,
+                slides = listOf(StorySlide("Emotional Rhythm", "Notice what drains you before you commit your energy today."))
+            ),
+            PlanetTransitStory(
+                id = "general-mars",
+                name = "Mars",
+                symbol = "♂",
+                placement = "Daily Drive",
+                isPremium = false,
+                backgroundImageRes = R.drawable.transit_mars,
+                slides = listOf(StorySlide("Action & Drive", "Channel your energy into productive tasks instead of conflicts."))
+            ),
+            PlanetTransitStory(
+                id = "general-mercury",
+                name = "Mercury",
+                symbol = "☿",
+                placement = "Daily Mind Signal",
+                isPremium = false,
+                backgroundImageRes = R.drawable.transit_mercury,
+                slides = listOf(StorySlide("Clear Communication", "Choose clean words and clean plans today."))
+            ),
+            PlanetTransitStory(
+                id = "general-jupiter",
+                name = "Jupiter",
+                symbol = "♃",
+                placement = "Daily Expansion",
+                isPremium = true,
+                backgroundImageRes = R.drawable.transit_jupiter,
+                slides = listOf(StorySlide("Growth & Luck", "Look for small opportunities that expand your perspective."))
+            ),
+            PlanetTransitStory(
+                id = "general-venus",
+                name = "Venus",
+                symbol = "♀",
+                placement = "Daily Harmony",
+                isPremium = true,
+                backgroundImageRes = R.drawable.transit_venus,
+                slides = listOf(StorySlide("Love & Values", "Focus on what brings you peace and genuine connection."))
+            ),
+            PlanetTransitStory(
+                id = "general-saturn",
+                name = "Saturn",
+                symbol = "♄",
+                placement = "Daily Discipline",
+                isPremium = true,
+                backgroundImageRes = R.drawable.transit_saturn,
+                slides = listOf(StorySlide("Structure & Lessons", "Embrace the slow, steady progress required for mastery."))
+            ),
+            PlanetTransitStory(
+                id = "general-rahu",
+                name = "Rahu",
+                symbol = "☊",
+                placement = "Daily Desire",
+                isPremium = true,
+                backgroundImageRes = R.drawable.transit_rahu,
+                slides = listOf(StorySlide("Ambition & Illusion", "Be mindful of obsessive pursuits that distract from your core goals."))
+            ),
+            PlanetTransitStory(
+                id = "general-ketu",
+                name = "Ketu",
+                symbol = "☋",
+                placement = "Daily Release",
+                isPremium = true,
+                backgroundImageRes = R.drawable.transit_ketu,
+                slides = listOf(StorySlide("Detachment & Past", "Let go of a habit that no longer serves your spiritual growth."))
+            ),
+            PlanetTransitStory(
+                id = "general-uranus",
+                name = "Uranus",
+                symbol = "♅",
+                placement = "Daily Innovation",
+                isPremium = true,
+                backgroundImageRes = R.drawable.transit_uranus,
+                slides = listOf(StorySlide("Sudden Insights", "Stay open to unconventional ideas that disrupt your routine."))
+            ),
+            PlanetTransitStory(
+                id = "general-neptune",
+                name = "Neptune",
+                symbol = "♆",
+                placement = "Daily Intuition",
+                isPremium = true,
+                backgroundImageRes = R.drawable.transit_neptune,
+                slides = listOf(StorySlide("Dreams & Mysticism", "Trust the subtle intuitive nudges over hard logic today."))
+            ),
+            PlanetTransitStory(
+                id = "general-pluto",
+                name = "Pluto",
+                symbol = "♇",
+                placement = "Daily Transformation",
+                isPremium = true,
+                backgroundImageRes = R.drawable.transit_pluto,
+                slides = listOf(StorySlide("Power & Rebirth", "Acknowledge the deep shifts happening beneath the surface."))
+            )
+        )
+    }
+
+    fun transitSummary(userProfile: UserProfile?): String {
+        val signName = userProfile?.zodiacSign?.name ?: "your sign"
+        return "General cosmic rhythm for $signName: Moon energy favors emotional balance, Sun energy supports clear intent, and Mercury energy clarifies communication."
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════════════════
+    //  DELETED: weatherPlanets(userProfile)
+    //
+    //  It returned five bodies — Sun, Moon, Mars, Mercury, Venus — every one of them placed in
+    //  the user's own sun sign, with longitude 0.0 and negative sentinel ids:
+    //
+    //      PlanetPosition(-1, "Sun",   0.0, false, sign, ...)
+    //      PlanetPosition(-2, "Moon",  0.0, false, sign, ...)
+    //      PlanetPosition(-3, "Mars",  0.0, false, sign, ...)
+    //      ...
+    //
+    //  It was the *initial* value of the `livePlanets` state on both Home and Explore, so it
+    //  rendered on the first frame before any fetch was attempted, and was re-seeded on every
+    //  failure. A Pisces user offline read "Sun in Pisces / Moon in Pisces / Mars in Pisces /
+    //  Mercury in Pisces / Venus in Pisces" under a heading reading COSMIC WEATHER, in the same
+    //  card component that shows genuine positions. Five bodies in one sign is astronomically
+    //  impossible — Mercury never exceeds 28° from the Sun and Venus 47° — so it read as obvious
+    //  nonsense to anyone who knows the sky and as authoritative fact to everyone else.
+    //
+    //  It also falsified CalculationProvenance.LIMITS, which promises in the app's own trust
+    //  page: "If the ephemeris cannot be reached, the app says so. It will not fill the gap with
+    //  a chart derived from your sun sign, which is the one failure that would be invisible to
+    //  you." That was the exact failure, shipped by default.
+    //
+    //  Nothing replaces it, because nothing needed to. PlanetaryTransitEngine.currentPositions
+    //  solves the JPL Keplerian elements on the device for all of these bodies, needs no network,
+    //  and was already in the app driving the transit alerts. LiveSkyRepository now uses the
+    //  ephemeris service when reachable and that solver otherwise; LiveSkyState.Unavailable
+    //  covers the case where neither works, and says so on screen.
+    //
+    //  Do not reintroduce a sign-only placeholder here. A zodiac sign is not a substitute for a
+    //  planetary longitude, and the failure is invisible to precisely the users who trust it.
+    // ═══════════════════════════════════════════════════════════════════════════════════════
+
+    private fun scoreFromProfile(userProfile: UserProfile, salt: Int): Float {
+        val raw = listOf(
+            userProfile.name,
+            userProfile.birthYear,
+            userProfile.birthMonth.toString(),
+            userProfile.birthDay.toString(),
+            userProfile.zodiacSign?.name.orEmpty(),
+            salt.toString()
+        ).joinToString("|")
+        val value = kotlin.math.abs(raw.hashCode() % 32)
+        return (0.58f + value / 100f).coerceIn(0.55f, 0.90f)
+    }
 }

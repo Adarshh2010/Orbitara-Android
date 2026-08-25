@@ -74,16 +74,17 @@ Play Support key reset. It is git-ignored along with its passwords in
 
 ## 3. App Check enforcement — BLOCKER
 
-The backend requires App Check and has no shared-key bypass. Register the Play Integrity
-provider and confirm valid production tokens before deploying this backend; unattested clients
-are intentionally rejected. The rollout is documented in `backend/DEPLOY_FIREBASE.md` step 4.
+`BACKEND_API_KEY` is compiled into the release APK and can be read by anyone who unzips
+the download, so on its own it authenticates nothing. The staged rollout — register the
+Play Integrity provider, confirm tokens are arriving, only then set
+`APPCHECK_REQUIRED=true` — is written up in `backend/DEPLOY_FIREBASE.md` step 4.
 
 The Play Integrity provider also needs the **SHA-256** from item 1a. Registering only
 the SHA-1 leaves attestation failing.
 
 - [ ] App Check registered with the Play Integrity provider
 - [ ] Function logs confirm valid tokens from a production build
-- [ ] Requests without App Check verified to return 401
+- [ ] `APPCHECK_REQUIRED=true` set and redeployed
 
 ---
 
@@ -104,9 +105,26 @@ no price and the purchase button does nothing.
 possible; if it is configured as non-consumable, a user can buy exactly one extra report
 ever and the second purchase is rejected by Play.
 
-Monthly and annual subscriptions use the same server-side monthly allowance. Billing no longer
-infers entitlement value from product-name substrings, so base-plan identifiers can follow the
-Play Console configuration without changing credit behavior.
+### The annual subscription product id must contain "annual" or "year"
+
+`BillingManager.handleCustomerInfo` decides the size of the monthly credit grant by
+string-matching the entitlement's product identifier
+(`app/.../data/BillingManager.kt:298`):
+
+```kotlin
+val isAnnual = productId.contains("annual") || productId.contains("year") ||
+    _yearlyProductDetails.value?.product?.id?.lowercase() == productId
+```
+
+An annual product named e.g. `orbitara_pro_12mo` matches neither substring. The fallback
+comparison against the resolved yearly package covers it *only* once offerings have
+loaded — on a cold start where the entitlement is known from cache but offerings are not
+yet fetched, it does not. The subscriber then receives 300 credits a month instead of the
+360 the paywall promised.
+
+This fails toward under-granting, so it is not a revenue leak — but it is a promise the
+listing makes and the app does not keep. Name the annual product with `annual` or `year`
+in the identifier.
 
 ---
 
@@ -131,11 +149,12 @@ increase `versionCode`.
 
 ---
 
-## 7. Local build verification
+## 7. Local build verification — not performed in this repo's audit sandbox
 
-The debug unit suite, APK build, lint, and Android-test source compilation pass on JDK 17.
-Before upload, repeat the following on the release machine and run device tests against the
-production-like Firebase and RevenueCat test configuration:
+Gradle could not be executed during the code audit: the sandbox denies local socket
+binding, which the Gradle daemon requires. The following were therefore **never run**
+and must pass on a real machine before upload. Nothing below is known-broken; it is
+unverified.
 
 ```bash
 ./gradlew :app:testReleaseUnitTest

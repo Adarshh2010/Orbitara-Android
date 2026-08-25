@@ -67,12 +67,12 @@ fun TarotScreen(
             .fillMaxSize()
             .background(Color(0xFF0A0612))
     ) {
-        CosmicTarotCanvas()
-        com.orbitara.astrology.ui.premium.design.CosmicAura(
+        com.orbitara.astrology.ui.components.VideoBackground(
+            rawResId = CosmicVideo.COSMIC_DEEP,
             modifier = Modifier.fillMaxSize(),
-            particleColor = Color(0xFFC0A4FF), // Mystic Violet
-            particleCount = 50
+            overlayColor = CosmicVideo.COSMIC_DEEP_SCRIM
         )
+        com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
 
         Column(
             modifier = Modifier

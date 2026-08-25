@@ -52,7 +52,7 @@ fun LiquidGlassCard(
     val scale by animateFloatAsState(
         targetValue = if (isPressed && onClick != null) 0.98f else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
+            dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium,
         ),
         label = "glass_card_scale",
@@ -108,14 +108,14 @@ fun AppleLargeTitle(
         if (subtitle != null) {
             Text(
                 text = subtitle.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
+                style = OrbitaraEyebrow,
                 color = LabelSecondary,
-                modifier = Modifier.padding(bottom = 2.dp)
+                modifier = Modifier.padding(bottom = 4.dp)
             )
         }
         Text(
             text = title,
-            style = MaterialTheme.typography.displayLarge.copy(lineHeight = 36.sp),
+            style = MaterialTheme.typography.displayLarge,
             color = LabelPrimary
         )
     }

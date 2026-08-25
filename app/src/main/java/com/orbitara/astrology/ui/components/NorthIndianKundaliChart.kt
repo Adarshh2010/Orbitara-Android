@@ -81,10 +81,7 @@ fun NorthIndianKundaliChart(
     ascendantIsApproximate: Boolean = false,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        KundaliSquare(
-            chartData = chartData,
-            showTimeDependentData = !ascendantIsApproximate,
-        )
+        KundaliSquare(chartData = chartData)
 
         // A kundali is only self-explanatory to someone who already reads one. Without a
         // key, "Su Mo Ke" is a chart the user cannot check against anything — and the
@@ -97,14 +94,9 @@ fun NorthIndianKundaliChart(
 
 /** The square itself. Split out so the key below it does not have to share its scope. */
 @Composable
-private fun KundaliSquare(
-    chartData: NatalChartData?,
-    showTimeDependentData: Boolean,
-) {
+private fun KundaliSquare(chartData: NatalChartData?) {
     val textMeasurer = rememberTextMeasurer()
-    val description = if (chartData != null && !showTimeDependentData) {
-        "North Indian kundali. Rising sign and house placements are withheld because the birth time is unknown."
-    } else chartData?.let { KundaliChartLayout.describe(it) }
+    val description = chartData?.let { KundaliChartLayout.describe(it) }
         ?: "North Indian kundali. Chart not available."
 
     Box(
@@ -126,9 +118,7 @@ private fun KundaliSquare(
             fun at(point: KundaliChartLayout.Pt) =
                 Offset(originX + point.x * side, originY + point.y * side)
 
-            val ascendantRashi = chartData
-                ?.let { KundaliChartLayout.ascendantRashi(it) }
-                ?.takeIf { showTimeDependentData }
+            val ascendantRashi = chartData?.let { KundaliChartLayout.ascendantRashi(it) }
 
             // Lagna wash, drawn first so the frame sits on top of it. This marks house 1
             // now that the stray "As" label — which landed outside the diamond anyway — is
@@ -181,11 +171,7 @@ private fun KundaliSquare(
 
             if (chartData == null) return@Canvas
 
-            val bodiesByHouse = if (showTimeDependentData) {
-                KundaliChartLayout.chartBodies(chartData).groupBy { it.house }
-            } else {
-                emptyMap()
-            }
+            val bodiesByHouse = KundaliChartLayout.chartBodies(chartData).groupBy { it.house }
             val signFontPx = side * 0.038f
             val glyphFontPx = side * 0.045f
             val density: Density = this
@@ -253,17 +239,6 @@ private fun KundaliSquare(
  */
 @Composable
 private fun KundaliKey(chart: NatalChartData, ascendantIsApproximate: Boolean) {
-    if (ascendantIsApproximate) {
-        Text(
-            text = "Birth time unknown. Rising sign and house placements are withheld; " +
-                "use the placement list for the noon-estimated planetary positions.",
-            style = MaterialTheme.typography.bodySmall,
-            color = LabelSecondary,
-            modifier = Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp),
-        )
-        return
-    }
-
     val bodies = KundaliChartLayout.chartBodies(chart)
         .distinctBy { it.name }
         .sortedBy { TRADITIONAL_ORDER.indexOf(it.name.lowercase()).let { i -> if (i < 0) 99 else i } }
@@ -285,6 +260,13 @@ private fun KundaliKey(chart: NatalChartData, ascendantIsApproximate: Boolean) {
                 ascendant == null ->
                     "House 1 is the top diamond. Houses run anticlockwise. Sign numbers are " +
                         "not shown because this chart has no ascendant."
+
+                ascendantIsApproximate ->
+                    "House 1 is the top diamond. Houses run anticlockwise; the numbers are " +
+                        "signs, 1 Aries to 12 Pisces. Without your birth time this chart is " +
+                        "cast for noon, so the lagna shown " +
+                        "(${KundaliChartLayout.signLabel(ascendant)}) and the house " +
+                        "positions are approximate."
 
                 else ->
                     "House 1 is the top diamond — your " +

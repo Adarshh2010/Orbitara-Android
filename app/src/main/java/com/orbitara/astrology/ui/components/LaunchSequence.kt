@@ -25,7 +25,7 @@ import com.orbitara.astrology.theme.AccentIvory
 import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.OrbitaraWordmark
 import com.orbitara.astrology.theme.SystemBlack
-import com.orbitara.astrology.theme.orbitaraGround
+import com.orbitara.astrology.theme.SystemDarkBackground
 import com.orbitara.astrology.utils.EntranceMotion
 import com.orbitara.astrology.utils.LocalDeviceTier
 import com.orbitara.astrology.utils.LocalMotionPreferences
@@ -179,9 +179,10 @@ fun OrbitaraRestoreScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .orbitaraGround(),
+            .background(SystemDarkBackground),
         contentAlignment = Alignment.Center,
     ) {
+        StarfieldBackground(modifier = Modifier.fillMaxSize())
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,

@@ -93,6 +93,24 @@ object SubscriptionManager {
     private const val FREE_STARTING_TOKENS = 100
 
     /**
+     * Set while the Admin Panel is holding every paid surface open for testing.
+     *
+     * Persisted because a tester needs the unlock to survive the app being killed and
+     * relaunched — an override that evaporates on cold start is no use for testing a
+     * feature that only appears after a restart.
+     */
+    private const val KEY_DEBUG_FORCE_ENTITLEMENTS = "debug_force_entitlements"
+
+    /**
+     * Marks a compatibility credit that was granted by the Admin Panel rather than bought.
+     *
+     * The credited-transaction ledger is the balance (see [creditCompatibilityPurchases]),
+     * so a debug grant has to live in that same set to be counted. The prefix keeps the two
+     * kinds distinguishable, so revoking test credits cannot delete a real receipt.
+     */
+    private const val DEBUG_TXN_PREFIX = "debug-grant-"
+
+    /**
      * Ledger namespace used before sign-in, and after sign-out.
      *
      * The three ledgers that decide whether something has *already been paid for or
@@ -218,6 +236,32 @@ object SubscriptionManager {
     var isPremiumUser = mutableStateOf(false)
         private set
     val isProUser get() = isPremiumUser
+
+    /**
+     * Whether the debug Admin Panel is currently forcing every paid surface open.
+     *
+     * Read [debugEntitlementsForced], never this, when deciding anything — that accessor
+     * folds in the build type, so in a release APK the answer is a compile-time `false`
+     * and R8 can fold the branches away entirely.
+     */
+    var debugForceEntitlements = mutableStateOf(false)
+        private set
+
+    /**
+     * True only in a debug build whose Admin Panel has test mode switched on.
+     *
+     * This exists because forcing premium was previously useless: [BillingManager]'s
+     * `handleCustomerInfo` reconciles against RevenueCat on every launch, restore and
+     * purchase callback, and calls `setPremium(false)` whenever the account has no live
+     * subscription — which is always true for a tester who never paid. The override was
+     * therefore revoked within seconds of the next cold start, and looked like a bug in
+     * the paywall rather than in the override.
+     *
+     * The `BuildConfig.DEBUG` term is what keeps this from being an entitlement bypass:
+     * the flag cannot be set in a release build, and is not even read there.
+     */
+    val debugEntitlementsForced: Boolean
+        get() = com.orbitara.astrology.BuildConfig.DEBUG && debugForceEntitlements.value
 
     /**
      * Whether the one-time natal chart purchase has been verified for this account.
@@ -376,14 +420,6 @@ object SubscriptionManager {
      */
     var prefillQuestion = mutableStateOf("")
 
-    /**
-     * The in-memory question that opened a credit surface.
-     *
-     * This is presentation context, not chat history and not an entitlement signal. It is never
-     * persisted or sent anywhere by the purchase screen; it only lets that screen explain what
-     * the top-up will allow the reader to continue. Keeping it in memory also means a sensitive
-     * question disappears with the process instead of being written to preferences.
-     */
     var pendingAskQuestion = mutableStateOf("")
 
     private var appContext: Context? = null
@@ -445,6 +481,11 @@ object SubscriptionManager {
         // deliberately; starting it on would spend the expensive tier on people who never
         // asked for it and would make the switch look like it does nothing.
         // (loaded per-account in reloadAccountLedger)
+        // Not read at all in a release build, so a stored `true` left behind by a debug
+        // install can never carry over into a shipped one.
+        if (com.orbitara.astrology.BuildConfig.DEBUG) {
+            debugForceEntitlements.value = prefs.getBoolean(KEY_DEBUG_FORCE_ENTITLEMENTS, false)
+        }
         reloadAccountLedger()
     }
 
@@ -579,8 +620,6 @@ object SubscriptionManager {
     }
 
     internal fun applyAuthoritativeState(state: AccountState) {
-        // The authenticated backend owns balances. Never preserve a larger client value:
-        // doing so turns local storage or a debug helper into a credit-granting authority.
         walletTokens.intValue = state.credits.coerceAtLeast(0)
 
         // Routed through setPremium rather than assigning the field.
@@ -628,6 +667,12 @@ object SubscriptionManager {
      * launch, restore and purchase callback.
      */
     internal fun setPremium(isPremium: Boolean) {
+        // A debug test-mode override outranks the reconciliation. Guarding here rather
+        // than at the RevenueCat callback covers every caller in one place, including the
+        // `setPremium(false)` that runs on each launch for an account with no live
+        // subscription — which is every tester's account.
+        if (!isPremium && debugEntitlementsForced) return
+
         // Churn, logged on the transition only.
         //
         // This method runs on every launch, so the `false` case fires constantly for accounts
@@ -947,7 +992,129 @@ object SubscriptionManager {
                 .apply()
         }
 
+        // Test mode does not survive a sign-out, and this used to do the opposite.
+        //
+        // The previous line here was `if (debugEntitlementsForced) debugUnlockEverything()`,
+        // whose intent was to stop a tester's forced unlock evaporating mid-session. The
+        // effect was that **signing out re-granted Pro, the chart, 9999 credits and 25
+        // compatibility reports** — so the next account to sign in on that device started
+        // with every paid surface already open, which is exactly the "new accounts get
+        // everything unlocked" report. Worse, the grant is persisted and
+        // `debugEntitlementsForced` then blocks [setPremium] from ever revoking it, so no
+        // amount of reconciliation against RevenueCat put it back.
+        //
+        // A tester who wants everything open again taps it again in the Admin Panel. That is
+        // one tap, against a bug that made every fresh account look like a paying one.
+        setDebugForceEntitlements(false)
+
         // The next account must load its own namespace rather than keep this one's in memory.
         loadedScope = null
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // DEBUG ENTITLEMENT OVERRIDES
+    //
+    // Everything below is inert unless BuildConfig.DEBUG. That guard is the whole
+    // point: the rest of this file is careful that entitlement can only ever come from
+    // a RevenueCat receipt, and an unguarded "grant me everything" entry point would
+    // undo all of it for anyone who unzipped a shipped APK and found the method. The
+    // Admin Panel that calls these is itself debug-gated, so this is the second of two
+    // independent locks, not the only one.
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    /** Test compatibility reports for a tester who will never spend a real allowance. */
+    private const val DEBUG_COMPAT_REPORTS = 25
+
+    /** Enough credits that no ask flow can run dry during a testing session. */
+    private const val DEBUG_WALLET_TOKENS = 9999
+
+    /**
+     * Open every paid surface at once: Orbitara Pro, the natal chart and its PDF,
+     * compatibility reports, and a full credit wallet.
+     *
+     * Deliberately grants the chart separately from Pro rather than folding it in. The
+     * chart is its own purchase and is never part of the subscription, so a test mode
+     * that granted it *through* premium would hide exactly the bug where some screen
+     * wrongly treats a subscriber as a chart owner.
+     */
+    fun debugUnlockEverything() {
+        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        setDebugForceEntitlements(true)
+        isPremiumUser.value = true
+        natalChartUnlocked.value = true
+        walletTokens.intValue = DEBUG_WALLET_TOKENS
+        persist()
+        debugResetCompatibilityUsage()
+        debugSetCompatibilityExtraCredits(DEBUG_COMPAT_REPORTS)
+    }
+
+    /**
+     * Put the account back to a brand-new free one, so the paywalls can be tested from
+     * the other side. Clears the test credits but leaves any genuinely purchased
+     * transaction in the ledger.
+     */
+    fun debugLockEverything() {
+        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        setDebugForceEntitlements(false)
+        isPremiumUser.value = false
+        natalChartUnlocked.value = false
+        walletTokens.intValue = FREE_STARTING_TOKENS
+        persist()
+        debugResetCompatibilityUsage()
+        debugSetCompatibilityExtraCredits(0)
+    }
+
+    /** Orbitara Pro on its own — palmistry, Vastu, unmetered questions, 2 free reports. */
+    fun debugSetPremium(value: Boolean) {
+        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        setDebugForceEntitlements(value)
+        isPremiumUser.value = value
+        persist()
+    }
+
+    /** The one-time natal chart + PDF unlock on its own. Never granted by a subscription. */
+    fun debugSetNatalChartUnlocked(value: Boolean) {
+        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        natalChartUnlocked.value = value
+        persist()
+    }
+
+    /** Zero the spent-report counter, so the included allowance is available again. */
+    fun debugResetCompatibilityUsage() {
+        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        compatibilityReportsUsed.intValue = 0
+        val context = appContext ?: return
+        getPrefs(context).edit()
+            .putInt(scopedKey(KEY_COMPAT_REPORTS_USED), 0)
+            .apply()
+    }
+
+    /**
+     * Hold exactly [count] test report credits, on top of anything actually purchased.
+     *
+     * Writes into the same credited-transaction ledger a real purchase uses, because that
+     * ledger's size *is* the balance. Only the synthetic entries are rewritten — a real
+     * receipt in the set is preserved, so switching test mode off never destroys a
+     * purchase made on the same device.
+     */
+    fun debugSetCompatibilityExtraCredits(count: Int) {
+        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        val context = appContext ?: return
+        val prefs = getPrefs(context)
+        val key = scopedKey(KEY_COMPAT_CREDITED_TXNS)
+        val purchased = (prefs.getStringSet(key, emptySet()) ?: emptySet())
+            .filterNot { it.startsWith(DEBUG_TXN_PREFIX) }
+        val synthetic = (0 until count.coerceAtLeast(0)).map { "$DEBUG_TXN_PREFIX$it" }
+        val updated = (purchased + synthetic).toSet()
+        prefs.edit().putStringSet(key, updated).apply()
+        compatibilityExtraCredits.intValue = updated.size
+    }
+
+    private fun setDebugForceEntitlements(value: Boolean) {
+        debugForceEntitlements.value = value
+        val context = appContext ?: return
+        getPrefs(context).edit()
+            .putBoolean(KEY_DEBUG_FORCE_ENTITLEMENTS, value)
+            .apply()
     }
 }

@@ -90,6 +90,11 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
             .fillMaxSize()
             .background(ObservatoryNavyDeep)
     ) {
+        com.orbitara.astrology.ui.components.VideoBackground(
+            rawResId = CosmicVideo.SOLAR_ECLIPSE,
+            modifier = Modifier.fillMaxSize(),
+            overlayColor = CosmicVideo.SOLAR_ECLIPSE_SCRIM
+        )
         // Deep Central Glow
         Box(
             modifier = Modifier
@@ -148,21 +153,17 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
 
                 Text(
                     text = "THE COMPLETE READING",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = OrbitaraEyebrow,
                     color = StardustGold,
-                    letterSpacing = 2.sp,
-                    fontWeight = FontWeight.Bold,
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
                     text = "Your Natal Chart",
-                    style = MaterialTheme.typography.displayMedium,
+                    style = MaterialTheme.typography.serifDisplayMedium,
                     color = Color.White,
-                    fontFamily = OrbitaraSerifFamily,
                     textAlign = TextAlign.Center,
-                    lineHeight = 44.sp,
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -488,7 +489,7 @@ private fun ShimmerGoldCta(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
         label = "cta_scale"
     )
 

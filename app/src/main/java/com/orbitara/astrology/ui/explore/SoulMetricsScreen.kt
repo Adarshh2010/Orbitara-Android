@@ -48,7 +48,18 @@ fun SoulMetricsScreen(
 ) {
     // Compute the three core numbers immediately from birth data — no API call needed,
     // deterministic, always available even offline.
-    val metrics = remember(userProfile) { realNumerologySlides(userProfile) }
+    val initialSlides = remember(userProfile) { realNumerologySlides(userProfile) }
+    var metrics by remember { mutableStateOf(initialSlides) }
+
+    LaunchedEffect(userProfile) {
+        // Try Claude for richer, personalized commentary on the already-computed numbers.
+        // On failure we keep the deterministic numerology slides shown from the start.
+        val response = com.orbitara.astrology.data.ClaudeApiClient.getSoulMetrics(userProfile)
+        if (response != null) {
+            val enhanced = parseMetricSlides(response)
+            if (enhanced != null) metrics = enhanced
+        }
+    }
 
     val pagerState = rememberPagerState(pageCount = { if (metrics.isEmpty()) 1 else metrics.size })
 
@@ -79,7 +90,7 @@ fun SoulMetricsScreen(
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = "NUMEROLOGY",
+                        text = "SUPER+",
                         style = MaterialTheme.typography.labelSmall,
                         color = AccentIvory,
                         fontSize = 11.sp,
@@ -101,7 +112,7 @@ fun SoulMetricsScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Traditional numerology calculated from your birth date and name.",
+                text = "Discover the numerological frequencies shaping your existence.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = LabelSecondary,
                 modifier = Modifier.padding(horizontal = 24.dp)
@@ -115,7 +126,7 @@ fun SoulMetricsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Add a valid birth date and full name in Profile to calculate your numbers.",
+                        text = "Your general soul metrics are being prepared.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = LabelSecondary,
                         textAlign = TextAlign.Center,
@@ -183,11 +194,8 @@ private fun MetricCard(slide: MetricSlide) {
         ) {
             Text(
                 text = slide.title.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
+                style = OrbitaraEyebrow,
                 color = AccentBlue,
-                letterSpacing = 1.5.sp,
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.sp
             )
             Spacer(modifier = Modifier.height(12.dp))
             Box(
@@ -200,27 +208,27 @@ private fun MetricCard(slide: MetricSlide) {
             ) {
                 Text(
                     text = slide.number,
-                    style = MaterialTheme.typography.displayMedium,
+                    style = MaterialTheme.typography.serifDisplayLarge,
                     color = AccentIvory,
-                    fontSize = 38.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Normal
                 )
             }
             Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = slide.subtitle,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 color = LabelPrimary,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = slide.description,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = LabelSecondary,
                 textAlign = TextAlign.Center,
-                lineHeight = 18.sp
+                lineHeight = 21.sp
             )
             
             Spacer(modifier = Modifier.height(14.dp))
@@ -398,45 +406,71 @@ private data class MetricSlide(
     val didYouKnow: String
 )
 
-private fun realNumerologySlides(userProfile: UserProfile): List<MetricSlide> {
-    val birthDate = runCatching {
-        java.time.LocalDate.of(
-            userProfile.birthYear.toInt(), userProfile.birthMonth, userProfile.birthDay
+private fun parseMetricSlides(response: String): List<MetricSlide>? {
+    val scores = response.split("|")
+    return if (scores.size >= 3) {
+        listOf(
+            MetricSlide(
+                title = "Intuition Index",
+                number = scores[0],
+                subtitle = "Your Inner Knowing",
+                description = "Your connection to the unseen world and subtle energies around you.",
+                didYouKnow = "A high Intuition Index means you should trust your gut above all logic."
+            ),
+            MetricSlide(
+                title = "Grounding Force",
+                number = scores[1],
+                subtitle = "Your Earth Connection",
+                description = "Your ability to manifest spiritual energy into physical reality.",
+                didYouKnow = "Grounding anchors your cosmic energy so it doesn't overwhelm your nervous system."
+            ),
+            MetricSlide(
+                title = "Aura Resonance",
+                number = scores[2],
+                subtitle = "Your Energetic Field",
+                description = "The strength and clarity of the energetic field you project to others.",
+                didYouKnow = "Your Aura Resonance dictates how heavily your presence affects a room."
+            )
         )
-    }.getOrNull()
-    val cleanName = userProfile.name.trim().takeIf { name -> name.any(Char::isLetter) }
-    val slides = mutableListOf<MetricSlide>()
+    } else {
+        null
+    }
+}
 
-    if (birthDate != null) {
-        val lifePath = calculateLifePath(birthDate.dayOfMonth, birthDate.monthValue, birthDate.year)
-        val lifePathDesc = getLifePathDescription(lifePath)
-        slides += MetricSlide(
+private fun realNumerologySlides(userProfile: UserProfile): List<MetricSlide> {
+    val lifePath = calculateLifePath(
+        userProfile.birthDay.takeIf { it > 0 } ?: 1,
+        userProfile.birthMonth.takeIf { it > 0 } ?: 1,
+        userProfile.birthYear.toIntOrNull()?.takeIf { it > 0 } ?: 1990
+    )
+    val destiny = calculateDestiny(userProfile.name)
+    val soulUrge = calculateSoulUrge(userProfile.name)
+
+    val lifePathDesc = getLifePathDescription(lifePath)
+
+    return listOf(
+        MetricSlide(
             title = "Life Path Number",
             number = lifePath.toString(),
             subtitle = lifePathDesc.substringBefore(".").removePrefix("The ").trim(),
             description = lifePathDesc,
-            didYouKnow = "Calculated by reducing your birth date (${userProfile.birthDay}/${userProfile.birthMonth}/${userProfile.birthYear}) using the traditional Pythagorean method."
-        )
-    }
-    if (cleanName != null) {
-        val soulUrge = calculateSoulUrge(cleanName)
-        val destiny = calculateDestiny(cleanName)
-        slides += MetricSlide(
+            didYouKnow = "Calculated by reducing your birth date (${userProfile.birthDay}/${userProfile.birthMonth}/${userProfile.birthYear}). It is the most important number in your chart."
+        ),
+        MetricSlide(
             title = "Soul Urge Number",
             number = soulUrge.toString(),
             subtitle = "Your Heart's Deepest Desire",
             description = getSoulUrgeDescription(soulUrge),
-            didYouKnow = "Derived from the vowels in your name. Traditional numerology associates it with inner motivation."
-        )
-        slides += MetricSlide(
+            didYouKnow = "Derived from the vowels in your name. It reveals what you truly crave beneath your public persona — your real inner motivation."
+        ),
+        MetricSlide(
             title = "Destiny Number",
             number = destiny.toString(),
             subtitle = "Your Life's True Calling",
             description = getDestinyDescription(destiny),
-            didYouKnow = "Calculated from every letter in your full name. Traditional numerology uses it to discuss talents and recurring challenges."
+            didYouKnow = "Comes from every letter in your full name. It shows the opportunities and challenges you are destined to encounter on your path."
         )
-    }
-    return slides
+    )
 }
 
 private fun reduceToSingleDigitOrMaster(n: Int): Int {

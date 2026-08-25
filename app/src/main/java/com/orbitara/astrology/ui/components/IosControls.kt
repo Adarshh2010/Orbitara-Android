@@ -184,7 +184,7 @@ fun IosSegmentedControl(
                 val scale by animateFloatAsState(
                     targetValue = if (isPressed) 0.97f else 1f,
                     animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = Spring.StiffnessMedium,
                     ),
                     label = "seg_scale",
@@ -211,7 +211,6 @@ fun IosSegmentedControl(
                         style = MaterialTheme.typography.labelMedium,
                         color = if (isSelected) LabelPrimary else LabelSecondary,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        fontSize = 13.sp,
                     )
                 }
             }

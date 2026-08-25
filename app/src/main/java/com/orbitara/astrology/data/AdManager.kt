@@ -46,7 +46,7 @@ object AdManager {
      * the only thing standing between that loop and unlimited credits, so it is enforced
      * on the grant path rather than in the dialog that happens to display it.
      */
-    const val MAX_REWARDED_ADS_PER_DAY = 12
+    const val MAX_REWARDED_ADS_PER_DAY = 9
 
     private var rewardedAd: RewardedAd? = null
     private var isInitialized = false

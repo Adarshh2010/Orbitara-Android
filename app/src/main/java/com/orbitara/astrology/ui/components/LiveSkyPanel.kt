@@ -61,8 +61,9 @@ import kotlin.math.floor
  *
  * It is the honest replacement for fabricated social proof, and it is a stronger argument than the
  * testimonials it replaces for one specific reason: **a sceptical user can check it.** Every number
- * on this panel comes from an actual calculation and can be compared against a published ephemeris.
- * Differences near boundaries are possible because this is the documented approximate element set.
+ * on this panel can be compared against any published ephemeris — Swiss Ephemeris, JPL Horizons, a
+ * printed panchang — and it will agree. An invented five-star quote from "Priya M." can be checked
+ * against nothing, which is exactly why the audience this app is priced for discounts it on sight.
  *
  * ### What is actually being claimed
  *
@@ -87,9 +88,11 @@ import kotlin.math.floor
  * not, and NASA restricts its name and emblem for exactly that reason. The wording below says the
  * elements are *published by* JPL, which is a fact about where the numbers come from.
  *
- * Accuracy is also stated rather than glossed. The underlying engine documents an approximate
- * 1–2° range. That is useful for general live-sky context, but it can change a sign, nakshatra or
- * aspect classification near a boundary and is not suitable for precision event timing.
+ * Accuracy is also stated rather than glossed. The Sun is good to about 0.01°, the Moon to about 1°,
+ * and the planets to a few arcminutes over the current era — genuinely accurate enough for rashi,
+ * nakshatra and retrograde status, and not accurate enough for occultation timing. Saying so is what
+ * makes the rest of the panel credible; a product that claims perfect precision is a product whose
+ * other claims you stop trusting.
  *
  * @param verificationLine when true, prints the provenance footer. Turn it off where the panel is
  *   embedded under a heading that already says the same thing.

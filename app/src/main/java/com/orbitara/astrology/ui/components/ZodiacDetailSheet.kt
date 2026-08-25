@@ -173,6 +173,78 @@ fun ZodiacDetailSheet(
                 }
             }
 
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Insights
+            if (sign.insights.isNotEmpty()) {
+                DetailSection("INSIGHTS")
+                sign.insights.forEach { insight ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "${insight.percentage}%",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = AccentIvory,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.width(48.dp),
+                        )
+                        Text(
+                            text = insight.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LabelSecondary,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Famous People
+            if (sign.famousPeople.isNotEmpty()) {
+                DetailSection("FAMOUS ${sign.name.uppercase()}")
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    sign.famousPeople.forEach { person ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(CardBackgroundElevated)
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(CardBackgroundSubtle),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = person.first().toString(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = AccentIvory,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = person,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = LabelPrimary,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
 
             // Ask about this sign CTA

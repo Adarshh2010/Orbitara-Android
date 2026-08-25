@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -52,7 +53,7 @@ import kotlin.math.sin
 /**
  * Four stages, not three.
  *
- * [READY] is the one that earns its place: the reading has finished, the pattern is on
+ * [READY] is the one that earns its place: the reading has finished, the score is on
  * screen, and the report is one tap away behind its own button. Dropping straight from
  * the animation into the report would mean either metering an allowance the user never
  * asked to spend, or showing a paywall the instant a progress bar finishes — which reads
@@ -82,8 +83,9 @@ private val monthsList = listOf(
 )
 
 private val daysList = (1..31).map { it.toString() }
+private val yearsList = (2012 downTo 1950).map { it.toString() }
 
-/** The compatibility surface: rose rather than the app's usual violet, matching its paywall. */
+/** The synastry surface: rose rather than the app's usual violet, matching its paywall. */
 private val SynastryTop = Color(0xFF2E1024)
 private val SynastryMid = Color(0xFF1B0916)
 private val SynastryDeep = Color(0xFF0D050B)
@@ -92,18 +94,18 @@ private val SynastryDeep = Color(0xFF0D050B)
  * The compatibility checker, end to end.
  *
  * Running a match is free and unmetered — anyone can check anyone, watch the reading
- * happen and see the sign-level pattern. Opening the written report spends one allowance
+ * happen and see the score. Opening the written report spends one allowance
  * ([SubscriptionManager.consumeCompatibilityReport]), and when there is none left the
- * compatibility paywall opens instead. That split is deliberate: the free half is the part
+ * synastry paywall opens instead. That split is deliberate: the free half is the part
  * people share and come back for, and it is also the honest way to sell the paid half,
- * because by the time the price appears the user is looking at a real interpretation for a real
+ * because by the time the price appears the user is looking at a real score for a real
  * person rather than a hypothetical feature.
  */
 @Composable
 fun CompatibilityMatcher(
     userProfile: UserProfile,
-    modifier: Modifier = Modifier,
     onNavigateToAsk: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     var stage by rememberSaveable(stateSaver = CompatibilityStageSaver) {
         mutableStateOf(CompatibilityStage.INPUT)
@@ -113,15 +115,16 @@ fun CompatibilityMatcher(
 
     // Empty, not pre-filled.
     //
-    // These defaulted to a plausible date. A user who typed a partner's name, glanced at the
-    // populated field and tapped through got a confident, shareable compatibility reading for
-    // a birthday they never supplied. The reading is
+    // These defaulted to "15" and "1998". A user who typed a partner's name, glanced at the
+    // populated date fields and tapped through got a confident, shareable synastry reading for
+    // someone born on 15 January 1998 — a person who does not exist. The reading is
     // deterministic and looks entirely legitimate, so there is nothing on screen to reveal the
-    // mistake, and the result is the part people screenshot and send to the partner.
+    // mistake, and the score is the part people screenshot and send to the partner.
     //
     // A placeholder that looks like an answer is worse than an empty field: an empty field
     // cannot be mistaken for data the user supplied.
     var partnerDay by rememberSaveable { mutableStateOf("") }
+    var partnerYear by rememberSaveable { mutableStateOf("") }
     var insightText by rememberSaveable { mutableStateOf("") }
     var statusIndex by rememberSaveable { mutableIntStateOf(0) }
     var awaitingUnlock by rememberSaveable { mutableStateOf(false) }
@@ -130,6 +133,7 @@ fun CompatibilityMatcher(
 
     var monthMenuExpanded by remember { mutableStateOf(false) }
     var dayMenuExpanded by remember { mutableStateOf(false) }
+    var yearMenuExpanded by remember { mutableStateOf(false) }
 
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -146,12 +150,19 @@ fun CompatibilityMatcher(
     }
 
     // Derived, never saved. The engine is deterministic, so restoring the four inputs
-    // restores an identical reading — which stops a reopened report disagreeing with the
-    // sign pattern the user was already shown.
-    val reading = remember(userSign, partnerSign) {
+    // restores an identical reading — which is what stops a report reopened after process
+    // death from disagreeing with the score the user was already shown.
+    val reading = remember(
+        userSign, partnerSign, userProfile.birthDay, userProfile.birthMonth,
+        partnerDayValue, partnerMonth,
+    ) {
         CompatibilityEngine.read(
             userSign = userSign,
             partnerSign = partnerSign,
+            userDay = userProfile.birthDay,
+            userMonth = userProfile.birthMonth,
+            partnerDay = partnerDayValue,
+            partnerMonth = partnerMonth,
         )
     }
 
@@ -187,7 +198,10 @@ fun CompatibilityMatcher(
                         "${userProfile.name.ifBlank { "this person" }} ($userSign) and " +
                         "${partnerName.ifBlank { "their partner" }} ($partnerSign). " +
                         "This is a SIGN-LEVEL reading only: the two sun signs stand " +
-                        "${reading.aspect.lowercase()} apart. " +
+                        "${reading.aspect.lowercase()} apart, scoring ${reading.overall} " +
+                        "overall — passion ${reading.facets[0].score}, trust " +
+                        "${reading.facets[1].score}, communication " +
+                        "${reading.facets[2].score}, longevity ${reading.facets[3].score}. " +
                         "You do NOT have either person's birth time, ascendant, houses, or any " +
                         "planet other than the Sun. Never mention a specific placement, degree, " +
                         "house or planetary contact — you would be inventing it. Work only from " +
@@ -263,8 +277,6 @@ fun CompatibilityMatcher(
         haptic.play(HapticFeedbackType.Light)
         stage = CompatibilityStage.INPUT
         partnerName = ""
-        partnerMonthIndex = 0
-        partnerDay = ""
         insightText = ""
         statusIndex = 0
         awaitingUnlock = false
@@ -316,12 +328,16 @@ fun CompatibilityMatcher(
                         onPartnerNameChange = { partnerName = it },
                         monthLabel = monthsList[partnerMonthIndex],
                         dayLabel = partnerDay,
+                        yearLabel = partnerYear,
                         monthMenuExpanded = monthMenuExpanded,
                         dayMenuExpanded = dayMenuExpanded,
+                        yearMenuExpanded = yearMenuExpanded,
                         onMonthMenu = { monthMenuExpanded = it },
                         onDayMenu = { dayMenuExpanded = it },
+                        onYearMenu = { yearMenuExpanded = it },
                         onMonthPick = { partnerMonthIndex = it },
                         onDayPick = { partnerDay = it },
+                        onYearPick = { partnerYear = it },
                         reportsUsed = SubscriptionManager.compatibilityReportsUsed.intValue,
                         reportsTotal = SubscriptionManager.compatibilityReportsTotal,
                         onCheck = {
@@ -333,19 +349,20 @@ fun CompatibilityMatcher(
                             // produce a confident reading for a date the user never entered —
                             // which is the same defect the pre-fill caused, just later.
                             //
-                            // A real month/day, checked against a leap year so 29 February is
-                            // accepted without collecting a birth year the sign-level engine
-                            // does not use. Asking for unused precision implies a full chart.
+                            // A real calendar date, not three numbers in range: 31 February
+                            // would otherwise yield a sign and a score for a day that does not
+                            // exist.
                             val day = partnerDay.toIntOrNull()
-                            val validDate = day != null && runCatching {
-                                java.time.LocalDate.of(2000, partnerMonthIndex + 1, day)
+                            val year = partnerYear.toIntOrNull()
+                            val validDate = day != null && year != null && runCatching {
+                                java.time.LocalDate.of(year, partnerMonthIndex + 1, day)
                             }.isSuccess
 
                             when {
                                 partnerName.isBlank() ->
                                     errorMessage = "Add their name so the reading knows who it is for."
                                 !validDate ->
-                                    errorMessage = "Choose a valid birthday so Orbitara can determine their Sun sign."
+                                    errorMessage = "Enter their full date of birth — the reading is calculated from it."
                                 else -> {
                                     errorMessage = null
                                     statusIndex = 0
@@ -391,8 +408,8 @@ fun CompatibilityMatcher(
                                     bitmap = bitmap,
                                     cardType = "compatibility",
                                     shareText = "${userProfile.name.ifBlank { "Me" }} and " +
-                                        "${partnerName.ifBlank { "them" }} — a traditional " +
-                                        "${reading.aspect.lowercase()} sun-sign pairing. Read yours on Orbitara.",
+                                        "${partnerName.ifBlank { "them" }} — ${reading.overall}%, " +
+                                        "a ${reading.aspect.lowercase()}. Read yours on Orbitara.",
                                     chooserTitle = "Share your compatibility",
                                 )
                                 if (!shared) {
@@ -443,8 +460,10 @@ fun CompatibilityMatcher(
  * The transition script.
  *
  * Named beats rather than one spinner and one label, because this is the part of the
- * feature people actually watch. Every line names an input the sign-level engine genuinely
- * evaluates and never implies that a second natal chart was cast.
+ * feature people actually watch: it should read like an astrologer working through the
+ * two charts — the partner by name, the conjunctions, then Saturn, which is the planet
+ * that decides whether a bond lasts — and land on the aspect the report goes on to name.
+ * Every line is true of the calculation that is genuinely running underneath it.
  */
 private fun analysisLines(
     userName: String,
@@ -458,7 +477,7 @@ private fun analysisLines(
         "Comparing elemental chemistry...",
         "Checking modality balance and friction...",
         "Measuring how your communication rhythms align...",
-        "Interpreting the sign-level compatibility pattern...",
+        "Scoring the sign-level compatibility pattern...",
         "Measuring the ${reading.aspect.lowercase()} between you...",
         CompatibilityEngine.teaser(partnerName, reading),
     )
@@ -470,12 +489,16 @@ private fun MatcherInput(
     onPartnerNameChange: (String) -> Unit,
     monthLabel: String,
     dayLabel: String,
+    yearLabel: String,
     monthMenuExpanded: Boolean,
     dayMenuExpanded: Boolean,
+    yearMenuExpanded: Boolean,
     onMonthMenu: (Boolean) -> Unit,
     onDayMenu: (Boolean) -> Unit,
+    onYearMenu: (Boolean) -> Unit,
     onMonthPick: (Int) -> Unit,
     onDayPick: (String) -> Unit,
+    onYearPick: (String) -> Unit,
     reportsUsed: Int,
     reportsTotal: Int,
     onCheck: () -> Unit,
@@ -504,7 +527,7 @@ private fun MatcherInput(
             // Was "Two charts, read against each other." The engine reads two sun signs — see
             // the removal note in CompatibilityEngine. The free-to-check half is true and is the
             // genuinely good part of this feature, so it keeps the sentence.
-            text = "Your two signs, read against each other. Checking the pattern is free — " +
+            text = "Your two signs, read against each other. Checking the score is free — " +
                 "run as many people as you like.",
             style = MaterialTheme.typography.bodySmall,
             color = LabelSecondary,
@@ -539,7 +562,7 @@ private fun MatcherInput(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Their birthday · used only to determine Sun sign",
+            text = "Their birth date",
             style = MaterialTheme.typography.labelSmall,
             color = LabelSecondary,
             fontSize = 11.sp,
@@ -551,7 +574,7 @@ private fun MatcherInput(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(modifier = Modifier.weight(1.5f)) {
+            Box(modifier = Modifier.weight(1.4f)) {
                 IosDropdownSelector(label = monthLabel, onClick = { onMonthMenu(true) })
                 DropdownMenu(
                     expanded = monthMenuExpanded,
@@ -589,6 +612,24 @@ private fun MatcherInput(
                 }
             }
 
+            Box(modifier = Modifier.weight(1.1f)) {
+                IosDropdownSelector(label = yearLabel, onClick = { onYearMenu(true) })
+                DropdownMenu(
+                    expanded = yearMenuExpanded,
+                    onDismissRequest = { onYearMenu(false) },
+                    modifier = Modifier.background(SystemDarkElevated),
+                ) {
+                    yearsList.forEach { year ->
+                        DropdownMenuItem(
+                            text = { Text(year, color = LabelPrimary) },
+                            onClick = {
+                                onYearPick(year)
+                                onYearMenu(false)
+                            },
+                        )
+                    }
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(18.dp))
@@ -610,7 +651,7 @@ private fun MatcherInput(
             text = if (reportsTotal > 0) {
                 "$reportsUsed / $reportsTotal full reports used"
             } else {
-                "Sign-level checks are free · the full written report is a one-time purchase"
+                "Match scores are free · the full written report is a one-time purchase"
             },
             style = MaterialTheme.typography.labelSmall,
             color = LabelTertiary,
@@ -626,7 +667,7 @@ private fun MatcherInput(
  *
  * The two orbs start on opposite sides of the wheel and close on each other as the beats
  * advance, so the animation is saying the same thing the copy is. It ends on the teaser
- * line, held for a beat before the qualitative result appears.
+ * line, held for a beat before the score appears.
  */
 @Composable
 private fun AnalyzingPane(lines: List<String>, index: Int) {
@@ -757,7 +798,11 @@ private fun SynastryOrbit(converge: Float) {
 }
 
 /**
- * The free half's payoff: the actual sign relationship and its limits, then the report.
+ * The free half's payoff: the score, the verdict, the aspect — and the door to the report.
+ *
+ * The number is given away in full. Withholding it would make the checker pointless to
+ * anyone who has not paid, and the score is what gets screenshotted and sent to the person
+ * it is about, which is the cheapest acquisition this app has.
  */
 @Composable
 private fun ReadyPane(
@@ -772,6 +817,12 @@ private fun ReadyPane(
     onShowReport: () -> Unit,
     onStartOver: () -> Unit,
 ) {
+    val score by animateIntAsState(
+        targetValue = reading.overall,
+        animationSpec = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
+        label = "score_count",
+    )
+
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         PairHeader(
             userName = userName,
@@ -783,27 +834,15 @@ private fun ReadyPane(
         Spacer(modifier = Modifier.height(18.dp))
 
         Text(
-            text = reading.aspect,
-            style = MaterialTheme.typography.displayLarge,
+            text = "$score%",
+            style = MaterialTheme.typography.serifHero,
             color = LabelPrimary,
-            fontFamily = OrbitaraSerifFamily,
-            fontSize = 44.sp,
-            textAlign = TextAlign.Center,
+            fontSize = 52.sp,
         )
         Text(
             text = reading.verdict.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
+            style = OrbitaraEyebrow,
             color = EnergyLove,
-            letterSpacing = 2.sp,
-            fontWeight = FontWeight.Bold,
-            fontSize = 10.sp,
-        )
-        Text(
-            text = "SUN-SIGN PATTERN",
-            style = MaterialTheme.typography.labelSmall,
-            color = LabelTertiary,
-            letterSpacing = 1.2.sp,
-            fontSize = 9.sp,
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -819,7 +858,17 @@ private fun ReadyPane(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Single source of truth so the limitation cannot drift from the engine again.
+        // The methodology, printed next to the number it produced.
+        //
+        // The brief's rule is that any score must have a transparent methodology and that
+        // explanation is preferable to an arbitrary percentage. This screen shows a large animated
+        // figure out of 100, which is the most authoritative-looking element in the app, and until
+        // now said nothing about where it came from. Stating the derivation in one line is what
+        // separates a score from a number — and this derivation is a real traditional method, so
+        // there is nothing lost by naming it.
+        //
+        // Single source of truth: CompatibilityEngine.METHODOLOGY, so the sentence cannot drift
+        // away from the arithmetic the way the surrounding "two charts" copy did.
         Text(
             text = com.orbitara.astrology.data.CompatibilityEngine.METHODOLOGY,
             style = MaterialTheme.typography.labelSmall,
@@ -1131,7 +1180,7 @@ private fun ReportCanvas(
             if (index > 0) Spacer(modifier = Modifier.height(12.dp))
             FacetRow(
                 label = facet.label,
-                tone = facet.tone.label,
+                score = facet.score,
                 note = facet.note,
                 colour = facetColours[index % facetColours.size],
             )
@@ -1171,48 +1220,86 @@ private fun ReportCanvas(
     }
 }
 
-/** A non-quantitative relationship mark: two signs meeting, without a fake gauge. */
+/**
+ * The score ring: one arc per facet, the facets' average in the middle.
+ *
+ * Four arcs of different colours rather than one plain circle, because the number in the
+ * middle is only half the report — the shape of it says whether this couple is all
+ * passion and little trust, or the slow-and-sturdy pair, and that is what people actually
+ * argue about afterwards.
+ */
 @Composable
 private fun SynastryGauge(reading: CompatibilityReading) {
+    val overall by animateIntAsState(
+        targetValue = reading.overall,
+        animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+        label = "overall_count",
+    )
+
+    // Hoisted out of the draw lambda: a DrawScope is not a composable scope, so the
+    // animations have to be declared here and only read inside the canvas. The list is a
+    // fixed four, so the composable call in the loop keeps a stable identity.
+    val fractions = reading.facets.mapIndexed { index, facet ->
+        // Scaled against 50..98 rather than 0..100. Every score the engine can produce is
+        // in the upper half, so a raw fraction would draw four near-identical arcs and
+        // waste the one thing this chart is for.
+        animateFloatAsState(
+            targetValue = ((facet.score - 50) / 48f).coerceIn(0f, 1f),
+            animationSpec = tween(
+                durationMillis = 1100,
+                delayMillis = 180 + index * 130,
+                easing = FastOutSlowInEasing,
+            ),
+            label = "facet_arc_$index",
+        )
+    }
+
+    // The big ring is the report's focal point; the other three arcs nest inside it.
     Box(
         modifier = Modifier.size(196.dp),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokeWidth = 13.dp.toPx()
+            val gap = 5.dp.toPx()
+            val diameter = size.minDimension - 22.dp.toPx()
             val centre = Offset(size.width / 2f, size.height / 2f)
-            val radius = 54.dp.toPx()
-            val separation = 34.dp.toPx()
-            drawCircle(
-                color = EnergyLove.copy(alpha = 0.18f),
-                radius = radius,
-                center = Offset(centre.x - separation, centre.y),
-                style = Stroke(width = 3.dp.toPx()),
-            )
-            drawCircle(
-                color = StardustGold.copy(alpha = 0.18f),
-                radius = radius,
-                center = Offset(centre.x + separation, centre.y),
-                style = Stroke(width = 3.dp.toPx()),
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(EnergyLove.copy(alpha = 0.20f), Color.Transparent),
-                    center = centre,
-                    radius = 42.dp.toPx(),
-                ),
-                radius = 42.dp.toPx(),
-                center = centre,
-            )
+
+            reading.facets.forEachIndexed { index, _ ->
+                val inset = index * (strokeWidth + gap)
+                val ringDiameter = diameter - inset * 2f
+                if (ringDiameter <= strokeWidth) return@forEachIndexed
+                val topLeft = Offset(centre.x - ringDiameter / 2f, centre.y - ringDiameter / 2f)
+                val colour = facetColours[index % facetColours.size]
+
+                drawArc(
+                    color = colour.copy(alpha = 0.13f),
+                    startAngle = 135f,
+                    sweepAngle = 270f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = Size(ringDiameter, ringDiameter),
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+                )
+                drawArc(
+                    color = colour,
+                    startAngle = 135f,
+                    sweepAngle = 270f * fractions[index].value,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = Size(ringDiameter, ringDiameter),
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+                )
+            }
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = reading.aspect,
+                text = "$overall%",
                 style = MaterialTheme.typography.displayMedium,
                 color = LabelPrimary,
                 fontFamily = OrbitaraSerifFamily,
-                fontSize = 28.sp,
-                textAlign = TextAlign.Center,
+                fontSize = 42.sp,
             )
             Text(
                 text = reading.verdict.uppercase(),
@@ -1226,18 +1313,43 @@ private fun SynastryGauge(reading: CompatibilityReading) {
     }
 }
 
-/** One qualitative dimension with no percentage masquerading as measured probability. */
+/** One dimension of the match: label, animated ring, one honest line of meaning. */
 @Composable
-private fun FacetRow(label: String, tone: String, note: String, colour: Color) {
+private fun FacetRow(label: String, score: Int, note: String, colour: Color) {
+    val animated by animateFloatAsState(
+        targetValue = score.toFloat() / 100f,
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        label = "facet_bar_$label",
+    )
+
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(colour.copy(alpha = 0.16f)),
+            modifier = Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(colour))
+            Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+                drawArc(
+                    color = colour.copy(alpha = 0.18f),
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+                )
+                drawArc(
+                    color = colour,
+                    startAngle = -90f,
+                    sweepAngle = 360f * animated,
+                    useCenter = false,
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+                )
+            }
+            Text(
+                text = "$score",
+                style = MaterialTheme.typography.labelSmall,
+                color = colour,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+            )
         }
 
         Spacer(modifier = Modifier.width(12.dp))
@@ -1254,7 +1366,7 @@ private fun FacetRow(label: String, tone: String, note: String, colour: Color) {
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
-                    text = tone,
+                    text = "${score}%",
                     style = MaterialTheme.typography.labelSmall,
                     color = colour,
                     fontSize = 10.sp,
@@ -1307,3 +1419,6 @@ private fun IosDropdownSelector(label: String, onClick: () -> Unit) {
         }
     }
 }
+
+
+

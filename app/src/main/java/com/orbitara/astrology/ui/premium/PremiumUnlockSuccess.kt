@@ -101,8 +101,7 @@ sealed interface UnlockedProduct {
         override val eyebrow = "Welcome to Orbitara Pro"
         override val headline = "The whole sky\nis open"
         override val detail =
-            "Daily readings against your own chart, questions without credits subject to " +
-                "fair use, and every " +
+            "Daily readings against your own chart, unmetered questions, and every " +
                 "premium reading — with no ads."
         override val primaryAction = "Start exploring"
     }
@@ -225,7 +224,7 @@ fun PremiumUnlockSuccess(
             kotlinx.coroutines.delay(260)
             sealScale.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow),
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow),
             )
         }
     }

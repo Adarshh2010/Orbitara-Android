@@ -31,7 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.CosmicOracleManager.DailyHoroscopeResult
-import com.orbitara.astrology.theme.StardustGold
+import com.orbitara.astrology.theme.AccentOrange
 import com.orbitara.astrology.theme.AccentPurple
 import com.orbitara.astrology.theme.EnergyCareer
 import com.orbitara.astrology.theme.EnergyLove
@@ -129,7 +129,7 @@ fun dailyEnergyMetrics(result: DailyHoroscopeResult): List<DailyEnergyMetric> {
             ruler = "Sun",
             note = "Stamina, rest, and physical resilience.",
             score = health,
-            color = StardustGold,
+            color = AccentOrange,
         )
     }
 

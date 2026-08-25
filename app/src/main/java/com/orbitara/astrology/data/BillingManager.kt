@@ -90,6 +90,9 @@ class BillingManager(context: Context) {
     private val _yearlyProductDetails = MutableStateFlow<Package?>(null)
     val yearlyProductDetails: StateFlow<Package?> = _yearlyProductDetails.asStateFlow()
 
+    private val _weeklyProductDetails = MutableStateFlow<Package?>(null)
+    val weeklyProductDetails: StateFlow<Package?> = _weeklyProductDetails.asStateFlow()
+
     private val _allPackages = MutableStateFlow<List<Package>>(emptyList())
     val allPackages: StateFlow<List<Package>> = _allPackages.asStateFlow()
 
@@ -312,10 +315,10 @@ class BillingManager(context: Context) {
                         "Offerings received — current=$currentId all=[$allOfferingIds] " +
                         "packages=[$allPkgIds]")
                 }
-                val premiumPackage =
-                    offerings.current?.monthly ?: offerings.current?.availablePackages?.firstOrNull()
+                val premiumPackage = offerings.current?.monthly
                 _premiumProductDetails.value = premiumPackage
                 _yearlyProductDetails.value = offerings.current?.annual
+                _weeklyProductDetails.value = offerings.current?.weekly
                 _allPackages.value = offerings.current?.availablePackages ?: emptyList()
                 _natalChartPackage.value =
                     findPackage(offerings, SubscriptionManager.NATAL_CHART_PRODUCT_ID)
@@ -472,7 +475,7 @@ class BillingManager(context: Context) {
                     handleCustomerInfo(customerInfo)
                     CloudBackupManager.autoSync(appContext)
                     _purchaseState.value = _purchaseState.value.copy(result = PurchaseResult.Success(
-                        "Your sign-level relationship reading is ready, and yours " +
+                        "Your reading is ready. The full chart-against-chart analysis, yours " +
                             "to reopen whenever you like."
                     ))
                 }
@@ -545,9 +548,47 @@ class BillingManager(context: Context) {
         // entitlement "Astrocat Pro" resolves without a code change — previously this was a
         // hardcoded "pro" lookup that returned null for exactly that case, and a paying
         // customer's Pro depended entirely on the loose fallback below.
-        val entitlement = SubscriptionManager.PREMIUM_ENTITLEMENT_IDS
+        val configuredEntitlement = SubscriptionManager.PREMIUM_ENTITLEMENT_IDS
             .firstNotNullOfOrNull { id -> customerInfo.entitlements[id]?.takeIf { it.isActive } }
+            ?: SubscriptionManager.PREMIUM_ENTITLEMENT_IDS
+                .firstNotNullOfOrNull { id -> customerInfo.entitlements[id] }
+
+        // Recover a subscription whose entitlement is named something other than "pro".
+        //
+        // Premium is resolved by string: the app asks for PREMIUM_ENTITLEMENT_ID and RevenueCat
+        // answers with whatever the dashboard calls it. When those disagree the lookup returns
+        // null, and a customer who has genuinely paid gets nothing — no Pro, no error, no clue.
+        // That is a configuration mistake, but the cost of it falls entirely on the buyer, and
+        // the app is in a position to recognise what they bought regardless of its label.
+        //
+        // The distinguishing property is expiry, not the name. A subscription always carries an
+        // expirationDate; the lifetime natal-chart unlock is non-consumable and never does. So
+        // an active entitlement with an expiry is a subscription to this app — there is only
+        // one — while the chart unlock and the consumable reports can never satisfy it. That is
+        // why this cannot accidentally promote a chart-only buyer to Pro, which a looser
+        // "any active entitlement" check would.
+        val fallbackEntitlement = if (configuredEntitlement?.isActive == true) null else {
+            customerInfo.entitlements.active.values.firstOrNull { it.expirationDate != null }
+        }
+
+        val entitlement = configuredEntitlement ?: fallbackEntitlement
         val hasPremium = entitlement?.isActive == true
+
+        if (fallbackEntitlement != null) {
+            // Loud, because the dashboard still needs correcting. Recovering the purchase must
+            // not make the misconfiguration invisible — silently papering over it is how the
+            // wrong identifier survives to the next release and to every other client.
+            val message = "premium granted via fallback: expected " +
+                "'${SubscriptionManager.PREMIUM_ENTITLEMENT_ID}', found " +
+                "'${fallbackEntitlement.identifier}' " +
+                "(product '${fallbackEntitlement.productIdentifier}'). " +
+                "Rename the RevenueCat entitlement to " +
+                "'${SubscriptionManager.PREMIUM_ENTITLEMENT_ID}'."
+            if (com.orbitara.astrology.BuildConfig.DEBUG) {
+                android.util.Log.w("BillingManager", message)
+            }
+            AnalyticsManager.logCustomAttribute("entitlement_fallback", message.take(200))
+        }
 
         // An entitlement-identifier mismatch is otherwise completely silent.
         //

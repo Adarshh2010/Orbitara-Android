@@ -10,12 +10,19 @@ import com.orbitara.astrology.ui.main.MainScreen
 import com.orbitara.astrology.ui.onboarding.OnboardingScreen
 import com.orbitara.astrology.ui.tarot.TarotScreen
 import com.orbitara.astrology.ui.tarot.TarotReadingScreen
+import com.orbitara.astrology.ui.void_.VoidScreen
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.material3.CircularProgressIndicator
 import com.orbitara.astrology.data.CloudBackupManager
 import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.data.AuthManager
@@ -61,11 +68,14 @@ fun MainNavigation() {
     }
 
     if (isCheckingBackup) {
-        // Was an unlabelled Material spinner on a flat fill. This state has a 15-second
-        // timeout by design (the backup can be the only copy of the user's chart), so it is
-        // potentially the longest screen in the app — and it was the one that looked most like
-        // a hang. See OrbitaraRestoreScreen.
-        com.orbitara.astrology.ui.components.OrbitaraRestoreScreen()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(com.orbitara.astrology.theme.SystemDarkBackground),
+            contentAlignment = Alignment.Center
+        ) {
+            com.orbitara.astrology.ui.components.CosmicEarthLoader(label = "Connecting to the cosmos\u2026")
+        }
         return
     }
 
@@ -190,7 +200,28 @@ fun MainNavigation() {
                             backStack.clear()
                             backStack.add(Onboarding)
                         },
-                        onNavigateToTarot = { backStack.add(Tarot) }
+                        onNavigateToTarot = { backStack.add(Tarot) },
+                        onNavigateToVoid = { backStack.add(Void) }
+                    )
+                }
+                entry<Void> {
+                    VoidScreen(
+                        onDismiss = { backStack.removeLastOrNull() },
+                        onLookCloser = { askPrompt ->
+                            backStack.removeLastOrNull()
+                            com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value = askPrompt
+                        },
+                        onSaveToJournal = { thoughtText ->
+                            com.orbitara.astrology.data.JournalManager.saveEntry(
+                                context = context,
+                                entry = com.orbitara.astrology.ui.journal.JournalEntry(
+                                    content = "VOID reflection: $thoughtText",
+                                    mood = com.orbitara.astrology.ui.journal.CosmicMood.REFLECTIVE,
+                                    astrologicalContext = "A moment of reflection in the VOID."
+                                )
+                            )
+                            backStack.removeLastOrNull()
+                        },
                     )
                 }
                 entry<Tarot> {

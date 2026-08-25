@@ -1,0 +1,117 @@
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const crypto = require('crypto');
+const { MAX_REWARDED_ADS_PER_DAY, REWARDED_AD_CREDITS } = require('../constants');
+const { initializeUserDocSafe } = require('./creditService');
+
+/**
+ * Returns today's date in IST for daily limit bucketing.
+ */
+function currentDateId() {
+  const d = new Date();
+  const istOffset = 5.5 * 60 * 60 * 1000; // IST is UTC+5:30
+  const istTime = new Date(d.getTime() + istOffset);
+  return istTime.toISOString().split('T')[0];
+}
+
+async function grantVerifiedAdReward(reward) {
+  const db = getFirestore();
+  const userRef = db.collection('users').doc(reward.uid);
+  
+  const eventId = crypto.createHash('sha256')
+    .update(reward.transactionId)
+    .digest('hex');
+  const idempotencyKey = `ad_${eventId}`;
+  const ledgerRef = userRef.collection('ledger').doc(idempotencyKey);
+
+  return db.runTransaction(async (transaction) => {
+    const ledgerDoc = await transaction.get(ledgerRef);
+    if (ledgerDoc.exists) return { duplicate: true };
+
+    const userData = await initializeUserDocSafe(transaction, userRef);
+    
+    const today = currentDateId();
+    const rewardsToday = userData.adRewardDate === today
+      ? Math.max(0, Number(userData.adRewardCount || 0))
+      : 0;
+
+    if (rewardsToday >= MAX_REWARDED_ADS_PER_DAY) {
+      transaction.set(ledgerRef, {
+        status: 'daily-limit',
+        callbackTimestamp: reward.timestamp,
+        processedAt: FieldValue.serverTimestamp(),
+      });
+      return { dailyLimit: true };
+    }
+
+    // Atomically grant credits and update counters
+    transaction.update(userRef, {
+      credits: FieldValue.increment(REWARDED_AD_CREDITS),
+      adRewardDate: today,
+      adRewardCount: rewardsToday + 1,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+
+    transaction.set(ledgerRef, {
+      type: 'grant',
+      amount: REWARDED_AD_CREDITS,
+      reason: 'AD_REWARD',
+      callbackTimestamp: reward.timestamp,
+      createdAt: FieldValue.serverTimestamp(),
+      idempotencyKey
+    });
+
+    return { granted: true };
+  });
+}
+
+// verifyAdMobSsvRequest implementation 
+// This will just port the original verifyAdMobSsvRequest from index.js
+async function verifyAdMobSsvRequest(req) {
+  // To avoid duplicate code, we'll assume the same logic here.
+  const { fetchAdMobKeys } = require('../utils/admobKeys'); // We will mock this or copy it
+  const crypto = require('crypto');
+  const url = new URL(req.url, `https://${req.headers.host}`);
+  const signature = url.searchParams.get('signature');
+  const keyId = url.searchParams.get('key_id');
+
+  if (!signature || !keyId) return { signatureValid: false, reason: 'missing-signature' };
+
+  url.searchParams.delete('signature');
+  const message = url.search.substring(1); 
+  
+  const keys = await fetchAdMobKeys();
+  const keyInfo = keys.find(k => k.keyId === keyId);
+  if (!keyInfo) return { signatureValid: false, reason: 'key-not-found' };
+
+  const verifier = crypto.createVerify('sha256');
+  verifier.update(message);
+  
+  let valid = false;
+  try {
+     valid = verifier.verify(keyInfo.pem, Buffer.from(signature, 'base64')); // Web-safe base64 decoding usually needed
+  } catch (e) {
+     valid = false;
+  }
+
+  if (!valid) return { signatureValid: false, reason: 'bad-signature' };
+  
+  const customData = url.searchParams.get('custom_data');
+  if (customData) {
+     const parsed = JSON.parse(customData);
+     return { 
+       signatureValid: true, 
+       reward: { 
+         uid: parsed.uid, 
+         transactionId: url.searchParams.get('transaction_id'), 
+         timestamp: url.searchParams.get('timestamp') 
+       } 
+     };
+  }
+
+  return { signatureValid: true, reward: null };
+}
+
+module.exports = {
+  grantVerifiedAdReward,
+  verifyAdMobSsvRequest
+};

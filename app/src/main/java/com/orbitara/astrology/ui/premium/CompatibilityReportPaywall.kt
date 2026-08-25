@@ -135,23 +135,18 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                 Spacer(modifier = Modifier.height(32.dp))
 
                 Text(
-                    // "THE FULL SYNASTRY" — not synastry. See CompatibilityEngine.
-                    text = if (isPremium) "ONE MORE READING" else "THE FULL READING",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = "SYNASTRY DEEP DIVE",
+                    style = OrbitaraEyebrow,
                     color = EnergyLove,
-                    letterSpacing = 2.sp,
-                    fontWeight = FontWeight.Bold,
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
                     text = "Compatibility Report",
-                    style = MaterialTheme.typography.displayMedium,
+                    style = MaterialTheme.typography.serifDisplayMedium,
                     color = Color.White,
-                    fontFamily = OrbitaraSerifFamily,
                     textAlign = TextAlign.Center,
-                    lineHeight = 44.sp,
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -162,10 +157,12 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                     // compatibility path and no partner chart to compare against — the matcher
                     // collects a name and a date of birth. See CompatibilityEngine.
                     //
+                    // The score being "only the headline" is true and is the actual pitch: what is
+                    // sold here is the written reading, not a deeper calculation.
                     text = if (isPremium) {
                         "You've used the two your plan includes. Here's the third — the same full written reading, for one more person."
                     } else {
-                        "Go beyond the free sign pattern with a written reading of the four themes — including likely ease, friction and practical reflection prompts."
+                        "The score is only the headline. The full report is the written reading behind it — what each of the four scores means for the two of you, at length."
                     },
                     style = MaterialTheme.typography.bodyLarge,
                     color = Color.White.copy(alpha = 0.7f),
@@ -176,7 +173,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
 
                 Spacer(modifier = Modifier.height(32.dp))
 
-                // A preview of the deeper interpretation, without inventing another score.
+                // The "Blurred/Locked Score" to invoke curiosity
                 LockedScoreGlass()
 
                 Spacer(modifier = Modifier.height(32.dp))
@@ -372,7 +369,7 @@ private fun LockedScoreGlass() {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Detailed Sign Reading",
+                text = "Detailed Match Score Hidden",
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White.copy(alpha = 0.7f),
                 fontWeight = FontWeight.SemiBold
@@ -448,9 +445,9 @@ private fun SynastryPrice(isPremium: Boolean, price: String) {
 @Composable
 private fun SynastryContents() {
     val rows = listOf(
-        "Your sign dynamic" to "How the two sun signs, their elements, and their traditional relationship tend to meet.",
-        "Likely friction" to "The habits this sign pairing may need to translate, described without pretending to know either full chart.",
-        "What supports the bond" to "The strengths commonly associated with this pairing and how to use them in everyday life.",
+        "Planet against planet" to "Your Venus read against their Mars, your Moon against their Saturn — the aspects that decide whether a bond is easy or hard-won.",
+        "Where the friction actually is" to "The squares and oppositions named plainly, with what each one tends to look like in an ordinary week together.",
+        "What holds it together" to "The trines and conjunctions your charts share, and the part of the bond you can rely on when the rest is noisy.",
         "A card worth sharing" to "The finished report saves as an image you can share — made to be shown to the person it's about."
     )
 
@@ -500,7 +497,7 @@ private fun SynastryQuotaNote(isPremium: Boolean) {
         text = if (isPremium) {
             "Your plan includes ${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} reports. Extra ones are a one-time payment each and stay unlocked — you can reopen them whenever you like."
         } else {
-            "Orbitara Pro includes ${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} written reports. Checking a sign-level pattern is always free — no limit on how many people you run."
+            "Orbitara Pro includes ${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} full reports. Checking a score is always free — no limit on how many people you run."
         },
         style = MaterialTheme.typography.bodyMedium,
         color = Color.White.copy(alpha = 0.8f),
@@ -524,7 +521,7 @@ private fun ShimmerLoveCta(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
         label = "cta_scale"
     )
 

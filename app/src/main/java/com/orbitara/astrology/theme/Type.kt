@@ -47,82 +47,36 @@ import com.orbitara.astrology.R
 //  split is not stylistic, it is what tells the reader which parts of the screen are the
 //  product and which are the machine.
 
-val provider = GoogleFont.Provider(
-    providerAuthority = "com.google.android.gms.fonts",
-    providerPackage = "com.google.android.gms",
-    certificates = R.array.com_google_android_gms_fonts_certs
-)
+//  ## Bundled Offline Premium Fonts
+//  All fonts have been fully embedded into the APK as requested to provide instant, offline typography.
 
 // ── Primary Font: DM Sans — all UI chrome, body copy, controls ──
 //
-// Weights are requested individually rather than as a variable axis because the downloadable
-// fonts provider resolves per weight. `Font(googleFont = ...)` defaults to bestEffort, so a
-// weight the provider cannot serve degrades to the nearest available one instead of failing to
-// load — which is what keeps SemiBold safe to ask for even where the family ships only 500/700.
-val DMSans = GoogleFont("DM Sans")
 val OrbitaraSansFamily = FontFamily(
-    Font(googleFont = DMSans, fontProvider = provider, weight = FontWeight.Light),
-    Font(googleFont = DMSans, fontProvider = provider, weight = FontWeight.Normal),
-    Font(googleFont = DMSans, fontProvider = provider, weight = FontWeight.Medium),
-    Font(googleFont = DMSans, fontProvider = provider, weight = FontWeight.SemiBold),
-    Font(googleFont = DMSans, fontProvider = provider, weight = FontWeight.Bold),
-    Font(
-        googleFont = DMSans,
-        fontProvider = provider,
-        weight = FontWeight.Normal,
-        style = FontStyle.Italic,
-    ),
-    Font(
-        googleFont = DMSans,
-        fontProvider = provider,
-        weight = FontWeight.Medium,
-        style = FontStyle.Italic,
-    ),
+    Font(R.font.dmsans_regular, weight = FontWeight.Light),
+    Font(R.font.dmsans_regular, weight = FontWeight.Normal),
+    Font(R.font.dmsans_bold, weight = FontWeight.Medium),
+    Font(R.font.dmsans_bold, weight = FontWeight.SemiBold),
+    Font(R.font.dmsans_bold, weight = FontWeight.Bold)
 )
 
-// ── Display Font: Cormorant Garamond — headlines, readings, emotional moments ──
+// ── Secondary Font: Cormorant Garamond — emotion, horoscopes, prose ──
 //
-// The italic is declared because it is load-bearing here, not decorative: [OrbitaraRitual]
-// below is the voice of the Ask section, and a synthesised (skewed) italic on a high-contrast
-// serif looks broken in a way a synthesised sans italic does not — the hairlines shear.
-val CormorantGaramond = GoogleFont("Cormorant Garamond")
 val OrbitaraSerifFamily = FontFamily(
-    Font(googleFont = CormorantGaramond, fontProvider = provider, weight = FontWeight.Light),
-    Font(googleFont = CormorantGaramond, fontProvider = provider, weight = FontWeight.Normal),
-    Font(googleFont = CormorantGaramond, fontProvider = provider, weight = FontWeight.Medium),
-    Font(googleFont = CormorantGaramond, fontProvider = provider, weight = FontWeight.SemiBold),
-    Font(
-        googleFont = CormorantGaramond,
-        fontProvider = provider,
-        weight = FontWeight.Light,
-        style = FontStyle.Italic,
-    ),
-    Font(
-        googleFont = CormorantGaramond,
-        fontProvider = provider,
-        weight = FontWeight.Normal,
-        style = FontStyle.Italic,
-    ),
-    Font(
-        googleFont = CormorantGaramond,
-        fontProvider = provider,
-        weight = FontWeight.Medium,
-        style = FontStyle.Italic,
-    ),
+    Font(R.font.cormorantgaramond_regular, weight = FontWeight.Normal),
+    Font(R.font.cormorantgaramond_regular, weight = FontWeight.Medium),
+    Font(R.font.cormorantgaramond_regular, weight = FontWeight.SemiBold)
 )
 
 // ── Cinzel — the wordmark, and nothing else ──
-//
-// Kept because it now has exactly one legitimate use: the letterspaced "ORBITARA" lockup.
-// Cinzel is derived from Roman inscriptional capitals and has no lowercase worth setting, so
-// it is structurally unsuitable for anything but a wordmark — which is the reason it survived
-// the previous pass unused and the reason it must not spread.
-val Cinzel = GoogleFont("Cinzel")
 val CinzelFamily = FontFamily(
-    Font(googleFont = Cinzel, fontProvider = provider, weight = FontWeight.Normal),
-    Font(googleFont = Cinzel, fontProvider = provider, weight = FontWeight.Medium),
-    Font(googleFont = Cinzel, fontProvider = provider, weight = FontWeight.Bold),
+    Font(R.font.cinzel_regular, weight = FontWeight.Normal),
+    Font(R.font.cinzel_regular, weight = FontWeight.Medium),
+    Font(R.font.cinzel_regular, weight = FontWeight.Bold)
 )
+
+// ── Monospace — technical astrology data (degrees, coordinates) ──
+val OrbitaraMonoFamily = FontFamily.Monospace
 
 /**
  * The scale itself. Wrapped by [CosmicTypography], which applies the metric polish.
@@ -432,6 +386,19 @@ val OrbitaraRitual: TextStyle = TextStyle(
     lineHeightStyle = CosmicLineHeightStyle,
 )
 
+/**
+ * Technical / Monospace data display (degrees, dates, coordinates).
+ */
+val OrbitaraTechnical: TextStyle = TextStyle(
+    fontFamily = OrbitaraMonoFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 12.sp,
+    lineHeight = 16.sp,
+    letterSpacing = 0.5.sp,
+    platformStyle = CosmicPlatformStyle,
+    lineHeightStyle = CosmicLineHeightStyle,
+)
+
 // ═══════════════════════════════════════════════════════════
 //  Serif display scale
 // ═══════════════════════════════════════════════════════════
@@ -446,12 +413,23 @@ val OrbitaraRitual: TextStyle = TextStyle(
 //  on paper, where ink spread filled the gaps; on a backlit dark screen the hairlines thin out
 //  and the letters crowd, and a fraction of a point of tracking restores what the medium took.
 
+val Typography.serifHero: TextStyle
+    get() = TextStyle(
+        fontFamily = OrbitaraSerifFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 44.sp,
+        lineHeight = 50.sp,
+        letterSpacing = 0.2.sp,
+        platformStyle = CosmicPlatformStyle,
+        lineHeightStyle = CosmicLineHeightStyle,
+    )
+
 val Typography.serifDisplayLarge: TextStyle
     get() = TextStyle(
         fontFamily = OrbitaraSerifFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 40.sp,
-        lineHeight = 46.sp,
+        fontSize = 36.sp,
+        lineHeight = 42.sp,
         letterSpacing = 0.2.sp,
         platformStyle = CosmicPlatformStyle,
         lineHeightStyle = CosmicLineHeightStyle,
@@ -461,8 +439,8 @@ val Typography.serifDisplayMedium: TextStyle
     get() = TextStyle(
         fontFamily = OrbitaraSerifFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 30.sp,
-        lineHeight = 37.sp,
+        fontSize = 28.sp,
+        lineHeight = 35.sp,
         letterSpacing = 0.15.sp,
         platformStyle = CosmicPlatformStyle,
         lineHeightStyle = CosmicLineHeightStyle,
@@ -472,8 +450,8 @@ val Typography.serifHeadline: TextStyle
     get() = TextStyle(
         fontFamily = OrbitaraSerifFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 24.sp,
-        lineHeight = 31.sp,
+        fontSize = 22.sp,
+        lineHeight = 29.sp,
         letterSpacing = 0.1.sp,
         platformStyle = CosmicPlatformStyle,
         lineHeightStyle = CosmicLineHeightStyle,
@@ -483,9 +461,43 @@ val Typography.serifBody: TextStyle
     get() = TextStyle(
         fontFamily = OrbitaraSerifFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 19.sp,
-        lineHeight = 28.sp,
+        fontSize = 18.sp,
+        lineHeight = 26.sp,
         letterSpacing = 0.1.sp,
         platformStyle = CosmicPlatformStyle,
         lineHeightStyle = CosmicLineHeightStyle,
     )
+
+val Typography.serifBodySmall: TextStyle
+    get() = TextStyle(
+        fontFamily = OrbitaraSerifFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.1.sp,
+        platformStyle = CosmicPlatformStyle,
+        lineHeightStyle = CosmicLineHeightStyle,
+    )
+
+val Typography.displayHero: TextStyle
+    get() = TextStyle(
+        fontFamily = OrbitaraSansFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 40.sp,
+        lineHeight = 46.sp,
+        letterSpacing = (-0.5).sp,
+        platformStyle = CosmicPlatformStyle,
+        lineHeightStyle = CosmicLineHeightStyle,
+    )
+
+/** Numeric tabular readout style for counters, percentages, and metrics. */
+val OrbitaraNumeric: TextStyle = TextStyle(
+    fontFamily = OrbitaraSansFamily,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 20.sp,
+    lineHeight = 24.sp,
+    letterSpacing = (-0.2).sp,
+    fontFeatureSettings = TabularFigures,
+    platformStyle = CosmicPlatformStyle,
+    lineHeightStyle = CosmicLineHeightStyle,
+)

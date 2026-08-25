@@ -58,20 +58,13 @@ fun parseReadingSections(raw: String): List<ReadingSection> {
     val text = raw.trim()
     if (text.isEmpty()) return emptyList()
 
-    // Locate each label that appears at the start of a line, in order.
     data class Hit(val label: String, val start: Int, val bodyStart: Int)
     val hits = mutableListOf<Hit>()
     for (label in labels) {
-        // Matched with the colon so the word "present" inside a sentence is not a heading.
-        val marker = "$label:"
-        var index = text.indexOf(marker, ignoreCase = true)
-        while (index >= 0) {
-            val atLineStart = index == 0 || text[index - 1] == '\n'
-            if (atLineStart) {
-                hits.add(Hit(label, index, index + marker.length))
-                break
-            }
-            index = text.indexOf(marker, index + 1, ignoreCase = true)
+        val regex = Regex("""(?m)^(?:\*\*)?$label(?:\*\*)?(?:\s*:\s*|\s*-\s*|\s*—\s*)""", RegexOption.IGNORE_CASE)
+        val match = regex.find(text)
+        if (match != null) {
+            hits.add(Hit(label, match.range.first, match.range.last + 1))
         }
     }
 
@@ -96,30 +89,6 @@ fun parseReadingSections(raw: String): List<ReadingSection> {
 
 /**
  * A tarot reading, rendered as structured sections rather than one block of text.
- *
- * ## Why this exists
- *
- * The reading was previously piped straight into a single `TypewriterText` over the whole string.
- * With a three-card spread that produced a wall of prose in which "Past:", "Present:" and
- * "Future:" appeared as inline words — the structure the prompt had asked for was present in the
- * text and invisible on screen. The reader had to find the boundaries themselves, mid-animation.
- *
- * Sections make the spread legible as a spread: three positions and a synthesis, each with its
- * own heading, so the reading can be scanned as well as read. That matters most for the
- * "Together" section, which is the part that makes three cards a reading rather than three
- * definitions, and which was previously the least visible thing on the screen.
- *
- * ## The reveal
- *
- * Sections appear in sequence, one every 220 ms, each sliding a short distance up as it fades in.
- * This replaces the character-by-character typewriter over the full text, for two reasons. A
- * typewriter over several hundred words takes long enough that users scroll away and, on this
- * screen, that used to leave the reading half-drawn. And a per-section reveal reads as a reader
- * turning over one position at a time, which is what is actually happening, whereas a typewriter
- * reads as a machine printing.
- *
- * The stagger is short on purpose. It is pacing, not suspense — the prompt no longer manufactures
- * suspense in the text and the animation should not reintroduce it.
  */
 @Composable
 fun TarotReadingBody(
@@ -127,14 +96,16 @@ fun TarotReadingBody(
     modifier: Modifier = Modifier,
 ) {
     val sections = remember(reading) { parseReadingSections(reading) }
-    var visibleCount by remember(reading) { mutableIntStateOf(0) }
+    var visibleCount by remember(reading) { mutableIntStateOf(sections.size) }
 
     LaunchedEffect(reading) {
-        visibleCount = 0
-        repeat(sections.size) {
-            visibleCount = it + 1
-            delay(220)
+        // Fast staggered reveal
+        visibleCount = 1
+        for (i in 1..sections.size) {
+            visibleCount = i
+            delay(100)
         }
+        visibleCount = sections.size
     }
 
     Column(

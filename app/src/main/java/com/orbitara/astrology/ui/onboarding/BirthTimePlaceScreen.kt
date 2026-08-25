@@ -70,13 +70,22 @@ fun BirthTimePlaceScreen(
     var selectedMinute by remember { mutableIntStateOf(0) }
     var selectedAmPm by remember { mutableIntStateOf(0) }
     var birthPlace by remember { mutableStateOf("") }
-    val showTitle = true
+    var showTitle by remember { mutableStateOf(false) }
     // Both present immediately. showSkip gated the "I don't know my birth time" link behind
     // ~1s, which is the one control on this screen a user who genuinely does not know their
     // birth time needs — and the delay made it look like the field was mandatory.
-    val showForm = true
-    val showSkip = true
+    var showForm by remember { mutableStateOf(true) }
+    var showSkip by remember { mutableStateOf(true) }
     var isTimeKnown by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        delay(200)
+        showTitle = true
+        delay(300)
+        showForm = true
+        delay(500)
+        showSkip = true
+    }
 
     // Local shortlist, shown instantly while the network result is still in flight and
     // used on its own when the device is offline.
@@ -163,9 +172,9 @@ fun BirthTimePlaceScreen(
             // Header
             AnimatedVisibility(
                 visible = showTitle,
-                enter = fadeIn(tween(CosmicMotion.Deliberate)) + slideInVertically(
+                enter = fadeIn(tween(600)) + slideInVertically(
                     initialOffsetY = { -it / 4 },
-                    animationSpec = tween(CosmicMotion.Deliberate, easing = CosmicMotion.Easing),
+                    animationSpec = tween(600, easing = FastOutSlowInEasing),
                 ),
             ) {
                 Column(
@@ -193,9 +202,9 @@ fun BirthTimePlaceScreen(
             // Scrollable form area — takes all remaining space above the button
             AnimatedVisibility(
                 visible = showForm,
-                enter = fadeIn(tween(CosmicMotion.Standard)) + slideInVertically(
+                enter = fadeIn(tween(400)) + slideInVertically(
                     initialOffsetY = { it / 4 },
-                    animationSpec = tween(CosmicMotion.Standard),
+                    animationSpec = tween(400),
                 ),
                 modifier = Modifier.weight(1f),
             ) {
@@ -348,7 +357,7 @@ fun BirthTimePlaceScreen(
             // Buttons — always pinned at bottom
             AnimatedVisibility(
                 visible = showForm,
-                enter = fadeIn(tween(CosmicMotion.Standard)),
+                enter = fadeIn(tween(400)),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     GoldenButton(
@@ -362,7 +371,7 @@ fun BirthTimePlaceScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     AnimatedVisibility(
                         visible = showSkip,
-                        enter = fadeIn(tween(CosmicMotion.Quick)),
+                        enter = fadeIn(tween(300)),
                     ) {
                         Text(
                             text = "Skip for now",

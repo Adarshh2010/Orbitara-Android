@@ -337,13 +337,15 @@ object CosmicElevation {
     const val XHigh = 12    // Floating action buttons
 }
 
-// ── Animation Durations (iOS standard timing) ──
+// ── Animation Durations ──
+// Deprecated: use CosmicMotion in Motion.kt as the single source of truth.
+// These remain so existing call sites compile, but new code should use CosmicMotion.
+@Deprecated("Use CosmicMotion.Instant / Quick / Standard / Deliberate", level = DeprecationLevel.WARNING)
 object CosmicDuration {
-    const val Instant = 100     // Immediate feedback
-    const val Fast = 200        // Quick transitions
-    const val Normal = 300      // Standard UI animations
-    const val Slow = 500        // Emphasis animations
-    const val Glacial = 800     // Heavy content loads
+    const val Micro = 150
+    const val Standard = 300
+    const val Expressive = 600
+    const val Cinematic = 1200
 }
 
 // ── Icon Sizes (iOS standard) ──

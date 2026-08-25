@@ -27,6 +27,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.theme.*
 import java.util.Locale
 import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
@@ -97,10 +98,9 @@ fun AnalogClockPicker(
             ) {
                 Text(
                     text = String.format(Locale.getDefault(), "%02d", hour),
-                    style = TextStyle(
-                        fontFamily = OrbitaraSerifFamily,
+                    style = OrbitaraNumeric.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 54.sp,
+                        fontSize = 50.sp,
                         color = if (isAdjustingHours) AccentGold else Color.White
                     ),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
@@ -109,10 +109,9 @@ fun AnalogClockPicker(
 
             Text(
                 text = ":",
-                style = TextStyle(
-                    fontFamily = OrbitaraSerifFamily,
+                style = OrbitaraNumeric.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 54.sp,
+                    fontSize = 50.sp,
                     color = Color.White.copy(alpha = 0.6f)
                 )
             )
@@ -125,10 +124,9 @@ fun AnalogClockPicker(
             ) {
                 Text(
                     text = String.format(Locale.getDefault(), "%02d", minute),
-                    style = TextStyle(
-                        fontFamily = OrbitaraSerifFamily,
+                    style = OrbitaraNumeric.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 54.sp,
+                        fontSize = 50.sp,
                         color = if (!isAdjustingHours) AccentGold else Color.White
                     ),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
