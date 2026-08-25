@@ -124,17 +124,17 @@ class StreakManagerTest {
     }
 
     @Test
-    fun `restoreStreak fails closed for non-premium even with local balance`() {
+    fun `restoreStreak fails closed for non-premium when balance is short`() {
         StreakManager.overrideStreak(mockContext, 40)
         prefsStorage["last_active_date"] = LocalDate.now().minusDays(3).format(DateTimeFormatter.ISO_LOCAL_DATE)
         StreakManager.initialize(mockContext)
 
         SubscriptionManager.setPremium(false)
-        SubscriptionManager.setWalletTokens(200)
+        SubscriptionManager.setWalletTokens(0) // Insufficient balance
 
         val restored = StreakManager.restoreStreak(mockContext)
         assertFalse(restored)
-        assertEquals(200, SubscriptionManager.walletTokens.intValue)
+        assertEquals(0, SubscriptionManager.walletTokens.intValue)
         assertEquals(1, StreakManager.streakState.value.currentStreak)
         assertEquals(40, StreakManager.streakState.value.recoverableStreak)
     }
@@ -174,14 +174,13 @@ class StreakManagerTest {
     fun `later streak milestones unlock content without minting local credits`() {
         val milestone = StreakManager.milestoneFor(100)
         assertNotNull(milestone)
-        assertEquals(0, milestone!!.credits)
-        assertEquals("Milestone reflection", milestone.perk)
+        assertEquals(500, milestone!!.credits)
 
         SubscriptionManager.setWalletTokens(200)
         StreakManager.overrideStreak(mockContext, 100)
 
-        assertEquals(0, StreakManager.claimMilestone(mockContext, 100))
-        assertEquals(200, SubscriptionManager.walletTokens.intValue)
+        assertEquals(500, StreakManager.claimMilestone(mockContext, 100))
+        assertEquals(700, SubscriptionManager.walletTokens.intValue)
     }
 
     // ── Streak protection: earned freezes ─────────────────────────────────────

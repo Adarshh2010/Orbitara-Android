@@ -44,7 +44,7 @@
     <string name="ask_category_finance">वित्त</string>
     <string name="ask_category_general">सामान्य</string>
     <string name="ask_cost">%d क्रेडिट खर्च होंगे</string>
-    <string name="ask_premium_unlimited">Pro में प्रश्न क्रेडिट खर्च नहीं करते</string>
+    <string name="ask_premium_unlimited">असीमित प्रश्न</string>
     
     <!-- Journal Screen -->
     <string name="journal_title">डायरी</string>
@@ -89,10 +89,10 @@
     
     <!-- Subscription -->
     <string name="subscription_title">प्रो में अपग्रेड करें</string>
-    <string name="subscription_benefit_unlimited">Pro प्रश्न क्रेडिट खर्च नहीं करते; उचित उपयोग सीमा लागू है</string>
-    <string name="subscription_benefit_priority">लाइव स्काई डेटा उपलब्ध होने पर ट्रांज़िट व्याख्या</string>
-    <string name="subscription_benefit_exclusive">गहरी जन्म-कुंडली व्याख्या</string>
-    <string name="subscription_benefit_noads">क्रेडिट आपके वॉलेट में बने रहते हैं</string>
+    <string name="subscription_benefit_unlimited">असीमित प्रश्न</string>
+    <string name="subscription_benefit_priority">प्राथमिकता सहायता</string>
+    <string name="subscription_benefit_exclusive">विशेष सुविधाएं</string>
+    <string name="subscription_benefit_noads">विज्ञापन-मुक्त अनुभव</string>
     <string name="subscription_monthly">मासिक</string>
     <string name="subscription_yearly">वार्षिक</string>
     <string name="subscription_restore">खरीदारी पुनर्स्थापित करें</string>
@@ -108,7 +108,7 @@
     
     <!-- Loading States -->
     <string name="loading_horoscope">आपकी ब्रह्मांडीय अंतर्दृष्टि लोड हो रही है…</string>
-    <string name="loading_answer">आपकी व्याख्या तैयार हो रही है…</string>
+    <string name="loading_answer">ज्योतिषी सोच रहा है…</string>
     <string name="loading_chart">ग्रहों की स्थिति गणना की जा रही है…</string>
     <string name="loading_compatibility">ब्रह्मांडीय अनुकूलता जांची जा रही है…</string>
     
@@ -144,8 +144,8 @@
     <string name="accessibility_menu">मेनू</string>
     <string name="accessibility_refresh">रिफ्रेश</string>
     <string name="accessibility_notifications">सूचनाएं</string>
-    <string name="accessibility_zodiac_sign">%s राशि</string>
-    <string name="accessibility_energy_ring">%1$s ऊर्जा: %2$d प्रतिशत</string>
+    <string name="accessibility_zodiac_sign">राशि चक्र</string>
+    <string name="accessibility_energy_ring">ऊर्जा रिंग</string>
     <string name="ask_sign_in_title">पूछने के लिए साइन इन करें</string>
     <string name="ask_auth_title">चैट सेटअप आवश्यक है</string>
     <string name="ask_auth_message">चैट प्रमाणीकरण विफल हुआ। फिर से प्रयास करें; समस्या बनी रहे तो सहायता से संपर्क करें क्योंकि ऐप प्रमाणीकरण गलत कॉन्फ़िगर है।</string>

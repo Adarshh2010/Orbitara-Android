@@ -63,13 +63,19 @@ class DailyNotificationReceiver : BroadcastReceiver() {
                 // Load natal chart if cached (zero network cost, pure local read)
                 val natalChart = ChartCacheManager.getChart(context, userProfile)
 
+                // Calculate days since install
+                val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+                val installTime = packageInfo.firstInstallTime
+                val daysSinceInstall = ((System.currentTimeMillis() - installTime) / (1000 * 60 * 60 * 24)).toInt()
+
                 // peekStreak, not initialize: initialize() writes today's date and would
                 // hand the user a streak day they never earned by opening the app.
                 val copy = TransitNotificationCopyEngine.getSlotNotification(
                     slotType   = type,
                     user       = userProfile,
                     natalChart = natalChart,
-                    streak     = StreakManager.peekStreak(context)
+                    streak     = StreakManager.peekStreak(context),
+                    daysSinceInstall = daysSinceInstall
                 )
 
                 // Night journal slot → journal tab; every other slot → ask.
@@ -128,7 +134,7 @@ class DailyNotificationReceiver : BroadcastReceiver() {
                 // Heads-up channel for transit events, and for any slot whose copy is
                 // time-critical — the night slot is normally quiet, but a streak expiring
                 // at midnight is useless if it sits unseen in the shade.
-                val channelId = if (copy.urgent)
+                val channelId = if (type != DailyNotificationManager.TYPE_NIGHT_JOURNAL || copy.urgent)
                     DailyNotificationManager.CHANNEL_ID_TRANSIT
                 else
                     DailyNotificationManager.CHANNEL_ID

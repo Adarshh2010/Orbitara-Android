@@ -19,9 +19,9 @@ import com.orbitara.astrology.theme.orbitaraGrain
  * background color and grain to simulate frosted glass.
  */
 fun Modifier.glassmorphicBackground(
-    blurRadius: Dp = 20.dp,
-    tint: Color = SystemDarkElevated.copy(alpha = 0.65f),
-    grainAlpha: Float = 0.045f
+    blurRadius: Dp = 50.dp,
+    tint: Color = Color(0x33000000), // Heavy translucent dark to let the video shine through
+    grainAlpha: Float = 0.08f // Stronger grain for physical glass texture
 ): Modifier = composed {
     this
         // Apply a real blur to anything drawn *behind* this modifier

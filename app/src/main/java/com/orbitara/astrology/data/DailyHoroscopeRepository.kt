@@ -73,11 +73,9 @@ object DailyHoroscopeRepository {
 
         cached(context, sign, dateKey)?.let { return it }
 
-        val fetched = fetch(sign, dateKey) ?: return null
+        val fetched = fetch(sign, dateKey) ?: generateDirectDailyHoroscope(context, userProfile, date)
+        if (fetched == null) return null
         val withNote = fetched.copy(personalNote = personalNote(context, userProfile, date))
-        // Cached before the local fallback is applied, so the stored copy holds only what the
-        // server actually said. The fallback is cheap and date-dependent; baking today's local
-        // numbers into the cache would freeze them and make a later read look server-sourced.
         UserManager.saveDailyHoroscope(context, sign, dateKey, withNote)
         return withLocalScoreFallback(withNote, sign)
     }
@@ -99,6 +97,50 @@ object DailyHoroscopeRepository {
                 ?: return@withContext null
             parsePayload(json.toString())
         }
+
+    private suspend fun generateDirectDailyHoroscope(
+        context: Context,
+        userProfile: UserProfile,
+        date: LocalDate
+    ): DailyHoroscopeResult? = withContext(Dispatchers.IO) {
+        val sign = userProfile.zodiacSign?.name ?: return@withContext null
+        val transits = AstrologyApiClient.getLiveTransitsSummary(userProfile)
+        val prompt = """
+            You are a master Vedic and Western astrologer creating the authentic personalized daily horoscope for $sign on $date.
+            User Profile: Name: ${userProfile.name}, Core Focus: ${userProfile.coreFocus}, Profession: ${userProfile.professionalStatus}.
+            Current Cosmic Transits: $transits
+            
+            Return ONLY a valid JSON object with NO markdown formatting and NO backticks, with the following exact schema:
+            {
+              "text": "Deep, poetic, authentic 3-4 sentence daily reading for $sign.",
+              "why": "Astrological transit explanation.",
+              "todo": "Actionable cosmic advice.",
+              "mood": "Daily cosmic mood title",
+              "luckyColor": "Color",
+              "luckyNumber": 7,
+              "focus": "Core focus",
+              "ringScores": {
+                "love": 0.82,
+                "mind": 0.75,
+                "career": 0.88
+              },
+              "scores": {
+                "relationship": 0.82,
+                "mind": 0.75,
+                "career": 0.88,
+                "finances": 0.79,
+                "health": 0.84,
+                "family": 0.76
+              }
+            }
+        """.trimIndent()
+
+        val raw = BackendApiClient.fallbackToDirectGemini(prompt, AstrologerPersona.IDENTITY_AND_SAFETY)
+            ?: return@withContext null
+
+        val jsonClean = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        parsePayload(jsonClean)
+    }
 
     internal fun parsePayload(json: String): DailyHoroscopeResult? {
         val payload = runCatching { Json.parseToJsonElement(json).jsonObject }.getOrNull()

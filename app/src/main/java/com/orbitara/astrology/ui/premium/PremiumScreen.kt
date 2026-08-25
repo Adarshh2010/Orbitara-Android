@@ -403,7 +403,7 @@ private fun storyFor(context: PaywallContext): ProStory = when (context) {
         // anywhere in the compatibility path — the matcher never collects a partner's birth time,
         // so houses cannot be computed even in principle. What Pro actually adds is the written
         // report, which is real and is what the sentence now sells.
-        subheadline = "The sign-level index is free. Pro adds the full written reading " +
+        subheadline = "Scores are free and unlimited. Pro adds the full written reading " +
             "for the two of you.",
         benefits = RelationshipBenefits,
         ctaBase = "Start Orbitara Pro",
@@ -415,8 +415,8 @@ private fun storyFor(context: PaywallContext): ProStory = when (context) {
         palette = PaywallPalette.Pro,
         eyebrow = "Orbitara Pro",
         headline = "Stop counting\ncredits",
-        subheadline = "Pro asks don't spend credits. Keep exploring within fair-use " +
-            "safeguards.",
+        subheadline = "Pro asks aren't metered. Keep going as long as the conversation " +
+            "is useful.",
         benefits = ProBenefits,
         ctaBase = "Start Orbitara Pro",
         hero = ProHeroKind.System,
@@ -430,8 +430,8 @@ private fun storyFor(context: PaywallContext): ProStory = when (context) {
         // from StreakManager — so naming it is honest; dressing it as an expiring offer would
         // be manufactured urgency, which this design does not use.
         headline = "Keep your\n${context.streakDays}-day streak",
-        subheadline = "Pro adds deeper chart questions and live-sky interpretation to your " +
-            "daily practice.",
+        subheadline = "Pro gives you a reason to open Orbitara every day: a reading that " +
+            "changes with the sky, written against your chart.",
         benefits = ProBenefits,
         ctaBase = "Start Orbitara Pro",
         hero = ProHeroKind.System,
@@ -442,8 +442,8 @@ private fun storyFor(context: PaywallContext): ProStory = when (context) {
         palette = PaywallPalette.Pro,
         eyebrow = "Orbitara Pro",
         headline = "Unlock\n${context.feature}",
-        subheadline = "It's part of Pro, alongside deeper chart interpretation and guided " +
-            "readings.",
+        subheadline = "It's part of Pro, along with everything else Orbitara reads from " +
+            "your chart.",
         benefits = ProBenefits,
         ctaBase = "Start Orbitara Pro",
         hero = ProHeroKind.System,
@@ -486,18 +486,18 @@ private fun storyFor(context: PaywallContext): ProStory = when (context) {
 private val ProBenefits = listOf(
     Benefit(
         icon = Icons.Rounded.Insights,
-        label = "Read from your chart",
+        label = "See the patterns behind what keeps happening",
         detail = "Every answer uses your real placements and your current dasha.",
     ),
     Benefit(
         icon = Icons.Rounded.Today,
-        label = "Live transit interpretation",
-        detail = "Current-sky guidance is used only when verified live positions are available.",
+        label = "Know what's changing before you feel it",
+        detail = "Daily readings built from live transits against your own chart.",
     ),
     Benefit(
         icon = Icons.Rounded.QuestionAnswer,
-        label = "Ask without counting",
-        detail = "Questions don't spend credits on Pro. Fair-use safeguards still apply.",
+        label = "Ask the questions you usually keep to yourself",
+        detail = "Questions aren't metered on Pro — no credits, no ads to watch.",
     ),
     // The credit allowance, stated for the one thing it genuinely does for a subscriber.
     //
@@ -520,18 +520,18 @@ private val ProBenefits = listOf(
     Benefit(
         icon = Icons.Rounded.AccountBalanceWallet,
         label = "${SubscriptionManager.PREMIUM_MONTHLY_CREDITS} credits a month, yours to keep",
-        detail = "Added every month on top of Pro questions that do not spend credits. Credits never expire, so " +
+        detail = "Added every month on top of unmetered questions. Credits never expire, so " +
             "they stay in your wallet even if you stop.",
     ),
     Benefit(
         icon = Icons.Rounded.Favorite,
-        label = "Relationships",
-        detail = "${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} written sign-pair " +
+        label = "Understand how two people actually meet",
+        detail = "${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} full compatibility " +
             "reports included.",
     ),
     Benefit(
         icon = Icons.Rounded.AutoAwesome,
-        label = "The deeper readings",
+        label = "The readings most people never see",
         detail = "Palmistry, numerology, vastu, gemstones and the full tarot spread.",
     ),
 )
@@ -550,7 +550,7 @@ private val TarotBenefits = listOf(
     Benefit(
         icon = Icons.Rounded.QuestionAnswer,
         label = "Ask about the pull",
-        detail = "Follow a reading without spending credits, subject to fair-use safeguards.",
+        detail = "Follow a reading with as many questions as you like, unmetered.",
     ),
     Benefit(
         icon = Icons.Rounded.Bolt,
@@ -575,7 +575,7 @@ private val RelationshipBenefits = listOf(
     Benefit(
         icon = Icons.Rounded.Favorite,
         label = "The full written reading",
-        detail = "${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} detailed sign-pair " +
+        detail = "${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} complete compatibility " +
             "reports included with Pro.",
     ),
     Benefit(

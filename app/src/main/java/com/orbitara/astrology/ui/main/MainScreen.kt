@@ -48,8 +48,9 @@ private fun mainTabScreenName(tab: Int): String = when (tab) {
 @Composable
 fun MainScreen(
     userProfile: UserProfile,
-    onLogout: () -> Unit = {},
-    onNavigateToTarot: () -> Unit = {},
+    onLogout: () -> Unit,
+    onNavigateToTarot: () -> Unit,
+    onNavigateToVoid: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Saveable, not remembered. If the process is reclaimed while the camera (or any other
@@ -129,6 +130,13 @@ fun MainScreen(
         }
     }
 
+    LaunchedEffect(com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value) {
+        val q = com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value
+        if (q.isNotEmpty()) {
+            goToTab(1) // Switch to AskScreen
+        }
+    }
+
     // A deep link leaves a destination in DeepLinkRouter; this is where it becomes a tab.
     // Keyed on the value rather than run once on entry, because a link can arrive at any
     // moment — on a warm app it comes through onNewIntent, long after this composable was
@@ -182,6 +190,7 @@ fun MainScreen(
                         0 -> HomeScreen(
                             userProfile = userProfile,
                             onAskQuestion = { goToTab(1) },
+                            onNavigateToVoid = onNavigateToVoid,
                         )
                         1 -> AskScreen(userProfile = userProfile)
                         2 -> JournalScreen(
@@ -191,8 +200,7 @@ fun MainScreen(
                         3 -> ExploreScreen(
                             userProfile = userProfile,
                             onNavigateToAsk = { goToTab(1) },
-                            onNavigateToTarot = onNavigateToTarot,
-                            onNavigateToProfile = { goToTab(4) },
+                            onNavigateToTarot = onNavigateToTarot
                         )
                         4 -> ProfileScreen(
                             userProfile = userProfile,

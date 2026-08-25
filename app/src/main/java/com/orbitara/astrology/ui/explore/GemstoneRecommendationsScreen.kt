@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.ClaudeApiClient
+import com.orbitara.astrology.data.PreGeneratedContent
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.theme.AccentBlue
 import com.orbitara.astrology.theme.AccentIvory
@@ -60,11 +61,11 @@ fun GemstoneRecommendationsScreen(
 
     LaunchedEffect(userProfile, attempt) {
         isLoading = true
-        val result = ClaudeApiClient.getGemstoneRecommendations(userProfile)
-        val parsed = parseGemstoneData(result.content)
+        val generated = ClaudeApiClient.getGemstoneRecommendations(userProfile)
+        val parsed = generated?.let(::parseGemstoneData)
         if (parsed != null) {
             gemData = parsed
-            isFallback = result.source == ClaudeApiClient.GuidanceSource.OFFLINE_FALLBACK
+            isFallback = false
         } else {
             gemData = fallbackGemstoneData(userProfile)
             isFallback = true
@@ -74,21 +75,12 @@ fun GemstoneRecommendationsScreen(
 
     ReportScaffold(
         title = "Cosmic Gemstones",
-        subtitle = "Traditional gemstone associations for your Sun sign.",
+        subtitle = "Discover crystals that resonate with your chart.",
         isLoading = isLoading,
         onBack = onBack,
         modifier = modifier,
     ) {
         val data = gemData ?: return@ReportScaffold
-
-        Text(
-            text = "GENERAL GUIDANCE · CULTURAL, NOT MEDICAL",
-            style = MaterialTheme.typography.labelSmall,
-            color = AccentIvory,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
 
         Box(
             modifier = Modifier
@@ -179,9 +171,9 @@ fun GemstoneRecommendationsScreen(
 
         ReportAskRail(
             prompts = listOf(
-                "Why is ${data.primaryStone} traditionally linked to my Sun sign?",
+                "Why is ${data.primaryStone} right for my chart?",
                 "Which finger or metal should I wear it in?",
-                "What is a less expensive traditional alternative?",
+                "Is there a cheaper stone with the same effect?",
             ),
             onAsk = onAskQuestion,
         )
@@ -204,9 +196,7 @@ private fun parseGemstoneData(response: String): GemstoneData? {
 }
 
 private fun fallbackGemstoneData(userProfile: UserProfile): GemstoneData {
-    return parseGemstoneData(
-        com.orbitara.astrology.data.PreGeneratedContent.gemstoneRecommendation(userProfile)
-    )
+    return parseGemstoneData(PreGeneratedContent.gemstoneRecommendation(userProfile))
         ?: GemstoneData(
             primaryStone = "Amethyst",
             description = "A general support stone for calm, reflection, and spiritual focus.",

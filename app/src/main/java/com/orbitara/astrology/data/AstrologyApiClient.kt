@@ -5,19 +5,161 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.FormBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
 
 object AstrologyApiClient {
+    private val client = OkHttpClient.Builder()
+        .callTimeout(8, TimeUnit.SECONDS)
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(6, TimeUnit.SECONDS)
+        .writeTimeout(4, TimeUnit.SECONDS)
+        .build()
     private val jsonParser = Json { ignoreUnknownKeys = true }
+
+    private var cachedToken: String? = null
+    private var tokenExpiryTimeMs: Long = 0
+
+    /**
+     * True when this build actually holds usable Prokerala credentials.
+     *
+     * Release builds set both to "NO_API_KEY" on purpose — an OAuth client secret in a
+     * distributed APK is extractable by anyone who unzips it. That is correct, but for a
+     * long time it also meant every chart call in production returned null and the app
+     * quietly fell back to generated placeholder chart data, showing invented planetary
+     * degrees to people who had paid for a real chart. Real data now comes from the
+     * backend proxy (see `fromBackend`); this direct path survives only for local debug
+     * builds where the developer has credentials in local.properties.
+     */
+    private fun hasDirectCredentials(): Boolean =
+        Secrets.ASTROLOGY_CLIENT_ID.isNotBlank() &&
+            Secrets.ASTROLOGY_CLIENT_SECRET.isNotBlank() &&
+            Secrets.ASTROLOGY_CLIENT_ID != "NO_API_KEY" &&
+            Secrets.ASTROLOGY_CLIENT_SECRET != "NO_API_KEY"
 
     /**
      * Ask the backend proxy for a Prokerala payload and return its raw body.
      *
-     * The proxy relays the provider body verbatim. Any failure returns null; nothing here
-     * invents a result, and no provider credential exists in the APK.
+     * The proxy relays Prokerala's body verbatim, so the same `@Serializable` models
+     * parse both transports. Callers decode explicitly rather than through a reified
+     * generic — the type is named at each call site, which keeps serializer resolution
+     * ordinary. Any failure returns null; nothing here invents a result.
      */
     private suspend fun fromBackend(path: String, body: org.json.JSONObject): String? =
         BackendApiClient.astrologyRequest(path, body)
 
+    // Fetch or return cached OAuth 2.0 access token from Prokerala API
+    private suspend fun getAccessToken(): String? = withContext(Dispatchers.IO) {
+        if (!hasDirectCredentials()) {
+            return@withContext null
+        }
+
+        val currentTime = System.currentTimeMillis()
+        if (cachedToken != null && currentTime < tokenExpiryTimeMs) {
+            return@withContext cachedToken
+        }
+
+        val requestBody = FormBody.Builder()
+            .add("grant_type", "client_credentials")
+            .add("client_id", Secrets.ASTROLOGY_CLIENT_ID)
+            .add("client_secret", Secrets.ASTROLOGY_CLIENT_SECRET)
+            .build()
+
+        val request = Request.Builder()
+            .url("https://api.prokerala.com/token")
+            .post(requestBody)
+            .build()
+
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val bodyString = response.body?.string() ?: return@withContext null
+                val tokenResponse = jsonParser.decodeFromString<TokenResponse>(bodyString)
+                cachedToken = tokenResponse.access_token
+                tokenExpiryTimeMs = currentTime + (tokenResponse.expires_in * 1000) - 60000 // Buffer of 1 minute
+                cachedToken
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    // Call Prokerala's /v2/astrology/kundli-matching endpoint and get real compatibility percentage
+    suspend fun getCompatibilityScore(
+        girlDob: String, // format: "YYYY-MM-DDTHH:mm:ss"
+        girlTzOffset: String, // format: "+05:30" or "-08:00"
+        girlLat: Double,
+        girlLon: Double,
+        boyDob: String,
+        boyTzOffset: String,
+        boyLat: Double,
+        boyLon: Double
+    ): Int? = withContext(Dispatchers.IO) {
+        fun scoreOf(matchResult: ProkeralaMatchResponse): Int? {
+            val points = matchResult.data.guna_milan.total_points
+            val max = matchResult.data.guna_milan.maximum_points
+            return if (max > 0) ((points.toFloat() / max.toFloat()) * 100f).toInt() else null
+        }
+
+        // Backend proxy first: it holds the credentials in production.
+        val proxyBody = fromBackend(
+            "kundli-matching",
+            org.json.JSONObject().apply {
+                put("girlCoordinates", "$girlLat,$girlLon")
+                put("girlDob", "$girlDob$girlTzOffset")
+                put("boyCoordinates", "$boyLat,$boyLon")
+                put("boyDob", "$boyDob$boyTzOffset")
+            }
+        )
+        if (proxyBody != null) {
+            val parsed = try {
+                jsonParser.decodeFromString<ProkeralaMatchResponse>(proxyBody)
+            } catch (e: Exception) {
+                null
+            }
+            if (parsed != null) return@withContext scoreOf(parsed)
+        }
+
+        val token = getAccessToken()
+        if (token == null) {
+            return@withContext null
+        }
+
+        // Format parameters
+        val gDobEncoded = URLEncoder.encode("$girlDob$girlTzOffset", "UTF-8")
+        val bDobEncoded = URLEncoder.encode("$boyDob$boyTzOffset", "UTF-8")
+        
+        val url = "https://api.prokerala.com/v2/astrology/kundli-matching" +
+                "?ayanamsa=1" +
+                "&girl_coordinates=$girlLat,$girlLon" +
+                "&girl_dob=$gDobEncoded" +
+                "&boy_coordinates=$boyLat,$boyLon" +
+                "&boy_dob=$bDobEncoded"
+
+        val request = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $token")
+            .get()
+            .build()
+
+        try {
+            client.newCall(request).execute().use { response ->
+                val bodyString = response.body?.string() ?: ""
+
+                if (!response.isSuccessful) {
+                    return@withContext null
+                }
+                
+                val matchResult = jsonParser.decodeFromString<ProkeralaMatchResponse>(bodyString)
+                scoreOf(matchResult)
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
     /**
      * "2026-08-09T14:30:00" for right now — the local-datetime half of the ISO-8601
      * string the ephemeris service expects, ready to have a UTC offset appended.
@@ -75,15 +217,40 @@ object AstrologyApiClient {
             val parsed = try {
                 jsonParser.decodeFromString<ProkeralaPlanetPositionResponse>(proxyBody)
             } catch (e: Exception) {
-                // Provider responses can echo birth coordinates and timestamps. Keep the
-                // diagnostic useful without writing that payload into release logs.
-                Log.e("AstrologyApiClient", "Failed to parse ephemeris response", e)
+                Log.e("AstrologyApiClient", "Failed to parse proxy body: $proxyBody", e)
                 null
             }
             if (parsed != null) return@withContext toNatalChart(parsed)
         }
 
-        null
+        val token = getAccessToken()
+        if (token == null) {
+            return@withContext null
+        }
+
+        val encodedDatetime = URLEncoder.encode(datetime + tzOffset, "UTF-8")
+        val url = "https://api.prokerala.com/v2/astrology/planet-position?ayanamsa=1&datetime=$encodedDatetime&coordinates=$lat,$lon"
+
+        val request = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $token")
+            .get()
+            .build()
+
+        try {
+            client.newCall(request).execute().use { response ->
+                val bodyString = response.body?.string() ?: ""
+                if (!response.isSuccessful) {
+                    Log.e("AstrologyApiClient", "API request failed with code ${response.code}: $bodyString")
+                    return@withContext null
+                }
+                val planetResponse = jsonParser.decodeFromString<ProkeralaPlanetPositionResponse>(bodyString)
+                toNatalChart(planetResponse)
+            }
+        } catch (e: Exception) {
+            Log.e("AstrologyApiClient", "API request exception", e)
+            null
+        }
     }
 
     /**
@@ -104,9 +271,9 @@ object AstrologyApiClient {
         //
         // a missing ascendant did not produce one wrong value, it produced **all twelve houses
         // computed as though the user were Aries-rising**. Every house number in the app is
-        // downstream of this: the kundali chart, the wheel's detail rows, the printed poster and
-        // the house context handed to the model in every prompt. A Scorpio-rising user would have
-        // been shown a
+        // downstream of this: the kundali chart, the wheel's detail rows, the printed poster, the
+        // house context handed to the model in every prompt, and the 1/5/9 versus 6/8/12
+        // weighting in WeeklyForecastGraph. A Scorpio-rising user would have been shown a
         // complete, internally consistent, entirely wrong set of house placements, with nothing
         // on screen indicating it — the one failure shape this whole audit is about.
         //
@@ -166,14 +333,7 @@ object AstrologyApiClient {
     private var cachedTransitsLocationKey: String = ""
     private var transitsExpiryTimeMs: Long = 0
 
-    /**
-     * A summary built only from verified current-sky positions.
-     *
-     * Null is intentional: general sun-sign guidance is not a substitute for an ephemeris.
-     * Callers must label the sky as unavailable instead of presenting fallback copy as a
-     * current transit.
-     */
-    suspend fun getLiveTransitsSummary(userProfile: UserProfile? = null): String? = withContext(Dispatchers.IO) {
+    suspend fun getLiveTransitsSummary(userProfile: UserProfile? = null): String = withContext(Dispatchers.IO) {
         val currentTime = System.currentTimeMillis()
         // Keyed on the observer's zone, not the birth place. The old key was the birth place
         // alone, which never changes, so a user who flew to another timezone kept being served
@@ -184,11 +344,11 @@ object AstrologyApiClient {
         }
 
         val geo = ObserverLocation.current(userProfile?.birthPlace.orEmpty())
-            ?: return@withContext null
+            ?: return@withContext PreGeneratedContent.transitSummary(userProfile)
         val chartData = currentSkyPositions(geo.latitude, geo.longitude)
         
         if (chartData == null) {
-            return@withContext null
+            return@withContext PreGeneratedContent.transitSummary(userProfile)
         }
 
         val sb = java.lang.StringBuilder("Current Live Cosmic Transits: ")
@@ -203,7 +363,31 @@ object AstrologyApiClient {
         val summary = sb.toString().trimEnd(',', ' ')
         cachedTransitsSummary = summary
         cachedTransitsLocationKey = locationKey
-        transitsExpiryTimeMs = currentTime + (6 * 60 * 60 * 1000) // 6 hour cache — planetary positions are global
+        transitsExpiryTimeMs = currentTime + (60 * 60 * 1000) // 1 hour cache
         summary
     }
 }
+
+@Serializable
+private data class TokenResponse(
+    val access_token: String,
+    val token_type: String,
+    val expires_in: Long
+)
+
+@Serializable
+private data class GunaMilan(
+    val total_points: Double,
+    val maximum_points: Double
+)
+
+@Serializable
+private data class MatchData(
+    val guna_milan: GunaMilan
+)
+
+@Serializable
+private data class ProkeralaMatchResponse(
+    val status: String,
+    val data: MatchData
+)

@@ -8,8 +8,9 @@ import java.util.concurrent.TimeUnit
 /**
  * Supplies the `X-Firebase-AppCheck` token that authenticates this app to the backend.
  *
- * A shared key in an APK is public and cannot authenticate an installation, so Orbitara does
- * not ship one. An App Check token is minted per device, expires within
+ * This is the security boundary that `BACKEND_API_KEY` never was. That key is compiled
+ * into the APK, so anyone who downloads the app and unzips it holds it too — it gated
+ * nothing, it only added a step. An App Check token is minted per device, expires within
  * the hour, and is signed by Google after Play Integrity confirms the caller is a genuine
  * unmodified install of this app. It cannot be lifted out of the binary because it is not
  * in the binary.

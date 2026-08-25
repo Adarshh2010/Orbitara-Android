@@ -82,18 +82,10 @@ private val grainTile: ImageBitmap by lazy {
  */
 fun Modifier.orbitaraGround(
     base: Color = DeepSpace,
-    grainAlpha: Float = 0.055f,
+    grainAlpha: Float = 0f,
     vignette: Float = 0.38f,
 ): Modifier = composed {
-    // The shader is remembered rather than rebuilt: an ImageShader wraps a native object, and
-    // constructing one per draw would undo the entire point of caching the tile.
-    val grainBrush = remember {
-        ShaderBrush(ImageShader(grainTile, TileMode.Repeated, TileMode.Repeated))
-    }
-
     drawWithCache {
-        // Radial falloff sized to the diagonal so the corners are reached on any aspect ratio.
-        // Built here, not per frame — this block re-runs only when the size changes.
         val edge = Brush.radialGradient(
             colors = listOf(Color.Transparent, Color.Black.copy(alpha = vignette)),
             center = Offset(size.width / 2f, size.height / 2f),
@@ -102,26 +94,12 @@ fun Modifier.orbitaraGround(
 
         onDrawBehind {
             drawRect(color = base)
-            drawRect(brush = grainBrush, alpha = grainAlpha)
             if (vignette > 0f) drawRect(brush = edge)
         }
     }
 }
 
 /**
- * Grain on its own, for surfaces that already own their background.
- *
- * Used where a card or sheet has its own fill and only needs the material, not the ground —
- * applying the full [orbitaraGround] there would paint over the fill it is meant to sit on.
+ * Clean surface without noise or dots.
  */
-fun Modifier.orbitaraGrain(alpha: Float = 0.045f): Modifier = composed {
-    val grainBrush = remember {
-        ShaderBrush(ImageShader(grainTile, TileMode.Repeated, TileMode.Repeated))
-    }
-    drawWithCache {
-        onDrawWithContent {
-            drawContent()
-            drawRect(brush = grainBrush, alpha = alpha)
-        }
-    }
-}
+fun Modifier.orbitaraGrain(alpha: Float = 0f): Modifier = this

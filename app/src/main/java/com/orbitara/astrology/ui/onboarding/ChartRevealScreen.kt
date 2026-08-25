@@ -54,9 +54,10 @@ import com.orbitara.astrology.theme.LabelTertiary
 import com.orbitara.astrology.theme.OrbitaraEyebrow
 import com.orbitara.astrology.theme.OrbitaraRitual
 import com.orbitara.astrology.theme.SeparatorColor
-import com.orbitara.astrology.theme.orbitaraGround
+import com.orbitara.astrology.theme.CosmicVideo
+import com.orbitara.astrology.theme.SystemDarkBackground
 import com.orbitara.astrology.theme.serifHeadline
-import com.orbitara.astrology.ui.components.CelestialOrbitSystem
+import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.ui.components.CosmicPulse
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.utils.EntranceMotion
@@ -183,15 +184,13 @@ fun ChartRevealScreen(
 
     val entrance = rememberEntranceProgress()
 
-    Box(modifier = modifier.fillMaxSize().orbitaraGround()) {
-        // The orbital layer, dimmed. It is the only decoration on the screen and it is doing
-        // narrative work here rather than ambient work — the reader is watching a chart being
-        // cast, and a planetary system is the honest image for that.
-        CelestialOrbitSystem(
-            modifier = Modifier.fillMaxSize(),
-            intensity = 0.75f,
-            showGround = false,
+    Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
+        com.orbitara.astrology.ui.components.VideoBackground(
+            rawResId = CosmicVideo.GALAXY_GOLD,
+            modifier = Modifier.matchParentSize(),
+            overlayColor = CosmicVideo.GALAXY_GOLD_SCRIM
         )
+        com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
 
         Column(
             modifier = Modifier

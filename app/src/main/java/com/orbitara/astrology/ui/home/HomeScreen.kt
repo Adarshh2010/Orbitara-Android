@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
@@ -66,6 +67,7 @@ import kotlinx.coroutines.withContext
 fun HomeScreen(
     userProfile: UserProfile,
     onAskQuestion: () -> Unit,
+    onNavigateToVoid: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // A profile with no derivable zodiac gets a recovery screen, not an empty one.
@@ -204,22 +206,15 @@ fun HomeScreen(
     val scrollState = rememberScrollState()
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        // One ambient layer, not two.
-        //
-        // This was `StarfieldBackground` stacked on `CosmicAura(particleCount = 60)` — two
-        // full-screen composables, each with its own infinite transition, ~160 animated
-        // primitives between them, behind a screen that then scrolls over the top. It was the
-        // most expensive thing the app drew and it was drawn behind the first screen users
-        // open. CelestialOrbitSystem is one node, one clock, one draw pass, and it scales
-        // itself to the device tier.
-        //
-        // `scrollOffset` is passed as a lambda deliberately: read inside the draw block it
-        // invalidates only the draw, whereas passing `scrollState.value` would recompose this
-        // whole screen on every scroll frame.
-        CelestialOrbitSystem(
+        // Video background with seamless loop and atmospheric contrast scrim
+        VideoBackground(
+            rawResId = CosmicVideo.EARTH_DAWN,
             modifier = Modifier.fillMaxSize(),
-            scrollOffset = { scrollState.value.toFloat() },
+            overlayColor = CosmicVideo.EARTH_DAWN_SCRIM
         )
+
+        // Real gyroscope starfield for interactive depth parallax
+        StarfieldBackground(modifier = Modifier.fillMaxSize())
 
         Column(
             modifier = Modifier
@@ -590,6 +585,121 @@ fun HomeScreen(
                                             RingLegendItem("C", EnergyCareer)
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    // ── ORBA FLAGSHIP EXPERIENCE CARD ──
+                    Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(CosmicRadius.Large.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFF181528).copy(alpha = 0.85f),
+                                            Color(0xFF0F0E17).copy(alpha = 0.85f)
+                                        )
+                                    )
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    brush = Brush.linearGradient(
+                                        listOf(
+                                            AccentGold.copy(alpha = 0.45f),
+                                            AccentBlue.copy(alpha = 0.35f),
+                                            Color.White.copy(alpha = 0.1f)
+                                        )
+                                    ),
+                                    shape = RoundedCornerShape(CosmicRadius.Large.dp)
+                                )
+                                .pressable(onClick = onNavigateToVoid)
+                                .padding(18.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Glowing Orb Miniature
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.radialGradient(
+                                                listOf(
+                                                    Color(0xFFFFFBEB),
+                                                    Color(0xFFFDE68A).copy(alpha = 0.8f),
+                                                    Color(0xFF6366F1).copy(alpha = 0.4f),
+                                                    Color.Transparent
+                                                )
+                                            )
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(16.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "ORBA",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = LabelPrimary,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = 0.5.sp
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(AccentGold.copy(alpha = 0.15f))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = "RESET",
+                                                style = OrbitaraEyebrow,
+                                                color = AccentGold,
+                                                fontSize = 10.sp
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Release what's occupying your mind in a 60-second ritual.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = LabelSecondary,
+                                        lineHeight = 18.sp
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(12.dp))
+
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(AccentGold.copy(alpha = 0.18f))
+                                        .border(0.5.dp, AccentGold.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                                ) {
+                                    Text(
+                                        text = "OPEN",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = AccentIvory,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.5.sp
+                                    )
                                 }
                             }
                         }
@@ -1162,12 +1272,11 @@ fun HomeScreen(
 private fun SectionHeader(title: String) {
     Text(
         text = title.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
+        style = OrbitaraEyebrow,
         color = LabelSecondary,
-        modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp, vertical = 4.dp),
-        letterSpacing = 0.5.sp,
+        modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp, vertical = 6.dp),
     )
-    Spacer(modifier = Modifier.height(4.dp))
+    Spacer(modifier = Modifier.height(2.dp))
 }
 
 /**

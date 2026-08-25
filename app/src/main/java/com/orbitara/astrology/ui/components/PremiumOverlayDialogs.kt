@@ -65,8 +65,8 @@ fun PremiumOverlayDialogs() {
 
     AnimatedVisibility(
         visible = showPaywall,
-        enter = slideInVertically(initialOffsetY = { it }, animationSpec = spring(dampingRatio = 0.85f, stiffness = 350f)) + fadeIn(animationSpec = tween(200)),
-        exit = slideOutVertically(targetOffsetY = { it }, animationSpec = spring(dampingRatio = 1f, stiffness = 400f)) + fadeOut(animationSpec = tween(200)),
+        enter = slideInVertically(initialOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f)) + fadeIn(animationSpec = tween(200)),
+        exit = slideOutVertically(targetOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 400f)) + fadeOut(animationSpec = tween(200)),
         modifier = Modifier
             .fillMaxSize()
             .zIndex(100f) // ensure it renders on top of everything
@@ -88,8 +88,8 @@ fun PremiumOverlayDialogs() {
     // and in that case the one they opened last is the one that must be on top.
     AnimatedVisibility(
         visible = showNatalUnlock,
-        enter = slideInVertically(initialOffsetY = { it }, animationSpec = spring(dampingRatio = 0.85f, stiffness = 350f)) + fadeIn(animationSpec = tween(200)),
-        exit = slideOutVertically(targetOffsetY = { it }, animationSpec = spring(dampingRatio = 1f, stiffness = 400f)) + fadeOut(animationSpec = tween(200)),
+        enter = slideInVertically(initialOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f)) + fadeIn(animationSpec = tween(200)),
+        exit = slideOutVertically(targetOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 400f)) + fadeOut(animationSpec = tween(200)),
         modifier = Modifier
             .fillMaxSize()
             .zIndex(101f)
@@ -104,8 +104,8 @@ fun PremiumOverlayDialogs() {
     // both are briefly visible, so the one being left has to be underneath.
     AnimatedVisibility(
         visible = showCompatibility,
-        enter = slideInVertically(initialOffsetY = { it }, animationSpec = spring(dampingRatio = 0.85f, stiffness = 350f)) + fadeIn(animationSpec = tween(200)),
-        exit = slideOutVertically(targetOffsetY = { it }, animationSpec = spring(dampingRatio = 1f, stiffness = 400f)) + fadeOut(animationSpec = tween(200)),
+        enter = slideInVertically(initialOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f)) + fadeIn(animationSpec = tween(200)),
+        exit = slideOutVertically(targetOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 400f)) + fadeOut(animationSpec = tween(200)),
         modifier = Modifier
             .fillMaxSize()
             .zIndex(102f)

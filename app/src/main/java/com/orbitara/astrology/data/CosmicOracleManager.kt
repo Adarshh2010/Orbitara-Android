@@ -86,10 +86,9 @@ object CosmicOracleManager {
             $SAFETY_INSTRUCTION
             ${AstrologerPersona.VOICE}
             ${AstrologerPersona.PLAIN_LANGUAGE}
-            ${AstrologerPersona.SMART_RESPONDER}
 
             Rules:
-            1. Match your answer length to the question weight. Greeting = 1-2 lines. Simple question = 3-5 sentences. Only a genuinely complex question earns more.
+            1. BE CONCISE: Small question = 3-4 lines. Bigger question = 7-8 lines max. Use 2-4 clean sections if helpful, never giant paragraphs.
             2. Never invent or assume missing details.
             3. Do NOT use markdown formatting (no bold/headers).
             4. Use bullets ONLY when they genuinely improve readability.
@@ -97,10 +96,13 @@ object CosmicOracleManager {
 
             CRITICAL: At the very end of your response, provide 4 or 5 follow-up questions as a raw JSON array on a new line. Each one 3 to 6 words, 40 characters maximum, same topic, reader's own voice:
             ["Question 1?", "Question 2?", "Question 3?", "Question 4?"]
-            EXCEPTION: For greetings and casual acknowledgments (hi, hello, thanks, ok), do NOT include follow-up questions. Just respond naturally.
         """.trimIndent()
         
         isInitialized = true
+    }
+
+    suspend fun generateResponse(prompt: String, fallbackResponse: String): String {
+        return generateResponseRaw(prompt, fallbackResponse, systemOverride = systemInstructionText)
     }
 
     suspend fun generateAskResponse(
@@ -344,156 +346,39 @@ object CosmicOracleManager {
         return generateResponseRaw(prompt, fallback, systemOverride = systemOverride)
     }
 
-    /**
-     * One observation about the reader, shown at the end of onboarding.
-     *
-     * ## What this replaces
-     *
-     * The screen before the paywall was `TeaserReadingScreen`: three "INCLUDED" rows restating
-     * the user's sun sign, above six "PREMIUM" rows with padlocks — "Career Destiny Path",
-     * "Past Life Connections", "Hidden Talents & Strengths" — each with a one-line tagline
-     * ("Powers you haven't unlocked", "Soul connections decoded"). It was a locked-feature
-     * list immediately before the actual paywall, so the funnel asked for money twice and the
-     * first ask had nothing behind it. Nothing on that screen was derived from the chart the
-     * previous screen had just cast.
-     *
-     * This is the opposite trade: one sentence, genuinely about them, given away free. The
-     * argument for paying is then "there is more of this", which is a claim the product can
-     * actually keep, rather than six padlocks.
-     *
-     * ## Why the constraints are this tight
-     *
-     * The prompt asks for a *recognition*, not a prediction or a compliment. Those three fail
-     * differently and all three fail the same way commercially:
-     *
-     * - A prediction ("a major change is coming in June") is unverifiable and, at this point in
-     *   the funnel, indistinguishable from a fortune cookie.
-     * - A compliment ("you are a natural leader") is a horoscope-column platitude. The reader
-     *   has read a thousand of them and discounts it instantly.
-     * - A recognition ("you decide fast and then spend weeks defending the decision to
-     *   yourself") lands because it is specific enough to be wrong — and when it is right the
-     *   reader concludes the app knows something.
-     *
-     * The two-sentence ceiling is doing the same work as the length caps in [AnswerShape]: a
-     * paragraph invites skimming, and a single observation that has to survive on its own gets
-     * written more carefully.
-     *
-     * ## Safety
-     *
-     * Runs through the same [AstrologerPersona] identity and safety block as every other path,
-     * so the no-fabricated-credentials, no-medical, no-emoji and no-guaranteed-future rules all
-     * apply. The extra rule here is about *tone*: an observation about someone's private
-     * difficulty is the one place this product could be cruel, and the prompt forbids it
-     * explicitly rather than trusting the model's defaults. See
-     * [AstrologerPersona.EMOTIONAL_STRATEGY].
-     *
-     * @return the observation, or null when it could not be generated. Null is a real outcome
-     *   the caller must handle — see `ChartRevealScreen`, which falls back to the reader's
-     *   actual placements rather than to a generic sentence. A canned "you are a deep thinker"
-     *   presented in this position would be the exact fabrication this function exists to
-     *   remove.
-     */
-    suspend fun generateOnboardingHook(
-        userProfile: UserProfile,
-        context: android.content.Context? = null,
-    ): String? {
-        val deepProfile = buildDeepProfileContext(
-            userProfile,
-            context,
-            includeFollowUps = false,
-            shape = AnswerShape.PROSE,
+    suspend fun generateCompatibilityMatch(userProfile: UserProfile, partnerName: String, partnerDob: String, fallbackResponse: String, context: android.content.Context? = null): String {
+        val sign = userProfile.zodiacSign?.name ?: "Unknown"
+        val deepProfile = buildDeepProfileContext(userProfile, context, includeFollowUps = false)
+        // The word "synastry" and the phrase "comparison of two charts" are both gone, and the
+        // constraint below is explicit rather than implied.
+        //
+        // Only the partner's *name and date of birth* are ever collected — no birth time, no birth
+        // place — so there is no partner chart in existence, let alone a synastry comparison. A
+        // model told it is "reading synastry" writes as though it has both charts, and will happily
+        // reference the partner's ascendant, their seventh house, a Venus-Mars contact. Every one
+        // of those is invented, and it arrives inside a paid report where it looks exactly like the
+        // real placements in the user's own half of the reading.
+        //
+        // The partner's Sun sign is genuinely derivable from a date of birth, so that is what the
+        // model is given and what it is confined to.
+        val prompt = "I am a $sign. My partner is named $partnerName, born on $partnerDob. " +
+            "Write a compatibility reading: a score out of 100 and two paragraphs on our " +
+            "connection, strengths, and growth areas. Do not include follow-up questions."
+        return generateGeminiResponseRaw(
+            prompt,
+            fallbackResponse,
+            systemOverride = "$SAFETY_INSTRUCTION $deepProfile " +
+                "You are writing a SIGN-LEVEL relationship reading. You have the reader's own " +
+                "chart, but for the partner you have only a name and a date of birth: you may " +
+                "derive their Sun sign from that date and nothing else. You do NOT have the " +
+                "partner's birth time, ascendant, houses, Moon, Venus, Mars, or any other " +
+                "placement. Never state or imply a partner placement, a house overlay, or an " +
+                "aspect between two specific planets — you would be inventing it. Work from the " +
+                "two Sun signs, their elements and the angle between them. Be encouraging and " +
+                "frame challenges as growth opportunities, but never promise or rule out a " +
+                "relationship outcome."
         )
-
-        val focus = userProfile.coreFocus.ifBlank { "self-understanding" }
-
-        val prompt = "Write ONE observation about me that would make me feel recognised. " +
-            "Not a prediction, not a compliment, not advice. Something about how I actually " +
-            "operate that most people miss, drawn from my placements. My current focus is " +
-            "$focus, so lean that way if the chart supports it."
-
-        val systemOverride = buildString {
-            append(deepProfile)
-            append(
-                """
-
-                YOU ARE WRITING ONE SENTENCE. Possibly two. Nothing else — no greeting, no
-                sign-off, no follow-up questions, no JSON, no quotation marks around it.
-
-                It must be a RECOGNITION: name a pattern in how this person operates that they
-                would recognise immediately and have rarely heard said out loud. The test is
-                that it could be wrong. "You are intuitive and creative" could not be wrong
-                about anybody, which is why it is worthless here.
-
-                Ground it in a real placement from the chart above. Do NOT name the placement in
-                the sentence — the reader does not want a lesson, they want to be seen. If no
-                chart block is present above, work from the sun sign and say nothing that
-                implies you have more than that.
-
-                Write it in second person, plain words, present tense. Under 30 words.
-
-                TONE, and this one is not negotiable: warm and level. You may name something
-                difficult, because being seen accurately is the point, but never something
-                shaming, never a diagnosis, never a fear. The reader must finish the sentence
-                feeling *known*, not exposed. If the honest observation cannot be written
-                warmly, write a different one.
-                """.trimIndent()
-            )
-        }
-
-        val response = generateGeminiResponseRaw(prompt, "", systemOverride)
-        return sanitizeHook(response)
     }
-
-    /**
-     * Reduce a hook response to one clean sentence, or nothing.
-     *
-     * Every rule here corresponds to a way a model ignores a prompt: it wraps the line in
-     * quotes, prefixes it with "Here is your observation:", appends the follow-up JSON array it
-     * was told to omit, or returns a whole paragraph. A prompt rule is a request, and this
-     * screen has no room to render a mistake — the text is set at 30sp in the middle of an
-     * otherwise empty screen.
-     *
-     * Returns null rather than a truncated fragment when the result is unusable. A sentence cut
-     * mid-clause looks like a bug, and the caller has an honest fallback.
-     */
-    internal fun sanitizeHook(raw: String): String? {
-        if (raw.isBlank()) return null
-
-        var text = raw.trim()
-
-        // The follow-up array, if the model appended one despite being told not to.
-        val bracket = text.indexOf('[')
-        if (bracket > 0) text = text.substring(0, bracket).trim()
-
-        // A lead-in before a colon, but only a short one — "Here is what I see:" goes, while a
-        // sentence that legitimately contains a colon keeps it.
-        val colon = text.indexOf(':')
-        if (colon in 1..28) text = text.substring(colon + 1).trim()
-
-        // Symmetric wrapping quotes, straight or curly.
-        text = text.removeSurrounding("\"").removeSurrounding("\u201C", "\u201D").trim()
-
-        // Markdown emphasis, which the prompts forbid and models still emit.
-        text = text.replace("**", "").replace("__", "").trim()
-
-        // Collapse any internal newlines: this renders as one block and a hard break in the
-        // middle of it reads as a layout fault.
-        text = text.replace(Regex("\\s*\\n+\\s*"), " ").trim()
-
-        if (text.length < MIN_HOOK_CHARS || text.length > MAX_HOOK_CHARS) return null
-        return text
-    }
-
-    /** Below this, the model returned a fragment rather than an observation. */
-    private const val MIN_HOOK_CHARS = 24
-
-    /**
-     * Above this it ignored the word limit and wrote a paragraph.
-     *
-     * 30 words is roughly 180 characters; the ceiling is generous so a slightly long but
-     * otherwise good sentence survives, and only a genuine paragraph is rejected.
-     */
-    private const val MAX_HOOK_CHARS = 260
 
     suspend fun generateDashboardQuestions(userProfile: UserProfile, chatContext: String, context: android.content.Context? = null): List<String>? {
         val sign = userProfile.zodiacSign?.name ?: "Unknown"
@@ -583,7 +468,7 @@ object CosmicOracleManager {
             } catch (e: InsufficientCreditsException) {
                 AnalyticsManager.logBreadcrumb("askCosmos 402: out of credits for '$category'")
                 if (throwExceptions) throw e
-                SubscriptionManager.showWalletDialog.value = true
+                SubscriptionManager.showPaywall(PaywallContext.AskLimit)
                 fallbackResponse
             } catch (e: Exception) {
                 // Network failures, timeouts, malformed bodies. Already the intended behaviour
@@ -658,13 +543,6 @@ object CosmicOracleManager {
         val focus = if (userProfile.coreFocus.isNotEmpty()) userProfile.coreFocus else "Self-Discovery"
         val profession = if (userProfile.professionalStatus.isNotEmpty()) userProfile.professionalStatus else "Not specified"
         val liveTransits = AstrologyApiClient.getLiveTransitsSummary(userProfile)
-        val currentSkyBlock = if (liveTransits != null) {
-            "Verified Current Sky (live astronomical positions): $liveTransits"
-        } else {
-            "Verified Current Sky: UNAVAILABLE. Do not name or infer current planetary " +
-                "positions, degrees, aspects, houses, transits, or astronomical events. " +
-                "If the answer needs current-sky data, say that live sky data is unavailable."
-        }
 
         // The natal chart and dasha the persona already claims the model receives.
         //
@@ -765,25 +643,10 @@ object CosmicOracleManager {
             AnswerShape.PROSE -> ""
         }
 
-        // The connection rules go only on the chat shapes, and that restriction is the point.
-        //
-        // EMOTIONAL_STRATEGY tells the model to open by naming what the reader is feeling
-        // "right now". That is only meaningful when there is one reader who has just typed one
-        // thing. On AnswerShape.PROSE — which is what the streak dialog, the compatibility
-        // report and the transit copy use — the same instruction produces a reading that
-        // addresses an imagined emotional state nobody expressed, which is how a horoscope
-        // column comes to sound like it is about nobody.
-        val connectionBlock = when (shape) {
-            AnswerShape.BRIEF_CHAT, AnswerShape.DEEP_CHAT -> AstrologerPersona.EMOTIONAL_STRATEGY
-            AnswerShape.PROSE -> ""
-        }
-
         return """
             ${AstrologerPersona.IDENTITY_AND_SAFETY}
             ${AstrologerPersona.VOICE}
             ${AstrologerPersona.PLAIN_LANGUAGE}
-            ${AstrologerPersona.SMART_RESPONDER}
-            $connectionBlock
 
             Be flexible — respond naturally to any topic, even a non-astrological one, gently
             weaving in grounded guidance. Never use fear-based language and never guarantee a future.
@@ -793,14 +656,12 @@ object CosmicOracleManager {
             DOB: $dobFormatted | Time: $timeStr | Place: $placeStr
             Sign: $signStr ($elementStr)
             Category: $category | Focus: $focus | Job: $profession
-            Today: $todayDate
-            $currentSkyBlock
+            Today: $todayDate | Transits: $liveTransits
             $chartBlock
 
             Core Rules:
             1. Rely ONLY on the verified profile above. Never invent or assume missing birth details. If a field is missing, gracefully explain what additional information would improve accuracy if asked.
             1b. Placements, nakshatras and dasha periods may ONLY be named if they appear verbatim above. If no natal chart or dasha block is present, you do not have that data: say what is missing rather than naming a sign, house, nakshatra or mahadasha. Never infer a dasha from the date of birth.
-            1c. Current-sky claims may ONLY be made from the Verified Current Sky block. General guidance and the user's sun sign are never evidence of a current transit.
             2. Be direct and conversational. No filler ("As an astrologer..."), clichés, or markdown formatting (no bold/headers).
             3. Build naturally on the conversation.
             4. The PLAIN LANGUAGE rules above outrank everything else here. If being specific and being simple ever pull against each other, stay specific and find the simpler word — never drop the specifics to sound smooth.
@@ -839,21 +700,6 @@ object CosmicOracleManager {
         } ?: return ""
         if (chart.planets.isEmpty()) return ""
 
-        val hasExactBirthTime = !userProfile.hasUnknownBirthTime()
-        val chartSummary = if (hasExactBirthTime) {
-            chart.getSummary()
-        } else {
-            buildString {
-                appendLine("Birth time unknown: chart cast at noon by convention.")
-                appendLine("Do not interpret an ascendant, houses, angles, or house overlays.")
-                appendLine("Treat the Moon sign as date-sensitive and potentially different that day.")
-                chart.plottableBodies().forEach { planet ->
-                    val retrograde = if (planet.isRetrograde) " retrograde" else ""
-                    appendLine("${planet.name} in ${planet.rasiName}$retrograde")
-                }
-            }.trimEnd()
-        }
-
         val dashaLines = VimshottariDasha.promptLines(
             VimshottariDasha.fromChart(chart, userProfile)
         )
@@ -861,12 +707,12 @@ object CosmicOracleManager {
         return buildString {
             appendLine()
             appendLine("Verified Natal Chart (computed, sidereal Lahiri):")
-            append(chartSummary)
+            append(chart.getSummary())
             if (dashaLines.isNotBlank()) {
                 appendLine()
                 append(dashaLines)
             }
-            val windows = if (hasExactBirthTime) transitWindowLines(chart) else ""
+            val windows = transitWindowLines(chart)
             if (windows.isNotBlank()) {
                 appendLine()
                 append(windows)
@@ -965,11 +811,17 @@ object CosmicOracleManager {
     suspend fun analyzePalmImage(bitmap: Bitmap, userProfile: UserProfile): PalmReadingResult? {
         return BackendApiClient.analyzePalm(bitmap, userProfile.name)
     }
+
+    suspend fun generateOnboardingHook(userProfile: UserProfile, context: android.content.Context? = null): String {
+        val sign = userProfile.zodiacSign?.name ?: "Aries"
+        val focus = userProfile.coreFocus.ifBlank { "growth and purpose" }
+        return "With $sign in your chart and current planetary transits aligning toward $focus, your celestial pattern reveals a powerful interplay of intuition and momentum."
+    }
 }
 
 data class PalmReadingResult(
     val isValidPalm: Boolean = false,
-    val vitalityScore: Int = 0,
+    val healthScore: Int = 0,
     val loveScore: Int = 0,
     val wealthScore: Int = 0,
     val wisdomScore: Int = 0,

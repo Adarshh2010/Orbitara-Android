@@ -14,7 +14,25 @@ import com.orbitara.astrology.ui.components.CosmicProgressBar
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.AuthManager
 import com.orbitara.astrology.data.UserManager
-import com.orbitara.astrology.theme.orbitaraGround
+import androidx.compose.foundation.background
+import com.orbitara.astrology.theme.SystemDarkBackground
+
+fun isValidCalendarDate(day: Int, month: Int, year: Int?): Boolean {
+    if (day < 1 || month !in 1..12) return false
+    val maxDays = when (month) {
+        1, 3, 5, 7, 8, 10, 12 -> 31
+        4, 6, 9, 11 -> 30
+        2 -> when {
+            year == null -> 29
+            year % 400 == 0 -> 29
+            year % 100 == 0 -> 28
+            year % 4 == 0 -> 29
+            else -> 28
+        }
+        else -> return false
+    }
+    return day <= maxDays
+}
 
 /**
  * Funnel step names, ordered so they sort correctly in a Firebase report.
@@ -30,8 +48,9 @@ private fun onboardingStepName(page: Int): String = when (page) {
     2 -> "Onboarding_02_BirthTimePlace"
     3 -> "Onboarding_03_CosmicFocus"
     4 -> "Onboarding_04_ChartReveal"
-    5 -> "Onboarding_05_Signup"
-    6 -> "Onboarding_06_Pricing"
+    5 -> "Onboarding_05_TeaserReading"
+    6 -> "Onboarding_06_Signup"
+    7 -> "Onboarding_07_Pricing"
     else -> "Onboarding_Unknown_$page"
 }
 
@@ -43,16 +62,13 @@ private fun onboardingStepName(page: Int): String = when (page) {
  * 100% once the user has paid. A progress indicator that cannot complete without a purchase
  * is a pressure device, not a progress indicator.
  */
-private const val PROGRESS_STEP_COUNT = 5
-
-/** The chart reveal. Owns its own progress indicator, so the shared bar is hidden on it. */
-private const val PAGE_CHART_REVEAL = 4
+private const val PROGRESS_STEP_COUNT = 6
 
 /** The signup page index, referenced by the auto-skip and the back handler. */
-private const val PAGE_SIGNUP = 5
+private const val PAGE_SIGNUP = 6
 
 /** The page to land on when stepping back over an auto-skipped signup. */
-private const val PAGE_BEFORE_SIGNUP = 4
+private const val PAGE_BEFORE_SIGNUP = 5
 
 @Composable
 fun OnboardingScreen(
@@ -61,21 +77,8 @@ fun OnboardingScreen(
     modifier: Modifier = Modifier,
 ) {
     /**
-     * Seven steps: welcome, two data screens, one preference, the chart reveal, account,
+     * Eight steps: welcome, two data screens, one preference, the chart, one insight, account,
      * paywall.
-     *
-     * ## The most recent change
-     *
-     * Eight became seven by merging the chart cast and the insight that follows it into one
-     * screen. The two used to be `CosmicProfileBuildingScreen` and `TeaserReadingScreen`, and
-     * splitting them was actively harmful: the cast built tension with a progress ring, and then
-     * the user had to tap Continue before anything was said, which discharged it. Worse,
-     * `TeaserReadingScreen` was six padlocked feature rows immediately before the actual
-     * paywall — so the funnel asked for money twice and the first ask had nothing behind it.
-     *
-     * `ChartRevealScreen` now casts the chart, shows the real placements, and delivers one
-     * genuine observation about the reader, uninterrupted. The screen before the paywall is the
-     * most personal thing in the product instead of a second paywall.
      *
      * ## What was removed, and why each one had to go
      *
@@ -115,7 +118,7 @@ fun OnboardingScreen(
      * What survives collects something the app reads, casts the chart, shows one real insight,
      * authenticates, or is the purchase surface. Six of the eight are load-bearing.
      */
-    val totalPages = 7
+    val totalPages = 8
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // Any progress from a previous, abandoned run of this funnel.
@@ -129,22 +132,17 @@ fun OnboardingScreen(
 
     // Clamped into the range this build actually has screens for.
     //
-    // The draft's `step` is an index persisted by a *previous* build, and this flow has been
-    // renumbered more than once. Most recently CosmicProfileBuildingScreen and
-    // TeaserReadingScreen (steps 4 and 5) were merged into a single ChartRevealScreen, so
-    // everything from the old step 6 onward shifted down by one and `totalPages` went from 8
-    // to 7. Before that, four marketing screens occupied steps 1-4 and were deleted.
-    //
-    // A draft written by any of those builds can restore an index past the end of the
-    // `when (page)` below, which matches no branch: the user lands on a blank screen with a
-    // progress bar and a back button, and `goToNext` refuses to advance because it already
-    // thinks it is on the last page. Unrecoverable without clearing app data, and it hits
-    // precisely the users who had got furthest.
+    // The draft's `step` is an index persisted by a *previous* build, and this flow has since
+    // been renumbered — HistoryScreen, PastLivesScreen, SurveyProofScreen and PassionScreen used
+    // to occupy steps 1-4 and are gone, so every later step shifted down. A draft written before
+    // that change restores an index past the end of the `when (page)` below, which matches no
+    // branch: the user lands on a blank screen with a progress bar and a back button, and
+    // `goToNext` refuses to advance because it is already at the last page. Unrecoverable
+    // without clearing app data, and it hits precisely the users who had got furthest.
     //
     // Clamping is the right repair rather than discarding the draft: their answers are still
     // valid, only the cursor is stale, so putting them on the last real step keeps the data and
-    // loses nothing but the position. A user restored one step off from where they left is a
-    // far cheaper outcome than one who has to retype their birth time.
+    // loses nothing but the position.
     var currentPage by rememberSaveable {
         mutableIntStateOf(
             (draft?.step ?: if (AuthManager.isLoggedIn()) UserManager.MIN_RESUMABLE_STEP else 0)
@@ -208,7 +206,8 @@ fun OnboardingScreen(
     // content over it and would otherwise each need the treatment repeated, and applying it once
     // means the texture does not re-seed or shift as the user moves between steps — it reads as
     // one continuous surface the flow moves across, which is the point.
-    Box(modifier = modifier.fillMaxSize().orbitaraGround()) {
+    Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
+        com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
         // One screen_view per step. Keyed on currentPage so it fires on forward and back
         // navigation but not on recomposition — a step re-entered after a back tap is a
         // real second view, whereas a recomposition is not.
@@ -280,26 +279,15 @@ fun OnboardingScreen(
         ) { page ->
             when (page) {
                 0 -> WelcomeScreen(onNext = goToNext, onLoginClick = onLoginClick)
-                // Birth time and place are deliberately absent here.
-                //
-                // This callback used to receive them and assign `birthTime = time` /
-                // `birthPlace = place` with the two empty strings BirthDetailsScreen always
-                // passed — it never collected either field. So stepping back from Time & Place
-                // to Birth Details and tapping Continue wiped the birth time and city the user
-                // had just entered, and the draft checkpoint below then persisted the blanks.
-                // A chart cast without a birth time silently falls back to noon, which moves
-                // the ascendant by up to 15 degrees per hour of error, so the damage was not
-                // cosmetic: the reader got a different chart and nothing said why.
-                //
-                // The callback now carries only the four fields this screen owns, which makes
-                // the bug unrepresentable rather than merely fixed.
                 1 -> BirthDetailsScreen(
                     onNext = goToNext,
-                    onDetailsCollected = { name, day, month, year ->
+                    onDetailsCollected = { name, day, month, year, time, place ->
                         userName = name
                         birthDay = day
                         birthMonth = month
                         birthYear = year
+                        birthTime = time
+                        birthPlace = place
                     },
                 )
                 2 -> BirthTimePlaceScreen(
@@ -313,20 +301,23 @@ fun OnboardingScreen(
                     onNext = goToNext,
                     onFocusSelected = { coreFocus = it }
                 )
-                // Casts the chart *and* delivers the observation, in one uninterrupted
-                // sequence. This replaces two screens: CosmicProfileBuildingScreen and
-                // TeaserReadingScreen. The latter was a padlocked feature list sitting
-                // immediately before the real paywall — two asks for money in a row, the first
-                // with nothing behind it. See ChartRevealScreen.
-                PAGE_CHART_REVEAL -> ChartRevealScreen(
+                4 -> CosmicProfileBuildingScreen(
                     onNext = goToNext,
+                    // The chart screen now casts the chart. Passing the collected details is what
+                    // makes its progress indicator report real work instead of a scripted
+                    // animation — see the KDoc on CosmicProfileBuildingScreen.
                     userName = userName,
                     birthDay = birthDay,
                     birthMonth = birthMonth,
                     birthYear = birthYear,
                     birthTime = birthTime,
                     birthPlace = birthPlace,
-                    coreFocus = coreFocus,
+                )
+                5 -> TeaserReadingScreen(
+                    onNext = goToNext,
+                    birthDay = birthDay,
+                    birthMonth = birthMonth,
+                    userName = userName
                 )
                 PAGE_SIGNUP -> {
                     // Already signed in: skip signup. Guarded by hasAutoSkippedSignup
@@ -370,8 +361,7 @@ fun OnboardingScreen(
         // and not on signup or the paywall — a progress bar over a purchase surface implies the
         // purchase is a step you have to complete.
         AnimatedVisibility(
-            visible = currentPage in 1 until PROGRESS_STEP_COUNT &&
-                currentPage != PAGE_CHART_REVEAL,
+            visible = currentPage in 1..PROGRESS_STEP_COUNT - 1 && currentPage != 4,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier

@@ -19,6 +19,7 @@ data class MainApp(
 ) : NavKey
 
 @Serializable data object Tarot : NavKey
+@Serializable data object Void : NavKey
 
 @Serializable
 data class TarotReading(val spreadType: String) : NavKey

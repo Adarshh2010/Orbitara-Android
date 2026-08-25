@@ -41,10 +41,11 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.LiveSkyState
 import com.orbitara.astrology.data.PlanetPosition
 import com.orbitara.astrology.data.withinSignDegreeLabel
-import com.orbitara.astrology.theme.AccentBlue
+import com.orbitara.astrology.theme.AccentTeal
 import com.orbitara.astrology.theme.CosmicRadius
 import com.orbitara.astrology.theme.CosmicSpacing
 import com.orbitara.astrology.theme.LabelPrimary
+import com.orbitara.astrology.theme.OrbitaraTechnical
 import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.LabelTertiary
 import com.orbitara.astrology.theme.SeparatorColor
@@ -210,14 +211,14 @@ private fun RetryPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
         Icon(
             imageVector = Icons.Rounded.Refresh,
             contentDescription = null,
-            tint = AccentBlue,
+            tint = AccentTeal,
             modifier = Modifier.size(14.dp),
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = "Try again",
             style = MaterialTheme.typography.labelLarge,
-            color = AccentBlue,
+            color = AccentTeal,
             fontWeight = FontWeight.Medium,
         )
     }
@@ -251,7 +252,7 @@ fun LiveSkyPlanetRow(
         Text(
             text = when (sky.source) {
                 LiveSkyState.Source.ON_DEVICE ->
-                    "Live · on-device estimate (about 1–2°) · sidereal, Lahiri"
+                    "Live \u00B7 computed on this device \u00B7 sidereal, Lahiri"
                 LiveSkyState.Source.EPHEMERIS_SERVICE ->
                     "Live \u00B7 ephemeris \u00B7 sidereal, Lahiri"
             },
@@ -305,7 +306,7 @@ private fun LivePlanetCard(
         Text(
             text = glyphFor(planet.name),
             fontSize = 22.sp,
-            color = AccentBlue,
+            color = AccentTeal,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
@@ -327,7 +328,7 @@ private fun LivePlanetCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = degreeLabel,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = OrbitaraTechnical,
                     color = LabelTertiary,
                 )
                 if (planet.isRetrograde) {

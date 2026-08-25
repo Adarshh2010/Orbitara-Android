@@ -108,8 +108,6 @@ fun CelestialOrbitSystem(
     // would re-roll on process death and users would notice the sky changing between sessions
     // — the one thing a sky must not do.
     val stars = remember(tier) { buildStarField(tier.starCount) }
-    val bodies = remember(tier) { OrbitBodies.take(tier.orbitBodyCount) }
-
     val tilt = rememberTiltOffset(enabled = tier.allowSensorParallax)
 
     // Created only when it will be used. An infinite transition that exists is a transition
@@ -185,11 +183,6 @@ fun CelestialOrbitSystem(
                     val orbitDrift = if (tier.allowScrollParallax) -scrolled * ORBIT_SCROLL_FACTOR else 0f
 
                     drawStarField(stars, phase, tilt, starDrift, a)
-
-                    translate(top = orbitDrift) {
-                        drawOrbitPaths(bodies, orbitCentre, orbitUnit, a)
-                        drawOrbitBodies(bodies, orbitCentre, orbitUnit, phase, a, tier.allowOrbitTrails)
-                    }
                 }
             }
     )
@@ -317,165 +310,7 @@ private fun DrawScope.drawStarField(
  */
 private val StarColor = Color(0xFFF5F3EF)
 
-// ═══════════════════════════════════════════════════════════
-//  Orbital system
-// ═══════════════════════════════════════════════════════════
 
-/**
- * One orbiting body.
- *
- * @param radiusFraction orbit radius as a fraction of the canvas's smaller dimension.
- * @param speed angular rate relative to the shared phase. Values are irrational-ish multiples
- *   of each other on purpose: with commensurable speeds the system returns to its starting
- *   arrangement on a visible cycle, and a repeating arrangement is what makes ambient motion
- *   start to look like a loop.
- * @param bodyRadiusDp drawn size. Not scaled by orbit radius, because in a real system the
- *   outer bodies are not systematically larger and pretending otherwise looks diagrammatic.
- */
-private class OrbitBody(
-    val radiusFraction: Float,
-    val speed: Float,
-    val phase: Float,
-    val bodyRadiusDp: Float,
-    val color: Color,
-    val pathAlpha: Float,
-)
-
-/**
- * The five bodies, ordered so that truncating the list for a lower tier still looks composed.
- *
- * That ordering is the only reason this is a hand-written list rather than generated: the first
- * three have to read as a system on their own, because [DeviceCapabilityTier.Medium] and
- * [DeviceCapabilityTier.Low] take exactly those three. So the three kept span the full radius
- * range and all three accent hues, and the two dropped are the ones that add density rather
- * than structure.
- */
-private val OrbitBodies = listOf(
-    OrbitBody(radiusFraction = 0.20f, speed = 1.00f, phase = 0.0f, bodyRadiusDp = 2.4f, color = AccentIvory, pathAlpha = 0.055f),
-    OrbitBody(radiusFraction = 0.37f, speed = 0.61f, phase = 2.3f, bodyRadiusDp = 3.4f, color = AccentBlue, pathAlpha = 0.045f),
-    OrbitBody(radiusFraction = 0.58f, speed = 0.37f, phase = 4.1f, bodyRadiusDp = 2.8f, color = AccentPurple, pathAlpha = 0.038f),
-    OrbitBody(radiusFraction = 0.29f, speed = 0.79f, phase = 5.2f, bodyRadiusDp = 1.9f, color = StardustGold, pathAlpha = 0.030f),
-    OrbitBody(radiusFraction = 0.72f, speed = 0.23f, phase = 1.1f, bodyRadiusDp = 2.2f, color = AccentIvory, pathAlpha = 0.028f),
-)
-
-/**
- * The hairline ellipses the bodies travel along.
- *
- * Static — they do not rotate, because the bodies moving along them already carries the
- * motion and a rotating path would double it into something the eye tracks.
- *
- * Alpha is very low (under 6%) and that is the intended weight: the paths should be findable
- * if looked for and invisible otherwise. Drawn as an oval stroke rather than an arc so there
- * is no seam.
- */
-private fun DrawScope.drawOrbitPaths(
-    bodies: List<OrbitBody>,
-    centre: Offset,
-    unit: Float,
-    intensity: Float,
-) {
-    val stroke = Stroke(width = 1f)
-    bodies.forEach { body ->
-        val rx = unit * body.radiusFraction
-        val ry = rx * ORBIT_TILT
-        drawOval(
-            color = body.color.copy(alpha = body.pathAlpha * intensity),
-            topLeft = Offset(centre.x - rx, centre.y - ry),
-            size = Size(rx * 2f, ry * 2f),
-            style = stroke,
-        )
-    }
-}
-
-/**
- * The bodies themselves, with their glow and optional trail.
- *
- * ## Why the glow is three circles and not a gradient
- *
- * A `Brush.radialGradient` has to be constructed with its centre, and the centre moves every
- * frame — so it cannot be cached and becomes an allocation per body per frame (300/second at
- * five bodies). Three concentric `drawCircle` calls at decreasing alpha produce a soft falloff
- * with zero allocation. At the 2-4dp scale these bodies are drawn, the banding that would make
- * a gradient worthwhile is smaller than a pixel.
- *
- * ## Depth
- *
- * Bodies on the far half of the ellipse (travelling behind the centre) are dimmed. Without it
- * the ellipse reads as a flat ring seen edge-on; with it the same path reads as a plane the
- * body passes around. It is one `sin` already computed for the position.
- */
-private fun DrawScope.drawOrbitBodies(
-    bodies: List<OrbitBody>,
-    centre: Offset,
-    unit: Float,
-    phase: Float,
-    intensity: Float,
-    withTrails: Boolean,
-) {
-    bodies.forEach { body ->
-        val rx = unit * body.radiusFraction
-        val ry = rx * ORBIT_TILT
-        val angle = phase * body.speed + body.phase
-
-        // sin drives the vertical position, so its sign already tells us which half of the
-        // ellipse the body is on. Reused rather than recomputed.
-        val sinA = sin(angle)
-        val behind = sinA < 0f
-        val depthFade = if (behind) 0.45f else 1f
-
-        val radiusPx = body.bodyRadiusDp * density
-        val cx = centre.x + rx * cos(angle)
-        val cy = centre.y + ry * sinA
-
-        if (withTrails) {
-            drawTrail(body, centre, rx, ry, angle, radiusPx, intensity * depthFade)
-        }
-
-        val a = intensity * depthFade
-        val at = Offset(cx, cy)
-
-        // Outer halo, mid glow, then the body. Ordered outward-in so each layer composites
-        // over the last rather than being occluded by it.
-        drawCircle(color = body.color.copy(alpha = 0.07f * a), radius = radiusPx * 4.5f, center = at)
-        drawCircle(color = body.color.copy(alpha = 0.16f * a), radius = radiusPx * 2.2f, center = at)
-        drawCircle(color = body.color.copy(alpha = 0.92f * a), radius = radiusPx, center = at)
-    }
-}
-
-/**
- * A short fading trail along the path the body just came from.
- *
- * [DeviceCapabilityTier.High] only, and the gate is not arbitrary: this multiplies the
- * per-body draw cost by [TRAIL_SEGMENTS], making it comfortably the most expensive thing in
- * this file. It is also the least missed — the trail is a few pixels of dim colour behind a
- * body that is itself ambient decoration.
- *
- * Segments are placed *backwards* along the ellipse from the body's current angle, which is
- * why the sign of [TRAIL_ARC_RADIANS] matters: a trail ahead of the body reads as the body
- * being dragged rather than as motion.
- */
-private fun DrawScope.drawTrail(
-    body: OrbitBody,
-    centre: Offset,
-    rx: Float,
-    ry: Float,
-    angle: Float,
-    radiusPx: Float,
-    intensity: Float,
-) {
-    for (i in 1..TRAIL_SEGMENTS) {
-        val t = i.toFloat() / TRAIL_SEGMENTS
-        val a = angle - TRAIL_ARC_RADIANS * t
-        // Quadratic falloff in both alpha and size. Linear falloff leaves a visible blunt end
-        // on the trail; squaring it makes the tail vanish into the ground.
-        val fade = (1f - t) * (1f - t)
-        drawCircle(
-            color = body.color.copy(alpha = 0.30f * fade * intensity),
-            radius = radiusPx * (0.85f - 0.5f * t),
-            center = Offset(centre.x + rx * cos(a), centre.y + ry * sin(a)),
-        )
-    }
-}
 
 // ═══════════════════════════════════════════════════════════
 //  Device tilt

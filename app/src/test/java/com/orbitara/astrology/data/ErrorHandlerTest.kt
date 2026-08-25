@@ -20,7 +20,7 @@ class ErrorHandlerTest {
         val error = ErrorHandler.handleException(exception, ErrorContext.AI_GENERATION)
         
         assertTrue(error is AppError.NetworkTimeout)
-        assertEquals("Request Timeout", error.title)
+        assertEquals("That took longer than expected.", error.title)
         assertTrue(error.isRetryable)
     }
     
@@ -30,7 +30,7 @@ class ErrorHandlerTest {
         val error = ErrorHandler.handleException(exception, ErrorContext.ASTROLOGY_DATA)
         
         assertTrue(error is AppError.NetworkError)
-        assertEquals("Connection Issue", error.title)
+        assertEquals("The sky went quiet for a second.", error.title)
         assertTrue(error.isRetryable)
     }
     
@@ -40,7 +40,7 @@ class ErrorHandlerTest {
         val error = ErrorHandler.handleException(exception, ErrorContext.CLOUD_SYNC)
         
         assertTrue(error is AppError.AuthenticationError)
-        assertEquals("Authentication Failed", error.title)
+        assertEquals("We couldn't verify who you are.", error.title)
         assertFalse(error.isRetryable)
     }
     
@@ -50,7 +50,7 @@ class ErrorHandlerTest {
         val error = ErrorHandler.handleException(exception, ErrorContext.AI_GENERATION)
         
         assertTrue(error is AppError.RateLimitError)
-        assertEquals("Too Many Requests", error.title)
+        assertEquals("Too many questions at once.", error.title)
         assertTrue(error.isRetryable)
     }
     

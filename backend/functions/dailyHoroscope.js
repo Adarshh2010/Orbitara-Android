@@ -323,16 +323,14 @@ function buildPrompt(sign, dateId, planets, prokeralaText) {
     // share sheet, which both read it alone, still get a complete short reading.
     'Reply with strictly this JSON object and nothing else:',
     '{',
-    '  "text": "A detailed daily horoscope covering: general energy, relationships, career/money, and one practical tip. Write 4-6 sentences, 80-120 words. This must feel like a real horoscope, not generic motivation.",',
-    '  "why": "The key planet or transit behind today\'s energy, and what it means in plain words. 2 sentences, 30-40 words.",',
-    '  "todo": "One specific thing to do today based on the chart. Start with a verb. 1 sentence, 15 words max.",',
-    '  "mood": "one or two everyday words describing the day\'s mood (e.g. Steady, Restless, Optimistic, Careful)",',
-    '  "luckyColor": "a common colour (e.g. Blue, Gold, White, Green)",',
-    '  "luckyNumber": a single number between 1 and 99,',
-    '  "focus": "3-5 everyday words naming today\'s theme (e.g. Money decisions, Family first, Bold action)"',
+    '  "text": "A full-sized, in-depth daily horoscope covering 6 aspects of life: Love, Mind, Career, Money, Family, and Health. At least 150 words and 10 sentences.",',
+    '  "why": "The one planet or house behind it, and what that means in plain words. 1 sentence, 20 words maximum.",',
+    '  "todo": "One thing to actually do today. 1 sentence, 15 words maximum. Start with a verb.",',
+    '  "mood": "one or two everyday words",',
+    '  "luckyColor": "a common colour",',
+    '  "luckyNumber": a number from 1 to 99,',
+    '  "focus": "three to five everyday words naming today\'s theme"',
     '}',
-    '',
-    'ALL SEVEN FIELDS ARE REQUIRED. Never omit mood, luckyColor, luckyNumber, or focus.',
   ].filter(Boolean).join('\n');
 
   return {
@@ -451,7 +449,7 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
     const seedText = seedPayload?.data?.daily_horoscope?.prediction || '';
 
     const { prompt, systemOverride } = buildPrompt(sign, dateId, planets, seedText);
-    const raw = await deps.generateOracleResponse({ prompt, systemOverride, isDeep: false });
+    const raw = await deps.generateOracleResponse({ prompt, systemOverride, isPremium: false, taskType: 'horoscope' });
     const generated = parseGenerated(raw);
 
     // A model reply that is not the requested JSON still usually contains the reading. The

@@ -562,17 +562,13 @@ object PlanetaryTransitEngine {
         )
     }
 
-    /**
-     * Angular separation between two ecliptic longitudes, unsigned [0, 180].
-     *
-     * Public because every surface that labels an aspect must use the same circular-distance
-     * calculation. Comparing signs is not enough: two planets at 0° and 29° of the same sign are
-     * not a conjunction, while planets at 359° and 1° are only 2° apart across the zodiac edge.
-     */
+    /** Angular separation between two ecliptic longitudes, unsigned [0, 180]. */
     fun angularSeparation(a: Double, b: Double): Double {
         val d = abs(a - b) % 360.0
         return if (d > 180.0) 360.0 - d else d
     }
+
+    private fun angularSep(a: Double, b: Double): Double = angularSeparation(a, b)
 
     /**
      * Detect transit events happening RIGHT NOW — for driving notification copy.
@@ -590,7 +586,7 @@ object PlanetaryTransitEngine {
         val moon = planetMap["Moon"] ?: return events
 
         // ── Moon phase ───────────────────────────────────────────────────────
-        val moonSunSep = angularSeparation(moon.longitude, sun.longitude)
+        val moonSunSep = angularSep(moon.longitude, sun.longitude)
         when {
             moonSunSep < 10.0 -> events += TransitEvent(
                 TransitEventType.MOON_NEW, "Moon", "Sun",
@@ -598,7 +594,7 @@ object PlanetaryTransitEngine {
             abs(moonSunSep - 180.0) < 10.0 -> events += TransitEvent(
                 TransitEventType.MOON_FULL, "Moon", "Sun",
                 rashiName = moon.rashiName, priority = 9)
-            abs(moonSunSep - 90.0) < 8.0 ->
+            abs(moonSunSep - 90.0) < 8.0 || abs(moonSunSep - 270.0) < 8.0 ->
                 events += TransitEvent(
                     TransitEventType.MOON_QUARTER, "Moon", "Sun",
                     rashiName = moon.rashiName, priority = 6)
@@ -610,7 +606,7 @@ object PlanetaryTransitEngine {
             for (j in i + 1 until outer.size) {
                 val a = planetMap[outer[i]] ?: continue
                 val b = planetMap[outer[j]] ?: continue
-                val sep = angularSeparation(a.longitude, b.longitude)
+                val sep = angularSep(a.longitude, b.longitude)
                 if (sep <= ORB_CONJUNCTION) {
                     val priority = when {
                         "Jupiter" in listOf(a.name, b.name) || "Saturn" in listOf(a.name, b.name) -> 8
@@ -650,7 +646,7 @@ object PlanetaryTransitEngine {
         if (natalChart != null) {
             for (transit in planets) {
                 for (natal in natalChart.planets) {
-                    val sep = angularSeparation(transit.longitude, natal.longitude)
+                    val sep = angularSep(transit.longitude, natal.longitude)
                     if (sep <= ORB_NATAL && transit.name != natal.name) {
                         events += TransitEvent(
                             TransitEventType.NATAL_ASPECT,

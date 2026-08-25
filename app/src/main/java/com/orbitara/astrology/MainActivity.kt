@@ -25,19 +25,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-    /** Request notification access only after the user chooses it in Profile settings. */
-    fun requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            com.orbitara.astrology.notifications.DailyNotificationManager
-                .scheduleAllNotifications(this)
-            return
-        }
-        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-
     @OptIn(ExperimentalFoundationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         // Hand back from the launch theme to the real one, before super.onCreate.
@@ -90,8 +77,9 @@ class MainActivity : ComponentActivity() {
         com.orbitara.astrology.data.SubscriptionManager.initialize(this)
         com.orbitara.astrology.data.StreakManager.initialize(this)
 
-        // Stable referral lifecycle boundary. Rewards remain disabled until grants are
-        // server-authoritative; see ReferralManager.
+        // Referrals. Ordered after SubscriptionManager because a reward granted during the
+        // install-referrer read is credited through it, and a grant before its wallet has
+        // been loaded from disk would be overwritten by the load.
         com.orbitara.astrology.data.ReferralManager.initialize(this)
 
 
@@ -131,14 +119,8 @@ class MainActivity : ComponentActivity() {
                 LocalOverscrollFactory provides null
             ) {
                 CosmicPathTheme {
-                    // Bridges the system splash into the first screen instead of hard-cutting
-                    // to it. Costs nothing at launch — the real content is composed from frame
-                    // one and only its opacity animates — and plays once per process, so
-                    // returning from the camera or a billing sheet does not replay it. See
-                    // LaunchReveal.
-                    com.orbitara.astrology.ui.components.LaunchReveal {
-                        MainNavigation()
-                    }
+                    com.orbitara.astrology.utils.CosmicAudioEnvironment()
+                    MainNavigation()
                 }
             }
         }

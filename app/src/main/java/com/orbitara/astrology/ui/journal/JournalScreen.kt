@@ -65,7 +65,8 @@ fun JournalScreen(
     var entryToDelete by remember { mutableStateOf<com.orbitara.astrology.ui.journal.JournalEntry?>(null) }
     var entryActionTarget by remember { mutableStateOf<com.orbitara.astrology.ui.journal.JournalEntry?>(null) }
 
-    Box(modifier = modifier.fillMaxSize().orbitaraGround(base = SystemDarkBackground)) {
+    Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
+        StarfieldBackground(modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier.fillMaxSize().statusBarsPadding()
         ) {
@@ -76,7 +77,7 @@ fun JournalScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 AppleLargeTitle(
-                    title = "Cosmic Journal",
+                    title = "Journal",
                     modifier = Modifier.weight(1f)
                 )
                 Box(
@@ -160,7 +161,7 @@ fun JournalScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp, vertical = 16.dp)
                 ) {
-                    Text("New Entry", style = MaterialTheme.typography.headlineSmall, color = LabelPrimary, fontWeight = FontWeight.Bold)
+                    Text("What's on your mind?", style = MaterialTheme.typography.headlineSmall, color = LabelPrimary, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(16.dp))
                     OutlinedTextField(
                         value = newEntryText,
@@ -168,7 +169,7 @@ fun JournalScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(150.dp),
-                        placeholder = { Text("Write your thoughts here...", color = LabelTertiary) },
+                        placeholder = { Text("Start writing — anything counts.", color = LabelTertiary) },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = SystemDarkBackground,
                             unfocusedContainerColor = SystemDarkBackground,
@@ -210,7 +211,7 @@ fun JournalScreen(
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(CosmicRadius.Medium.dp)
                     ) {
-                        Text("Save Entry", color = SystemBlack, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(if (editingEntryId != null) "Save" else "Keep this one", color = SystemBlack, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
                     Spacer(modifier = Modifier.height(32.dp))
                 }
@@ -496,9 +497,8 @@ private fun JournalStarterPrompts(
                     ) {
                         Text(
                             text = prompt,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 24.sp),
                             color = LabelPrimary,
-                            lineHeight = 21.sp,
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(modifier = Modifier.width(10.dp))

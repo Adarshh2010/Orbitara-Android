@@ -10,6 +10,7 @@ data class CreditPack(
     val productId: String,
     val amount: Int,
     val bonus: Int,
+    val isPopular: Boolean = false
 ) {
     /** What actually lands in the wallet. */
     val total: Int get() = amount + bonus
@@ -36,7 +37,7 @@ object CreditCatalog {
     val packs = listOf(
         CreditPack(productId = "credits_100", amount = 100, bonus = 0),
         CreditPack(productId = "credits_300", amount = 300, bonus = 20),
-        CreditPack(productId = "credits_500", amount = 500, bonus = 50),
+        CreditPack(productId = "credits_500", amount = 500, bonus = 50, isPopular = true),
         CreditPack(productId = "credits_1000", amount = 1000, bonus = 150)
     )
 

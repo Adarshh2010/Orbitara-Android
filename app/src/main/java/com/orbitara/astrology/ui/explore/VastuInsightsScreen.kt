@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.ClaudeApiClient
+import com.orbitara.astrology.data.PreGeneratedContent
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.theme.AccentBlue
 import com.orbitara.astrology.theme.AccentIvory
@@ -38,7 +39,7 @@ import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.SeparatorColor
 
 /**
- * General Vastu direction guidance associated with the reader's Sun sign.
+ * Vastu direction guidance for the reader's chart.
  *
  * Chrome, loading, retry and the follow-up rail all live in [ReportScaffold] — see that file
  * for the four defects this screen and its Gemstones twin shared, and why they were fixed in
@@ -62,12 +63,15 @@ fun VastuInsightsScreen(
 
     LaunchedEffect(userProfile, attempt) {
         isLoading = true
-        val result = ClaudeApiClient.getVastuInsights(userProfile)
-        val parsed = parseVastuData(result.content)
+        val generated = ClaudeApiClient.getVastuInsights(userProfile)
+        val parsed = generated?.let(::parseVastuData)
         if (parsed != null) {
             vastuData = parsed
-            isFallback = result.source == ClaudeApiClient.GuidanceSource.OFFLINE_FALLBACK
+            isFallback = false
         } else {
+            // Fallback is real per-sign guidance, so it is worth showing — but it is not the
+            // personalised reading the reader paid for, and the notice below says so rather
+            // than letting them assume otherwise.
             vastuData = fallbackVastuData(userProfile)
             isFallback = true
         }
@@ -76,21 +80,12 @@ fun VastuInsightsScreen(
 
     ReportScaffold(
         title = "Vastu Insights",
-        subtitle = "Traditional, general guidance associated with your Sun sign.",
+        subtitle = "Align your space with your cosmic energy.",
         isLoading = isLoading,
         onBack = onBack,
         modifier = modifier,
     ) {
         val data = vastuData ?: return@ReportScaffold
-
-        Text(
-            text = "GENERAL GUIDANCE · NOT A READING OF YOUR HOME OR BIRTH CHART",
-            style = MaterialTheme.typography.labelSmall,
-            color = AccentIvory,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
 
         Box(
             modifier = Modifier
@@ -210,7 +205,7 @@ private fun parseVastuData(response: String): VastuData? {
 }
 
 private fun fallbackVastuData(userProfile: UserProfile): VastuData {
-    return parseVastuData(com.orbitara.astrology.data.PreGeneratedContent.vastuInsight(userProfile))
+    return parseVastuData(PreGeneratedContent.vastuInsight(userProfile))
         ?: VastuData(
             directionIcon = "*",
             idealDirection = "Center Focus",

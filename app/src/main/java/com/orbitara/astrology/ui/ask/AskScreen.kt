@@ -2,6 +2,7 @@ package com.orbitara.astrology.ui.ask
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,7 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,7 +28,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.R
+import kotlin.math.abs
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -44,15 +47,18 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.GeneratingTokens
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Timer
 import com.orbitara.astrology.ui.components.AppleLargeTitle
-import com.orbitara.astrology.ui.components.CelestialOrbitSystem
 import com.orbitara.astrology.ui.components.CosmicThinkingIndicator
+import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.ui.components.TypewriterText
+import com.orbitara.astrology.ui.components.VideoBackground
+import com.orbitara.astrology.ui.components.glassmorphicBackground
+import com.orbitara.astrology.ui.components.AnimatedCosmicAura
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
-import com.orbitara.astrology.utils.rememberEffectiveTier
 import com.orbitara.astrology.data.StreakManager
 import com.orbitara.astrology.viewmodel.AskState
 import com.orbitara.astrology.viewmodel.AskViewModel
@@ -61,9 +67,7 @@ import com.orbitara.astrology.viewmodel.MessageType
 import com.orbitara.astrology.viewmodel.SubmitValidation
 import com.orbitara.astrology.viewmodel.SystemNoticeKind
 import kotlinx.coroutines.delay
-import java.util.Calendar
-import kotlin.math.PI
-import kotlin.math.sin
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,7 +78,16 @@ fun AskScreen(
 ) {
     val sign = userProfile.zodiacSign ?: zodiacSigns.first()
     val isPremium = SubscriptionManager.isPremiumUser.value
+    var teaserCategory by remember { mutableStateOf<String?>(null) }
     var showConsultationWizard by remember { mutableStateOf(false) }
+
+    /**
+     * Whether the "how your readings are made" sheet is open.
+     *
+     * Opened from the astrologer intro card in the empty state, and reachable from Profile
+     * too, so the disclosure does not disappear the moment the reader sends a first message.
+     */
+    var showAstrologerDisclosure by remember { mutableStateOf(false) }
     var showSuggestedSheet by remember { mutableStateOf(false) }
     
     val walletTokens = SubscriptionManager.walletTokens.intValue
@@ -82,6 +95,7 @@ fun AskScreen(
     
     var inputQuery by remember { mutableStateOf("") }
     val chatState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
     val haptic = rememberHapticFeedback()
     val context = androidx.compose.ui.platform.LocalContext.current
     
@@ -104,14 +118,24 @@ fun AskScreen(
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
-    val dayOfYear = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
-    val selectedLanguage = remember(context) { UserManager.getSelectedLanguage(context) }
-    val openingQuestions = remember(sign.element, dayOfYear, selectedLanguage) {
-        ProvocativeQuestions.forDay(sign.element, dayOfYear, language = selectedLanguage)
-    }
-
     val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name) {
-        if (chatMessages.isNotEmpty()) {
+        if (chatMessages.isEmpty()) {
+            when (selectedCategory) {
+                // Icebreakers, in the words a reader would actually use. These were written in
+                // the register of an astrology textbook — "Are there any karmic events
+                // approaching?", "How does my soul urge impact my career?" — which asks the
+                // reader to already know the vocabulary before they are allowed to ask their
+                // first question. Most of the audience reads English as a second language, and
+                // a chip nobody understands is a chip nobody taps.
+                "Astrology" -> CosmicOracleManager.FIRST_TIME_DASHBOARD_QUESTIONS
+                "Future" -> listOf("What is coming in 6 months?", "When will money improve?", "When will this hard time end?", "Which year is my best?", "What change should I expect?")
+                "Compatibility" -> listOf("When will I get married?", "What is my partner like?", "Which signs suit me?", "Will this relationship last?", "Why do I pick wrong people?")
+                "Numerology" -> listOf("What is my life path number?", "What does my number mean?", "Which numbers are lucky?", "Which number should I avoid?", "Is this a good year?")
+                "Past Life" -> listOf("Who was I before?", "What am I still carrying?", "Why do old fears stay?", "Have I met them before?", "What gift did I bring?")
+                "Soul Urge" -> listOf("What do I really want?", "What holds me back?", "What work suits me?", "Why do I feel empty?", "Which way should I go?")
+                else -> listOf("What do the stars say today?")
+            }
+        } else {
             val lastMsg = chatMessages.lastOrNull()
             if (lastMsg != null && lastMsg.sender == "cosmos" && askState == AskState.IDLE) {
                 if (lastMsg.followUps.isNotEmpty()) {
@@ -122,8 +146,6 @@ fun AskScreen(
             } else {
                 emptyList()
             }
-        } else {
-            emptyList()
         }
     }
 
@@ -152,7 +174,6 @@ fun AskScreen(
 
         // All categories are free to browse; tokens are checked on send
         if (!isPremium && walletTokens < SubscriptionManager.QUESTION_COST) {
-            SubscriptionManager.pendingAskQuestion.value = questionText.trim()
             AnalyticsManager.logInsufficientTokens(
                 required = SubscriptionManager.QUESTION_COST,
                 available = walletTokens,
@@ -171,7 +192,6 @@ fun AskScreen(
 
         haptic.play(HapticFeedbackType.Medium)
         viewModel.submitQuestion(questionText, userProfile, context)
-        SubscriptionManager.pendingAskQuestion.value = ""
         inputQuery = ""
 
         // Scrolling is handled by the follow effect below, which reacts to the message landing
@@ -304,16 +324,19 @@ fun AskScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize().orbitaraGround(base = SystemDarkBackground)) {
-        CelestialOrbitSystem(
+    Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
+        VideoBackground(
+            rawResId = CosmicVideo.GALAXY_GOLD,
             modifier = Modifier.matchParentSize(),
-            intensity = if (chatMessages.isEmpty()) 0.58f else 0.24f,
-            showGround = false,
+            overlayColor = CosmicVideo.GALAXY_GOLD_SCRIM
         )
+        StarfieldBackground(modifier = Modifier.matchParentSize())
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding(),
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding(),
         ) {
             // ── Top Header Actions Cluster ──
             Row(
@@ -325,7 +348,24 @@ fun AskScreen(
             ) {
                 val remainingTokens = com.orbitara.astrology.data.SubscriptionManager.walletTokens.intValue
                 val isPremiumUser = com.orbitara.astrology.data.SubscriptionManager.isPremiumUser.value
-                val deepAnalysisActive = SubscriptionManager.isDeepAnalysisActive
+
+                if (isPremiumUser) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(AccentGold.copy(alpha = 0.15f))
+                            .border(0.5.dp, AccentGold.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Verified, contentDescription = null, tint = AccentGold, modifier = Modifier.size(12.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("PRO", style = MaterialTheme.typography.labelSmall, color = AccentGold, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
 
                 // Deep Analysis Badge — tappable: free → paywall, pro → unlocked
                 Box(
@@ -347,8 +387,6 @@ fun AskScreen(
                                 SubscriptionManager.showPaywall(
                                     com.orbitara.astrology.data.PaywallContext.FeatureGate("Deep Analysis")
                                 )
-                            } else {
-                                SubscriptionManager.setDeepAnalysisEnabled(!deepAnalysisActive)
                             }
                         }
                         .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -356,18 +394,14 @@ fun AskScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            when {
-                                deepAnalysisActive -> Icons.Rounded.Verified
-                                isPremiumUser -> Icons.Rounded.Psychology
-                                else -> Icons.Filled.Lock
-                            },
+                            if (isPremiumUser) Icons.Rounded.Verified else Icons.Filled.Lock,
                             contentDescription = null,
-                            tint = if (deepAnalysisActive) AccentBlue else LabelSecondary,
+                            tint = if (isPremiumUser) AccentBlue else LabelSecondary,
                             modifier = Modifier.size(12.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Deep",
+                            text = "Deep Analysis",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isPremiumUser) AccentBlue else LabelSecondary,
                             fontWeight = FontWeight.Bold,
@@ -376,7 +410,7 @@ fun AskScreen(
                         if (isPremiumUser) {
                             Spacer(modifier = Modifier.width(3.dp))
                             Text(
-                                text = if (deepAnalysisActive) "ON" else "OFF",
+                                text = "ON",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = AccentBlue.copy(alpha = 0.7f),
                                 fontWeight = FontWeight.Normal,
@@ -404,9 +438,8 @@ fun AskScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "$remainingTokens Credits",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = OrbitaraNumeric.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                             color = AccentIvory,
-                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -420,6 +453,49 @@ fun AskScreen(
                 subtitle = "Personalized guidance from your birth chart",
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
             )
+
+            // ── Category Tabs ──
+            val categories = listOf("Astrology", "Future", "Compatibility", "Numerology", "Past Life", "Soul Urge")
+            
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                categories.forEach { category ->
+                    val isSelected = category == selectedCategory
+                    val animatedBgColor by animateColorAsState(if (isSelected) AccentIvory else CardBackground)
+                    val animatedTextColor by animateColorAsState(if (isSelected) SystemBlack else LabelPrimary)
+                    
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(CosmicRadius.Large.dp))
+                            .background(animatedBgColor)
+                            .border(
+                                width = 1.dp,
+                                color = if (isSelected) AccentIvory else SeparatorColor.copy(alpha = 0.3f),
+                                shape = RoundedCornerShape(CosmicRadius.Large.dp)
+                            )
+                            .clickable {
+                                haptic.play(HapticFeedbackType.Selection)
+                                viewModel.setCategory(category) // All categories free to browse
+                            }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = category,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = animatedTextColor,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            }
 
             Box(
                 modifier = Modifier
@@ -440,80 +516,81 @@ fun AskScreen(
             ) {
                 if (chatMessages.isEmpty() && askState == AskState.IDLE) {
                     item {
-                        Column(
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 24.dp, bottom = 18.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                                .padding(vertical = 40.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            val firstName = userProfile.name.trim().substringBefore(" ")
-                            Text(
-                                text = if (firstName.isNotEmpty())
-                                    "$firstName, what feels important today?"
-                                else
-                                    "What feels important today?",
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontFamily = OrbitaraSerifFamily,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                                color = LabelPrimary,
-                                textAlign = TextAlign.Center,
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Choose a thought or ask in your own words.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = LabelSecondary,
-                                textAlign = TextAlign.Center,
-                            )
-
-                            Spacer(modifier = Modifier.height(22.dp))
-
-                            ProvocativeQuestionCloud(
-                                questions = openingQuestions,
-                                onQuestion = { question ->
-                                    haptic.play(HapticFeedbackType.Light)
-                                    viewModel.setCategory(question.theme.category)
-                                    inputQuery = question.text
-                                },
-                            )
-
-                            Spacer(modifier = Modifier.height(20.dp))
-
-                            TextButton(
-                                onClick = {
-                                    haptic.play(HapticFeedbackType.Selection)
-                                    showConsultationWizard = true
-                                },
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Explore,
-                                    contentDescription = null,
-                                    tint = AccentBlue,
-                                    modifier = Modifier.size(17.dp),
-                                )
-                                Spacer(modifier = Modifier.width(7.dp))
+                                // The notice line that used to sit here is gone at the
+                                // product owner's direction. The disclosure now lives in one
+                                // place — Profile › Accuracy & Method — and the assistant
+                                // still answers honestly if a reader asks outright, per
+                                // AstrologerPersona.DIRECT_IDENTITY_RULE.
+                                // Greet the user by name like Nebula does — it makes the
+                                // empty state feel personal rather than generic.
+                                val greeting = if (userProfile.name.isNotEmpty())
+                                    "What's been on\nyour mind, ${userProfile.name.split(" ").first()}?"
+                                else
+                                    "What's been on\nyour mind?"
                                 Text(
-                                    text = "Build a guided consultation",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = AccentBlue,
+                                    text = greeting,
+                                    style = androidx.compose.ui.text.TextStyle(
+                                        fontFamily = OrbitaraSerifFamily,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 20.sp,
+                                        color = LabelPrimary
+                                    ),
+                                    textAlign = TextAlign.Center,
+                                    lineHeight = 28.sp
                                 )
+
+                                Spacer(modifier = Modifier.height(24.dp))
+
+                                Button(
+                                    onClick = {
+                                        haptic.play(HapticFeedbackType.Medium)
+                                        showConsultationWizard = true
+                                    },
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
+                                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Explore,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Build Guided Consultation",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
-                itemsIndexed(
+                items(
                     items = chatMessages,
-                    key = { _, item -> item.id },
-                    contentType = { _, item -> item.sender }
-                ) { index, msg ->
+                    key = { it.id },
+                    contentType = { it.sender }
+                ) { msg ->
                     if (msg.sender == "user") {
                         UserBubble(text = msg.text)
                     } else {
                         CosmosBubble(
                             msg = msg,
-                            openingBeat = index == 0 || chatMessages[index - 1].sender == "user",
                             onComplete = {
                                 viewModel.onTypewriterComplete(msg.id)
                             },
@@ -566,7 +643,7 @@ fun AskScreen(
                             delay(chipDelay)
                             chipEntrance.animateTo(
                                 1f,
-                                spring(dampingRatio = 0.68f, stiffness = 350f)
+                                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f)
                             )
                         }
                         Box(
@@ -578,8 +655,8 @@ fun AskScreen(
                                     scaleY = 0.85f + 0.15f * chipEntrance.value
                                 }
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(SystemDarkElevated.copy(alpha = 0.72f))
-                                .border(0.5.dp, AccentIvory.copy(alpha = 0.36f), RoundedCornerShape(20.dp))
+                                .background(AccentBlue.copy(alpha = 0.15f))
+                                .border(1.dp, AccentBlue.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
                                 .clickable {
                                     haptic.play(HapticFeedbackType.Light)
                                     // When chat is empty these chips are icebreakers — they
@@ -597,8 +674,10 @@ fun AskScreen(
                         ) {
                             Text(
                                 text = suggestion,
-                                style = OrbitaraRitual.copy(fontSize = 15.sp, lineHeight = 19.sp),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = AccentIvory,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
                             )
                         }
                     }
@@ -682,20 +761,18 @@ fun AskScreen(
                     val isHelpPressed by helpInteraction.collectIsPressedAsState()
                     val helpScale by animateFloatAsState(
                         targetValue = if (isHelpPressed) 0.86f else 1f,
-                        animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f),
                         label = "helpScale"
                     )
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(32.dp)
                             .scale(helpScale)
                             .clip(CircleShape)
                             .background(AccentBlue.copy(alpha = 0.16f))
                             .clickable(
                                 interactionSource = helpInteraction,
-                                indication = null,
-                                role = Role.Button,
-                                onClickLabel = "Browse suggested questions",
+                                indication = null
                             ) {
                                 haptic.play(HapticFeedbackType.Medium)
                                 keyboardController?.hide()
@@ -717,8 +794,11 @@ fun AskScreen(
                         onValueChange = { inputQuery = it },
                         placeholder = {
                             Text(
-                                text = "ask anything…",
-                                style = OrbitaraRitual.copy(fontSize = 18.sp),
+                                text = if (userProfile.name.isNotEmpty())
+                                    "Ask ${userProfile.name.split(" ").first()}..."
+                                else
+                                    "What's on your mind?",
+                                style = MaterialTheme.typography.bodyLarge,
                                 color = LabelTertiary
                             )
                         },
@@ -753,7 +833,7 @@ fun AskScreen(
                             canSend -> 1f
                             else -> 0.92f
                         },
-                        animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f),
                         label = "sendScale"
                     )
                     val sendColor by animateColorAsState(
@@ -766,57 +846,46 @@ fun AskScreen(
                         label = "sendColor"
                     )
 
-                    AnimatedVisibility(
-                        visible = inputQuery.isNotBlank(),
-                        enter = scaleIn(
-                            initialScale = 0.72f,
-                            animationSpec = spring(dampingRatio = 0.7f, stiffness = 520f),
-                        ) + fadeIn(tween(120)),
-                        exit = scaleOut(targetScale = 0.72f, animationSpec = tween(120)) +
-                            fadeOut(tween(90)),
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .scale(sendScale)
+                            .clip(CircleShape)
+                            .background(sendColor)
+                            .clickable(
+                                enabled = canSend,
+                                interactionSource = sendInteraction,
+                                indication = null
+                            ) {
+                                haptic.play(HapticFeedbackType.Medium)
+                                submitQuestion(inputQuery)
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .scale(sendScale)
-                                .clip(CircleShape)
-                                .background(sendColor)
-                                .clickable(
-                                    enabled = canSend,
-                                    interactionSource = sendInteraction,
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClickLabel = "Send message",
-                                ) {
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    submitQuestion(inputQuery)
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            AnimatedContent(
-                                targetState = isInCooldown,
-                                transitionSpec = {
-                                    (slideInVertically { it / 2 } + fadeIn(tween(180))) togetherWith
+                        AnimatedContent(
+                            targetState = isInCooldown,
+                            transitionSpec = {
+                                // Countdown digits rise, the arrow drops back in.
+                                (slideInVertically { it / 2 } + fadeIn(tween(180))) togetherWith
                                         (slideOutVertically { -it / 2 } + fadeOut(tween(140)))
-                                },
-                                label = "sendIcon"
-                            ) { cooling ->
-                                if (cooling) {
-                                    Text(
-                                        text = "$cooldownRemaining",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = AccentGold,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ArrowUpward,
-                                        contentDescription = "Send message",
-                                        tint = if (canSend) Color.White else LabelTertiary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
+                            },
+                            label = "sendIcon"
+                        ) { cooling ->
+                            if (cooling) {
+                                Text(
+                                    text = "$cooldownRemaining",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = AccentGold,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.ArrowUpward,
+                                    contentDescription = "Send message",
+                                    tint = if (canSend) Color.White else LabelTertiary,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
                         }
                     }
@@ -863,6 +932,23 @@ fun AskScreen(
             }
         }
 
+        teaserCategory?.let { category ->
+            com.orbitara.astrology.ui.components.PremiumCategoryTeaserDialog(
+                categoryName = category,
+                userName = userProfile.name,
+                onDismissRequest = { teaserCategory = null },
+                onUnlockClicked = {
+                    teaserCategory = null
+                    SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate(category))
+                }
+            )
+        }
+        if (showAstrologerDisclosure) {
+            com.orbitara.astrology.ui.components.AstrologerDisclosureSheet(
+                onDismiss = { showAstrologerDisclosure = false }
+            )
+        }
+
         if (showConsultationWizard) {
             ConsultationWizardDialog(
                 userProfile = userProfile,
@@ -888,126 +974,33 @@ fun AskScreen(
 }
 
 @Composable
-private fun ProvocativeQuestionCloud(
-    questions: List<ProvocativeQuestion>,
-    onQuestion: (ProvocativeQuestion) -> Unit,
-) {
-    val tier = rememberEffectiveTier()
-    val phase = if (tier.allowAmbientMotion) {
-        val transition = rememberInfiniteTransition(label = "question_drift")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = (2f * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(14_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "question_drift_phase",
-        )
-    } else {
-        null
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        questions.chunked(2).forEachIndexed { rowIndex, rowQuestions ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                rowQuestions.forEachIndexed { columnIndex, question ->
-                    val index = rowIndex * 2 + columnIndex
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .graphicsLayer {
-                                // Reading the animation state in the layer block invalidates only
-                                // this layer, not the question grid's composition or measurement.
-                                translationY = phase?.value?.let {
-                                    sin(it + index * 0.9f) * 3.5f
-                                } ?: 0f
-                            }
-                            .heightIn(min = 52.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(SystemDarkElevated.copy(alpha = 0.72f))
-                            .border(
-                                0.5.dp,
-                                AccentIvory.copy(alpha = 0.26f),
-                                RoundedCornerShape(18.dp),
-                            )
-                            .clickable(
-                                role = Role.Button,
-                                onClick = { onQuestion(question) },
-                            )
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = question.text,
-                            style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 20.sp),
-                            color = LabelPrimary,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-                if (rowQuestions.size == 1) Spacer(modifier = Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
 private fun UserBubble(text: String) {
-    // Bubble grows in from the send button side. Springs rather than tweens so a
-    // fast typist sending several messages gets overlapping, natural motion.
     val entrance = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        entrance.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 380f))
+        entrance.animateTo(1f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f))
     }
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
                 alpha = entrance.value.coerceIn(0f, 1f)
-                scaleX = 0.88f + 0.12f * entrance.value
-                scaleY = 0.88f + 0.12f * entrance.value
-                // Anchor the scale to the bubble's own corner, not the row centre.
-                transformOrigin = TransformOrigin(1f, 1f)
                 translationY = (1f - entrance.value) * 16f
-            },
-        horizontalArrangement = Arrangement.End
+            }
+            .padding(vertical = 12.dp, horizontal = 8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .widthIn(max = 340.dp)
-                .clip(
-                    RoundedCornerShape(
-                        topStart = 22.dp,
-                        topEnd = 22.dp,
-                        bottomStart = 22.dp,
-                        bottomEnd = 6.dp
-                    )
-                )
-                .background(SystemDarkElevated)
-                .padding(horizontal = 18.dp, vertical = 14.dp)
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 16.sp,
-                    lineHeight = 24.sp,
-                    fontWeight = FontWeight.Medium
-                ),
-                color = LabelPrimary
-            )
-        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.serifHeadline,
+            color = AccentIvory,
+            textAlign = TextAlign.Start
+        )
     }
 }
 
 @Composable
 private fun CosmosBubble(
     msg: ChatMessage,
-    openingBeat: Boolean,
     onComplete: () -> Unit,
     onShare: (String) -> Unit,
     onGetPro: () -> Unit = {},
@@ -1018,7 +1011,7 @@ private fun CosmosBubble(
     // user bubble so the answer feels like it is arriving, not being posted.
     val entrance = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        entrance.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 260f))
+        entrance.animateTo(1f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 260f))
     }
 
     Row(
@@ -1059,97 +1052,57 @@ private fun CosmosBubble(
             else -> {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth(0.96f)
-                        .padding(start = 4.dp, end = 12.dp, top = 2.dp, bottom = 4.dp),
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 16.dp)
                 ) {
                     val cleanText = remember(msg.text) {
                         msg.text.replace("**", "").replace("## ", "").replace("### ", "").trim()
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .width(28.dp)
-                            .height(1.dp)
-                            .background(AccentIvory.copy(alpha = 0.5f)),
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    if (msg.showTypewriter) {
+                        TypewriterText(
+                            text = cleanText,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontSize = 17.sp,
+                                lineHeight = 28.sp,
+                                fontWeight = FontWeight.Normal
+                            ),
+                            color = LabelPrimary.copy(alpha = 0.9f),
+                            onCompleted = onComplete,
+                            charDelayMs = 10L
+                        )
+                    } else {
+                        Text(
+                            text = cleanText,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontSize = 17.sp,
+                                lineHeight = 28.sp,
+                                fontWeight = FontWeight.Normal
+                            ),
+                            color = LabelPrimary.copy(alpha = 0.9f)
+                        )
+                    }
 
-                    Column {
-                        if (msg.showTypewriter) {
-                            TypewriterText(
-                                text = cleanText,
-                                style = if (openingBeat) {
-                                    OrbitaraRitual.copy(fontSize = 20.sp, lineHeight = 27.sp)
-                                } else {
-                                    MaterialTheme.typography.bodyLarge.copy(
-                                        fontSize = 16.sp,
-                                        lineHeight = 26.sp,
-                                        fontWeight = FontWeight.Normal,
-                                    )
-                                },
-                                color = LabelPrimary,
-                                onCompleted = onComplete,
-                                // 10, paired with AskViewModel.MS_PER_WORD = 30 (TypewriterText
-                                // waits charDelayMs * 3 per word). The two must stay in step or
-                                // the next bubble lands on one still typing.
-                                charDelayMs = 10L
-                            )
-                        } else {
+                    // Share button appears after typewriter completes
+                    if (!msg.showTypewriter && msg.text.length > 100) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Start
+                        ) {
                             Text(
-                                text = cleanText,
-                                style = if (openingBeat) {
-                                    OrbitaraRitual.copy(fontSize = 20.sp, lineHeight = 27.sp)
-                                } else {
-                                    MaterialTheme.typography.bodyLarge.copy(
-                                        fontSize = 16.sp,
-                                        lineHeight = 26.sp,
-                                        fontWeight = FontWeight.Normal,
-                                    )
-                                },
-                                color = LabelPrimary
+                                text = "SHARE READING",
+                                style = OrbitaraEyebrow,
+                                color = AccentBlue,
+                                modifier = Modifier.clickable { onShare(cleanText) }
                             )
-                        }
-
-                        // Share button appears after typewriter completes
-                        if (!msg.showTypewriter && msg.text.length > 100) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(CosmicRadius.Small.dp))
-                                        .background(SystemDarkTertiary)
-                                        .clickable { onShare(cleanText) }
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.Share,
-                                            contentDescription = "Share",
-                                            tint = AccentBlue,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = "Share",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = AccentBlue,
-                                            fontSize = 11.sp
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
-                }
                 }
             }
         }
     }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1159,6 +1112,9 @@ private fun SuggestedQuestionsSheet(
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit
 ) {
+    val sign = userProfile.zodiacSign?.name ?: "your sign"
+    val name = userProfile.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Seeker"
+
     // One page of questions per category, in the reader's own words.
     //
     // These were chart-aware and unreadable: "What does my solar return chart say about this
@@ -1169,21 +1125,35 @@ private fun SuggestedQuestionsSheet(
     //
     // Rewritten to the shape people actually search for: the life event first, plain words, and
     // short enough to read at a glance. The topics are the same.
-    val questionsByCategory = remember {
+    val questionsByCategory = remember(sign, name) {
         mapOf(
+            "Astrology" to listOf(
+                "Which planet is affecting me most right now?",
+                "What is my biggest strength as a $sign?",
+                "What lesson am I being taught this year?",
+                "Why does everything feel slow at the moment?",
+                "What should I focus on this month?"
+            ),
+            "Future" to listOf(
+                "What is coming in the next 6 months?",
+                "When will my hard time end?",
+                "Which year will be my best year?",
+                "When will my money situation improve?",
+                "What big change should I get ready for?"
+            ),
+            "Compatibility" to listOf(
+                "When will I get married?",
+                "What will my life partner be like?",
+                "Which signs are a good match for $sign?",
+                "Why do I keep meeting the wrong people?",
+                "Will my current relationship last?"
+            ),
             "Numerology" to listOf(
                 "What is my life path number?",
                 "What does my birth date say about me?",
                 "Which numbers are lucky for me?",
                 "Which number should I avoid?",
                 "What should I focus on this year?"
-            ),
-            "Tarot" to listOf(
-                "What theme should I reflect on today?",
-                "What am I not seeing clearly?",
-                "What should I release?",
-                "What supports my next step?",
-                "Which lesson needs my attention?"
             ),
             "Past Life" to listOf(
                 "Who was I in my past life?",
@@ -1192,7 +1162,7 @@ private fun SuggestedQuestionsSheet(
                 "Why do some fears feel so old?",
                 "What gift did I bring into this life?"
             ),
-            "Soul Themes" to listOf(
+            "Soul Urge" to listOf(
                 "What do I really want in life?",
                 "What keeps holding me back?",
                 "What work would make me happy?",
@@ -1203,8 +1173,9 @@ private fun SuggestedQuestionsSheet(
     }
 
     // Active tab mirrors the current category; user can switch inside the sheet
-    val tabs = listOf("Numerology", "Tarot", "Past Life", "Soul Themes")
-    var activeTab by remember { mutableStateOf(selectedCategory.takeIf { it in tabs } ?: tabs.first()) }
+    var activeTab by remember { mutableStateOf(selectedCategory) }
+    val tabs = listOf("Astrology", "Future", "Compatibility", "Numerology", "Past Life", "Soul Urge")
+    val questions = questionsByCategory[activeTab] ?: questionsByCategory["Astrology"]!!
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1316,7 +1287,7 @@ private fun SuggestedQuestionsSheet(
                 },
                 label = "sheetCategory"
             ) { tab ->
-                val qs = questionsByCategory[tab] ?: questionsByCategory.getValue(tabs.first())
+                val qs = questionsByCategory[tab] ?: questionsByCategory["Astrology"]!!
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1327,7 +1298,7 @@ private fun SuggestedQuestionsSheet(
                         val entrance = remember { Animatable(0f) }
                         LaunchedEffect(question) {
                             delay(60L * i)
-                            entrance.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 320f))
+                            entrance.animateTo(1f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 320f))
                         }
                         Row(
                             modifier = Modifier

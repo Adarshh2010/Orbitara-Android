@@ -322,15 +322,9 @@ object ChartPrintRenderer {
         val radius = w * 0.310f
         val centerY = h * 0.400f
         if (spec.style == "vedic") {
-            ShareUtils.drawVedicSquare(
-                canvas, spec.chart, w / 2f, centerY, radius, stock.chartPalette,
-                showTimeDependentData = spec.hasExactBirthTime,
-            )
+            ShareUtils.drawVedicSquare(canvas, spec.chart, w / 2f, centerY, radius, stock.chartPalette)
         } else {
-            ShareUtils.drawCosmicWheel(
-                canvas, spec.chart, w / 2f, centerY, radius, stock.chartPalette,
-                showTimeDependentData = spec.hasExactBirthTime,
-            )
+            ShareUtils.drawCosmicWheel(canvas, spec.chart, w / 2f, centerY, radius, stock.chartPalette)
         }
 
         drawPosterBody(canvas, spec, w, h)
@@ -363,26 +357,31 @@ object ChartPrintRenderer {
             isAntiAlias = true
         }
 
-        // Rising and houses are not approximate personal data when the birth time is absent;
-        // they are unknown. The poster therefore omits them rather than memorialising noon.
-        val keyPlacements = buildList {
-            add("${getPlanetSymbol("Sun")}  SUN" to spec.chart.sunSign)
-            add("${getPlanetSymbol("Moon")}  MOON" to spec.chart.moonSign)
-            if (spec.hasExactBirthTime) {
-                add("${getPlanetSymbol("Ascendant")}  RISING" to spec.chart.ascendant)
-            }
-        }
+        // The rising sign is the one placement a noon cast gets wrong, so it is the one
+        // that carries the mark. Everything else on this poster is exact either way.
+        val risingLabel = if (spec.hasExactBirthTime) "RISING" else "RISING (APPROX.)"
+        val bigThree = listOf(
+            "${getPlanetSymbol("Sun")}  SUN" to spec.chart.sunSign,
+            "${getPlanetSymbol("Moon")}  MOON" to spec.chart.moonSign,
+            "${getPlanetSymbol("Ascendant")}  $risingLabel" to spec.chart.ascendant,
+        )
+        // Its own paint, and shrunk across all three tiles together: "RISING (APPROX.)"
+        // is three times the width of "SUN", and three different label sizes across one
+        // row would read as a layout accident. Measured rather than assumed, because the
+        // three page sizes and the on-screen preview all reach this at different point
+        // sizes. Kept separate from [label] so the "BORN" heading below does not shrink
+        // in sympathy with a caption it has nothing to do with.
         val tileLabel = Paint(label)
-        val labelBudget = w / keyPlacements.size * 0.92f
+        val labelBudget = w / 3f * 0.92f
         while (
-            keyPlacements.any { tileLabel.measureText(it.first) > labelBudget } &&
+            bigThree.any { tileLabel.measureText(it.first) > labelBudget } &&
             tileLabel.textSize > h * 0.0075f
         ) {
             tileLabel.textSize = tileLabel.textSize - h * 0.0004f
         }
 
-        keyPlacements.forEachIndexed { index, (key, sign) ->
-            val x = w * (index + 0.5f) / keyPlacements.size
+        bigThree.forEachIndexed { index, (key, sign) ->
+            val x = w * (index + 0.5f) / 3f
             canvas.drawText(key, x, h * 0.695f, tileLabel)
             canvas.drawText(sign.ifBlank { "—" }, x, h * 0.731f, value)
         }
@@ -401,7 +400,7 @@ object ChartPrintRenderer {
                 isAntiAlias = true
             }
             canvas.drawText(
-                "BIRTH TIME UNRECORDED — RISING AND HOUSES WITHHELD",
+                "BIRTH TIME UNRECORDED — CHART CAST FOR NOON",
                 w / 2f,
                 h * 0.762f,
                 caption,

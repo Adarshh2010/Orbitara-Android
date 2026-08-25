@@ -17,6 +17,9 @@ if (localPropertiesFile.exists()) {
 
 // ANTHROPIC_API_KEY intentionally removed: the app no longer calls Anthropic directly.
 // All AI calls go through the backend proxy, which holds the key server-side.
+val geminiApiKey = localProperties.getProperty("GEMINI_API_KEY") ?: "NO_API_KEY"
+val astrologyClientId = localProperties.getProperty("ASTROLOGY_CLIENT_ID") ?: "NO_API_KEY"
+val astrologyClientSecret = localProperties.getProperty("ASTROLOGY_CLIENT_SECRET") ?: "NO_API_KEY"
 val revenueCatApiKey = localProperties.getProperty("REVENUECAT_API_KEY") ?: "NO_API_KEY"
 
 /**
@@ -40,6 +43,7 @@ val premiumEntitlementIds = localProperties.getProperty("PREMIUM_ENTITLEMENT_ID"
 val natalChartEntitlementIds =
     localProperties.getProperty("NATAL_CHART_ENTITLEMENT_ID") ?: "natal_chart"
 val backendUrl = localProperties.getProperty("BACKEND_URL") ?: "NO_BACKEND_URL"
+val backendApiKey = localProperties.getProperty("BACKEND_API_KEY") ?: "NO_API_KEY"
 fun quoteBuildConfig(value: String) = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 /**
@@ -80,13 +84,14 @@ fun releaseBlockers(): List<String> {
 
     // 2. Backend URL.
     //
-    // Release relies on App Check plus the Firebase ID token, but it still needs somewhere
-    // to send them.
+    // Release hardcodes BACKEND_API_KEY to NO_API_KEY and relies on App Check plus the
+    // Firebase ID token, which is correct — but it still needs somewhere to send them.
     // Without a URL, BackendApiClient.isBackendAvailable() is false and every AI feature
-    // explicitly renders unavailable states instead of producing a reading.
+    // silently serves PreGeneratedContent forever. The app looks finished and answers every
+    // question with the same canned paragraph.
     if (backendUrl == "NO_BACKEND_URL") {
         blockers += "BACKEND_URL is missing from local.properties. " +
-            "AI and server ephemeris features would be unavailable."
+            "Every AI feature would fall back to canned content with no error shown."
     }
 
     // 3. Signing.
@@ -155,12 +160,14 @@ android {
             // Google's official test IDs: real ads must never serve on dev builds (AdMob invalid-traffic policy).
             manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
             buildConfigField("String", "REWARDED_AD_UNIT_ID", quoteBuildConfig("ca-app-pub-3940256099942544/5224354917"))
-            // Private provider credentials are never compiled into an APK, including debug.
-            // Local builds use the same authenticated backend boundary as production.
+            buildConfigField("String", "GEMINI_API_KEY", quoteBuildConfig(geminiApiKey))
+            buildConfigField("String", "ASTROLOGY_CLIENT_ID", quoteBuildConfig(astrologyClientId))
+            buildConfigField("String", "ASTROLOGY_CLIENT_SECRET", quoteBuildConfig(astrologyClientSecret))
             buildConfigField("String", "REVENUECAT_API_KEY", quoteBuildConfig(revenueCatApiKey))
             buildConfigField("String", "PREMIUM_ENTITLEMENT_ID", quoteBuildConfig(premiumEntitlementIds))
             buildConfigField("String", "NATAL_CHART_ENTITLEMENT_ID", quoteBuildConfig(natalChartEntitlementIds))
             buildConfigField("String", "BACKEND_URL", quoteBuildConfig(backendUrl))
+            buildConfigField("String", "BACKEND_API_KEY", quoteBuildConfig(backendApiKey))
         }
         release {
             if (hasReleaseSigning) {
@@ -171,12 +178,18 @@ android {
             // Live AdMob IDs (CosmicPath account 6103577864474852).
             manifestPlaceholders["admobAppId"] = "ca-app-pub-6103577864474852~2237661382"
             buildConfigField("String", "REWARDED_AD_UNIT_ID", quoteBuildConfig("ca-app-pub-6103577864474852/3133488817"))
-            // Private AI/astrology credentials exist only in the backend.
+            // Do not ship private AI/astrology credentials in the Play Store APK.
+            // Production calls go through the backend proxy; client fallback content keeps the app usable offline.
+            buildConfigField("String", "GEMINI_API_KEY", quoteBuildConfig("NO_API_KEY"))
+            buildConfigField("String", "ASTROLOGY_CLIENT_ID", quoteBuildConfig("NO_API_KEY"))
+            buildConfigField("String", "ASTROLOGY_CLIENT_SECRET", quoteBuildConfig("NO_API_KEY"))
             buildConfigField("String", "REVENUECAT_API_KEY", quoteBuildConfig(revenueCatApiKey))
             buildConfigField("String", "PREMIUM_ENTITLEMENT_ID", quoteBuildConfig(premiumEntitlementIds))
             buildConfigField("String", "NATAL_CHART_ENTITLEMENT_ID", quoteBuildConfig(natalChartEntitlementIds))
-            // Production authenticates with App Check and a Firebase ID token.
+            // Production authenticates with App Check and a Firebase ID token. The
+            // transitional shared key is intentionally absent from the shipped APK.
             buildConfigField("String", "BACKEND_URL", quoteBuildConfig(backendUrl))
+            buildConfigField("String", "BACKEND_API_KEY", quoteBuildConfig("NO_API_KEY"))
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -257,11 +270,15 @@ kotlin {
 }
 
 dependencies {
+  implementation("androidx.glance:glance-appwidget:1.1.0")
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
   androidTestImplementation(composeBom)
 
   // Core Android dependencies
+  implementation("com.airbnb.android:lottie-compose:6.4.0")
+  implementation("androidx.media3:media3-exoplayer:1.3.1")
+  implementation("androidx.media3:media3-ui:1.3.1")
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
@@ -325,6 +342,13 @@ dependencies {
   implementation(libs.okhttp)
   implementation(libs.kotlinx.serialization.json)
   
+  // CameraX for Cosmic Aura Scanner
+  val camerax_version = "1.3.3"
+  implementation("androidx.camera:camera-core:${camerax_version}")
+  implementation("androidx.camera:camera-camera2:${camerax_version}")
+  implementation("androidx.camera:camera-lifecycle:${camerax_version}")
+  implementation("androidx.camera:camera-view:${camerax_version}")
+  
   // RevenueCat for Subscriptions
   implementation("com.revenuecat.purchases:purchases:10.8.0")
   implementation("com.revenuecat.purchases:purchases-ui:10.8.0")
@@ -349,7 +373,9 @@ dependencies {
   implementation("com.google.firebase:firebase-firestore")
   implementation("com.google.firebase:firebase-messaging")
 
-  // App Check supplies a short-lived Play Integrity attestation the device cannot forge and
+  // App Check. A shared secret compiled into the APK (BACKEND_API_KEY) can be read by
+  // anyone who unzips the download, so it proves nothing about who is calling. App Check
+  // replaces it with a short-lived Play Integrity attestation the device cannot forge and
   // an attacker cannot lift out of the binary.
   //
   // The provider is variant-scoped on purpose: Play Integrity cannot attest an unsigned

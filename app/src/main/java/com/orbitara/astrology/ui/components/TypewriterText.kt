@@ -16,7 +16,7 @@ fun TypewriterText(
     modifier: Modifier = Modifier,
     style: TextStyle = TextStyle.Default,
     color: Color = LabelPrimary,
-    charDelayMs: Long = 15L,
+    charDelayMs: Long = 10L,
     onCompleted: () -> Unit = {},
 ) {
     var textToDisplay by remember { mutableStateOf("") }
@@ -24,16 +24,15 @@ fun TypewriterText(
 
     LaunchedEffect(text) {
         textToDisplay = ""
-        val words = text.split(" ")
-        for (i in words.indices) {
-            textToDisplay += (if (i > 0) " " else "") + words[i]
-            
-            // Subtly trigger haptics every 4th word to prevent main thread congestion
-            if (i % 4 == 0) {
-                try { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) } catch (e: Exception) {}
+        val tokens = text.split(Regex("(?<=\\s)|(?=\\s)"))
+        for (i in tokens.indices) {
+            textToDisplay += tokens[i]
+            if (tokens[i].isNotBlank() && i % 6 == 0) {
+                try { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) } catch (_: Exception) {}
             }
-            
-            delay(charDelayMs * 3) // delay between words
+            if (tokens[i].isNotBlank()) {
+                delay(charDelayMs * 2) // smooth word-by-word reveal
+            }
         }
         onCompleted()
     }

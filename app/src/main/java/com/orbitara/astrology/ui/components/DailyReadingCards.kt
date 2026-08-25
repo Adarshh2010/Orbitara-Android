@@ -43,6 +43,7 @@ import com.orbitara.astrology.theme.AccentIndigo
 import com.orbitara.astrology.theme.AccentMint
 import com.orbitara.astrology.theme.CosmicRadius
 import com.orbitara.astrology.theme.LabelPrimary
+import com.orbitara.astrology.theme.OrbitaraEyebrow
 import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.SystemBlack
 import com.orbitara.astrology.utils.ReadingTeaser
@@ -204,13 +205,8 @@ private fun ReadingCard(section: ReadingSection, appearDelayMs: Long) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = section.label.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = OrbitaraEyebrow,
                     color = section.accent,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    // Wide tracking on a very short uppercase label reads as a section marker
-                    // rather than as shouting, and separates it from the body beneath.
-                    letterSpacing = 1.4.sp,
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))

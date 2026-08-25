@@ -132,7 +132,7 @@ private val PalmReadingResultSaver: Saver<PalmReadingResult?, Any> = listSaver(
             emptyList()
         } else {
             listOf(
-                result.isValidPalm, result.vitalityScore, result.loveScore,
+                result.isValidPalm, result.healthScore, result.loveScore,
                 result.wealthScore, result.wisdomScore,
                 result.lifeLine, result.heartLine, result.headLine, result.mounts,
             )
@@ -144,7 +144,7 @@ private val PalmReadingResultSaver: Saver<PalmReadingResult?, Any> = listSaver(
         } else {
             PalmReadingResult(
                 isValidPalm = saved[0] as Boolean,
-                vitalityScore = saved[1] as Int,
+                healthScore = saved[1] as Int,
                 loveScore = saved[2] as Int,
                 wealthScore = saved[3] as Int,
                 wisdomScore = saved[4] as Int,
@@ -187,14 +187,6 @@ fun PalmistryScanner(
     val haptic = rememberHapticFeedback()
     val isPremium = SubscriptionManager.isPremiumUser.value
     val capture = rememberCanvasCapture()
-
-    // Remove abandoned photos from previous scanner sessions while preserving the active
-    // capture restored after rotation or process recreation.
-    LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
-            CameraCapture.clearOldCaptures(context, keep = captureUri)
-        }
-    }
 
     fun reset() {
         state = PalmScannerState.IDLE
@@ -290,7 +282,7 @@ fun PalmistryScanner(
         if (!plausible) {
             readingResult = PalmReadingResult(
                 isValidPalm = false,
-                vitalityScore = 0, loveScore = 0, wealthScore = 0, wisdomScore = 0,
+                healthScore = 0, loveScore = 0, wealthScore = 0, wisdomScore = 0,
                 lifeLine = "", heartLine = "", headLine = "", mounts = "",
             )
             state = PalmScannerState.RESULT
@@ -473,7 +465,7 @@ fun PalmistryScanner(
                                             bitmap = bitmap,
                                             cardType = "palmistry",
                                             shareText = "My palm index is ${palmIndex(result)} — " +
-                                                "Vitality ${result.vitalityScore}, Love ${result.loveScore}, " +
+                                                "Vitality ${result.healthScore}, Love ${result.loveScore}, " +
                                                 "Wealth ${result.wealthScore}. Read yours on Orbitara.",
                                             chooserTitle = "Share your palm reading",
                                         )
@@ -553,7 +545,7 @@ fun PalmistryScanner(
 
 /** The single headline number: the average of the four line scores. */
 private fun palmIndex(result: PalmReadingResult): Int =
-    ((result.vitalityScore + result.loveScore + result.wealthScore + result.wisdomScore) / 4f)
+    ((result.healthScore + result.loveScore + result.wealthScore + result.wisdomScore) / 4f)
         .roundToInt()
 
 @Composable
@@ -804,7 +796,7 @@ private fun PalmReportCanvas(
     modifier: Modifier = Modifier,
 ) {
     val metrics = listOf(
-        PalmMetric("Vitality", result.vitalityScore, EnergyLove),
+        PalmMetric("Vitality", result.healthScore, EnergyLove),
         PalmMetric("Love", result.loveScore, AccentPurple),
         PalmMetric("Wealth", result.wealthScore, StardustGold),
         PalmMetric("Intuition", result.wisdomScore, AccentBlue),
@@ -1261,10 +1253,7 @@ private fun PalmistryDisclosure(modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Your photo is sent once through Orbitara's secure backend to its configured " +
-                "AI vision provider. Orbitara does not store it on the server. A temporary copy " +
-                "stays in this app's cache for this result and is removed when you start over " +
-                "or reopen the scanner.",
+            text = "Your photo is sent once for the reading and is not stored on our servers.",
             style = MaterialTheme.typography.labelSmall,
             color = LabelTertiary,
             lineHeight = 15.sp,
