@@ -29,6 +29,7 @@ import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.TarotManager
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.LiquidGlassCard
+import com.orbitara.astrology.ui.components.VideoBackground
 import com.orbitara.astrology.data.PaywallContext
 import androidx.compose.foundation.shape.CircleShape
 import com.orbitara.astrology.utils.HapticFeedbackType
@@ -67,7 +68,7 @@ fun TarotScreen(
             .fillMaxSize()
             .background(Color(0xFF0A0612))
     ) {
-        com.orbitara.astrology.ui.components.VideoBackground(
+        VideoBackground(
             rawResId = CosmicVideo.COSMIC_DEEP,
             modifier = Modifier.fillMaxSize(),
             overlayColor = CosmicVideo.COSMIC_DEEP_SCRIM

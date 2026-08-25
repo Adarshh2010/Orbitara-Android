@@ -15,9 +15,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,7 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +43,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.ui.components.VideoBackground
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
@@ -119,13 +121,13 @@ fun VoidScreen(
             .background(if (isNight) Color(0xFF060609) else DeepSpace)
             .systemBarsPadding()
     ) {
-        com.orbitara.astrology.ui.components.VideoBackground(
+        VideoBackground(
             rawResId = CosmicVideo.MOON_VOID,
             modifier = Modifier.fillMaxSize(),
             overlayColor = CosmicVideo.MOON_VOID_SCRIM,
             showVignette = false
         )
-        com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
+        StarfieldBackground(modifier = Modifier.fillMaxSize())
         AnimatedContent(
             targetState = vm.phase,
             transitionSpec = {
@@ -194,7 +196,7 @@ fun VoidScreen(
                     .alpha(0.5f),
             ) {
                 Icon(
-                    imageVector = if (vm.isAudioMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                    imageVector = if (vm.isAudioMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                     contentDescription = if (vm.isAudioMuted) "Unmute" else "Mute",
                     tint = LabelTertiary,
                     modifier = Modifier.size(20.dp),

@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
 import com.orbitara.astrology.ui.components.AnimatedCosmicAura
+import com.orbitara.astrology.ui.components.VideoBackground
 
 // ── Roman numeral conversion ────────────────────────────────────────────
 private fun toRoman(num: Int): String = buildString {
@@ -126,7 +127,7 @@ fun TarotReadingScreen(
             .fillMaxSize()
             .background(Color(0xFF0A0612))
     ) {
-        com.orbitara.astrology.ui.components.VideoBackground(
+        VideoBackground(
             rawResId = CosmicVideo.COSMIC_DEEP,
             modifier = Modifier.fillMaxSize(),
             overlayColor = CosmicVideo.COSMIC_DEEP_SCRIM
