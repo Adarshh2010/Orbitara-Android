@@ -340,52 +340,7 @@ fun ExploreScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // ── Evening Journal ──
-            Text(
-                text = "EVENING REFLECTION",
-                style = OrbitaraEyebrow,
-                color = LabelSecondary,
-                modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                LiquidGlassCard(
-                    onClick = {
-                        haptic.play(HapticFeedbackType.Light)
-                        SubscriptionManager.autoSubmitQuestion.value = "I want to journal about this prompt: What energy did I give away today?"
-                        onNavigateToAsk()
-                    }
-                ) {
-                    Column {
-                        Text(
-                            text = "What energy did you give away today that you should have kept for yourself?",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = LabelPrimary,
-                            fontWeight = FontWeight.Medium,
-                            lineHeight = 22.sp
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            // Icons.Rounded.Share was wrong: this row opens the journal composer,
-                            // it does not share anything. A share glyph on a write action tells
-                            // the user their private reflection is about to leave the phone —
-                            // the exact opposite of what the Journal tab promises two screens over.
-                            Icon(imageVector = Icons.Rounded.EditNote, contentDescription = "Start journal entry", tint = AccentBlue, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Start Journal Entry",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = AccentBlue,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // ── Transit Stories ──
             Text(
@@ -486,71 +441,6 @@ fun ExploreScreen(
                                 text = story.name,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (showLockedOverlay) LabelTertiary else LabelSecondary,
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // ── Weekly Cosmic Report ──
-            Text(
-                text = "WEEKLY REPORT",
-                style = OrbitaraEyebrow,
-                color = LabelSecondary,
-                modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                LiquidGlassCard(
-                    onClick = {
-                        haptic.play(HapticFeedbackType.Selection)
-                        val currentTransitsContext = liveTransitStories.take(3).joinToString { "${it.name} in ${it.placement.split(" in ").last()}" }
-                        SubscriptionManager.autoSubmitQuestion.value = if (currentTransitsContext.isNotBlank()) {
-                            "Can you give me my 7-day transit forecast and weekly cosmic report? My key current transits are: $currentTransitsContext"
-                        } else {
-                            "Give me a calm 7-day general cosmic plan for this week."
-                        }
-                        onNavigateToAsk()
-                    }
-                ) {
-                    Column {
-                        val currentWeek = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
-                        val formattedWeek = currentWeek.format(java.time.format.DateTimeFormatter.ofPattern("MMMM d"))
-                        Text(
-                            text = "Week of $formattedWeek",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = LabelPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        val weeklySummary = if (liveTransitStories.isNotEmpty()) {
-                            val currentTransits = liveTransitStories.take(2).joinToString(" and ") { "${it.name} in ${it.placement.split(" in ").last()}" }
-                            "Current focus: $currentTransits. Open the full report for a deeper weekly guide."
-                        } else {
-                            stringResource(R.string.weekly_report_requires_transits)
-                        }
-
-                        Text(
-                            text = weeklySummary,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = LabelSecondary,
-                            lineHeight = 20.sp
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Read full report",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = AccentBlue,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
-                                contentDescription = null,
-                                tint = AccentBlue,
-                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }

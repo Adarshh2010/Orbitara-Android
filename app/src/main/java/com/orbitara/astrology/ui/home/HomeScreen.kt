@@ -1053,7 +1053,152 @@ fun HomeScreen(
                         lineHeight = 24.sp,
                     )
                     
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    // ── TODAY'S COSMIC TIPS & GUIDANCE (Personalized) ──
+                    val personalDasha = dailyHoroscopeResult?.personalNote?.takeIf { it.isNotBlank() }
+                        ?: "Active Cosmic Cycle: ${sign.name} (${sign.element} Energy)"
+                    
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(CosmicRadius.Large.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color(0xFF1E1A33).copy(alpha = 0.9f),
+                                        Color(0xFF141224).copy(alpha = 0.9f)
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(
+                                        AccentGold.copy(alpha = 0.45f),
+                                        AccentBlue.copy(alpha = 0.3f),
+                                        Color.White.copy(alpha = 0.1f)
+                                    )
+                                ),
+                                shape = RoundedCornerShape(CosmicRadius.Large.dp)
+                            )
+                            .padding(18.dp)
+                    ) {
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(AccentGold.copy(alpha = 0.2f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Lightbulb,
+                                        contentDescription = null,
+                                        tint = AccentGold,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "TIPS FOR YOUR DAY",
+                                    style = OrbitaraEyebrow,
+                                    color = AccentGold,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            
+                            Spacer(modifier = Modifier.height(10.dp))
+                            
+                            // 1. Personal Period / Dasha
+                            Text(
+                                text = personalDasha,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = AccentIvory,
+                                fontWeight = FontWeight.Bold
+                            )
+                            
+                            Spacer(modifier = Modifier.height(10.dp))
+                            
+                            // 2. The Key Action (DO)
+                            val doAdvice = when (sign.name.lowercase()) {
+                                "aries" -> "Initiate bold movement early; channel cardinal fire into one high-leverage goal."
+                                "taurus" -> "Anchor into steady physical routines; prioritize financial and emotional grounding today."
+                                "gemini" -> "Lead with clear, direct dialogue; write down your best idea before distractions take over."
+                                "cancer" -> "Trust your intuitive gut feeling; carve out 15 minutes of quiet sanctuary to recharge."
+                                "leo" -> "Radiate generous creative confidence; uplift those around you and lead with your heart."
+                                "virgo" -> "Focus on practical optimization; organize key tasks without chasing instant perfection."
+                                "libra" -> "Make decisive choices from your inner truth; set a clear personal boundary with grace."
+                                "scorpio" -> "Channel your emotional depth into quiet mastery; release what no longer serves your path."
+                                "sagittarius" -> "Expand your horizon through fresh learning; plan an upcoming journey or milestone."
+                                "capricorn" -> "Take deliberate, disciplined steps toward your long-term peak; your patience pays off."
+                                "aquarius" -> "Express your innovative viewpoint; connect with like-minded allies on visionary projects."
+                                "pisces" -> "Ground your rich creative dreams into physical art or focused execution today."
+                                else -> "Stay centered in deliberate action and protect your mental focus throughout the day."
+                            }
+                            
+                            Row(verticalAlignment = Alignment.Top) {
+                                Text(text = "✦ ", color = SuccessGreen, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Column {
+                                    Text(text = "Cosmic Do:", style = MaterialTheme.typography.labelSmall, color = SuccessGreen, fontWeight = FontWeight.Bold)
+                                    Text(text = doAdvice, style = MaterialTheme.typography.bodySmall, color = LabelPrimary, lineHeight = 18.sp)
+                                }
+                            }
+                            
+                            Spacer(modifier = Modifier.height(10.dp))
+                            
+                            // 3. The Caution (AVOID)
+                            val avoidAdvice = when (sign.name.lowercase()) {
+                                "aries" -> "Avoid impulsive friction or rushing arguments when others move slower than you."
+                                "taurus" -> "Avoid stubborn resistance to necessary change or over-comfort habits."
+                                "gemini" -> "Avoid scattering your mental focus across multiple unfinished tabs or conversations."
+                                "cancer" -> "Avoid taking on emotional burdens that are not yours to carry."
+                                "leo" -> "Avoid demanding instant validation or letting pride steer critical decisions."
+                                "virgo" -> "Avoid harsh self-criticism or over-analyzing minor details."
+                                "libra" -> "Avoid people-pleasing compromises that violate your authentic alignment."
+                                "scorpio" -> "Avoid holding onto unsaid resentment or trying to micromanage outcomes."
+                                "sagittarius" -> "Avoid over-promising timelines or neglecting grounded preparation."
+                                "capricorn" -> "Avoid all-work exhaustion; make room for genuine connection and rest."
+                                "aquarius" -> "Avoid intellectual detachment when emotional presence is needed."
+                                "pisces" -> "Avoid escapism or vague procrastination when practical decisions are required."
+                                else -> "Avoid reacting impulsively; pause and breathe before important commitments."
+                            }
+                            
+                            Row(verticalAlignment = Alignment.Top) {
+                                Text(text = "✕ ", color = EnergyLove, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Column {
+                                    Text(text = "Cosmic Avoid:", style = MaterialTheme.typography.labelSmall, color = EnergyLove, fontWeight = FontWeight.Bold)
+                                    Text(text = avoidAdvice, style = MaterialTheme.typography.bodySmall, color = LabelPrimary, lineHeight = 18.sp)
+                                }
+                            }
+                            
+                            Spacer(modifier = Modifier.height(12.dp))
+                            HorizontalDivider(color = SeparatorColor)
+                            Spacer(modifier = Modifier.height(10.dp))
+                            
+                            // 4. Alignments Row: Lucky Color, Lucky Number, Peak Window
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
+                                    Text(text = "PEAK FOCUS", style = OrbitaraEyebrow, color = LabelTertiary)
+                                    Text(text = "10:30 AM – 1:00 PM", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold)
+                                }
+                                Column {
+                                    Text(text = "LUCKY COLOR", style = OrbitaraEyebrow, color = LabelTertiary)
+                                    Text(text = dailyHoroscopeResult?.luckyColor?.ifBlank { "Deep Gold" } ?: "Deep Gold", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold)
+                                }
+                                Column {
+                                    Text(text = "LUCKY NO.", style = OrbitaraEyebrow, color = LabelTertiary)
+                                    Text(text = "${(dailyHoroscopeResult?.luckyNumber ?: (userProfile.birthDay % 9 + 1)).coerceAtLeast(1)}", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(28.dp))
                     HorizontalDivider(color = SeparatorColor)
                     Spacer(modifier = Modifier.height(24.dp))
                     

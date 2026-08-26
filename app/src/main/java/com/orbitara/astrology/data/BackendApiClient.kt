@@ -351,10 +351,16 @@ object BackendApiClient {
                     }
                     put("systemInstruction", sysContent)
                 }
+
+                val genConfig = JSONObject().apply {
+                    put("temperature", 0.7)
+                    put("maxOutputTokens", 2048)
+                }
+                put("generationConfig", genConfig)
             }
 
             val request = Request.Builder()
-                .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=$apiKey")
+                .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey")
                 .addHeader("content-type", "application/json")
                 .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
                 .build()

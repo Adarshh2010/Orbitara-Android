@@ -108,8 +108,26 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FlipCameraAndroid
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.orbitara.astrology.theme.OrbitaraTechnical
+import com.orbitara.astrology.theme.OrbitaraEyebrow
+import com.orbitara.astrology.theme.AccentIvory
+import com.orbitara.astrology.theme.SystemBlack
+import com.orbitara.astrology.theme.CosmicRadius
+
 enum class PalmScannerState {
-    IDLE, SCANNING, RESULT
+    IDLE, VIEWFINDER, SCANNING, RESULT
 }
 
 /**
@@ -373,11 +391,52 @@ fun PalmistryScanner(
         }
     }
 
+    fun processBitmap(bitmap: Bitmap) {
+        capturedBitmap = bitmap
+        state = PalmScannerState.SCANNING
+        coroutineScope.launch {
+            val plausible = withContext(Dispatchers.Default) { isStrictHumanPalmImage(bitmap) }
+            if (!plausible) {
+                readingResult = PalmReadingResult(
+                    isValidPalm = false,
+                    healthScore = 0, loveScore = 0, wealthScore = 0, wisdomScore = 0,
+                    lifeLine = "", heartLine = "", headLine = "", mounts = "",
+                )
+                state = PalmScannerState.RESULT
+                haptic.play(HapticFeedbackType.Error)
+                return@launch
+            }
+            val result = try {
+                CosmicOracleManager.analyzePalmImage(bitmap, userProfile)
+            } catch (e: com.orbitara.astrology.data.PremiumRequiredException) {
+                errorMessage = "Palm reading is part of Orbitara Pro."
+                state = PalmScannerState.IDLE
+                haptic.play(HapticFeedbackType.Error)
+                SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Palm Reading"))
+                return@launch
+            } catch (e: Exception) {
+                errorMessage = "The reading couldn't be completed. Please try again."
+                state = PalmScannerState.IDLE
+                haptic.play(HapticFeedbackType.Error)
+                return@launch
+            }
+            if (result == null) {
+                errorMessage = "The reading couldn't be completed. Check your connection and try again."
+                state = PalmScannerState.IDLE
+                haptic.play(HapticFeedbackType.Error)
+                return@launch
+            }
+            readingResult = result
+            state = PalmScannerState.RESULT
+            haptic.play(if (result.isValidPalm) HapticFeedbackType.Success else HapticFeedbackType.Error)
+        }
+    }
+
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { isGranted ->
         if (isGranted) {
-            launchCamera()
+            state = PalmScannerState.VIEWFINDER
         } else {
             errorMessage = "Camera access is needed to read your palm. You can enable it in Settings."
         }
@@ -387,7 +446,11 @@ fun PalmistryScanner(
         errorMessage = null
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
-        if (granted) launchCamera() else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        if (granted) {
+            state = PalmScannerState.VIEWFINDER
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
     }
 
     LiquidGlassCard(modifier = modifier.fillMaxWidth()) {
@@ -403,6 +466,19 @@ fun PalmistryScanner(
                         haptic.play(HapticFeedbackType.Medium)
                         openCameraWithPermissionCheck()
                     },
+                )
+
+                PalmScannerState.VIEWFINDER -> LivePalmCameraViewfinder(
+                    onBitmapCaptured = { bitmap ->
+                        processBitmap(bitmap)
+                    },
+                    onClose = {
+                        state = PalmScannerState.IDLE
+                    },
+                    onError = { err ->
+                        errorMessage = err
+                        state = PalmScannerState.IDLE
+                    }
                 )
 
                 PalmScannerState.SCANNING -> ScanningContent(
@@ -546,6 +622,249 @@ fun PalmistryScanner(
 private fun palmIndex(result: PalmReadingResult): Int =
     ((result.healthScore + result.loveScore + result.wealthScore + result.wisdomScore) / 4f)
         .roundToInt()
+
+@Composable
+private fun LivePalmCameraViewfinder(
+    onBitmapCaptured: (Bitmap) -> Unit,
+    onClose: () -> Unit,
+    onError: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val haptic = rememberHapticFeedback()
+    
+    var cameraSelector by remember { mutableStateOf(CameraSelector.DEFAULT_BACK_CAMERA) }
+    val imageCapture = remember {
+        ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            .build()
+    }
+    
+    val infiniteTransition = rememberInfiniteTransition(label = "laser_sweep")
+    val laserProgress by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "laser"
+    )
+    
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Telemetry Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(SuccessGreen)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "AURA SENSOR ACTIVE • 30 FPS",
+                    style = OrbitaraTechnical,
+                    color = SuccessGreen,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.size(28.dp)
+            ) {
+                Icon(Icons.Rounded.Close, contentDescription = "Close camera", tint = LabelSecondary)
+            }
+        }
+        
+        Spacer(modifier = Modifier.height(10.dp))
+        
+        // Camera Viewfinder Surface
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(280.dp)
+                .clip(RoundedCornerShape(CosmicRadius.Large.dp))
+                .background(Color.Black)
+                .border(1.5.dp, Brush.linearGradient(listOf(StardustGold.copy(alpha = 0.6f), AccentBlue.copy(alpha = 0.4f))), RoundedCornerShape(CosmicRadius.Large.dp))
+        ) {
+            AndroidView(
+                factory = { ctx ->
+                    val previewView = PreviewView(ctx).apply {
+                        scaleType = PreviewView.ScaleType.FILL_CENTER
+                    }
+                    val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+                    cameraProviderFuture.addListener({
+                        try {
+                            val cameraProvider = cameraProviderFuture.get()
+                            val preview = Preview.Builder().build().also {
+                                it.setSurfaceProvider(previewView.surfaceProvider)
+                            }
+                            cameraProvider.unbindAll()
+                            cameraProvider.bindToLifecycle(
+                                lifecycleOwner,
+                                cameraSelector,
+                                preview,
+                                imageCapture
+                            )
+                        } catch (e: Exception) {
+                            onError("Camera could not be initialized.")
+                        }
+                    }, ContextCompat.getMainExecutor(ctx))
+                    previewView
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+            
+            // Biometric Hand Reticle & Laser Overlay
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                
+                // Corner Brackets
+                val bracketLen = 28.dp.toPx()
+                val bracketStroke = 3.dp.toPx()
+                val pad = 20.dp.toPx()
+                
+                // Top-Left
+                drawLine(StardustGold, Offset(pad, pad), Offset(pad + bracketLen, pad), bracketStroke)
+                drawLine(StardustGold, Offset(pad, pad), Offset(pad, pad + bracketLen), bracketStroke)
+                // Top-Right
+                drawLine(StardustGold, Offset(w - pad, pad), Offset(w - pad - bracketLen, pad), bracketStroke)
+                drawLine(StardustGold, Offset(w - pad, pad), Offset(w - pad, pad + bracketLen), bracketStroke)
+                // Bottom-Left
+                drawLine(StardustGold, Offset(pad, h - pad), Offset(pad + bracketLen, h - pad), bracketStroke)
+                drawLine(StardustGold, Offset(pad, h - pad), Offset(pad, h - pad - bracketLen), bracketStroke)
+                // Bottom-Right
+                drawLine(StardustGold, Offset(w - pad, h - pad), Offset(w - pad - bracketLen, h - pad), bracketStroke)
+                drawLine(StardustGold, Offset(w - pad, h - pad), Offset(w - pad, h - pad - bracketLen), bracketStroke)
+                
+                // Moving Laser Scan Line
+                val laserY = pad + (h - 2 * pad) * laserProgress
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color.Transparent, AccentBlue, Color.White, AccentBlue, Color.Transparent)
+                    ),
+                    start = Offset(pad, laserY),
+                    end = Offset(w - pad, laserY),
+                    strokeWidth = 2.5.dp.toPx()
+                )
+            }
+            
+            // Subtle Hand Silhouette in Center
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(36.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.BackHand,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.18f),
+                    modifier = Modifier.size(90.dp)
+                )
+            }
+            
+            // Instruction Banner
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp)
+                    .clip(RoundedCornerShape(100.dp))
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .padding(horizontal = 14.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = "ALIGN PALM INSIDE RETICLE",
+                    style = OrbitaraEyebrow,
+                    color = AccentIvory,
+                    fontSize = 10.sp
+                )
+            }
+        }
+        
+        Spacer(modifier = Modifier.height(16.dp))
+        
+        // Controls Row (Shutter Button & Flip Camera)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Spacer(modifier = Modifier.width(44.dp))
+            
+            // Capture Button
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(AccentPurple, Color(0xFF6B2FB8))
+                        )
+                    )
+                    .border(2.5.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+                    .clickable {
+                        haptic.play(HapticFeedbackType.Medium)
+                        imageCapture.takePicture(
+                            ContextCompat.getMainExecutor(context),
+                            object : ImageCapture.OnImageCapturedCallback() {
+                                override fun onCaptureSuccess(image: ImageProxy) {
+                                    val bitmap = image.toBitmap()
+                                    val rotation = image.imageInfo.rotationDegrees
+                                    val rotated = if (rotation != 0) {
+                                        val matrix = android.graphics.Matrix().apply { postRotate(rotation.toFloat()) }
+                                        Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+                                    } else bitmap
+                                    image.close()
+                                    onBitmapCaptured(rotated)
+                                }
+                                override fun onError(exception: ImageCaptureException) {
+                                    onError("Capture failed: ${exception.message}")
+                                }
+                            }
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PhotoCamera,
+                    contentDescription = "Capture palm",
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            
+            // Flip Camera Button
+            IconButton(
+                onClick = {
+                    haptic.play(HapticFeedbackType.Light)
+                    cameraSelector = if (cameraSelector == CameraSelector.DEFAULT_BACK_CAMERA) {
+                        CameraSelector.DEFAULT_FRONT_CAMERA
+                    } else {
+                        CameraSelector.DEFAULT_BACK_CAMERA
+                    }
+                },
+                modifier = Modifier.size(44.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FlipCameraAndroid,
+                    contentDescription = "Flip camera",
+                    tint = LabelSecondary
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun IdleContent(errorMessage: String?, onScan: () -> Unit) {
