@@ -637,39 +637,31 @@ fun AskScreen(
                 ) {
                     suggestedFollowUps.forEachIndexed { index, suggestion ->
                         // Staggered entrance: each chip slides up with increasing delay
-                        val chipDelay = 80L * index
+                        val chipDelay = 60L * index
                         val chipEntrance = remember { Animatable(0f) }
                         LaunchedEffect(suggestion) {
                             delay(chipDelay)
                             chipEntrance.animateTo(
                                 1f,
-                                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f)
+                                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 400f)
                             )
                         }
                         Box(
                             modifier = Modifier
                                 .graphicsLayer {
                                     alpha = chipEntrance.value
-                                    translationY = (1f - chipEntrance.value) * 24f
-                                    scaleX = 0.85f + 0.15f * chipEntrance.value
-                                    scaleY = 0.85f + 0.15f * chipEntrance.value
+                                    translationY = (1f - chipEntrance.value) * 20f
+                                    scaleX = 0.9f + 0.1f * chipEntrance.value
+                                    scaleY = 0.9f + 0.1f * chipEntrance.value
                                 }
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(AccentBlue.copy(alpha = 0.15f))
-                                .border(1.dp, AccentBlue.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+                                .background(AccentGold.copy(alpha = 0.10f))
+                                .border(0.8.dp, AccentGold.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
                                 .clickable {
                                     haptic.play(HapticFeedbackType.Light)
-                                    // When chat is empty these chips are icebreakers — they
-                                    // PRE-FILL the input (Nebula-style) so the user can review
-                                    // before sending. Once a conversation is underway, tapping
-                                    // a follow-up chip submits it immediately.
-                                    if (chatMessages.isEmpty()) {
-                                        inputQuery = suggestion
-                                    } else {
-                                        submitQuestion(suggestion)
-                                    }
+                                    submitQuestion(suggestion)
                                 }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -677,7 +669,8 @@ fun AskScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = AccentIvory,
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1
                             )
                         }
                     }
