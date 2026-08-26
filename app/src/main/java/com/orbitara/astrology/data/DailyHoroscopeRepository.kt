@@ -105,19 +105,27 @@ object DailyHoroscopeRepository {
         val sign = userProfile.zodiacSign?.name ?: return@withContext null
         val transits = AstrologyApiClient.getLiveTransitsSummary(userProfile)
         val prompt = """
-            You are a master Vedic and Western astrologer creating the authentic personalized daily horoscope for $sign on $date.
-            User Profile: Name: ${userProfile.name}, Core Focus: ${userProfile.coreFocus}, Profession: ${userProfile.professionalStatus}.
-            Current Cosmic Transits: $transits
+            You are a world-class literary astrologer known for deeply human, poetic, psychological, and grounded daily readings (in the elite caliber of Chani Nicholas and Co-Star, yet authentic to Vedic and Western celestial mechanics).
             
-            Return ONLY a valid JSON object with NO markdown formatting and NO backticks, with the following exact schema:
+            Subject: Daily Reading for $sign on $date
+            User Profile: Name: ${userProfile.name}, Core Focus: ${userProfile.coreFocus}, Profession: ${userProfile.professionalStatus}
+            Active Ephemeris Transits: $transits
+            
+            CRITICAL WRITING RULES:
+            1. VOICE: Deeply human, intimate, elegant, psychologically astute. Write as a wise mentor who sees right through superficial noise.
+            2. FORBIDDEN CLICHÉS: NEVER use phrases like "In the cosmic tapestry", "As the stars align", "Embrace the journey", "The universe is telling you", or "Stay positive".
+            3. CONTENT: Focus on real human tension—boundaries, creative friction, quiet moments of clarity, unsaid words in relationships, or disciplined ambition.
+            4. FORMAT: Return strictly a raw JSON object with NO markdown, NO backticks, and NO surrounding text.
+            
+            Schema:
             {
-              "text": "Deep, poetic, authentic 3-4 sentence daily reading for $sign.",
-              "why": "Astrological transit explanation.",
-              "todo": "Actionable cosmic advice.",
-              "mood": "Daily cosmic mood title",
-              "luckyColor": "Color",
+              "text": "3-4 sentences of lyrical, emotionally resonant, and profound guidance tailored to $sign's temperament today.",
+              "why": "Specific, grounded astrological explanation tying active planetary transits to internal mindset.",
+              "todo": "One clear, tactile, non-cliché action to ground today's celestial energy.",
+              "mood": "Evocative 2-3 word cosmic mood title (e.g., 'Quiet Precision', 'Sacred Friction', 'Unspoken Clarity')",
+              "luckyColor": "Sophisticated color (e.g., 'Obsidian', 'Lapis Lazuli', 'Terracotta', 'Sage Green')",
               "luckyNumber": 7,
-              "focus": "Core focus",
+              "focus": "Core energetic theme",
               "ringScores": {
                 "love": 0.82,
                 "mind": 0.75,
