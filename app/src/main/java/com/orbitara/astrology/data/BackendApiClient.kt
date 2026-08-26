@@ -282,6 +282,51 @@ object BackendApiClient {
         }
     }
 
+    internal fun fallbackToOpenAI(prompt: String, systemOverride: String?, apiKey: String, model: String = "gpt-4o"): String? {
+        if (apiKey.isBlank() || apiKey == "NO_API_KEY") return null
+
+        try {
+            val jsonBody = JSONObject().apply {
+                put("model", model)
+                val messages = JSONArray()
+                if (!systemOverride.isNullOrBlank()) {
+                    messages.put(JSONObject().apply {
+                        put("role", "system")
+                        put("content", systemOverride)
+                    })
+                }
+                messages.put(JSONObject().apply {
+                    put("role", "user")
+                    put("content", prompt)
+                })
+                put("messages", messages)
+                put("temperature", 0.7)
+            }
+
+            val request = Request.Builder()
+                .url("https://api.openai.com/v1/chat/completions")
+                .addHeader("Authorization", "Bearer $apiKey")
+                .addHeader("Content-Type", "application/json")
+                .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                val responseBody = response.body?.let(::readBounded)
+                val json = responseBody?.let { runCatching { JSONObject(it) }.getOrNull() }
+                val choices = json?.optJSONArray("choices")
+                if (choices != null && choices.length() > 0) {
+                    return choices.optJSONObject(0)
+                        ?.optJSONObject("message")
+                        ?.optString("content")
+                }
+                return null
+            }
+        } catch (e: Exception) {
+            return null
+        }
+    }
+
     internal fun fallbackToDirectGemini(prompt: String, systemOverride: String?): String? {
         val apiKey = BuildConfig.GEMINI_API_KEY
         if (apiKey.isBlank() || apiKey == "NO_API_KEY") return null
