@@ -104,13 +104,14 @@ async function callOpenRouter(modelId, prompt, systemOverride, maxTokens = 1500)
  * Resolves the AI model based on task type and tier, ensuring 60% profit margin.
  */
 function resolveModel(taskType, isPremium) {
+  if (taskType === 'horoscope') {
+    return 'openai/gpt-4o';
+  }
   if (isPremium) {
     if (taskType === 'chat' || taskType === 'reading') return 'openai/gpt-4o';
-    if (taskType === 'horoscope') return 'anthropic/claude-3-5-haiku-20241022';
     return 'google/gemini-2.5-flash';
   } else {
     if (taskType === 'chat' || taskType === 'reading') return 'openai/gpt-4o-mini';
-    if (taskType === 'horoscope') return 'anthropic/claude-3-haiku-20240307';
     return 'google/gemini-2.5-flash';
   }
 }
