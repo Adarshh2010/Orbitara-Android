@@ -482,112 +482,50 @@ fun HomeScreen(
                                 }
                             } else {
                                 // Revealed State
-                                Column {
-                                    Text(
-                                        text = dailyHoroscopeResult?.text?.take(120)?.plus("...")
-                                            ?: "Today's reading is unavailable right now.",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = LabelPrimary,
-                                        lineHeight = 22.sp
-                                    )
-                                    Spacer(modifier = Modifier.height(16.dp))
-                                    
-                                    val scores = listOf(
-                                        "Love" to (dailyHoroscopeResult?.categoryScores?.get("relationship") ?: dailyHoroscopeResult?.loveScore ?: 0.5f),
-                                        "Mind" to (dailyHoroscopeResult?.categoryScores?.get("mind") ?: dailyHoroscopeResult?.mindScore ?: 0.5f),
-                                        "Career" to (dailyHoroscopeResult?.categoryScores?.get("career") ?: dailyHoroscopeResult?.careerScore ?: 0.5f),
-                                        "Money" to (dailyHoroscopeResult?.categoryScores?.get("finances") ?: 0.5f),
-                                        "Health" to (dailyHoroscopeResult?.categoryScores?.get("health") ?: 0.5f),
-                                        "Family" to (dailyHoroscopeResult?.categoryScores?.get("family") ?: 0.5f)
-                                    )
-                                    
-                                    // Circular score rings — 3 per row
-                                    for (i in scores.indices step 3) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceEvenly
-                                        ) {
-                                            for (j in 0..2) {
-                                                if (i + j < scores.size) {
-                                                    val (label, score) = scores[i + j]
-                                                    val pct = (score * 100).toInt()
-                                                    val animatedSweep by animateFloatAsState(
-                                                        targetValue = score * 360f,
-                                                        animationSpec = tween(800, easing = FastOutSlowInEasing),
-                                                        label = "ring_$label"
-                                                    )
-                                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                        Box(
-                                                            contentAlignment = Alignment.Center,
-                                                            modifier = Modifier.size(56.dp)
-                                                        ) {
-                                                            androidx.compose.foundation.Canvas(modifier = Modifier.size(52.dp)) {
-                                                                // Background track
-                                                                drawArc(
-                                                                    color = SeparatorColor,
-                                                                    startAngle = -90f,
-                                                                    sweepAngle = 360f,
-                                                                    useCenter = false,
-                                                                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                                                        width = 4.dp.toPx(),
-                                                                        cap = androidx.compose.ui.graphics.StrokeCap.Round
-                                                                    )
-                                                                )
-                                                                // Filled arc
-                                                                drawArc(
-                                                                    color = AccentGold,
-                                                                    startAngle = -90f,
-                                                                    sweepAngle = animatedSweep,
-                                                                    useCenter = false,
-                                                                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                                                        width = 4.dp.toPx(),
-                                                                        cap = androidx.compose.ui.graphics.StrokeCap.Round
-                                                                    )
-                                                                )
-                                                            }
-                                                            Text(
-                                                                text = "$pct",
-                                                                style = MaterialTheme.typography.labelMedium,
-                                                                color = LabelPrimary,
-                                                                fontWeight = FontWeight.Bold
-                                                            )
-                                                        }
-                                                        Spacer(modifier = Modifier.height(4.dp))
-                                                        Text(text = label, style = MaterialTheme.typography.labelSmall, color = LabelSecondary)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.height(12.dp))
-                                    }
-                                    
-                                    HorizontalDivider(color = SeparatorColor, thickness = 0.5.dp, modifier = Modifier.padding(vertical = 8.dp))
-                                    
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(text = "Lucky Color: ", style = MaterialTheme.typography.labelSmall, color = LabelSecondary)
-                                            Text(text = dailyHoroscopeResult?.luckyColor.orEmpty().ifBlank { "None" }, style = MaterialTheme.typography.labelSmall, color = AccentIvory, fontWeight = FontWeight.SemiBold)
-                                        }
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(text = "Lucky Number: ", style = MaterialTheme.typography.labelSmall, color = LabelSecondary)
-                                            Text(text = dailyHoroscopeResult?.luckyNumber?.toString() ?: "0", style = MaterialTheme.typography.labelSmall, color = AccentIvory, fontWeight = FontWeight.SemiBold)
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(16.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Read more",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = AccentBlue,
-                                            fontWeight = FontWeight.SemiBold
+                                            text = dailyHoroscopeResult?.text?.take(70)?.plus("...")
+                                                ?: "Today's reading is unavailable right now.",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = LabelPrimary,
+                                            lineHeight = 22.sp
                                         )
-                                        Icon(
-                                            imageVector = Icons.Rounded.ChevronRight,
-                                            contentDescription = null,
-                                            tint = AccentBlue,
-                                            modifier = Modifier.size(16.dp)
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = "Read more",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = AccentBlue,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Icon(
+                                                imageVector = Icons.Rounded.ChevronRight,
+                                                contentDescription = null,
+                                                tint = AccentBlue,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                    
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    
+                                    // Activity Rings
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        CosmicActivityRings(
+                                            loveScore = loveScore,
+                                            mindScore = mindScore,
+                                            careerScore = careerScore,
+                                            modifier = Modifier.size(72.dp)
                                         )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            RingLegendItem("L", EnergyLove)
+                                            RingLegendItem("M", EnergyMind)
+                                            RingLegendItem("C", EnergyCareer)
+                                        }
                                     }
                                 }
                             }
@@ -753,78 +691,7 @@ fun HomeScreen(
                         }
                     }
 
-                    // ── 4-HOUR REFRESHED QUICK QUESTIONS ──
-                    val fourHourBlock = remember { System.currentTimeMillis() / (4 * 3600 * 1000L) }
-                    val quickQuestions = remember(fourHourBlock, userProfile) {
-                        ProvocativeQuestions.get4HourQuickQuestions(userProfile, fourHourBlock)
-                    }
 
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Column(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            SectionHeader("QUICK QUESTIONS")
-                            Text(
-                                text = "Refreshes in 4h",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = LabelTertiary
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            quickQuestions.forEach { item ->
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-                                        .clickable {
-                                            haptic.play(HapticFeedbackType.Selection)
-                                            SubscriptionManager.autoSubmitQuestion.value = item.question
-                                            onAskQuestion()
-                                        },
-                                    color = SystemDarkElevated,
-                                    shape = RoundedCornerShape(CosmicRadius.Medium.dp),
-                                    border = BorderStroke(0.5.dp, SeparatorColor)
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = item.icon,
-                                            fontSize = 18.sp,
-                                            modifier = Modifier.padding(end = 12.dp)
-                                        )
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = item.category.uppercase(),
-                                                style = OrbitaraEyebrow,
-                                                color = AccentGold
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = item.question,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = LabelPrimary,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                        }
-                                        Icon(
-                                            imageVector = Icons.Rounded.ChevronRight,
-                                            contentDescription = null,
-                                            tint = LabelTertiary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
 
                     Spacer(modifier = Modifier.height(28.dp))
                     Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
@@ -1003,6 +870,81 @@ fun HomeScreen(
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(28.dp))
+
+                    // ── 4-HOUR REFRESHED QUICK QUESTIONS (AT BOTTOM) ──
+                    val fourHourBlock = remember { System.currentTimeMillis() / (4 * 3600 * 1000L) }
+                    val quickQuestions = remember(fourHourBlock, userProfile) {
+                        ProvocativeQuestions.get4HourQuickQuestions(userProfile, fourHourBlock)
+                    }
+
+                    Column(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SectionHeader("QUICK QUESTIONS")
+                            Text(
+                                text = "Refreshes in 4h",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = LabelTertiary
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            quickQuestions.forEach { item ->
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
+                                        .clickable {
+                                            haptic.play(HapticFeedbackType.Selection)
+                                            SubscriptionManager.autoSubmitQuestion.value = item.question
+                                            onAskQuestion()
+                                        },
+                                    color = SystemDarkElevated,
+                                    shape = RoundedCornerShape(CosmicRadius.Medium.dp),
+                                    border = BorderStroke(0.5.dp, SeparatorColor)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = item.icon,
+                                            fontSize = 18.sp,
+                                            modifier = Modifier.padding(end = 12.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = item.category.uppercase(),
+                                                style = OrbitaraEyebrow,
+                                                color = AccentGold
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = item.question,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = LabelPrimary,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.Rounded.ChevronRight,
+                                            contentDescription = null,
+                                            tint = LabelTertiary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
         }
 
