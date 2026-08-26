@@ -510,18 +510,58 @@ fun HomeScreen(
                                         "Family" to (dailyHoroscopeResult?.categoryScores?.get("family") ?: 0.5f)
                                     )
                                     
-                                    // 3x2 Grid for scores
+                                    // Circular score rings — 3 per row
                                     for (i in scores.indices step 3) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                            horizontalArrangement = Arrangement.SpaceEvenly
                                         ) {
                                             for (j in 0..2) {
                                                 if (i + j < scores.size) {
                                                     val (label, score) = scores[i + j]
                                                     val pct = (score * 100).toInt()
+                                                    val animatedSweep by animateFloatAsState(
+                                                        targetValue = score * 360f,
+                                                        animationSpec = tween(800, easing = FastOutSlowInEasing),
+                                                        label = "ring_$label"
+                                                    )
                                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                        Text(text = "$pct%", style = MaterialTheme.typography.labelMedium, color = AccentGold, fontWeight = FontWeight.Bold)
+                                                        Box(
+                                                            contentAlignment = Alignment.Center,
+                                                            modifier = Modifier.size(56.dp)
+                                                        ) {
+                                                            androidx.compose.foundation.Canvas(modifier = Modifier.size(52.dp)) {
+                                                                // Background track
+                                                                drawArc(
+                                                                    color = SeparatorColor,
+                                                                    startAngle = -90f,
+                                                                    sweepAngle = 360f,
+                                                                    useCenter = false,
+                                                                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                                                        width = 4.dp.toPx(),
+                                                                        cap = androidx.compose.ui.graphics.StrokeCap.Round
+                                                                    )
+                                                                )
+                                                                // Filled arc
+                                                                drawArc(
+                                                                    color = AccentGold,
+                                                                    startAngle = -90f,
+                                                                    sweepAngle = animatedSweep,
+                                                                    useCenter = false,
+                                                                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                                                        width = 4.dp.toPx(),
+                                                                        cap = androidx.compose.ui.graphics.StrokeCap.Round
+                                                                    )
+                                                                )
+                                                            }
+                                                            Text(
+                                                                text = "$pct",
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                color = LabelPrimary,
+                                                                fontWeight = FontWeight.Bold
+                                                            )
+                                                        }
+                                                        Spacer(modifier = Modifier.height(4.dp))
                                                         Text(text = label, style = MaterialTheme.typography.labelSmall, color = LabelSecondary)
                                                     }
                                                 }
