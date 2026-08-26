@@ -628,13 +628,21 @@ fun AskScreen(
                 }
             }
 
-            // ── Suggested Follow-up chips ──
-            if (suggestedFollowUps.isNotEmpty() && askState == AskState.IDLE) {
+            // Auto-scroll chat to latest message when keyboard opens
+            LaunchedEffect(isKeyboardOpen) {
+                if (isKeyboardOpen && chatMessages.isNotEmpty()) {
+                    delay(100)
+                    chatState.animateScrollToItem((chatMessages.size - 1).coerceAtLeast(0))
+                }
+            }
+
+            // ── Suggested Follow-up chips (shown when keyboard is closed) ──
+            if (!isKeyboardOpen && suggestedFollowUps.isNotEmpty() && askState == AskState.IDLE) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 8.dp),
+                        .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     suggestedFollowUps.forEachIndexed { index, suggestion ->
@@ -679,36 +687,35 @@ fun AskScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
             // ── Token Info + Word Count ──
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CosmicSpacing.Medium.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!isPremium) {
-                    Text(
-                        text = "$walletTokens credits · 30 per question",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = LabelSecondary,
-                    )
-                } else {
-                    Spacer(modifier = Modifier.width(1.dp))
-                }
-                // Word count badge — only visible when the user types more than 200 words
-                AnimatedVisibility(visible = showWordCount) {
-                    Text(
-                        text = "$wordCount / ${AskViewModel.FREE_WORD_LIMIT}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isOverWordLimit) Color(0xFFFF453A) else AccentGold,
-                        fontWeight = FontWeight.SemiBold
-                    )
+            if (!isKeyboardOpen || showWordCount) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!isKeyboardOpen && !isPremium) {
+                        Text(
+                            text = "$walletTokens credits · 30 per question",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LabelSecondary,
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.width(1.dp))
+                    }
+                    // Word count badge — only visible when the user types more than 200 words
+                    AnimatedVisibility(visible = showWordCount) {
+                        Text(
+                            text = "$wordCount / ${AskViewModel.FREE_WORD_LIMIT}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isOverWordLimit) Color(0xFFFF453A) else AccentGold,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
-            Spacer(modifier = Modifier.height(6.dp))
 
             // ── Cooldown bar (free users only) ──
             AnimatedVisibility(visible = !isPremium && cooldownRemaining > 0) {
@@ -728,17 +735,17 @@ fun AskScreen(
                             .background(AccentGold)
                     )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
             }
 
             // ── Input Box (iMessage Style) ──
-            val inputBottomPadding = if (isKeyboardOpen) 8.dp else 76.dp
+            val inputBottomPadding = if (isKeyboardOpen) 4.dp else 80.dp
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(SystemDarkElevated)
-                    .padding(horizontal = CosmicSpacing.Medium.dp)
-                    .padding(top = 8.dp, bottom = inputBottomPadding)
+                    .padding(horizontal = 12.dp)
+                    .padding(top = 4.dp, bottom = inputBottomPadding)
                     .then(if (!isKeyboardOpen) Modifier.navigationBarsPadding() else Modifier)
             ) {
                 val shape = RoundedCornerShape(CosmicRadius.Full.dp)

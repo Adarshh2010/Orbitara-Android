@@ -51,6 +51,7 @@
             android:screenOrientation="portrait"
             android:launchMode="singleTask"
             android:alwaysRetainTaskState="true"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection|touchscreen"
             android:exported="true">
             <intent-filter>
