@@ -464,9 +464,8 @@ fun PalmistryScanner(
                                             context = context,
                                             bitmap = bitmap,
                                             cardType = "palmistry",
-                                            shareText = "My palm index is ${palmIndex(result)} — " +
-                                                "Vitality ${result.healthScore}, Love ${result.loveScore}, " +
-                                                "Wealth ${result.wealthScore}. Read yours on Orbitara.",
+                                            shareText = "My palm reading revealed deep insights about my Vitality, Love, and Destiny. " +
+                                                "Read yours on Orbitara.",
                                             chooserTitle = "Share your palm reading",
                                         )
                                         if (!shared) {
@@ -933,11 +932,11 @@ private fun PalmAuraGauge(metrics: List<PalmMetric>, index: Int) {
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "$index",
-                style = MaterialTheme.typography.displaySmall,
-                color = LabelPrimary,
-                fontWeight = FontWeight.Black,
+            Icon(
+                imageVector = Icons.Rounded.BackHand,
+                contentDescription = null,
+                tint = LabelPrimary,
+                modifier = Modifier.size(48.dp)
             )
             Text(
                 text = "PALM INDEX",
@@ -979,12 +978,7 @@ private fun ScoreChip(metric: PalmMetric, modifier: Modifier = Modifier) {
                     fontSize = 11.sp,
                 )
             }
-            Text(
-                text = "${metric.value}",
-                style = MaterialTheme.typography.titleMedium,
-                color = metric.color,
-                fontWeight = FontWeight.Black,
-            )
+            // Removed numerical value here to preserve mystical feel
         }
     }
 }
