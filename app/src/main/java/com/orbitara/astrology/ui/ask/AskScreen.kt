@@ -69,7 +69,7 @@ import com.orbitara.astrology.viewmodel.SystemNoticeKind
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AskScreen(
     userProfile: UserProfile,
@@ -331,11 +331,13 @@ fun AskScreen(
             overlayColor = CosmicVideo.GALAXY_GOLD_SCRIM
         )
         StarfieldBackground(modifier = Modifier.matchParentSize())
+
+        val isKeyboardOpen = WindowInsets.isImeVisible
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding()
                 .imePadding(),
         ) {
             // ── Top Header Actions Cluster ──
@@ -730,13 +732,14 @@ fun AskScreen(
             }
 
             // ── Input Box (iMessage Style) ──
+            val inputBottomPadding = if (isKeyboardOpen) 8.dp else 76.dp
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(SystemDarkElevated)
                     .padding(horizontal = CosmicSpacing.Medium.dp)
-                    .padding(top = 12.dp, bottom = 76.dp)
-                    .navigationBarsPadding()
+                    .padding(top = 8.dp, bottom = inputBottomPadding)
+                    .then(if (!isKeyboardOpen) Modifier.navigationBarsPadding() else Modifier)
             ) {
                 val shape = RoundedCornerShape(CosmicRadius.Full.dp)
                 Row(

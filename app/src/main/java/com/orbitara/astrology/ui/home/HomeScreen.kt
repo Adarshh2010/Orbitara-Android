@@ -482,7 +482,15 @@ fun HomeScreen(
                                 }
                             } else {
                                 // Revealed State
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            haptic.play(HapticFeedbackType.Selection)
+                                            showCosmicInsightSheet = true
+                                        }
+                                ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = dailyHoroscopeResult?.text?.take(70)?.plus("...")
@@ -492,7 +500,13 @@ fun HomeScreen(
                                             lineHeight = 22.sp
                                         )
                                         Spacer(modifier = Modifier.height(16.dp))
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.clickable {
+                                                haptic.play(HapticFeedbackType.Selection)
+                                                showCosmicInsightSheet = true
+                                            }
+                                        ) {
                                             Text(
                                                 text = "Read more",
                                                 style = MaterialTheme.typography.labelMedium,
@@ -529,6 +543,34 @@ fun HomeScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // ── HOROSCOPE VARIETY CHIPS ──
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = CosmicSpacing.Medium.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val varieties = listOf(
+                            "Daily" to "Give me today's detailed daily horoscope",
+                            "Love" to "What does my chart say about love and relationships today?",
+                            "Career" to "How are the planets influencing my career today?",
+                            "Weekly" to "Give me a detailed 7-day weekly forecast",
+                            "Monthly" to "What should I expect this month based on my chart?"
+                        )
+                        items(varieties.size, key = { varieties[it].first }) { index ->
+                            val (label, question) = varieties[index]
+                            HoroscopeVarietyChip(
+                                label = label,
+                                onClick = {
+                                    haptic.play(HapticFeedbackType.Selection)
+                                    SubscriptionManager.autoSubmitQuestion.value = question
+                                    onAskQuestion()
+                                }
+                            )
                         }
                     }
 
@@ -872,10 +914,15 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(28.dp))
 
-                    // ── 4-HOUR REFRESHED QUICK QUESTIONS (AT BOTTOM) ──
-                    val fourHourBlock = remember { System.currentTimeMillis() / (4 * 3600 * 1000L) }
-                    val quickQuestions = remember(fourHourBlock, userProfile) {
-                        ProvocativeQuestions.get4HourQuickQuestions(userProfile, fourHourBlock)
+                    // ── QUICK QUESTIONS (Original Apple-Grouped Style) ──
+                    var isRefreshingQuestions by remember { mutableStateOf(false) }
+                    var dynamicQuestions by remember { mutableStateOf(CosmicOracleManager.FIRST_TIME_DASHBOARD_QUESTIONS) }
+
+                    LaunchedEffect(userProfile) {
+                        val cached = UserManager.getDashboardQuestions(context)
+                        if (cached != null) {
+                            dynamicQuestions = cached
+                        }
                     }
 
                     Column(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
@@ -885,60 +932,45 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             SectionHeader("QUICK QUESTIONS")
-                            Text(
-                                text = "Refreshes in 4h",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = LabelTertiary
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            quickQuestions.forEach { item ->
-                                Surface(
+                            if (isRefreshingQuestions) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = AccentBlue, strokeWidth = 2.dp)
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Refresh Questions",
+                                    tint = AccentBlue,
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
+                                        .size(20.dp)
                                         .clickable {
                                             haptic.play(HapticFeedbackType.Selection)
-                                            SubscriptionManager.autoSubmitQuestion.value = item.question
-                                            onAskQuestion()
-                                        },
-                                    color = SystemDarkElevated,
-                                    shape = RoundedCornerShape(CosmicRadius.Medium.dp),
-                                    border = BorderStroke(0.5.dp, SeparatorColor)
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = item.icon,
-                                            fontSize = 18.sp,
-                                            modifier = Modifier.padding(end = 12.dp)
-                                        )
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = item.category.uppercase(),
-                                                style = OrbitaraEyebrow,
-                                                color = AccentGold
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = item.question,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = LabelPrimary,
-                                                fontWeight = FontWeight.Medium
-                                            )
+                                            isRefreshingQuestions = true
+                                            scope.launch {
+                                                val chatHistory = UserManager.getChatHistory(context)
+                                                val generated = CosmicOracleManager.generateDashboardQuestions(userProfile, chatHistory, context)
+                                                if (generated != null) {
+                                                    dynamicQuestions = generated
+                                                    UserManager.saveDashboardQuestions(context, generated)
+                                                }
+                                                isRefreshingQuestions = false
+                                            }
                                         }
-                                        Icon(
-                                            imageVector = Icons.Rounded.ChevronRight,
-                                            contentDescription = null,
-                                            tint = LabelTertiary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        IosGroupedCard {
+                            val displayQuestions = dynamicQuestions.ifEmpty { CosmicOracleManager.FIRST_TIME_DASHBOARD_QUESTIONS }
+                            displayQuestions.take(4).forEachIndexed { index, question ->
+                                IosListRow(
+                                    title = question,
+                                    onClick = {
+                                        haptic.play(HapticFeedbackType.Selection)
+                                        SubscriptionManager.autoSubmitQuestion.value = question
+                                        onAskQuestion()
+                                    },
+                                )
+                                if (index < displayQuestions.take(4).size - 1) {
+                                    IosRowDivider()
                                 }
                             }
                         }
@@ -953,6 +985,7 @@ fun HomeScreen(
         if (showCosmicInsightSheet) {
             ModalBottomSheet(
                 onDismissRequest = { showCosmicInsightSheet = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = SystemDarkElevated,
                 dragHandle = { BottomSheetDefaults.DragHandle(color = LabelTertiary) },
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
@@ -1370,6 +1403,45 @@ private fun RingLegendItem(letter: String, color: Color) {
         Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(color))
         Spacer(modifier = Modifier.width(2.dp))
         Text(text = letter, style = MaterialTheme.typography.labelSmall, color = LabelSecondary, fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun HoroscopeVarietyChip(label: String, onClick: () -> Unit) {
+    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.95f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
+        label = "chip_scale"
+    )
+    val chipColor = when (label) {
+        "Love"    -> EnergyLove
+        "Career"  -> EnergyCareer
+        "Weekly"  -> AccentPurple
+        "Monthly" -> AccentGold
+        else      -> AccentBlue           // Daily
+    }
+    Box(
+        modifier = Modifier
+            .scale(scale)
+            .clip(RoundedCornerShape(CosmicRadius.Full.dp))
+            .background(chipColor.copy(alpha = 0.15f))
+            .border(1.dp, chipColor.copy(alpha = 0.45f), RoundedCornerShape(CosmicRadius.Full.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = chipColor,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 

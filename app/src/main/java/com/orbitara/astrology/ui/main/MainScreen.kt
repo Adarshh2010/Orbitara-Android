@@ -45,6 +45,7 @@ private fun mainTabScreenName(tab: Int): String = when (tab) {
     else -> "Tab_Unknown_$tab"
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MainScreen(
     userProfile: UserProfile,
@@ -211,12 +212,15 @@ fun MainScreen(
                 }
             }
 
-            // Bottom navigation overlaid on top of content
-            BottomNavBar(
-                selectedIndex = selectedTab,
-                onItemSelected = { goToTab(it) },
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+            // Bottom navigation overlaid on top of content (hidden when keyboard is open)
+            val isKeyboardOpen = WindowInsets.isImeVisible
+            if (!isKeyboardOpen) {
+                BottomNavBar(
+                    selectedIndex = selectedTab,
+                    onItemSelected = { goToTab(it) },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
         }
 
         // Dialog overlays
