@@ -35,6 +35,7 @@ import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.CosmicOracleManager
 import com.orbitara.astrology.data.DailyHoroscopeRepository
+import com.orbitara.astrology.data.PreGeneratedContent
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.PaywallContext
 import com.orbitara.astrology.theme.*
@@ -101,8 +102,16 @@ fun HomeScreen(
     var skyReloadToken by remember { mutableIntStateOf(0) }
     val livePlanets = liveSky.planetsOrEmpty
 
-    var dailyHoroscopeResult by remember { mutableStateOf<CosmicOracleManager.DailyHoroscopeResult?>(null) }
-    var isHoroscopeRevealed by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val stableDateKey = com.orbitara.astrology.utils.rememberTodayKey()
+
+    val initialHoroscope = remember(sign.name, stableDateKey) {
+        UserManager.getDailyHoroscope(context, sign.name, stableDateKey)
+            ?: PreGeneratedContent.dailyHoroscope(userProfile)
+    }
+
+    var dailyHoroscopeResult by remember { mutableStateOf<CosmicOracleManager.DailyHoroscopeResult?>(initialHoroscope) }
+    var isHoroscopeRevealed by remember { mutableStateOf(true) }
     var isFetchingHoroscope by remember { mutableStateOf(false) }
     var horoscopeError by remember { mutableStateOf("") }
 
@@ -111,8 +120,7 @@ fun HomeScreen(
     val careerScore = dailyHoroscopeResult?.careerScore ?: 0.5f
 
     var todayDateString by remember { mutableStateOf("Today") }
-    var cacheDateKey by remember { mutableStateOf("") }
-    val context = androidx.compose.ui.platform.LocalContext.current
+    var cacheDateKey by remember { mutableStateOf(stableDateKey) }
     val haptic = rememberHapticFeedback()
     val horoscopeUnavailable = stringResource(R.string.horoscope_unavailable)
     val horoscopeUnavailableDescription = stringResource(R.string.horoscope_unavailable_description)
@@ -127,21 +135,7 @@ fun HomeScreen(
     LaunchedEffect(Unit) {
         StreakManager.initialize(context)
     }
-    
-    // The day key must roll over at midnight, not stay pinned for the lifetime of the
-    // composition — otherwise the app left open overnight still shows yesterday.
-    val stableDateKey = com.orbitara.astrology.utils.rememberTodayKey()
 
-    // The live sky, resolved on its own effect rather than inside the daily-content block.
-    //
-    // Separated for two reasons. It has a different lifetime — the sky is worth recomputing on
-    // a retry tap without also re-reading the horoscope cache and resetting the reveal state —
-    // and it must be cancellable independently, because it is the one part of this screen that
-    // makes a network call. Keying on skyReloadToken is what makes the Retry affordance in the
-    // unavailable state work without reloading the whole screen.
-    //
-    // Off the main thread: the ephemeris call is network-bound and the on-device fallback solves
-    // Kepler's equation iteratively for seven bodies plus Earth. Neither belongs on the frame.
     LaunchedEffect(stableDateKey, skyReloadToken) {
         liveSky = LiveSkyState.Loading
         liveSky = withContext(Dispatchers.Default) {
@@ -157,16 +151,13 @@ fun HomeScreen(
         val cachedHoroscope = UserManager.getDailyHoroscope(context, sign.name, cacheDateKey)
         if (cachedHoroscope != null) {
             dailyHoroscopeResult = cachedHoroscope
-            isHoroscopeRevealed = true
         } else {
-            isFetchingHoroscope = true
-            isHoroscopeRevealed = true
             val profileSnapshot = userProfile
             scope.launch {
                 val result = DailyHoroscopeRepository.reading(context, profileSnapshot)
-                dailyHoroscopeResult = result
-                horoscopeError = if (result == null) horoscopeUnavailable else ""
-                isFetchingHoroscope = false
+                if (result != null) {
+                    dailyHoroscopeResult = result
+                }
             }
         }
     }
