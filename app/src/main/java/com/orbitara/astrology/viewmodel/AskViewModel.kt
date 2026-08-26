@@ -423,23 +423,27 @@ class AskViewModel : ViewModel() {
      * and the final [ifEmpty] guarantees at least one message even for pathological input.
      */
     internal fun splitIntoBeats(answer: String): List<String> {
-        val trimmed = answer.trim()
-        if (trimmed.isEmpty()) return emptyList()
+        // Sanitize any malformed, lowercase, or stray NEXT markers from the raw response
+        val sanitized = answer
+            .replace(Regex("(?i)\\[\\[?\\s*next\\s*\\]\\]?"), CosmicOracleManager.MESSAGE_BREAK)
+            .trim()
+        if (sanitized.isEmpty()) return emptyList()
 
-        val marked = trimmed
+        val marked = sanitized
             .split(CosmicOracleManager.MESSAGE_BREAK)
-            .map { it.trim() }
+            .map { it.replace(Regex("(?i)\\[\\[?\\s*next\\s*\\]\\]?"), "").trim() }
             .filter { it.isNotEmpty() }
         if (marked.size > 1) return coalesce(marked)
 
         // The marker is gone. Paragraphs are the next best evidence of intended breaks.
-        val paragraphs = trimmed
+        val paragraphs = sanitized
             .split(Regex("\\n\\s*\\n"))
-            .map { it.trim() }
+            .map { it.replace(Regex("(?i)\\[\\[?\\s*next\\s*\\]\\]?"), "").trim() }
             .filter { it.isNotEmpty() }
         if (paragraphs.size > 1) return coalesce(paragraphs)
 
-        return coalesce(bySentences(trimmed))
+        val sentenceCleaned = sanitized.replace(CosmicOracleManager.MESSAGE_BREAK, "").trim()
+        return coalesce(bySentences(sentenceCleaned).map { it.replace(Regex("(?i)\\[\\[?\\s*next\\s*\\]\\]?"), "").trim() }.filter { it.isNotEmpty() })
     }
 
     /**
@@ -677,6 +681,11 @@ class AskViewModel : ViewModel() {
                     }
                 }
 
+                // If model did not return custom follow-ups, synthesize deep-dive questions
+                if (parsedFollowUps.isEmpty()) {
+                    parsedFollowUps = generateSmartFollowUps(questionText, categorySnapshot, userProfile)
+                }
+
                 val beats = splitIntoBeats(cleanedAnswer)
                 if (beats.isEmpty()) {
                     // Nothing to show. Falling through would leave the state machine in
@@ -789,6 +798,37 @@ class AskViewModel : ViewModel() {
             releaseJob?.cancel()
             releaseJob = null
             _askState.value = AskState.IDLE
+        }
+    }
+
+    private fun generateSmartFollowUps(question: String, category: String, userProfile: UserProfile): List<String> {
+        val qLower = question.lowercase()
+        val sign = userProfile.zodiacSign?.name ?: "Chart"
+        return when {
+            qLower.contains("marry") || qLower.contains("marriage") || qLower.contains("partner") || qLower.contains("love") || category.equals("Love", true) -> listOf(
+                "What is their zodiac personality?",
+                "Will it be love or arranged?",
+                "Which year is my marriage dasha?",
+                "What remedy strengthens my 7th house?"
+            )
+            qLower.contains("career") || qLower.contains("job") || qLower.contains("business") || qLower.contains("money") || qLower.contains("wealth") || category.equals("Career", true) -> listOf(
+                "When is my financial breakthrough?",
+                "Is business or job better for me?",
+                "Which planet drives my status?",
+                "What field brings highest wealth?"
+            )
+            qLower.contains("when") || qLower.contains("time") || qLower.contains("year") || qLower.contains("month") -> listOf(
+                "What transit activates this timing?",
+                "How should I prepare for this?",
+                "What is the biggest pitfall to avoid?",
+                "What does my $sign sign indicate?"
+            )
+            else -> listOf(
+                "How does my dasha influence this?",
+                "What is the best timing to act?",
+                "What hidden lesson is in my chart?",
+                "What astrological remedy helps most?"
+            )
         }
     }
 }
