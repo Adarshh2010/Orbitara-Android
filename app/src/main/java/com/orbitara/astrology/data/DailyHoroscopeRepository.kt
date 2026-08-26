@@ -105,25 +105,23 @@ object DailyHoroscopeRepository {
         val sign = userProfile.zodiacSign?.name ?: return@withContext null
         val transits = AstrologyApiClient.getLiveTransitsSummary(userProfile)
         val prompt = """
-            You are a world-class literary astrologer known for deeply human, poetic, psychological, and grounded daily readings (in the elite caliber of Chani Nicholas and Co-Star, yet authentic to Vedic and Western celestial mechanics).
-            
-            Subject: Daily Reading for $sign on $date
+            You are a master psychological astrologer writing a deeply personal, human, predictive daily reading for $date.
             User Profile: Name: ${userProfile.name}, Core Focus: ${userProfile.coreFocus}, Profession: ${userProfile.professionalStatus}
-            Active Ephemeris Transits: $transits
+            Active Ephemeris Transits for $sign: $transits
             
             CRITICAL WRITING RULES:
-            1. VOICE: Deeply human, intimate, elegant, psychologically astute. Write as a wise mentor who sees right through superficial noise.
-            2. FORBIDDEN CLICHÉS: NEVER use phrases like "In the cosmic tapestry", "As the stars align", "Embrace the journey", "The universe is telling you", or "Stay positive".
-            3. CONTENT: Focus on real human tension—boundaries, creative friction, quiet moments of clarity, unsaid words in relationships, or disciplined ambition.
-            4. FORMAT: Return strictly a raw JSON object with NO markdown, NO backticks, and NO surrounding text.
+            1. STRICT RULE: NEVER MENTION THE ZODIAC SIGN NAME ("$sign") ANYWHERE IN THE READING. Do NOT write "As a $sign", "$sign today...", or "Your $sign energy". Speak directly to the person in the second person ("You").
+            2. PREDICTIVE & SCENARIO-BASED: Write about real, relatable situations that may unfold today. E.g.: "Today an unexpected conversation around work or personal boundaries may test your patience. You might feel a subtle urge to rush a decision, but waiting until the afternoon brings the missing piece of information. By evening, a quiet realization restores your clarity."
+            3. VOICE: Intimate, literary, emotionally perceptive, grounded. No astrology textbook jargon, no generic motivational slogans ("Stay positive", "Stars align").
+            4. FORMAT: Return strictly a raw JSON object with NO markdown formatting, NO backticks, and NO conversational preamble.
             
             Schema:
             {
-              "text": "3-4 sentences of lyrical, emotionally resonant, and profound guidance tailored to $sign's temperament today.",
-              "why": "Specific, grounded astrological explanation tying active planetary transits to internal mindset.",
-              "todo": "One clear, tactile, non-cliché action to ground today's celestial energy.",
-              "mood": "Evocative 2-3 word cosmic mood title (e.g., 'Quiet Precision', 'Sacred Friction', 'Unspoken Clarity')",
-              "luckyColor": "Sophisticated color (e.g., 'Obsidian', 'Lapis Lazuli', 'Terracotta', 'Sage Green')",
+              "text": "3-4 sentences describing what situation may arise today, how it will challenge or inspire you, and the practical clarity that follows.",
+              "why": "Grounded explanation linking today's celestial movement to your internal mindset (without mentioning sign name).",
+              "todo": "One tangible, real-world action to handle today's situation.",
+              "mood": "Evocative 2-3 word cosmic mood title (e.g., 'Unspoken Boundary', 'Calculated Patience', 'Quiet Breakthrough')",
+              "luckyColor": "Sophisticated color (e.g., 'Obsidian', 'Terracotta', 'Sage', 'Lapis Lazuli')",
               "luckyNumber": 7,
               "focus": "Core energetic theme",
               "ringScores": {
