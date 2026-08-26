@@ -26,7 +26,8 @@ fun PremiumOverlayDialogs() {
     LaunchedEffect(showWallet) {
         if (showWallet) {
             SubscriptionManager.showWalletDialog.value = false
-            showWatchAdsDialog = true
+            showCreditsScreen = true
+            SubscriptionManager.showPaywallDialog.value = true
         }
     }
 

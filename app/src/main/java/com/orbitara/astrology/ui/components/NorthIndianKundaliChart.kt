@@ -131,6 +131,15 @@ fun NorthIndianKundaliChart(
             }
         )
 
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "Your cosmic blueprint. The Ascendant (1st house) defines your path, while planets in other houses shape your life areas.",
+            style = MaterialTheme.typography.bodySmall,
+            color = AccentGold,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+
         if (showKey && chartData != null) {
             KundaliKey(chart = chartData, ascendantIsApproximate = ascendantIsApproximate)
         }
