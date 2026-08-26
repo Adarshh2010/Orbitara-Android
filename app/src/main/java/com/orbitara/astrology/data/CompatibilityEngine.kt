@@ -20,12 +20,19 @@ data class CompatibilityFacet(
     val tone: CompatibilityTone = CompatibilityTone(label),
 )
 
+data class SynastryHighlight(
+    val title: String,
+    val description: String,
+    val icon: String,
+)
+
 data class CompatibilityReading(
     val overall: Int,
     val verdict: String,
     val aspect: String,
     val aspectNote: String,
     val facets: List<CompatibilityFacet>,
+    val synastryHighlights: List<SynastryHighlight> = emptyList(),
 )
 
 /**
@@ -205,6 +212,41 @@ object CompatibilityEngine {
 
         val overall = ((passion + trust + communication + longevity) / 4).coerceIn(58, 98)
 
+        val houseInUserChart = ((SIGN_ORDER.indexOf(partnerSign).coerceAtLeast(0) - SIGN_ORDER.indexOf(userSign).coerceAtLeast(0) + 12) % 12) + 1
+        val houseDomain = when (houseInUserChart) {
+            1 -> "Identity & Immediate Attraction"
+            2 -> "Shared Values & Financial Security"
+            3 -> "Mental Rapport & Daily Dialogue"
+            4 -> "Home, Roots & Emotional Safety"
+            5 -> "Romantic Passion & Creative Joy"
+            6 -> "Practical Support & Daily Habits"
+            7 -> "Committed Partnership & Marriage"
+            8 -> "Intimacy & Deep Psychological Renewal"
+            9 -> "Life Philosophy & Shared Adventures"
+            10 -> "Ambition & Mutual Life Goals"
+            11 -> "Friendship, Hopes & Social Circles"
+            12 -> "Spiritual Bond & Subconscious Ease"
+            else -> "Partnership"
+        }
+
+        val highlights = listOf(
+            SynastryHighlight(
+                title = "House Synastry (${ordinal(houseInUserChart)} House)",
+                description = "Their Sun activates your house of $houseDomain, creating a distinctive magnetic focus in this area of life.",
+                icon = "✦"
+            ),
+            SynastryHighlight(
+                title = "Elemental Balance ($elemA + $elemB)",
+                description = elementalDynamic(elemA, elemB),
+                icon = "⚡"
+            ),
+            SynastryHighlight(
+                title = "Modality Rhythm",
+                description = modalityDynamic(modality(userSign), modality(partnerSign)),
+                icon = "✨"
+            )
+        )
+
         return CompatibilityReading(
             overall = overall,
             verdict = verdictFor(overall),
@@ -216,7 +258,32 @@ object CompatibilityEngine {
                 CompatibilityFacet("Communication", communication, communicationNote(communication)),
                 CompatibilityFacet("Longevity", longevity, longevityNote(longevity)),
             ),
+            synastryHighlights = highlights,
         )
+    }
+
+    private fun ordinal(n: Int): String = when (n) {
+        1 -> "1st"
+        2 -> "2nd"
+        3 -> "3rd"
+        else -> "${n}th"
+    }
+
+    private fun elementalDynamic(a: String, b: String): String = when {
+        a == b -> "Shared $a element creates natural understanding without translation needed."
+        (a == "Fire" && b == "Air") || (a == "Air" && b == "Fire") -> "Fire and Air ignite each other—ideas turn into passionate momentum quickly."
+        (a == "Earth" && b == "Water") || (a == "Water" && b == "Earth") -> "Earth and Water nourish one another—practical stability meets emotional depth."
+        (a == "Fire" && b == "Water") || (a == "Water" && b == "Fire") -> "Steam dynamic: intense emotional currents that require conscious patience."
+        (a == "Earth" && b == "Air") || (a == "Air" && b == "Earth") -> "Theory meets tangible reality: requires respecting different pacing."
+        else -> "Balanced dynamic where individual strengths complement the other."
+    }
+
+    private fun modalityDynamic(a: String, b: String): String = when {
+        a == b && a == "Cardinal" -> "Both take initiative—take turns leading to prevent friction."
+        a == b && a == "Fixed" -> "Both value immense loyalty—unbreakable once established, but watch for stubborn stalemates."
+        a == b && a == "Mutable" -> "High flexibility and curiosity—anchoring practical routines keeps you grounded."
+        a != b -> "Complementary balance between initiating action, sustaining structure, and adapting to change."
+        else -> "Natural rhythm between decision-making and flow."
     }
 
     private fun verdictFor(score: Int): String = when {

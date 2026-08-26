@@ -378,4 +378,139 @@ object KundaliChartLayout {
         }
         return parts.joinToString(" ")
     }
+
+    data class VedicHouseInfo(
+        val houseNumber: Int,
+        val sanskritName: String,
+        val englishTitle: String,
+        val significance: String,
+        val primaryDomains: List<String>,
+        val naturalKaraka: String,
+    )
+
+    private val HOUSE_METADATA = listOf(
+        VedicHouseInfo(
+            houseNumber = 1,
+            sanskritName = "Tanu Bhava",
+            englishTitle = "House of Self & Vitality",
+            significance = "Your physical vitality, core temperament, outer personality, and life path orientation.",
+            primaryDomains = listOf("Physical Constitution", "Personal Outlook", "Life Direction", "Self-Expression"),
+            naturalKaraka = "Sun"
+        ),
+        VedicHouseInfo(
+            houseNumber = 2,
+            sanskritName = "Dhana Bhava",
+            englishTitle = "House of Wealth & Family",
+            significance = "Accumulated assets, speech, lineage, early childhood nourishment, and core personal values.",
+            primaryDomains = listOf("Earned Wealth", "Vocal Expression", "Family Legacy", "Tangible Assets"),
+            naturalKaraka = "Jupiter"
+        ),
+        VedicHouseInfo(
+            houseNumber = 3,
+            sanskritName = "Sahaja Bhava",
+            englishTitle = "House of Courage & Drive",
+            significance = "Willpower, communication skills, siblings, short journeys, and self-made initiative.",
+            primaryDomains = listOf("Initiative & Courage", "Writing & Media", "Siblings & Peers", "Hands-on Skills"),
+            naturalKaraka = "Mars"
+        ),
+        VedicHouseInfo(
+            houseNumber = 4,
+            sanskritName = "Sukha Bhava",
+            englishTitle = "House of Home & Inner Peace",
+            significance = "Emotional contentment, mother, home sanctuary, landed property, and ancestral roots.",
+            primaryDomains = listOf("Emotional Security", "Home & Sanctuary", "Maternal Bond", "Real Estate & Vehicles"),
+            naturalKaraka = "Moon"
+        ),
+        VedicHouseInfo(
+            houseNumber = 5,
+            sanskritName = "Putra Bhava",
+            englishTitle = "House of Intellect & Past Karma",
+            significance = "Purva punya (accumulated past merit), creative genius, romance, intellect, and progeny.",
+            primaryDomains = listOf("Creative Intellect", "Speculative Gains", "Romance & Joy", "Higher Learning"),
+            naturalKaraka = "Jupiter"
+        ),
+        VedicHouseInfo(
+            houseNumber = 6,
+            sanskritName = "Shatru Bhava",
+            englishTitle = "House of Health & Overcoming Obstacles",
+            significance = "Daily discipline, resolving conflicts, physical immunity, overcoming debts, and service.",
+            primaryDomains = listOf("Vital Health & Routine", "Overcoming Competition", "Problem Solving", "Daily Work"),
+            naturalKaraka = "Mars & Saturn"
+        ),
+        VedicHouseInfo(
+            houseNumber = 7,
+            sanskritName = "Kalatra Bhava",
+            englishTitle = "House of Partnership & Marriage",
+            significance = "Spousal connection, significant one-on-one relationships, business alliances, and public dealings.",
+            primaryDomains = listOf("Marriage & Soulmate", "Business Partnerships", "Public Interactions", "Long-term Contracts"),
+            naturalKaraka = "Venus"
+        ),
+        VedicHouseInfo(
+            houseNumber = 8,
+            sanskritName = "Ayur Bhava",
+            englishTitle = "House of Transformation & Longevity",
+            significance = "Deep psychological regeneration, unearned wealth, research, occult wisdom, and profound life shifts.",
+            primaryDomains = listOf("Karmic Transformation", "Hidden Knowledge", "Shared Assets", "Regeneration"),
+            naturalKaraka = "Saturn"
+        ),
+        VedicHouseInfo(
+            houseNumber = 9,
+            sanskritName = "Dharma Bhava",
+            englishTitle = "House of Fortune & Higher Wisdom",
+            significance = "Spiritual purpose, father and mentors, fortune (bhagya), higher philosophy, and long-distance travel.",
+            primaryDomains = listOf("Divine Fortune", "Higher Philosophy", "Spiritual Mentors", "Expansive Journeys"),
+            naturalKaraka = "Jupiter"
+        ),
+        VedicHouseInfo(
+            houseNumber = 10,
+            sanskritName = "Karma Bhava",
+            englishTitle = "House of Career & Public Status",
+            significance = "Professional achievement, public reputation, leadership role, and societal contribution.",
+            primaryDomains = listOf("Career & Ambition", "Public Authority", "Life Legacy", "Social Recognition"),
+            naturalKaraka = "Mercury, Sun & Saturn"
+        ),
+        VedicHouseInfo(
+            houseNumber = 11,
+            sanskritName = "Labha Bhava",
+            englishTitle = "House of Gains & Realized Hopes",
+            significance = "Financial gains, realization of long-term desires, influential social circles, and older siblings.",
+            primaryDomains = listOf("Major Gains & Income", "Social Networks", "Fulfilled Ambitions", "Community Influence"),
+            naturalKaraka = "Jupiter"
+        ),
+        VedicHouseInfo(
+            houseNumber = 12,
+            sanskritName = "Vyaya Bhava",
+            englishTitle = "House of Solitude & Liberation",
+            significance = "Moksha (spiritual liberation), subconscious dreams, foreign residency, meditation, and letting go.",
+            primaryDomains = listOf("Spiritual Liberation", "Subconscious & Sleep", "Foreign Travels", "Solitude & Renewal"),
+            naturalKaraka = "Saturn & Ketu"
+        )
+    )
+
+    fun getHouseInfo(houseNumber: Int): VedicHouseInfo =
+        HOUSE_METADATA.getOrElse((houseNumber - 1).coerceIn(0, 11)) { HOUSE_METADATA[0] }
+
+    fun houseAtPoint(x: Float, y: Float): Int? {
+        val pt = Pt(x, y)
+        housePolygons.forEachIndexed { index, poly ->
+            if (isPointInPolygon(pt, poly)) return index + 1
+        }
+        return null
+    }
+
+    private fun isPointInPolygon(point: Pt, polygon: List<Pt>): Boolean {
+        var inside = false
+        var j = polygon.size - 1
+        for (i in polygon.indices) {
+            val xi = polygon[i].x
+            val yi = polygon[i].y
+            val xj = polygon[j].x
+            val yj = polygon[j].y
+            val intersect = ((yi > point.y) != (yj > point.y)) &&
+                    (point.x < (xj - xi) * (point.y - yi) / (yj - yi) + xi)
+            if (intersect) inside = !inside
+            j = i
+        }
+        return inside
+    }
 }

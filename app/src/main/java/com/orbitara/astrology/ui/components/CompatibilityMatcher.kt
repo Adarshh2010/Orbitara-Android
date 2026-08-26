@@ -1188,6 +1188,52 @@ private fun ReportCanvas(
 
         Spacer(modifier = Modifier.height(20.dp))
 
+        if (reading.synastryHighlights.isNotEmpty()) {
+            Text(
+                text = "SYNASTRY HIGHLIGHTS",
+                style = MaterialTheme.typography.labelSmall,
+                color = AccentGold,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Start,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            reading.synastryHighlights.forEach { highlight ->
+                Surface(
+                    color = SystemDarkElevated,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = highlight.icon,
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.padding(end = 8.dp)
+                            )
+                            Text(
+                                text = highlight.title,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = LabelPrimary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = highlight.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LabelSecondary,
+                            lineHeight = 18.sp,
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()

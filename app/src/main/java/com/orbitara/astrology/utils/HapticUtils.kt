@@ -14,7 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 // ═══════════════════════════════════════════════════════════
 
 enum class HapticFeedbackType {
-    Light, Medium, Heavy, Success, Warning, Error, Selection
+    Light, Medium, Heavy, Success, Warning, Error, Selection, CelestialResonance, HarmonicPulse
 }
 
 class CosmicHapticManager(private val context: Context) {
@@ -29,15 +29,25 @@ class CosmicHapticManager(private val context: Context) {
     fun play(type: HapticFeedbackType) {
         if (vibrator == null || !vibrator.hasVibrator()) return
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val effect = when (type) {
-                HapticFeedbackType.Light -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
-                HapticFeedbackType.Medium -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
-                HapticFeedbackType.Heavy -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
-                HapticFeedbackType.Success -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK) // Fallback for success
-                HapticFeedbackType.Warning -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
-                HapticFeedbackType.Error -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
-                HapticFeedbackType.Selection -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
+                HapticFeedbackType.Light -> VibrationEffect.createOneShot(12L, VibrationEffect.DEFAULT_AMPLITUDE)
+                HapticFeedbackType.Medium -> VibrationEffect.createOneShot(25L, VibrationEffect.DEFAULT_AMPLITUDE)
+                HapticFeedbackType.Heavy -> VibrationEffect.createOneShot(45L, VibrationEffect.DEFAULT_AMPLITUDE)
+                HapticFeedbackType.Success -> VibrationEffect.createWaveform(longArrayOf(0, 20, 60, 35), intArrayOf(0, 120, 0, 200), -1)
+                HapticFeedbackType.Warning -> VibrationEffect.createWaveform(longArrayOf(0, 30, 40, 30), intArrayOf(0, 150, 0, 180), -1)
+                HapticFeedbackType.Error -> VibrationEffect.createWaveform(longArrayOf(0, 40, 50, 60), intArrayOf(0, 200, 0, 255), -1)
+                HapticFeedbackType.Selection -> VibrationEffect.createOneShot(8L, 90)
+                HapticFeedbackType.CelestialResonance -> VibrationEffect.createWaveform(
+                    longArrayOf(0, 18, 50, 30, 60, 45),
+                    intArrayOf(0, 70, 0, 140, 0, 220),
+                    -1
+                )
+                HapticFeedbackType.HarmonicPulse -> VibrationEffect.createWaveform(
+                    longArrayOf(0, 15, 45, 25),
+                    intArrayOf(0, 90, 0, 160),
+                    -1
+                )
             }
             vibrator.vibrate(effect)
         } else {
@@ -47,8 +57,9 @@ class CosmicHapticManager(private val context: Context) {
                 HapticFeedbackType.Light, HapticFeedbackType.Selection -> 10L
                 HapticFeedbackType.Medium -> 20L
                 HapticFeedbackType.Heavy -> 30L
-                HapticFeedbackType.Success -> 40L
+                HapticFeedbackType.Success, HapticFeedbackType.HarmonicPulse -> 40L
                 HapticFeedbackType.Warning, HapticFeedbackType.Error -> 50L
+                HapticFeedbackType.CelestialResonance -> 80L
             }
             @Suppress("DEPRECATION")
             vibrator.vibrate(duration)
