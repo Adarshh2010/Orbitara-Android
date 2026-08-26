@@ -99,7 +99,7 @@ object ProvocativeQuestions {
             "Will I get the career status & raise I deserve?",
             "Should I switch jobs or start a new venture now?",
             "When will my professional breakthrough happen?",
-            "What hidden career advantage does $signName give me?",
+            "What hidden career advantage do my placements give me?",
             "Is a major promotion or leadership role coming?"
         )
 
