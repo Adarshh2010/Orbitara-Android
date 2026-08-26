@@ -119,6 +119,7 @@ fun CosmicProfileBuildingScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()
 
     /** Real stages, in the order they execute. The label is what the user is told. */
     val stageLabels = remember {
@@ -213,6 +214,7 @@ fun CosmicProfileBuildingScreen(
         progress = 1f
 
         finished = true
+        haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.CelestialResonance)
         delay(2200)
         onNext()
     }

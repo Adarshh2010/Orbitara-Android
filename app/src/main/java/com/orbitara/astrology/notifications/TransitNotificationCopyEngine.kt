@@ -317,14 +317,24 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
         }
     }
 
+    private val MORNING_HOOKS = listOf(
+        Pair("Today's Cosmic Focus: Quiet Clarity", "A subtle tension between speed and patience arrives today. Tap for your personalized reading."),
+        Pair("Celestial Shift: Strategic Timing", "An unexpected conversation may shift your priorities today. See how the planets guide you."),
+        Pair("Your Morning Reading is Ready", "Today's planetary alignment highlights a key relationship decision. Tap to reveal your guidance."),
+        Pair("Cosmic Atmosphere: Unspoken Boundaries", "The morning sky calls for emotional discipline before acting. See what your stars advise."),
+        Pair("Planetary Rhythm: Fresh Momentum", "A breakthrough moment is possible today if you stay grounded. Tap to read your full forecast.")
+    )
+
     private fun morningFallback(user: UserProfile): NotificationCopy {
         val name = user.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Seeker"
         val sign = user.zodiacSign?.name ?: "your sign"
-        val moon = PlanetaryTransitEngine.moonPhaseName()
+        val hookIndex = variantIndexForToday(MORNING_HOOKS.size, 17)
+        val hook = MORNING_HOOKS[hookIndex]
+
         return NotificationCopy(
-            title = "Your chart just updated, $name",
-            body  = "Moon is $moon in $sign season. Today's planetary energy is personalized and ready.",
-            autoAskQuestion = "The Moon is $moon today. What specific energy and themes are active for me as a $sign right now?"
+            title = hook.first,
+            body  = "$name, ${hook.second}",
+            autoAskQuestion = "What is the most important cosmic guidance and situation to prepare for today as a $sign?"
         )
     }
 

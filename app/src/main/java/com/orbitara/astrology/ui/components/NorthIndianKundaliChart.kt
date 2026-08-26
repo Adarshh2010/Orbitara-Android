@@ -2,18 +2,38 @@ package com.orbitara.astrology.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -37,16 +58,22 @@ import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.KundaliChartLayout
 import com.orbitara.astrology.data.NatalChartData
 import com.orbitara.astrology.data.PlanetPosition
 import com.orbitara.astrology.data.getPlanetColor
 import com.orbitara.astrology.theme.AccentBlue
+import com.orbitara.astrology.theme.AccentGold
+import com.orbitara.astrology.theme.CardBackground
 import com.orbitara.astrology.theme.DestructiveRed
+import com.orbitara.astrology.theme.LabelPrimary
 import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.LabelTertiary
 import com.orbitara.astrology.theme.SeparatorColor
 import com.orbitara.astrology.theme.SystemDarkElevated
+import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.rememberHapticFeedback
 
 /**
  * A North Indian kundali, drawn the way one is actually drawn.
@@ -55,24 +82,8 @@ import com.orbitara.astrology.theme.SystemDarkElevated
  * counter-clockwise — and the numbers written into them are rashis, rotating with the
  * ascendant. Planets appear as the conventional two-letter Vedic abbreviations, ordered by
  * degree within the sign, with retrogression marked.
- *
- * Four things were wrong with the previous version, all of them visible to anyone who can
- * read a kundali:
- *
- * - The ascendant was drawn twice. The ephemeris returns it inside the planet array, so it
- *   was plotted in house 1 as a body with an arrow glyph *and* labelled separately above
- *   the same compartment — where the label landed 18dp outside the diamond.
- * - Bodies used tropical glyphs (☉ ☽ ♂). Those belong on a Western wheel; a kundali is
- *   written in abbreviations.
- * - Sign numbers were placed 14dp below each compartment's centre, which is outside the
- *   compartment for eight of the twelve, and every planet in a house was concatenated onto
- *   one unbounded line that ran straight through the frame.
- * - An unrecognised ascendant fell back to Aries, so a chart with no usable ascendant was
- *   labelled completely and incorrectly rather than left unlabelled.
- *
- * Geometry, abbreviations and sign arithmetic live in [KundaliChartLayout] so the share
- * card and the printed poster draw the same chart from the same rules.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NorthIndianKundaliChart(
     chartData: NatalChartData?,
@@ -80,21 +91,67 @@ fun NorthIndianKundaliChart(
     showKey: Boolean = true,
     ascendantIsApproximate: Boolean = false,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        KundaliSquare(chartData = chartData)
+    var selectedHouse by remember { mutableStateOf<Int?>(null) }
+    val haptic = rememberHapticFeedback()
 
-        // A kundali is only self-explanatory to someone who already reads one. Without a
-        // key, "Su Mo Ke" is a chart the user cannot check against anything — and the
-        // placement list that spells the names out sits behind another tap.
+    Column(modifier = modifier.fillMaxWidth()) {
+        Surface(
+            color = AccentGold.copy(alpha = 0.12f),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(bottom = 10.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = AccentGold,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = "Tap any house to inspect its rulers & life domain",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AccentGold,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+
+        KundaliSquare(
+            chartData = chartData,
+            selectedHouse = selectedHouse,
+            onHouseTapped = { house ->
+                haptic.play(HapticFeedbackType.Light)
+                selectedHouse = house
+            }
+        )
+
         if (showKey && chartData != null) {
             KundaliKey(chart = chartData, ascendantIsApproximate = ascendantIsApproximate)
+        }
+
+        if (selectedHouse != null && chartData != null) {
+            VedicHouseInspectorSheet(
+                houseNumber = selectedHouse!!,
+                chartData = chartData,
+                onDismiss = { selectedHouse = null }
+            )
         }
     }
 }
 
 /** The square itself. Split out so the key below it does not have to share its scope. */
 @Composable
-private fun KundaliSquare(chartData: NatalChartData?) {
+private fun KundaliSquare(
+    chartData: NatalChartData?,
+    selectedHouse: Int? = null,
+    onHouseTapped: ((Int) -> Unit)? = null,
+) {
     val textMeasurer = rememberTextMeasurer()
     val description = chartData?.let { KundaliChartLayout.describe(it) }
         ?: "North Indian kundali. Chart not available."
@@ -109,8 +166,29 @@ private fun KundaliSquare(chartData: NatalChartData?) {
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            // The kundali is square by definition; centre it in whatever box it is given.
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(chartData) {
+                    if (onHouseTapped != null) {
+                        detectTapGestures { offset ->
+                            val side = minOf(size.width, size.height)
+                            val originX = (size.width - side) / 2f
+                            val originY = (size.height - side) / 2f
+                            if (offset.x >= originX && offset.x <= originX + side &&
+                                offset.y >= originY && offset.y <= originY + side
+                            ) {
+                                val normX = (offset.x - originX) / side
+                                val normY = (offset.y - originY) / side
+                                val hitHouse = KundaliChartLayout.houseAtPoint(normX, normY)
+                                if (hitHouse != null) {
+                                    onHouseTapped(hitHouse)
+                                }
+                            }
+                        }
+                    }
+                }
+        ) {
             val side = minOf(size.width, size.height)
             val originX = (size.width - side) / 2f
             val originY = (size.height - side) / 2f
@@ -120,10 +198,6 @@ private fun KundaliSquare(chartData: NatalChartData?) {
 
             val ascendantRashi = chartData?.let { KundaliChartLayout.ascendantRashi(it) }
 
-            // Lagna wash, drawn first so the frame sits on top of it. This marks house 1
-            // now that the stray "As" label — which landed outside the diamond anyway — is
-            // gone. A reader of North Indian charts already knows the top diamond is the
-            // lagna; one who does not is told in the key below the square.
             if (ascendantRashi != null) {
                 val lagna = Path().apply {
                     val vertices = KundaliChartLayout.housePolygons[0]
@@ -135,8 +209,17 @@ private fun KundaliSquare(chartData: NatalChartData?) {
                 drawPath(path = lagna, color = AccentBlue.copy(alpha = 0.10f))
             }
 
-            // Frame: the outer square carries more weight than the internal divisions, the
-            // way it does in print.
+            if (selectedHouse != null && selectedHouse in 1..12) {
+                val selectedPoly = Path().apply {
+                    val vertices = KundaliChartLayout.housePolygons[selectedHouse - 1]
+                    val first = at(vertices.first())
+                    moveTo(first.x, first.y)
+                    vertices.drop(1).forEach { lineTo(at(it).x, at(it).y) }
+                    close()
+                }
+                drawPath(path = selectedPoly, color = AccentGold.copy(alpha = 0.22f))
+            }
+
             val frameColor = SeparatorColor.copy(alpha = 0.85f)
             val innerColor = SeparatorColor.copy(alpha = 0.6f)
             val frameWidth = (side * 0.0055f).coerceAtLeast(1.4.dp.toPx())
@@ -408,3 +491,255 @@ private fun placeGlyphs(
 }
 
 private val GLYPH_SCALES = floatArrayOf(1f, 0.92f, 0.84f, 0.76f, 0.68f, 0.6f, 0.52f)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VedicHouseInspectorSheet(
+    houseNumber: Int,
+    chartData: NatalChartData,
+    onDismiss: () -> Unit,
+) {
+    val info = KundaliChartLayout.getHouseInfo(houseNumber)
+    val ascendant = KundaliChartLayout.ascendantRashi(chartData)
+    val rashi = ascendant?.let { KundaliChartLayout.signInHouse(it, houseNumber) }
+    val rashiName = rashi?.let { KundaliChartLayout.signLabel(it) } ?: "Unknown"
+    
+    val occupants = chartData.planets.filter { it.house == houseNumber && !it.name.equals("Ascendant", ignoreCase = true) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = CardBackground,
+        dragHandle = null,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 20.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            // Header Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "House $houseNumber • ${info.sanskritName}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = AccentGold,
+                    )
+                    Text(
+                        text = info.englishTitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = LabelPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = LabelSecondary
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Rasi & Natural Karaka Card
+            Surface(
+                color = SystemDarkElevated,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(
+                            text = "RULING RASHI",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LabelTertiary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = rashiName,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = LabelPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = "NATURAL SIGNIFICATOR",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LabelTertiary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = info.naturalKaraka,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = AccentGold,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Significance
+            Text(
+                text = "ASTROLOGICAL SIGNIFICANCE",
+                style = MaterialTheme.typography.labelSmall,
+                color = LabelTertiary,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = info.significance,
+                style = MaterialTheme.typography.bodyMedium,
+                color = LabelSecondary,
+                lineHeight = 22.sp
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Primary Life Domains (Tags)
+            Text(
+                text = "PRIMARY LIFE DOMAINS",
+                style = MaterialTheme.typography.labelSmall,
+                color = LabelTertiary,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                for (domain in info.primaryDomains.take(2)) {
+                    Surface(
+                        color = SystemDarkElevated,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = domain,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LabelPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+            if (info.primaryDomains.size > 2) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    for (domain in info.primaryDomains.drop(2)) {
+                        Surface(
+                            color = SystemDarkElevated,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = domain,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LabelPrimary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Occupying Planets
+            Text(
+                text = "OCCUPYING PLANETS (${occupants.size})",
+                style = MaterialTheme.typography.labelSmall,
+                color = LabelTertiary,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (occupants.isEmpty()) {
+                Surface(
+                    color = SystemDarkElevated.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "No direct planetary occupants in this house. Its results are guided by the lord of $rashiName.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LabelTertiary,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            } else {
+                for (planet in occupants) {
+                    OccupantPlanetRow(planet = planet)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun OccupantPlanetRow(planet: PlanetPosition) {
+    val isRetro = planet.isRetrograde
+    val degreeText = if (planet.degree.isNotBlank()) planet.degree else "Direct"
+    Surface(
+        color = SystemDarkElevated,
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .background(Color(getPlanetColor(planet.name)), RoundedCornerShape(5.dp))
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = if (isRetro) "${planet.name} (Retrograde)" else planet.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (isRetro) DestructiveRed else LabelPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Text(
+                text = degreeText,
+                style = MaterialTheme.typography.bodySmall,
+                color = LabelSecondary
+            )
+        }
+    }
+}

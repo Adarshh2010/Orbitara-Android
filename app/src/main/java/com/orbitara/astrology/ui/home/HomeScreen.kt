@@ -1045,20 +1045,29 @@ fun HomeScreen(
                         )
                         IconButton(
                             onClick = {
-                                dailyHoroscopeResult?.text?.let { text ->
+                                dailyHoroscopeResult?.let { horoscope ->
                                     haptic.play(HapticFeedbackType.Medium)
-                                    com.orbitara.astrology.utils.ShareUtils.shareReading(
-                                        context = context,
-                                        title = "Today's Horoscope",
-                                        body = text,
-                                        userName = userProfile.name,
-                                    )
+                                    scope.launch(Dispatchers.IO) {
+                                        val storyBitmap = ShareableDailyStoryCard.createStoryBitmap(
+                                            context = context,
+                                            userProfile = userProfile,
+                                            horoscope = horoscope,
+                                            dateString = todayDateString
+                                        )
+                                        ImageShareHelper.shareBitmap(
+                                            context = context,
+                                            bitmap = storyBitmap,
+                                            cardType = "daily_story",
+                                            shareText = "My celestial forecast for today, from Orbitara.",
+                                            chooserTitle = "Share Your Daily Forecast"
+                                        )
+                                    }
                                 }
                             },
                             enabled = dailyHoroscopeResult?.text?.isNotBlank() == true,
                             modifier = Modifier.size(32.dp)
                         ) {
-                            Icon(Icons.Rounded.Share, contentDescription = "Share horoscope", tint = AccentBlue)
+                            Icon(Icons.Rounded.IosShare, contentDescription = "Share horoscope story", tint = AccentGold)
                         }
                     }
                     Spacer(modifier = Modifier.height(24.dp))
