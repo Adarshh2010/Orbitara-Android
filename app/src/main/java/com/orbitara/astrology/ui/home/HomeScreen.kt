@@ -319,7 +319,7 @@ fun HomeScreen(
                                 tint = LabelPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
-                            if (isCosmicWeatherUnread || !isHoroscopeRevealed) {
+                            if (isCosmicWeatherUnread || !isHoroscopeRevealed || UserManager.hasUnreadCelestialEvents(context)) {
                                 // Slow pulse on the unread dot — enough motion to catch
                                 // the eye on the way past, not enough to be a distraction.
                                 val dotPulse = rememberInfiniteTransition(label = "unreadDot")
@@ -576,120 +576,7 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // ── ORBA FLAGSHIP EXPERIENCE CARD ──
-                    Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(CosmicRadius.Large.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            Color(0xFF181528).copy(alpha = 0.85f),
-                                            Color(0xFF0F0E17).copy(alpha = 0.85f)
-                                        )
-                                    )
-                                )
-                                .border(
-                                    width = 1.dp,
-                                    brush = Brush.linearGradient(
-                                        listOf(
-                                            AccentGold.copy(alpha = 0.45f),
-                                            AccentBlue.copy(alpha = 0.35f),
-                                            Color.White.copy(alpha = 0.1f)
-                                        )
-                                    ),
-                                    shape = RoundedCornerShape(CosmicRadius.Large.dp)
-                                )
-                                .pressable(onClick = onNavigateToVoid)
-                                .padding(18.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // Glowing Orb Miniature
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            Brush.radialGradient(
-                                                listOf(
-                                                    Color(0xFFFFFBEB),
-                                                    Color(0xFFFDE68A).copy(alpha = 0.8f),
-                                                    Color(0xFF6366F1).copy(alpha = 0.4f),
-                                                    Color.Transparent
-                                                )
-                                            )
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .clip(CircleShape)
-                                            .background(Color.White)
-                                    )
-                                }
 
-                                Spacer(modifier = Modifier.width(16.dp))
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = "ORBA",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = LabelPrimary,
-                                            fontWeight = FontWeight.SemiBold,
-                                            letterSpacing = 0.5.sp
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(AccentGold.copy(alpha = 0.15f))
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(
-                                                text = "RESET",
-                                                style = OrbitaraEyebrow,
-                                                color = AccentGold,
-                                                fontSize = 10.sp
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "Release what's occupying your mind in a 60-second ritual.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = LabelSecondary,
-                                        lineHeight = 18.sp
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(12.dp))
-
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(AccentGold.copy(alpha = 0.18f))
-                                        .border(0.5.dp, AccentGold.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
-                                        .padding(horizontal = 14.dp, vertical = 7.dp)
-                                ) {
-                                    Text(
-                                        text = "OPEN",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = AccentIvory,
-                                        fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = 0.5.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(20.dp))
 
                     // ── ONE CONTEXTUAL FOLLOW-UP ──
                     //
@@ -815,7 +702,7 @@ fun HomeScreen(
                                 onValueChange = { quickAskQuery = it },
                                 placeholder = {
                                     Text(
-                                        text = "What does my chart say about...",
+                                        text = "What's on your mind...",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = LabelTertiary
                                     )
@@ -1121,55 +1008,15 @@ fun HomeScreen(
                             
                             Spacer(modifier = Modifier.height(10.dp))
                             
-                            // 2. The Key Action (DO)
-                            val doAdvice = when (sign.name.lowercase()) {
-                                "aries" -> "Initiate bold movement early; channel cardinal fire into one high-leverage goal."
-                                "taurus" -> "Anchor into steady physical routines; prioritize financial and emotional grounding today."
-                                "gemini" -> "Lead with clear, direct dialogue; write down your best idea before distractions take over."
-                                "cancer" -> "Trust your intuitive gut feeling; carve out 15 minutes of quiet sanctuary to recharge."
-                                "leo" -> "Radiate generous creative confidence; uplift those around you and lead with your heart."
-                                "virgo" -> "Focus on practical optimization; organize key tasks without chasing instant perfection."
-                                "libra" -> "Make decisive choices from your inner truth; set a clear personal boundary with grace."
-                                "scorpio" -> "Channel your emotional depth into quiet mastery; release what no longer serves your path."
-                                "sagittarius" -> "Expand your horizon through fresh learning; plan an upcoming journey or milestone."
-                                "capricorn" -> "Take deliberate, disciplined steps toward your long-term peak; your patience pays off."
-                                "aquarius" -> "Express your innovative viewpoint; connect with like-minded allies on visionary projects."
-                                "pisces" -> "Ground your rich creative dreams into physical art or focused execution today."
-                                else -> "Stay centered in deliberate action and protect your mental focus throughout the day."
-                            }
+                            // 2. The Key Action (DO) - Dynamic from daily horoscope
+                            val doAdvice = dailyHoroscopeResult?.todo?.takeIf { it.isNotBlank() } 
+                                ?: "Stay centered in deliberate action and protect your mental focus throughout the day."
                             
                             Row(verticalAlignment = Alignment.Top) {
-                                Text(text = "✦ ", color = SuccessGreen, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 Column {
-                                    Text(text = "Cosmic Do:", style = MaterialTheme.typography.labelSmall, color = SuccessGreen, fontWeight = FontWeight.Bold)
+                                    Text(text = "Tip of the day:", style = MaterialTheme.typography.labelSmall, color = SuccessGreen, fontWeight = FontWeight.Bold)
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     Text(text = doAdvice, style = MaterialTheme.typography.bodySmall, color = LabelPrimary, lineHeight = 18.sp)
-                                }
-                            }
-                            
-                            Spacer(modifier = Modifier.height(10.dp))
-                            
-                            // 3. The Caution (AVOID)
-                            val avoidAdvice = when (sign.name.lowercase()) {
-                                "aries" -> "Avoid impulsive friction or rushing arguments when others move slower than you."
-                                "taurus" -> "Avoid stubborn resistance to necessary change or over-comfort habits."
-                                "gemini" -> "Avoid scattering your mental focus across multiple unfinished tabs or conversations."
-                                "cancer" -> "Avoid taking on emotional burdens that are not yours to carry."
-                                "leo" -> "Avoid demanding instant validation or letting pride steer critical decisions."
-                                "virgo" -> "Avoid harsh self-criticism or over-analyzing minor details."
-                                "libra" -> "Avoid people-pleasing compromises that violate your authentic alignment."
-                                "scorpio" -> "Avoid holding onto unsaid resentment or trying to micromanage outcomes."
-                                "sagittarius" -> "Avoid over-promising timelines or neglecting grounded preparation."
-                                "capricorn" -> "Avoid all-work exhaustion; make room for genuine connection and rest."
-                                "aquarius" -> "Avoid intellectual detachment when emotional presence is needed."
-                                "pisces" -> "Avoid escapism or vague procrastination when practical decisions are required."
-                                else -> "Avoid reacting impulsively; pause and breathe before important commitments."
-                            }
-                            
-                            Row(verticalAlignment = Alignment.Top) {
-                                Text(text = "✕ ", color = EnergyLove, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Column {
-                                    Text(text = "Cosmic Avoid:", style = MaterialTheme.typography.labelSmall, color = EnergyLove, fontWeight = FontWeight.Bold)
-                                    Text(text = avoidAdvice, style = MaterialTheme.typography.bodySmall, color = LabelPrimary, lineHeight = 18.sp)
                                 }
                             }
                             
@@ -1222,7 +1069,7 @@ fun HomeScreen(
                         Column {
                             Text(text = "Love & Harmony", style = MaterialTheme.typography.titleMedium, color = LabelPrimary)
                             Spacer(modifier = Modifier.height(2.dp))
-                            Text(text = "${(loveScore * 100).toInt()} / 100 guidance index", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
+                            Text(text = "${(loveScore * 100).toInt()}% guidance index", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
                         }
                     }
                     Spacer(modifier = Modifier.height(20.dp))
@@ -1234,7 +1081,7 @@ fun HomeScreen(
                         Column {
                             Text(text = "Mind & Intellect", style = MaterialTheme.typography.titleMedium, color = LabelPrimary)
                             Spacer(modifier = Modifier.height(2.dp))
-                            Text(text = "${(mindScore * 100).toInt()} / 100 guidance index", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
+                            Text(text = "${(mindScore * 100).toInt()}% guidance index", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
                         }
                     }
                     Spacer(modifier = Modifier.height(20.dp))
@@ -1246,7 +1093,20 @@ fun HomeScreen(
                         Column {
                             Text(text = "Career & Discipline", style = MaterialTheme.typography.titleMedium, color = LabelPrimary)
                             Spacer(modifier = Modifier.height(2.dp))
-                            Text(text = "${(careerScore * 100).toInt()} / 100 guidance index", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
+                            Text(text = "${(careerScore * 100).toInt()}% guidance index", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    // Finances / Money
+                    val moneyScore = dailyHoroscopeResult?.categoryScores?.get("finances") ?: 0.5f
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(AccentGold))
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column {
+                            Text(text = "Finances & Wealth", style = MaterialTheme.typography.titleMedium, color = LabelPrimary)
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(text = "${(moneyScore * 100).toInt()}% guidance index", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
                         }
                     }
 
@@ -1376,7 +1236,7 @@ fun HomeScreen(
                         .padding(horizontal = CosmicSpacing.Medium.dp, vertical = CosmicSpacing.Small.dp)
                 ) {
                     Text(
-                        text = "Cosmic Notifications",
+                        text = "What's happening",
                         style = MaterialTheme.typography.headlineSmall,
                         color = LabelPrimary,
                         fontWeight = FontWeight.Bold
@@ -1408,14 +1268,27 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Cosmic Weather Update", style = MaterialTheme.typography.titleMedium, color = LabelPrimary, fontWeight = FontWeight.Bold)
+                                    Text("Today's sky shifted", style = MaterialTheme.typography.titleMedium, color = LabelPrimary, fontWeight = FontWeight.Bold)
                                     if (isCosmicWeatherUnread) {
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFFF3B30)))
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text("Verified live planetary positions updated for today.", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
+                                // Dynamic transit summary from live sky state
+                                val weatherSummary = when (val sky = liveSky) {
+                                    is LiveSkyState.Live -> {
+                                        val parts = mutableListOf<String>()
+                                        sky.planets.firstOrNull { it.isRetrograde && it.name != "Moon" }
+                                            ?.let { parts.add("${it.name} is retrograde") }
+                                        sky.planets.firstOrNull { it.name == "Moon" && it.rasiName.isNotBlank() }
+                                            ?.let { parts.add("Moon in ${it.rasiName}") }
+                                        if (parts.isEmpty()) "Planetary positions updated for today."
+                                        else parts.joinToString(". ") + "."
+                                    }
+                                    else -> "Planetary positions updated for today."
+                                }
+                                Text(weatherSummary, style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
                             }
                         }
                     }
@@ -1445,16 +1318,95 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Today's Horoscope Ready", style = MaterialTheme.typography.titleMedium, color = LabelPrimary, fontWeight = FontWeight.Bold)
+                                    Text("Your reading is here", style = MaterialTheme.typography.titleMedium, color = LabelPrimary, fontWeight = FontWeight.Bold)
                                     if (!isHoroscopeRevealed) {
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFFF3B30)))
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text("Your general Sun-sign guidance for today is ready.", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
+                                Text("Today's chart reading is waiting. It is specific to your placements.", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
                             }
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Notification Items: Celestial Events
+                    val celestialDisplayEvents = remember {
+                        com.orbitara.astrology.data.CosmicEventsRepository.displayEvents()
+                            .filter { it.isActive || it.isImminent }
+                    }
+                    celestialDisplayEvents.forEach { event ->
+                        val isUnread = UserManager.isCelestialEventUnread(context, event.id)
+                        val iconColor = when {
+                            event.isActive -> Color(0xFF34C759)
+                            event.isImminent -> Color(0xFFFF9500)
+                            else -> AccentBlue
+                        }
+                        IosGroupedCard {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        UserManager.markCelestialEventRead(context, event.id)
+                                        showNotificationCenterSheet = false
+                                        // Switch to Explore tab to show events
+                                        com.orbitara.astrology.data.DeepLinkRouter.pendingTab.value =
+                                            com.orbitara.astrology.data.DeepLinkTab.Explore
+                                    }
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(iconColor.copy(alpha = 0.2f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (event.isActive)
+                                            Icons.Rounded.Visibility
+                                        else
+                                            Icons.Rounded.Schedule,
+                                        contentDescription = null,
+                                        tint = iconColor,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = event.title,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = LabelPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        if (isUnread) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFFFF3B30))
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = if (event.isActive)
+                                            "${event.type.label} happening now — ${event.subtitle}"
+                                        else
+                                            "${event.type.label} on ${event.displayDate} — ${event.subtitle}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = LabelSecondary,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
                     }
 
                     Spacer(modifier = Modifier.height(32.dp))

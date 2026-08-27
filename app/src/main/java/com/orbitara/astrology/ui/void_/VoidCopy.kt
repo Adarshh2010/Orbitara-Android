@@ -1,29 +1,21 @@
 package com.orbitara.astrology.ui.void_
 
 /**
- * The voice of VOID, as curated pools.
+ * The voice of ORBA — inspired by the Pixel Thoughts meditation experience.
  *
- * ## Why these words exist as their own file
+ * ## Tone
  *
- * VOID's copy does the emotional work. The visuals create atmosphere; the words create
- * meaning. A generic meditation app says "breathe deeply" and "let go of tension". VOID
- * says "You don't have to solve it right now" — which is what a thoughtful friend would
- * say, and what a meditation app would never say because it is not instructional enough.
+ * Messages match the Pixelthoughts philosophy:
+ * - Short, calming, human
+ * - Never instructional or spiritual
+ * - Focus on perspective and letting go
+ * - The visual does the work; the words guide gently
  *
- * ## Tone rules
+ * ## Font context
  *
- * - Short. Most messages are under 12 words.
- * - Human. Written as if one person is speaking quietly to another.
- * - Never spiritual. No "the universe", no "manifest", no "energy".
- * - Never instructional. No "breathe deeply", no "focus your attention".
- * - Never patronising. No "you're doing great", no "well done".
- * - Slightly mysterious. The best messages make the reader pause.
- *
- * ## How selection works
- *
- * Each phase draws from its pool without replacement within a session.
- * Across sessions, the same pool is used but the shuffle differs,
- * so a returning user hears familiar but not identical pacing.
+ * Pixelthoughts uses "Coming Soon" (cursive) for messages.
+ * In Orbitara we use Cormorant Garamond (serif) which achieves
+ * a similar emotional register — warm, personal, not clinical.
  */
 object VoidCopy {
 
@@ -113,19 +105,19 @@ object VoidCopy {
     // ═══════════════════════════════════════════════════════════
 
     const val COMPLETE_HEADLINE = "It's still there.\nIt just feels smaller."
-    const val LEAVE_IT = "Leave it here"
-    const val LOOK_CLOSER = "Look closer"
+    const val LEAVE_IT = "LEAVE IT HERE"
+    const val LOOK_CLOSER = "LOOK CLOSER"
 
     const val LOOK_CLOSER_PROMPT = "Want to see what your chart\nsays about this?"
-    const val ASK_YOUR_SKY = "Ask your sky"
+    const val ASK_YOUR_SKY = "ASK YOUR SKY"
 
     // ═══════════════════════════════════════════════════════════
     //  Input screen
     // ═══════════════════════════════════════════════════════════
 
-    const val INPUT_QUESTION = "What's taking up\ntoo much space in your head?"
-    const val INPUT_PLACEHOLDER = "Put your thought in the star..."
-    const val INPUT_CONTINUE = "LET GO"
+    const val INPUT_QUESTION = "Put a stressful thought\nin the star"
+    const val INPUT_PLACEHOLDER = "What's bothering you?..."
+    const val INPUT_CONTINUE = "DONE"
 
     // ═══════════════════════════════════════════════════════════
     //  Share card (anonymous)

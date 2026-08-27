@@ -29,12 +29,14 @@ object DailyNotificationManager {
     const val ACTION_SHOW_SLOT = "com.orbitara.astrology.action.SHOW_NOTIFICATION_SLOT"
     const val TYPE_MORNING         = "type_morning"
     const val TYPE_MORNING_TAROT   = "type_morning_tarot"
+    const val TYPE_COSMIC_WEATHER  = "type_cosmic_weather"
     const val TYPE_AFTERNOON_VENUS = "type_afternoon_venus"
     const val TYPE_EVENING_MARS    = "type_evening_mars"
     const val TYPE_NIGHT_JOURNAL   = "type_night_journal"
 
     private const val ALARM_REQ_CODE_MORNING = 8801
     private const val ALARM_REQ_CODE_TAROT = 8805
+    private const val ALARM_REQ_CODE_COSMIC_WEATHER = 8806
     private const val ALARM_REQ_CODE_AFTERNOON = 8802
     private const val ALARM_REQ_CODE_EVENING = 8803
     private const val ALARM_REQ_CODE_NIGHT = 8804
@@ -118,6 +120,8 @@ object DailyNotificationManager {
             "Morning reading", "Today's chart and the transit that matters most", defaultEnabled = true),
         Slot(TYPE_MORNING_TAROT, ALARM_REQ_CODE_TAROT, 9, 0,
             "Daily card", "A reminder to draw your card for the day", defaultEnabled = false),
+        Slot(TYPE_COSMIC_WEATHER, ALARM_REQ_CODE_COSMIC_WEATHER, 12, 0,
+            "Cosmic weather", "When the sky shifts — sign changes, retrogrades, and rare alignments", defaultEnabled = false),
         Slot(TYPE_AFTERNOON_VENUS, ALARM_REQ_CODE_AFTERNOON, 13, 30,
             "Afternoon window", "Afternoon window on personal alignment", defaultEnabled = false),
         Slot(TYPE_EVENING_MARS, ALARM_REQ_CODE_EVENING, 17, 30,

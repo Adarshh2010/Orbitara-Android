@@ -9,18 +9,19 @@ import com.orbitara.astrology.data.UserProfile
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Generates crispy, Zomato/Swiggy-style notification copy for real transit events.
+ * Generates notification copy for real transit events in Co-Star/Nebula tone.
  *
  * Two-tier strategy:
  *  1. Instant offline templates — always available, personalised by name + event
  *  2. AI-generated copy via backend proxy — richer, premium feel, 8s timeout fallback
  *
- * Copy philosophy (mirroring Zomato/Swiggy):
- *  - Short title (≤50 chars), bold claim, no fluff
- *  - Body (≤120 chars) is the hook — make them need to tap
+ * Copy philosophy (Co-Star tone):
+ *  - Short title (≤50 chars), planet-first, decisive
+ *  - Body (≤120 chars) is blunt and slightly commanding — tell them what to do
  *  - No emoji anywhere. Plain words read as written by a person; a decorated title reads
  *    as generated, and that is the one impression this app cannot afford.
  *  - Never generic ("Venus moves today") — always specific to THE event
+ *  - Tone: part therapist, part oracle. Slight urgency without being dramatic.
  */
 object TransitNotificationCopyEngine {
 
@@ -162,16 +163,18 @@ object TransitNotificationCopyEngine {
         val sign = user.zodiacSign?.name ?: "unknown sign"
         val eventDesc = buildEventDescription(event)
 
-        val prompt = """You are writing a push notification for an astrology app.
-Style: Zomato/Swiggy — crispy, urgent, one-line hooks. No fluff. First name: $name, Sun sign: $sign.
+        val prompt = """You are writing a push notification for a premium astrology app.
+Style: Co-Star astrology app — blunt, planet-first, one decisive sentence. Part therapist,
+part oracle. No fluff, no motivational poster language. Tell them what the sky is doing
+and what they should do about it. First name: $name, Sun sign: $sign.
 Transit event happening RIGHT NOW: $eventDesc
 
 Never use emojis, emoticons, or decorative symbols. Plain text only — a single emoji makes the
 notification read as automated and undoes the human voice the app depends on.
 
 Return EXACTLY this format (3 lines, nothing else):
-TITLE: [max 50 chars, name the actual event, no emoji]
-BODY: [max 100 chars, make them need to open the app]
+TITLE: [max 50 chars, name the planet and what it is doing, no emoji]
+BODY: [max 100 chars, blunt and direct — tell them what this means for them]
 ASK: [a natural question they'd ask about this event — used to auto-fill the chat]"""
 
         return withTimeoutOrNull(8_000L) {
@@ -266,6 +269,20 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
                     )
                 }
 
+                // If a major celestial event is active or imminent, feature it in the
+                // morning notification. A Blood Moon or meteor shower is a more
+                // compelling reason to open the app than a generic transit reading.
+                val celestialEvent = com.orbitara.astrology.data.CosmicEventsRepository.activeEvents().firstOrNull()
+                    ?: com.orbitara.astrology.data.CosmicEventsRepository.imminentEvents().firstOrNull()
+                if (celestialEvent != null) {
+                    val statusText = if (celestialEvent.isActive) "happening now" else "in ${celestialEvent.daysUntil} days"
+                    return NotificationCopy(
+                        title = "${celestialEvent.title} — $statusText",
+                        body = "$name, see how this ${celestialEvent.type.label.lowercase()} affects your chart and what to expect.",
+                        autoAskQuestion = "The ${celestialEvent.title} is $statusText. How does this specifically impact me based on my birth chart?"
+                    )
+                }
+
                 val best = events.firstOrNull() ?: return morningFallback(user)
                 val copy = if (best.priority >= 8) aiCopy(best, user) else null
                 copy ?: offlineCopy(best, user)
@@ -313,16 +330,36 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
                     )
                 }
             }
+            DailyNotificationManager.TYPE_COSMIC_WEATHER -> {
+                // Cosmic weather: pick the single most notable event and deliver it
+                // in one sharp Co-Star-style sentence. Prioritise planet sign changes,
+                // retrogrades, conjunctions — the things that actually shift.
+                val best = events.maxByOrNull { it.priority }
+
+                if (best != null && best.priority >= 5) {
+                    val copy = if (best.priority >= 8) aiCopy(best, user) else null
+                    copy ?: cosmicWeatherCopy(best, user)
+                } else {
+                    // No notable transit today — still worth the notification with
+                    // a moon-phase reading and a direct, Co-Star-style nudge.
+                    val moon = PlanetaryTransitEngine.moonPhaseName()
+                    NotificationCopy(
+                        title = "The sky today: $moon",
+                        body  = "$name, $moon energy shapes your afternoon. The chart has something specific.",
+                        autoAskQuestion = "The Moon is $moon right now. What does today's sky mean for me as a $sign?"
+                    )
+                }
+            }
             else -> morningFallback(user)
         }
     }
 
     private val MORNING_HOOKS = listOf(
-        Pair("Today's Cosmic Focus: Quiet Clarity", "A subtle tension between speed and patience arrives today. Tap for your personalized reading."),
-        Pair("Celestial Shift: Strategic Timing", "An unexpected conversation may shift your priorities today. See how the planets guide you."),
-        Pair("Your Morning Reading is Ready", "Today's planetary alignment highlights a key relationship decision. Tap to reveal your guidance."),
-        Pair("Cosmic Atmosphere: Unspoken Boundaries", "The morning sky calls for emotional discipline before acting. See what your stars advise."),
-        Pair("Planetary Rhythm: Fresh Momentum", "A breakthrough moment is possible today if you stay grounded. Tap to read your full forecast.")
+        Pair("Your chart shifted overnight", "Something moved while you slept. See what the planets rearranged."),
+        Pair("The sky has an opinion today", "A tension between action and patience is building. Your chart says which one wins."),
+        Pair("Today's reading is ready", "The planets aligned on a relationship decision. It is specific to your chart."),
+        Pair("The morning sky demands discipline", "Your impulses are louder than your judgement today. Read your chart before acting."),
+        Pair("Fresh momentum in your chart", "A window opened. It is small and it will close. See what to push on.")
     )
 
     private fun morningFallback(user: UserProfile): NotificationCopy {
@@ -334,8 +371,86 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
         return NotificationCopy(
             title = hook.first,
             body  = "$name, ${hook.second}",
-            autoAskQuestion = "What is the most important cosmic guidance and situation to prepare for today as a $sign?"
+            autoAskQuestion = "What is the most important thing the planets are saying about my day as a $sign?"
         )
+    }
+
+    // ── Cosmic weather copy (Co-Star tone) ────────────────────────────────────
+
+    /**
+     * Dedicated copy for the noon cosmic weather slot.
+     *
+     * Distinct from [offlineCopy] in voice: offlineCopy is event-announcement style
+     * (bold, action-oriented); this is Co-Star style — direct, slightly detached,
+     * naming the planet and telling the reader what it means for *them*, in one
+     * sentence that reads like a friend who also reads charts.
+     */
+    private fun cosmicWeatherCopy(event: TransitEvent, user: UserProfile): NotificationCopy {
+        val name = user.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Seeker"
+        val sign = user.zodiacSign?.name ?: "your sign"
+        val rashi = event.rashiName ?: event.secondaryPlanet ?: "a new sign"
+
+        return when (event.type) {
+            TransitEventType.MOON_NEW -> NotificationCopy(
+                title = "New Moon in $rashi",
+                body  = "$name, the slate is blank. Whatever you start in the next two days sticks.",
+                autoAskQuestion = "New Moon is in $rashi. What should I begin right now as a $sign?"
+            )
+            TransitEventType.MOON_FULL -> NotificationCopy(
+                title = "Full Moon in $rashi",
+                body  = "Something peaks. $name, let go of what you already know is over.",
+                autoAskQuestion = "Full Moon in $rashi — what is peaking in my life as a $sign, and what should I release?"
+            )
+            TransitEventType.MOON_QUARTER -> NotificationCopy(
+                title = "Quarter Moon tension",
+                body  = "You are stalling on a decision. The chart says stop waiting, $name.",
+                autoAskQuestion = "Quarter Moon is active. What decision am I avoiding as a $sign?"
+            )
+            TransitEventType.RETROGRADE_STATION -> {
+                val planet = event.primaryPlanet
+                NotificationCopy(
+                    title = "$planet is retrograde",
+                    body  = when (planet) {
+                        "Mercury" -> "Slow down. Reread everything before you send it, $name."
+                        "Venus"   -> "Old feelings return. Do not act on them yet, $name."
+                        "Mars"    -> "Your drive stalls. Strategy over force right now, $name."
+                        else      -> "$name, something unfinished resurfaces. Look at it."
+                    },
+                    autoAskQuestion = "$planet just went retrograde in $rashi. How does this affect me as a $sign?"
+                )
+            }
+            TransitEventType.DIRECT_STATION -> NotificationCopy(
+                title = "${event.primaryPlanet} stations direct",
+                body  = "The block lifts. $name, move on what you paused.",
+                autoAskQuestion = "${event.primaryPlanet} is direct again. What can I finally act on as a $sign?"
+            )
+            TransitEventType.CONJUNCTION -> {
+                val p2 = event.secondaryPlanet ?: "another planet"
+                NotificationCopy(
+                    title = "${event.primaryPlanet} meets $p2",
+                    body  = "Two forces merge in $rashi. $name, this combination is rare. Use it.",
+                    autoAskQuestion = "${event.primaryPlanet} is conjunct $p2 in $rashi. What does this open up for me as a $sign?"
+                )
+            }
+            TransitEventType.OPPOSITION -> NotificationCopy(
+                title = "${event.primaryPlanet} opposes ${event.secondaryPlanet}",
+                body  = "You are being pulled in two directions. $name, the answer is not in the middle.",
+                autoAskQuestion = "${event.primaryPlanet} opposes ${event.secondaryPlanet}. How do I handle this tension as a $sign?"
+            )
+            TransitEventType.PLANET_SIGN_INGRESS -> NotificationCopy(
+                title = "${event.primaryPlanet} enters $rashi",
+                body  = "The energy shifts. $name, how ${event.primaryPlanet} behaves changes for weeks.",
+                autoAskQuestion = "${event.primaryPlanet} moved into $rashi. What changes for me as a $sign?"
+            )
+            TransitEventType.NATAL_ASPECT -> {
+                val natal = event.affectedNatalPlanet ?: event.secondaryPlanet ?: "natal planet"
+                NotificationCopy(
+                    title = "${event.primaryPlanet} hits your $natal",
+                    body  = "This transit is personal, $name. It is touching your chart directly.",
+                    autoAskQuestion = "Transit ${event.primaryPlanet} is activating my natal $natal. What does this mean for me specifically?"
+                )
+            }
+        }
     }
 
     // ── Rotating slot fallbacks ───────────────────────────────────────────────

@@ -279,6 +279,31 @@ object UserManager {
         getPrefs(context).edit().putBoolean("cosmic_weather_read_$dateKey", true).apply()
     }
 
+    // ── Celestial Event Read State ──
+
+    /**
+     * Whether a specific celestial event has been viewed by the user.
+     *
+     * Keyed by event id (e.g. "perseid_2026") rather than date, because an event's
+     * identity is stable whereas its active window may span multiple days.
+     */
+    fun isCelestialEventUnread(context: Context, eventId: String): Boolean {
+        return !getPrefs(context).getBoolean("celestial_event_read_$eventId", false)
+    }
+
+    fun markCelestialEventRead(context: Context, eventId: String) {
+        getPrefs(context).edit().putBoolean("celestial_event_read_$eventId", true).apply()
+    }
+
+    /**
+     * Whether any currently displayable celestial events are unread.
+     * Used by the notification bell badge and the Explore tab badge.
+     */
+    fun hasUnreadCelestialEvents(context: Context): Boolean {
+        val events = com.orbitara.astrology.data.CosmicEventsRepository.displayEvents()
+        return events.any { isCelestialEventUnread(context, it.id) && (it.isActive || it.isImminent) }
+    }
+
     /** Daily cache entries older than this are dropped. A week is plenty of slack. */
     private const val DAILY_CACHE_RETENTION_DAYS = 7L
 

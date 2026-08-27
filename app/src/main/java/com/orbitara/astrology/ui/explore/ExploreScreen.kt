@@ -5,6 +5,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.Brush
 import com.orbitara.astrology.R
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +33,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
@@ -61,6 +65,12 @@ fun ExploreScreen(
     var showSoulMetrics by remember { mutableStateOf(false) }
     var showVastu by remember { mutableStateOf(false) }
     var showGemstones by remember { mutableStateOf(false) }
+
+    // ── Celestial Events state ──
+    val celestialEvents = remember { CosmicEventsRepository.displayEvents() }
+    var selectedCelestialEvent by remember {
+        mutableStateOf<CosmicEventsRepository.CelestialEvent?>(null)
+    }
 
     var isWhisperRevealed by remember { mutableStateOf(false) }
     var isFetchingWhisper by remember { mutableStateOf(false) }
@@ -259,8 +269,8 @@ fun ExploreScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             ExploreSectionHeading(
-                title = "Understand today",
-                subtitle = "What the sky is doing, and what it means for you now.",
+                title = "Today's sky",
+                subtitle = "What's active. What it's doing to you.",
             )
 
             // ── Featured: Daily Card Pull ──
@@ -340,118 +350,213 @@ fun ExploreScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
 
-            // ── Transit Stories ──
-            Text(
-                text = "CURRENT TRANSITS",
-                style = OrbitaraEyebrow,
-                color = LabelSecondary,
-                modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            if (liveTransitStories.isEmpty()) {
-                Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                    LiquidGlassCard {
+
+            // ── Celestial Events Section ──
+            if (celestialEvents.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CosmicSpacing.Medium.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = stringResource(R.string.current_transits_unavailable),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = LabelPrimary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = transitError ?: stringResource(R.string.live_sky_loading),
-                            style = MaterialTheme.typography.bodySmall,
+                            text = "CELESTIAL EVENTS",
+                            style = OrbitaraEyebrow,
                             color = LabelSecondary,
-                            lineHeight = 18.sp
                         )
+                        // Red dot if any active/imminent events are unread
+                        if (UserManager.hasUnreadCelestialEvents(context)) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFF3B30))
+                            )
+                        }
+                    }
+                    // Show count of active events
+                    val activeCount = celestialEvents.count { it.isActive }
+                    if (activeCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFF34C759).copy(alpha = 0.15f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "$activeCount LIVE",
+                                style = OrbitaraTechnical,
+                                color = Color(0xFF34C759),
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                 }
-            } else {
+                Spacer(modifier = Modifier.height(12.dp))
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = CosmicSpacing.Medium.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    liveTransitStories.forEachIndexed { index, story ->
-                        val showLockedOverlay = story.isPremium && !isPremium
+                    celestialEvents.forEach { event ->
+                        val isUnread = UserManager.isCelestialEventUnread(context, event.id)
+                        val statusColor = when {
+                            event.isActive -> Color(0xFF34C759)
+                            event.isImminent -> Color(0xFFFF9500)
+                            else -> AccentBlue
+                        }
 
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                        Box(
                             modifier = Modifier
+                                .width(150.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(SystemDarkElevated)
+                                .border(
+                                    width = if (event.isActive) 1.5.dp else 0.5.dp,
+                                    color = if (event.isActive) statusColor.copy(alpha = 0.5f)
+                                           else SeparatorOpaque,
+                                    shape = RoundedCornerShape(16.dp)
+                                )
                                 .clickable {
                                     haptic.play(HapticFeedbackType.Selection)
-                                    activeStoryIndex = index
+                                    UserManager.markCelestialEventRead(context, event.id)
+                                    selectedCelestialEvent = event
                                 }
                         ) {
-                            Box(
-                                modifier = Modifier.size(68.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    if (showLockedOverlay) {
-                                        drawCircle(
-                                            color = SystemDarkGrouped,
-                                            style = Stroke(width = 2.dp.toPx())
-                                        )
-                                    } else {
-                                        drawCircle(
-                                            color = AccentBlue,
-                                            style = Stroke(width = 2.dp.toPx())
-                                        )
-                                    }
-                                }
+                            Column {
+                                // Hero image — one fixed drawable per event type
                                 Box(
                                     modifier = Modifier
-                                        .size(60.dp)
-                                        .clip(CircleShape)
-                                        .background(SystemDarkElevated),
-                                    contentAlignment = Alignment.Center
+                                        .fillMaxWidth()
+                                        .height(90.dp)
                                 ) {
-                                    Text(
-                                        text = story.symbol,
-                                        fontSize = 28.sp,
-                                        color = if (showLockedOverlay) LabelTertiary else AccentIvory
+                                    Image(
+                                        painter = painterResource(id = event.imageRes),
+                                        contentDescription = event.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
                                     )
-                                }
 
-                                if (showLockedOverlay) {
+                                    // Gradient scrim at the bottom for text legibility
                                     Box(
                                         modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(SystemBlack)
-                                            .border(1.dp, SeparatorOpaque, RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = "PRO",
-                                            color = AccentBlue,
-                                            fontSize = 8.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            .fillMaxWidth()
+                                            .height(30.dp)
+                                            .align(Alignment.BottomCenter)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Color.Transparent,
+                                                        SystemDarkElevated.copy(alpha = 0.8f),
+                                                    )
+                                                )
+                                            )
+                                    )
+
+                                    // Status badge (top-left)
+                                    if (event.isActive || event.isImminent) {
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(6.dp)
+                                                .align(Alignment.TopStart)
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(statusColor.copy(alpha = 0.9f))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = if (event.isActive) "LIVE" else "SOON",
+                                                fontSize = 8.sp,
+                                                color = Color.White,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                letterSpacing = 0.5.sp,
+                                            )
+                                        }
+                                    }
+
+                                    // Unread red dot (top-right)
+                                    if (isUnread && (event.isActive || event.isImminent)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(8.dp)
+                                                .align(Alignment.TopEnd)
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFFFF3B30))
+                                                .border(1.5.dp, SystemDarkElevated, CircleShape)
                                         )
                                     }
                                 }
+
+                                // Event info
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = event.title,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = LabelPrimary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    
+                                    var countdownText by remember(event) { mutableStateOf(event.statusLabel) }
+                                    LaunchedEffect(event) {
+                                        if (event.isUpcoming && !event.isActive) {
+                                            while (true) {
+                                                val now = LocalDateTime.now()
+                                                val eventTime = event.date.atTime(10, 0)
+                                                val diff = java.time.Duration.between(now, eventTime)
+                                                if (diff.isNegative) {
+                                                    countdownText = "Live Now"
+                                                    break
+                                                } else if (diff.toDays() <= 30) {
+                                                    val d = diff.toDays()
+                                                    val h = diff.toHours() % 24
+                                                    val m = diff.toMinutes() % 60
+                                                    countdownText = String.format("In %02dd %02dh %02dm", d, h, m)
+                                                } else {
+                                                    countdownText = event.statusLabel
+                                                    break
+                                                }
+                                                kotlinx.coroutines.delay(60000)
+                                            }
+                                        } else {
+                                            countdownText = event.statusLabel
+                                        }
+                                    }
+
+                                    Text(
+                                        text = countdownText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = statusColor,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
                             }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = story.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (showLockedOverlay) LabelTertiary else LabelSecondary,
-                            )
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             ExploreSectionHeading(
-                title = "Know yourself",
-                subtitle = "The chart you were born with.",
+                title = "Your blueprint",
+                subtitle = "The sky the moment you arrived.",
             )
 
             // ── Natal Chart Access Card ──
@@ -505,7 +610,7 @@ fun ExploreScreen(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Discover your cosmic blueprint mapped at birth",
+                                text = "The positions that made you, you.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = LabelSecondary
                             )
@@ -539,8 +644,8 @@ fun ExploreScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
             ExploreSectionHeading(
-                title = "Explore",
-                subtitle = "Everything else Orbitara can read for you.",
+                title = "Go deeper",
+                subtitle = "Tarot. Numerology. The rest of what the chart holds.",
             )
 
             // ── Hero Tarot Feature Banner ──
@@ -827,11 +932,26 @@ fun ExploreScreen(
         //
         // Ordered most-recent-first is unnecessary here because only one can be open at a
         // time: each is opened by a mutually exclusive tap in the Premium Reports list.
+        // Celestial Event Detail Bottom Sheet
+        selectedCelestialEvent?.let { event ->
+            CelestialEventDetailSheet(
+                event = event,
+                onDismiss = { selectedCelestialEvent = null },
+                onAskAboutImpact = { question ->
+                    selectedCelestialEvent = null
+                    SubscriptionManager.autoSubmitQuestion.value = question
+                    onNavigateToAsk()
+                },
+            )
+        }
+
         androidx.activity.compose.BackHandler(
             enabled = showSoulMetrics || showVastu || showGemstones ||
-                selectedZodiacIndex >= 0 || activeStoryIndex != null
+                selectedZodiacIndex >= 0 || activeStoryIndex != null ||
+                selectedCelestialEvent != null
         ) {
             when {
+                selectedCelestialEvent != null -> selectedCelestialEvent = null
                 showSoulMetrics -> showSoulMetrics = false
                 showVastu -> showVastu = false
                 showGemstones -> showGemstones = false

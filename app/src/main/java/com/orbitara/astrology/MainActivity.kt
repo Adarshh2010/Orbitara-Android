@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
             if (isGranted) {
                 com.orbitara.astrology.notifications.DailyNotificationManager.scheduleAllNotifications(this)
+                com.orbitara.astrology.notifications.CosmicEventNotificationScheduler.scheduleAllEventNotifications(this)
             }
         }
 
@@ -229,5 +230,6 @@ class MainActivity : ComponentActivity() {
         // We no longer aggressively ask for POST_NOTIFICATIONS on cold start.
         // It should be requested contextually (e.g., from Profile settings or onboarding).
         com.orbitara.astrology.notifications.DailyNotificationManager.scheduleAllNotifications(this)
+        com.orbitara.astrology.notifications.CosmicEventNotificationScheduler.scheduleAllEventNotifications(this)
     }
 }

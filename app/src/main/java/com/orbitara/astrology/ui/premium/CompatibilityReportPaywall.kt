@@ -222,24 +222,12 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                         }
                     )
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Restore",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.5f),
-                            modifier = Modifier.clickable(enabled = !isProcessing) {
-                                haptic.play(HapticFeedbackType.Light)
-                                billingManager?.restorePurchases()
-                            }.padding(8.dp)
-                        )
-
-                        if (!isPremium && price != PricingFormatter.PRICE_PENDING) {
+                    if (!isPremium && price != PricingFormatter.PRICE_PENDING) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
                                 text = "Buy one-time for $price",
                                 style = MaterialTheme.typography.labelMedium,

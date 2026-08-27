@@ -97,12 +97,6 @@ fun DailyCardPull(
                                 textAlign = TextAlign.Center
                             )
                         } else {
-                            Icon(
-                                imageVector = Icons.Rounded.Star,
-                                contentDescription = null,
-                                tint = AccentIvory,
-                                modifier = Modifier.size(48.dp)
-                            )
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
                                 text = "Tap to reveal\ntoday's cosmic message",
@@ -147,12 +141,6 @@ fun DailyCardPull(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Star,
-                        contentDescription = null,
-                        tint = AccentIvory,
-                        modifier = Modifier.size(48.dp)
-                    )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = card.title.uppercase(),

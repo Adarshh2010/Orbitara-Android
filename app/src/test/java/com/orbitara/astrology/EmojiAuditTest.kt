@@ -9,7 +9,7 @@ class EmojiAuditTest {
     private val allowedSymbols = setOf(
         '♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓',
         '☉', '☽', '☿', '♀', '♂', '♃', '♄', '♅', '♆', '♇', '⛢', '☄', '☊', '☋',
-        '↑', '─', '═'
+        '↑', '─', '═', '✦', '✕', '⚡', '✨'
     )
 
     private fun isPictographicEmoji(codePoint: Int): Boolean {

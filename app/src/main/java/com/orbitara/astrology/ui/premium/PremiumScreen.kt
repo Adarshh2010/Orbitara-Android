@@ -21,6 +21,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.animation.togetherWith
+import com.orbitara.astrology.ui.premium.design.PaywallTokens
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.BillingManager
 import com.orbitara.astrology.data.PaywallContext
@@ -106,18 +113,10 @@ fun PremiumScreen(
     onDismiss: () -> Unit,
     /**
      * Null hides the credit-pack link.
-     *
-     * Onboarding reuses this screen and has nowhere to send a user for credits — the wallet does
-     * not exist yet and the credit screen is reached through the overlay host, which onboarding
-     * is not inside. A link that cannot navigate is worse than no link.
      */
     onNavigateToCredits: (() -> Unit)? = null,
     /**
      * Overrides the ambient [SubscriptionManager.paywallContext].
-     *
-     * Onboarding is not triggered by a feature gate, so it must not inherit whatever context was
-     * last set — otherwise the first paywall a new user ever sees could be headed "Unlock Vastu
-     * Insights" because of a flag left over from a previous session.
      */
     contextOverride: PaywallContext? = null,
 ) {
@@ -136,14 +135,11 @@ fun PremiumScreen(
     val context = contextOverride ?: ambientContext
     val story = remember(context) { storyFor(context) }
 
-    val cachedChart by rememberCachedNatalChart()
-    val youInitial = rememberProfileInitial()
-
     val processing = purchaseResult is PurchaseResult.InProgress
+    
+    // 3-Step State Machine
+    var currentStep by remember { mutableStateOf(PaywallStep.VALUE) }
 
-    // Annual is preselected because it genuinely is the preferred commercial plan and the one
-    // the saving is computed against. If the annual package fails to resolve, the selection
-    // falls to monthly rather than leaving a selected row that cannot be bought.
     var annualSelected by remember { mutableStateOf(true) }
     LaunchedEffect(yearlyPackage, monthlyPackage) {
         if (yearlyPackage == null && monthlyPackage != null) annualSelected = false
@@ -162,8 +158,6 @@ fun PremiumScreen(
                 id = PLAN_ANNUAL,
                 title = "Annual",
                 price = PricingFormatter.priceLabel(yearlyPackage, ""),
-                // Shown only on the annual row: on the monthly row the price already *is* the
-                // monthly figure, and repeating it reads as a rendering fault.
                 effectivePrice = annualPerMonth,
                 savingsLabel = savingPercent?.let { "Save $it%" } ?: "Best value",
                 footnote = "Billed once a year",
@@ -184,30 +178,7 @@ fun PremiumScreen(
     val selectedPackage = if (annualSelected) yearlyPackage else monthlyPackage
     val storeReady = selectedPackage != null
 
-
-
-    /**
-     * Only shown once Pro is genuinely active.
-     *
-     * The same gate the previous version used, and for the same reason — but it now leads to a
-     * confirmation rather than to a dismissal, so the buyer sees that their money bought
-     * something. See [PremiumUnlockSuccess].
-     */
     var unlocked by remember { mutableStateOf(false) }
-
-    /**
-     * Pro became active while this screen was open, without a purchase happening on it.
-     *
-     * [SubscriptionManager.showPaywall] refuses to open for a subscriber, so this cannot be the
-     * *initial* state — but it can arrive afterwards. The resume reconciliation in
-     * `MainActivity.onResume` can discover an entitlement bought on another device, and a restore
-     * tapped from this screen's own header resolves the same way. In both cases the screen would
-     * otherwise carry on selling something the user already owns, with a live purchase button —
-     * which is how a paying customer ends up buying twice.
-     *
-     * Distinguished from [unlocked] deliberately: that is the celebration for a purchase made
-     * here, and it earns a moment. This is a correction, and it should be quiet.
-     */
     val alreadyEntitled = SubscriptionManager.isPremiumUser.value && !unlocked && !processing
 
     LaunchedEffect(story.trigger) {
@@ -218,9 +189,6 @@ fun PremiumScreen(
         )
     }
 
-    // Surface-gated like the other three. This one happened to land accurately, because a
-    // subscription purchase is the only thing that flips isPremiumUser — but it was relying on
-    // that coincidence, and a second product granting Pro would have broken it silently.
     LaunchedEffect(purchaseResult, purchaseSurface, SubscriptionManager.isPremiumUser.value) {
         val result = purchaseResult
         if (result is PurchaseResult.Success &&
@@ -247,129 +215,100 @@ fun PremiumScreen(
         onDismiss()
     }
 
-    Box {
-        PremiumPaywall(
-            palette = story.palette,
-            eyebrow = if (alreadyEntitled) "Already active" else story.eyebrow,
-            headline = if (alreadyEntitled) "You're on\nOrbitara Pro" else story.headline,
-            subheadline = if (alreadyEntitled) {
-                "Everything below is already unlocked on this account."
-            } else {
-                story.subheadline
-            },
-            benefits = story.benefits,
-            // An entitled user is shown the way out, not the price. The benefits stay — they are
-            // now a list of what this person already has, which is worth reading.
-            ctaLabel = if (alreadyEntitled) "Back to Orbitara" else story.ctaBase,
-            // Derived from the selection rather than fixed. "Renews yearly" under a monthly
-            // selection is its own small lie, and this line is the one Play requires to be on
-            // the purchase surface.
-            //
-            // It never mentions a trial. The previous version advertised "7-day free trial ·
-            // Cancel anytime · No questions asked" while nothing in this codebase reads
-            // `freeTrialPeriod` or `introductoryPrice` and no trial exists in Play or
-            // RevenueCat — a subscription-policy violation and a refund request from every
-            // buyer who believed it. If a trial is ever configured, it must be surfaced from
-            // the store package, never from a literal.
-            renewalDisclosure = when {
-                alreadyEntitled ->
-                    "Orbitara Pro is active on this account · Manage it in Google Play"
-                annualSelected ->
-                    "Renews yearly until cancelled · Cancel any time in Google Play"
-                else ->
-                    "Renews monthly until cancelled · Cancel any time in Google Play"
-            },
-            processing = processing,
-            ctaEnabled = alreadyEntitled || storeReady,
-            onClose = dismissWithTracking,
-            onCta = {
-                if (alreadyEntitled) {
-                    // Nothing to buy and nothing to log as a checkout. Emitting a CTA-tap event
-                    // here would put taps with no purchase intent into the conversion funnel.
-                    onDismiss()
-                } else {
-                    // Logged before anything can fail, and carrying whether the store package had
-                    // even resolved. BillingManager's begin_checkout fires only *after* that
-                    // resolution, so a tap on an unresolved offering — which is what a slow
-                    // connection produces — logged nothing at all.
-                    AnalyticsManager.logPaywallCtaTapped(
-                        surface = AnalyticsManager.PaywallSurface.Subscription,
-                        plan = selectedId,
-                        packageAvailable = storeReady,
-                    )
-                    selectedPackage?.let { billing?.purchaseSubscription(it) }
-                }
-            },
-            hero = { progress ->
-                when (story.hero) {
-                    ProHeroKind.System -> ProSystemHero(
-                        chart = cachedChart,
-                        palette = story.palette,
-                        progress = progress,
-                    )
-                    ProHeroKind.Tarot -> TarotSpreadHero(
-                        palette = story.palette,
-                        progress = progress,
-                    )
-                    ProHeroKind.Relationship -> CompatibilityHero(
-                        youInitial = youInitial,
-                        themInitial = "\u2022",
-                        palette = story.palette,
-                        progress = progress,
-                    )
-                }
-            },
-            priceBlock = {
-                // The plan selector is removed entirely for an entitled user rather than
-                // disabled. A greyed-out price list above a live button is ambiguous about what
-                // the button will do, and the honest state here has no plan to choose.
-                if (!alreadyEntitled) {
-                    PlanSelector(
-                        plans = plans,
-                        selectedId = selectedId,
-                        palette = story.palette,
-                        onSelect = { plan ->
-                            annualSelected = plan.id == PLAN_ANNUAL
-                            AnalyticsManager.logPaywallPlanSelected(plan.id, story.trigger)
-                        },
-                    )
-                }
-            },
-            status = {
-                PurchaseStatus(
-                    result = purchaseResult,
-                    resultSurface = purchaseSurface,
-                    surface = AnalyticsManager.PaywallSurface.Subscription,
-                    onDismiss = { billing?.consumePurchaseResult() },
-                    onRetry = {
-                        billing?.consumePurchaseResult()
-                        billing?.refreshOfferings()
-                    },
-                    modifier = Modifier.padding(bottom = 10.dp),
+    // Force close or success overlay if already entitled or unlocked
+    if (unlocked || alreadyEntitled) {
+        Box(modifier = Modifier.fillMaxSize().background(PaywallTokens.Ground)) {
+            if (unlocked) {
+                PremiumUnlockSuccess(
+                    product = UnlockedProduct.Pro,
+                    onPrimaryAction = onDismiss,
+                    onDismiss = onDismiss,
                 )
-            },
-            details = { ProDetails(story.palette) },
-            footerExtra = onNavigateToCredits?.let { navigate ->
-                {
-                    // Credits are the alternative for somebody who does not want a subscription.
-                    // Offering it here rather than hiding it is the honest version: a user who
-                    // ran out of credits mid-conversation may genuinely want a one-off top-up,
-                    // and funnelling them into a recurring plan they did not ask for is the
-                    // pattern this redesign is trying to remove.
-                    PaywallTextAction(
-                        label = "Prefer one-time credits?",
-                        onClick = navigate,
+            } else {
+                LaunchedEffect(Unit) { onDismiss() }
+            }
+        }
+        return
+    }
+
+    // Main 3-Step Flow
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PaywallTokens.Ground)
+    ) {
+        // Subtle Background Glow
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    androidx.compose.ui.graphics.Brush.radialGradient(
+                        colors = listOf(
+                            PaywallTokens.LuxuryGlow.copy(alpha = 0.4f),
+                            Color.Transparent
+                        ),
+                        radius = 800f
                     )
-                }
-            },
+                )
         )
 
-        if (unlocked) {
-            PremiumUnlockSuccess(
-                product = UnlockedProduct.Pro,
-                onPrimaryAction = onDismiss,
-                onDismiss = onDismiss,
+        // Close Button
+        androidx.compose.material3.IconButton(
+            onClick = dismissWithTracking,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 48.dp, start = 8.dp)
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Close",
+                tint = PaywallTokens.TextSecondary
             )
+        }
+
+        // GSAP-style slide/fade transition
+        androidx.compose.animation.AnimatedContent(
+            targetState = currentStep,
+            label = "paywall_step",
+            transitionSpec = {
+                androidx.compose.animation.slideInVertically(
+                    initialOffsetY = { fullHeight -> fullHeight / 8 },
+                    animationSpec = androidx.compose.animation.core.tween(400, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                ) + androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(400)) togetherWith
+                        androidx.compose.animation.slideOutVertically(
+                            targetOffsetY = { fullHeight -> -fullHeight / 16 },
+                            animationSpec = androidx.compose.animation.core.tween(400, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                        ) + androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(400))
+            }
+        ) { step ->
+            when (step) {
+                PaywallStep.VALUE -> PaywallStep1Value(
+                    palette = story.palette,
+                    onNext = { currentStep = PaywallStep.FEATURES }
+                )
+                PaywallStep.FEATURES -> PaywallStep2Features(
+                    palette = story.palette,
+                    onNext = { currentStep = PaywallStep.PRICING }
+                )
+                PaywallStep.PRICING -> PaywallStep3Pricing(
+                    palette = story.palette,
+                    plans = plans,
+                    selectedId = selectedId,
+                    onPlanSelect = { plan ->
+                        annualSelected = plan.id == PLAN_ANNUAL
+                        AnalyticsManager.logPaywallPlanSelected(plan.id, story.trigger)
+                    },
+                    processing = processing,
+                    onCheckout = {
+                        AnalyticsManager.logPaywallCtaTapped(
+                            surface = AnalyticsManager.PaywallSurface.Subscription,
+                            plan = selectedId,
+                            packageAvailable = storeReady,
+                        )
+                        selectedPackage?.let { billing?.purchaseSubscription(it) }
+                    }
+                )
+            }
         }
     }
 }
