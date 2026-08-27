@@ -36,6 +36,7 @@ class DailyNotificationReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
             intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             DailyNotificationManager.scheduleAllNotifications(context)
+            CosmicEventNotificationScheduler.scheduleAllEventNotifications(context)
             return
         }
 
@@ -91,6 +92,7 @@ class DailyNotificationReceiver : BroadcastReceiver() {
                 val destination = when (type) {
                     DailyNotificationManager.TYPE_NIGHT_JOURNAL -> "${DeepLinkRouter.SCHEME}://journal"
                     DailyNotificationManager.TYPE_MORNING_TAROT -> "${DeepLinkRouter.SCHEME}://tarot"
+                    DailyNotificationManager.TYPE_COSMIC_WEATHER -> "${DeepLinkRouter.SCHEME}://home"
                     else -> "${DeepLinkRouter.SCHEME}://ask"
                 }
 
@@ -118,11 +120,12 @@ class DailyNotificationReceiver : BroadcastReceiver() {
                 )
 
                 val notifId = when (type) {
-                    DailyNotificationManager.TYPE_MORNING        -> 8001
+                    DailyNotificationManager.TYPE_MORNING         -> 8001
                     DailyNotificationManager.TYPE_AFTERNOON_VENUS -> 8002
-                    DailyNotificationManager.TYPE_EVENING_MARS   -> 8003
-                    DailyNotificationManager.TYPE_NIGHT_JOURNAL  -> 8004
-                    DailyNotificationManager.TYPE_MORNING_TAROT  -> 8005
+                    DailyNotificationManager.TYPE_EVENING_MARS    -> 8003
+                    DailyNotificationManager.TYPE_NIGHT_JOURNAL   -> 8004
+                    DailyNotificationManager.TYPE_MORNING_TAROT   -> 8005
+                    DailyNotificationManager.TYPE_COSMIC_WEATHER  -> 8007
                     else                                          -> 8006
                 }
 
@@ -131,10 +134,13 @@ class DailyNotificationReceiver : BroadcastReceiver() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
 
-                // Heads-up channel for transit events, and for any slot whose copy is
-                // time-critical — the night slot is normally quiet, but a streak expiring
-                // at midnight is useless if it sits unseen in the shade.
-                val channelId = if (type != DailyNotificationManager.TYPE_NIGHT_JOURNAL || copy.urgent)
+                // Heads-up channel for transit events and cosmic weather, and for any
+                // slot whose copy is time-critical.
+                val channelId = if (
+                    type == DailyNotificationManager.TYPE_COSMIC_WEATHER ||
+                    type != DailyNotificationManager.TYPE_NIGHT_JOURNAL ||
+                    copy.urgent
+                )
                     DailyNotificationManager.CHANNEL_ID_TRANSIT
                 else
                     DailyNotificationManager.CHANNEL_ID

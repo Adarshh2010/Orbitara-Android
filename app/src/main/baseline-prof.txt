@@ -80,6 +80,11 @@ HSPLcom/orbitara/astrology/ui/components/SkeletonLoadersKt;->**(**)**
 HSPLcom/orbitara/astrology/ui/components/StarfieldBackgroundKt;->**(**)**
 HSPLcom/orbitara/astrology/ui/components/OrbitaraLogoKt;->**(**)**
 HSPLcom/orbitara/astrology/ui/components/CosmicActivityRingsKt;->**(**)**
+HSPLcom/orbitara/astrology/ui/components/VideoBackgroundKt;->**(**)**
+HSPLcom/orbitara/astrology/ui/components/WeeklyForecastGraphKt;->**(**)**
+HSPLcom/orbitara/astrology/ui/components/NorthIndianKundaliChartKt;->**(**)**
+HSPLcom/orbitara/astrology/notifications/TransitNotificationCopyEngine;->**(**)**
+HSPLcom/orbitara/astrology/data/CosmicOracleManager;->**(**)**
 HSPLcom/orbitara/astrology/utils/HapticUtilsKt;->**(**)**
 HSPLcom/orbitara/astrology/utils/DayTickerKt;->**(**)**
 

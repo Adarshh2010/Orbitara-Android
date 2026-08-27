@@ -133,7 +133,7 @@ fun NorthIndianKundaliChart(
 
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "Your cosmic blueprint. The Ascendant (1st house) defines your path, while planets in other houses shape your life areas.",
+            text = "This is where everything was when you were born. The 1st house is your rising sign. The rest is what you are working with.",
             style = MaterialTheme.typography.bodySmall,
             color = AccentGold,
             modifier = Modifier.padding(horizontal = 4.dp)
@@ -210,9 +210,12 @@ private fun KundaliSquare(
             if (ascendantRashi != null) {
                 val lagna = Path().apply {
                     val vertices = KundaliChartLayout.housePolygons[0]
-                    val first = at(vertices.first())
+                    val first = at(vertices[0])
                     moveTo(first.x, first.y)
-                    vertices.drop(1).forEach { lineTo(at(it).x, at(it).y) }
+                    for (i in 1 until vertices.size) {
+                        val pt = at(vertices[i])
+                        lineTo(pt.x, pt.y)
+                    }
                     close()
                 }
                 drawPath(path = lagna, color = AccentBlue.copy(alpha = 0.10f))
@@ -221,9 +224,12 @@ private fun KundaliSquare(
             if (selectedHouse != null && selectedHouse in 1..12) {
                 val selectedPoly = Path().apply {
                     val vertices = KundaliChartLayout.housePolygons[selectedHouse - 1]
-                    val first = at(vertices.first())
+                    val first = at(vertices[0])
                     moveTo(first.x, first.y)
-                    vertices.drop(1).forEach { lineTo(at(it).x, at(it).y) }
+                    for (i in 1 until vertices.size) {
+                        val pt = at(vertices[i])
+                        lineTo(pt.x, pt.y)
+                    }
                     close()
                 }
                 drawPath(path = selectedPoly, color = AccentGold.copy(alpha = 0.22f))
@@ -241,25 +247,32 @@ private fun KundaliSquare(
                 style = Stroke(width = frameWidth),
             )
 
-            val divisions = listOf(
-                // Both diagonals.
-                Offset(originX, originY) to Offset(originX + side, originY + side),
-                Offset(originX + side, originY) to Offset(originX, originY + side),
-                // Inner diamond joining the side midpoints.
-                at(KundaliChartLayout.Pt(0.5f, 0f)) to at(KundaliChartLayout.Pt(1f, 0.5f)),
-                at(KundaliChartLayout.Pt(1f, 0.5f)) to at(KundaliChartLayout.Pt(0.5f, 1f)),
-                at(KundaliChartLayout.Pt(0.5f, 1f)) to at(KundaliChartLayout.Pt(0f, 0.5f)),
-                at(KundaliChartLayout.Pt(0f, 0.5f)) to at(KundaliChartLayout.Pt(0.5f, 0f)),
+            // Both diagonals
+            drawLine(
+                color = innerColor,
+                start = Offset(originX, originY),
+                end = Offset(originX + side, originY + side),
+                strokeWidth = innerWidth,
+                cap = StrokeCap.Square
             )
-            divisions.forEach { (start, end) ->
-                drawLine(
-                    color = innerColor,
-                    start = start,
-                    end = end,
-                    strokeWidth = innerWidth,
-                    cap = StrokeCap.Square,
-                )
-            }
+            drawLine(
+                color = innerColor,
+                start = Offset(originX + side, originY),
+                end = Offset(originX, originY + side),
+                strokeWidth = innerWidth,
+                cap = StrokeCap.Square
+            )
+
+            // Inner diamond joining the side midpoints
+            val midTop = at(KundaliChartLayout.Pt(0.5f, 0f))
+            val midRight = at(KundaliChartLayout.Pt(1f, 0.5f))
+            val midBottom = at(KundaliChartLayout.Pt(0.5f, 1f))
+            val midLeft = at(KundaliChartLayout.Pt(0f, 0.5f))
+
+            drawLine(color = innerColor, start = midTop, end = midRight, strokeWidth = innerWidth, cap = StrokeCap.Square)
+            drawLine(color = innerColor, start = midRight, end = midBottom, strokeWidth = innerWidth, cap = StrokeCap.Square)
+            drawLine(color = innerColor, start = midBottom, end = midLeft, strokeWidth = innerWidth, cap = StrokeCap.Square)
+            drawLine(color = innerColor, start = midLeft, end = midTop, strokeWidth = innerWidth, cap = StrokeCap.Square)
 
             if (chartData == null) return@Canvas
 

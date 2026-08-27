@@ -41,7 +41,8 @@ private fun mainTabScreenName(tab: Int): String = when (tab) {
     1 -> "Tab_1_Ask"
     2 -> "Tab_2_Journal"
     3 -> "Tab_3_Explore"
-    4 -> "Tab_4_Profile"
+    4 -> "Tab_4_Orba"
+    5 -> "Tab_5_Profile"
     else -> "Tab_Unknown_$tab"
 }
 
@@ -108,6 +109,10 @@ fun MainScreen(
      * that goes somewhere unexpected, which is not a bug anyone reproduces on purpose.
      */
     fun goToTab(target: Int) {
+        if (target == 4) {
+            onNavigateToVoid()
+            return
+        }
         if (target == selectedTab) return
         tabHistory.remove(target)
         tabHistory.add(selectedTab)
@@ -150,7 +155,7 @@ fun MainScreen(
                 DeepLinkTab.Ask -> 1
                 DeepLinkTab.Journal -> 2
                 DeepLinkTab.Explore -> 3
-                DeepLinkTab.Profile -> 4
+                DeepLinkTab.Profile -> 5
                 DeepLinkTab.Tarot -> {
                     DeepLinkRouter.pendingTab.value = null
                     onNavigateToTarot()
@@ -203,7 +208,7 @@ fun MainScreen(
                             onNavigateToAsk = { goToTab(1) },
                             onNavigateToTarot = onNavigateToTarot
                         )
-                        4 -> ProfileScreen(
+                        5 -> ProfileScreen(
                             userProfile = userProfile,
                             onLogout = onLogout,
                             onNavigateToAsk = { goToTab(1) }

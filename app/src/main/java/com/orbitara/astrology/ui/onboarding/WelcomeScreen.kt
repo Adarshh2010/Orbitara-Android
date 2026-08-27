@@ -102,7 +102,7 @@ fun WelcomeScreen(
                 ),
             ) {
                 Text(
-                    text = "Unlock Your\nCosmic Potential",
+                    text = "The sky\nknows you",
                     style = MaterialTheme.typography.serifDisplayMedium,
                     color = LabelPrimary,
                     textAlign = TextAlign.Center,
@@ -117,7 +117,7 @@ fun WelcomeScreen(
                 enter = fadeIn(tween(800)),
             ) {
                 Text(
-                    text = "A hyper-personalized journey integrating Vedic wisdom, Tarot, and Numerology into one seamless compass.",
+                    text = "Vedic astrology, Tarot, and Numerology — read from your actual birth chart. Not a horoscope. Your chart.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = LabelSecondary,
                     textAlign = TextAlign.Center,

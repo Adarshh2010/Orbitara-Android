@@ -634,7 +634,8 @@ object CosmicOracleManager {
             AnswerShape.DEEP_CHAT -> """
 
             Response Shape (MANDATORY — this is how the answer is displayed, not a style note):
-            Write exactly 3 short messages. Put $MESSAGE_BREAK alone on its own line between
+            If the user is just saying a brief greeting (e.g. "hello", "hi") or expressing a general feeling without a specific astrological question (e.g. "I feel low", "I'm sad"), ignore the multi-message shape. Reply with a single comforting or conversational message, without using $MESSAGE_BREAK.
+            Otherwise, if they ask an astrological question or seek guidance, write exactly 3 short messages. Put $MESSAGE_BREAK alone on its own line between
             them. Each message is one idea and must make sense on its own.
 
             Message 1 — THE ANSWER. 2 or 3 short lines. Name months or a season if they asked

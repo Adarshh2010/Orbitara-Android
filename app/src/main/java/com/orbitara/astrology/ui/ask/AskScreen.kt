@@ -95,6 +95,76 @@ fun AskScreen(
     
     var inputQuery by remember { mutableStateOf("") }
     val chatState = rememberLazyListState()
+
+    // ── Preset Question Pool for Auto-Suggest ──
+    // When the user types 3+ characters, matching questions appear as tappable chips.
+    // This dramatically reduces typing effort and guides users toward well-formed queries.
+    val presetQuestions = remember {
+        listOf(
+            // Career & Finance
+            "Do I have a successful career ahead?",
+            "Do I need to change my job this year?",
+            "Do I have wealth in my birth chart?",
+            "Will I get promoted soon?",
+            "Will I become rich and successful?",
+            "When will I get a new job?",
+            "Is business better for me or a job?",
+            "What career suits me based on my chart?",
+            "Will I face financial problems this year?",
+            // Love & Relationships
+            "Will I find true love soon?",
+            "Will I get married this year?",
+            "Is my partner the right one for me?",
+            "Will my relationship last forever?",
+            "Why do I keep attracting the wrong people?",
+            "When will I meet my soulmate?",
+            "Is there love in my birth chart?",
+            "Will my ex come back to me?",
+            // Health & Wellbeing
+            "How is my health looking this year?",
+            "Should I be worried about my health?",
+            "What health issues should I watch out for?",
+            // Spirituality & Karma
+            "What is my life purpose and destiny?",
+            "What karmic lessons am I repeating?",
+            "What past life am I connected to?",
+            "What is my soul urge number telling me?",
+            "How can I improve my spiritual growth?",
+            "What is blocking my spiritual progress?",
+            // Future & Predictions
+            "What will happen in the next 6 months?",
+            "When will this difficult phase end?",
+            "Is a major life change coming?",
+            "Will I travel abroad soon?",
+            "Will I relocate to a new city?",
+            "Which year will be my luckiest?",
+            "What does my future hold?",
+            // Daily & General
+            "How is today looking for me?",
+            "What should I focus on today?",
+            "What is my lucky number for today?",
+            "Is today a good day for decisions?",
+            "What cosmic energy is affecting me now?",
+            "How do current transits impact my life?",
+            "What does my moon sign say about me?",
+            "What is my rising sign personality?",
+        )
+    }
+
+    // Filter preset questions based on user input (3+ chars, case-insensitive)
+    val autoSuggestions = remember(inputQuery) {
+        val trimmed = inputQuery.trim().lowercase()
+        if (trimmed.length < 3) {
+            emptyList()
+        } else {
+            // Split query into words and match questions that contain ALL typed words
+            val queryWords = trimmed.split("\\s+".toRegex())
+            presetQuestions.filter { question ->
+                val lowerQ = question.lowercase()
+                queryWords.all { word -> lowerQ.contains(word) }
+            }.take(4) // Show at most 4 suggestions
+        }
+    }
     val coroutineScope = rememberCoroutineScope()
     val haptic = rememberHapticFeedback()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -452,7 +522,7 @@ fun AskScreen(
             // ── Large Title ──
             AppleLargeTitle(
                 title = "Ask",
-                subtitle = "Personalized guidance from your birth chart",
+                subtitle = "Your chart is talking. Ask it anything.",
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
             )
 
@@ -571,7 +641,7 @@ fun AskScreen(
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = "Build Guided Consultation",
+                                            text = "Let me guide the question",
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White
@@ -738,14 +808,50 @@ fun AskScreen(
                 Spacer(modifier = Modifier.height(2.dp))
             }
 
+            // ── Auto-Suggest Chips (shown while typing 3+ chars) ──
+            AnimatedVisibility(
+                visible = autoSuggestions.isNotEmpty() && isKeyboardOpen,
+                enter = expandVertically() + fadeIn(tween(180)),
+                exit = shrinkVertically() + fadeOut(tween(140)),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(SystemDarkElevated.copy(alpha = 0.95f))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    autoSuggestions.forEach { suggestion ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(SystemDarkGrouped)
+                                .clickable {
+                                    haptic.play(HapticFeedbackType.Light)
+                                    inputQuery = suggestion
+                                    submitQuestion(suggestion)
+                                }
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = suggestion,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = LabelPrimary,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
             // ── Input Box (iMessage Style) ──
-            val inputBottomPadding = if (isKeyboardOpen) 4.dp else 80.dp
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(SystemDarkElevated)
                     .padding(horizontal = 12.dp)
-                    .padding(top = 4.dp, bottom = inputBottomPadding)
+                    .padding(top = 4.dp, bottom = if (!isKeyboardOpen) 72.dp else 4.dp)
                     .then(if (!isKeyboardOpen) Modifier.navigationBarsPadding() else Modifier)
             ) {
                 val shape = RoundedCornerShape(CosmicRadius.Full.dp)

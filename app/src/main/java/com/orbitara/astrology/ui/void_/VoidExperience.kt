@@ -19,10 +19,17 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * ORBA — Luminous Celestial Orb inspired by the interaction philosophy of Pixel Thoughts.
- * 
- * Draws a breathing glowing celestial sphere that holds the user's thought and
- * gradually recedes into the infinite starry expanse over 60 seconds.
+ * ORBA — Pixelthoughts-inspired star-shrink experience.
+ *
+ * Draws the iconic glowing celestial star (grey body with tomato/orange glow)
+ * that holds the user's thought in bold text, and gradually shrinks it over
+ * 60 seconds until it becomes a tiny distant star in the night sky.
+ *
+ * Background: dark navy sky with twinkling white stars.
+ * Star: #DDD body with box-shadow tomato outer + orange inner glow.
+ * Text: bold Lato-style (DM Sans Bold) inside the star, dark text.
+ *
+ * Inspired by pixelthoughts.co
  */
 @OptIn(ExperimentalTextApi::class)
 @Composable
@@ -35,11 +42,11 @@ fun VoidExperience(
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
 
-    // Infinite breathing transition (6s cycle: 3s inhale, 3s exhale)
+    // Infinite breathing transition (6s cycle)
     val infiniteTransition = rememberInfiniteTransition(label = "orb_breath")
     val breathScale by infiniteTransition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.06f,
+        initialValue = 0.97f,
+        targetValue = 1.03f,
         animationSpec = infiniteRepeatable(
             animation = tween(3000, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
@@ -47,41 +54,43 @@ fun VoidExperience(
         label = "breath_scale"
     )
     val glowPulse by infiniteTransition.animateFloat(
-        initialValue = 0.75f,
-        targetValue = 1.15f,
+        initialValue = 0.8f,
+        targetValue = 1.1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(3000, easing = FastOutSlowInEasing),
+            animation = tween(2500, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "glow_pulse"
     )
 
-    // Star field — 35 serene twinkling stars
+    // Star field — twinkling white dots on dark sky
     val stars = remember {
-        val rng = Random(108)
-        List(35) {
+        val rng = Random(42)
+        List(80) {
             StarPoint(
                 x = rng.nextFloat(),
                 y = rng.nextFloat(),
-                brightness = rng.nextFloat() * 0.45f + 0.15f,
-                radius = rng.nextFloat() * 1.5f + 0.5f,
-                driftAngle = rng.nextFloat() * 360f,
-                driftSpeed = rng.nextFloat() * 0.02f + 0.005f,
+                brightness = rng.nextFloat() * 0.6f + 0.2f,
+                radius = rng.nextFloat() * 1.2f + 0.4f,
+                twinkleSpeed = rng.nextFloat() * 20f + 10f,
+                twinkleOffset = rng.nextFloat() * 100f,
             )
         }
     }
 
-    val coreOrbColor = if (isNight) Color(0xFFFFFBEB) else Color(0xFFFFFFFF)
-    val warmGlowColor = if (isNight) Color(0xFFFDE68A) else Color(0xFFE0E7FF)
-    val outerAuraColor = if (isNight) Color(0x30F59E0B) else Color(0x256366F1)
-    val starColor = if (isNight) Color(0xFFE2E8F0) else Color(0xFFCBD5E1)
+    // Pixelthoughts colour palette
+    val starBodyColor = Color(0xFFDDDDDD)
+    val starBodyInner = Color(0xFFCCCCCC)
+    val glowTomato = Color(0xFFFF6347)
+    val glowOrange = Color(0xFFFFA500)
+    val starWhite = Color(0xFFEEEEEE)
 
     val thoughtStyle = TextStyle(
-        fontFamily = OrbitaraSerifFamily,
-        fontSize = 17.sp,
-        fontWeight = FontWeight.Normal,
-        color = coreOrbColor,
-        lineHeight = 24.sp,
+        fontFamily = OrbitaraSansFamily,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Bold,
+        color = Color(0xFF111111),
+        lineHeight = 20.sp,
         textAlign = TextAlign.Center,
     )
 
@@ -89,61 +98,66 @@ fun VoidExperience(
         val w = size.width
         val h = size.height
         val cx = w / 2f
-        val cy = h * 0.42f // Centered slightly above vertical middle
+        val cy = h * 0.42f
 
         // ── 60-second progression math ──
         val easedProgress = easeOutCubic(progress)
 
-        // Scale decreases smoothly from 1.0 down to 0.04 (tiny distant star)
-        val overallScale = lerp(1f, 0.04f, easedProgress) * breathScale
+        // Scale: 1.0 → 0.02 (tiny distant pixel)
+        val overallScale = lerp(1f, 0.02f, easedProgress) * breathScale
 
-        // Y position drifts gently upward into the upper sky
-        val orbY = lerp(cy, cy * 0.45f, easedProgress)
+        // Y position drifts gently upward
+        val orbY = lerp(cy, cy * 0.35f, easedProgress)
 
-        // Text opacity fades out as orb becomes too small to read (~after 35s)
-        val textAlpha = (1f - smoothStep(0.28f, 0.65f, progress)).coerceIn(0f, 1f)
+        // Text opacity fades as star shrinks (~35% through)
+        val textAlpha = (1f - smoothStep(0.2f, 0.55f, progress)).coerceIn(0f, 1f)
 
-        // Orb radius calculations
-        val baseRadius = 85f * density.density * overallScale
-        val outerAuraRadius = baseRadius * 2.8f * glowPulse
-        val innerGlowRadius = baseRadius * 1.6f * glowPulse
+        // Star glow fades as it recedes
+        val glowFade = (1f - progress * 0.7f).coerceIn(0f, 1f)
+
+        // Orb radius — base 150px equivalent at density
+        val baseRadius = 110f * density.density * overallScale
 
         // ── Draw background stars ──
         stars.forEach { star ->
-            val starProgress = progress * star.driftSpeed
-            val sx = (star.x + cos(star.driftAngle) * starProgress * 0.02f) * w
-            val sy = (star.y + sin(star.driftAngle) * starProgress * 0.02f) * h
-            val twinkle = (sin((progress * 40f + star.x * 10f)) * 0.25f + 0.75f).coerceIn(0.2f, 1f)
-            val alpha = (star.brightness * twinkle * (0.6f + progress * 0.4f)).coerceIn(0f, 1f)
+            val sx = star.x * w
+            val sy = star.y * h
+            val twinkle = (sin((progress * star.twinkleSpeed + star.twinkleOffset)) * 0.3f + 0.7f)
+                .coerceIn(0.15f, 1f)
+            val alpha = (star.brightness * twinkle).coerceIn(0f, 1f)
 
             drawCircle(
-                color = starColor.copy(alpha = alpha),
+                color = Color.White.copy(alpha = alpha),
                 radius = star.radius * density.density,
                 center = Offset(sx, sy),
             )
         }
 
-        // ── Draw multi-layered luminous Orb aura ──
-        if (outerAuraRadius > 1f) {
-            // Outer diffuse aura
+        // Only draw the star if radius > 1 pixel
+        if (baseRadius > 1f) {
+            // ── Outer tomato glow ──
+            val outerGlowRadius = baseRadius * 1.8f * glowPulse
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        outerAuraColor.copy(alpha = (outerAuraColor.alpha * (1f - progress * 0.6f)).coerceIn(0f, 1f)),
+                        glowTomato.copy(alpha = 0.4f * glowFade * glowPulse),
+                        glowTomato.copy(alpha = 0.12f * glowFade),
                         Color.Transparent,
                     ),
                     center = Offset(cx, orbY),
-                    radius = outerAuraRadius,
+                    radius = outerGlowRadius,
                 ),
-                radius = outerAuraRadius,
+                radius = outerGlowRadius,
                 center = Offset(cx, orbY),
             )
 
-            // Inner warm luminous glow
+            // ── Inner orange glow ──
+            val innerGlowRadius = baseRadius * 1.4f * glowPulse
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        warmGlowColor.copy(alpha = (0.55f * (1f - progress * 0.5f)).coerceIn(0f, 1f)),
+                        glowOrange.copy(alpha = 0.5f * glowFade * glowPulse),
+                        glowOrange.copy(alpha = 0.15f * glowFade),
                         Color.Transparent,
                     ),
                     center = Offset(cx, orbY),
@@ -152,39 +166,54 @@ fun VoidExperience(
                 radius = innerGlowRadius,
                 center = Offset(cx, orbY),
             )
+
+            // ── Core star body (grey circle with subtle 3D shading) ──
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        starWhite,
+                        starBodyColor,
+                        starBodyInner,
+                    ),
+                    center = Offset(cx - baseRadius * 0.12f, orbY - baseRadius * 0.08f),
+                    radius = baseRadius,
+                ),
+                radius = baseRadius,
+                center = Offset(cx, orbY),
+            )
+
+            // Subtle inner shadow for 3D depth
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color(0x18000000),
+                    ),
+                    center = Offset(cx + baseRadius * 0.25f, orbY + baseRadius * 0.25f),
+                    radius = baseRadius * 0.85f,
+                ),
+                radius = baseRadius,
+                center = Offset(cx, orbY),
+            )
         }
 
-        // ── Core Glowing Sphere ──
-        val coreRadius = (baseRadius * 0.85f).coerceAtLeast(2.5f * density.density)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    coreOrbColor.copy(alpha = (0.95f * (1f - progress * 0.2f)).coerceIn(0f, 1f)),
-                    warmGlowColor.copy(alpha = 0.75f),
-                    Color.Transparent
-                ),
-                center = Offset(cx, orbY),
-                radius = coreRadius,
-            ),
-            radius = coreRadius,
-            center = Offset(cx, orbY),
-        )
-
-        // ── Draw Thought Text inside / anchored to the luminous Orb ──
-        if (textAlpha > 0.02f && thoughtText.isNotBlank()) {
-            val scaledFontSize = (thoughtStyle.fontSize.value * overallScale).coerceAtLeast(9f).sp
+        // ── Draw thought text inside the star ──
+        if (textAlpha > 0.02f && thoughtText.isNotBlank() && baseRadius > 20f) {
+            val scaledFontSize = (thoughtStyle.fontSize.value * overallScale)
+                .coerceIn(6f, 16f).sp
             val currentStyle = thoughtStyle.copy(
                 fontSize = scaledFontSize,
-                lineHeight = (scaledFontSize.value * 1.35f).sp,
+                lineHeight = (scaledFontSize.value * 1.25f).sp,
                 color = thoughtStyle.color.copy(alpha = textAlpha),
             )
 
-            val maxTextWidth = (w * 0.70f * overallScale).coerceAtLeast(120f).toInt()
+            // Text fits within 70% of star diameter
+            val maxTextWidth = (baseRadius * 2f * 0.7f).coerceAtLeast(60f).toInt()
 
             val measuredText = textMeasurer.measure(
                 text = AnnotatedString(thoughtText),
                 style = currentStyle,
-                maxLines = if (overallScale > 0.6f) 5 else 2,
+                maxLines = if (overallScale > 0.5f) 4 else 2,
                 constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxTextWidth),
             )
 
@@ -204,8 +233,8 @@ private data class StarPoint(
     val y: Float,
     val brightness: Float,
     val radius: Float,
-    val driftAngle: Float,
-    val driftSpeed: Float,
+    val twinkleSpeed: Float,
+    val twinkleOffset: Float,
 )
 
 private fun lerp(start: Float, end: Float, fraction: Float): Float =
@@ -220,4 +249,3 @@ private fun easeOutCubic(t: Float): Float {
     val t1 = 1f - t.coerceIn(0f, 1f)
     return 1f - t1 * t1 * t1
 }
-

@@ -122,7 +122,7 @@ object DailyHoroscopeRepository {
             1. STRICT RULE: NEVER MENTION THE ZODIAC SIGN NAME ("$sign") ANYWHERE IN THE READING. Do NOT write "As a $sign", "$sign today...", or "Your $sign energy". Speak directly to the person in the second person ("You").
             2. PREDICTIVE & SCENARIO-BASED: Write about real, relatable situations that may unfold today. E.g.: "Today an unexpected conversation around work or personal boundaries may test your patience. You might feel a subtle urge to rush a decision, but waiting until the afternoon brings the missing piece of information. By evening, a quiet realization restores your clarity."
             3. VOICE: Intimate, literary, emotionally perceptive, grounded. No astrology textbook jargon, no generic motivational slogans ("Stay positive", "Stars align"). Ground the psychological advice in their active dasha and transit tensions.
-            4. FORMAT: Return strictly a raw JSON object with NO markdown formatting, NO backticks, and NO conversational preamble.
+            4. FORMAT: Return strictly a raw JSON object with NO markdown formatting, NO backticks, NO emojis, and NO conversational preamble.
             
             Schema:
             {

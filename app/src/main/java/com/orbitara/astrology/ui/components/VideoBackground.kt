@@ -25,6 +25,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.orbitara.astrology.utils.DeviceCapabilityTier
+import com.orbitara.astrology.utils.rememberEffectiveTier
 import kotlinx.coroutines.launch
 
 /**
@@ -35,6 +37,8 @@ import kotlinx.coroutines.launch
  * - Seamless hardware-accelerated looping
  * - Smooth first-frame alpha fade-in to eliminate black flashes
  * - Multi-stop vertical gradient scrims to anchor typography and bottom bars to OLED black
+ * - Tier-aware: on Low tier / low-RAM devices, uses an atmospheric cosmic gradient
+ *   to avoid media codec exhaustion and memory pressure.
  * - Lifecycle-aware auto-pausing when offscreen or backgrounded
  */
 @OptIn(UnstableApi::class)
@@ -46,6 +50,49 @@ fun VideoBackground(
     overlayColor: Color = Color(0xB305050A),
     showVignette: Boolean = true,
 ) {
+    val tier = rememberEffectiveTier()
+    val canPlayVideo = tier != DeviceCapabilityTier.Low
+
+    if (!canPlayVideo) {
+        // High-performance static atmospheric backdrop for budget/older devices
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFF0D0B18),
+                            Color(0xFF040207),
+                            Color(0xFF080612),
+                        )
+                    )
+                )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(overlayColor)
+            )
+            if (showVignette) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color(0xCC030206),
+                                    0.25f to Color.Transparent,
+                                    0.70f to Color.Transparent,
+                                    1.0f to Color(0xF2030206)
+                                )
+                            )
+                        )
+                )
+            }
+        }
+        return
+    }
+
     val context = LocalContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()

@@ -264,7 +264,7 @@ class AskViewModel : ViewModel() {
          * between words. Kept deliberately in step with that call site: if the two drift
          * apart the next bubble lands on top of one that is still typing.
          */
-        private const val MS_PER_WORD = 30L
+        private const val MS_PER_WORD = 15L
 
         /**
          * Base pause between one bubble finishing and the next appearing.
@@ -274,7 +274,7 @@ class AskViewModel : ViewModel() {
          * what they are about to say, and an interval that never varies reads as a timer
          * even when the words are good.
          */
-        private const val INTER_MESSAGE_PAUSE_MS = 240L
+        private const val INTER_MESSAGE_PAUSE_MS = 120L
 
         /**
          * Extra thinking time before the message that tells the reader what to do.
@@ -283,13 +283,13 @@ class AskViewModel : ViewModel() {
          * moment longer than describing a placement. Cheap, and it is the pause readers
          * report as "it felt like she was actually thinking".
          */
-        private const val FINAL_BEAT_EXTRA_PAUSE_MS = 160L
+        private const val FINAL_BEAT_EXTRA_PAUSE_MS = 80L
 
         /** Per-word cost of "composing" the next bubble, on top of the base pause. */
-        private const val COMPOSE_MS_PER_WORD = 10L
+        private const val COMPOSE_MS_PER_WORD = 5L
 
         /** Ceiling on one pause. Past this the reader stops believing and starts waiting. */
-        private const val MAX_COMPOSE_PAUSE_MS = 800L
+        private const val MAX_COMPOSE_PAUSE_MS = 400L
 
         /**
          * Least time that may pass between sending a question and the first word back.

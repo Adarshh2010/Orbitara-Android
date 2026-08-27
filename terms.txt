@@ -1,0 +1,21 @@
+Orbitara Astrology - Terms of Service
+
+Effective Date: August 2026
+
+1. Acceptance of Terms
+By downloading and using Orbitara Astrology ("the App"), you agree to these Terms of Service.
+
+2. Description of Service
+Orbitara provides personalized astrological insights, natal charts, and daily readings. The content provided is for entertainment and self-reflection purposes only and should not be construed as professional, financial, or medical advice.
+
+3. Premium Subscriptions
+Certain features require a premium subscription via RevenueCat. All payments are handled by the Google Play Store. Subscriptions automatically renew unless canceled in your Google Play settings.
+
+4. User Responsibilities
+You agree not to misuse the App, attempt to reverse-engineer its features, or use it for illegal activities. 
+
+5. Limitation of Liability
+The developers of Orbitara are not responsible for any decisions made based on the astrological content provided by the App. 
+
+6. Contact
+For support or inquiries regarding these Terms of Service, please contact us via the Google Play Store developer email.

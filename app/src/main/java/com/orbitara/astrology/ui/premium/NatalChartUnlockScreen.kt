@@ -218,19 +218,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                         }
                     )
                     
-                    Spacer(modifier = Modifier.height(16.dp))
-                    
-                    Text(
-                        text = "Already purchased? Restore",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.5f),
-                        modifier = Modifier
-                            .clickable(enabled = !isProcessing) {
-                                haptic.play(HapticFeedbackType.Light)
-                                billingManager?.restorePurchases()
-                            }
-                            .padding(8.dp)
-                    )
+
                 }
             }
         }

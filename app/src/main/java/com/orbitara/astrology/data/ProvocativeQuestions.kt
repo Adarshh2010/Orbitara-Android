@@ -35,36 +35,66 @@ object ProvocativeQuestions {
         ProvocativeQuestion("What hidden strength have I not unlocked yet?", QuestionTheme.Self, fire),
         ProvocativeQuestion("How do I protect my energy from negative people?", QuestionTheme.Self, water),
         ProvocativeQuestion("What major karmic lesson am I completing right now?", QuestionTheme.Self, earth),
+        ProvocativeQuestion("What part of myself is asking for more space?", QuestionTheme.Self),
+        ProvocativeQuestion("What am I ready to leave behind this season?", QuestionTheme.Self, fire),
+        ProvocativeQuestion("Where am I being asked to trust myself more?", QuestionTheme.Self, water),
+        ProvocativeQuestion("How can I stay grounded under heavy pressure?", QuestionTheme.Self, earth),
+        ProvocativeQuestion("What belief about myself is no longer true?", QuestionTheme.Self, air),
 
         ProvocativeQuestion("Will I find true love or marry soon?", QuestionTheme.Love),
         ProvocativeQuestion("Is my current partner truly loyal and the one?", QuestionTheme.Love, water),
         ProvocativeQuestion("Will someone from my past return to my life?", QuestionTheme.Love, air),
         ProvocativeQuestion("What is secretly blocking my love life?", QuestionTheme.Love, earth),
         ProvocativeQuestion("When will I meet my real soulmate?", QuestionTheme.Love, fire),
+        ProvocativeQuestion("What do I actually need in a relationship right now?", QuestionTheme.Love),
+        ProvocativeQuestion("How do I communicate what I need without fear?", QuestionTheme.Love, air),
+        ProvocativeQuestion("What pattern keeps repeating in my connections?", QuestionTheme.Love, earth),
+        ProvocativeQuestion("Where is emotional intimacy asking for courage?", QuestionTheme.Love, fire),
+        ProvocativeQuestion("What is my heart preparing for next?", QuestionTheme.Love, water),
 
         ProvocativeQuestion("Will I get the career success & status I deserve?", QuestionTheme.Career),
         ProvocativeQuestion("Is it the right time to change jobs or start a business?", QuestionTheme.Career, earth),
         ProvocativeQuestion("When will my hard work finally get recognized?", QuestionTheme.Career, fire),
         ProvocativeQuestion("Which career path will bring me the highest income?", QuestionTheme.Career, air),
         ProvocativeQuestion("Who is secretly competing against me at work?", QuestionTheme.Career, water),
+        ProvocativeQuestion("What underutilized talent could shift my trajectory?", QuestionTheme.Career),
+        ProvocativeQuestion("What is the single most useful move for me right now?", QuestionTheme.Career, fire),
+        ProvocativeQuestion("When is professional pivot supported by the sky?", QuestionTheme.Career, earth),
+        ProvocativeQuestion("What does sustainable ambition look like for me?", QuestionTheme.Career, air),
+        ProvocativeQuestion("Where could my natural curiosity take me next?", QuestionTheme.Career, water),
 
         ProvocativeQuestion("When will my biggest financial breakthrough happen?", QuestionTheme.Future),
         ProvocativeQuestion("Is a major life or location change coming in 6 months?", QuestionTheme.Future, earth),
         ProvocativeQuestion("Which year will be the golden period of my life?", QuestionTheme.Future, fire),
         ProvocativeQuestion("What sudden opportunity should I prepare for?", QuestionTheme.Future, air),
         ProvocativeQuestion("What destiny shift is unfolding for me right now?", QuestionTheme.Future, water),
+        ProvocativeQuestion("What major theme is shaping this season of life?", QuestionTheme.Future),
+        ProvocativeQuestion("Where is real momentum beginning to build for me?", QuestionTheme.Future, fire),
+        ProvocativeQuestion("Which upcoming month brings the most auspicious timing?", QuestionTheme.Future, earth),
+        ProvocativeQuestion("What possibility am I overlooking entirely?", QuestionTheme.Future, air),
+        ProvocativeQuestion("What new chapter is asking me to begin?", QuestionTheme.Future, water),
 
         ProvocativeQuestion("What is blocking my wealth and money flow?", QuestionTheme.Money, earth),
         ProvocativeQuestion("Will I ever achieve true financial freedom?", QuestionTheme.Money, fire),
         ProvocativeQuestion("Is this an auspicious time for big investments?", QuestionTheme.Money, air),
         ProvocativeQuestion("How can I attract unexpected financial luck?", QuestionTheme.Money, water),
         ProvocativeQuestion("Will I buy a house or acquire property soon?", QuestionTheme.Money, earth),
+        ProvocativeQuestion("What earning strength should I double down on?", QuestionTheme.Money, fire),
+        ProvocativeQuestion("How do I make cleaner financial decisions?", QuestionTheme.Money, air),
+        ProvocativeQuestion("What daily habit would create lasting financial peace?", QuestionTheme.Money, earth),
+        ProvocativeQuestion("Where can I value my work and time higher?", QuestionTheme.Money),
+        ProvocativeQuestion("How do I separate my self-worth from my income?", QuestionTheme.Money, water),
 
         ProvocativeQuestion("Are we truly destined to be together long-term?", QuestionTheme.Compatibility),
         ProvocativeQuestion("Why do we keep having the same recurring conflicts?", QuestionTheme.Compatibility, fire),
         ProvocativeQuestion("What is my partner hiding or not saying?", QuestionTheme.Compatibility, water),
         ProvocativeQuestion("How compatible are our communication and life goals?", QuestionTheme.Compatibility, air),
         ProvocativeQuestion("Will our families support our relationship/marriage?", QuestionTheme.Compatibility, earth),
+        ProvocativeQuestion("What dynamic do we create when we are together?", QuestionTheme.Compatibility),
+        ProvocativeQuestion("What helps this connection feel deeply secure?", QuestionTheme.Compatibility, water),
+        ProvocativeQuestion("Where do our core values and future plans align?", QuestionTheme.Compatibility, earth),
+        ProvocativeQuestion("What lesson are we here to teach each other?", QuestionTheme.Compatibility, fire),
+        ProvocativeQuestion("How can we stay close while allowing individual freedom?", QuestionTheme.Compatibility, air),
     )
 
     data class QuickQuestionItem(
@@ -80,7 +110,6 @@ object ProvocativeQuestions {
         userProfile: UserProfile,
         timeBlock: Long = System.currentTimeMillis() / (4 * 3600 * 1000L),
     ): List<QuickQuestionItem> {
-        val signName = userProfile.zodiacSign?.name ?: "Seeker"
         val coreFocus = userProfile.coreFocus.lowercase()
         val profStatus = userProfile.professionalStatus.lowercase()
 
@@ -126,28 +155,28 @@ object ProvocativeQuestions {
         // Prioritize user's core focus as first card
         when {
             coreFocus.contains("love") || coreFocus.contains("relation") -> {
-                list.add(QuickQuestionItem("Love & Soulmate", "❤️", pick(lovePool)))
-                list.add(QuickQuestionItem("Wealth & Status", "💎", pick(wealthPool)))
-                list.add(QuickQuestionItem("Career Growth", "⚡", pick(careerPool)))
-                list.add(QuickQuestionItem("Destiny Timing", "✨", pick(destinyPool)))
+                list.add(QuickQuestionItem("Love & Soulmate", "Heart", pick(lovePool)))
+                list.add(QuickQuestionItem("Wealth & Status", "Gem", pick(wealthPool)))
+                list.add(QuickQuestionItem("Career Growth", "Pulse", pick(careerPool)))
+                list.add(QuickQuestionItem("Destiny Timing", "Star", pick(destinyPool)))
             }
             coreFocus.contains("career") || coreFocus.contains("work") || profStatus.contains("employed") || profStatus.contains("business") -> {
-                list.add(QuickQuestionItem("Career & Status", "⚡", pick(careerPool)))
-                list.add(QuickQuestionItem("Wealth Breakthrough", "💎", pick(wealthPool)))
-                list.add(QuickQuestionItem("Love & Marriage", "❤️", pick(lovePool)))
-                list.add(QuickQuestionItem("Cosmic Destiny", "✨", pick(destinyPool)))
+                list.add(QuickQuestionItem("Career & Status", "Pulse", pick(careerPool)))
+                list.add(QuickQuestionItem("Wealth Breakthrough", "Gem", pick(wealthPool)))
+                list.add(QuickQuestionItem("Love & Marriage", "Heart", pick(lovePool)))
+                list.add(QuickQuestionItem("Cosmic Destiny", "Star", pick(destinyPool)))
             }
             coreFocus.contains("money") || coreFocus.contains("wealth") || coreFocus.contains("finance") -> {
-                list.add(QuickQuestionItem("Financial Breakthrough", "💎", pick(wealthPool)))
-                list.add(QuickQuestionItem("Career Trajectory", "⚡", pick(careerPool)))
-                list.add(QuickQuestionItem("Destiny & Timing", "✨", pick(destinyPool)))
-                list.add(QuickQuestionItem("Love & Partner", "❤️", pick(lovePool)))
+                list.add(QuickQuestionItem("Financial Breakthrough", "Gem", pick(wealthPool)))
+                list.add(QuickQuestionItem("Career Trajectory", "Pulse", pick(careerPool)))
+                list.add(QuickQuestionItem("Destiny & Timing", "Star", pick(destinyPool)))
+                list.add(QuickQuestionItem("Love & Partner", "Heart", pick(lovePool)))
             }
             else -> {
-                list.add(QuickQuestionItem("Destiny Timing", "✨", pick(destinyPool)))
-                list.add(QuickQuestionItem("Love & Partner", "❤️", pick(lovePool)))
-                list.add(QuickQuestionItem("Career & Status", "⚡", pick(careerPool)))
-                list.add(QuickQuestionItem("Wealth Flow", "💎", pick(wealthPool)))
+                list.add(QuickQuestionItem("Destiny Timing", "Star", pick(destinyPool)))
+                list.add(QuickQuestionItem("Love & Partner", "Heart", pick(lovePool)))
+                list.add(QuickQuestionItem("Career & Status", "Pulse", pick(careerPool)))
+                list.add(QuickQuestionItem("Wealth Flow", "Gem", pick(wealthPool)))
             }
         }
 

@@ -34,34 +34,37 @@ object PaywallTokens {
 
     // ── Ground ────────────────────────────────────────────────────────────────
     //
-    // Two near-black values rather than pure #000. Pure black leaves nothing for a card at
-    // 4% white to sit *on*, so hairline borders read as the only structure and the screen
-    // looks flat. A hair of blue-violet in the ground is what makes the gold accent read as
-    // warm.
+    // "Dark Luxury" SaaS theme. Pure obsidian blacks, deep slate borders, and rich
+    // glowing accents. This replaces the previous near-blacks with a high-end luxury feel.
 
-    /** The base of every purchase surface. */
-    val Ground = Color(0xFF07070C)
+    /** The deep obsidian base of every purchase surface. */
+    val Ground = Color(0xFF030303)
 
-    /** One step up: the ground under a card, and the top of the vertical wash. */
-    val GroundElevated = Color(0xFF0C0B14)
+    /** One step up: deep slate for elevated cards and glassmorphism bases. */
+    val GroundElevated = Color(0xFF0C0E14)
 
-    /** Card fill. Deliberately barely-there — the border does the work. */
+    /** Card fill. A subtle wash of slate/white for contrast. */
     val Surface = Color(0x0AFFFFFF)
 
     /** Selected card fill, before the accent wash is applied over it. */
     val SurfaceSelected = Color(0x14FFFFFF)
 
-    /** Hairline. One value, so borders across the system are the same weight. */
-    val Hairline = Color(0x1FFFFFFF)
+    /** Hairline. Deep slate border for premium structuring. */
+    val Hairline = Color(0xFF1E2330)
 
     /** Hairline on a selected or emphasised element. */
-    val HairlineStrong = Color(0x3DFFFFFF)
+    val HairlineStrong = Color(0xFF384058)
+
+    // ── Glows ─────────────────────────────────────────────────────────────────
+    
+    /** The core SaaS "Dark Luxury" glow used for the paywall backdrop */
+    val LuxuryGlow = Color(0xFF1E174D)
 
     // ── Type ──────────────────────────────────────────────────────────────────
 
-    val TextPrimary = Color(0xFFF7F5F2)
-    val TextSecondary = Color(0xB3F7F5F2)
-    val TextTertiary = Color(0x80F7F5F2)
+    val TextPrimary = Color(0xFFFAFAFA)
+    val TextSecondary = Color(0xFF94949C)
+    val TextTertiary = Color(0xFF63636C)
 
     /** Legal and renewal disclosure. Readable, not shouty — it must never look hidden. */
     val TextLegal = Color(0x8FF7F5F2)
