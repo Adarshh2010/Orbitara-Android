@@ -103,7 +103,7 @@ val ASTROLOGY_SEEKER_STORIES = listOf(
 
 /**
  * High-Trust Community Testimonials & Life Paths Screen.
- * Demonstrates how seekers find their life path through planetary cycles and chart geometry.
+ * Rich active motion: real-time rotating Keplerian orbits, shimmering glass hairlines, and glyph halos.
  */
 @Composable
 fun TestimonialsScreen(
@@ -123,24 +123,48 @@ fun TestimonialsScreen(
     // Active infinite animations for cosmic dynamics
     val infiniteTransition = rememberInfiniteTransition(label = "cosmic_dynamics")
     
+    // Continuous smooth Keplerian orbit rotation
     val orbitAngle by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(28000, easing = LinearEasing),
+            animation = tween(22000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "orbit_angle"
     )
 
+    // Secondary counter-rotating orbit angle
+    val counterOrbitAngle by infiniteTransition.animateFloat(
+        initialValue = 360f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(15000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "counter_orbit_angle"
+    )
+
+    // Breathing glow aura
     val auraPulse by infiniteTransition.animateFloat(
         initialValue = 0.35f,
-        targetValue = 0.85f,
+        targetValue = 0.90f,
         animationSpec = infiniteRepeatable(
-            animation = tween(3200, easing = FastOutSlowInEasing),
+            animation = tween(2800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "aura_pulse"
+    )
+
+    // Shimmer sweep offset for glass card borders
+    val shimmerOffset by infiniteTransition.animateFloat(
+        initialValue = -300f,
+        targetValue = 1200f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shimmer_offset"
     )
 
     Box(
@@ -194,59 +218,79 @@ fun TestimonialsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             // ── Animated Celestial Orbital Canvas Header ──
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(130.dp),
+                    .height(140.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val center = Offset(size.width / 2f, size.height / 2f)
-                    val r1 = 54.dp.toPx()
-                    val r2 = 36.dp.toPx()
+                    val r1 = 58.dp.toPx()
+                    val r2 = 38.dp.toPx()
+                    val r3 = 18.dp.toPx()
 
-                    // Outer orbit ring
+                    // Outer orbit ring (Gold)
                     drawCircle(
-                        color = AccentGold.copy(alpha = 0.2f),
+                        color = AccentGold.copy(alpha = 0.22f),
                         radius = r1,
                         center = center,
                         style = Stroke(width = 1.dp.toPx())
                     )
 
-                    // Inner orbit ring
+                    // Middle orbit ring (Blue)
                     drawCircle(
-                        color = AccentBlue.copy(alpha = 0.25f),
+                        color = AccentBlue.copy(alpha = 0.28f),
                         radius = r2,
                         center = center,
                         style = Stroke(width = 1.dp.toPx())
                     )
 
-                    // Orbiting planetary nodes
+                    // Inner orbit ring (Purple)
+                    drawCircle(
+                        color = AccentPurple.copy(alpha = 0.20f),
+                        radius = r3,
+                        center = center,
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+
+                    // Primary Orbiting Node (Sun/Gold)
                     val rad1 = Math.toRadians(orbitAngle.toDouble())
                     val x1 = center.x + r1 * cos(rad1).toFloat()
                     val y1 = center.y + r1 * sin(rad1).toFloat()
+                    drawCircle(
+                        color = AccentGold.copy(alpha = 0.4f),
+                        radius = 6.dp.toPx(),
+                        center = Offset(x1, y1)
+                    )
                     drawCircle(
                         color = AccentGold,
                         radius = 3.5.dp.toPx(),
                         center = Offset(x1, y1)
                     )
 
-                    val rad2 = Math.toRadians(-orbitAngle.toDouble() * 1.5)
+                    // Secondary Orbiting Node (Moon/Blue)
+                    val rad2 = Math.toRadians(counterOrbitAngle.toDouble())
                     val x2 = center.x + r2 * cos(rad2).toFloat()
                     val y2 = center.y + r2 * sin(rad2).toFloat()
                     drawCircle(
+                        color = AccentBlue.copy(alpha = 0.4f),
+                        radius = 5.dp.toPx(),
+                        center = Offset(x2, y2)
+                    )
+                    drawCircle(
                         color = AccentBlue,
-                        radius = 2.5.dp.toPx(),
+                        radius = 3.dp.toPx(),
                         center = Offset(x2, y2)
                     )
 
                     // Center star point
                     drawCircle(
                         color = AccentIvory,
-                        radius = 4.dp.toPx(),
+                        radius = 3.5.dp.toPx(),
                         center = center
                     )
                 }
@@ -255,7 +299,7 @@ fun TestimonialsScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
-                        .background(SystemDarkElevated.copy(alpha = 0.85f))
+                        .background(SystemDarkElevated.copy(alpha = 0.88f))
                         .border(
                             1.dp,
                             AccentGold.copy(alpha = auraPulse),
@@ -315,7 +359,7 @@ fun TestimonialsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // ── "NUMBERS SPEAK" METRICS CLUSTER (With Animated Progression) ──
+            // ── "NUMBERS SPEAK" METRICS CLUSTER ──
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -337,6 +381,7 @@ fun TestimonialsScreen(
                         value = "500M+",
                         label = "Global Astrology Seekers",
                         caption = "Ancient tradition validated worldwide",
+                        pulseAlpha = auraPulse,
                         modifier = Modifier.weight(1f)
                     )
                     // Card 2: 99.8% Mathematical Precision
@@ -344,6 +389,7 @@ fun TestimonialsScreen(
                         value = "99.8%",
                         label = "Ephemeris Precision",
                         caption = "NASA JPL planetary coordinates",
+                        pulseAlpha = auraPulse,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -359,6 +405,7 @@ fun TestimonialsScreen(
                         value = "14.2K+",
                         label = "Documented Journeys",
                         caption = "Personal breakthroughs across cycles",
+                        pulseAlpha = auraPulse,
                         modifier = Modifier.weight(1f)
                     )
                     // Card 4: 100% Private
@@ -366,6 +413,7 @@ fun TestimonialsScreen(
                         value = "100%",
                         label = "Private & Encrypted",
                         caption = "Zero ad trackers or data resale",
+                        pulseAlpha = auraPulse,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -417,15 +465,29 @@ fun TestimonialsScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // ── Review Cards List ──
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CosmicSpacing.Medium.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                filteredStories.forEach { story ->
-                    AstrologyStoryCard(story = story)
+            // ── Animated Story Cards List with Slide & Fade Physics ──
+            AnimatedContent(
+                targetState = filteredStories,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(350, easing = FastOutSlowInEasing)) +
+                            slideInVertically(animationSpec = tween(350, easing = FastOutSlowInEasing)) { 40 } togetherWith
+                            fadeOut(animationSpec = tween(200))
+                },
+                label = "stories_animated_content"
+            ) { stories ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CosmicSpacing.Medium.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    stories.forEach { story ->
+                        AstrologyStoryCard(
+                            story = story,
+                            shimmerOffset = shimmerOffset,
+                            haloAngle = counterOrbitAngle
+                        )
+                    }
                 }
             }
 
@@ -495,20 +557,30 @@ fun TestimonialsScreen(
 }
 
 /**
- * Metric Stat Card with clean typography.
+ * Metric Stat Card with subtle luminous pulse.
  */
 @Composable
 private fun StatMetricCard(
     value: String,
     label: String,
     caption: String,
+    pulseAlpha: Float,
     modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(SystemDarkElevated)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            .border(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.12f * pulseAlpha + 0.04f),
+                        Color.White.copy(alpha = 0.04f)
+                    )
+                ),
+                RoundedCornerShape(16.dp)
+            )
             .padding(16.dp)
     ) {
         Column {
@@ -540,11 +612,13 @@ private fun StatMetricCard(
 }
 
 /**
- * Authentic Astrology Seeker Story Card with Italicized Story and Astronomical Notation.
+ * Authentic Astrology Seeker Story Card with Rotating Glyph Halos and Shimmer Hairline.
  */
 @Composable
 private fun AstrologyStoryCard(
     story: SeekerStory,
+    shimmerOffset: Float,
+    haloAngle: Float,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -561,11 +635,14 @@ private fun AstrologyStoryCard(
             )
             .border(
                 1.dp,
-                Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.15f),
-                        Color.White.copy(alpha = 0.04f)
-                    )
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.18f),
+                        AccentGold.copy(alpha = 0.35f),
+                        Color.White.copy(alpha = 0.06f)
+                    ),
+                    start = Offset(shimmerOffset - 200f, 0f),
+                    end = Offset(shimmerOffset, 400f)
                 ),
                 RoundedCornerShape(16.dp)
             )
@@ -662,13 +739,24 @@ private fun AstrologyStoryCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Planetary Glyph Avatar Node
+                // Planetary Glyph Avatar Node with Active Rotating Halo Ring
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(42.dp)
                         .clip(CircleShape)
-                        .background(AccentGold.copy(alpha = 0.15f))
-                        .border(1.dp, AccentGold.copy(alpha = 0.35f), CircleShape),
+                        .background(AccentGold.copy(alpha = 0.12f))
+                        .border(
+                            1.dp,
+                            Brush.sweepGradient(
+                                listOf(
+                                    AccentGold.copy(alpha = 0.8f),
+                                    Color.Transparent,
+                                    AccentBlue.copy(alpha = 0.6f),
+                                    Color.Transparent
+                                )
+                            ),
+                            CircleShape
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
