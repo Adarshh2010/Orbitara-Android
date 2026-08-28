@@ -100,7 +100,7 @@ fun TarotScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Choose your spread and let the cosmos speak",
+                text = "78 classical archetypes synthesized with your natal sky",
                 style = MaterialTheme.typography.bodyMedium.copy(
                     color = LabelSecondary,
                     textAlign = TextAlign.Center

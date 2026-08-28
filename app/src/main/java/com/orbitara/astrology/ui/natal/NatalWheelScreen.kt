@@ -89,12 +89,12 @@ fun NatalWheelScreen(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "YOUR NATAL BLUEPRINT",
+                        text = "SIDEREAL LAHIRI • NASA JPL EPHEMERIS",
                         style = OrbitaraEyebrow,
                         color = AccentGold
                     )
                     Text(
-                        text = "Interactive Birth Wheel",
+                        text = "Interactive 360° Wheel",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = LabelPrimary
@@ -120,7 +120,22 @@ fun NatalWheelScreen(
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Topocentric coordinates & house cusps solved from birth coordinates",
+                        style = OrbitaraTechnical,
+                        color = LabelTertiary,
+                        fontSize = 10.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // ── Selected Planet Details or Overview ──
                 AnimatedContent(
