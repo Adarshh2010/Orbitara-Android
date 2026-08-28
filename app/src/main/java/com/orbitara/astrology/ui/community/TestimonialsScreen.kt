@@ -53,51 +53,51 @@ data class SeekerStory(
 val ASTROLOGY_SEEKER_STORIES = listOf(
     SeekerStory(
         id = "story_1",
-        author = "Sarah Jenkins, CPA",
-        role = "Senior Chartered Accountant & Managing Partner",
-        category = "Analytical Minds",
-        astrologicalPlacements = "☉ Taurus · ☽ Virgo · ♏ Scorpio Ascendant",
+        author = "Sarah Mitchell",
+        role = "University Professor & Educator",
+        category = "Teaching & Education",
+        astrologicalPlacements = "☉ Taurus · ☽ Cancer · ♐ Sagittarius Rising",
         glyphSymbol = "☉",
-        quote = "“I spent fifteen years in financial auditing believing only in cold balance sheets. When my Saturn return transited my 10th house, my career came to a complete standstill. Studying my natal chart gave me an objective, mathematical framework to understand that the friction wasn’t failure—it was a necessary cycle of restructuring. It gave me the clarity to leave corporate accounting and launch my own firm.”",
+        quote = "“I spent years feeling completely stuck in a corporate office job that drained me. When I finally explored my birth chart, my 9th house and Jupiter placements showed a strong natural gift for teaching and mentoring. I took the leap into academia, and today I’m one of the most respected professors at my university. Astrology gave me the courage to follow what I was truly born to do.”",
         rating = 5,
-        pathFound = "Navigated Saturn Return into Firm Ownership",
-        keyInsight = "Saturn 10th House Restructuring"
+        pathFound = "Left Corporate Burnout to Become a University Professor",
+        keyInsight = "Teaching & Higher Knowledge (9th House Jupiter)"
     ),
     SeekerStory(
         id = "story_2",
-        author = "Elena Rostova",
-        role = "Creative Director & Published Author",
-        category = "Creatives & Artists",
-        astrologicalPlacements = "☉ Leo · ☽ Pisces · ♐ Sagittarius Ascendant",
+        author = "Rohan Kapoor",
+        role = "Full-Time Video Creator & Vlogger (1.2M Community)",
+        category = "Content & Media",
+        astrologicalPlacements = "☉ Leo · ☽ Gemini · ♈ Aries Rising",
         glyphSymbol = "☽",
-        quote = "“For years I fought creative burnout, treating every fallow period as a personal flaw. Aligning my writing sprints with lunar house cycles and Mercury aspects changed everything. Astrology taught me to stop forcing output during inward transits and embrace the natural rhythm of creative gestation. It restored peace to my creative life.”",
+        quote = "“I was struggling for three painful years trying to make 3D animation work, but nothing clicked and I was broke. My astrological chart showed a powerful 3rd house of live communication and public storytelling. It suggested video and vlogging. I pivoted immediately, and my channel exploded. Astrology saved me years of fighting the wrong career path.”",
         rating = 5,
-        pathFound = "Aligned Creative Rhythm with Lunar Cycles",
-        keyInsight = "12-House Lunar Rhythm"
+        pathFound = "Switched from 3D Animation to Full-Time Vlogging",
+        keyInsight = "Communication & Storytelling (3rd House Gemini)"
     ),
     SeekerStory(
         id = "story_3",
-        author = "Marcus Vance",
-        role = "Technology Founder & Systems Architect",
-        category = "Founders & Leaders",
-        astrologicalPlacements = "☉ Scorpio · ☽ Aries · ♑ Capricorn Ascendant",
+        author = "Marcus Thorne",
+        role = "Artisan Bakery & Cafe Founder",
+        category = "Business & Craft",
+        astrologicalPlacements = "☉ Virgo · ☽ Taurus · ♑ Capricorn Rising",
         glyphSymbol = "♂",
-        quote = "“When our startup faced severe co-founder conflict, examining our synastry and planetary aspects revealed the root of our temperament clash. Astrology provided an ancient, highly nuanced vocabulary for human dynamics. We restructured our operational roles according to our natural chart strengths, resolving the deadlock.”",
+        quote = "“I was working 70-hour weeks in software engineering, completely burnt out. My chart showed strong Venus and 4th house placements tied to food, hospitality, and creating welcoming community spaces. I finally trusted the signs and opened my own bakery cafe. We just opened our second location, and I wake up excited every single morning.”",
         rating = 5,
-        pathFound = "Resolved Team Gridlock via Synastry",
-        keyInsight = "Mars-Saturn Synastry Alignment"
+        pathFound = "Left Tech Burnout to Open a Thriving Cafe",
+        keyInsight = "Hospitality & Creation (Venus 4th House)"
     ),
     SeekerStory(
         id = "story_4",
-        author = "Dr. David Miller, LMFT",
-        role = "Clinical Psychotherapist & Mindfulness Educator",
-        category = "Therapists & Healers",
-        astrologicalPlacements = "☉ Pisces · ☽ Cancer · ♉ Taurus Ascendant",
+        author = "Dr. Ananya Patel",
+        role = "Pediatric Specialist & Healthcare Advocate",
+        category = "Healing & Care",
+        astrologicalPlacements = "☉ Pisces · ☽ Cancer · ♉ Taurus Rising",
         glyphSymbol = "♃",
-        quote = "“Carl Jung wrote that astrology represents the summation of ancient psychological wisdom. In clinical work, understanding natal archetypes and shadow placements allows individuals to see recurring life struggles without shame. Astrology offers a compassionate map for self-discovery and conscious evolution.”",
+        quote = "“During medical residency, I was assigned to adult trauma surgery and almost quit healthcare completely from emotional exhaustion. My astrological reading pointed to strong 6th house healing energy made specifically for children and pediatric care. Switching specialties completely revitalized my passion and saved my medical career.”",
         rating = 5,
-        pathFound = "Integrated Archetypal Wisdom into Healing",
-        keyInsight = "Jungian Shadow Archetypes"
+        pathFound = "Found True Calling in Pediatric Medicine",
+        keyInsight = "Compassionate Healing (6th House Moon)"
     )
 )
 
@@ -113,7 +113,7 @@ fun TestimonialsScreen(
 ) {
     val haptic = rememberHapticFeedback()
     var selectedCategory by remember { mutableStateOf("All Stories") }
-    val categories = listOf("All Stories", "Analytical Minds", "Creatives & Artists", "Founders & Leaders", "Therapists & Healers")
+    val categories = listOf("All Stories", "Teaching & Education", "Content & Media", "Business & Craft", "Healing & Care")
 
     val filteredStories = remember(selectedCategory) {
         if (selectedCategory == "All Stories") ASTROLOGY_SEEKER_STORIES
