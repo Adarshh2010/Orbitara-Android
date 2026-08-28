@@ -84,7 +84,9 @@ object AnalyticsManager {
     fun logQuickQuestionTapped(question: String) {
         if (!isInitialized) return
         analytics.logEvent("quick_question_tapped") {
-            param("question", question.take(100)) // Limit length
+            // Questions can contain health, relationship, financial, and identifying details.
+            // Length retains a useful interaction signal without exporting the content.
+            param("question_length", question.length.toLong())
         }
     }
     
@@ -252,14 +254,13 @@ object AnalyticsManager {
     
     fun setUserId(userId: String) {
         if (!isInitialized) return
-        analytics.setUserId(userId)
-        crashlytics.setUserId(userId)
+        // Authentication identifiers are intentionally not copied into telemetry. Firebase
+        // already provides anonymous app-instance aggregation for product analytics.
     }
 
     fun clearUserId() {
         if (!isInitialized) return
-        analytics.setUserId(null)
-        crashlytics.setUserId("")
+        // Kept as a compatibility no-op for existing logout call sites.
     }
     
     fun logCustomAttribute(key: String, value: String) {

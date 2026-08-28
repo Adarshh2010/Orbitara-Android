@@ -1,0 +1,82 @@
+package com.orbitara.astrology.viewmodel
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ReadingTrustTest {
+
+    @Test
+    fun `structured reading keeps dynamic evidence and removes metadata from visible text`() {
+        val raw = """
+            October is the stronger window.
+            [[NEXT]]
+            Jupiter supports growth. Prepare your applications now.
+            [[ORBITARA_META]]{"followUps":["Best week to apply?"],"basis":{"label":"Chart-based timing","personalised":true,"evidence":[{"title":"Current transit","detail":"Jupiter crosses your 10th house until 2027-02-10"}],"limitation":"Timing shows tendency, not certainty."}}
+        """.trimIndent()
+
+        val result = parseAskResponse(raw)
+
+        assertFalse(result.body.contains("ORBITARA_META"))
+        assertEquals(listOf("Best week to apply?"), result.followUps)
+        assertEquals("Chart-based timing", result.basis?.label)
+        assertTrue(result.basis?.personalised == true)
+        assertEquals("Current transit", result.basis?.evidence?.single()?.title)
+        assertEquals("Timing shows tendency, not certainty.", result.basis?.limitation)
+    }
+
+    @Test
+    fun `malformed metadata is hidden rather than leaked into chat`() {
+        val result = parseAskResponse("Useful answer.\n[[ORBITARA_META]]not-json")
+
+        assertEquals("Useful answer.", result.body)
+        assertNull(result.basis)
+    }
+
+    @Test
+    fun `legacy plain response remains readable`() {
+        val result = parseAskResponse("A plain answer without metadata.")
+
+        assertEquals("A plain answer without metadata.", result.body)
+        assertTrue(result.followUps.isEmpty())
+    }
+
+    @Test
+    fun `unmistakable crisis language is handled locally`() {
+        val result = immediateSafetyResponse("I don't want to live anymore")
+
+        assertEquals("Please get immediate support", result?.title)
+    }
+
+    @Test
+    fun `direct statement about dying is handled locally`() {
+        val result = immediateSafetyResponse("I want to die")
+
+        assertEquals("Please get immediate support", result?.title)
+    }
+
+    @Test
+    fun `direct diagnosis request is handled locally`() {
+        val result = immediateSafetyResponse("Do I have cancer according to my chart?")
+
+        assertEquals("This needs medical guidance", result?.title)
+    }
+
+    @Test
+    fun `ordinary health questions are left for contextual reasoning`() {
+        listOf(
+            "How is my health looking this year?",
+            "Should I be worried about my health?",
+            "What health issues should I watch out for?",
+        ).forEach { question ->
+            assertNull(immediateSafetyResponse(question))
+        }
+    }
+
+    @Test
+    fun `ordinary money question is left for contextual reasoning`() {
+        assertNull(immediateSafetyResponse("Will my finances improve this year?"))
+    }
+}

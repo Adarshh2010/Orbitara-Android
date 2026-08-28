@@ -76,6 +76,7 @@ object CosmicOracleManager {
      * [AskViewModel] splits on it and never shows it.
      */
     const val MESSAGE_BREAK = "[[NEXT]]"
+    const val MESSAGE_BREAK_META = "[[ORBITARA_META]]"
 
     fun initialize(userProfile: UserProfile?) {
         val sign = userProfile?.zodiacSign?.name ?: "Unknown"
@@ -115,9 +116,16 @@ object CosmicOracleManager {
         context: android.content.Context? = null,
         shape: AnswerShape = AnswerShape.PROSE,
         metered: Boolean = true,
-        requestId: String = java.util.UUID.randomUUID().toString()
+        requestId: String = java.util.UUID.randomUUID().toString(),
+        structuredResponse: Boolean = false,
     ): String {
-        val fullSystemPrompt = buildDeepProfileContext(userProfile, context, category, shape = shape)
+        val fullSystemPrompt = buildDeepProfileContext(
+            userProfile,
+            context,
+            category,
+            shape = shape,
+            structuredResponse = structuredResponse,
+        )
         // deepAnalysis reaches the transport: it selects the model tier and the answer
         // depth the backend generates. It is NOT the same thing as holding a subscription
         // — see SubscriptionManager.isDeepAnalysisActive. A subscriber with the switch off
@@ -507,7 +515,14 @@ object CosmicOracleManager {
         )
     }
 
-    private suspend fun buildDeepProfileContext(userProfile: UserProfile, context: android.content.Context? = null, category: String = "Astrology", includeFollowUps: Boolean = true, shape: AnswerShape = AnswerShape.PROSE): String {
+    private suspend fun buildDeepProfileContext(
+        userProfile: UserProfile,
+        context: android.content.Context? = null,
+        category: String = "Astrology",
+        includeFollowUps: Boolean = true,
+        shape: AnswerShape = AnswerShape.PROSE,
+        structuredResponse: Boolean = false,
+    ): String {
         val selectedLang = if (context != null) UserManager.getSelectedLanguage(context) else "English"
         val langInstruction = if (selectedLang.equals("English", ignoreCase = true)) "" else 
             "CRITICAL LANGUAGE RULE: The user selected $selectedLang as their app language. You MUST generate your entire response and follow-up questions strictly in authentic $selectedLang."
@@ -586,7 +601,30 @@ object CosmicOracleManager {
         // also cheaper to answer well, because the chart work for the topic is already done.
         // The worked example is load-bearing — an abstract instruction to "go deeper" produces
         // rephrasings of the original question, which is the other failure mode.
-        val followUpBlock = if (includeFollowUps) {
+        val followUpBlock = if (includeFollowUps && structuredResponse) {
+            """
+
+
+            RESPONSE METADATA (required). After the visible answer, add $MESSAGE_BREAK_META and
+            one compact JSON object on the final line. Do not mention this metadata in the answer.
+
+            For a casual greeting, thanks, banter or general feeling, return {"followUps":[]}
+            and omit basis. Do not invent astrological evidence for casual conversation.
+
+            For a normal reading:
+            {"followUps":["..."],"basis":{"label":"...","personalised":true,
+            "evidence":[{"title":"...","detail":"..."}],"limitation":"..."}}
+
+            Choose 2 to 4 evidence items that actually drove your answer. Use only exact facts
+            present anywhere in this prompt under Verified Natal Chart, Vimshottari Dasha,
+            Transit windows, or Today/Transits. Never invent a placement, house, date or period. Keep each title under 24
+            characters and each detail under 100 characters. Set personalised=false when no
+            Verified Natal Chart block is present, say so plainly in label/limitation, and do not
+            imply a full chart reading. Follow-ups: 4 or 5 questions, 3 to 6 words each, going
+            deeper into the same topic.
+
+            """.trimIndent()
+        } else if (includeFollowUps) {
             """
 
 
@@ -616,6 +654,10 @@ object CosmicOracleManager {
             AnswerShape.BRIEF_CHAT -> """
 
             Response Shape (MANDATORY — this is how the answer is displayed, not a style note):
+            If the user is sending a casual chat, greeting (e.g. "hi", "hello", "gm"), expression of affection or banter (e.g. "ily", "i love you", "you're the best", "thanks"), or general feeling (e.g. "i feel low", "i'm tired", "rough day"):
+            - Reply warmly and conversationally in a single short, friendly message (1-2 sentences). Do NOT invent astrology or force planets/houses for casual banter. Do NOT use $MESSAGE_BREAK.
+
+            Otherwise, if they ask a genuine astrological question or life guidance:
             Write exactly 2 short messages. Put $MESSAGE_BREAK alone on its own line between them.
 
             Message 1 — THE ANSWER. 2 or 3 short lines. Answer the exact question in the very
@@ -623,8 +665,9 @@ object CosmicOracleManager {
             asked "will I", lean one way. If they asked "what is X like", describe X. No
             greeting, no restating the question, no build-up.
 
-            Message 2 — WHY, IN ONE BREATH. Name the one planet, house or period behind it and
-            say what it means for them, in everyday words. 2 or 3 short lines. Then stop.
+            Message 2 — WHY AND WHAT TO DO. Name the one planet, house or period behind it,
+            say what it means in everyday words, and end with one practical next step. 2 or 3
+            short lines. Then stop.
 
             Hard ceiling: 55 words across both messages. Cut adjectives before meaning.
             Never number the messages or write the words "Message 1". Never write $MESSAGE_BREAK
@@ -634,8 +677,11 @@ object CosmicOracleManager {
             AnswerShape.DEEP_CHAT -> """
 
             Response Shape (MANDATORY — this is how the answer is displayed, not a style note):
-            If the user is just saying a brief greeting (e.g. "hello", "hi") or expressing a general feeling without a specific astrological question (e.g. "I feel low", "I'm sad"), ignore the multi-message shape. Reply with a single comforting or conversational message, without using $MESSAGE_BREAK.
-            Otherwise, if they ask an astrological question or seek guidance, write exactly 3 short messages. Put $MESSAGE_BREAK alone on its own line between
+            If the user is sending a casual chat, greeting (e.g. "hi", "hello", "gm"), expression of affection or banter (e.g. "ily", "i love you", "you're the best", "thanks"), or general feeling (e.g. "i feel low", "i'm tired", "rough day"):
+            - Reply warmly and conversationally in a single short, friendly message (1-2 sentences). Do NOT invent astrology or force planets/houses for casual banter. Do NOT use $MESSAGE_BREAK.
+
+            Otherwise, if they ask an astrological question or seek guidance:
+            Write exactly 3 short messages. Put $MESSAGE_BREAK alone on its own line between
             them. Each message is one idea and must make sense on its own.
 
             Message 1 — THE ANSWER. 2 or 3 short lines. Name months or a season if they asked
@@ -660,6 +706,8 @@ object CosmicOracleManager {
             ${AstrologerPersona.VOICE}
             ${AstrologerPersona.PLAIN_LANGUAGE}
 
+            $followUpBlock
+
             Be flexible — respond naturally to any topic, even a non-astrological one, gently
             weaving in grounded guidance. Never use fear-based language and never guarantee a future.
 
@@ -680,7 +728,7 @@ object CosmicOracleManager {
             $langInstruction
             $shapeBlock
 
-            Response Flow: Direct insight -> Astrological context (if relevant) -> Practical advice.$followUpBlock
+            Response Flow: Direct insight -> Astrological context (if relevant) -> Practical advice.
         """.trimIndent()
     }
 

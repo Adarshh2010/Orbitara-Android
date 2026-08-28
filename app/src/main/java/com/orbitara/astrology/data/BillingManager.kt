@@ -698,10 +698,24 @@ class BillingManager(context: Context) {
             return
         }
 
+        // Purchasing a Package uses RevenueCat's default option, which deliberately prefers
+        // the longest free trial. Orbitara offers direct payment, so choose Google's paid base
+        // plan explicitly and keep checkout identical to the on-screen disclosure.
+        val basePlan = pkg.product.subscriptionOptions?.basePlan
+        if (basePlan == null) {
+            failBeforeCheckout(
+                surface,
+                "The direct-payment plan isn't available right now. Please refresh and try again."
+            )
+            return
+        }
+        val purchaseParams = PurchaseParams.Builder(activity, basePlan).build()
+
         beginPurchase(surface)
         AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+
         Purchases.sharedInstance.purchase(
-            purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
+            purchaseParams = purchaseParams,
             callback = object : PurchaseCallback {
                 override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
                     handleCustomerInfo(customerInfo)

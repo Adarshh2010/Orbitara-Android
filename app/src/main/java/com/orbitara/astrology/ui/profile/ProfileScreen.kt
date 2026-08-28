@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
+import com.orbitara.astrology.ui.natal.PlanetPlacementSheet
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -287,6 +289,7 @@ fun ProfileScreen(
                 // Birth Chart section
                 if (sign != null) {
                     var selectedChartStyle by remember { mutableStateOf("cosmic") }
+                    var selectedPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
 
                     // Reads ONLY the one-time unlock state. The chart and its PDF are a 
                     // separate purchase from the Pro subscription (as defined in SubscriptionManager).
@@ -426,7 +429,11 @@ fun ProfileScreen(
                                             }
                                         ) { style ->
                                             when (style) {
-                                                "cosmic" -> CosmicWheel(natalChart = chart)
+                                                "cosmic" -> InteractiveNatalWheel(
+                                                    natalChart = chart,
+                                                    selectedPlanet = selectedPlanet,
+                                                    onSelectPlanet = { selectedPlanet = it }
+                                                )
                                                 // Guarded as well as toggle-gated: paid
                                                 // content should not depend on a single
                                                 // check holding.
@@ -439,7 +446,11 @@ fun ProfileScreen(
                                                             userProfile.hasUnknownBirthTime(),
                                                     )
                                                 } else {
-                                                    CosmicWheel(natalChart = chart)
+                                                    InteractiveNatalWheel(
+                                                        natalChart = chart,
+                                                        selectedPlanet = selectedPlanet,
+                                                        onSelectPlanet = { selectedPlanet = it }
+                                                    )
                                                 }
                                             }
                                         }
@@ -461,6 +472,21 @@ fun ProfileScreen(
                                 }
                                 val chart = chartData
                                 if (chart != null) {
+                                    if (selectedChartStyle == "cosmic" && selectedPlanet != null) {
+                                        val plottedPlanets = remember(chart) { chart.plottableBodies() }
+                                        val allAspects = remember(plottedPlanets) { AspectEngine.calculateAspects(plottedPlanets) }
+                                        Spacer(modifier = Modifier.height(14.dp))
+                                        PlanetPlacementSheet(
+                                            planet = selectedPlanet!!,
+                                            allAspects = allAspects,
+                                            onAskOracle = { prompt ->
+                                                SubscriptionManager.autoSubmitQuestion.value = prompt
+                                                onNavigateToAsk()
+                                            },
+                                            onDismiss = { selectedPlanet = null }
+                                        )
+                                    }
+
                                     Spacer(modifier = Modifier.height(16.dp))
 
                                     if (userProfile.hasUnknownBirthTime()) {
@@ -611,7 +637,7 @@ fun ProfileScreen(
 
                 // Account section
                 Text(
-                    text = "ACCOUNT",
+                    text = "MEMBERSHIP & CREDITS",
                     style = OrbitaraEyebrow,
                     color = LabelSecondary,
                     modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
@@ -624,7 +650,11 @@ fun ProfileScreen(
                         // Subscription Row
                         IosListRow(
                             title = if (isPremium) "Pro Plan" else "Free Plan",
-                            subtitle = if (isPremium) "Active" else "Upgrade for unlimited access",
+                            subtitle = if (isPremium) {
+                                stringResource(com.orbitara.astrology.R.string.subscription_manage)
+                            } else {
+                                "Upgrade for unmetered questions and member features"
+                            },
                             trailingContent = if (!isPremium) {
                                 {
                                     Box(
@@ -642,12 +672,21 @@ fun ProfileScreen(
                                     }
                                 }
                             } else null,
-                            onClick = if (!isPremium) {
-                                {
+                            onClick = {
+                                if (isPremium) {
+                                    val manageSubscriptions = Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse(
+                                            "https://play.google.com/store/account/subscriptions" +
+                                                "?package=${context.packageName}"
+                                        ),
+                                    )
+                                    context.startActivity(manageSubscriptions)
+                                } else {
                                     haptic.play(HapticFeedbackType.Medium)
                                     SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Profile Insights"))
                                 }
-                            } else null
+                            }
                         )
                         
                         IosRowDivider()

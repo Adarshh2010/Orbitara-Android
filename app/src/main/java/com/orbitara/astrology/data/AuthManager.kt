@@ -221,10 +221,10 @@ object AuthManager {
             AnalyticsManager.clearUserId()
             DeleteAccountResult.Success
         } catch (e: com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException) {
-            Log.w(TAG, "Delete needs a recent login for $uid")
+            Log.w(TAG, "Account deletion needs a recent login")
             DeleteAccountResult.RequiresRecentLogin
         } catch (e: Exception) {
-            Log.e(TAG, "Account delete failed for $uid", e)
+            Log.e(TAG, "Account deletion failed", e)
             DeleteAccountResult.Error(
                 e.message ?: "We couldn't delete your account. Please try again."
             )

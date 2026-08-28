@@ -115,6 +115,14 @@ fun VoidScreen(
     // Audio manager
     val audioManager = remember { VoidAudioManager(context) }
 
+    // Auto-reset when screen is dismissed or navigated away
+    DisposableEffect(Unit) {
+        onDispose {
+            vm.reset()
+            audioManager.release()
+        }
+    }
+
     // Lifecycle handling — pause/resume audio
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -131,7 +139,6 @@ fun VoidScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            audioManager.release()
         }
     }
 
@@ -174,7 +181,10 @@ fun VoidScreen(
                         vm.beginExperience()
                         audioManager.start()
                     },
-                    onBack = onDismiss,
+                    onBack = {
+                        vm.reset()
+                        onDismiss()
+                    },
                 )
                 VoidViewModel.Phase.IMMERSIVE -> VoidImmersivePhase(
                     vm = vm,
@@ -185,6 +195,7 @@ fun VoidScreen(
                     },
                     onEarlyExit = {
                         audioManager.fadeOutAndRelease()
+                        vm.reset()
                         onDismiss()
                     },
                 )
@@ -192,18 +203,14 @@ fun VoidScreen(
                     vm = vm,
                     onLeave = {
                         haptic.play(HapticFeedbackType.Selection)
+                        vm.reset()
                         onDismiss()
                     },
                     onLookCloser = {
                         haptic.play(HapticFeedbackType.Selection)
-                        onLookCloser(vm.thoughtAsAskPrompt())
-                    },
-                    onSaveToJournal = {
-                        haptic.play(HapticFeedbackType.Selection)
-                        onSaveToJournal(vm.thoughtText)
-                    },
-                    onShare = {
-                        shareVoidCard(context)
+                        val prompt = vm.thoughtAsAskPrompt()
+                        vm.reset()
+                        onLookCloser(prompt)
                     },
                 )
             }
@@ -566,44 +573,12 @@ private fun VoidImmersivePhase(
         vm.progress = progress.value
     }
 
-    // Determine which copy phase we're in
-    val copyPhase = when {
-        progress.value < 0.05f -> CopyPhase.ARRIVAL
-        progress.value < 0.25f -> CopyPhase.BEGINNING
-        progress.value < 0.55f -> CopyPhase.MIDDLE
-        progress.value < 0.82f -> CopyPhase.RELEASE
-        else -> CopyPhase.ENDING
+    val currentMessage = remember(progress.value) {
+        VoidCopy.messageForProgress(progress.value)
     }
-
-    // Track displayed message with stable indices
-    var displayedMessage by remember { mutableStateOf("") }
-    var lastPhase by remember { mutableStateOf<CopyPhase?>(null) }
-    var phaseCount by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(copyPhase) {
-        if (copyPhase != lastPhase) {
-            lastPhase = copyPhase
-            val pool = when (copyPhase) {
-                CopyPhase.ARRIVAL -> VoidCopy.ARRIVAL
-                CopyPhase.BEGINNING -> VoidCopy.BEGINNING
-                CopyPhase.MIDDLE -> VoidCopy.MIDDLE
-                CopyPhase.RELEASE -> VoidCopy.RELEASE
-                CopyPhase.ENDING -> VoidCopy.ENDING
-            }
-            displayedMessage = VoidCopy.pick(pool, vm.sessionSeed + phaseCount)
-            phaseCount++
-        }
-    }
-
-    // Message fade animation
-    val messageAlpha by animateFloatAsState(
-        targetValue = if (displayedMessage.isNotEmpty()) 1f else 0f,
-        animationSpec = tween(1200),
-        label = "msg_alpha",
-    )
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // The Canvas experience — star shrink
+        // The Canvas experience — moving stars & star shrink & dissolution
         VoidExperience(
             thoughtText = vm.thoughtText,
             progress = progress.value,
@@ -615,21 +590,29 @@ private fun VoidImmersivePhase(
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = 160.dp)
+                .offset(y = 150.dp)
                 .padding(horizontal = 32.dp),
         ) {
-            Text(
-                text = displayedMessage,
-                style = TextStyle(
-                    fontFamily = OrbitaraSerifFamily,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = Color.White.copy(alpha = messageAlpha * 0.9f),
-                    lineHeight = 34.sp,
-                    textAlign = TextAlign.Center,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            AnimatedContent(
+                targetState = currentMessage,
+                transitionSpec = {
+                    fadeIn(tween(900)) togetherWith fadeOut(tween(600))
+                },
+                label = "void_message_anim"
+            ) { msg ->
+                Text(
+                    text = msg,
+                    style = TextStyle(
+                        fontFamily = OrbitaraSerifFamily,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = Color.White.copy(alpha = 0.9f),
+                        lineHeight = 34.sp,
+                        textAlign = TextAlign.Center,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
         // Subtle close × — top left, very dim
@@ -637,7 +620,7 @@ private fun VoidImmersivePhase(
             text = "×",
             style = TextStyle(
                 fontSize = 24.sp,
-                color = LabelTertiary.copy(alpha = 0.3f),
+                color = LabelTertiary.copy(alpha = 0.35f),
             ),
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -652,8 +635,6 @@ private fun VoidImmersivePhase(
     }
 }
 
-private enum class CopyPhase { ARRIVAL, BEGINNING, MIDDLE, RELEASE, ENDING }
-
 // ═══════════════════════════════════════════════════════════
 //  Phase 3: COMPLETE
 // ═══════════════════════════════════════════════════════════
@@ -663,223 +644,116 @@ private fun VoidCompletePhase(
     vm: VoidViewModel,
     onLeave: () -> Unit,
     onLookCloser: () -> Unit,
-    onSaveToJournal: () -> Unit,
-    onShare: () -> Unit,
 ) {
     val entrance = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         entrance.animateTo(1f, tween(1200, easing = EaseOutCubic))
     }
 
-    // Whether the user tapped "Look Closer" to reveal astrology prompt
-    var showAstrologyPrompt by remember { mutableStateOf(false) }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 36.dp)
+            .padding(horizontal = 32.dp)
             .alpha(entrance.value),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (!showAstrologyPrompt) {
-            // Main completion message — Pixelthoughts style
+        // Main completion headline
+        Text(
+            text = VoidCopy.COMPLETE_HEADLINE,
+            style = TextStyle(
+                fontFamily = OrbitaraSerifFamily,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Normal,
+                color = AccentIvory,
+                lineHeight = 38.sp,
+                textAlign = TextAlign.Center,
+            ),
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = VoidCopy.COMPLETE_SUBTITLE,
+            style = TextStyle(
+                fontFamily = OrbitaraSansFamily,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Normal,
+                color = LabelSecondary,
+                textAlign = TextAlign.Center,
+            ),
+        )
+
+        Spacer(modifier = Modifier.height(48.dp))
+
+        // Option 1: "I'm feeling relaxed" — copper button (Pixelthoughts style)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.85f)
+                .clip(RoundedCornerShape(16.dp))
+                .background(CopperButton)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onLeave,
+                )
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
             Text(
-                text = VoidCopy.COMPLETE_HEADLINE,
-                style = TextStyle(
-                    fontFamily = OrbitaraSerifFamily,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = MutedText,
-                    lineHeight = 38.sp,
-                    textAlign = TextAlign.Center,
-                ),
-            )
-
-            Spacer(modifier = Modifier.height(48.dp))
-
-            // "Leave it here" — copper button (Pixelthoughts share button style)
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(CopperButton)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onLeave,
-                    )
-                    .padding(horizontal = 40.dp, vertical = 14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = VoidCopy.LEAVE_IT,
-                    style = TextStyle(
-                        fontFamily = OrbitaraSansFamily,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = Color.White,
-                        letterSpacing = 1.5.sp,
-                    ),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // "Look closer" — ghost button
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(15.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { showAstrologyPrompt = true },
-                    )
-                    .padding(horizontal = 32.dp, vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = VoidCopy.LOOK_CLOSER,
-                    style = TextStyle(
-                        fontFamily = OrbitaraSansFamily,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = Color.White.copy(alpha = 0.7f),
-                        letterSpacing = 1.sp,
-                    ),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(36.dp))
-
-            // Tertiary actions — save to journal, share
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.alpha(0.5f),
-            ) {
-                Text(
-                    text = "Save to Journal",
-                    style = TextStyle(
-                        fontFamily = OrbitaraSansFamily,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = Color.White,
-                    ),
-                    modifier = Modifier
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onSaveToJournal,
-                        )
-                        .padding(8.dp),
-                )
-
-                Text(
-                    text = "Share",
-                    style = TextStyle(
-                        fontFamily = OrbitaraSansFamily,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = Color.White,
-                    ),
-                    modifier = Modifier
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onShare,
-                        )
-                        .padding(8.dp),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Attribution
-            Text(
-                text = "Inspired by pixelthoughts.co",
-                style = TextStyle(
-                    fontFamily = OrbitaraSansFamily,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Normal,
-                    fontStyle = FontStyle.Italic,
-                    color = Color.White.copy(alpha = 0.3f),
-                    textAlign = TextAlign.Center,
-                ),
-            )
-        } else {
-            // Astrology prompt
-            Text(
-                text = VoidCopy.LOOK_CLOSER_PROMPT,
-                style = TextStyle(
-                    fontFamily = OrbitaraSerifFamily,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = MutedText,
-                    lineHeight = 34.sp,
-                    textAlign = TextAlign.Center,
-                ),
-            )
-
-            Spacer(modifier = Modifier.height(44.dp))
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(CopperButton)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onLookCloser,
-                    )
-                    .padding(horizontal = 36.dp, vertical = 14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = VoidCopy.ASK_YOUR_SKY,
-                    style = TextStyle(
-                        fontFamily = OrbitaraSansFamily,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = Color.White,
-                        letterSpacing = 1.5.sp,
-                    ),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            Text(
-                text = "Not now",
+                text = VoidCopy.FEELING_RELAXED,
                 style = TextStyle(
                     fontFamily = OrbitaraSansFamily,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = Color.White.copy(alpha = 0.5f),
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    letterSpacing = 1.5.sp,
                 ),
-                modifier = Modifier
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onLeave,
-                    )
-                    .padding(horizontal = 24.dp, vertical = 10.dp),
             )
         }
-    }
-}
 
-// ═══════════════════════════════════════════════════════════
-//  Share (anonymous)
-// ═══════════════════════════════════════════════════════════
+        Spacer(modifier = Modifier.height(16.dp))
 
-private fun shareVoidCard(context: Context) {
-    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    val shareText = VoidCopy.shareMessage(hour) + "\n\nOrbitara"
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, shareText)
+        // Option 2: "Ask Orbitara about this" — luminous glass button
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.85f)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = 0.08f))
+                .border(1.dp, AccentGold.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onLookCloser,
+                )
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = VoidCopy.ASK_ORBITARA,
+                style = TextStyle(
+                    fontFamily = OrbitaraSansFamily,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AccentGold,
+                    letterSpacing = 1.2.sp,
+                ),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(36.dp))
+
+        // Attribution
+        Text(
+            text = "Inspired by pixelthoughts.co",
+            style = TextStyle(
+                fontFamily = OrbitaraSansFamily,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Normal,
+                fontStyle = FontStyle.Italic,
+                color = Color.White.copy(alpha = 0.3f),
+                textAlign = TextAlign.Center,
+            ),
+        )
     }
-    context.startActivity(Intent.createChooser(intent, null))
 }

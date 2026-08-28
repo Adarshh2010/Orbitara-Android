@@ -303,7 +303,11 @@ suspend fun getNatalChart(
     }.getOrNull() ?: return NatalChartResult.IncompleteBirthData
 
     val birthTime = parseBirthTimeTo24Hour(userProfile.birthTime) ?: UNKNOWN_BIRTH_TIME_NOON
-    Log.d("KundliData", "Birth time resolved: input='${userProfile.birthTime}' -> parsed='$birthTime' (noon fallback=${userProfile.birthTime.isNullOrBlank() || userProfile.birthTime.equals("Don't know", ignoreCase = true)})")
+    if (com.orbitara.astrology.BuildConfig.DEBUG) {
+        val usedNoonFallback = userProfile.birthTime.isNullOrBlank() ||
+            userProfile.birthTime.equals("Don't know", ignoreCase = true)
+        Log.d("KundliData", "Birth time resolved (noon fallback=$usedNoonFallback)")
+    }
 
     // Resolved before the cache is consulted, and from local data only, so checking
     // freshness costs nothing.

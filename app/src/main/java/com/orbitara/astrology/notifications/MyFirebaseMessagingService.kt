@@ -32,11 +32,10 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             ?: remoteMessage.data["extra_auto_ask_question"]
             ?: remoteMessage.data["question"]
 
-        // Debug only. Notification copy is personalised — it names the user's sign, their
-        // streak, and sometimes the question we are about to put in front of them — so it
-        // is user content, not diagnostics, and it does not belong in a shipping log.
+        // Notification copy and auto-ask prompts are user content. Even debug logs can be
+        // attached to bug reports, so record only that a message arrived, never its payload.
         if (BuildConfig.DEBUG) {
-            Log.d(TAG, "Push received from ${remoteMessage.from}: $title / $body / $autoQuestion")
+            Log.d(TAG, "Push message received")
         }
 
         // Display push notification using NotificationHelper

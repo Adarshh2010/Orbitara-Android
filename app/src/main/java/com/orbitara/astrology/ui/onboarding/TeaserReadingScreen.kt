@@ -79,21 +79,21 @@ fun TeaserReadingScreen(
 
     val freeInsights = listOf(
         InsightItem(
-            R.drawable.transit_sun,
+            R.drawable.planet_sun,
             "Sun Sign: $sunSignName",
             "Core Personality Snapshot",
             traitDescription,
             false,
         ),
         InsightItem(
-            R.drawable.transit_moon,
+            R.drawable.planet_moon,
             "Elemental Alignment",
             "$element Element Theme",
             previewDisclosure,
             false,
         ),
         InsightItem(
-            R.drawable.transit_jupiter,
+            R.drawable.planet_jupiter,
             "Personal Focus",
             "What You'll Unlock",
             "Career, relationship, and timing guidance appears after your full chart is ready.",

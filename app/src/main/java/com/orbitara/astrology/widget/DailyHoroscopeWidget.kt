@@ -27,7 +27,10 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.orbitara.astrology.data.DeepLinkRouter
 import com.orbitara.astrology.data.DeepLinkTab
+import com.orbitara.astrology.data.DailyHoroscopeRepository
 import com.orbitara.astrology.data.UserManager
+import com.orbitara.astrology.R
+import java.time.LocalDate
 
 class DailyHoroscopeWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = DailyHoroscopeWidget()
@@ -36,21 +39,57 @@ class DailyHoroscopeWidgetReceiver : GlanceAppWidgetReceiver() {
 class DailyHoroscopeWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val profile = UserManager.loadProfile(context)
-        val userSign = profile?.zodiacSign?.name ?: "Aries"
+        val sign = profile?.zodiacSign?.name
+        val reading = sign?.let {
+            DailyHoroscopeRepository.cached(
+                context = context,
+                signName = it,
+                dateKey = DailyHoroscopeRepository.dateKeyOf(LocalDate.now()),
+            )
+        }
+        val state = dailyWidgetState(sign, reading?.text)
+        val title = when (state) {
+            DailyWidgetState.Setup -> context.getString(R.string.widget_setup_title)
+            is DailyWidgetState.Unavailable -> context.getString(R.string.widget_daily_title, state.sign)
+            is DailyWidgetState.Cached -> context.getString(R.string.widget_daily_title, state.sign)
+        }
+        val body = when (state) {
+            DailyWidgetState.Setup -> context.getString(R.string.widget_setup_body)
+            is DailyWidgetState.Unavailable -> context.getString(R.string.widget_open_for_reading)
+            is DailyWidgetState.Cached -> state.text
+        }
         val questions = listOf(
-            "What does my day look like?",
-            "Any relationship advice today?",
-            "Will I make money today?"
+            context.getString(R.string.widget_question_day),
+            context.getString(R.string.widget_question_relationships),
+            context.getString(R.string.widget_question_focus),
         )
         
         provideContent {
-            WidgetContent(userSign, questions)
+            WidgetContent(
+                title = title,
+                body = body,
+                questionLabel = context.getString(R.string.widget_ask_label),
+                questions = questions,
+            )
         }
     }
 }
 
+internal sealed interface DailyWidgetState {
+    data object Setup : DailyWidgetState
+    data class Unavailable(val sign: String) : DailyWidgetState
+    data class Cached(val sign: String, val text: String) : DailyWidgetState
+}
+
+/** Keeps the widget's trust boundary testable without Glance or Android resources. */
+internal fun dailyWidgetState(sign: String?, cachedText: String?): DailyWidgetState {
+    if (sign.isNullOrBlank()) return DailyWidgetState.Setup
+    if (cachedText.isNullOrBlank()) return DailyWidgetState.Unavailable(sign)
+    return DailyWidgetState.Cached(sign, cachedText)
+}
+
 @Composable
-fun WidgetContent(sign: String, questions: List<String>) {
+fun WidgetContent(title: String, body: String, questionLabel: String, questions: List<String>) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -59,18 +98,18 @@ fun WidgetContent(sign: String, questions: List<String>) {
         horizontalAlignment = Alignment.Start
     ) {
         Text(
-            text = "$sign Daily Horoscope",
+            text = title,
             style = TextStyle(color = androidx.glance.unit.ColorProvider(Color.White), fontWeight = FontWeight.Bold)
         )
         Spacer(modifier = GlanceModifier.height(8.dp))
         Text(
-            text = "Your cosmic energy is high today. Focus on your goals and stay grounded.",
+            text = body,
             style = TextStyle(color = androidx.glance.unit.ColorProvider(Color.LightGray))
         )
         Spacer(modifier = GlanceModifier.height(16.dp))
         
         Text(
-            text = "Ask the Cosmos:",
+            text = questionLabel,
             style = TextStyle(color = androidx.glance.unit.ColorProvider(Color.White), fontWeight = FontWeight.Medium)
         )
         Spacer(modifier = GlanceModifier.height(8.dp))

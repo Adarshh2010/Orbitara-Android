@@ -108,7 +108,7 @@ object ShareableDailyStoryCard {
         canvas.drawText("$dateString • $signName", width / 2f, 375f, datePaint)
 
         // 5. Cosmic Mood Badge
-        val moodText = horoscope.focus.ifBlank { "Daily Celestial Alignment" }.uppercase()
+        val moodText = horoscope.focus.ifBlank { "Daily reading" }.uppercase()
         val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.parseColor("#2A2438")
             style = Paint.Style.FILL
@@ -165,9 +165,7 @@ object ShareableDailyStoryCard {
             textAlign = Paint.Align.LEFT
         }
 
-        val fullText = horoscope.text.ifBlank {
-            "Today's planetary alignment invites you to anchor your focus in quiet clarity and deliberate action."
-        }
+        val fullText = horoscope.text.ifBlank { "Today's reading is unavailable." }
         drawMultilineText(
             canvas = canvas,
             text = fullText,
@@ -228,8 +226,8 @@ object ShareableDailyStoryCard {
         }
 
         // 8. Lucky Elements Strip
-        val luckyColor = horoscope.luckyColor.ifBlank { "Indigo" }
-        val luckyNum = horoscope.luckyNumber
+        val luckyColor = horoscope.luckyColor.takeIf { it.isNotBlank() }
+        val luckyNum = horoscope.luckyNumber.takeIf { it > 0 }
         val luckyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.parseColor("#D4AF37")
             textSize = 24f
@@ -237,7 +235,13 @@ object ShareableDailyStoryCard {
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.1f
         }
-        canvas.drawText("Lucky Color: $luckyColor   •   Lucky Number: $luckyNum", width / 2f, 1620f, luckyPaint)
+        val markers = listOfNotNull(
+            luckyColor?.let { "Lucky Color: $it" },
+            luckyNum?.let { "Lucky Number: $it" },
+        ).joinToString("   •   ")
+        if (markers.isNotEmpty()) {
+            canvas.drawText(markers, width / 2f, 1620f, luckyPaint)
+        }
 
         // 9. Bottom Footer
         val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

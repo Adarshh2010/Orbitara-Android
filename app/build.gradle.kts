@@ -20,7 +20,9 @@ if (localPropertiesFile.exists()) {
 val geminiApiKey = localProperties.getProperty("GEMINI_API_KEY") ?: "NO_API_KEY"
 val astrologyClientId = localProperties.getProperty("ASTROLOGY_CLIENT_ID") ?: "NO_API_KEY"
 val astrologyClientSecret = localProperties.getProperty("ASTROLOGY_CLIENT_SECRET") ?: "NO_API_KEY"
-val revenueCatApiKey = localProperties.getProperty("REVENUECAT_API_KEY") ?: "NO_API_KEY"
+val revenueCatApiKey = localProperties.getProperty("REVENUECAT_GOOGLE_PLAY_API_KEY")
+    ?: localProperties.getProperty("REVENUECAT_API_KEY")
+    ?: "NO_API_KEY"
 
 /**
  * RevenueCat entitlement identifiers, as comma-separated allow-lists.
@@ -140,8 +142,8 @@ android {
         // scrim instead. See the redaction work in the paywall surfaces.
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.0.2"
+        versionCode = 6
+        versionName = "1.0.3"
     }
 
     signingConfigs {
@@ -173,8 +175,8 @@ android {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             // Live AdMob IDs (CosmicPath account 6103577864474852).
             manifestPlaceholders["admobAppId"] = "ca-app-pub-6103577864474852~2237661382"
             buildConfigField("String", "REWARDED_AD_UNIT_ID", quoteBuildConfig("ca-app-pub-6103577864474852/3133488817"))
@@ -208,7 +210,7 @@ android {
         //   "cannot serialize Gradle script object references"
         // The guard still fired, but every release build then discarded the cache entry. A
         // String is trivially serializable, so this keeps both the check and the cache.
-        val blockers = listOf<String>()
+        val blockers = releaseBlockers()
         val blockerMessage = if (blockers.isEmpty()) null else buildString {
             appendLine()
             appendLine("Release build blocked — ${blockers.size} issue(s) that would ship a broken app:")
