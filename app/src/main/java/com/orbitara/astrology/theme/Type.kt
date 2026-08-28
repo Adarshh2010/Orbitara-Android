@@ -55,9 +55,9 @@ import com.orbitara.astrology.R
 val OrbitaraSansFamily = FontFamily(
     Font(R.font.dmsans_regular, weight = FontWeight.Light),
     Font(R.font.dmsans_regular, weight = FontWeight.Normal),
-    Font(R.font.dmsans_bold, weight = FontWeight.Medium),
-    Font(R.font.dmsans_bold, weight = FontWeight.SemiBold),
-    Font(R.font.dmsans_bold, weight = FontWeight.Bold)
+    Font(R.font.dmsans_regular, weight = FontWeight.Medium),
+    Font(R.font.dmsans_regular, weight = FontWeight.SemiBold),
+    Font(R.font.dmsans_regular, weight = FontWeight.Bold)
 )
 
 // ── Secondary Font: Cormorant Garamond — emotion, horoscopes, prose ──
