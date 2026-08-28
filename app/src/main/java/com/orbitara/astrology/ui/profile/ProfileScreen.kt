@@ -45,6 +45,7 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.*
 import com.orbitara.astrology.ui.premium.design.PaywallPalette
 import com.orbitara.astrology.ui.premium.design.TermsAndPrivacySheet
+import com.orbitara.astrology.ui.community.TestimonialsSheet
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -98,6 +99,7 @@ fun ProfileScreen(
     var showStreakRoadmap by remember { mutableStateOf(false) }
     var showPrintStudio by remember { mutableStateOf(false) }
     var showMethodology by remember { mutableStateOf(false) }
+    var showTestimonials by remember { mutableStateOf(false) }
 
     /**
      * Confirmed coordinates for the birth place, or null if it never resolved.
@@ -630,6 +632,55 @@ fun ProfileScreen(
                 }
                 if (showMethodology) {
                     CalculationMethodologySheet(onDismiss = { showMethodology = false })
+                }
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                // ── Trust & Community ──
+                Text(
+                    text = "TRUST & COMMUNITY",
+                    style = OrbitaraEyebrow,
+                    color = LabelSecondary,
+                    modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                    IosGroupedCard {
+                        IosListRow(
+                            title = "Why Seekers Trust Orbitara",
+                            subtitle = "500M+ believers • 4.9 rating • Verified reviews",
+                            trailingContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "4.9",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AccentGold
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Icon(
+                                        imageVector = Icons.Rounded.Star,
+                                        contentDescription = null,
+                                        tint = AccentGold,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                            },
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Selection)
+                                showTestimonials = true
+                            }
+                        )
+                    }
+                }
+                if (showTestimonials) {
+                    TestimonialsSheet(
+                        onDismiss = { showTestimonials = false },
+                        onUnlockPro = {
+                            showTestimonials = false
+                            SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Pro Membership"))
+                        }
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(28.dp))
