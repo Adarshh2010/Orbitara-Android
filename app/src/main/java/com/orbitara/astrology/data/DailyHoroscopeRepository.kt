@@ -73,7 +73,11 @@ object DailyHoroscopeRepository {
 
         cached(context, sign, dateKey)?.let { return it }
 
-        val fetched = fetch(sign, dateKey) ?: generateDirectDailyHoroscope(context, userProfile, date) ?: PreGeneratedContent.dailyHoroscope(userProfile)
+        // Keep an unavailable state visible instead of silently substituting a local preset
+        // whose lucky values and timing could look personally calculated.
+        val fetched = fetch(sign, dateKey)
+            ?: generateDirectDailyHoroscope(context, userProfile, date)
+            ?: return null
         val withNote = fetched.copy(personalNote = personalNote(context, userProfile, date))
         UserManager.saveDailyHoroscope(context, sign, dateKey, withNote)
         return withLocalScoreFallback(withNote, sign)
