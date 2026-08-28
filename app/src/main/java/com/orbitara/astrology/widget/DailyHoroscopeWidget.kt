@@ -47,15 +47,16 @@ class DailyHoroscopeWidget : GlanceAppWidget() {
                 dateKey = DailyHoroscopeRepository.dateKeyOf(LocalDate.now()),
             )
         }
-        val title = when {
-            sign == null -> context.getString(R.string.widget_setup_title)
-            reading?.isGeneralGuidance == true -> context.getString(R.string.widget_general_title, sign)
-            else -> context.getString(R.string.widget_daily_title, sign)
+        val state = dailyWidgetState(sign, reading?.text)
+        val title = when (state) {
+            DailyWidgetState.Setup -> context.getString(R.string.widget_setup_title)
+            is DailyWidgetState.Unavailable -> context.getString(R.string.widget_daily_title, state.sign)
+            is DailyWidgetState.Cached -> context.getString(R.string.widget_daily_title, state.sign)
         }
-        val body = when {
-            sign == null -> context.getString(R.string.widget_setup_body)
-            reading == null -> context.getString(R.string.widget_open_for_reading)
-            else -> reading.text
+        val body = when (state) {
+            DailyWidgetState.Setup -> context.getString(R.string.widget_setup_body)
+            is DailyWidgetState.Unavailable -> context.getString(R.string.widget_open_for_reading)
+            is DailyWidgetState.Cached -> state.text
         }
         val questions = listOf(
             context.getString(R.string.widget_question_day),
@@ -72,6 +73,19 @@ class DailyHoroscopeWidget : GlanceAppWidget() {
             )
         }
     }
+}
+
+internal sealed interface DailyWidgetState {
+    data object Setup : DailyWidgetState
+    data class Unavailable(val sign: String) : DailyWidgetState
+    data class Cached(val sign: String, val text: String) : DailyWidgetState
+}
+
+/** Keeps the widget's trust boundary testable without Glance or Android resources. */
+internal fun dailyWidgetState(sign: String?, cachedText: String?): DailyWidgetState {
+    if (sign.isNullOrBlank()) return DailyWidgetState.Setup
+    if (cachedText.isNullOrBlank()) return DailyWidgetState.Unavailable(sign)
+    return DailyWidgetState.Cached(sign, cachedText)
 }
 
 @Composable
