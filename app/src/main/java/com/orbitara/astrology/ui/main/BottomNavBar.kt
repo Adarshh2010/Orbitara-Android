@@ -47,19 +47,6 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import com.orbitara.astrology.R
 
-@Immutable
-enum class MainDestination(
-    @param:StringRes val labelRes: Int,
-    val iconOutlined: ImageVector,
-    val iconFilled: ImageVector,
-    val analyticsName: String,
-) {
-    Home(R.string.nav_home, Icons.Outlined.Home, Icons.Filled.Home, "Tab_0_Home"),
-    Ask(R.string.nav_ask, Icons.Outlined.Star, Icons.Filled.Star, "Tab_1_Ask"),
-    Journal(R.string.nav_journal, Icons.Outlined.Book, Icons.Filled.Book, "Tab_2_Journal"),
-    Explore(R.string.nav_explore, Icons.Outlined.Search, Icons.Filled.Search, "Tab_3_Explore"),
-    Profile(R.string.nav_profile, Icons.Outlined.Person, Icons.Filled.Person, "Tab_4_Profile"),
-}
 
 @Composable
 fun BottomNavBar(
