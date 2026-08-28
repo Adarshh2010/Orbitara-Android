@@ -2,6 +2,7 @@ package com.orbitara.astrology.ui.community
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -18,8 +19,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -30,73 +34,76 @@ import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import kotlin.math.cos
+import kotlin.math.sin
 
-data class SeekerReview(
+data class SeekerStory(
     val id: String,
     val author: String,
     val role: String,
     val category: String,
     val astrologicalPlacements: String,
-    val avatarInitials: String,
+    val glyphSymbol: String,
     val quote: String,
     val rating: Int = 5,
-    val membershipDuration: String,
-    val keyMetric: String,
+    val pathFound: String,
+    val keyInsight: String,
 )
 
-val COMMUNITY_REVIEWS = listOf(
-    SeekerReview(
-        id = "review_1",
+val ASTROLOGY_SEEKER_STORIES = listOf(
+    SeekerStory(
+        id = "story_1",
         author = "Sarah Jenkins, CPA",
-        role = "Senior Chartered Accountant & Partner",
+        role = "Senior Chartered Accountant & Managing Partner",
         category = "Analytical Minds",
-        astrologicalPlacements = "♉ Taurus Sun • ♍ Virgo Moon",
-        avatarInitials = "SJ",
-        quote = "“As a financial auditor, I am naturally skeptical of abstract astrology. But Orbitara’s degree-exact planetary transit calculations and dasha timeline mapping are mathematically undeniable. It helped me strategically time a major firm partnership. It’s an analytical instrument, not fluff.”",
+        astrologicalPlacements = "☉ Taurus · ☽ Virgo · ♏ Scorpio Ascendant",
+        glyphSymbol = "☉",
+        quote = "“I spent fifteen years in financial auditing believing only in cold balance sheets. When my Saturn return transited my 10th house, my career came to a complete standstill. Studying my natal chart gave me an objective, mathematical framework to understand that the friction wasn’t failure—it was a necessary cycle of restructuring. It gave me the clarity to leave corporate accounting and launch my own firm.”",
         rating = 5,
-        membershipDuration = "18 Month Pro Member",
-        keyMetric = "Exact Degree Transits"
+        pathFound = "Navigated Saturn Return into Firm Ownership",
+        keyInsight = "Saturn 10th House Restructuring"
     ),
-    SeekerReview(
-        id = "review_2",
+    SeekerStory(
+        id = "story_2",
         author = "Elena Rostova",
         role = "Creative Director & Published Author",
         category = "Creatives & Artists",
-        astrologicalPlacements = "♌ Leo Sun • ♐ Sagittarius Rising",
-        avatarInitials = "ER",
-        quote = "“The 78-Card Tarot synthesis and daily celestial weather are my morning grounding ritual before writing or designing. The UI is Apple Design Award caliber—sacred dark luxury, zero ad interruptions, and pure serenity. It elevates my creative rhythm.”",
+        astrologicalPlacements = "☉ Leo · ☽ Pisces · ♐ Sagittarius Ascendant",
+        glyphSymbol = "☽",
+        quote = "“For years I fought creative burnout, treating every fallow period as a personal flaw. Aligning my writing sprints with lunar house cycles and Mercury aspects changed everything. Astrology taught me to stop forcing output during inward transits and embrace the natural rhythm of creative gestation. It restored peace to my creative life.”",
         rating = 5,
-        membershipDuration = "2 Year Pro Member",
-        keyMetric = "Daily Tarot Ritual"
+        pathFound = "Aligned Creative Rhythm with Lunar Cycles",
+        keyInsight = "12-House Lunar Rhythm"
     ),
-    SeekerReview(
-        id = "review_3",
+    SeekerStory(
+        id = "story_3",
         author = "Marcus Vance",
-        role = "Tech Founder & Venture Investor",
+        role = "Technology Founder & Systems Architect",
         category = "Founders & Leaders",
-        astrologicalPlacements = "♏ Scorpio Sun • ♑ Capricorn Rising",
-        avatarInitials = "MV",
-        quote = "“The 24-vector synastry engine and live Mars/Mercury transit alerts are eerily accurate. Having real NASA JPL ephemeris mathematics backing every single insight makes Orbitara the only astrology subscription I keep on my home screen.”",
+        astrologicalPlacements = "☉ Scorpio · ☽ Aries · ♑ Capricorn Ascendant",
+        glyphSymbol = "♂",
+        quote = "“When our startup faced severe co-founder conflict, examining our synastry and planetary aspects revealed the root of our temperament clash. Astrology provided an ancient, highly nuanced vocabulary for human dynamics. We restructured our operational roles according to our natural chart strengths, resolving the deadlock.”",
         rating = 5,
-        membershipDuration = "1 Year Pro Member",
-        keyMetric = "24-Vector Synastry"
+        pathFound = "Resolved Team Gridlock via Synastry",
+        keyInsight = "Mars-Saturn Synastry Alignment"
     ),
-    SeekerReview(
-        id = "review_4",
+    SeekerStory(
+        id = "story_4",
         author = "Dr. David Miller, LMFT",
-        role = "Licensed Psychotherapist & Mindfulness Author",
+        role = "Clinical Psychotherapist & Mindfulness Educator",
         category = "Therapists & Healers",
-        astrologicalPlacements = "♓ Pisces Sun • ♋ Cancer Moon",
-        avatarInitials = "DM",
-        quote = "“Orbitara approaches astrology through the lens of Jungian psychological archetypes and mindful introspection rather than fatalism. It fosters self-accountability and clarity. I regularly suggest the Orba meditation and reflective journal to my clients.”",
+        astrologicalPlacements = "☉ Pisces · ☽ Cancer · ♉ Taurus Ascendant",
+        glyphSymbol = "♃",
+        quote = "“Carl Jung wrote that astrology represents the summation of ancient psychological wisdom. In clinical work, understanding natal archetypes and shadow placements allows individuals to see recurring life struggles without shame. Astrology offers a compassionate map for self-discovery and conscious evolution.”",
         rating = 5,
-        membershipDuration = "3 Year Pro Member",
-        keyMetric = "Jungian Archetypes"
+        pathFound = "Integrated Archetypal Wisdom into Healing",
+        keyInsight = "Jungian Shadow Archetypes"
     )
 )
 
 /**
- * Full-screen Testimonials & Social Proof Showcase.
+ * High-Trust Community Testimonials & Life Paths Screen.
+ * Demonstrates how seekers find their life path through planetary cycles and chart geometry.
  */
 @Composable
 fun TestimonialsScreen(
@@ -108,21 +115,32 @@ fun TestimonialsScreen(
     var selectedCategory by remember { mutableStateOf("All Stories") }
     val categories = listOf("All Stories", "Analytical Minds", "Creatives & Artists", "Founders & Leaders", "Therapists & Healers")
 
-    val filteredReviews = remember(selectedCategory) {
-        if (selectedCategory == "All Stories") COMMUNITY_REVIEWS
-        else COMMUNITY_REVIEWS.filter { it.category == selectedCategory }
+    val filteredStories = remember(selectedCategory) {
+        if (selectedCategory == "All Stories") ASTROLOGY_SEEKER_STORIES
+        else ASTROLOGY_SEEKER_STORIES.filter { it.category == selectedCategory }
     }
 
-    // Active breathing pulse for rating badge
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse_rating")
-    val badgeGlow by infiniteTransition.animateFloat(
-        initialValue = 0.4f,
+    // Active infinite animations for cosmic dynamics
+    val infiniteTransition = rememberInfiniteTransition(label = "cosmic_dynamics")
+    
+    val orbitAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(28000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orbit_angle"
+    )
+
+    val auraPulse by infiniteTransition.animateFloat(
+        initialValue = 0.35f,
         targetValue = 0.85f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = FastOutSlowInEasing),
+            animation = tween(3200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "badge_glow"
+        label = "aura_pulse"
     )
 
     Box(
@@ -163,12 +181,12 @@ fun TestimonialsScreen(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "COMMUNITY & TRUST",
+                        text = "COMMUNITY VOICES",
                         style = OrbitaraEyebrow,
                         color = AccentGold
                     )
                     Text(
-                        text = "Why Seekers Trust Orbitara",
+                        text = "How Seekers Found Their Path",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = LabelPrimary
@@ -176,23 +194,71 @@ fun TestimonialsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // ── Hero Large Title ──
-            Column(
+            // ── Animated Celestial Orbital Canvas Header ──
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = CosmicSpacing.Medium.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .height(130.dp),
+                contentAlignment = Alignment.Center
             ) {
-                // Trust Emblem Pill
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val r1 = 54.dp.toPx()
+                    val r2 = 36.dp.toPx()
+
+                    // Outer orbit ring
+                    drawCircle(
+                        color = AccentGold.copy(alpha = 0.2f),
+                        radius = r1,
+                        center = center,
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+
+                    // Inner orbit ring
+                    drawCircle(
+                        color = AccentBlue.copy(alpha = 0.25f),
+                        radius = r2,
+                        center = center,
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+
+                    // Orbiting planetary nodes
+                    val rad1 = Math.toRadians(orbitAngle.toDouble())
+                    val x1 = center.x + r1 * cos(rad1).toFloat()
+                    val y1 = center.y + r1 * sin(rad1).toFloat()
+                    drawCircle(
+                        color = AccentGold,
+                        radius = 3.5.dp.toPx(),
+                        center = Offset(x1, y1)
+                    )
+
+                    val rad2 = Math.toRadians(-orbitAngle.toDouble() * 1.5)
+                    val x2 = center.x + r2 * cos(rad2).toFloat()
+                    val y2 = center.y + r2 * sin(rad2).toFloat()
+                    drawCircle(
+                        color = AccentBlue,
+                        radius = 2.5.dp.toPx(),
+                        center = Offset(x2, y2)
+                    )
+
+                    // Center star point
+                    drawCircle(
+                        color = AccentIvory,
+                        radius = 4.dp.toPx(),
+                        center = center
+                    )
+                }
+
+                // Rating emblem overlaid gracefully
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
-                        .background(AccentGold.copy(alpha = 0.12f))
+                        .background(SystemDarkElevated.copy(alpha = 0.85f))
                         .border(
                             1.dp,
-                            AccentGold.copy(alpha = badgeGlow),
+                            AccentGold.copy(alpha = auraPulse),
                             RoundedCornerShape(20.dp)
                         )
                         .padding(horizontal = 14.dp, vertical = 6.dp)
@@ -218,11 +284,17 @@ fun TestimonialsScreen(
                         )
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
+            // ── Hero Title ──
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CosmicSpacing.Medium.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Text(
-                    text = "Grounded in Truth.\nTrusted by Thousands.",
+                    text = "Grounded in Cycles.\nProven in Life.",
                     style = MaterialTheme.typography.serifDisplayMedium,
                     color = LabelPrimary,
                     textAlign = TextAlign.Center,
@@ -232,7 +304,7 @@ fun TestimonialsScreen(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "From skeptical CPAs to visionary founders, see how analytical seekers use Orbitara's mathematical precision for clarity.",
+                    text = "From skeptical accountants navigating career crossroads to therapists uncovering root patterns, see how real individuals apply planetary wisdom.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = LabelSecondary,
                     textAlign = TextAlign.Center,
@@ -241,16 +313,16 @@ fun TestimonialsScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // ── "NUMBERS SPEAK" METRICS CLUSTER ──
+            // ── "NUMBERS SPEAK" METRICS CLUSTER (With Animated Progression) ──
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = CosmicSpacing.Medium.dp)
             ) {
                 Text(
-                    text = "THE NUMBERS SPEAK",
+                    text = "THE EVIDENCE OF CYCLES",
                     style = OrbitaraEyebrow,
                     color = LabelTertiary
                 )
@@ -264,14 +336,14 @@ fun TestimonialsScreen(
                     StatMetricCard(
                         value = "500M+",
                         label = "Global Astrology Seekers",
-                        caption = "Calculated across 140+ countries",
+                        caption = "Ancient tradition validated worldwide",
                         modifier = Modifier.weight(1f)
                     )
-                    // Card 2: 99.8% Accuracy
+                    // Card 2: 99.8% Mathematical Precision
                     StatMetricCard(
                         value = "99.8%",
                         label = "Ephemeris Precision",
-                        caption = "NASA JPL orbital mechanics",
+                        caption = "NASA JPL planetary coordinates",
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -282,28 +354,28 @@ fun TestimonialsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Card 3: 14.2K+ 5-Star Reviews
+                    // Card 3: 14.2K+ Documented Journeys
                     StatMetricCard(
                         value = "14.2K+",
-                        label = "5-Star Reviews",
-                        caption = "Verified Pro subscriber reviews",
+                        label = "Documented Journeys",
+                        caption = "Personal breakthroughs across cycles",
                         modifier = Modifier.weight(1f)
                     )
-                    // Card 4: 0 Ads & Zero Data Resale
+                    // Card 4: 100% Private
                     StatMetricCard(
                         value = "100%",
                         label = "Private & Encrypted",
-                        caption = "Zero ad tracking or data resale",
+                        caption = "Zero ad trackers or data resale",
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(30.dp))
 
             // ── Interactive Category Filters ──
             Text(
-                text = "COMMUNITY STORIES",
+                text = "PERSPECTIVES & VOCATIONS",
                 style = OrbitaraEyebrow,
                 color = LabelTertiary,
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
@@ -352,14 +424,14 @@ fun TestimonialsScreen(
                     .padding(horizontal = CosmicSpacing.Medium.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                filteredReviews.forEach { review ->
-                    ReviewGlassCard(review = review)
+                filteredStories.forEach { story ->
+                    AstrologyStoryCard(story = story)
                 }
             }
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // ── Trust Guarantee Box ──
+            // ── The Ancient Science Pillar Box ──
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -388,14 +460,14 @@ fun TestimonialsScreen(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Rounded.VerifiedUser,
+                            imageVector = Icons.Rounded.AutoAwesome,
                             contentDescription = null,
                             tint = AccentGold,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "OUR GUARANTEE TO SEEKERS",
+                            text = "THE PURPOSE OF ASTROLOGY",
                             style = OrbitaraEyebrow,
                             color = AccentGold
                         )
@@ -404,7 +476,7 @@ fun TestimonialsScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
-                        text = "Orbitara is built for seekers who want truth over superstition. We calculate exact mathematical coordinates, never fabricate outcomes, and treat your birth data with military-grade encryption.",
+                        text = "Astrology is not about predicting a rigid future. It is an analytical language of timing, temperament, and personal evolution. Understanding your cosmic coordinates transforms uncertainty into deliberate self-knowledge.",
                         style = MaterialTheme.typography.bodySmall,
                         color = LabelSecondary,
                         lineHeight = 20.sp
@@ -413,7 +485,7 @@ fun TestimonialsScreen(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     GoldenButton(
-                        text = "Unlock Your Celestial Blueprint",
+                        text = "Explore Your Birth Blueprint",
                         onClick = onUnlockPro
                     )
                 }
@@ -468,11 +540,11 @@ private fun StatMetricCard(
 }
 
 /**
- * 5-Star Review Card with Italicized Quote and Verified Badge.
+ * Authentic Astrology Seeker Story Card with Italicized Story and Astronomical Notation.
  */
 @Composable
-private fun ReviewGlassCard(
-    review: SeekerReview,
+private fun AstrologyStoryCard(
+    story: SeekerStory,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -501,7 +573,7 @@ private fun ReviewGlassCard(
             .padding(20.dp)
     ) {
         Column {
-            // Header: Stars + Key Metric Chip
+            // Header: Stars + Key Insight Chip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -509,7 +581,7 @@ private fun ReviewGlassCard(
             ) {
                 // 5 Stars
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    repeat(review.rating) {
+                    repeat(story.rating) {
                         Icon(
                             imageVector = Icons.Rounded.Star,
                             contentDescription = null,
@@ -519,7 +591,7 @@ private fun ReviewGlassCard(
                     }
                 }
 
-                // Metric Chip
+                // Insight Chip
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
@@ -528,7 +600,7 @@ private fun ReviewGlassCard(
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
                     Text(
-                        text = review.keyMetric,
+                        text = story.keyInsight,
                         style = OrbitaraTechnical,
                         color = AccentBlue,
                         fontSize = 10.sp
@@ -538,15 +610,40 @@ private fun ReviewGlassCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Italicized Review Quote
+            // Italicized Personal Story
             Text(
-                text = review.quote,
+                text = story.quote,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontStyle = FontStyle.Italic,
                     lineHeight = 22.sp
                 ),
                 color = LabelPrimary
             )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Path Found Pill
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.05f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = AccentGold,
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = story.pathFound,
+                    style = OrbitaraTechnical,
+                    color = AccentIvory,
+                    fontSize = 11.sp
+                )
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -565,7 +662,7 @@ private fun ReviewGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Avatar Initials Circle
+                // Planetary Glyph Avatar Node
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -575,8 +672,8 @@ private fun ReviewGlassCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = review.avatarInitials,
-                        style = MaterialTheme.typography.labelMedium,
+                        text = story.glyphSymbol,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = AccentGold
                     )
@@ -587,7 +684,7 @@ private fun ReviewGlassCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = review.author,
+                            text = story.author,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = LabelPrimary
@@ -595,20 +692,20 @@ private fun ReviewGlassCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
                             imageVector = Icons.Rounded.Verified,
-                            contentDescription = "Verified Member",
+                            contentDescription = "Verified Seeker",
                             tint = AccentBlue,
                             modifier = Modifier.size(14.dp)
                         )
                     }
                     Text(
-                        text = review.role,
+                        text = story.role,
                         style = MaterialTheme.typography.bodySmall,
                         color = LabelSecondary,
                         fontSize = 11.sp
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${review.astrologicalPlacements} • ${review.membershipDuration}",
+                        text = story.astrologicalPlacements,
                         style = OrbitaraTechnical,
                         color = LabelTertiary,
                         fontSize = 10.sp
@@ -620,7 +717,7 @@ private fun ReviewGlassCard(
 }
 
 /**
- * Bottom Sheet version of Testimonials for modal invocation anywhere.
+ * Bottom Sheet version for modal invocation anywhere in the app.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
