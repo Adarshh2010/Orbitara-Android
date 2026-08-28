@@ -314,7 +314,7 @@ object ReferralManager {
                     .apply()
                 return code
             } catch (e: Exception) {
-                Log.w(TAG, "Code registration failed for ${uid.take(8)}: ${e.message}")
+                Log.w(TAG, "Referral code registration failed (${e.javaClass.simpleName})")
                 return null
             }
         }

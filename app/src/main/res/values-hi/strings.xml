@@ -9,6 +9,17 @@
     <string name="nav_journal">डायरी</string>
     <string name="nav_explore">खोजें</string>
     <string name="nav_profile">प्रोफाइल</string>
+    <string name="ask_open_orba">Orba खोलें</string>
+
+    <!-- होम स्क्रीन विजेट -->
+    <string name="widget_daily_title">%1$s दैनिक रीडिंग</string>
+    <string name="widget_setup_title">अपनी कुंडली सेट करें</string>
+    <string name="widget_setup_body">अपनी दैनिक रीडिंग देखने के लिए Orbitara खोलें और जन्म विवरण जोड़ें।</string>
+    <string name="widget_open_for_reading">आज की रीडिंग तैयार करने के लिए Orbitara खोलें।</string>
+    <string name="widget_ask_label">अपने दिन के बारे में पूछें</string>
+    <string name="widget_question_day">आज मुझे किस बात पर ध्यान देना चाहिए?</string>
+    <string name="widget_question_relationships">आज मुझे रिश्तों को कैसे संभालना चाहिए?</string>
+    <string name="widget_question_focus">मुझे अपना प्रयास कहाँ केंद्रित करना चाहिए?</string>
     
     <!-- Common Actions -->
     <string name="action_retry">पुनः प्रयास करें</string>
@@ -44,7 +55,8 @@
     <string name="ask_category_finance">वित्त</string>
     <string name="ask_category_general">सामान्य</string>
     <string name="ask_cost">%d क्रेडिट खर्च होंगे</string>
-    <string name="ask_premium_unlimited">असीमित प्रश्न</string>
+    <string name="ask_premium_unlimited">उचित उपयोग के अधीन बिना गिनती के प्रश्न</string>
+    <string name="subscription_manage">Google Play में प्रबंधित करें</string>
     
     <!-- Journal Screen -->
     <string name="journal_title">डायरी</string>

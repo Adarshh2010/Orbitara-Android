@@ -349,11 +349,10 @@ object UserManager {
 
     // ── Onboarding draft ──────────────────────────────────────────────────────────
     //
-    // Onboarding collects nine fields across fourteen screens and, until this existed,
-    // wrote none of them until the very last one. `saveProfile` was reachable from exactly
-    // one place: PricingScreen's `onComplete`. A user who closed the app on the paywall —
-    // or whose process the OS reclaimed there, which is likely, because the paywall is
-    // where people go away to think — came back to step zero with every answer gone.
+    // Onboarding collects the profile across a short sequence and writes the final profile
+    // immediately after account creation. Drafts also recover users created by older builds,
+    // which delayed `saveProfile` until after a multi-page paywall and could therefore leave a
+    // valid login with no profile at all.
     // `rememberSaveable` covers process death only while the composable is still alive.
     //
     // The draft is deliberately a SEPARATE key namespace from the live profile rather than
@@ -387,6 +386,40 @@ object UserManager {
         val professionalStatus: String,
         val coreFocus: String,
     )
+
+    /**
+     * Promotes a fully collected onboarding draft after a successful login.
+     *
+     * Older builds created the account before saving the profile. Leaving the later paywall
+     * therefore produced a valid login with no profile, and the next login restarted onboarding.
+     * A complete local draft is the user's own data, so it is safe to recover; an incomplete
+     * draft remains onboarding-only and is never turned into a fabricated profile.
+     */
+    internal fun OnboardingDraft.toCompleteProfileOrNull(): UserProfile? {
+        val year = birthYear.toIntOrNull() ?: return null
+        val validDate = runCatching { LocalDate.of(year, birthMonth, birthDay) }.isSuccess
+        if (name.isBlank() || !validDate || birthTime.isBlank() || birthPlace.isBlank()) return null
+
+        return UserProfile(
+            name = normalizeName(name),
+            birthDay = birthDay,
+            birthMonth = birthMonth,
+            birthYear = birthYear,
+            birthTime = birthTime,
+            birthPlace = birthPlace,
+            zodiacSign = getZodiacByMonth(birthMonth, birthDay),
+            gender = gender,
+            professionalStatus = professionalStatus,
+            coreFocus = coreFocus,
+        )
+    }
+
+    fun promoteCompleteOnboardingDraft(context: Context): UserProfile? {
+        val profile = loadOnboardingDraft(context)?.toCompleteProfileOrNull() ?: return null
+        saveProfile(context, profile)
+        clearOnboardingDraft(context)
+        return profile
+    }
 
     /**
      * Persist onboarding progress. Called on every step change, so it must stay cheap.
@@ -463,7 +496,7 @@ object UserManager {
     /**
      * First onboarding step worth returning someone to.
      *
-     * 1 is the gender question — the first screen that asks for anything. Step 0 is the
+     * 1 is the birth-details form — the first screen that asks for anything. Step 0 is the
      * welcome screen, and a draft pointing at it carries no data to protect.
      *
      * Was 5, when four marketing screens sat between the welcome screen and the first

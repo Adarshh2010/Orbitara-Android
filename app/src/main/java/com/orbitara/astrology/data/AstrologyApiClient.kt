@@ -217,7 +217,7 @@ object AstrologyApiClient {
             val parsed = try {
                 jsonParser.decodeFromString<ProkeralaPlanetPositionResponse>(proxyBody)
             } catch (e: Exception) {
-                Log.e("AstrologyApiClient", "Failed to parse proxy body: $proxyBody", e)
+                Log.e("AstrologyApiClient", "Failed to parse ephemeris proxy response", e)
                 null
             }
             if (parsed != null) return@withContext toNatalChart(parsed)
@@ -241,7 +241,7 @@ object AstrologyApiClient {
             client.newCall(request).execute().use { response ->
                 val bodyString = response.body?.string() ?: ""
                 if (!response.isSuccessful) {
-                    Log.e("AstrologyApiClient", "API request failed with code ${response.code}: $bodyString")
+                    Log.e("AstrologyApiClient", "Ephemeris request failed with code ${response.code}")
                     return@withContext null
                 }
                 val planetResponse = jsonParser.decodeFromString<ProkeralaPlanetPositionResponse>(bodyString)

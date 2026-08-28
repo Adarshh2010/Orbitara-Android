@@ -1,0 +1,301 @@
+package com.orbitara.astrology.ui.natal
+
+import androidx.compose.animation.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.data.*
+import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.ui.components.InteractiveNatalWheel
+import com.orbitara.astrology.ui.components.IosGroupedCard
+import com.orbitara.astrology.ui.components.IosRowDivider
+import com.orbitara.astrology.ui.components.PlanetBadge3D
+import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.rememberHapticFeedback
+
+@Composable
+fun NatalWheelScreen(
+    userProfile: UserProfile,
+    onBack: () -> Unit,
+    onAskOracle: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = rememberHapticFeedback()
+    var chartResult by remember { mutableStateOf<NatalChartResult?>(null) }
+    var selectedPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
+
+    LaunchedEffect(userProfile) {
+        chartResult = getNatalChart(userProfile)
+    }
+
+    val chartData = (chartResult as? NatalChartResult.Success)?.chart
+    val plottedPlanets = remember(chartData) { chartData?.plottableBodies().orEmpty() }
+    val allAspects = remember(plottedPlanets) { AspectEngine.calculateAspects(plottedPlanets) }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(SystemDarkBackground)
+            .systemBarsPadding()
+    ) {
+        StarfieldBackground(modifier = Modifier.fillMaxSize())
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+        ) {
+            // ── Top Navigation Bar ──
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = {
+                        haptic.play(HapticFeedbackType.Light)
+                        onBack()
+                    },
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back",
+                        tint = LabelPrimary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "YOUR NATAL BLUEPRINT",
+                        style = OrbitaraEyebrow,
+                        color = AccentGold
+                    )
+                    Text(
+                        text = "Interactive Birth Wheel",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = LabelPrimary
+                    )
+                }
+            }
+
+            if (chartData == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(350.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = AccentGold, modifier = Modifier.size(32.dp))
+                }
+            } else {
+                // ── Interactive Natal Wheel ──
+                InteractiveNatalWheel(
+                    natalChart = chartData,
+                    selectedPlanet = selectedPlanet,
+                    onSelectPlanet = { selectedPlanet = it },
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // ── Selected Planet Details or Overview ──
+                AnimatedContent(
+                    targetState = selectedPlanet,
+                    transitionSpec = {
+                        fadeIn() + expandVertically() togetherWith fadeOut() + shrinkVertically()
+                    },
+                    label = "planet_selection_anim"
+                ) { planet ->
+                    if (planet != null) {
+                        PlanetPlacementSheet(
+                            planet = planet,
+                            allAspects = allAspects,
+                            onAskOracle = onAskOracle,
+                            onDismiss = { selectedPlanet = null },
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    } else {
+                        // ── Overview: Big 3 & Aspect Matrix ──
+                        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                            Text(
+                                text = "THE BIG THREE",
+                                style = OrbitaraEyebrow,
+                                color = LabelTertiary
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            val sun = plottedPlanets.firstOrNull { it.name.equals("Sun", ignoreCase = true) }
+                            val moon = plottedPlanets.firstOrNull { it.name.equals("Moon", ignoreCase = true) }
+                            val ascendant = chartData.planets.firstOrNull { it.name.equals("Ascendant", ignoreCase = true) }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (sun != null) {
+                                    BigThreeCard(
+                                        title = "SUN",
+                                        planet = sun,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { selectedPlanet = sun }
+                                    )
+                                }
+                                if (moon != null) {
+                                    BigThreeCard(
+                                        title = "MOON",
+                                        planet = moon,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { selectedPlanet = moon }
+                                    )
+                                }
+                                if (ascendant != null) {
+                                    BigThreeCard(
+                                        title = "ASC",
+                                        planet = ascendant,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { }
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(24.dp))
+
+                            Text(
+                                text = "MAJOR CELESTIAL ASPECTS (${allAspects.size})",
+                                style = OrbitaraEyebrow,
+                                color = LabelTertiary
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            IosGroupedCard {
+                                allAspects.take(6).forEachIndexed { index, aspect ->
+                                    val aspectColor = Color(aspect.type.colorHex)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                haptic.play(HapticFeedbackType.Selection)
+                                                selectedPlanet = aspect.planet1
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(aspectColor.copy(alpha = 0.2f))
+                                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = "${aspect.type.symbol} ${aspect.type.label}",
+                                                style = OrbitaraTechnical,
+                                                color = aspectColor,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "${aspect.planet1.name} · ${aspect.planet2.name}",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = LabelPrimary
+                                            )
+                                            Text(
+                                                text = aspect.type.nature,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = LabelSecondary,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                        Text(
+                                            text = String.format("%.1f°", aspect.orb),
+                                            style = OrbitaraTechnical,
+                                            color = LabelTertiary
+                                        )
+                                    }
+                                    if (index < 5 && index < allAspects.size - 1) {
+                                        IosRowDivider()
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(32.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BigThreeCard(
+    title: String,
+    planet: PlanetPosition,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val planetColor = Color(getPlanetColor(planet.name))
+    val haptic = rememberHapticFeedback()
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(SystemDarkElevated)
+            .border(0.5.dp, SeparatorColor, RoundedCornerShape(16.dp))
+            .clickable {
+                haptic.play(HapticFeedbackType.Selection)
+                onClick()
+            }
+            .padding(12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            PlanetBadge3D(planet = planet, size = 44.dp, showGlow = false, showGlyph = false)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = title,
+                style = OrbitaraEyebrow,
+                color = planetColor,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = planet.rasiName,
+                style = MaterialTheme.typography.labelMedium,
+                color = LabelPrimary,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = planet.degree,
+                style = MaterialTheme.typography.bodySmall,
+                color = LabelTertiary,
+                fontSize = 10.sp
+            )
+        }
+    }
+}

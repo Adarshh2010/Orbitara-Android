@@ -11,6 +11,7 @@ import com.orbitara.astrology.ui.onboarding.OnboardingScreen
 import com.orbitara.astrology.ui.tarot.TarotScreen
 import com.orbitara.astrology.ui.tarot.TarotReadingScreen
 import com.orbitara.astrology.ui.void_.VoidScreen
+import com.orbitara.astrology.ui.natal.NatalWheelScreen
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -161,20 +162,12 @@ fun MainNavigation() {
                 entry<Login> {
                     com.orbitara.astrology.ui.auth.LoginScreen(
                         onBack = { backStack.removeLastOrNull() },
-                        onLoginSuccess = { restoredProfile ->
-                            // Same rule as the cold-start path: if no profile came back
-                            // from the cloud and none exists locally, send the user to
-                            // onboarding rather than writing a placeholder. Saving a
-                            // fabricated profile here would auto-sync it over the real
-                            // backup of the account they just logged into.
-                            val saved = restoredProfile ?: UserManager.loadProfile(context)
-
+                        onLoginSuccess = { saved ->
+                            // LoginScreen only completes after cloud restore, local recovery,
+                            // or promotion of a complete onboarding draft. A successful login
+                            // can therefore never silently bounce to the first onboarding page.
                             backStack.clear()
-                            if (saved != null) {
-                                backStack.add(saved.toMainApp())
-                            } else {
-                                backStack.add(Onboarding)
-                            }
+                            backStack.add(saved.toMainApp())
                         }
                     )
                 }
@@ -201,7 +194,8 @@ fun MainNavigation() {
                             backStack.add(Onboarding)
                         },
                         onNavigateToTarot = { backStack.add(Tarot) },
-                        onNavigateToVoid = { backStack.add(Void) }
+                        onNavigateToVoid = { backStack.add(Void) },
+                        onNavigateToNatalWheel = { backStack.add(NatalWheel) }
                     )
                 }
                 entry<Void> {
@@ -210,19 +204,36 @@ fun MainNavigation() {
                         onLookCloser = { askPrompt ->
                             backStack.removeLastOrNull()
                             com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value = askPrompt
+                            com.orbitara.astrology.data.DeepLinkRouter.pendingTab.value = com.orbitara.astrology.data.DeepLinkTab.Ask
                         },
                         onSaveToJournal = { thoughtText ->
                             com.orbitara.astrology.data.JournalManager.saveEntry(
                                 context = context,
                                 entry = com.orbitara.astrology.ui.journal.JournalEntry(
-                                    content = "VOID reflection: $thoughtText",
+                                    content = "ORBA reflection: $thoughtText",
                                     mood = com.orbitara.astrology.ui.journal.CosmicMood.REFLECTIVE,
-                                    astrologicalContext = "A moment of reflection in the VOID."
+                                    astrologicalContext = "A moment of reflection in Orba."
                                 )
                             )
                             backStack.removeLastOrNull()
                         },
                     )
+                }
+                entry<NatalWheel> {
+                    val userProfile = com.orbitara.astrology.data.UserManager.loadProfile(LocalContext.current)
+                    if (userProfile != null) {
+                        NatalWheelScreen(
+                            userProfile = userProfile,
+                            onBack = { backStack.removeLastOrNull() },
+                            onAskOracle = { askPrompt ->
+                                backStack.removeLastOrNull()
+                                com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value = askPrompt
+                                com.orbitara.astrology.data.DeepLinkRouter.pendingTab.value = com.orbitara.astrology.data.DeepLinkTab.Ask
+                            }
+                        )
+                    } else {
+                        LaunchedEffect(Unit) { backStack.removeLastOrNull() }
+                    }
                 }
                 entry<Tarot> {
                     TarotScreen(

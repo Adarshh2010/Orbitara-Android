@@ -95,6 +95,9 @@ enum class SystemNoticeKind {
      * and more useful.
      */
     REQUEST_FAILED,
+
+    /** A high-stakes question that astrology must not answer as professional advice. */
+    SAFETY_BOUNDARY,
 }
 
 internal data class AskFailureNotice(
@@ -173,6 +176,10 @@ data class ChatMessage(
     val noticeKind: SystemNoticeKind? = null,
     /** Wallet balance to show on an [SystemNoticeKind.OUT_OF_CREDITS] card. */
     val noticeBalance: Int = 0,
+    /** Optional heading for a non-error product notice such as a safety boundary. */
+    val noticeTitle: String? = null,
+    /** Checkable chart and sky inputs, attached only to the final reading bubble. */
+    val readingBasis: ReadingBasis? = null,
 )
 
 enum class AskState {
@@ -403,6 +410,32 @@ class AskViewModel : ViewModel() {
         if (_askState.value != AskState.IDLE) return // Block tab switching while generating
         _selectedCategory.value = category
         _messages.value = messageHistories[category] ?: emptyList()
+    }
+
+    /** Handles only urgent, unambiguous safety cases locally and without spending credits. */
+    fun submitImmediateSafetyResponseIfNeeded(questionText: String): Boolean {
+        val response = immediateSafetyResponse(questionText) ?: return false
+        val category = _selectedCategory.value
+        appendMessage(
+            category,
+            ChatMessage(
+                id = UUID.randomUUID().toString(),
+                sender = "user",
+                text = questionText.trim(),
+            ),
+        )
+        appendMessage(
+            category,
+            ChatMessage(
+                id = UUID.randomUUID().toString(),
+                sender = AstrologerPersona.SENDER_ID,
+                text = response.message,
+                type = MessageType.SYSTEM_NOTICE,
+                noticeKind = SystemNoticeKind.SAFETY_BOUNDARY,
+                noticeTitle = response.title,
+            ),
+        )
+        return true
     }
 
     /**
@@ -645,7 +678,8 @@ class AskViewModel : ViewModel() {
                     context,
                     if (deepAnalysis) AnswerShape.DEEP_CHAT else AnswerShape.BRIEF_CHAT,
                     metered = true,
-                    requestId = userMessage.id
+                    requestId = userMessage.id,
+                    structuredResponse = true,
                 )
 
                 // A blank answer is a failure, not a reading. `generateAskResponse` throws for
@@ -656,30 +690,9 @@ class AskViewModel : ViewModel() {
                     throw IllegalStateException("empty answer from askCosmos")
                 }
 
-                var cleanedAnswer = answer
-                var parsedFollowUps = emptyList<String>()
-
-                // Robust JSON array extraction for follow-up questions
-                val startIndex = answer.lastIndexOf('[')
-                val endIndex = answer.lastIndexOf(']')
-
-                if (startIndex != -1 && endIndex != -1 && startIndex < endIndex) {
-                    val jsonString = answer.substring(startIndex, endIndex + 1)
-                    try {
-                        val jsonArray = org.json.JSONArray(jsonString)
-                        val list = mutableListOf<String>()
-                        for (i in 0 until jsonArray.length()) {
-                            val item = jsonArray.optString(i, "").trim()
-                            if (item.isNotEmpty()) list.add(item)
-                        }
-                        if (list.isNotEmpty()) {
-                            parsedFollowUps = trimFollowUps(list)
-                            cleanedAnswer = answer.substring(0, startIndex).trim()
-                        }
-                    } catch (_: Exception) {
-                        // JSON parse failed — keep full answer without follow-ups
-                    }
-                }
+                val parsed = parseAskResponse(answer)
+                val cleanedAnswer = parsed.body
+                var parsedFollowUps = trimFollowUps(parsed.followUps)
 
                 // If model did not return custom follow-ups, synthesize deep-dive questions
                 if (parsedFollowUps.isEmpty()) {
@@ -724,6 +737,7 @@ class AskViewModel : ViewModel() {
                             text = beat,
                             showTypewriter = true,
                             followUps = if (isLast) parsedFollowUps else emptyList(),
+                            readingBasis = if (isLast) parsed.basis else null,
                         )
                     )
                     if (!isLast) {

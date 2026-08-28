@@ -172,7 +172,7 @@ object PreGeneratedContent {
                 symbol = "☉",
                 placement = "Daily Solar Focus",
                 isPremium = false,
-                backgroundImageRes = R.drawable.transit_sun,
+                backgroundImageRes = R.drawable.planet_sun,
                 slides = listOf(StorySlide("Solar Focus", "Use today for one visible action that supports your confidence."))
             ),
             PlanetTransitStory(
@@ -181,7 +181,7 @@ object PreGeneratedContent {
                 symbol = "☽",
                 placement = "Daily Moon Rhythm",
                 isPremium = false,
-                backgroundImageRes = R.drawable.transit_moon,
+                backgroundImageRes = R.drawable.planet_moon,
                 slides = listOf(StorySlide("Emotional Rhythm", "Notice what drains you before you commit your energy today."))
             ),
             PlanetTransitStory(
@@ -190,7 +190,7 @@ object PreGeneratedContent {
                 symbol = "♂",
                 placement = "Daily Drive",
                 isPremium = false,
-                backgroundImageRes = R.drawable.transit_mars,
+                backgroundImageRes = R.drawable.planet_mars,
                 slides = listOf(StorySlide("Action & Drive", "Channel your energy into productive tasks instead of conflicts."))
             ),
             PlanetTransitStory(
@@ -199,7 +199,7 @@ object PreGeneratedContent {
                 symbol = "☿",
                 placement = "Daily Mind Signal",
                 isPremium = false,
-                backgroundImageRes = R.drawable.transit_mercury,
+                backgroundImageRes = R.drawable.planet_mercury,
                 slides = listOf(StorySlide("Clear Communication", "Choose clean words and clean plans today."))
             ),
             PlanetTransitStory(
@@ -208,7 +208,7 @@ object PreGeneratedContent {
                 symbol = "♃",
                 placement = "Daily Expansion",
                 isPremium = true,
-                backgroundImageRes = R.drawable.transit_jupiter,
+                backgroundImageRes = R.drawable.planet_jupiter,
                 slides = listOf(StorySlide("Growth & Luck", "Look for small opportunities that expand your perspective."))
             ),
             PlanetTransitStory(
@@ -217,7 +217,7 @@ object PreGeneratedContent {
                 symbol = "♀",
                 placement = "Daily Harmony",
                 isPremium = true,
-                backgroundImageRes = R.drawable.transit_venus,
+                backgroundImageRes = R.drawable.planet_venus,
                 slides = listOf(StorySlide("Love & Values", "Focus on what brings you peace and genuine connection."))
             ),
             PlanetTransitStory(
@@ -226,7 +226,7 @@ object PreGeneratedContent {
                 symbol = "♄",
                 placement = "Daily Discipline",
                 isPremium = true,
-                backgroundImageRes = R.drawable.transit_saturn,
+                backgroundImageRes = R.drawable.planet_saturn,
                 slides = listOf(StorySlide("Structure & Lessons", "Embrace the slow, steady progress required for mastery."))
             ),
             PlanetTransitStory(
@@ -253,7 +253,7 @@ object PreGeneratedContent {
                 symbol = "♅",
                 placement = "Daily Innovation",
                 isPremium = true,
-                backgroundImageRes = R.drawable.transit_uranus,
+                backgroundImageRes = R.drawable.planet_uranus,
                 slides = listOf(StorySlide("Sudden Insights", "Stay open to unconventional ideas that disrupt your routine."))
             ),
             PlanetTransitStory(
@@ -262,7 +262,7 @@ object PreGeneratedContent {
                 symbol = "♆",
                 placement = "Daily Intuition",
                 isPremium = true,
-                backgroundImageRes = R.drawable.transit_neptune,
+                backgroundImageRes = R.drawable.planet_neptune,
                 slides = listOf(StorySlide("Dreams & Mysticism", "Trust the subtle intuitive nudges over hard logic today."))
             ),
             PlanetTransitStory(
@@ -271,7 +271,7 @@ object PreGeneratedContent {
                 symbol = "♇",
                 placement = "Daily Transformation",
                 isPremium = true,
-                backgroundImageRes = R.drawable.transit_pluto,
+                backgroundImageRes = R.drawable.planet_pluto,
                 slides = listOf(StorySlide("Power & Rebirth", "Acknowledge the deep shifts happening beneath the surface."))
             )
         )

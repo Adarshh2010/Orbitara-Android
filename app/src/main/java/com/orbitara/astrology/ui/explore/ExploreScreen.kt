@@ -51,6 +51,7 @@ fun ExploreScreen(
     userProfile: UserProfile,
     onNavigateToAsk: () -> Unit = {},
     onNavigateToTarot: () -> Unit = {},
+    onNavigateToNatalWheel: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val sign = userProfile.zodiacSign
@@ -174,7 +175,7 @@ fun ExploreScreen(
                     symbol = symbols,
                     placement = "$planetNames in $rasi",
                     isPremium = false,
-                    backgroundImageRes = R.drawable.transit_sun,
+                    backgroundImageRes = R.drawable.planet_sun,
                     slides = listOf(
                         StorySlide(
                             title = "Active Planetary Conjunction",
@@ -201,19 +202,19 @@ fun ExploreScreen(
                     else -> "*"
                 }
                 val imageRes = when(pos.name.lowercase()) {
-                    "sun" -> R.drawable.transit_sun
-                    "moon" -> R.drawable.transit_moon
-                    "mars" -> R.drawable.transit_mars
-                    "mercury" -> R.drawable.transit_mercury
-                    "jupiter" -> R.drawable.transit_jupiter
-                    "venus" -> R.drawable.transit_venus
-                    "saturn" -> R.drawable.transit_saturn
+                    "sun" -> R.drawable.planet_sun
+                    "moon" -> R.drawable.planet_moon
+                    "mars" -> R.drawable.planet_mars
+                    "mercury" -> R.drawable.planet_mercury
+                    "jupiter" -> R.drawable.planet_jupiter
+                    "venus" -> R.drawable.planet_venus
+                    "saturn" -> R.drawable.planet_saturn
                     "rahu" -> R.drawable.transit_rahu
                     "ketu" -> R.drawable.transit_ketu
-                    "uranus" -> R.drawable.transit_uranus
-                    "neptune" -> R.drawable.transit_neptune
-                    "pluto" -> R.drawable.transit_pluto
-                    else -> R.drawable.transit_sun
+                    "uranus" -> R.drawable.planet_uranus
+                    "neptune" -> R.drawable.planet_neptune
+                    "pluto" -> R.drawable.planet_pluto
+                    else -> R.drawable.planet_sun
                 }
                 PlanetTransitStory(
                     id = pos.name.lowercase(),
@@ -263,14 +264,14 @@ fun ExploreScreen(
         ) {
             AppleLargeTitle(
                 title = "Explore",
-                modifier = Modifier.padding(start = CosmicSpacing.Medium.dp, top = CosmicSpacing.Medium.dp, bottom = CosmicSpacing.Small.dp, end = CosmicSpacing.Medium.dp)
+                modifier = Modifier.padding(start = CosmicSpacing.Medium.dp, top = CosmicSpacing.Medium.dp, bottom = 4.dp, end = CosmicSpacing.Medium.dp)
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             ExploreSectionHeading(
                 title = "Today's sky",
-                subtitle = "What's active. What it's doing to you.",
+                subtitle = "Active celestial alignments and daily cosmic focus.",
             )
 
             // ── Featured: Daily Card Pull ──
@@ -586,8 +587,7 @@ fun ExploreScreen(
                         )
                         .clickable {
                             haptic.play(HapticFeedbackType.Selection)
-                            // Navigate to profile tab which shows natal chart
-                            com.orbitara.astrology.data.DeepLinkRouter.pendingTab.value = com.orbitara.astrology.data.DeepLinkTab.Profile
+                            onNavigateToNatalWheel()
                         }
                         .padding(20.dp)
                 ) {
@@ -743,12 +743,11 @@ fun ExploreScreen(
             // ── Compatibility Matcher ──
             Text(
                 text = "RELATIONSHIPS",
-                style = MaterialTheme.typography.labelSmall,
+                style = OrbitaraEyebrow,
                 color = LabelSecondary,
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
-                letterSpacing = 1.sp,
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             if (sign != null) {
                 CompatibilityMatcher(
                     userProfile = userProfile,
@@ -757,18 +756,16 @@ fun ExploreScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
-
+            Spacer(modifier = Modifier.height(28.dp))
 
             // ── Premium Features Group ──
             Text(
                 text = "PREMIUM REPORTS",
-                style = MaterialTheme.typography.labelSmall,
+                style = OrbitaraEyebrow,
                 color = LabelSecondary,
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
-                letterSpacing = 1.sp,
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             // Two rows were removed from this list, and one of them was a dead control.
             //
             // **Palmistry Scanner.** A duplicate — the full scanner block already lives under

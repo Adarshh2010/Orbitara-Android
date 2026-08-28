@@ -59,6 +59,14 @@
           }
         },
         {
+          "client_id": "707810943785-adsq586l08u6cmvlc3e434qj0rl6p5sl.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.orbitara.astrology",
+            "certificate_hash": "35f43d0ab98460b20f0329980d58b3227ab78766"
+          }
+        },
+        {
           "client_id": "707810943785-3sl0p6g0facmgbnfp42b1pcui0t2butr.apps.googleusercontent.com",
           "client_type": 3
         }

@@ -89,6 +89,7 @@ fun SystemNoticeCard(
     onTopUp: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    titleOverride: String? = null,
 ) {
     val (icon, title, tint) = when (kind) {
         SystemNoticeKind.OUT_OF_CREDITS -> Triple(
@@ -111,6 +112,9 @@ fun SystemNoticeCard(
         )
         SystemNoticeKind.REQUEST_FAILED -> Triple(
             Icons.Rounded.CloudOff, "Couldn't complete that", LabelSecondary
+        )
+        SystemNoticeKind.SAFETY_BOUNDARY -> Triple(
+            Icons.Rounded.AutoAwesome, titleOverride ?: "Important guidance", AccentTeal
         )
     }
     val displayText = when (kind) {
@@ -176,7 +180,9 @@ fun SystemNoticeCard(
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        if (kind != SystemNoticeKind.SAFETY_BOUNDARY) {
+            Spacer(modifier = Modifier.height(16.dp))
+        }
 
         when (kind) {
             SystemNoticeKind.OUT_OF_CREDITS -> Row(
@@ -215,6 +221,8 @@ fun SystemNoticeCard(
                 onClick = onRetry,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            SystemNoticeKind.SAFETY_BOUNDARY -> Unit
         }
     }
 }
