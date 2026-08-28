@@ -595,20 +595,20 @@ fun ExploreScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "YOUR NATAL CHART",
+                                text = "NATAL CHART • SIDEREAL LAHIRI",
                                 style = OrbitaraEyebrow,
                                 color = AccentBlue,
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "View Your Birth Chart",
+                                text = "View Your 360° Birth Chart",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = AccentIvory,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "The positions that made you, you.",
+                                text = "Exact degrees, house cusps, and geometric aspect rays.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = LabelSecondary
                             )
@@ -627,13 +627,21 @@ fun ExploreScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
             // ── Palmistry Reading Scanner ──
-            Text(
-                text = "PALM READING",
-                style = OrbitaraEyebrow,
-                color = LabelSecondary,
-                modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+            Column(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                Text(
+                    text = "PALMISTRY • 4-AXIS RIDGE GEOMETRY",
+                    style = OrbitaraEyebrow,
+                    color = LabelSecondary,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Biometric analysis of Heart, Head, Life & Fate line vectors.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelTertiary,
+                    fontSize = 11.sp
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
             PalmistryScanner(
                 userProfile = userProfile,
                 onNavigateToAsk = onNavigateToAsk,
@@ -702,7 +710,7 @@ fun ExploreScreen(
                                         .padding(horizontal = 8.dp, vertical = 3.dp)
                                 ) {
                                     Text(
-                                        text = "DAILY ORACLE",
+                                        text = "CELESTIAL SYNTHESIS",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = AccentGold,
                                         fontWeight = FontWeight.Bold,
@@ -719,7 +727,7 @@ fun ExploreScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Seek instant cosmic clarity & 3-card daily spreads",
+                                text = "78 Cards read against your active chart positions & transits",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = LabelSecondary
                             )
@@ -738,12 +746,20 @@ fun ExploreScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // ── Compatibility Matcher ──
-            Text(
-                text = "RELATIONSHIPS",
-                style = OrbitaraEyebrow,
-                color = LabelSecondary,
-                modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
-            )
+            Column(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                Text(
+                    text = "RELATIONSHIPS • 24-VECTOR SYNASTRY",
+                    style = OrbitaraEyebrow,
+                    color = LabelSecondary,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Overlays Sun, Moon, Rising, Venus & Mars across 12 harmonic houses.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelTertiary,
+                    fontSize = 11.sp
+                )
+            }
             Spacer(modifier = Modifier.height(10.dp))
             if (sign != null) {
                 CompatibilityMatcher(

@@ -542,7 +542,7 @@ fun AskScreen(
             // ── Large Title ──
             AppleLargeTitle(
                 title = "Ask",
-                subtitle = "Your chart is talking. Ask it anything.",
+                subtitle = "Synthesized against your 12 houses & active planetary transits",
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
             )
 
