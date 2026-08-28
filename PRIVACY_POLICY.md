@@ -1,30 +1,48 @@
 # Orbitara Privacy Policy
 
-**Last Updated:** August 2026
+**Effective date:** August 28, 2026
 
-## 1. Introduction
-Welcome to Orbitara. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our mobile application. Please read this privacy policy carefully. If you do not agree with the terms of this privacy policy, please do not access the application.
+Orbitara uses the information you provide to calculate and present astrology readings. This
+policy describes the current Android app and is the canonical privacy-policy source for the
+Google Play listing and in-app disclosure.
 
-## 2. Information We Collect
-We collect information that you voluntarily provide to us when you register for the app or interact with its features.
+## Information we process
 
-*   **Birth Details:** To generate accurate astrological charts and horoscopes, we collect your birth date, birth time, and birth location.
-*   **Chat History:** To provide a continuous and personalized AI consultation experience, we store the questions you ask the cosmic oracle and the readings generated for you.
-*   **Device & Usage Data:** We collect anonymous analytics regarding how you interact with the app (e.g., feature usage, crash reports) to improve performance and user experience.
+- Account information supplied through Firebase Authentication.
+- Birth date, birth time, birth location, and the chart calculated from those details.
+- Questions, generated readings, saved journal entries, and app preferences when required to
+  provide or synchronize those features.
+- Purchase and entitlement status supplied by Google Play and RevenueCat. Orbitara does not
+  receive full payment-card details.
+- Device, diagnostics, crash, and feature-usage information through Firebase services.
+- Notification token and preferences when notifications are enabled.
+- A palm image only when the user deliberately uses palm analysis.
 
-## 3. How We Use Your Information
-Having accurate information about you permits us to provide you with a smooth, efficient, and customized experience. Specifically, we may use information collected about you to:
+## How information is used and shared
 
-*   Generate your personalized birth chart and horoscopes.
-*   Provide contextual AI astrology readings via our integrated LLM providers (e.g., OpenRouter).
-*   Process transactions and manage your Orbitara Pro subscription.
-*   Deliver push notifications regarding astrological transits relevant to your chart.
+Birth details and questions may be sent over encrypted connections to Orbitara's backend and
+specialist processing providers solely to calculate charts and produce the requested reading.
+Firebase provides authentication, cloud storage, analytics, notifications, and crash reporting;
+RevenueCat and Google Play provide purchase processing; AdMob provides advertising where shown.
+Orbitara does not sell personal information. Providers process only the data needed for their
+service and remain subject to their own privacy terms.
 
-## 4. AI & Third-Party Sharing
-To generate readings, your birth details and questions are transmitted securely to our backend and processed by AI language models. We do not sell your personal data to third parties. Data shared with AI providers is strictly for the purpose of generating your reading and is not used to train external models.
+## Storage and security
 
-## 5. Security of Your Information
-We use administrative, technical, and physical security measures to help protect your personal information. While we have taken reasonable steps to secure the personal information you provide to us, please be aware that despite our efforts, no security measures are perfect or impenetrable.
+Local information is stored in private app storage and encrypted where supported by the device.
+Signed-in users may have profile, chart, reading, journal, and preference data stored under their
+Firebase account. Network traffic uses HTTPS. No system is completely secure, so Orbitara limits
+collection and avoids placing reading text, questions, or birth details in release logs.
 
-## 6. Contact Us
-If you have questions or comments about this Privacy Policy, please contact us at: support@orbitara.com
+## Retention and deletion
+
+Data is retained while an account is active or as needed to provide the requested service and
+meet legal obligations. A user can choose **Profile → Delete account** to erase associated cloud
+account data and local app data. A user who cannot access the app can request deletion using the
+instructions in `ACCOUNT_DELETION.md` or by emailing support@orbitara.app.
+
+## Choices and contact
+
+Notification permission is optional and can be revoked in Android settings. Analytics and ads
+are described in the Play Data Safety disclosure. Privacy and deletion questions can be sent to
+support@orbitara.app.

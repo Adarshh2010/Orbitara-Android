@@ -123,24 +123,11 @@ fun TarotScreen(
                     .border(
                         1.dp,
                         Brush.verticalGradient(
-                            listOf(AccentGold.copy(alpha = 0.4f), AccentGold.copy(alpha = 0.1f))
+                            listOf(AccentGold.copy(alpha = 0.5f), AccentGold.copy(alpha = 0.1f))
                         ),
                         RoundedCornerShape(16.dp)
                     )
-                    // Always opens.
-                    //
-                    // This was `if (canDrawDaily) onNavigateToReading("daily")`, so once the
-                    // day's card had been drawn the tap did nothing at all — no navigation, no
-                    // feedback, no error. The card still looked identical and still animated,
-                    // so it read as the app being broken rather than as a limit being enforced,
-                    // and the card the user had already drawn became unreachable for the rest
-                    // of the day.
-                    //
-                    // The one-pull-a-day rule is not weakened: TarotReadingScreen now re-shows
-                    // the persisted card instead of drawing a new one. The limit lives where
-                    // the draw happens, not on the tap that navigates to it.
-                    .clickable {
-                        haptic.play(HapticFeedbackType.Selection)
+                    .pressable(haptic = HapticFeedbackType.HarmonicPulse) {
                         onNavigateToReading("daily")
                     }
                     .padding(24.dp)
@@ -207,21 +194,14 @@ fun TarotScreen(
                     .border(
                         1.dp,
                         Brush.verticalGradient(
-                            listOf(AccentGold.copy(alpha = 0.25f), Color.Transparent)
+                            listOf(AccentGold.copy(alpha = 0.35f), Color.Transparent)
                         ),
                         RoundedCornerShape(16.dp)
                     )
-                    .clickable {
-                        haptic.play(HapticFeedbackType.Selection)
+                    .pressable(haptic = HapticFeedbackType.HarmonicPulse) {
                         if (isPremium) {
                             onNavigateToReading("3card")
                         } else {
-                            // Tarot's own paywall story, not a generic feature gate.
-                            //
-                            // A FeatureGate renders the chart pitch — "your exact birth chart,
-                            // interpreted for you" — to somebody who just reached for a card
-                            // spread. Same product, same price; the hero, headline and benefits
-                            // are now about the reading they actually wanted.
                             SubscriptionManager.showPaywall(
                                 PaywallContext.Tarot(spread = "three-card spread")
                             )

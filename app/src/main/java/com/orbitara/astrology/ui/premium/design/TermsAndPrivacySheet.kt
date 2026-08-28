@@ -38,16 +38,16 @@ import com.orbitara.astrology.theme.OrbitaraEyebrow
 private data class PolicySection(val heading: String, val body: String)
 
 /**
- * The wording is unchanged from what the app already showed. Extracting it is a refactor, not
- * a rewrite — altering the substance of a policy statement is not a design decision, and the
- * existing text is what users have already been shown.
+ * This is the concise in-app summary. It names the data flow without turning processing
+ * technology into a product badge.
  */
 private val PolicySections = listOf(
     PolicySection(
         heading = "Privacy & data protection",
-        body = "Orbitara respects your privacy. Your birth details and chat history are " +
-            "securely stored using Android encrypted storage and Firebase Cloud Security " +
-            "rules. We never sell your personal data to third parties.",
+        body = "Your account, birth details, saved readings, and journal are stored in private " +
+            "app storage and, when you sign in, may be backed up to your Firebase account. " +
+            "Questions and the chart context needed to answer them are processed through " +
+            "Orbitara's secured service. We do not sell personal data.",
     ),
     PolicySection(
         heading = "Terms of service",
@@ -62,6 +62,11 @@ private val PolicySections = listOf(
             "time from your Google Play account — cancelling stops the next renewal and " +
             "leaves the current period intact. One-time unlocks are permanent and are " +
             "automatically synced to the cloud when you sign in.",
+    ),
+    PolicySection(
+        heading = "Control your data",
+        body = "You can permanently delete your account and associated cloud data from " +
+            "Profile. For privacy or deletion support, email support@orbitara.app.",
     ),
 )
 

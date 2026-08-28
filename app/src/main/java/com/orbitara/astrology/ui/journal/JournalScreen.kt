@@ -2,6 +2,7 @@ package com.orbitara.astrology.ui.journal
 
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
@@ -380,9 +381,10 @@ private fun JournalCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(AccentBlue.copy(alpha = 0.12f))
-                    .clickable { onAskAboutEntry() }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .background(AccentBlue.copy(alpha = 0.14f))
+                    .border(1.dp, AccentBlue.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .pressable(haptic = HapticFeedbackType.Selection) { onAskAboutEntry() }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

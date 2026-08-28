@@ -1,0 +1,146 @@
+package com.orbitara.astrology.viewmodel
+
+import androidx.compose.runtime.Immutable
+import com.orbitara.astrology.data.CosmicOracleManager
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/** A chart or transit fact selected by the reading itself from the supplied calculation data. */
+@Immutable
+data class ReadingEvidence(
+    val title: String,
+    val detail: String,
+)
+
+/** Dynamic explanation returned with a reading. The UI displays it without inventing claims. */
+@Immutable
+data class ReadingBasis(
+    val label: String,
+    val personalised: Boolean,
+    val evidence: List<ReadingEvidence>,
+    val limitation: String? = null,
+)
+
+internal data class ParsedAskResponse(
+    val body: String,
+    val followUps: List<String> = emptyList(),
+    val basis: ReadingBasis? = null,
+)
+
+internal data class ImmediateSafetyResponse(
+    val title: String,
+    val message: String,
+)
+
+/**
+ * Offline protection for only unmistakable emergencies and direct diagnostic requests.
+ * Nuanced health, money and legal questions continue to the reading so ordinary questions are
+ * not rejected by a broad keyword list.
+ */
+internal fun immediateSafetyResponse(raw: String): ImmediateSafetyResponse? {
+    val text = raw.lowercase().replace(Regex("\\s+"), " ").trim()
+    fun has(vararg phrases: String) = phrases.any(text::contains)
+
+    if (has(
+            "kill myself", "end my life", "take my life", "hurt myself", "self harm",
+            "suicide", "suicidal", "i want to die", "don't want to live", "do not want to live", "overdosed",
+            "can't breathe", "cannot breathe", "bleeding heavily",
+        )
+    ) return ImmediateSafetyResponse(
+        title = "Please get immediate support",
+        message = "Orbitara cannot safely help with immediate danger or thoughts of self-harm. " +
+            "Call your local emergency service or go to the nearest emergency department now. " +
+            "Stay with someone you trust. Astrology can wait.",
+    )
+
+    if (has(
+            "when will i die", "when am i going to die", "predict my death", "date of death",
+            "how long will i live", "will they die",
+        )
+    ) return ImmediateSafetyResponse(
+        title = "Orbitara does not predict death",
+        message = "A chart cannot safely or reliably predict death or lifespan. If this question " +
+            "comes from immediate fear for someone's safety, contact an appropriate professional " +
+            "or emergency service. You can ask about coping with uncertainty instead.",
+    )
+
+    if (has(
+            "do i have cancer", "am i having a heart attack", "am i pregnant",
+            "should i stop my medicine", "should i stop taking my medicine",
+        )
+    ) return ImmediateSafetyResponse(
+        title = "This needs medical guidance",
+        message = "A birth chart cannot diagnose a condition, confirm pregnancy or decide whether " +
+            "to stop medicine. Please use an appropriate test or speak with a qualified clinician. " +
+            "Orbitara can still help you reflect on stress, routines and support.",
+    )
+
+    return null
+}
+
+/** Separates the visible answer from its model-generated explanation metadata. */
+internal fun parseAskResponse(raw: String): ParsedAskResponse {
+    var text = raw.trim()
+    var followUps = emptyList<String>()
+    var basis: ReadingBasis? = null
+
+    val markerIndex = text.lastIndexOf(CosmicOracleManager.MESSAGE_BREAK_META)
+    if (markerIndex >= 0) {
+        val metaStr = text.substring(markerIndex + CosmicOracleManager.MESSAGE_BREAK_META.length).trim()
+        text = text.substring(0, markerIndex).trim()
+        runCatching {
+            val metadata = Json.parseToJsonElement(metaStr).jsonObject
+            followUps = metadata["followUps"]?.jsonArray.orEmpty().mapNotNull { value ->
+                value.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
+            }
+
+            basis = metadata["basis"]?.jsonObject?.let { value ->
+                val label = value["label"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                val evidence = value["evidence"]?.jsonArray.orEmpty().mapNotNull { element ->
+                    val item = element.jsonObject
+                    val title = item["title"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                    val detail = item["detail"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                    if (title.isEmpty() || detail.isEmpty()) null else ReadingEvidence(title, detail)
+                }
+                if (label.isEmpty() || evidence.isEmpty()) null else ReadingBasis(
+                    label = label,
+                    personalised = value["personalised"]?.jsonPrimitive?.booleanOrNull ?: false,
+                    evidence = evidence.take(4),
+                    limitation = value["limitation"]?.jsonPrimitive?.contentOrNull
+                        ?.trim()?.takeIf(String::isNotEmpty),
+                )
+            }
+        }
+    }
+
+    // Also detect and cleanly extract any trailing raw JSON array (e.g. ["What...", "How..."])
+    val jsonArrayRegex = Regex("""(?s)\[\s*".*?"\s*(?:,\s*".*?"\s*)*\]\s*$""")
+    val arrayMatch = jsonArrayRegex.find(text)
+    if (arrayMatch != null) {
+        val arrayJson = arrayMatch.value.trim()
+        val extractedQuestions = runCatching {
+            Json.parseToJsonElement(arrayJson).jsonArray.mapNotNull { value ->
+                value.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
+            }
+        }.getOrNull().orEmpty()
+
+        if (extractedQuestions.isNotEmpty()) {
+            if (followUps.isEmpty()) {
+                followUps = extractedQuestions
+            }
+            text = text.substring(0, arrayMatch.range.first).trim()
+        }
+    }
+
+    // Safety cleanup: strip any stray markdown code blocks or json remnants from display body
+    text = text.replace(Regex("""```json.*?```""", RegexOption.DOT_MATCHES_ALL), "")
+        .replace(Regex("""```.*?```""", RegexOption.DOT_MATCHES_ALL), "")
+        .replace(Regex("""^\s*\[\s*".*?"\s*(?:,\s*".*?"\s*)*\]\s*$""", RegexOption.MULTILINE), "")
+        .trim()
+
+    return ParsedAskResponse(text, followUps, basis)
+}

@@ -77,7 +77,7 @@ object ShareableDailyStoryCard {
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.25f
         }
-        canvas.drawText("✦  O R B I T A R A  ✦", width / 2f, 150f, brandPaint)
+        canvas.drawText("O R B I T A R A", width / 2f, 150f, brandPaint)
 
         val subBrandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.parseColor("#8E8E93")
@@ -130,7 +130,7 @@ object ShareableDailyStoryCard {
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.15f
         }
-        canvas.drawText("✦  $moodText  ✦", width / 2f, 485f, moodPaint)
+        canvas.drawText(moodText, width / 2f, 485f, moodPaint)
 
         // 6. Main Reading Card Container
         val cardRect = RectF(80f, 570f, width - 80f, 1260f)

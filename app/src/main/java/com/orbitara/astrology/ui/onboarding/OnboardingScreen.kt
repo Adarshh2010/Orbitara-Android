@@ -39,29 +39,22 @@ fun isValidCalendarDate(day: Int, month: Int, year: Int?): Boolean {
  *
  * The numeric prefix is the point: Firebase lists screen names alphabetically, so
  * "Welcome" and "Pricing" would otherwise appear in an order that hides where people
- * drop. With 14 steps between install and the paywall, the shape of this drop-off is the
- * most valuable thing the app can learn in its first month.
+ * drop. The shortened flow now measures only steps where the user makes progress.
  */
 private fun onboardingStepName(page: Int): String = when (page) {
     0 -> "Onboarding_00_Welcome"
-    1 -> "Onboarding_01_BrandStory"
-    2 -> "Onboarding_02_BirthDetails"
-    3 -> "Onboarding_03_BirthTimePlace"
-    4 -> "Onboarding_04_CosmicFocus"
-    5 -> "Onboarding_05_ChartBuilding"
-    6 -> "Onboarding_06_CosmicFingerprint"
-    7 -> "Onboarding_07_Signup"
-    8 -> "Onboarding_08_Pricing"
+    1 -> "Onboarding_01_BirthDetails"
+    2 -> "Onboarding_02_BirthTimePlace"
+    3 -> "Onboarding_03_CosmicFocus"
+    4 -> "Onboarding_04_ChartBuilding"
+    5 -> "Onboarding_05_Signup"
     else -> "Onboarding_Unknown_$page"
 }
 
-private const val PROGRESS_STEP_COUNT = 7
+private const val PROFILE_INPUT_STEP_COUNT = 3
 
 /** The signup page index, referenced by the auto-skip and the back handler. */
-private const val PAGE_SIGNUP = 7
-
-/** The page to land on when stepping back over an auto-skipped signup. */
-private const val PAGE_BEFORE_SIGNUP = 6
+private const val PAGE_SIGNUP = 5
 
 @Composable
 fun OnboardingScreen(
@@ -69,7 +62,7 @@ fun OnboardingScreen(
     onLoginClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val totalPages = 9
+    val totalPages = 6
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // Any progress from a previous, abandoned run of this funnel.
@@ -114,15 +107,11 @@ fun OnboardingScreen(
     // Added gender
     var gender by rememberSaveable { mutableStateOf(draft?.gender ?: "") }
 
-    // Tracks whether the signup auto-skip has fired yet. Without this, back-
-    // navigating from the pricing screen re-triggers the skip and traps the user.
-    var hasAutoSkippedSignup by rememberSaveable { mutableStateOf(false) }
-
     val goToNext: () -> Unit = {
         if (currentPage < totalPages - 1) {
             // Logged here rather than on arrival at the next screen, because *completed* and
             // *reached* are different quantities and the gap between them is exactly where a
-            // funnel leaks. Fourteen steps previously sat behind nothing but screen_view,
+            // funnel leaks. The earlier long flow sat behind nothing but screen_view,
             // which can only report arrivals — so the app could see that people got to the
             // birth-details form and not whether they filled it in.
             AnalyticsManager.logOnboardingStepCompleted(
@@ -133,22 +122,18 @@ fun OnboardingScreen(
         }
     }
 
-    // Stepping back has to skip the signup page whenever it was auto-skipped — otherwise an
-    // already-signed-in user is walked back into a signup form they have no reason to see,
-    // and which immediately bounces them forward again.
     val goToPrevious: () -> Unit = {
-        // When signup was auto-skipped, back from the paywall jumps over it to the insight the
-        // user actually saw. Named constants rather than the literals 12/10 this used to carry:
-        // those were correct only for the old thirteen-page order and are exactly the kind of
-        // thing a restructure silently breaks.
-        val target = if (currentPage == PAGE_SIGNUP + 1 && hasAutoSkippedSignup) {
-            PAGE_BEFORE_SIGNUP
-        } else {
-            currentPage - 1
-        }
-        if (target >= 0) {
-            currentPage = target
-        }
+        if (currentPage > 0) currentPage -= 1
+    }
+
+    val finishOnboarding: () -> Unit = {
+        onOnboardingComplete(
+            userName, birthDay, birthMonth,
+            birthYear, birthTime, birthPlace,
+            gender, professionalStatus, coreFocus,
+        )
+        AnalyticsManager.logOnboardingCompleted(resumedFromDraft = draft != null)
+        UserManager.clearOnboardingDraft(context)
     }
 
     // The signature ground, applied once at the onboarding root so every step inherits it.
@@ -173,8 +158,8 @@ fun OnboardingScreen(
         // user edits them. Keying on the page alone would checkpoint the values as they were
         // when the page opened, which is the version with the fields still empty.
         //
-        // Not written past the last data-collection step: once the user is at signup or the
-        // paywall there is nothing further to capture, and re-writing on those transitions
+        // Not written past the last data-collection step: once the user is at signup there is
+        // nothing further to capture, and re-writing on that transition
         // is a pointless encrypted-prefs commit.
         LaunchedEffect(
             currentPage, userName, birthDay, birthMonth, birthYear,
@@ -227,8 +212,7 @@ fun OnboardingScreen(
         ) { page ->
             when (page) {
                 0 -> WelcomeScreen(onNext = goToNext, onLoginClick = onLoginClick)
-                1 -> BrandStoryScreen(onNext = goToNext)
-                2 -> BirthDetailsScreen(
+                1 -> BirthDetailsScreen(
                     onNext = goToNext,
                     onDetailsCollected = { name, day, month, year, time, place ->
                         userName = name
@@ -239,18 +223,18 @@ fun OnboardingScreen(
                         birthPlace = place
                     },
                 )
-                3 -> BirthTimePlaceScreen(
+                2 -> BirthTimePlaceScreen(
                     onNext = goToNext,
                     onTimePlaceCollected = { time, place ->
                         birthTime = time
                         birthPlace = place
                     }
                 )
-                4 -> CosmicFocusScreen(
+                3 -> CosmicFocusScreen(
                     onNext = goToNext,
                     onFocusSelected = { coreFocus = it }
                 )
-                5 -> CosmicProfileBuildingScreen(
+                4 -> CosmicProfileBuildingScreen(
                     onNext = goToNext,
                     userName = userName,
                     birthDay = birthDay,
@@ -259,40 +243,23 @@ fun OnboardingScreen(
                     birthTime = birthTime,
                     birthPlace = birthPlace,
                 )
-                6 -> CosmicFingerprintScreen(
-                    onNext = goToNext,
-                    birthDay = birthDay,
-                    birthMonth = birthMonth,
-                    userName = userName
-                )
                 PAGE_SIGNUP -> {
-                    if (AuthManager.isLoggedIn() && !hasAutoSkippedSignup) {
+                    if (AuthManager.isLoggedIn()) {
                         LaunchedEffect(Unit) {
-                            hasAutoSkippedSignup = true
-                            goToNext()
+                            finishOnboarding()
                         }
                     } else {
-                        com.orbitara.astrology.ui.auth.SignupScreen(onSignupSuccess = goToNext)
+                        com.orbitara.astrology.ui.auth.SignupScreen(
+                            onSignupSuccess = finishOnboarding,
+                        )
                     }
                 }
-                PAGE_SIGNUP + 1 -> PricingScreen(
-                    onComplete = {
-                        onOnboardingComplete(
-                            userName, birthDay, birthMonth,
-                            birthYear, birthTime, birthPlace,
-                            gender,
-                            professionalStatus, coreFocus
-                        )
-                        AnalyticsManager.logOnboardingCompleted(resumedFromDraft = draft != null)
-                        UserManager.clearOnboardingDraft(context)
-                    },
-                )
             }
         }
 
         // Progress indicator and Back button.
         AnimatedVisibility(
-            visible = currentPage in 2..PROGRESS_STEP_COUNT - 1 && currentPage != 5,
+            visible = currentPage in 1..PROFILE_INPUT_STEP_COUNT,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -315,12 +282,11 @@ fun OnboardingScreen(
                     )
                 }
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    val stepNumber = (currentPage - 1).coerceIn(1, PROGRESS_STEP_COUNT - 1)
-                    val totalDisplaySteps = PROGRESS_STEP_COUNT - 1
+                    val stepNumber = currentPage.coerceIn(1, PROFILE_INPUT_STEP_COUNT)
                     CosmicProgressBar(
                         currentPage = stepNumber - 1,
-                        totalPages = totalDisplaySteps,
-                        statusText = "Step $stepNumber of $totalDisplaySteps",
+                        totalPages = PROFILE_INPUT_STEP_COUNT,
+                        statusText = "Step $stepNumber of $PROFILE_INPUT_STEP_COUNT",
                     )
                 }
                 Spacer(modifier = Modifier.size(36.dp))

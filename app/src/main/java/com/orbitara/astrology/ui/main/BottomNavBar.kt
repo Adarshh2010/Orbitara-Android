@@ -42,31 +42,29 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Book
-import androidx.compose.material.icons.filled.BlurOn
-import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import com.orbitara.astrology.R
 
 @Immutable
-data class BottomNavItem(
-    val label: String,
+enum class MainDestination(
+    @param:StringRes val labelRes: Int,
     val iconOutlined: ImageVector,
     val iconFilled: ImageVector,
-    val index: Int,
-)
-
-val bottomNavItems = listOf(
-    BottomNavItem("Home", Icons.Outlined.Home, Icons.Filled.Home, 0),
-    BottomNavItem("Ask", Icons.Outlined.Star, Icons.Filled.Star, 1),
-    BottomNavItem("Journal", Icons.Outlined.Book, Icons.Filled.Book, 2),
-    BottomNavItem("Explore", Icons.Outlined.Search, Icons.Filled.Search, 3),
-    BottomNavItem("Orba", Icons.Outlined.BlurOn, Icons.Filled.BlurOn, 4),
-    BottomNavItem("Profile", Icons.Outlined.Person, Icons.Filled.Person, 5),
-)
+    val analyticsName: String,
+) {
+    Home(R.string.nav_home, Icons.Outlined.Home, Icons.Filled.Home, "Tab_0_Home"),
+    Ask(R.string.nav_ask, Icons.Outlined.Star, Icons.Filled.Star, "Tab_1_Ask"),
+    Journal(R.string.nav_journal, Icons.Outlined.Book, Icons.Filled.Book, "Tab_2_Journal"),
+    Explore(R.string.nav_explore, Icons.Outlined.Search, Icons.Filled.Search, "Tab_3_Explore"),
+    Profile(R.string.nav_profile, Icons.Outlined.Person, Icons.Filled.Person, "Tab_4_Profile"),
+}
 
 @Composable
 fun BottomNavBar(
-    selectedIndex: Int,
-    onItemSelected: (Int) -> Unit,
+    selectedDestination: MainDestination,
+    onItemSelected: (MainDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptic = rememberHapticFeedback()
@@ -112,15 +110,15 @@ fun BottomNavBar(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                bottomNavItems.forEach { item ->
+                MainDestination.entries.forEach { item ->
                     BottomNavItemView(
                         item = item,
-                        isSelected = selectedIndex == item.index,
+                        isSelected = selectedDestination == item,
                         modifier = Modifier.weight(1f),
                         onClick = {
-                            if (selectedIndex != item.index) {
+                            if (selectedDestination != item) {
                                 haptic.play(HapticFeedbackType.Selection)
-                                onItemSelected(item.index)
+                                onItemSelected(item)
                             }
                         },
                     )
@@ -132,11 +130,12 @@ fun BottomNavBar(
 
 @Composable
 private fun BottomNavItemView(
-    item: BottomNavItem,
+    item: MainDestination,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val label = stringResource(item.labelRes)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -166,7 +165,7 @@ private fun BottomNavItemView(
             .semantics(mergeDescendants = true) {
                 role = Role.Tab
                 selected = isSelected
-                contentDescription = item.label
+                contentDescription = label
             }
             .sizeIn(minHeight = 48.dp)
             .clickable(
@@ -191,7 +190,7 @@ private fun BottomNavItemView(
         }
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = item.label,
+            text = label,
             style = MaterialTheme.typography.labelSmall,
             color = labelColor,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,

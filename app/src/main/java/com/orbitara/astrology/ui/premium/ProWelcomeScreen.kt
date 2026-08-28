@@ -237,7 +237,7 @@ fun ProWelcomeScreen(
                 ),
                 Triple(
                     Icons.Rounded.QuestionAnswer,
-                    "Unlimited questions",
+                    "Unmetered questions, subject to fair use",
                     "Ask as much as you like, with your chart and dasha in every answer",
                 ),
                 Triple(

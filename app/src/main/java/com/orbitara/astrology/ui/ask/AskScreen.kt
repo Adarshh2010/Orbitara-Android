@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -50,20 +51,25 @@ import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.GeneratingTokens
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.ChevronRight
 import com.orbitara.astrology.ui.components.AppleLargeTitle
 import com.orbitara.astrology.ui.components.CosmicThinkingIndicator
 import com.orbitara.astrology.ui.components.StarfieldBackground
-import com.orbitara.astrology.ui.components.TypewriterText
 import com.orbitara.astrology.ui.components.VideoBackground
 import com.orbitara.astrology.ui.components.glassmorphicBackground
 import com.orbitara.astrology.ui.components.AnimatedCosmicAura
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import com.orbitara.astrology.utils.LocalMotionPolicy
 import com.orbitara.astrology.data.StreakManager
 import com.orbitara.astrology.viewmodel.AskState
 import com.orbitara.astrology.viewmodel.AskViewModel
 import com.orbitara.astrology.viewmodel.ChatMessage
 import com.orbitara.astrology.viewmodel.MessageType
+import com.orbitara.astrology.viewmodel.ReadingBasis
 import com.orbitara.astrology.viewmodel.SubmitValidation
 import com.orbitara.astrology.viewmodel.SystemNoticeKind
 import kotlinx.coroutines.delay
@@ -73,6 +79,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AskScreen(
     userProfile: UserProfile,
+    onNavigateToOrba: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AskViewModel = viewModel()
 ) {
@@ -168,6 +175,7 @@ fun AskScreen(
     val coroutineScope = rememberCoroutineScope()
     val haptic = rememberHapticFeedback()
     val context = androidx.compose.ui.platform.LocalContext.current
+    val motionPolicy = LocalMotionPolicy.current
     
     val chatMessages by viewModel.messages.collectAsState()
     val askState by viewModel.askState.collectAsState()
@@ -221,6 +229,15 @@ fun AskScreen(
 
     fun submitQuestion(questionText: String) {
         if (questionText.trim().isEmpty() || askState != AskState.IDLE) return
+
+        // Only unmistakable safety cases stop here. Nuanced questions continue to Orba so a
+        // broad word such as "health" or "money" never blocks a genuine astrology question.
+        if (viewModel.submitImmediateSafetyResponseIfNeeded(questionText)) {
+            keyboardController?.hide()
+            focusManager.clearFocus()
+            inputQuery = ""
+            return
+        }
 
         // Rate-limit checks for free users
         when (val v = viewModel.validateSubmit(questionText, isPremium)) {
@@ -395,12 +412,15 @@ fun AskScreen(
     }
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        VideoBackground(
-            rawResId = CosmicVideo.GALAXY_GOLD,
-            modifier = Modifier.matchParentSize(),
-            overlayColor = CosmicVideo.GALAXY_GOLD_SCRIM
-        )
-        StarfieldBackground(modifier = Modifier.matchParentSize())
+        if (motionPolicy.allowVideoBackground) {
+            VideoBackground(
+                rawResId = CosmicVideo.GALAXY_GOLD,
+                modifier = Modifier.matchParentSize(),
+                overlayColor = CosmicVideo.GALAXY_GOLD_SCRIM
+            )
+        } else if (motionPolicy.allowAmbientParticles) {
+            StarfieldBackground(modifier = Modifier.matchParentSize())
+        }
 
         val isKeyboardOpen = WindowInsets.isImeVisible
 
@@ -525,6 +545,89 @@ fun AskScreen(
                 subtitle = "Your chart is talking. Ask it anything.",
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
             )
+
+            // ── Orba Sacred Meditation Ritual Card ──
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                Color(0xFF1C1A3A),
+                                Color(0xFF0F1124),
+                                Color(0xFF1A1738)
+                            )
+                        )
+                    )
+                    .border(
+                        1.dp,
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                AccentBlue.copy(alpha = 0.45f),
+                                AccentPurple.copy(alpha = 0.35f),
+                                AccentGold.copy(alpha = 0.3f)
+                            )
+                        ),
+                        RoundedCornerShape(16.dp)
+                    )
+                    .pressable(haptic = HapticFeedbackType.HarmonicPulse) {
+                        onNavigateToOrba()
+                    }
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(AccentBlue.copy(alpha = 0.15f))
+                            .border(1.dp, AccentBlue.copy(alpha = 0.35f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.BlurOn,
+                            contentDescription = null,
+                            tint = AccentIvory,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "ORBA RITUAL",
+                                style = OrbitaraEyebrow,
+                                color = AccentGold
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "• 60s Reset",
+                                style = OrbitaraTechnical,
+                                color = LabelTertiary,
+                                fontSize = 10.sp
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Release a stressful thought to the cosmos",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AccentIvory
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = LabelTertiary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
 
             // ── Category Tabs ──
             val categories = listOf("Astrology", "Future", "Compatibility", "Numerology", "Past Life", "Soul Urge")
@@ -1167,6 +1270,7 @@ private fun CosmosBubble(
                     onGetPro = onGetPro,
                     onTopUp = onTopUp,
                     onRetry = onRetry,
+                    titleOverride = msg.noticeTitle,
                 )
             }
             else -> {
@@ -1183,20 +1287,13 @@ private fun CosmosBubble(
                         }
 
                         if (msg.showTypewriter) {
-                            TypewriterText(
-                                text = cleanText,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = LabelPrimary,
-                                onCompleted = onComplete,
-                                charDelayMs = 10L
-                            )
-                        } else {
-                            Text(
-                                text = cleanText,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = LabelPrimary
-                            )
+                            LaunchedEffect(msg.id) { onComplete() }
                         }
+                        Text(
+                            text = cleanText,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = LabelPrimary
+                        )
 
                         // Share button appears after typewriter completes
                         if (!msg.showTypewriter && msg.text.length > 100) {
@@ -1213,7 +1310,110 @@ private fun CosmosBubble(
                                 )
                             }
                         }
+
+                        if (!msg.showTypewriter && msg.readingBasis != null) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            ReadingBasisCard(msg.readingBasis)
+                        }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReadingBasisCard(
+    basis: ReadingBasis,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val haptic = rememberHapticFeedback()
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(SystemDarkGrouped)
+            .border(0.5.dp, SeparatorColor, RoundedCornerShape(14.dp)),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    haptic.play(HapticFeedbackType.Selection)
+                    expanded = !expanded
+                }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Verified,
+                contentDescription = null,
+                tint = if (basis.personalised) AccentTeal else AccentGold,
+                modifier = Modifier.size(15.dp),
+            )
+            Spacer(modifier = Modifier.width(7.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "WHY THIS READING",
+                    style = OrbitaraEyebrow,
+                    color = LabelSecondary,
+                )
+                Text(
+                    text = basis.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = LabelPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                contentDescription = if (expanded) "Hide reading evidence" else "Show reading evidence",
+                tint = LabelSecondary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(0.5.dp)
+                        .background(SeparatorColor),
+                )
+                basis.evidence.forEach { item ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = item.title.uppercase(),
+                            style = OrbitaraEyebrow,
+                            color = LabelTertiary,
+                        )
+                        Text(
+                            text = item.detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LabelSecondary,
+                            lineHeight = 18.sp,
+                        )
+                    }
+                }
+                basis.limitation?.let { limitation ->
+                    Text(
+                        text = limitation,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (basis.personalised) LabelTertiary else AccentGold,
+                        lineHeight = 16.sp,
+                    )
                 }
             }
         }

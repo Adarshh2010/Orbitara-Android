@@ -242,7 +242,7 @@ object BackendApiClient {
                     )
                     403 -> throw PremiumRequiredException()
                     401 -> {
-                        AnalyticsManager.logBreadcrumb("ask /ask http=401 ${backendError ?: "Unauthorized"}")
+                        AnalyticsManager.logBreadcrumb("ask /ask http=401")
                         val direct = fallbackToDirectGemini(prompt, boundedSystemOverride)
                         if (direct != null) return@withContext direct
                         if (surfaceErrors) throw AskAuthConfigurationException(401, backendError)
@@ -250,7 +250,7 @@ object BackendApiClient {
                     }
                 }
                 if (!response.isSuccessful) {
-                    AnalyticsManager.logBreadcrumb("ask /ask http=${response.code} ${backendError ?: ""}".trim())
+                    AnalyticsManager.logBreadcrumb("ask /ask http=${response.code}")
                     if (surfaceErrors) {
                         if (response.code == 429 || response.code >= 500) {
                             throw AskUpstreamException(response.code, backendError)

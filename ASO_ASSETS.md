@@ -45,4 +45,4 @@ Download Orbitara today and unlock your cosmic potential!
 
 ---
 *Follow us on Instagram: @orbitara*
-*Support: support@orbitara.com*
+*Support: support@orbitara.app*

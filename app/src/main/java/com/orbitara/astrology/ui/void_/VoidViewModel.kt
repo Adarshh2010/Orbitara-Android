@@ -72,13 +72,13 @@ class VoidViewModel : ViewModel() {
 
     /**
      * The thought, prepared for the Ask screen.
-     *
-     * Wraps the raw thought in a reflective context so the astrology engine
-     * knows this is a personal reflection rather than a factual question.
-     * The original words are included because they are what the user actually
-     * wants insight about.
      */
-    fun thoughtAsAskPrompt(): String =
-        "I've been thinking about this: \"$thoughtText\". " +
-        "What does my chart say about what's behind this feeling?"
+    fun thoughtAsAskPrompt(): String {
+        val cleanProblem = thoughtText.trim()
+        return if (cleanProblem.isNotBlank()) {
+            "$cleanProblem\n\nWhat is the astrological insight and solution for this, and why is this happening right now?"
+        } else {
+            "Why am I experiencing emotional heaviness right now, and what is the best astrological solution to navigate it?"
+        }
+    }
 }

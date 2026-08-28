@@ -116,7 +116,7 @@ fun AstrologerIntroCard(
                 //
                 // What cannot go is the fact itself. The notice stays, in the reader's path,
                 // before their first reading, tappable through to the full explanation.
-                text = "Real chart maths · reading written by software",
+                text = "Real chart calculations · see the method",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelSecondary,
             )
@@ -205,7 +205,7 @@ fun ReadingSourceNote(
         //
         // "Written by software" rather than "AI-written": same fact, plainer words, and it
         // does not put an acronym on top of every reading.
-        text = "Written by software from your calculated chart",
+        text = "Based on your calculated chart · see the method",
         style = MaterialTheme.typography.labelSmall,
         color = LabelTertiary,
         textAlign = TextAlign.Center,

@@ -130,4 +130,24 @@ class SystemNoticeCardTest {
 
         assertEquals(1, pro)
     }
+
+    @Test
+    fun safetyBoundary_hasPlainProductCopyAndNoRetryOrPurchaseAction() {
+        composeTestRule.setContent {
+            SystemNoticeCard(
+                kind = SystemNoticeKind.SAFETY_BOUNDARY,
+                titleOverride = "This needs medical guidance",
+                text = "A birth chart cannot diagnose illness.",
+                balance = 0,
+                onGetPro = {},
+                onTopUp = {},
+                onRetry = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("This needs medical guidance").assertIsDisplayed()
+        composeTestRule.onNodeWithText("A birth chart cannot diagnose illness.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Try again").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Get Pro").assertDoesNotExist()
+    }
 }

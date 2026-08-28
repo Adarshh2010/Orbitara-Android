@@ -21,16 +21,16 @@ import com.orbitara.astrology.theme.LabelSecondary
 import kotlinx.coroutines.delay
 
 private val planetDrawables = listOf(
-    R.drawable.transit_mercury,
-    R.drawable.transit_venus,
-    R.drawable.transit_mars,
-    R.drawable.transit_jupiter,
-    R.drawable.transit_saturn,
-    R.drawable.transit_uranus,
-    R.drawable.transit_neptune,
-    R.drawable.transit_pluto,
-    R.drawable.transit_moon,
-    R.drawable.transit_sun,
+    R.drawable.planet_mercury,
+    R.drawable.planet_venus,
+    R.drawable.planet_mars,
+    R.drawable.planet_jupiter,
+    R.drawable.planet_saturn,
+    R.drawable.planet_uranus,
+    R.drawable.planet_neptune,
+    R.drawable.planet_pluto,
+    R.drawable.planet_moon,
+    R.drawable.planet_sun,
     R.drawable.transit_rahu,
     R.drawable.transit_ketu
 )

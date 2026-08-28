@@ -302,7 +302,7 @@ fun AdminPanelScreen(
                     // two compatibility reports a subscription includes.
                     IosListRow(
                         title = "Orbitara Pro",
-                        subtitle = "Palmistry, Vastu, unlimited questions",
+                        subtitle = "Palmistry, Vastu, unmetered questions",
                         trailingContent = {
                             Switch(
                                 checked = isPremium,

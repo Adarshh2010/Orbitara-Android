@@ -24,4 +24,4 @@ The astrological, esoteric, and tarot readings provided by Orbitara are for ente
 In no event will we or our directors, employees, or agents be liable to you or any third party for any direct, indirect, consequential, exemplary, incidental, special, or punitive damages, including lost profit, lost revenue, loss of data, or other damages arising from your use of the App.
 
 ## 7. Contact Us
-To resolve a complaint regarding the App or to receive further information regarding use of the App, please contact us at: support@orbitara.com
+To resolve a complaint or request more information, contact support@orbitara.app.
