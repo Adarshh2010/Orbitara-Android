@@ -36,7 +36,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         // streak, and sometimes the question we are about to put in front of them — so it
         // is user content, not diagnostics, and it does not belong in a shipping log.
         if (BuildConfig.DEBUG) {
-            Log.d(TAG, "Push received from ${remoteMessage.from}: $title / $body / $autoQuestion")
+            Log.d(TAG, "Push received; hasAutoQuestion=${!autoQuestion.isNullOrBlank()}")
         }
 
         // Display push notification using NotificationHelper

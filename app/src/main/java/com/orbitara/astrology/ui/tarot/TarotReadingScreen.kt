@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -220,12 +221,74 @@ fun TarotReadingScreen(
                             .height(1.dp)
                             .background(AccentGold.copy(alpha = 0.4f))
                     )
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                    // Structured sections rather than a typewriter over the whole string. See
-                    // the KDoc on TarotReadingBody for why the previous rendering hid the
-                    // structure the prompt asks for, and why a per-section reveal suits a spread
-                    // better than a character-by-character one.
+                    // ── Celestial Synthesis Provenance Badge ──
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF1B1430),
+                                        Color(0xFF110C22)
+                                    )
+                                )
+                            )
+                            .border(
+                                1.dp,
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        AccentGold.copy(alpha = 0.45f),
+                                        AccentPurple.copy(alpha = 0.35f)
+                                    )
+                                ),
+                                RoundedCornerShape(12.dp)
+                            )
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(AccentGold.copy(alpha = 0.15f))
+                                    .border(1.dp, AccentGold.copy(alpha = 0.35f), androidx.compose.foundation.shape.CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Star,
+                                    contentDescription = null,
+                                    tint = AccentGold,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "CELESTIAL SYNTHESIS",
+                                    style = OrbitaraEyebrow,
+                                    color = AccentGold,
+                                    fontSize = 10.sp
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Synthesized against your ${userProfile.zodiacSign?.name ?: "Natal"} chart & active planetary transits",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LabelSecondary,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Structured sections rather than a typewriter over the whole string.
                     TarotReadingBody(
                         reading = readingText!!,
                         modifier = Modifier

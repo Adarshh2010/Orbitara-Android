@@ -107,6 +107,21 @@ fun CompatibilityMatcher(
     onNavigateToAsk: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val userSign = userProfile.zodiacSign?.name
+    if (userSign == null) {
+        Box(
+            modifier = modifier.fillMaxSize().padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "Complete your birth details before calculating compatibility.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = LabelSecondary,
+                textAlign = TextAlign.Center,
+            )
+        }
+        return
+    }
     var stage by rememberSaveable(stateSaver = CompatibilityStageSaver) {
         mutableStateOf(CompatibilityStage.INPUT)
     }
@@ -142,7 +157,6 @@ fun CompatibilityMatcher(
     val haptic = rememberHapticFeedback()
     val capture = rememberCanvasCapture()
 
-    val userSign = userProfile.zodiacSign?.name ?: "Aries"
     val partnerMonth = partnerMonthIndex + 1
     val partnerDayValue = partnerDay.toIntOrNull() ?: 15
     val partnerSign = remember(partnerMonth, partnerDayValue) {
@@ -1465,6 +1479,5 @@ private fun IosDropdownSelector(label: String, onClick: () -> Unit) {
         }
     }
 }
-
 
 

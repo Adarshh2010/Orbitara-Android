@@ -40,19 +40,14 @@
             android:resource="@xml/gma_ad_services_config"
             tools:replace="android:resource" />
 
-        <!-- configChanges: handle these in-process instead of letting the system tear the
-             activity down and rebuild it. Returning from the camera commonly trips
-             screenSize/orientation/uiMode on OEM skins, and a recreate there reads to the
-             user as "the app restarted". singleTask + alwaysRetainTaskState keep the
-             launcher from starting a second copy over the running one, and stop the task
-             being reset after the user has been away a while. -->
+        <!-- Let Android recreate the activity for configuration changes so locale, font scale,
+             density, dark-mode and large-screen resources are applied correctly. Navigation and
+             form state are saved by the Compose state holders instead of suppressing lifecycle. -->
         <activity
             android:name=".MainActivity"
-            android:screenOrientation="portrait"
             android:launchMode="singleTask"
             android:alwaysRetainTaskState="true"
             android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection|touchscreen"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -46,6 +46,7 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.entrance
 import com.orbitara.astrology.utils.rememberEntranceProgress
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import com.orbitara.astrology.utils.LocalMotionPolicy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.lazy.items
@@ -73,6 +74,7 @@ fun HomeScreen(
     onNavigateToVoid: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val motionPolicy = LocalMotionPolicy.current
     // A profile with no derivable zodiac gets a recovery screen, not an empty one.
     //
     // This was `val sign = userProfile.zodiacSign ?: return`. Returning from a composable
@@ -202,15 +204,17 @@ fun HomeScreen(
     val scrollState = rememberScrollState()
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        // Video background with seamless loop and atmospheric contrast scrim
-        VideoBackground(
-            rawResId = CosmicVideo.EARTH_DAWN,
-            modifier = Modifier.fillMaxSize(),
-            overlayColor = CosmicVideo.EARTH_DAWN_SCRIM
-        )
-
-        // Real gyroscope starfield for interactive depth parallax
-        StarfieldBackground(modifier = Modifier.fillMaxSize())
+        // One ambient layer at a time. Stacking a decoder-backed video and a continuously
+        // redrawn star field caused avoidable heat and frame drops on mainstream devices.
+        if (motionPolicy.allowVideoBackground) {
+            VideoBackground(
+                rawResId = CosmicVideo.EARTH_DAWN,
+                modifier = Modifier.fillMaxSize(),
+                overlayColor = CosmicVideo.EARTH_DAWN_SCRIM
+            )
+        } else if (motionPolicy.allowAmbientParticles) {
+            StarfieldBackground(modifier = Modifier.fillMaxSize())
+        }
 
         Column(
             modifier = Modifier
@@ -885,26 +889,30 @@ fun HomeScreen(
                         .padding(bottom = 32.dp, top = 8.dp)
                 ) {
                     Text(
-                        text = "Today's Horoscope",
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = LabelPrimary,
+                        text = "DAILY COSMIC GUIDANCE",
+                        style = OrbitaraEyebrow,
+                        color = AccentGold,
                     )
-                    Text(
-                        text = "GENERAL GUIDANCE",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AccentIvory,
-                        letterSpacing = 1.2.sp,
-                    )
+                    Spacer(modifier = Modifier.height(4.dp))
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = todayDateString,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = LabelSecondary,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Today's Horoscope",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = LabelPrimary,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = todayDateString,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = LabelSecondary,
+                            )
+                        }
                         IconButton(
                             onClick = {
                                 dailyHoroscopeResult?.let { horoscope ->
@@ -927,12 +935,20 @@ fun HomeScreen(
                                 }
                             },
                             enabled = dailyHoroscopeResult?.text?.isNotBlank() == true,
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Icon(Icons.Rounded.IosShare, contentDescription = "Share horoscope story", tint = AccentGold)
                         }
                     }
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
+                    if (dailyHoroscopeResult?.isGeneralGuidance == true) {
+                        Text(
+                            text = stringResource(R.string.reading_scope_general, sign.name),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = AccentGold,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     Text(
                         text = dailyHoroscopeResult?.text.orEmpty(),
                         style = MaterialTheme.typography.bodyLarge,
@@ -944,7 +960,7 @@ fun HomeScreen(
 
                     // ── TODAY'S COSMIC TIPS & GUIDANCE (Personalized) ──
                     val personalDasha = dailyHoroscopeResult?.personalNote?.takeIf { it.isNotBlank() }
-                        ?: "Active Cosmic Cycle: ${sign.name} (${sign.element} Energy)"
+                        ?: stringResource(R.string.reading_scope_sign_basis, sign.name)
                     
                     Box(
                         modifier = Modifier
@@ -1051,66 +1067,122 @@ fun HomeScreen(
                     
                     Text(
                         text = "Today's sign guide",
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
                         color = LabelPrimary,
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Traditional category indexes for your Sun sign, informed by today's sky:",
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = LabelSecondary,
                     )
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     
-                    // Love
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(EnergyLove))
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column {
-                            Text(text = "Love & Harmony", style = MaterialTheme.typography.titleMedium, color = LabelPrimary)
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(text = "${(loveScore * 100).toInt()}% guidance index", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(20.dp))
-                    
-                    // Mind
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(EnergyMind))
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column {
-                            Text(text = "Mind & Intellect", style = MaterialTheme.typography.titleMedium, color = LabelPrimary)
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(text = "${(mindScore * 100).toInt()}% guidance index", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(20.dp))
-                    
-                    // Career
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(EnergyCareer))
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column {
-                            Text(text = "Career & Discipline", style = MaterialTheme.typography.titleMedium, color = LabelPrimary)
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(text = "${(careerScore * 100).toInt()}% guidance index", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // Finances / Money
                     val moneyScore = dailyHoroscopeResult?.categoryScores?.get("finances") ?: 0.5f
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(AccentGold))
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column {
-                            Text(text = "Finances & Wealth", style = MaterialTheme.typography.titleMedium, color = LabelPrimary)
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(text = "${(moneyScore * 100).toInt()}% guidance index", style = MaterialTheme.typography.bodyMedium, color = LabelSecondary)
+
+                    IosGroupedCard {
+                        // Love
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(EnergyLove))
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = "Love & Harmony", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = LabelPrimary)
+                                Text(text = "Emotional resonance and connection", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
+                            }
+                            Text(
+                                text = "${(loveScore * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = EnergyLove
+                            )
+                        }
+                        IosRowDivider()
+                        // Mind
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(EnergyMind))
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = "Mind & Intellect", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = LabelPrimary)
+                                Text(text = "Mental clarity and decision making", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
+                            }
+                            Text(
+                                text = "${(mindScore * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = EnergyMind
+                            )
+                        }
+                        IosRowDivider()
+                        // Career
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(EnergyCareer))
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = "Career & Discipline", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = LabelPrimary)
+                                Text(text = "Professional focus and drive", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
+                            }
+                            Text(
+                                text = "${(careerScore * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = EnergyCareer
+                            )
+                        }
+                        IosRowDivider()
+                        // Finances
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(AccentGold))
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = "Finances & Wealth", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = LabelPrimary)
+                                Text(text = "Resource allocation and growth", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
+                            }
+                            Text(
+                                text = "${(moneyScore * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentGold
+                            )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(32.dp))
+                    // Calculation Provenance Tag
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Verified,
+                            contentDescription = null,
+                            tint = LabelTertiary,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Positions solved from NASA JPL Solar System Dynamics",
+                            style = OrbitaraTechnical,
+                            color = LabelTertiary,
+                            fontSize = 10.sp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
                     
                     Button(
                         onClick = { 

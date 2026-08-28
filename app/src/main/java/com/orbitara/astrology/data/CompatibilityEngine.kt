@@ -233,17 +233,17 @@ object CompatibilityEngine {
             SynastryHighlight(
                 title = "House Synastry (${ordinal(houseInUserChart)} House)",
                 description = "Their Sun activates your house of $houseDomain, creating a distinctive magnetic focus in this area of life.",
-                icon = "✦"
+                icon = "☉"
             ),
             SynastryHighlight(
                 title = "Elemental Balance ($elemA + $elemB)",
                 description = elementalDynamic(elemA, elemB),
-                icon = "⚡"
+                icon = "△"
             ),
             SynastryHighlight(
                 title = "Modality Rhythm",
                 description = modalityDynamic(modality(userSign), modality(partnerSign)),
-                icon = "✨"
+                icon = "☌"
             )
         )
 

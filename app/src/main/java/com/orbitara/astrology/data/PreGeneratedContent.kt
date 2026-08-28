@@ -5,18 +5,18 @@ import com.orbitara.astrology.R
 object PreGeneratedContent {
 
     private val dailyGuidanceBySign = mapOf(
-        "Aries" to "Mars ignites your cardinal fire today, prompting you to initiate bold movement without rushing into friction. Direct your abundant energy toward one clear priority rather than scattering your focus across multiple battles. A moment of strategic patience before taking action will yield your strongest victory.",
-        "Taurus" to "Venus stabilizes your fixed earth nature, inviting you to build enduring strength through steady and deliberate habits. Ground yourself in sensory comfort and practical structure while resisting the urge to dig in your heels needlessly. One methodical step taken today anchors your long-term security.",
-        "Gemini" to "Mercury sharpens your mutable air energy today, bringing quick mental connections and fresh dialogue into your space. Filter out background noise so your brilliant ideas find a constructive channel instead of spinning into overwhelm. Expressing one clear thought with sincerity will open unexpected doors.",
-        "Cancer" to "The Moon guides your cardinal water instincts, encouraging you to honor your deep emotional intelligence as a tool for leadership. Protect your inner sanctuary while taking intentional steps to nurture your personal and professional bonds. Trusting your quiet inner compass will keep you anchored amidst changing tides.",
-        "Leo" to "The Sun illuminates your fixed fire core, radiating warmth, creative confidence, and natural magnetism. Express your authentic voice with generosity, but allow others space to shine alongside you. True leadership unfolds when your generous heart guides your actions.",
-        "Virgo" to "Mercury refines your mutable earth precision today, highlighting practical improvements and thoughtful problem-solving. Focus your keen eye on organizing what is within your control without demanding immediate perfection. Small, graceful adjustments made now will yield substantial peace of mind.",
-        "Libra" to "Venus elevates your cardinal air diplomacy, empowering you to restore harmony and balance to your environment. Make decisive choices from a place of inner conviction rather than delaying action to please everyone. Clear boundary setting is your most beautiful expression of self-respect today.",
-        "Scorpio" to "Pluto and Mars deepen your fixed water focus today, offering immense emotional resilience and transformative insight. Channel your intensity into quiet self-mastery rather than holding onto unsaid grievances. Surrendering old control patterns unlocks a profound reservoir of personal power.",
-        "Sagittarius" to "Jupiter expands your mutable fire horizon today, inspiring an eager quest for truth, learning, and new perspectives. Pursue your optimistic visions while remaining grounded in the details required to bring them to life. Sharing your joyful wisdom lights the path for those around you.",
-        "Capricorn" to "Saturn fortifies your cardinal earth ambition, reinforcing the value of disciplined effort and long-range planning. Step steadily toward your professional and personal peaks, knowing that authentic authority takes time to mature. Your commitment to integrity today establishes an unshakable foundation.",
-        "Aquarius" to "Uranus and Saturn energize your fixed air intellect, sparking visionary solutions and original community insights. Honor your unique perspective while staying meaningfully connected to the collective goal. Taking an innovative stand today inspires meaningful progress for everyone involved.",
-        "Pisces" to "Neptune and Jupiter awaken your mutable water sensitivity, heightening your creative imagination and compassionate wisdom. Ground your intuitive insights into tangible creative outlets rather than drifting into vague wishful thinking. Gentle trust in your soul guidance turns subtle dreams into reality."
+        "Aries" to "Aries tends to move quickly once a goal feels clear. Choose one priority, check the practical details, and then act. A short pause before committing can prevent avoidable conflict.",
+        "Taurus" to "Taurus usually works best through steady progress. Protect time for one practical task and avoid holding a position only because it is familiar. A small improvement made consistently will matter more than a dramatic change.",
+        "Gemini" to "Gemini often sees several possibilities at once. Write down the strongest idea, test it in one honest conversation, and let the weaker options go. Clarity will come from choosing, not from gathering more noise.",
+        "Cancer" to "Cancer is sensitive to the emotional tone around it. Notice which responsibility is truly yours before stepping in to help. A clear boundary can protect both care and concentration.",
+        "Leo" to "Leo is at its best when confidence and generosity work together. Put your name behind something you value, then make room for another person to contribute. Recognition follows useful leadership more reliably than performance.",
+        "Virgo" to "Virgo notices what can be improved. Pick the correction that changes the outcome and leave minor imperfections alone for now. Finishing one useful task will bring more relief than refining five unfinished ones.",
+        "Libra" to "Libra naturally weighs competing needs. Name your own preference before negotiating with anyone else. A direct, respectful answer can create more harmony than another delay.",
+        "Scorpio" to "Scorpio tends to examine what others overlook. Use that focus to clarify one difficult issue, but do not treat silence as proof. Ask the question directly before drawing a conclusion.",
+        "Sagittarius" to "Sagittarius grows through movement and new perspective. Give one promising idea a practical next step today. Enthusiasm becomes progress when it is attached to a date, place, or commitment.",
+        "Capricorn" to "Capricorn favors durable results. Review the next milestone, remove one unnecessary obligation, and protect the work that compounds over time. Consistency is more useful than urgency today.",
+        "Aquarius" to "Aquarius often approaches a problem from an unexpected angle. Explain the idea simply enough for someone else to test it. Original thinking becomes valuable when it can work beyond your own head.",
+        "Pisces" to "Pisces can absorb more of the surrounding mood than expected. Put one intuition into a concrete form—a note, conversation, or finished draft. Structure will help you tell insight from distraction."
     )
 
     private val cosmicWhisperBySign = mapOf(
@@ -82,7 +82,7 @@ object PreGeneratedContent {
     fun dailyHoroscope(userProfile: UserProfile): CosmicOracleManager.DailyHoroscopeResult {
         val sign = userProfile.zodiacSign?.name
         val guidance = dailyGuidanceBySign[sign]
-            ?: "Keep your day steady and intentional. Notice what gives you peace, what drains your focus, and choose the path that keeps your energy clean."
+            ?: "Keep the day simple. Notice what strengthens your focus, what interrupts it, and choose one useful action you can complete."
         return CosmicOracleManager.DailyHoroscopeResult(
             text = guidance,
             loveScore = scoreFromProfile(userProfile, 11),
@@ -172,7 +172,7 @@ object PreGeneratedContent {
                 symbol = "☉",
                 placement = "Daily Solar Focus",
                 isPremium = false,
-                backgroundImageRes = R.drawable.transit_sun,
+                backgroundImageRes = R.drawable.planet_sun,
                 slides = listOf(StorySlide("Solar Focus", "Use today for one visible action that supports your confidence."))
             ),
             PlanetTransitStory(
@@ -181,7 +181,7 @@ object PreGeneratedContent {
                 symbol = "☽",
                 placement = "Daily Moon Rhythm",
                 isPremium = false,
-                backgroundImageRes = R.drawable.transit_moon,
+                backgroundImageRes = R.drawable.planet_moon,
                 slides = listOf(StorySlide("Emotional Rhythm", "Notice what drains you before you commit your energy today."))
             ),
             PlanetTransitStory(
@@ -190,7 +190,7 @@ object PreGeneratedContent {
                 symbol = "♂",
                 placement = "Daily Drive",
                 isPremium = false,
-                backgroundImageRes = R.drawable.transit_mars,
+                backgroundImageRes = R.drawable.planet_mars,
                 slides = listOf(StorySlide("Action & Drive", "Channel your energy into productive tasks instead of conflicts."))
             ),
             PlanetTransitStory(
@@ -199,7 +199,7 @@ object PreGeneratedContent {
                 symbol = "☿",
                 placement = "Daily Mind Signal",
                 isPremium = false,
-                backgroundImageRes = R.drawable.transit_mercury,
+                backgroundImageRes = R.drawable.planet_mercury,
                 slides = listOf(StorySlide("Clear Communication", "Choose clean words and clean plans today."))
             ),
             PlanetTransitStory(
@@ -208,7 +208,7 @@ object PreGeneratedContent {
                 symbol = "♃",
                 placement = "Daily Expansion",
                 isPremium = true,
-                backgroundImageRes = R.drawable.transit_jupiter,
+                backgroundImageRes = R.drawable.planet_jupiter,
                 slides = listOf(StorySlide("Growth & Luck", "Look for small opportunities that expand your perspective."))
             ),
             PlanetTransitStory(
@@ -217,7 +217,7 @@ object PreGeneratedContent {
                 symbol = "♀",
                 placement = "Daily Harmony",
                 isPremium = true,
-                backgroundImageRes = R.drawable.transit_venus,
+                backgroundImageRes = R.drawable.planet_venus,
                 slides = listOf(StorySlide("Love & Values", "Focus on what brings you peace and genuine connection."))
             ),
             PlanetTransitStory(
@@ -226,7 +226,7 @@ object PreGeneratedContent {
                 symbol = "♄",
                 placement = "Daily Discipline",
                 isPremium = true,
-                backgroundImageRes = R.drawable.transit_saturn,
+                backgroundImageRes = R.drawable.planet_saturn,
                 slides = listOf(StorySlide("Structure & Lessons", "Embrace the slow, steady progress required for mastery."))
             ),
             PlanetTransitStory(
@@ -253,7 +253,7 @@ object PreGeneratedContent {
                 symbol = "♅",
                 placement = "Daily Innovation",
                 isPremium = true,
-                backgroundImageRes = R.drawable.transit_uranus,
+                backgroundImageRes = R.drawable.planet_uranus,
                 slides = listOf(StorySlide("Sudden Insights", "Stay open to unconventional ideas that disrupt your routine."))
             ),
             PlanetTransitStory(
@@ -262,7 +262,7 @@ object PreGeneratedContent {
                 symbol = "♆",
                 placement = "Daily Intuition",
                 isPremium = true,
-                backgroundImageRes = R.drawable.transit_neptune,
+                backgroundImageRes = R.drawable.planet_neptune,
                 slides = listOf(StorySlide("Dreams & Mysticism", "Trust the subtle intuitive nudges over hard logic today."))
             ),
             PlanetTransitStory(
@@ -271,7 +271,7 @@ object PreGeneratedContent {
                 symbol = "♇",
                 placement = "Daily Transformation",
                 isPremium = true,
-                backgroundImageRes = R.drawable.transit_pluto,
+                backgroundImageRes = R.drawable.planet_pluto,
                 slides = listOf(StorySlide("Power & Rebirth", "Acknowledge the deep shifts happening beneath the surface."))
             )
         )

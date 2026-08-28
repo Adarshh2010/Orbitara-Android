@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun LoginScreen(
     onBack: () -> Unit,
-    onLoginSuccess: (UserProfile?) -> Unit,
+    onLoginSuccess: (UserProfile) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -53,11 +53,24 @@ fun LoginScreen(
         return com.orbitara.astrology.utils.UserFriendlyErrorFormatter.format(message)
     }
 
+    suspend fun finishSuccessfulLogin() {
+        CloudBackupManager.restoreFromCloudIfAvailable(context)
+        val profile = UserManager.loadProfile(context)
+            ?: UserManager.promoteCompleteOnboardingDraft(context)
+
+        if (profile != null) {
+            onLoginSuccess(profile)
+        } else if (CloudBackupManager.isUploadBlocked(context)) {
+            errorMessage = "You're signed in, but your saved chart couldn't be loaded. Check your connection and try again."
+        } else {
+            noticeMessage = "You're signed in, but this account has no saved birth profile yet. Go back to complete the short setup once."
+        }
+    }
+
     // Shared completion for any successful Google sign-in (Credential Manager or the
     // legacy picker): restore the user's cloud data and hand back their profile.
     suspend fun onGoogleSuccess() {
-        CloudBackupManager.restoreFromCloudIfAvailable(context)
-        onLoginSuccess(UserManager.loadProfile(context))
+        finishSuccessfulLogin()
     }
 
     // Legacy full-screen Google picker. Launched only when Credential Manager reports
@@ -119,8 +132,7 @@ fun LoginScreen(
                 scope.launch {
                     when (val result = AuthManager.signIn(email.trim(), password)) {
                         is AuthResult.Success -> {
-                            CloudBackupManager.restoreFromCloudIfAvailable(context)
-                            onLoginSuccess(UserManager.loadProfile(context))
+                            finishSuccessfulLogin()
                         }
                         is AuthResult.Error -> errorMessage = normalizedError(result.message)
                         is AuthResult.Cancelled -> {}

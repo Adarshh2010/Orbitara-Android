@@ -2,7 +2,6 @@ package com.orbitara.astrology.ui.premium
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -20,13 +19,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.animation.togetherWith
 import com.orbitara.astrology.ui.premium.design.PaywallTokens
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.BillingManager
@@ -137,9 +132,6 @@ fun PremiumScreen(
 
     val processing = purchaseResult is PurchaseResult.InProgress
     
-    // 3-Step State Machine
-    var currentStep by remember { mutableStateOf(PaywallStep.VALUE) }
-
     var annualSelected by remember { mutableStateOf(true) }
     LaunchedEffect(yearlyPackage, monthlyPackage) {
         if (yearlyPackage == null && monthlyPackage != null) annualSelected = false
@@ -177,6 +169,9 @@ fun PremiumScreen(
     val selectedId = if (annualSelected) PLAN_ANNUAL else PLAN_MONTHLY
     val selectedPackage = if (annualSelected) yearlyPackage else monthlyPackage
     val storeReady = selectedPackage != null
+    val selectedPrice = PricingFormatter.priceLabel(selectedPackage, "")
+    val chart by rememberCachedNatalChart()
+    val profileInitial = rememberProfileInitial()
 
     var unlocked by remember { mutableStateOf(false) }
     val alreadyEntitled = SubscriptionManager.isPremiumUser.value && !unlocked && !processing
@@ -231,86 +226,84 @@ fun PremiumScreen(
         return
     }
 
-    // Main 3-Step Flow
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PaywallTokens.Ground)
-    ) {
-        // Subtle Background Glow
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    androidx.compose.ui.graphics.Brush.radialGradient(
-                        colors = listOf(
-                            PaywallTokens.LuxuryGlow.copy(alpha = 0.4f),
-                            Color.Transparent
-                        ),
-                        radius = 800f
-                    )
-                )
-        )
-
-        // Close Button
-        androidx.compose.material3.IconButton(
-            onClick = dismissWithTracking,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 48.dp, start = 8.dp)
-        ) {
-            androidx.compose.material3.Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = "Close",
-                tint = PaywallTokens.TextSecondary
+    PremiumPaywall(
+        palette = story.palette,
+        eyebrow = story.eyebrow,
+        headline = story.headline,
+        subheadline = story.subheadline,
+        benefits = story.benefits.take(3),
+        ctaLabel = selectedPrice?.let { "Subscribe now · $it" } ?: "Subscribe now",
+        renewalDisclosure = selectedPrice?.let { price ->
+            val period = if (annualSelected) "year" else "month"
+            "$price is charged today. Renews every $period until cancelled in Google Play."
+        } ?: "Payment is charged today. The subscription renews until cancelled in Google Play.",
+        onClose = dismissWithTracking,
+        onCta = {
+            AnalyticsManager.logPaywallCtaTapped(
+                surface = AnalyticsManager.PaywallSurface.Subscription,
+                plan = selectedId,
+                packageAvailable = storeReady,
             )
-        }
-
-        // GSAP-style slide/fade transition
-        androidx.compose.animation.AnimatedContent(
-            targetState = currentStep,
-            label = "paywall_step",
-            transitionSpec = {
-                androidx.compose.animation.slideInVertically(
-                    initialOffsetY = { fullHeight -> fullHeight / 8 },
-                    animationSpec = androidx.compose.animation.core.tween(400, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                ) + androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(400)) togetherWith
-                        androidx.compose.animation.slideOutVertically(
-                            targetOffsetY = { fullHeight -> -fullHeight / 16 },
-                            animationSpec = androidx.compose.animation.core.tween(400, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                        ) + androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(400))
-            }
-        ) { step ->
-            when (step) {
-                PaywallStep.VALUE -> PaywallStep1Value(
+            selectedPackage?.let { billing?.purchaseSubscription(it) }
+        },
+        processing = processing,
+        ctaEnabled = storeReady,
+        hero = { progress ->
+            when (story.hero) {
+                ProHeroKind.System -> ProSystemHero(
+                    chart = chart,
                     palette = story.palette,
-                    onNext = { currentStep = PaywallStep.FEATURES }
+                    progress = progress,
                 )
-                PaywallStep.FEATURES -> PaywallStep2Features(
+                ProHeroKind.Tarot -> TarotSpreadHero(
                     palette = story.palette,
-                    onNext = { currentStep = PaywallStep.PRICING }
+                    progress = progress,
                 )
-                PaywallStep.PRICING -> PaywallStep3Pricing(
+                ProHeroKind.Relationship -> CompatibilityHero(
+                    youInitial = profileInitial,
+                    themInitial = "•",
                     palette = story.palette,
-                    plans = plans,
-                    selectedId = selectedId,
-                    onPlanSelect = { plan ->
-                        annualSelected = plan.id == PLAN_ANNUAL
-                        AnalyticsManager.logPaywallPlanSelected(plan.id, story.trigger)
-                    },
-                    processing = processing,
-                    onCheckout = {
-                        AnalyticsManager.logPaywallCtaTapped(
-                            surface = AnalyticsManager.PaywallSurface.Subscription,
-                            plan = selectedId,
-                            packageAvailable = storeReady,
-                        )
-                        selectedPackage?.let { billing?.purchaseSubscription(it) }
-                    }
+                    progress = progress,
                 )
             }
-        }
-    }
+        },
+        priceBlock = {
+            PlanSelector(
+                plans = plans,
+                selectedId = selectedId,
+                palette = story.palette,
+                onSelect = { plan ->
+                    annualSelected = plan.id == PLAN_ANNUAL
+                    AnalyticsManager.logPaywallPlanSelected(plan.id, story.trigger)
+                },
+            )
+        },
+        status = {
+            PurchaseStatus(
+                result = purchaseResult,
+                resultSurface = purchaseSurface,
+                surface = AnalyticsManager.PaywallSurface.Subscription,
+                onDismiss = { billing?.consumePurchaseResult() },
+            )
+        },
+        details = { ProDetails(story.palette) },
+        footerExtra = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                PaywallTextAction(
+                    label = "Restore purchases",
+                    enabled = !processing,
+                    onClick = { billing?.restorePurchases() },
+                )
+                onNavigateToCredits?.let { navigate ->
+                    PaywallTextAction(
+                        label = "Use question credits instead",
+                        enabled = !processing,
+                        onClick = navigate,
+                    )
+                }
+            }
+        },
+    )
 }
 
 private const val PLAN_ANNUAL = "annual"

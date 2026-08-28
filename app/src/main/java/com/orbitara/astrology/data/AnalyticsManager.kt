@@ -84,7 +84,7 @@ object AnalyticsManager {
     fun logQuickQuestionTapped(question: String) {
         if (!isInitialized) return
         analytics.logEvent("quick_question_tapped") {
-            param("question", question.take(100)) // Limit length
+            param("question_length", question.length.toLong())
         }
     }
     
@@ -228,7 +228,9 @@ object AnalyticsManager {
     fun logSearch(searchTerm: String) {
         if (!isInitialized) return
         analytics.logEvent(FirebaseAnalytics.Event.SEARCH) {
-            param(FirebaseAnalytics.Param.SEARCH_TERM, searchTerm)
+            // Search text can reveal health, relationship, or financial concerns. Retain the
+            // usefulness metric without exporting the user's words.
+            param("query_length", searchTerm.length.toLong())
         }
     }
     

@@ -180,10 +180,8 @@ object CalculationProvenance {
         "If the ephemeris cannot be reached, the app says so. It will not fill the gap with a " +
             "chart derived from your sun sign, which is the one failure that would be " +
             "invisible to you.",
-        // The single remaining statement of authorship in the app, kept here in the detail
-        // page rather than repeated under every reading. Removing it entirely would leave no
-        // disclosure anywhere, which is a line worth holding even after trimming the rest.
-        "The numbers are calculated. The readings are generated automatically from them.",
+        "Orbitara is a digital astrology service, not a live consultation. Interpretations " +
+            "are based on the calculated placements shown above.",
     )
 
     data class Faq(val question: String, val answer: String)

@@ -22,7 +22,6 @@ import com.orbitara.astrology.R
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
-import com.orbitara.astrology.ui.components.SwipeToUnlockSlider
 import com.orbitara.astrology.ui.components.VideoBackground
 import kotlinx.coroutines.delay
 
@@ -35,7 +34,7 @@ fun WelcomeScreen(
     var showLogo by remember { mutableStateOf(false) }
     var showTitle by remember { mutableStateOf(false) }
     var showSubtitle by remember { mutableStateOf(false) }
-    var showButton by remember { mutableStateOf(true) }
+    var showButton by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         delay(150)
@@ -44,6 +43,8 @@ fun WelcomeScreen(
         showTitle = true
         delay(300)
         showSubtitle = true
+        delay(220)
+        showButton = true
     }
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
@@ -117,7 +118,7 @@ fun WelcomeScreen(
                 enter = fadeIn(tween(800)),
             ) {
                 Text(
-                    text = "Vedic astrology, Tarot, and Numerology — read from your actual birth chart. Not a horoscope. Your chart.",
+                    text = "Personal readings calculated from your birth date, time, and place.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = LabelSecondary,
                     textAlign = TextAlign.Center,
@@ -137,9 +138,16 @@ fun WelcomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxWidth(0.9f)
                 ) {
-                    SwipeToUnlockSlider(
-                        text = "Swipe to Begin",
-                        onUnlock = onNext,
+                    GoldenButton(
+                        text = "Create My Birth Chart",
+                        onClick = onNext,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "About one minute · You can edit details later",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = LabelTertiary,
+                        textAlign = TextAlign.Center,
                     )
                     Spacer(modifier = Modifier.height(20.dp))
                     androidx.compose.material3.TextButton(onClick = onLoginClick) {
@@ -157,4 +165,3 @@ fun WelcomeScreen(
         }
     }
 }
-

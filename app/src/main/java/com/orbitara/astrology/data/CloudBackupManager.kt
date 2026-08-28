@@ -64,7 +64,7 @@ object CloudBackupManager {
     }
 
     private fun setUploadBlocked(context: Context, uid: String) {
-        Log.w(TAG, "Restore failed for ${uid.take(8)}; blocking uploads until a restore succeeds")
+        Log.w(TAG, "Restore failed; blocking uploads until a restore succeeds")
         syncPrefs(context).edit().putString(KEY_BLOCKED_UID, uid).apply()
     }
 
@@ -114,7 +114,7 @@ object CloudBackupManager {
             // A device whose restore failed does not know the account's true state.
             // Uploading from here replaces a good backup with local defaults.
             if (isUploadBlocked(context)) {
-                Log.w(TAG, "Upload suppressed for ${user.uid.take(8)}: last restore failed")
+                Log.w(TAG, "Upload suppressed because the last restore failed")
                 return@withLock false
             }
 
@@ -159,7 +159,7 @@ object CloudBackupManager {
 
             true
         } catch (e: Exception) {
-            Log.w(TAG, "Sync to cloud failed for user ${auth.currentUser?.uid?.take(8)}: ${e.message}")
+            Log.w(TAG, "Cloud sync failed", e)
             false
         }
     }
@@ -179,6 +179,7 @@ object CloudBackupManager {
 
             if (doc.exists()) {
                 val name = doc.getString("profile_name")
+                var restoredProfile = false
                 val birthDay = doc.getLong("profile_birthDay")?.toInt() ?: 0
                 val birthMonth = doc.getLong("profile_birthMonth")?.toInt() ?: 0
                 val birthYear = doc.getString("profile_birthYear") ?: ""
@@ -202,6 +203,7 @@ object CloudBackupManager {
                         coreFocus = coreFocus
                     )
                     UserManager.saveProfile(context, profile)
+                    restoredProfile = true
                 }
 
                 // SECURITY FIX: Never trust client-writable Firestore for entitlement
@@ -230,7 +232,7 @@ object CloudBackupManager {
 
                 // Local state now reflects the cloud, so writing back is safe again.
                 clearUploadBlock(context)
-                true
+                restoredProfile
             } else {
                 // No backup exists yet — a genuinely new account. There is nothing to
                 // clobber, so this device is free to become the source of truth.
@@ -238,7 +240,7 @@ object CloudBackupManager {
                 false
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Restore from cloud failed for user ${auth.currentUser?.uid?.take(8)}: ${e.message}")
+            Log.w(TAG, "Cloud restore failed", e)
             // We reached Firestore and it failed, so a backup may well exist that we
             // simply could not read. Refuse to upload until a later restore proves
             // otherwise, rather than overwriting it with whatever is on this device.

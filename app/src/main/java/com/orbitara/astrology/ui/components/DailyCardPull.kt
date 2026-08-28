@@ -33,6 +33,7 @@ fun DailyCardPull(
     onCardClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()
     val rotation by animateFloatAsState(
         targetValue = if (isFlipped) 180f else 0f,
         animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
@@ -66,7 +67,10 @@ fun DailyCardPull(
                 rotationY = rotation
                 cameraDistance = 12f * density
             }
-            .clickable(enabled = !isFlipped && !isLoading) { onCardClick() },
+            .clickable(enabled = !isFlipped && !isLoading) {
+                haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.HarmonicPulse)
+                onCardClick()
+            },
         contentAlignment = Alignment.Center
     ) {
         if (rotation <= 90f) {

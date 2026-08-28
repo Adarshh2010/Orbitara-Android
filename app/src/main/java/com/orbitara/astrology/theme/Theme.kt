@@ -15,7 +15,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.toArgb
 import com.orbitara.astrology.utils.LocalDeviceTier
 import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.utils.LocalMotionPolicy
 import com.orbitara.astrology.utils.rememberDeviceTier
+import com.orbitara.astrology.utils.rememberMotionPolicy
 import com.orbitara.astrology.utils.rememberMotionPreferences
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -108,11 +110,14 @@ fun CosmicPathTheme(
         LocalMotionPreferences provides motionPreferences,
         LocalDeviceTier provides deviceTier,
     ) {
-        MaterialTheme(
-            colorScheme = CosmicColorScheme,
-            typography = CosmicTypography,
-            shapes = CosmicShapes,
-            content = content,
-        )
+        val motionPolicy = rememberMotionPolicy()
+        CompositionLocalProvider(LocalMotionPolicy provides motionPolicy) {
+            MaterialTheme(
+                colorScheme = CosmicColorScheme,
+                typography = CosmicTypography,
+                shapes = CosmicShapes,
+                content = content,
+            )
+        }
     }
 }
