@@ -78,60 +78,60 @@ val GlassThick = Color(0x40FFFFFF)      // Prominent frosted card
 val GlassUltraThin = Color(0x0AFFFFFF)  // Subtle hint of glass
 
 // ═══════════════════════════════════════════════════════════
-//  The Accents (Co-Star & Nebula Monochromatic Design System)
-//  ONE visual colour design: Crisp White / Ivory + Muted Silver & Slate
-//  ZERO yellow, ZERO green, ZERO purple.
+//  Natural Premium Cosmic Palette (Warm Luxury & Natural Charm)
+//  Quiet luxury candlelight gold, celestial twilight slate,
+//  terracotta rose, natural sage, and antique amethyst.
 // ═══════════════════════════════════════════════════════════
 
-val AccentIvory = Color(0xFFFFFFFF)
-val AccentIvoryMuted = Color(0xFF8E8E93)
-val AccentBlue = Color(0xFFFFFFFF)
-val AccentBlueMuted = Color(0xFF8E8E93)
-val AccentPurple = Color(0xFF8E8E93)
-val AccentIndigo = Color(0xFF8E8E93)
-val AccentTeal = Color(0xFF8E8E93)
-val AccentMint = Color(0xFF8E8E93)
-val AccentOrange = Color(0xFF8E8E93)
+val AccentIvory = Color(0xFFF5EFE6)         // Warm candlelight ivory
+val AccentIvoryMuted = Color(0xFFA8A095)    // Muted warm linen
+val AccentBlue = Color(0xFF6888B0)          // Refined celestial slate blue
+val AccentBlueMuted = Color(0xFF4A6584)     // Deep twilight slate
+val AccentPurple = Color(0xFF7B6894)        // Muted antique amethyst
+val AccentIndigo = Color(0xFF5A688C)        // Refined astral indigo
+val AccentTeal = Color(0xFF528A94)          // Muted deep oceanic slate
+val AccentMint = Color(0xFF5E8E78)          // Natural muted sage
+val AccentOrange = Color(0xFFC87A3E)        // Warm natural ochre
 
-// ── Text Colors (Co-Star / Nebula Monochromatic Hierarchy) ──
+// ── Text Colors (High Legibility & Natural Contrast) ──
 val LabelPrimary = Color(0xFFFFFFFF)
-val LabelSecondary = Color(0xFF8E8E93)
-val LabelTertiary = Color(0xFF5A5A5E)
-val LabelQuaternary = Color(0xFF3A3A3C)
+val LabelSecondary = Color(0xFF9E9EA8)
+val LabelTertiary = Color(0xFF686872)
+val LabelQuaternary = Color(0xFF424248)
 
 // ── Surface/Card Colors ──
-val CardBackground = Color(0xFF101010)
-val CardBackgroundElevated = Color(0xFF161616)
-val CardBackgroundSubtle = Color(0xFF0A0A0A)
-val CardWashTop = Color(0xFF1A1A1A)
-val CardWashBottom = Color(0xFF101010)
+val CardBackground = Color(0xFF101014)
+val CardBackgroundElevated = Color(0xFF16161C)
+val CardBackgroundSubtle = Color(0xFF0A0A0E)
+val CardWashTop = Color(0xFF1A1A22)
+val CardWashBottom = Color(0xFF101014)
 
 // ── Separator & Fill ──
-val SeparatorColor = Color(0xFF242424)
-val SeparatorOpaque = Color(0xFF333333)
+val SeparatorColor = Color(0xFF26262E)
+val SeparatorOpaque = Color(0xFF34343E)
 val SystemFill = Color(0x29787880)
 val TertiaryFill = Color(0x1E767680)
 
-// ── Semantic Colors (Monochrome Disciplined) ──
-val SuccessGreen = Color(0xFFFFFFFF)
-val DestructiveRed = Color(0xFFE05252)
-val WarningYellow = Color(0xFF8E8E93)
-val InfoBlue = Color(0xFFFFFFFF)
-val ErrorRed = Color(0xFFE05252)
+// ── Semantic Colors (Natural & Grounded) ──
+val SuccessGreen = Color(0xFF4D9B66)        // Natural living leaf green
+val DestructiveRed = Color(0xFFC85050)      // Warm vermilion
+val WarningYellow = Color(0xFFDCA85E)       // Warm solar amber
+val InfoBlue = Color(0xFF6888B0)            // Celestial twilight slate
+val ErrorRed = Color(0xFFC85050)
 
-// ── Energy Ring Colors (Monochromatic Tiers: White, Silver, Slate) ──
-val EnergyLove = Color(0xFFFFFFFF)       // Tier 1: Crisp Pure White
-val EnergyMind = Color(0xFFB0B0B5)       // Tier 2: Muted Silver
-val EnergyCareer = Color(0xFF6B6B72)     // Tier 3: Slate Graphite
+// ── Energy Ring Colors (Natural Organic Triplets) ──
+val EnergyLove = Color(0xFFC06868)          // Warm Terracotta Rose
+val EnergyMind = Color(0xFF5A8466)          // Natural Muted Sage
+val EnergyCareer = Color(0xFF5C82A6)        // Celestial Twilight Blue
 
 // ── Gradient Tones ──
 val GradientDarkTop = Color(0xFF000000)
-val GradientDarkBottom = Color(0xFF0A0A0A)
+val GradientDarkBottom = Color(0xFF0A0B10)
 
-// ── Extended Colors (Unified to One Visual Language) ──
-val StardustGold = Color(0xFFFFFFFF)     // Unified White Accent
-val AccentGold = Color(0xFFFFFFFF)       // Unified White Accent
-val SystemDarkSecondary = Color(0xFF161616)
+// ── Stardust Gold Accents (Warm Candlelight Luxury) ──
+val StardustGold = Color(0xFFC8A96E)        // Warm antique champagne gold
+val AccentGold = Color(0xFFC8A96E)          // Warm antique champagne gold
+val SystemDarkSecondary = Color(0xFF16161C)
 val DeepSpace = Color(0xFF000000)
 val BackgroundDark = Color(0xFF000000)
 

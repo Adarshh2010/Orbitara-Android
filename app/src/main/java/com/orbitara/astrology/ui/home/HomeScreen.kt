@@ -458,7 +458,7 @@ fun HomeScreen(
                                 .celestialBreathingBorder(
                                     shape = RoundedCornerShape(CosmicRadius.Large.dp),
                                     baseColor = SeparatorColor,
-                                    highlightColor = Color.White
+                                    highlightColor = StardustGold.copy(alpha = 0.85f)
                                 )
                                 .cosmicPressable {
                                     if (isHoroscopeRevealed) {

@@ -680,7 +680,7 @@ fun ExploreScreen(
                         .celestialBreathingBorder(
                             shape = RoundedCornerShape(CosmicRadius.Large.dp),
                             baseColor = SeparatorColor,
-                            highlightColor = Color.White
+                            highlightColor = AccentPurple.copy(alpha = 0.85f)
                         )
                         .cosmicPressable {
                             onNavigateToTarot()
@@ -697,13 +697,13 @@ fun ExploreScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(Color.White.copy(alpha = 0.12f))
+                                        .background(AccentPurple.copy(alpha = 0.20f))
                                         .padding(horizontal = 8.dp, vertical = 3.dp)
                                 ) {
                                     Text(
                                         text = "CELESTIAL SYNTHESIS",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = LabelPrimary,
+                                        color = AccentPurple,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.sp
                                     )
