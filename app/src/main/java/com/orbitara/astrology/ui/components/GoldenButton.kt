@@ -51,28 +51,35 @@ fun GoldenButton(
 
     val shape = androidx.compose.foundation.shape.CircleShape
 
+    // Natural iOS Premium Velvet Gold Gradient (Soft, warm luxury — never harsh)
+    val buttonBrush = if (enabled) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFFE5CE9F), // Soft warm champagne highlight
+                Color(0xFFC8A96E)  // Natural antique stardust gold
+            )
+        )
+    } else {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            colors = listOf(
+                Color(0x33C8A96E),
+                Color(0x22C8A96E)
+            )
+        )
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(52.dp)
             .scale(scale)
             .clip(shape)
-            .background(
-                color = if (enabled) AccentIvory else AccentIvory.copy(alpha = 0.25f),
+            .background(brush = buttonBrush)
+            .border(
+                width = 0.5.dp,
+                color = if (enabled) Color(0x66FFFFFF) else Color.Transparent,
+                shape = shape
             )
-            // Announced as a button, not as a clickable label.
-            //
-            // `Modifier.clickable` contributes a click action, so TalkBack will offer to
-            // activate this — but without a role it reads the text and says nothing about
-            // what the element is, so a non-visual user cannot tell a tappable CTA from a
-            // paragraph. Role.Button is what makes it announce "Continue, button", and it is
-            // also what tells Switch Access and voice control to treat it as an activation
-            // target.
-            //
-            // Set on the shared component rather than at the call sites: this is the app's
-            // primary CTA and appears on the welcome screen, every onboarding step, the
-            // paywalls and the auth screens. One line here is worth ~30 individual fixes,
-            // and it cannot be forgotten by the next screen that uses it.
             .semantics { role = Role.Button }
             .clickable(
                 enabled = enabled,
@@ -88,9 +95,10 @@ fun GoldenButton(
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
-            color = SystemBlack,
+            color = Color(0xFF0F1014),
             fontWeight = FontWeight.SemiBold,
             fontSize = 16.sp,
+            letterSpacing = 0.3.sp
         )
     }
 }
@@ -122,15 +130,15 @@ fun SecondaryButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(52.dp)
             .scale(scale)
             .clip(shape)
             .background(
-                if (enabled) CardBackgroundElevated else CardBackgroundElevated.copy(alpha = 0.3f)
+                if (enabled) Color(0x14FFFFFF) else Color(0x08FFFFFF)
             )
             .border(
                 width = 0.5.dp,
-                color = SeparatorOpaque.copy(alpha = 0.5f),
+                color = if (enabled) StardustGold.copy(alpha = 0.35f) else SeparatorColor,
                 shape = shape
             )
             // See GoldenButton above for why the role is set here.
@@ -149,7 +157,7 @@ fun SecondaryButton(
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
-            color = LabelPrimary,
+            color = AccentIvory,
             fontWeight = FontWeight.Medium,
             fontSize = 16.sp,
         )

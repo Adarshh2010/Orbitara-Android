@@ -1004,9 +1004,9 @@ fun AskScreen(
                     )
                     val sendColor by animateColorAsState(
                         targetValue = when {
-                            isInCooldown -> LabelPrimary.copy(alpha = 0.2f)
-                            canSend -> LabelPrimary
-                            else -> Color(0xFF1E1E22)
+                            isInCooldown -> StardustGold.copy(alpha = 0.2f)
+                            canSend -> StardustGold
+                            else -> Color(0xFF1E1E24)
                         },
                         animationSpec = tween(220),
                         label = "sendColor"
@@ -1039,7 +1039,7 @@ fun AskScreen(
                                 Text(
                                     text = "$cooldownRemaining",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = AccentGold,
+                                    color = StardustGold,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 )
@@ -1047,7 +1047,7 @@ fun AskScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowUpward,
                                     contentDescription = "Send message",
-                                    tint = if (canSend) Color.Black else LabelTertiary,
+                                    tint = if (canSend) Color(0xFF0F1014) else LabelTertiary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }

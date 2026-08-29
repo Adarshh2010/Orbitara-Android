@@ -769,7 +769,7 @@ fun HomeScreen(
                                     .size(36.dp)
                                     .scale(sendScale)
                                     .clip(CircleShape)
-                                    .background(if (canSend) LabelPrimary else Color(0xFF1E1E22))
+                                    .background(if (canSend) StardustGold else Color(0xFF1E1E24))
                                     .cosmicPressable(enabled = canSend) { 
                                         SubscriptionManager.autoSubmitQuestion.value = quickAskQuery
                                         quickAskQuery = ""
@@ -780,7 +780,7 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowUpward,
                                     contentDescription = "Send message",
-                                    tint = if (canSend) SystemBlack else LabelTertiary,
+                                    tint = if (canSend) Color(0xFF0F1014) else LabelTertiary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
