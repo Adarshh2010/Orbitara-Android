@@ -163,22 +163,132 @@ fun PlanetPlacementSheet(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // ── 2. House Life Domain Card ──
+        // ── 2. Deep Predictive Placement Card ──
         if (planet.house in 1..12) {
+            val insight = com.orbitara.astrology.data.PlanetHouseInterpretations.getInsight(planet.name, planet.house)
+            val houseOverview = com.orbitara.astrology.data.PlanetHouseInterpretations.getHouseOverview(planet.house)
+
             IosGroupedCard {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "HOUSE ${planet.house} • ${houseOverview.sanskrit.uppercase()}",
+                            style = OrbitaraEyebrow,
+                            color = StardustGold
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(planetColor.copy(alpha = 0.18f))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "${planet.name.uppercase()} IN H${planet.house}",
+                                style = OrbitaraTechnical,
+                                color = planetColor,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
                     Text(
-                        text = "HOUSE ${planet.house}: ${AspectEngine.getHouseDomainTitle(planet.house).uppercase()}",
-                        style = OrbitaraEyebrow,
-                        color = AccentGold
+                        text = insight.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = AccentIvory
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
                     Text(
-                        text = AspectEngine.getHouseDomainDescription(planet.house),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LabelSecondary,
-                        lineHeight = 19.sp
+                        text = insight.prediction,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = LabelPrimary.copy(alpha = 0.95f),
+                        lineHeight = 22.sp
                     )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Structured Pillars (Superpower, Wealth & Career, Watch Out, Karmic Key)
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(CardBackgroundElevated)
+                            .padding(12.dp)
+                    ) {
+                        // Superpower
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text(
+                                text = "Superpower: ",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = StardustGold
+                            )
+                            Text(
+                                text = insight.superpower,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LabelSecondary,
+                                lineHeight = 17.sp
+                            )
+                        }
+
+                        // Money & Work
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text(
+                                text = "Money & Work: ",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = SuccessGreen
+                            )
+                            Text(
+                                text = insight.wealthAndCareer,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LabelSecondary,
+                                lineHeight = 17.sp
+                            )
+                        }
+
+                        // Be Careful Of
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text(
+                                text = "Be Careful Of: ",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = DestructiveRed
+                            )
+                            Text(
+                                text = insight.watchOut,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LabelSecondary,
+                                lineHeight = 17.sp
+                            )
+                        }
+
+                        // Simple Advice
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text(
+                                text = "Simple Advice: ",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentBlue
+                            )
+                            Text(
+                                text = insight.karmicAdvice,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LabelSecondary,
+                                lineHeight = 17.sp
+                            )
+                        }
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(18.dp))

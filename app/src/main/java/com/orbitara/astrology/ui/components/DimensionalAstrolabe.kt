@@ -72,10 +72,13 @@ fun DimensionalAstrolabe(
     natalChart: NatalChartData,
     selectedPlanet: PlanetPosition?,
     onSelectPlanet: (PlanetPosition?) -> Unit,
+    selectedHouse: Int? = null,
+    onSelectHouse: (Int?) -> Unit = {},
     modifier: Modifier = Modifier,
     showInlineDetail: Boolean = false,
 ) {
     val haptic = rememberHapticFeedback()
+    var inspectorMode by remember { mutableStateOf(if (selectedHouse != null) 1 else 0) }
     val ascendantLongitude = remember(natalChart) { natalChart.ascendantLongitudeOrNull() }
     val ascLongitude = ascendantLongitude ?: 0.0
     val plottedPlanets = remember(natalChart) { natalChart.plottableBodies() }
@@ -410,57 +413,178 @@ fun DimensionalAstrolabe(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // ── Horizontal Planet Placements Bar ──
+        // ── Segmented Mode Header (Planets vs Houses) ──
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            plottedPlanets.forEach { planet ->
-                val isSelected = selectedPlanet?.name.equals(planet.name, ignoreCase = true)
-                val planetColor = Color(getPlanetColor(planet.name))
-
+            Text(
+                text = if (inspectorMode == 0) "CELESTIAL BODIES (${plottedPlanets.size})"
+                       else "12 HOUSES (BHAVAS)",
+                style = OrbitaraEyebrow,
+                color = LabelTertiary
+            )
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(SystemDarkElevated)
+                    .border(0.5.dp, SeparatorColor, RoundedCornerShape(8.dp))
+                    .padding(2.dp)
+            ) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(CosmicRadius.Small.dp))
-                        .background(if (isSelected) planetColor.copy(alpha = 0.15f) else SystemDarkElevated)
-                        .border(
-                            width = if (isSelected) 1.dp else 0.5.dp,
-                            color = if (isSelected) planetColor else SeparatorColor,
-                            shape = RoundedCornerShape(CosmicRadius.Small.dp)
-                        )
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(if (inspectorMode == 0) StardustGold.copy(alpha = 0.22f) else Color.Transparent)
                         .clickable {
                             haptic.play(HapticFeedbackType.Selection)
-                            onSelectPlanet(if (isSelected) null else planet)
+                            inspectorMode = 0
                         }
-                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = getPlanetSymbol(planet.name),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = planetColor,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = planet.name,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isSelected) LabelPrimary else LabelSecondary,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                        )
-                        if (planet.degree.isNotBlank()) {
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = planet.degree.split(" ").firstOrNull() ?: "",
-                                style = OrbitaraTechnical,
-                                color = LabelTertiary,
-                                fontSize = 9.sp
+                    Text(
+                        text = "PLANETS",
+                        style = OrbitaraTechnical,
+                        color = if (inspectorMode == 0) StardustGold else LabelSecondary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(if (inspectorMode == 1) StardustGold.copy(alpha = 0.22f) else Color.Transparent)
+                        .clickable {
+                            haptic.play(HapticFeedbackType.Selection)
+                            inspectorMode = 1
+                        }
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "HOUSES",
+                        style = OrbitaraTechnical,
+                        color = if (inspectorMode == 1) StardustGold else LabelSecondary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (inspectorMode == 0) {
+            // ── Horizontal Planet Placements Bar ──
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                plottedPlanets.forEach { planet ->
+                    val isSelected = selectedPlanet?.name.equals(planet.name, ignoreCase = true)
+                    val planetColor = Color(getPlanetColor(planet.name))
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(CosmicRadius.Small.dp))
+                            .background(if (isSelected) planetColor.copy(alpha = 0.15f) else SystemDarkElevated)
+                            .border(
+                                width = if (isSelected) 1.dp else 0.5.dp,
+                                color = if (isSelected) planetColor else SeparatorColor,
+                                shape = RoundedCornerShape(CosmicRadius.Small.dp)
                             )
+                            .clickable {
+                                haptic.play(HapticFeedbackType.Selection)
+                                onSelectPlanet(if (isSelected) null else planet)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = getPlanetSymbol(planet.name),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = planetColor,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = planet.name,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isSelected) LabelPrimary else LabelSecondary,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                            )
+                            if (planet.degree.isNotBlank()) {
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = planet.degree.split(" ").firstOrNull() ?: "",
+                                    style = OrbitaraTechnical,
+                                    color = LabelTertiary,
+                                    fontSize = 9.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // ── Horizontal 12 Houses (Bhavas) Bar ──
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                for (h in 1..12) {
+                    val isSelected = selectedHouse == h
+                    val planetsInH = plottedPlanets.filter { it.house == h }
+                    val hasPlanets = planetsInH.isNotEmpty()
+                    val overview = PlanetHouseInterpretations.getHouseOverview(h)
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(CosmicRadius.Small.dp))
+                            .background(if (isSelected) StardustGold.copy(alpha = 0.2f) else SystemDarkElevated)
+                            .border(
+                                width = if (isSelected) 1.dp else 0.5.dp,
+                                color = if (isSelected) StardustGold else if (hasPlanets) SeparatorColor else SeparatorOpaque.copy(alpha = 0.3f),
+                                shape = RoundedCornerShape(CosmicRadius.Small.dp)
+                            )
+                            .clickable {
+                                haptic.play(HapticFeedbackType.Selection)
+                                onSelectHouse(if (isSelected) null else h)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "H$h",
+                                style = OrbitaraTechnical,
+                                color = if (isSelected) StardustGold else LabelPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = overview.sanskrit.split(" ").firstOrNull() ?: "",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isSelected) StardustGold else LabelSecondary,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                            )
+                            if (hasPlanets) {
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = planetsInH.joinToString("") { getPlanetSymbol(it.name) },
+                                    style = OrbitaraTechnical,
+                                    color = StardustGold,
+                                    fontSize = 11.sp
+                                )
+                            }
                         }
                     }
                 }
