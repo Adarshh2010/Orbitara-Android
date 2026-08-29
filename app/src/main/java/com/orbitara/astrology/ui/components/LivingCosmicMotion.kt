@@ -58,8 +58,8 @@ fun LivingCosmicAura(
     )
 
     val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.26f,
+        initialValue = 0.06f,
+        targetValue = 0.16f,
         animationSpec = infiniteRepeatable(
             animation = tween(cycleDurationMs, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
@@ -97,8 +97,8 @@ fun LivingCosmicAura(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        primaryColor.copy(alpha = 0.5f),
-                        secondaryColor.copy(alpha = 0.25f),
+                        primaryColor.copy(alpha = 0.28f),
+                        secondaryColor.copy(alpha = 0.12f),
                         Color.Transparent
                     ),
                     center = center,

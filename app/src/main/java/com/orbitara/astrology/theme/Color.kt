@@ -78,18 +78,18 @@ val GlassThick = Color(0x4DFFFFFF)      // Prominent frosted card
 val GlassUltraThin = Color(0x0DFFFFFF)  // Subtle hint of glass
 
 // ═══════════════════════════════════════════════════════════
-//  The Accents
+//  The Accents (Quiet Luxury / Museum-Grade Astronomical Palette)
 // ═══════════════════════════════════════════════════════════
 
-val AccentIvory = Color(0xFFF5E6D3)
-val AccentIvoryMuted = Color(0xFFD4C4B0)
-val AccentBlue = Color(0xFF6882D8)
-val AccentBlueMuted = Color(0xFF4A6AD0)
-val AccentPurple = Color(0xFF9055E0)
-val AccentIndigo = Color(0xFF5E5CE6)
-val AccentTeal = Color(0xFF64D2FF)
-val AccentMint = Color(0xFF63E6BE)
-val AccentOrange = Color(0xFFE89420)
+val AccentIvory = Color(0xFFF4EFE6)
+val AccentIvoryMuted = Color(0xFFC7BEB2)
+val AccentBlue = Color(0xFF6B80A2)
+val AccentBlueMuted = Color(0xFF506484)
+val AccentPurple = Color(0xFF7E6B96)
+val AccentIndigo = Color(0xFF5C608A)
+val AccentTeal = Color(0xFF668C9C)
+val AccentMint = Color(0xFF66927E)
+val AccentOrange = Color(0xFFB87E46)
 
 // ── Text Colors (iOS Label Hierarchy) ──
 val LabelPrimary = Color(0xFFFFFFFF)
@@ -98,40 +98,40 @@ val LabelTertiary = Color(0xFF636366)
 val LabelQuaternary = Color(0xFF48484A)
 
 // ── Surface/Card Colors ──
-val CardBackground = Color(0xFF0C0E14)
-val CardBackgroundElevated = Color(0xFF13151A)
-val CardBackgroundSubtle = Color(0xFF0A0C10)
-val CardWashTop = Color(0xFF1A1C23)
-val CardWashBottom = Color(0xFF0C0E14)
+val CardBackground = Color(0xFF0B0D12)
+val CardBackgroundElevated = Color(0xFF11141C)
+val CardBackgroundSubtle = Color(0xFF080A0E)
+val CardWashTop = Color(0xFF171A24)
+val CardWashBottom = Color(0xFF0B0D12)
 
 // ── Separator & Fill (iOS System) ──
-val SeparatorColor = Color(0xFF1E2330)
-val SeparatorOpaque = Color(0xFF2B3142)
+val SeparatorColor = Color(0xFF1B1E28)
+val SeparatorOpaque = Color(0xFF262B3A)
 val SystemFill = Color(0x29787880)
 val TertiaryFill = Color(0x1E767680)
 
 // ── Semantic Colors ──
-val SuccessGreen = Color(0xFF30D158)
-val DestructiveRed = Color(0xFFFF453A)
-val WarningYellow = Color(0xFFFFD60A)
-val InfoBlue = Color(0xFF0A84FF)
-val ErrorRed = Color(0xFFFF453A)
+val SuccessGreen = Color(0xFF449960)
+val DestructiveRed = Color(0xFFB84E48)
+val WarningYellow = Color(0xFFC8A040)
+val InfoBlue = Color(0xFF5B7EA6)
+val ErrorRed = Color(0xFFB84E48)
 
 // ── Energy Ring Colors ──
-val EnergyLove = Color(0xFFE84060)       // Rose/Red — Love
-val EnergyMind = Color(0xFF38B858)       // Sage Green — Mind
-val EnergyCareer = Color(0xFF58B0D8)     // Soft Cyan — Career
+val EnergyLove = Color(0xFFAA5866)       // Muted Terracotta / Dusty Rose — Love
+val EnergyMind = Color(0xFF5A8466)       // Muted Sage Green — Mind
+val EnergyCareer = Color(0xFF587E96)     // Muted Slate Blue — Career
 
 // ── Gradient Tones ──
-val GradientDarkTop = Color(0xFF0C0C0E)
-val GradientDarkBottom = Color(0xFF111118)
+val GradientDarkTop = Color(0xFF0A0B0E)
+val GradientDarkBottom = Color(0xFF0F1016)
 
 // ── Extended Colors ──
-val StardustGold = Color(0xFFE8C840)
-val AccentGold = Color(0xFFE8C840)
-val SystemDarkSecondary = Color(0xFF1C1C1E)
-val DeepSpace = Color(0xFF0A0A12)
-val BackgroundDark = Color(0xFF0C0C0E)
+val StardustGold = Color(0xFFC8A96E)     // Antique Champagne Gold (Quiet Luxury)
+val AccentGold = Color(0xFFC8A96E)
+val SystemDarkSecondary = Color(0xFF1A1A1E)
+val DeepSpace = Color(0xFF08080E)
+val BackgroundDark = Color(0xFF0A0B0E)
 
 // ═══════════════════════════════════════════════════════════
 //  iOS Light Mode

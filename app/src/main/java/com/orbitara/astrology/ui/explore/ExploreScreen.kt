@@ -169,7 +169,7 @@ fun ExploreScreen(
                         "jupiter" -> "♃"
                         "venus" -> "♀"
                         "saturn" -> "♄"
-                        else -> "☄"
+                        else -> "•"
                     }
                 }
                 PlanetTransitStory(
@@ -259,7 +259,6 @@ fun ExploreScreen(
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
         StarfieldBackground(modifier = Modifier.fillMaxSize())
-        ConnectingCosmicDust(particleCount = 12)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -272,84 +271,8 @@ fun ExploreScreen(
                 modifier = Modifier.padding(start = CosmicSpacing.Medium.dp, top = CosmicSpacing.Medium.dp, bottom = 4.dp, end = CosmicSpacing.Medium.dp)
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // ── Featured: The Orbitara Standard & Competitor Comparison ──
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CosmicSpacing.Medium.dp)
-                    .clip(RoundedCornerShape(CosmicRadius.Large.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                SystemDarkElevated,
-                                SystemDarkBackground
-                            )
-                        )
-                    )
-                    .border(1.dp, AccentGold.copy(alpha = 0.35f), RoundedCornerShape(CosmicRadius.Large.dp))
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = "Read The Orbitara Standard"
-                    ) {
-                        haptic.play(HapticFeedbackType.Light)
-                        showComparisonSheet = true
-                    }
-                    .padding(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        LivingCosmicAura(
-                            auraSize = 54.dp,
-                            primaryColor = AccentGold,
-                            secondaryColor = AccentPurple,
-                            cycleDurationMs = 5000
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.Verified,
-                            contentDescription = null,
-                            tint = AccentGold,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "THE ORBITARA STANDARD",
-                            style = OrbitaraEyebrow,
-                            color = AccentGold,
-                            fontSize = 10.sp
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Calculated Reality vs. Generic AI",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = LabelPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = "See why our NASA JPL ephemeris beats ChatGPT hallucinations, Co-Star, & Astrotalk.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LabelSecondary,
-                            lineHeight = 16.sp
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = "Explore",
-                        tint = LabelTertiary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
 
             ExploreSectionHeading(
                 title = "Today's sky",
@@ -976,6 +899,50 @@ fun ExploreScreen(
                             }
                         }
                     }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            // ── The Orbitara Standard & Ephemeris FAQ (Subtle, un-highlighted line) ──
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CosmicSpacing.Medium.dp)
+                    .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
+                    .background(SystemDarkElevated)
+                    .border(0.5.dp, SeparatorColor, RoundedCornerShape(CosmicRadius.Medium.dp))
+                    .clickable {
+                        haptic.play(HapticFeedbackType.Light)
+                        showComparisonSheet = true
+                    }
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Astronomical Ephemeris & Standards",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = LabelPrimary,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "How Orbitara calculates reality vs. generic astrology apps",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LabelTertiary
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = "Read standard",
+                        tint = LabelTertiary,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
 

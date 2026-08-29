@@ -50,18 +50,14 @@ private fun onboardingStepName(page: Int): String = when (page) {
     3 -> "Onboarding_03_CosmicFocus"
     4 -> "Onboarding_04_CommunityTrust"
     5 -> "Onboarding_05_ChartBuilding"
-    6 -> "Onboarding_06_BrandStandard"
-    7 -> "Onboarding_07_Signup"
+    6 -> "Onboarding_06_Signup"
     else -> "Onboarding_Unknown_$page"
 }
 
 private const val PROFILE_INPUT_STEP_COUNT = 3
 
-/** The brand standard comparison page index. */
-private const val PAGE_BRAND_STANDARD = 6
-
 /** The signup page index, referenced by the auto-skip and the back handler. */
-private const val PAGE_SIGNUP = 7
+private const val PAGE_SIGNUP = 6
 
 @Composable
 fun OnboardingScreen(
@@ -69,7 +65,7 @@ fun OnboardingScreen(
     onLoginClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val totalPages = 8
+    val totalPages = 7
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // Any progress from a previous, abandoned run of this funnel.
@@ -151,7 +147,6 @@ fun OnboardingScreen(
     // one continuous surface the flow moves across, which is the point.
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
         com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
-        com.orbitara.astrology.ui.components.ConnectingCosmicDust(particleCount = 14)
         // One screen_view per step. Keyed on currentPage so it fires on forward and back
         // navigation but not on recomposition — a step re-entered after a back tap is a
         // real second view, whereas a recomposition is not.
@@ -254,9 +249,6 @@ fun OnboardingScreen(
                     birthYear = birthYear,
                     birthTime = birthTime,
                     birthPlace = birthPlace,
-                )
-                PAGE_BRAND_STANDARD -> OrbitaraStoryAndComparisonScreen(
-                    onNext = goToNext,
                 )
                 PAGE_SIGNUP -> {
                     if (AuthManager.isLoggedIn()) {

@@ -156,7 +156,6 @@ fun PremiumPaywall(
             .background(PaywallTokens.Ground),
     ) {
         CosmicBackground(palette = palette)
-        ConnectingCosmicDust(particleCount = 14)
 
         Column(modifier = Modifier.fillMaxSize()) {
 

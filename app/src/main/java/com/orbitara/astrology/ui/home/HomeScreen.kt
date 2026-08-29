@@ -214,7 +214,6 @@ fun HomeScreen(
             )
         } else if (motionPolicy.allowAmbientParticles) {
             StarfieldBackground(modifier = Modifier.fillMaxSize())
-            ConnectingCosmicDust(particleCount = 12)
         }
 
         Column(

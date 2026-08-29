@@ -5,6 +5,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
+import com.orbitara.astrology.ui.components.OrbitaraComparisonContent
 import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -105,6 +107,7 @@ val ASTROLOGY_SEEKER_STORIES = listOf(
  * High-Trust Community Testimonials & Life Paths Screen.
  * Rich active motion: real-time rotating Keplerian orbits, shimmering glass hairlines, and glyph halos.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TestimonialsScreen(
     onNavigateBack: () -> Unit,
@@ -113,6 +116,7 @@ fun TestimonialsScreen(
     modifier: Modifier = Modifier,
 ) {
     val haptic = rememberHapticFeedback()
+    var showComparisonSheet by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("All Stories") }
     val categories = listOf("All Stories", "Teaching & Education", "Content & Media", "Business & Craft", "Healing & Care")
 
@@ -552,6 +556,53 @@ fun TestimonialsScreen(
                         onClick = {
                             if (onContinue != null) onContinue() else onUnlockPro()
                         }
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Subtle, un-highlighted FAQ line — user taps only if they need
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                haptic.play(HapticFeedbackType.Light)
+                                showComparisonSheet = true
+                            }
+                            .padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Astronomical standards: Why Orbitara vs generic apps",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LabelTertiary,
+                            fontSize = 11.sp
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = LabelTertiary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showComparisonSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showComparisonSheet = false },
+                containerColor = SystemDarkBackground,
+                dragHandle = { BottomSheetDefaults.DragHandle(color = LabelTertiary) },
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            ) {
+                Box(modifier = Modifier.fillMaxHeight(0.9f)) {
+                    OrbitaraComparisonContent(
+                        isEmbeddedInSheet = true,
+                        onCloseSheet = { showComparisonSheet = false },
+                        onContinue = { showComparisonSheet = false },
+                        continueButtonText = "Dismiss",
                     )
                 }
             }
