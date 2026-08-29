@@ -445,6 +445,38 @@ fun AskScreen(
                 val remainingTokens = com.orbitara.astrology.data.SubscriptionManager.walletTokens.intValue
                 val isPremiumUser = com.orbitara.astrology.data.SubscriptionManager.isPremiumUser.value
 
+                // ORBA Mind Sanctuary Button
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(CardBackgroundElevated)
+                        .border(0.5.dp, StardustGold.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                        .cosmicPressable {
+                            onNavigateToOrba()
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(StardustGold)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "ORBA",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = StardustGold,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            letterSpacing = 1.sp
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+
                 if (isPremiumUser) {
                     Box(
                         modifier = Modifier

@@ -254,8 +254,38 @@ fun HomeScreen(
                                     letterSpacing = 1.sp
                                 )
                             }
-                            Spacer(modifier = Modifier.width(10.dp))
                         }
+
+                        // ORBA Mind Sanctuary Launcher
+                        Row(
+                            modifier = Modifier
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(CardBackgroundElevated)
+                                .border(0.5.dp, StardustGold.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+                                .cosmicPressable {
+                                    onNavigateToVoid()
+                                }
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(StardustGold)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "ORBA",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = StardustGold,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(10.dp))
 
                         // Streak Pill. When a broken streak is still recoverable the pill
                         // advertises it in gold rather than showing the reset count — the
