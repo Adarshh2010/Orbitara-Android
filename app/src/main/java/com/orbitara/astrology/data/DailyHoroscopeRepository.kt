@@ -116,39 +116,42 @@ object DailyHoroscopeRepository {
         val dashaContext = personalNote(context, userProfile, date).ifBlank { "Active planetary transit cycle" }
 
         val prompt = """
-            You are a master psychological astrologer writing a deeply personal, human, predictive daily reading for $date.
-            User Profile: Name: ${userProfile.name}, Core Focus: ${userProfile.coreFocus}, Profession: ${userProfile.professionalStatus}
-            User's Real Natal Placements: Sun in $sign, Moon in $moonSign, Rising in $ascendant
-            User's Active Vedic Timeline: $dashaContext
-            Active Ephemeris Transits: $transits
+            You are a senior, highly experienced Vedic and Western astrologer writing an authentic, practical, and highly predictive daily horoscope for $date, in the trusted style of senior astrologers on AstroTalk and AstroSage.
+            User Profile: Name: ${userProfile.name}, Sun Sign: $sign, Moon Sign: $moonSign, Ascendant: $ascendant, Core Focus: ${userProfile.coreFocus}, Profession: ${userProfile.professionalStatus}
+            Active Vedic Timeline (Dasha): $dashaContext
+            Active Planetary Transits: $transits
             
-            CRITICAL WRITING RULES:
-            1. STRICT RULE: NEVER MENTION THE ZODIAC SIGN NAME ("$sign") ANYWHERE IN THE READING. Do NOT write "As a $sign", "$sign today...", or "Your $sign energy". Speak directly to the person in the second person ("You").
-            2. PREDICTIVE & SCENARIO-BASED: Write about real, relatable situations that may unfold today. E.g.: "Today an unexpected conversation around work or personal boundaries may test your patience. You might feel a subtle urge to rush a decision, but waiting until the afternoon brings the missing piece of information. By evening, a quiet realization restores your clarity."
-            3. VOICE: Intimate, literary, emotionally perceptive, grounded. No astrology textbook jargon, no generic motivational slogans ("Stay positive", "Stars align"). Ground the psychological advice in their active dasha and transit tensions.
-            4. FORMAT: Return strictly a raw JSON object with NO markdown formatting, NO backticks, NO emojis, and NO conversational preamble.
+            CRITICAL ASTROTALK / ASTROSAGE WRITING RULES:
+            1. REAL, PRACTICAL PREDICTIONS: Absolutely NO vague AI poetry or philosophical essays. Predict real events that unfold today across Career, Relationships, Finances, and Health!
+            2. STRUCTURE OF THE READING ("text"):
+               - Morning / Professional Life: Specific predictions on meetings, tasks, superiors, or business decisions.
+               - Afternoon / Personal & Love: Interaction with partner, spouse, or family members.
+               - Evening / Finances & Mindset: Spending warnings, pending dues, or relaxation.
+            3. DAILY REMEDY / UPAY ("todo"): Provide ONE tangible, authentic astrological remedy or daily action (e.g. offering water to the Sun, wearing a specific color, chanting a mantra, or practical spending discipline).
+            4. VOICE: Direct, warm, authoritative, and deeply personal ("You will notice...", "Today brings favorable results for...", "Be mindful of...").
+            5. FORMAT: Return strictly a raw JSON object with NO markdown formatting, NO backticks, NO emojis, and NO conversational preamble.
             
             Schema:
             {
-              "text": "3-4 sentences describing what situation may arise today, how it will challenge or inspire you, and the practical clarity that follows.",
-              "why": "Grounded explanation linking today's celestial movement and natal alignment to your internal mindset (without mentioning sign name).",
-              "todo": "One tangible, real-world action to handle today's situation.",
-              "mood": "Evocative 2-3 word cosmic mood title (e.g., 'Unspoken Boundary', 'Calculated Patience', 'Quiet Breakthrough')",
-              "luckyColor": "Sophisticated color (e.g., 'Obsidian', 'Terracotta', 'Sage', 'Lapis Lazuli')",
+              "text": "Detailed, highly authentic 4-5 sentence daily prediction covering Career, Personal Relationships, Money, and Energy flow.",
+              "why": "Astrological explanation connecting today's planetary transits (e.g. Moon transit, Jupiter aspect, Saturn's placement) to these daily events.",
+              "todo": "Specific Daily Remedy (Upay): Actionable ritual, mantra, or practical precaution for today.",
+              "mood": "2-3 word auspicious status (e.g., 'Favorable Breakthrough', 'Balanced Growth', 'Strategic Focus')",
+              "luckyColor": "Favorable color (e.g., 'Radiant Gold', 'Sage Green', 'Warm Saffron', 'Pearl White')",
               "luckyNumber": 7,
-              "focus": "Core energetic theme",
+              "focus": "Core domain of the day (e.g., 'Career Advancement', 'Financial Clarity', 'Family Harmony')",
               "ringScores": {
                 "love": 0.82,
-                "mind": 0.75,
-                "career": 0.88
+                "mind": 0.78,
+                "career": 0.85
               },
               "scores": {
                 "relationship": 0.82,
-                "mind": 0.75,
-                "career": 0.88,
-                "finances": 0.79,
+                "mind": 0.78,
+                "career": 0.85,
+                "finances": 0.80,
                 "health": 0.84,
-                "family": 0.76
+                "family": 0.79
               }
             }
         """.trimIndent()
