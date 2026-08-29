@@ -43,6 +43,7 @@ fun NatalWheelScreen(
     val haptic = rememberHapticFeedback()
     var chartResult by remember { mutableStateOf<NatalChartResult?>(null) }
     var selectedPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
+    var selectedHouse by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(userProfile) {
         chartResult = getNatalChart(userProfile)
@@ -116,7 +117,15 @@ fun NatalWheelScreen(
                 DimensionalAstrolabe(
                     natalChart = chartData,
                     selectedPlanet = selectedPlanet,
-                    onSelectPlanet = { selectedPlanet = it },
+                    onSelectPlanet = {
+                        selectedPlanet = it
+                        if (it != null) selectedHouse = null
+                    },
+                    selectedHouse = selectedHouse,
+                    onSelectHouse = {
+                        selectedHouse = it
+                        if (it != null) selectedPlanet = null
+                    },
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
 
@@ -137,23 +146,47 @@ fun NatalWheelScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // ── Selected Planet Details or Overview ──
+                // ── Selected Planet, House Details, or Overview ──
                 AnimatedContent(
-                    targetState = selectedPlanet,
+                    targetState = when {
+                        selectedPlanet != null -> "planet"
+                        selectedHouse != null -> "house"
+                        else -> "overview"
+                    },
                     transitionSpec = {
                         fadeIn() + expandVertically() togetherWith fadeOut() + shrinkVertically()
                     },
-                    label = "planet_selection_anim"
-                ) { planet ->
-                    if (planet != null) {
-                        PlanetPlacementSheet(
-                            planet = planet,
-                            allAspects = allAspects,
-                            onAskOracle = onAskOracle,
-                            onDismiss = { selectedPlanet = null },
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                    } else {
+                    label = "selection_anim"
+                ) { target ->
+                    when (target) {
+                        "planet" -> {
+                            selectedPlanet?.let { planet ->
+                                PlanetPlacementSheet(
+                                    planet = planet,
+                                    allAspects = allAspects,
+                                    onAskOracle = onAskOracle,
+                                    onDismiss = { selectedPlanet = null },
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                            }
+                        }
+                        "house" -> {
+                            selectedHouse?.let { houseNum ->
+                                val residentPlanets = plottedPlanets.filter { it.house == houseNum }
+                                HousePlacementSheet(
+                                    house = houseNum,
+                                    planetsInHouse = residentPlanets,
+                                    onSelectPlanet = {
+                                        selectedPlanet = it
+                                        selectedHouse = null
+                                    },
+                                    onAskOracle = onAskOracle,
+                                    onDismiss = { selectedHouse = null },
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                            }
+                        }
+                        else -> {
                         // ── Overview: Big 3 & Aspect Matrix ──
                         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                             Text(
@@ -192,7 +225,10 @@ fun NatalWheelScreen(
                                         title = "ASC",
                                         planet = ascendant,
                                         modifier = Modifier.weight(1f),
-                                        onClick = { }
+                                        onClick = {
+                                            selectedPlanet = ascendant
+                                            selectedHouse = null
+                                        }
                                     )
                                 }
                             }
@@ -265,6 +301,7 @@ fun NatalWheelScreen(
             }
         }
     }
+}
 }
 
 @Composable
