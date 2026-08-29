@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -352,7 +353,7 @@ private fun JournalCard(
                     Icon(
                         imageVector = Icons.Rounded.Edit,
                         contentDescription = null,
-                        tint = AccentBlue,
+                        tint = LabelSecondary,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -360,7 +361,7 @@ private fun JournalCard(
                         Text(
                             text = "Cosmic Context",
                             style = MaterialTheme.typography.labelSmall,
-                            color = AccentBlue,
+                            color = LabelSecondary,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -381,9 +382,9 @@ private fun JournalCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(AccentBlue.copy(alpha = 0.14f))
-                    .border(1.dp, AccentBlue.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                    .pressable(haptic = HapticFeedbackType.Selection) { onAskAboutEntry() }
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                    .cosmicPressable { onAskAboutEntry() }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -391,14 +392,14 @@ private fun JournalCard(
                     Text(
                         text = "Ask Cosmic Guide About This Entry",
                         style = MaterialTheme.typography.labelMedium,
-                        color = AccentIvory,
+                        color = LabelPrimary,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
                         contentDescription = null,
-                        tint = AccentIvory,
+                        tint = LabelPrimary,
                         modifier = Modifier.size(16.dp)
                     )
                 }

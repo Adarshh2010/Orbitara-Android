@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.CosmicCard
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.glassmorphicBackground
 
 @Composable
 fun DailyCardPull(
@@ -65,10 +61,9 @@ fun DailyCardPull(
             .height(280.dp)
             .graphicsLayer {
                 rotationY = rotation
-                cameraDistance = 12f * density
+                cameraDistance = 16f * density
             }
-            .clickable(enabled = !isFlipped && !isLoading) {
-                haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.HarmonicPulse)
+            .cosmicPressable(enabled = !isFlipped && !isLoading) {
                 onCardClick()
             },
         contentAlignment = Alignment.Center
@@ -78,35 +73,37 @@ fun DailyCardPull(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(CardBackground)
-                    .padding(4.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(CardBackgroundElevated)
+                    .border(0.5.dp, SeparatorColor, RoundedCornerShape(18.dp))
+                    .padding(12.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(12.dp))
-                        .glassmorphicBackground(tint = SystemDarkSecondary.copy(alpha = 0.5f), grainAlpha = 0.04f)
-                        .border(1.dp, AccentIvory.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
+                        .clip(RoundedCornerShape(14.dp))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         if (isLoading) {
-                            androidx.compose.material3.CircularProgressIndicator(color = AccentIvory, strokeWidth = 3.dp, modifier = Modifier.size(36.dp))
+                            OrbitalResonancePulse(sizeDp = 64.dp, ringColor = Color.White)
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
                                 text = loadingTexts[loadingTextIndex],
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = AccentIvory,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LabelSecondary,
                                 textAlign = TextAlign.Center
                             )
                         } else {
+                            OrbitalResonancePulse(sizeDp = 80.dp, ringColor = Color.White)
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
-                                text = "Tap to reveal\ntoday's cosmic message",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = AccentIvory,
-                                textAlign = TextAlign.Center
+                                text = "TAP TO REVEAL DAILY INTENTION",
+                                style = OrbitaraEyebrow,
+                                color = LabelSecondary,
+                                textAlign = TextAlign.Center,
+                                letterSpacing = 1.2.sp
                             )
                         }
                     }
@@ -118,25 +115,12 @@ fun DailyCardPull(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { rotationY = 180f } // Fix mirrored text
-                    .clip(RoundedCornerShape(16.dp))
-                    .glassmorphicBackground(
-                        tint = when(card.category) {
-                            "blessing" -> SuccessGreen.copy(alpha = 0.15f)
-                            "warning" -> ErrorRed.copy(alpha = 0.15f)
-                            "action" -> AccentBlue.copy(alpha = 0.15f)
-                            else -> CardBackground.copy(alpha = 0.5f)
-                        },
-                        grainAlpha = 0.04f
-                    )
-                    .border(
-                        1.dp, 
-                        when(card.category) {
-                            "blessing" -> SuccessGreen.copy(alpha = 0.4f)
-                            "warning" -> ErrorRed.copy(alpha = 0.4f)
-                            "action" -> AccentBlue.copy(alpha = 0.4f)
-                            else -> AccentIvory.copy(alpha = 0.3f)
-                        },
-                        RoundedCornerShape(16.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(CardBackgroundElevated)
+                    .celestialBreathingBorder(
+                        shape = RoundedCornerShape(18.dp),
+                        baseColor = SeparatorColor,
+                        highlightColor = Color.White
                     )
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
@@ -145,21 +129,22 @@ fun DailyCardPull(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = card.title.uppercase(),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = AccentIvory,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp
+                        style = OrbitaraEyebrow,
+                        color = LabelSecondary,
+                        letterSpacing = 1.5.sp
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     Text(
                         text = card.message,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontFamily = OrbitaraSerifFamily,
+                            fontSize = 18.sp,
+                            lineHeight = 26.sp
+                        ),
                         color = LabelPrimary,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 24.sp
+                        textAlign = TextAlign.Center
                     )
                 }
             }
