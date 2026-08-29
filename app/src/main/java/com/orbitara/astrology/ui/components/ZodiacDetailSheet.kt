@@ -10,7 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -73,25 +74,52 @@ fun ZodiacDetailSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Symbol + Name header
+            val rulingPlanet = when (sign.name.lowercase()) {
+                "aries" -> "Mars"
+                "taurus" -> "Venus"
+                "gemini" -> "Mercury"
+                "cancer" -> "Moon"
+                "leo" -> "Sun"
+                "virgo" -> "Mercury"
+                "libra" -> "Venus"
+                "scorpio" -> "Mars"
+                "sagittarius" -> "Jupiter"
+                "capricorn" -> "Saturn"
+                "aquarius" -> "Saturn"
+                "pisces" -> "Jupiter"
+                else -> "Sun"
+            }
+
+            // Symbol + Name header with 3D Ruling Planet Sphere
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = sign.symbol,
-                    fontSize = 36.sp,
-                    color = AccentIvory,
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    PlanetSphereVisual(
+                        planetName = rulingPlanet,
+                        size = 48.dp,
+                        showAtmosphereGlow = true
+                    )
+                }
                 Spacer(modifier = Modifier.width(14.dp))
                 Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = sign.name,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = LabelPrimary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = sign.symbol,
+                            fontSize = 20.sp,
+                            color = LabelSecondary,
+                        )
+                    }
                     Text(
-                        text = sign.name,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = LabelPrimary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = sign.dateRange,
+                        text = "${sign.dateRange} · Ruled by $rulingPlanet",
                         style = MaterialTheme.typography.bodySmall,
                         color = LabelTertiary,
                     )
@@ -101,15 +129,14 @@ fun ZodiacDetailSheet(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(AccentBlue.copy(alpha = 0.15f))
+                            .background(Color.White.copy(alpha = 0.12f))
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
                             text = "YOUR SIGN",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AccentBlue,
+                            style = OrbitaraEyebrow,
+                            color = LabelPrimary,
                             fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
@@ -266,13 +293,13 @@ fun ZodiacDetailSheet(
                     Text(
                         text = "Ask about ${sign.name} energy",
                         style = MaterialTheme.typography.labelMedium,
-                        color = AccentBlue,
+                        color = LabelPrimary,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Icon(
-                        imageVector = Icons.Rounded.ArrowForward,
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                         contentDescription = null,
-                        tint = AccentBlue,
+                        tint = LabelPrimary,
                         modifier = Modifier.size(16.dp),
                     )
                 }
