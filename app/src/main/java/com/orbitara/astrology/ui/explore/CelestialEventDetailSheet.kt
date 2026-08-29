@@ -148,7 +148,7 @@ fun CelestialEventDetailSheet(
                     val typeIcon = when (event.type) {
                         CosmicEventsRepository.EventType.SOLAR_ECLIPSE -> Icons.Rounded.WbSunny
                         CosmicEventsRepository.EventType.LUNAR_ECLIPSE -> Icons.Rounded.NightsStay
-                        CosmicEventsRepository.EventType.METEOR_SHOWER -> Icons.Rounded.Flare
+                        CosmicEventsRepository.EventType.METEOR_SHOWER -> Icons.Rounded.WbTwilight
                         CosmicEventsRepository.EventType.CONJUNCTION -> Icons.Rounded.JoinInner
                         CosmicEventsRepository.EventType.OPPOSITION -> Icons.Rounded.CompareArrows
                         CosmicEventsRepository.EventType.SUPERMOON -> Icons.Rounded.Brightness7

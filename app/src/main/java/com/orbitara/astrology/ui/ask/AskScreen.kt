@@ -1129,14 +1129,14 @@ private fun UserBubble(text: String) {
                     transformOrigin = TransformOrigin(1f, 1f)
                 }
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 4.dp))
-                .background(Color(0xFF1B1D28))
-                .border(0.8.dp, AccentGold.copy(alpha = 0.35f), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 4.dp))
+                .background(Color(0xFF1C1C1E))
+                .border(0.8.dp, LabelPrimary.copy(alpha = 0.25f), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 4.dp))
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyLarge,
-                color = AccentIvory,
+                color = LabelPrimary,
                 textAlign = TextAlign.Start
             )
         }

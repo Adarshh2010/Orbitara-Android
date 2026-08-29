@@ -238,26 +238,19 @@ fun HomeScreen(
                         if (isPremium) {
                             Row(
                                 modifier = Modifier
-                                    .height(44.dp)
+                                    .height(36.dp)
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(AccentGold.copy(alpha = 0.15f))
-                                    .border(0.5.dp, AccentGold.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
-                                    .padding(horizontal = 10.dp),
+                                    .background(LabelPrimary.copy(alpha = 0.12f))
+                                    .border(0.5.dp, LabelPrimary.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                                    .padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Star,
-                                    contentDescription = "Pro Member",
-                                    tint = AccentGold,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "PRO",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = AccentGold,
+                                    color = LabelPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp
+                                    letterSpacing = 1.sp
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))
@@ -528,63 +521,94 @@ fun HomeScreen(
                                 }
                             } else {
                                 // Revealed State
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
                                             haptic.play(HapticFeedbackType.Selection)
                                             showCosmicInsightSheet = true
                                         }
+                                        .padding(vertical = 4.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
+                                    // Spaced Header Row
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Text(
-                                            text = dailyHoroscopeResult?.text?.take(70)?.plus("...")
-                                                ?: "Today's reading is unavailable right now.",
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = LabelPrimary,
-                                            lineHeight = 22.sp
+                                            text = "DAILY FOCUS · ${sign.name.uppercase()}",
+                                            style = OrbitaraEyebrow,
+                                            color = LabelSecondary,
+                                            letterSpacing = 1.2.sp
                                         )
-                                        Spacer(modifier = Modifier.height(16.dp))
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.clickable {
-                                                haptic.play(HapticFeedbackType.Selection)
-                                                showCosmicInsightSheet = true
-                                            }
-                                        ) {
+                                        Text(
+                                            text = todayDateString,
+                                            style = OrbitaraTechnical,
+                                            color = LabelTertiary,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(14.dp))
+
+                                    // Full-Width Generous Reading Excerpt
+                                    val horoscopeExcerpt = remember(dailyHoroscopeResult?.text) {
+                                        val raw = dailyHoroscopeResult?.text.orEmpty()
+                                        if (raw.length > 180) raw.take(180).trimEnd() + "..." else raw.ifBlank { "Today's reading is unavailable right now." }
+                                    }
+                                    Text(
+                                        text = horoscopeExcerpt,
+                                        style = androidx.compose.ui.text.TextStyle(
+                                            fontFamily = OrbitaraSerifFamily,
+                                            fontSize = 19.sp,
+                                            lineHeight = 28.sp,
+                                            letterSpacing = 0.2.sp
+                                        ),
+                                        color = LabelPrimary
+                                    )
+
+                                    Spacer(modifier = Modifier.height(18.dp))
+
+                                    // Bottom Row: "Read full reading →" and Monochrome Activity Rings
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(
-                                                text = "Read more",
+                                                text = "Read full reading",
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = AccentGold,
+                                                color = LabelPrimary,
                                                 fontWeight = FontWeight.SemiBold
                                             )
+                                            Spacer(modifier = Modifier.width(4.dp))
                                             Icon(
                                                 imageVector = Icons.Rounded.ChevronRight,
                                                 contentDescription = null,
-                                                tint = AccentGold,
+                                                tint = LabelPrimary,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
-                                    }
-                                    
-                                    Spacer(modifier = Modifier.width(16.dp))
-                                    
-                                    // Activity Rings
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        CosmicActivityRings(
-                                            loveScore = loveScore,
-                                            mindScore = mindScore,
-                                            careerScore = careerScore,
-                                            modifier = Modifier.size(72.dp)
-                                        )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            RingLegendItem("L", EnergyLove)
-                                            RingLegendItem("M", EnergyMind)
-                                            RingLegendItem("C", EnergyCareer)
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            CosmicActivityRings(
+                                                loveScore = loveScore,
+                                                mindScore = mindScore,
+                                                careerScore = careerScore,
+                                                modifier = Modifier.size(42.dp),
+                                                ringWidth = 4.dp,
+                                                spacing = 2.dp
+                                            )
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                RingLegendItem("L", EnergyLove)
+                                                RingLegendItem("M", EnergyMind)
+                                                RingLegendItem("C", EnergyCareer)
+                                            }
                                         }
                                     }
                                 }
@@ -858,18 +882,22 @@ fun HomeScreen(
                         Text(
                             text = stringResource(R.string.reading_scope_general, sign.name),
                             style = MaterialTheme.typography.labelMedium,
-                            color = AccentGold,
+                            color = LabelSecondary,
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                     }
                     Text(
                         text = dailyHoroscopeResult?.text.orEmpty(),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontFamily = OrbitaraSerifFamily,
+                            fontSize = 20.sp,
+                            lineHeight = 32.sp,
+                            letterSpacing = 0.3.sp
+                        ),
                         color = LabelPrimary,
-                        lineHeight = 24.sp,
                     )
                     
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(28.dp))
 
                     // ── TODAY'S COSMIC TIPS & GUIDANCE (Personalized) ──
                     val personalDasha = dailyHoroscopeResult?.personalNote?.takeIf { it.isNotBlank() }
@@ -879,49 +907,37 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(CosmicRadius.Large.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        Color(0xFF1E1A33).copy(alpha = 0.9f),
-                                        Color(0xFF141224).copy(alpha = 0.9f)
-                                    )
-                                )
-                            )
+                            .background(CardBackgroundElevated)
                             .border(
-                                width = 1.dp,
-                                brush = Brush.linearGradient(
-                                    listOf(
-                                        AccentGold.copy(alpha = 0.45f),
-                                        AccentBlue.copy(alpha = 0.3f),
-                                        Color.White.copy(alpha = 0.1f)
-                                    )
-                                ),
+                                width = 0.5.dp,
+                                color = SeparatorColor,
                                 shape = RoundedCornerShape(CosmicRadius.Large.dp)
                             )
-                            .padding(18.dp)
+                            .padding(20.dp)
                     ) {
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
-                                        .size(24.dp)
+                                        .size(26.dp)
                                         .clip(CircleShape)
-                                        .background(AccentGold.copy(alpha = 0.2f)),
+                                        .background(LabelPrimary.copy(alpha = 0.1f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Lightbulb,
                                         contentDescription = null,
-                                        tint = AccentGold,
+                                        tint = LabelPrimary,
                                         modifier = Modifier.size(14.dp)
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = "TIPS FOR YOUR DAY",
                                     style = OrbitaraEyebrow,
-                                    color = AccentGold,
-                                    fontWeight = FontWeight.Bold
+                                    color = LabelPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.2.sp
                                 )
                             }
                             
@@ -1248,7 +1264,7 @@ fun HomeScreen(
                                     .background(AccentBlue.copy(alpha = 0.2f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Rounded.Star, contentDescription = null, tint = AccentBlue, modifier = Modifier.size(22.dp))
+                                Icon(Icons.Rounded.Public, contentDescription = null, tint = LabelPrimary, modifier = Modifier.size(20.dp))
                             }
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
