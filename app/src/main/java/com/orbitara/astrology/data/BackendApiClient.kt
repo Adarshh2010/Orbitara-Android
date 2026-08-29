@@ -171,13 +171,6 @@ object BackendApiClient {
         requestId: String = UUID.randomUUID().toString(),
         surfaceErrors: Boolean = false,
     ): String? = withContext(Dispatchers.IO) {
-        if (!isBackendAvailable()) {
-            if (surfaceErrors) {
-                throw AskNetworkException(IllegalStateException("BACKEND_URL is not configured"))
-            }
-            return@withContext null
-        }
-
         // /ask rejects systemOverride > 12_000 characters with a 400, and this used to collapse
         // into the same generic REQUEST_FAILED card as a timeout. Clamping at the transport
         // boundary keeps large chart contexts diagnosable instead of masquerading as "chat broke".
@@ -193,6 +186,15 @@ object BackendApiClient {
                     raw.take(MAX_SYSTEM_OVERRIDE_CHARS)
                 }
             }
+
+        if (!isBackendAvailable()) {
+            val direct = fallbackToDirectGemini(prompt, boundedSystemOverride)
+            if (direct != null) return@withContext direct
+            if (surfaceErrors) {
+                throw AskNetworkException(IllegalStateException("BACKEND_URL is not configured"))
+            }
+            return@withContext null
+        }
 
         val (keywordTier, _) = ModelClassifier.classifyRequest(prompt, category)
         val tier = if (deepAnalysis) ModelTier.DEEP_REASONING else keywordTier

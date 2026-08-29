@@ -83,13 +83,13 @@ val GlassUltraThin = Color(0x0DFFFFFF)  // Subtle hint of glass
 
 val AccentIvory = Color(0xFFF5E6D3)
 val AccentIvoryMuted = Color(0xFFD4C4B0)
-val AccentBlue = Color(0xFF6E8EF0)
+val AccentBlue = Color(0xFF6882D8)
 val AccentBlueMuted = Color(0xFF4A6AD0)
-val AccentPurple = Color(0xFFA259FF)
+val AccentPurple = Color(0xFF9055E0)
 val AccentIndigo = Color(0xFF5E5CE6)
 val AccentTeal = Color(0xFF64D2FF)
 val AccentMint = Color(0xFF63E6BE)
-val AccentOrange = Color(0xFFFF9F0A)
+val AccentOrange = Color(0xFFE89420)
 
 // ── Text Colors (iOS Label Hierarchy) ──
 val LabelPrimary = Color(0xFFFFFFFF)
@@ -98,15 +98,15 @@ val LabelTertiary = Color(0xFF636366)
 val LabelQuaternary = Color(0xFF48484A)
 
 // ── Surface/Card Colors ──
-val CardBackground = Color(0xFF1C1C1E)
-val CardBackgroundElevated = Color(0xFF2C2C2E)
-val CardBackgroundSubtle = Color(0xFF161618)
-val CardWashTop = Color(0xFF252528)
-val CardWashBottom = Color(0xFF1C1C1E)
+val CardBackground = Color(0xFF0C0E14)
+val CardBackgroundElevated = Color(0xFF13151A)
+val CardBackgroundSubtle = Color(0xFF0A0C10)
+val CardWashTop = Color(0xFF1A1C23)
+val CardWashBottom = Color(0xFF0C0E14)
 
 // ── Separator & Fill (iOS System) ──
-val SeparatorColor = Color(0xFF38383A)
-val SeparatorOpaque = Color(0xFF545456)
+val SeparatorColor = Color(0xFF1E2330)
+val SeparatorOpaque = Color(0xFF2B3142)
 val SystemFill = Color(0x29787880)
 val TertiaryFill = Color(0x1E767680)
 
@@ -118,17 +118,17 @@ val InfoBlue = Color(0xFF0A84FF)
 val ErrorRed = Color(0xFFFF453A)
 
 // ── Energy Ring Colors ──
-val EnergyLove = Color(0xFFFF375F)       // Rose/Red — Love
-val EnergyMind = Color(0xFF30D158)       // Vivid Mint/Green — Mind
-val EnergyCareer = Color(0xFF5AC8FA)     // Celestial Cyan/Sky — Career
+val EnergyLove = Color(0xFFE84060)       // Rose/Red — Love
+val EnergyMind = Color(0xFF38B858)       // Sage Green — Mind
+val EnergyCareer = Color(0xFF58B0D8)     // Soft Cyan — Career
 
 // ── Gradient Tones ──
 val GradientDarkTop = Color(0xFF0C0C0E)
 val GradientDarkBottom = Color(0xFF111118)
 
 // ── Extended Colors ──
-val StardustGold = Color(0xFFFFD60A)
-val AccentGold = Color(0xFFFFD60A)
+val StardustGold = Color(0xFFE8C840)
+val AccentGold = Color(0xFFE8C840)
 val SystemDarkSecondary = Color(0xFF1C1C1E)
 val DeepSpace = Color(0xFF0A0A12)
 val BackgroundDark = Color(0xFF0C0C0E)
@@ -189,9 +189,9 @@ val GlassUltraThinLight = Color(0x08000000)
 // ── iOS-style Corner Radii (constants for consistency) ──
 object CosmicRadius {
     const val Small = 8      // Chips, tags
-    const val Medium = 12    // Buttons, inputs
-    const val Large = 16     // Cards
-    const val XLarge = 20    // Featured cards
+    const val Medium = 14    // Buttons, inputs
+    const val Large = 20     // Cards
+    const val XLarge = 24    // Featured cards
     const val Full = 50      // Pill buttons
 }
 

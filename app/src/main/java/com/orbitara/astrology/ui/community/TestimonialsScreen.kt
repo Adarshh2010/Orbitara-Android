@@ -108,6 +108,7 @@ val ASTROLOGY_SEEKER_STORIES = listOf(
 @Composable
 fun TestimonialsScreen(
     onNavigateBack: () -> Unit,
+    onContinue: (() -> Unit)? = null,
     onUnlockPro: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -547,8 +548,10 @@ fun TestimonialsScreen(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     GoldenButton(
-                        text = "Explore Your Birth Blueprint",
-                        onClick = onUnlockPro
+                        text = if (onContinue != null) "Continue to Generate Chart" else "Explore Your Birth Blueprint",
+                        onClick = {
+                            if (onContinue != null) onContinue() else onUnlockPro()
+                        }
                     )
                 }
             }

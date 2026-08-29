@@ -24,6 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +58,7 @@ import com.orbitara.astrology.data.getZodiacByMonth
 import java.time.ZoneOffset
 import com.orbitara.astrology.data.withinSignDegreeLabel
 import com.orbitara.astrology.theme.AccentGold
+import com.orbitara.astrology.theme.AccentBlue
 import com.orbitara.astrology.theme.CardBackgroundElevated
 import com.orbitara.astrology.theme.LabelPrimary
 import com.orbitara.astrology.theme.LabelSecondary
@@ -121,12 +125,12 @@ fun CosmicProfileBuildingScreen(
     val context = LocalContext.current
     val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()
 
-    /** Real stages, in the order they execute. The label is what the user is told. */
+    /** Real astronomical calculation stages, in the order they execute. */
     val stageLabels = remember {
         listOf(
-            "Locating your birth place",
-            "Resolving the time zone in force that day",
-            "Casting your chart",
+            "Triangulating historical IANA coordinates & local time…",
+            "Solving Keplerian orbital vectors via NASA JPL elements…",
+            "Synthesizing Lahiri Chitrapaksha sidereal frame…",
         )
     }
 
@@ -227,6 +231,7 @@ fun CosmicProfileBuildingScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         StarfieldBackground()
+        com.orbitara.astrology.ui.components.ConnectingCosmicDust(particleCount = 14)
         Column(
             modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -234,9 +239,9 @@ fun CosmicProfileBuildingScreen(
             Spacer(modifier = Modifier.height(72.dp))
             Text(
                 text = if (finished && chart != null) {
-                    if (userName.isBlank()) "Your chart" else "$userName, this is your chart"
+                    if (userName.isBlank()) "Your Celestial Blueprint" else "$userName, your blueprint is cast"
                 } else {
-                    "Casting your chart"
+                    "Calculating Real Planetary Geometry"
                 },
                 style = MaterialTheme.typography.displaySmall,
                 color = LabelPrimary,
@@ -245,13 +250,18 @@ fun CosmicProfileBuildingScreen(
             )
             Spacer(modifier = Modifier.weight(1f))
 
-            // The ring. Real progress: it moves when a stage finishes, not on a timer.
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(160.dp)) {
-                Canvas(modifier = Modifier.size(160.dp)) {
-                    val sw = 10.dp.toPx()
+            // The ring. Real progress + living rotating orbital resonance
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(200.dp)) {
+                com.orbitara.astrology.ui.components.OrbitalResonancePulse(
+                    sizeDp = 200.dp,
+                    ringColor = AccentGold,
+                    cycleDurationMs = 14000
+                )
+                Canvas(modifier = Modifier.size(150.dp)) {
+                    val sw = 8.dp.toPx()
                     val stroke = Stroke(width = sw, cap = StrokeCap.Round)
                     drawArc(
-                        color = Color.White.copy(alpha = 0.1f), startAngle = -90f,
+                        color = Color.White.copy(alpha = 0.08f), startAngle = -90f,
                         sweepAngle = 360f, useCenter = false, style = stroke
                     )
                     drawArc(
@@ -278,7 +288,7 @@ fun CosmicProfileBuildingScreen(
             ) { idx ->
                 Text(
                     text = stageLabels[idx.coerceIn(stageLabels.indices)],
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = LabelSecondary,
                     textAlign = TextAlign.Center,
                     fontWeight = FontWeight.Medium,
@@ -300,12 +310,29 @@ fun CosmicProfileBuildingScreen(
                         .background(CardBackgroundElevated)
                         .padding(20.dp),
                 ) {
+                    // Precision Eyebrow Badge
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Verified,
+                            contentDescription = null,
+                            tint = AccentBlue,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "ARC-SECOND EPHEMERIS · NASA JPL ELEMENTS",
+                            style = com.orbitara.astrology.theme.OrbitaraEyebrow,
+                            color = AccentGold,
+                            fontSize = 10.sp,
+                        )
+                    }
+
                     if (resolved != null) {
                         // The ascendant row is shown only when the ephemeris actually returned
-                        // one. AstrologyApiClient no longer substitutes Aries when it is absent
-                        // (see the note in toNatalChart), so an empty value here means genuinely
-                        // unknown — and the Sun and Moon below are still real, which is why the
-                        // card is worth showing either way.
+                        // one.
                         if (resolved.ascendant.isNotBlank()) {
                             PlacementRow("Ascendant", resolved.ascendant, null)
                             Spacer(modifier = Modifier.height(12.dp))

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.ui.components.glassmorphicBackground
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -75,8 +76,7 @@ fun BottomNavBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(SystemDarkElevated)
-                .orbitaraGrain(alpha = 0.045f)
+                .glassmorphicBackground(tint = SystemDarkElevated.copy(alpha = 0.85f), grainAlpha = 0.05f)
                 .navigationBarsPadding(),
             contentAlignment = Alignment.Center
         ) {
@@ -85,7 +85,7 @@ fun BottomNavBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(0.5.dp)
-                    .background(SeparatorOpaque)
+                    .background(SeparatorColor)
                     .align(Alignment.TopCenter),
             )
 

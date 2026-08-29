@@ -287,22 +287,7 @@ fun PremiumScreen(
             )
         },
         details = { ProDetails(story.palette) },
-        footerExtra = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                PaywallTextAction(
-                    label = "Restore purchases",
-                    enabled = !processing,
-                    onClick = { billing?.restorePurchases() },
-                )
-                onNavigateToCredits?.let { navigate ->
-                    PaywallTextAction(
-                        label = "Use question credits instead",
-                        enabled = !processing,
-                        onClick = navigate,
-                    )
-                }
-            }
-        },
+        footerExtra = null,
     )
 }
 

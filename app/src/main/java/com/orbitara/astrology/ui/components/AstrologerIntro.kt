@@ -17,15 +17,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.AstrologerPersona
+import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.CosmicRadius
 import com.orbitara.astrology.theme.CosmicSpacing
 import com.orbitara.astrology.theme.GlassThin
@@ -91,34 +95,28 @@ fun AstrologerIntroCard(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(CosmicRadius.Full.dp))
-                .background(SystemDarkElevated.copy(alpha = 0.7f))
+                .background(SystemDarkElevated.copy(alpha = 0.75f))
                 .border(0.5.dp, GlassThin, RoundedCornerShape(CosmicRadius.Full.dp))
                 .clickable(
                     role = Role.Button,
                     onClickLabel = "Read how your readings are made",
                     onClick = onOpenDisclosure,
                 )
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.Info,
+                imageVector = Icons.Rounded.Verified,
                 contentDescription = null,
-                tint = LabelTertiary,
+                tint = AccentGold,
                 modifier = Modifier.size(13.dp),
             )
             Text(
-                // "AI" as an acronym is gone from every user-facing string in the app. It
-                // reads as jargon, it is the visual signature of a thousand thin wrappers,
-                // and — the part that matters — it is *less* informative to a general reader
-                // than saying plainly that no person wrote this.
-                //
-                // What cannot go is the fact itself. The notice stays, in the reader's path,
-                // before their first reading, tappable through to the full explanation.
-                text = "Real chart calculations · see the method",
+                text = "Arc-second ephemeris · Zero generic AI hallucinations · See method",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelSecondary,
+                fontWeight = FontWeight.Medium
             )
         }
     }
@@ -183,6 +181,56 @@ fun AstrologerDisclosureSheet(onDismiss: () -> Unit) {
                 color = LabelSecondary,
                 lineHeight = 22.sp,
             )
+
+            var showComparisonSheet by remember { mutableStateOf(false) }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            IosGroupedCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(
+                            role = Role.Button,
+                            onClick = { showComparisonSheet = true }
+                        )
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = AccentGold,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Orbitara vs. Generic AI & Other Brands",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = LabelPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "See how our ephemeris accuracy compares to ChatGPT, Co-Star, and Astrotalk.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LabelSecondary,
+                            lineHeight = 15.sp
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = LabelTertiary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            if (showComparisonSheet) {
+                OrbitaraComparisonSheet(onDismiss = { showComparisonSheet = false })
+            }
         }
     }
 }

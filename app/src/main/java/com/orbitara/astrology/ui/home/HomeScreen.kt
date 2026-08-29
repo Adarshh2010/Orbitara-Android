@@ -214,6 +214,7 @@ fun HomeScreen(
             )
         } else if (motionPolicy.allowAmbientParticles) {
             StarfieldBackground(modifier = Modifier.fillMaxSize())
+            ConnectingCosmicDust(particleCount = 12)
         }
 
         Column(
@@ -400,6 +401,7 @@ fun HomeScreen(
                         title = "$greeting,\n$firstName",
                         subtitle = transitSubtitle(liveSky, sign)
                             ?: "${sign.symbol} ${sign.name} Sun",
+                        serifTitle = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = CosmicSpacing.Medium.dp)
@@ -410,8 +412,49 @@ fun HomeScreen(
 
             // ── All content below ──
                 Column(modifier = Modifier.padding(bottom = 100.dp).entrance(1, entrance)) {
+                    // ── LIVE SKY (Hero Card) ──
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(end = CosmicSpacing.Medium.dp)
+                    ) {
+                        SectionHeader("LIVE SKY")
+                        if (isCosmicWeatherUnread && liveSky.hasLiveData) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFF3B30))
+                            )
+                        }
+                    }
+
+                    when (val sky = liveSky) {
+                        is LiveSkyState.Loading -> LiveSkyLoadingRow()
+
+                        is LiveSkyState.Unavailable -> Box(
+                            modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
+                        ) {
+                            LiveSkyUnavailableCard(
+                                reason = sky.reason,
+                                onRetry = { skyReloadToken += 1 }
+                            )
+                        }
+
+                        is LiveSkyState.Live -> LiveSkyPlanetRow(
+                            sky = sky,
+                            onSelect = { p ->
+                                UserManager.markCosmicWeatherRead(context, cacheDateKey)
+                                isCosmicWeatherUnread = false
+                                selectedWeatherPlanet = p
+                                showWeatherSheet = true
+                            }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(28.dp))
                     
-                    // ── DAILY HOROSCOPE (Hero Card) ──
+                    // ── DAILY HOROSCOPE ──
                     SectionHeader("TODAY'S HOROSCOPE")
 
                     Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
@@ -550,35 +593,7 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // ── HOROSCOPE VARIETY CHIPS ──
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = CosmicSpacing.Medium.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val varieties = listOf(
-                            "Daily" to "Give me today's detailed daily horoscope",
-                            "Love" to "What does my chart say about love and relationships today?",
-                            "Career" to "How are the planets influencing my career today?",
-                            "Weekly" to "Give me a detailed 7-day weekly forecast",
-                            "Monthly" to "What should I expect this month based on my chart?"
-                        )
-                        items(varieties.size, key = { varieties[it].first }) { index ->
-                            val (label, question) = varieties[index]
-                            HoroscopeVarietyChip(
-                                label = label,
-                                onClick = {
-                                    haptic.play(HapticFeedbackType.Selection)
-                                    SubscriptionManager.autoSubmitQuestion.value = question
-                                    onAskQuestion()
-                                }
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(28.dp))
 
 
 
@@ -634,54 +649,7 @@ fun HomeScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(28.dp))
 
-                    // ── COSMIC WEATHER ──
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(end = CosmicSpacing.Medium.dp)
-                    ) {
-                        SectionHeader("COSMIC WEATHER")
-                        // The unread dot is suppressed unless there is something real behind
-                        // it. A red badge over a "data unavailable" panel promises news and
-                        // delivers an error, which is worse than showing nothing.
-                        if (isCosmicWeatherUnread && liveSky.hasLiveData) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFFF3B30))
-                            )
-                        }
-                    }
-
-                    // Three states, and no fourth one that invents positions.
-                    when (val sky = liveSky) {
-                        is LiveSkyState.Loading -> LiveSkyLoadingRow()
-
-                        is LiveSkyState.Unavailable -> Box(
-                            modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
-                        ) {
-                            // Haptics come from Modifier.pressable inside the card's controls.
-                            LiveSkyUnavailableCard(
-                                reason = sky.reason,
-                                onRetry = { skyReloadToken += 1 }
-                            )
-                        }
-
-                        is LiveSkyState.Live -> LiveSkyPlanetRow(
-                            sky = sky,
-                            onSelect = { p ->
-                                UserManager.markCosmicWeatherRead(context, cacheDateKey)
-                                isCosmicWeatherUnread = false
-                                selectedWeatherPlanet = p
-                                showWeatherSheet = true
-                            }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(28.dp))
                     
                     // ── QUICK ORACLE ASK BAR ──
                     var quickAskQuery by remember { mutableStateOf("") }
@@ -744,60 +712,6 @@ fun HomeScreen(
                                     contentDescription = "Send message",
                                     tint = if (canSend) Color.White else LabelTertiary,
                                     modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(28.dp))
-
-                    // ── TRANSIT FORECAST ──
-                    SectionHeader("TRANSIT FORECAST")
-                    Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                        IosGroupedCard {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        haptic.play(HapticFeedbackType.Selection)
-                                        SubscriptionManager.autoSubmitQuestion.value = "Can you give me a detailed 7-day transit forecast for this week based on my chart?"
-                                        onAskQuestion()
-                                    }
-                                    .padding(vertical = 16.dp, horizontal = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        // "Real" dropped from the title. A product that has to
-                                        // assert its own data is real is telling on itself, and
-                                        // the claim was false in the branch below where the
-                                        // forecast was general.
-                                        text = "7-day transit forecast",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = LabelPrimary,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        // Named against the live sky, not against the birth
-                                        // place: transits are computed from where the observer
-                                        // is now, and the previous copy credited the forecast to
-                                        // a city the user may not have lived in for decades.
-                                        text = if (liveSky.hasLiveData) {
-                                            "Read against the current sky and your natal placements."
-                                        } else {
-                                            "Available once live sky data loads."
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = LabelSecondary,
-                                        lineHeight = 18.sp
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.Rounded.ChevronRight,
-                                    contentDescription = "Open forecast",
-                                    tint = LabelSecondary
                                 )
                             }
                         }

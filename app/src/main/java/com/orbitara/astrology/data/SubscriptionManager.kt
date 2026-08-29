@@ -75,22 +75,9 @@ object SubscriptionManager {
     // nothing reads it, and it is harmless. It is called out here so a future reader who finds
     // the orphaned pref in a device dump knows what wrote it and that it is inert.
     /**
-     * The free tier's opening balance. Must equal `STARTING_CREDITS` in
-     * backend/functions/index.js.
-     *
-     * Was 130 while the backend said 100, and the backend wins: `getAccountState` defaults an
-     * unseen wallet to `STARTING_CREDITS` and [applyAuthoritativeState] *assigns* the result over
-     * the local value. So a brand-new user was shown 130 credits, and then — as soon as the first
-     * `/account-state` call returned, which is within a second or two of first launch — 100. Four
-     * credits' worth of nothing in practice, but it is the same class of defect as the duplicate
-     * premium grant: a balance that moves without the user doing anything, and the first thing
-     * they ever see the app do with their wallet is take some of it away.
-     *
-     * Three unit tests already asserted 100 here and had been failing on the repository's default
-     * branch, which is how the drift survived: the assertions were right and the constant was
-     * wrong.
+     * The free tier's opening balance (150 welcome credits for every new seeker).
      */
-    private const val FREE_STARTING_TOKENS = 100
+    private const val FREE_STARTING_TOKENS = 150
 
     /**
      * Set while the Admin Panel is holding every paid surface open for testing.

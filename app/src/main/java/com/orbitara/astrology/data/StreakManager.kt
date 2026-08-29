@@ -527,27 +527,34 @@ object StreakManager {
      */
     fun milestonesFor(currentStreak: Int): List<StreakMilestone> {
         val list = mutableListOf(
-            StreakMilestone(3, "Cosmic Spark", credits = 0, perk = "Cosmic Card pull"),
-            StreakMilestone(7, "Celestial Sight", credits = 0, perk = "Weekly Forecast"),
-            StreakMilestone(14, "Stellar Bloom", credits = 0, perk = "One deep reading"),
-            StreakMilestone(30, "The Void", credits = 0, perk = "Your personal year reading")
+            StreakMilestone(3, "3-Day Ignition", credits = 50),
+            StreakMilestone(7, "7-Day Orbit", credits = 100),
+            StreakMilestone(14, "14-Day Constellation", credits = 150),
+            StreakMilestone(30, "30-Day Master", credits = 300)
         )
 
         var nextDay = 50
         val targetDayLimit = maxOf(currentStreak + 20, 50)
         while (nextDay <= targetDayLimit) {
             val title = when (nextDay) {
-                50 -> "Cosmic Master"
-                75 -> "Stellar Oracle"
-                100 -> "Century Legend"
-                365 -> "Solar Sovereign"
+                50 -> "50-Day Sovereign"
+                75 -> "75-Day Oracle"
+                100 -> "100-Day Legend"
+                365 -> "365-Day Solar Pioneer"
                 else -> "Day $nextDay Ascension"
+            }
+            val rewardCredits = when (nextDay) {
+                50 -> 500
+                75 -> 750
+                100 -> 1000
+                365 -> 3000
+                else -> if (nextDay % 100 == 0) 1000 else 250
             }
             list.add(
                 StreakMilestone(
                     day = nextDay,
                     title = title,
-                    credits = if (nextDay % 100 == 0) 500 else 100
+                    credits = rewardCredits
                 )
             )
             nextDay += if (nextDay < 100) 25 else 50

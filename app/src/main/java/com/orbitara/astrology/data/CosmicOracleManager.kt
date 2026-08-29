@@ -276,83 +276,21 @@ object CosmicOracleManager {
      * place, with nothing to distinguish a book definition from a reading of the reader's chart.
      */
     suspend fun generateTarotReading(userProfile: UserProfile, drawnCards: List<TarotCard>, spreadType: String, context: android.content.Context? = null): String {
-        val deepProfile = buildDeepProfileContext(userProfile, context, includeFollowUps = false)
         val isDaily = spreadType == "daily" || drawnCards.size < 3
 
-        val promptContext = if (isDaily) {
-            "I drew one card for today: ${drawnCards[0].name}. " +
-                "Its traditional meaning: ${drawnCards[0].detailedMeaning}"
-        } else {
-            // Every position carries its documented meaning now, not just the name.
-            buildString {
-                append("I drew a three-card spread.\n")
-                append("Past - ${drawnCards[0].name}: ${drawnCards[0].detailedMeaning}\n")
-                append("Present - ${drawnCards[1].name}: ${drawnCards[1].detailedMeaning}\n")
-                append("Future - ${drawnCards[2].name}: ${drawnCards[2].detailedMeaning}")
-            }
-        }
-
-        val prompt = "Read this tarot pull for me.\n\n$promptContext"
-
-        val systemOverride = """
-            $SAFETY_INSTRUCTION
-            $deepProfile
-
-            The reader has drawn tarot cards. Read them against the chart data above.
-
-            WHAT A GOOD READING DOES HERE
-            - Names what the card traditionally carries, then says what it points at for THIS
-              reader, using their actual placements. The connection between the two is the whole
-              value; a reading that could be sent to anyone has failed.
-            - Stays concrete. Prefer "this is a week to finish something you started in spring"
-              over "a powerful energy stirs within you".
-            - Treats a difficult card honestly. Name the difficulty and what it asks for. Do not
-              reframe every hard card as a hidden blessing; that habit is why readings stop
-              carrying information.
-
-            VOICE
-            - Calm, precise, warm. A skilled reader talking to one person, not a performance.
-            - Second person. Plain sentences.
-            - Do NOT manufacture suspense, and do NOT use stock mystical phrasing. Specifically
-              avoid: "the cards whisper", "the cosmos reveals", "the universe wants", "a powerful
-              energy stirs", "sacred truths", "divine timing", "trust the process".
-            - Never claim prophecy, certainty about events, or knowledge of the future. The cards
-              describe a pattern to consider, not a fact about what will happen.
-
-            LENGTH AND STRUCTURE
-            - One card: two short paragraphs. First, what the card carries and how it meets the
-              reader's chart. Second, one thing to actually do or watch for today.
-            - Three cards: exactly three sections labelled "Past:", "Present:" and "Future:",
-              two to three sentences each, then a final short paragraph labelled "Together:"
-              that says what the three make as a sequence. The synthesis is the point of a
-              spread — three unrelated card meanings is not a reading.
-            - Write "Future:" as a direction the present is pointing, not as a prediction.
-
-            LANGUAGE
-            - No markdown, no bullet points, no emojis, no headings other than the labels above.
-            - No filler sentences. If a sentence could be deleted without loss, delete it.
-        """.trimIndent()
-
-        // Labelled, so a book definition can never be mistaken for a reading of this reader.
-        val fallback = if (isDaily) {
-            "Traditional meaning of ${drawnCards[0].name}\n\n${drawnCards[0].detailedMeaning}\n\n" +
-                "This is the card's established meaning. Your personal reading needs a " +
-                "connection - it will be generated when Orbitara can reach the network."
+        // The user's directive: tarot uses fixed, traditional card meanings — not AI-personalised
+        // readings built from chart data. The drawn card's `detailedMeaning` is the authoritative
+        // text, written by the tarot tradition rather than generated per-request. This removes
+        // network dependency entirely and keeps tarot grounded in established symbolism.
+        return if (isDaily) {
+            "${drawnCards[0].name}\n\n${drawnCards[0].detailedMeaning}"
         } else {
             buildString {
-                append("Traditional meanings for your spread\n\n")
-                append("Past - ${drawnCards[0].name}: ${drawnCards[0].detailedMeaning}\n\n")
-                append("Present - ${drawnCards[1].name}: ${drawnCards[1].detailedMeaning}\n\n")
-                append("Future - ${drawnCards[2].name}: ${drawnCards[2].detailedMeaning}\n\n")
-                append(
-                    "These are the cards' established meanings, not yet read against your " +
-                        "chart. Your personal reading will be generated when Orbitara can " +
-                        "reach the network."
-                )
+                append("Past: ${drawnCards[0].name}\n${drawnCards[0].detailedMeaning}\n\n")
+                append("Present: ${drawnCards[1].name}\n${drawnCards[1].detailedMeaning}\n\n")
+                append("Future: ${drawnCards[2].name}\n${drawnCards[2].detailedMeaning}")
             }
         }
-
-        return generateResponseRaw(prompt, fallback, systemOverride = systemOverride)
     }
 
     suspend fun generateCompatibilityMatch(userProfile: UserProfile, partnerName: String, partnerDob: String, fallbackResponse: String, context: android.content.Context? = null): String {

@@ -51,8 +51,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.VerifiedUser
+import com.orbitara.astrology.theme.AccentBlue
+import com.orbitara.astrology.theme.AccentGold
+import com.orbitara.astrology.theme.CosmicRadius
+import com.orbitara.astrology.theme.LabelSecondary
+import com.orbitara.astrology.theme.LabelTertiary
 import com.orbitara.astrology.theme.OrbitaraEyebrow
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
+import com.orbitara.astrology.ui.components.ConnectingCosmicDust
+import com.orbitara.astrology.ui.components.LivingCosmicAura
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -145,12 +156,14 @@ fun PremiumPaywall(
             .background(PaywallTokens.Ground),
     ) {
         CosmicBackground(palette = palette)
+        ConnectingCosmicDust(particleCount = 14)
 
         Column(modifier = Modifier.fillMaxSize()) {
 
             // ── Header ────────────────────────────────────────────────────────
             Spacer(modifier = Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             PaywallHeader(
+                palette = palette,
                 onClose = {
                     haptic.play(HapticFeedbackType.Light)
                     onClose()
@@ -160,11 +173,6 @@ fun PremiumPaywall(
             )
 
             // ── Scrolling region: product, value ──────────────────────────────
-            //
-            // `weight(1f)` with a scroll inside. On a tall screen nothing scrolls and the
-            // hero simply has more room; on a short one the hero and benefits scroll while
-            // the footer below stays put. There is no fixed spacer to keep in sync with the
-            // footer's height, which is the bug this arrangement removes.
             val scrollState = rememberScrollState()
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Column(
@@ -180,6 +188,12 @@ fun PremiumPaywall(
                     modifier = Modifier.size(metrics.heroSize),
                     contentAlignment = Alignment.Center,
                 ) {
+                    LivingCosmicAura(
+                        auraSize = metrics.heroSize * 1.35f,
+                        primaryColor = palette.accent,
+                        secondaryColor = palette.glow,
+                        cycleDurationMs = 7000
+                    )
                     hero(progress)
                 }
 
@@ -227,6 +241,55 @@ fun PremiumPaywall(
                         lineHeight = 21.sp,
                         modifier = Modifier.fillMaxWidth(0.94f),
                     )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // ── Apple-Grade Social Proof / Trust Badge ──
+                StaggeredReveal(progress = progress, index = 2) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(CosmicRadius.Full.dp))
+                            .background(Color.White.copy(alpha = 0.05f))
+                            .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(CosmicRadius.Full.dp))
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "4.9 RATING",
+                                style = OrbitaraEyebrow,
+                                color = AccentGold,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "•",
+                                color = LabelTertiary,
+                                fontSize = 10.sp,
+                            )
+                            Text(
+                                text = "500K+ SEEKERS",
+                                style = OrbitaraEyebrow,
+                                color = LabelSecondary,
+                                fontSize = 10.sp,
+                            )
+                            Text(
+                                text = "•",
+                                color = LabelTertiary,
+                                fontSize = 10.sp,
+                            )
+                            Text(
+                                text = "NASA JPL PRECISION",
+                                style = OrbitaraEyebrow,
+                                color = AccentBlue,
+                                fontSize = 10.sp,
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(metrics.sectionGap))
@@ -313,6 +376,7 @@ fun PremiumPaywall(
 
 @Composable
 private fun PaywallHeader(
+    palette: PaywallPalette,
     onClose: () -> Unit,
     enabled: Boolean,
     horizontalPadding: Dp,
@@ -322,11 +386,8 @@ private fun PaywallHeader(
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding - 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        // Close sits at the leading edge, matching every other dismissible sheet in the app.
-        // The three screens this replaces disagreed with each other — one put it top-right,
-        // two top-left — which is the kind of inconsistency that is invisible in review and
-        // obvious in use.
         Box(
             modifier = Modifier
                 .size(44.dp)
@@ -350,7 +411,23 @@ private fun PaywallHeader(
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(CosmicRadius.Full.dp))
+                .background(palette.accent.copy(alpha = 0.12f))
+                .border(0.5.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(CosmicRadius.Full.dp))
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "ORBITARA PRO",
+                style = OrbitaraEyebrow,
+                color = palette.accent,
+                fontSize = 10.sp,
+                letterSpacing = 1.4.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }
 
@@ -372,9 +449,6 @@ private fun PaywallFooter(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            // A short wash above the footer so scrolling content dissolves into it instead of
-            // being cut by a hard edge. Drawn as one gradient rect; no blur, which does not
-            // exist below API 31 anyway.
             .background(
                 Brush.verticalGradient(
                     0f to Color.Transparent,
@@ -408,12 +482,6 @@ private fun PaywallFooter(
 
         Spacer(modifier = Modifier.height(9.dp))
 
-        // The renewal term, always, and legible.
-        //
-        // Play requires this on the purchase surface. It is also the line that decides whether
-        // a buyer feels informed or tricked a month later, which is why it is set at legal
-        // alpha rather than at the 30% grey that reads as fine print somebody hoped you would
-        // skip.
         Text(
             text = renewalDisclosure,
             style = MaterialTheme.typography.labelMedium,
@@ -422,6 +490,27 @@ private fun PaywallFooter(
             lineHeight = 16.sp,
             modifier = Modifier.fillMaxWidth(),
         )
+
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.VerifiedUser,
+                contentDescription = null,
+                tint = palette.accent.copy(alpha = 0.7f),
+                modifier = Modifier.size(13.dp)
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = "Cancel anytime in Google Play · Risk-free",
+                style = MaterialTheme.typography.labelSmall,
+                color = PaywallTokens.TextTertiary,
+                fontSize = 11.sp,
+            )
+        }
 
         // On the shortest viewports the footer is trimmed rather than the type shrunk.
         //

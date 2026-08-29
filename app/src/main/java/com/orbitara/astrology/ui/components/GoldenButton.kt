@@ -2,6 +2,7 @@ package com.orbitara.astrology.ui.components
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -117,7 +118,7 @@ fun SecondaryButton(
         label = "ios_sec_button_scale",
     )
 
-    val shape = RoundedCornerShape(12.dp)
+    val shape = androidx.compose.foundation.shape.CircleShape
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -126,6 +127,11 @@ fun SecondaryButton(
             .clip(shape)
             .background(
                 if (enabled) CardBackgroundElevated else CardBackgroundElevated.copy(alpha = 0.3f)
+            )
+            .border(
+                width = 0.5.dp,
+                color = SeparatorOpaque.copy(alpha = 0.5f),
+                shape = shape
             )
             // See GoldenButton above for why the role is set here.
             .semantics { role = Role.Button }
