@@ -17,8 +17,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -96,7 +97,7 @@ fun SystemNoticeCard(
             Icons.Rounded.AccountBalanceWallet, "You're out of credits", StardustGold
         )
         SystemNoticeKind.PREMIUM_REQUIRED -> Triple(
-            Icons.Rounded.AutoAwesome, "Part of Orbitara Pro", StardustGold
+            Icons.Rounded.Lock, "Part of Orbitara Pro", StardustGold
         )
         SystemNoticeKind.SIGN_IN_REQUIRED -> Triple(
             Icons.Rounded.AccountBalanceWallet, stringResource(R.string.ask_sign_in_title), StardustGold
@@ -114,7 +115,7 @@ fun SystemNoticeCard(
             Icons.Rounded.CloudOff, "Couldn't complete that", LabelSecondary
         )
         SystemNoticeKind.SAFETY_BOUNDARY -> Triple(
-            Icons.Rounded.AutoAwesome, titleOverride ?: "Important guidance", AccentTeal
+            Icons.Rounded.Info, titleOverride ?: "Important guidance", AccentTeal
         )
     }
     val displayText = when (kind) {

@@ -612,7 +612,7 @@ fun ProfileScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    imageVector = Icons.Rounded.Verified,
                                     contentDescription = null,
                                     tint = AccentGold,
                                     modifier = Modifier.size(20.dp),

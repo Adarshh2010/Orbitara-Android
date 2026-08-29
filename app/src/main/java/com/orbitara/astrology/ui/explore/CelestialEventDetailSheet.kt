@@ -148,7 +148,7 @@ fun CelestialEventDetailSheet(
                     val typeIcon = when (event.type) {
                         CosmicEventsRepository.EventType.SOLAR_ECLIPSE -> Icons.Rounded.WbSunny
                         CosmicEventsRepository.EventType.LUNAR_ECLIPSE -> Icons.Rounded.NightsStay
-                        CosmicEventsRepository.EventType.METEOR_SHOWER -> Icons.Rounded.AutoAwesome
+                        CosmicEventsRepository.EventType.METEOR_SHOWER -> Icons.Rounded.Flare
                         CosmicEventsRepository.EventType.CONJUNCTION -> Icons.Rounded.JoinInner
                         CosmicEventsRepository.EventType.OPPOSITION -> Icons.Rounded.CompareArrows
                         CosmicEventsRepository.EventType.SUPERMOON -> Icons.Rounded.Brightness7
@@ -292,7 +292,7 @@ fun CelestialEventDetailSheet(
                             onAskAboutImpact(question)
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = AccentBlue,
+                            containerColor = AccentGold,
                         ),
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
@@ -300,16 +300,16 @@ fun CelestialEventDetailSheet(
                             .height(54.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
+                            imageVector = Icons.Rounded.Insights,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = Color.Black,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Know the Impact on You",
                             style = MaterialTheme.typography.titleSmall,
-                            color = Color.White,
+                            color = Color.Black,
                             fontWeight = FontWeight.Bold,
                         )
                     }

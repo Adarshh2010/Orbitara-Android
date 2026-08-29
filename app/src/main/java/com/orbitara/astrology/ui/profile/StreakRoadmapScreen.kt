@@ -1093,7 +1093,7 @@ private fun MysteryDialog(isFetching: Boolean, text: String, onDismiss: () -> Un
         containerColor = SystemDarkElevated,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = AccentPurple)
+                Icon(Icons.Rounded.Visibility, contentDescription = null, tint = AccentGold)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = "Cosmic Revelation", color = LabelPrimary)
             }
