@@ -6,7 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -292,7 +292,7 @@ fun PlanetPlacementSheet(
             colors = ButtonDefaults.buttonColors(containerColor = AccentGold)
         ) {
             Icon(
-                imageVector = Icons.Rounded.AutoAwesome,
+                imageVector = Icons.Rounded.Psychology,
                 contentDescription = null,
                 tint = Color.Black,
                 modifier = Modifier.size(16.dp)

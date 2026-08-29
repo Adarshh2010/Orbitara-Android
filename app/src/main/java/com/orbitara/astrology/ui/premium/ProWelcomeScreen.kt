@@ -31,9 +31,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.QuestionAnswer
 import androidx.compose.material3.Icon
@@ -231,7 +231,7 @@ fun ProWelcomeScreen(
                     "Every placement, house and nakshatra, computed from your exact birth time",
                 ),
                 Triple(
-                    Icons.Rounded.AutoAwesome,
+                    Icons.Rounded.Schedule,
                     "Deeper daily readings",
                     "Read against your own chart and today's transits, not your sun sign",
                 ),

@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.QuestionAnswer
@@ -447,7 +447,7 @@ private val ProBenefits = listOf(
             "reports included.",
     ),
     Benefit(
-        icon = Icons.Rounded.AutoAwesome,
+        icon = Icons.Rounded.Explore,
         label = "The readings most people never see",
         detail = "Palmistry, numerology, vastu, gemstones and the full tarot spread.",
     ),
