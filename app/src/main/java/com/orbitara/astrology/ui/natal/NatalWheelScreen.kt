@@ -29,6 +29,7 @@ import com.orbitara.astrology.ui.components.IosGroupedCard
 import com.orbitara.astrology.ui.components.IosRowDivider
 import com.orbitara.astrology.ui.components.CelestialNode
 import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.ui.components.cosmicPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
@@ -90,7 +91,7 @@ fun NatalWheelScreen(
                     Text(
                         text = "SIDEREAL LAHIRI • NASA JPL EPHEMERIS",
                         style = OrbitaraEyebrow,
-                        color = AccentGold
+                        color = LabelSecondary
                     )
                     Text(
                         text = "Interactive 360° Wheel",
@@ -108,7 +109,7 @@ fun NatalWheelScreen(
                         .height(350.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = AccentGold, modifier = Modifier.size(32.dp))
+                    CircularProgressIndicator(color = LabelPrimary, modifier = Modifier.size(32.dp))
                 }
             } else {
                 // ── Interactive Natal Wheel ──
@@ -280,14 +281,14 @@ private fun BigThreeCard(
             .clip(RoundedCornerShape(16.dp))
             .background(SystemDarkElevated)
             .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-            .pressable(haptic = HapticFeedbackType.Selection) {
+            .cosmicPressable {
                 onClick()
             }
             .padding(12.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CelestialNode(planet = planet, size = 44.dp, showGlow = false, showGlyph = false)
+            CelestialNode(planet = planet, size = 44.dp, showGlow = false, showGlyph = false, useDetailedSphere = true)
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = title,

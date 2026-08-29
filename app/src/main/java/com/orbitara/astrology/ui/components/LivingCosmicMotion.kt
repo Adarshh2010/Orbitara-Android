@@ -17,9 +17,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.orbitara.astrology.theme.LabelPrimary
+import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.AccentGold
-import com.orbitara.astrology.theme.AccentBlue
-import com.orbitara.astrology.theme.AccentPurple
 import com.orbitara.astrology.utils.LocalMotionPolicy
 import kotlin.math.cos
 import kotlin.math.sin
@@ -37,8 +37,8 @@ import kotlin.math.sin
 @Composable
 fun LivingCosmicAura(
     modifier: Modifier = Modifier,
-    primaryColor: Color = AccentGold,
-    secondaryColor: Color = AccentPurple,
+    primaryColor: Color = LabelPrimary,
+    secondaryColor: Color = LabelSecondary,
     auraSize: Dp = 320.dp,
     cycleDurationMs: Int = 7500,
 ) {
@@ -179,7 +179,7 @@ fun OrbitalResonancePulse(
 
         // Mid ring
         drawCircle(
-            color = AccentBlue.copy(alpha = 0.09f),
+            color = LabelSecondary.copy(alpha = 0.12f),
             center = center,
             radius = midRadius,
             style = Stroke(width = 0.75.dp.toPx())
@@ -213,7 +213,7 @@ fun OrbitalResonancePulse(
         val nodeMidX = center.x + (midRadius * cos(radMid)).toFloat()
         val nodeMidY = center.y + (midRadius * sin(radMid)).toFloat()
         drawCircle(
-            color = AccentBlue.copy(alpha = 0.8f),
+            color = LabelSecondary.copy(alpha = 0.75f),
             radius = 2.5.dp.toPx(),
             center = Offset(nodeMidX, nodeMidY)
         )
@@ -255,7 +255,7 @@ fun ConnectingCosmicDust(
                 alpha = 0.15f + random.nextFloat() * 0.35f,
                 colorTint = when (random.nextInt(3)) {
                     0 -> AccentGold
-                    1 -> AccentBlue
+                    1 -> LabelSecondary
                     else -> Color.White
                 }
             )

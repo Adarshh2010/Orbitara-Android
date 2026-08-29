@@ -129,47 +129,37 @@ data class PaywallPalette(
          * clarification most worth making on these screens.
          */
         val Chart = PaywallPalette(
-            accent = StardustGold,
-            glow = Color(0xFF6E5828),
-            onAccent = Color(0xFF120E06),
+            accent = Color(0xFFFFFFFF),
+            glow = Color(0xFF242428),
+            onAccent = Color(0xFF000000),
         )
 
-        /**
-         * Restrained indigo-violet — Orbitara Pro.
-         *
-         * A violet that stops well short of the saturated purple that reads as generic. The
-         * glow is desaturated deliberately: at full chroma behind a hero it becomes the
-         * "AI purple blob" this design is trying not to be.
-         */
         val Pro = PaywallPalette(
-            accent = Color(0xFFA8A0F0),
-            glow = Color(0xFF2A2560),
-            onAccent = Color(0xFF0B0920),
+            accent = Color(0xFFFFFFFF),
+            glow = Color(0xFF242428),
+            onAccent = Color(0xFF000000),
         )
 
-        /** Two-people surfaces. Warm rose, used sparingly — never a pink gradient wash. */
         val Relationship = PaywallPalette(
-            accent = Color(0xFFF0899F),
-            glow = Color(0xFF54202F),
-            onAccent = Color(0xFF1B0A0F),
+            accent = Color(0xFFFFFFFF),
+            glow = Color(0xFF242428),
+            onAccent = Color(0xFF000000),
         )
 
-        /** Tarot. Cooler and more nocturnal than Pro, to match the card imagery. */
         val Tarot = PaywallPalette(
-            accent = Color(0xFF8FB6F5),
-            glow = Color(0xFF1B2E58),
-            onAccent = Color(0xFF08111F),
+            accent = Color(0xFFFFFFFF),
+            glow = Color(0xFF242428),
+            onAccent = Color(0xFF000000),
         )
 
-        /** Credits. Neutral warm, because credits are a utility, not a headline product. */
         val Credits = PaywallPalette(
-            accent = StardustGold,
-            glow = Color(0xFF3D3A2A),
-            onAccent = Color(0xFF120E06),
+            accent = Color(0xFFFFFFFF),
+            glow = Color(0xFF242428),
+            onAccent = Color(0xFF000000),
         )
 
-        /** The second identity on a two-person surface: "you", against their rose. */
-        val CounterpartBlue: Color = AccentBlue
+        /** The second identity on a two-person surface: silver-slate. */
+        val CounterpartBlue: Color = Color(0xFFD0D0D8)
 
     }
 }

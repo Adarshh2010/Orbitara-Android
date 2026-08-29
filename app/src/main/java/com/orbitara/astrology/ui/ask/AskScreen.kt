@@ -63,6 +63,8 @@ import com.orbitara.astrology.ui.components.glassmorphicBackground
 import com.orbitara.astrology.ui.components.AnimatedCosmicAura
 import com.orbitara.astrology.ui.components.ConnectingCosmicDust
 import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.ui.components.cosmicPressable
+import com.orbitara.astrology.ui.components.celestialBreathingBorder
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.orbitara.astrology.utils.LocalMotionPolicy
@@ -573,8 +575,7 @@ fun AskScreen(
                                 color = if (isSelected) AccentGold else SeparatorColor,
                                 shape = RoundedCornerShape(CosmicRadius.Large.dp)
                             )
-                            .clickable {
-                                haptic.play(HapticFeedbackType.Selection)
+                            .cosmicPressable {
                                 viewModel.setCategory(category) // All categories free to browse
                             }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -971,9 +972,9 @@ fun AskScreen(
                     )
                     val sendColor by animateColorAsState(
                         targetValue = when {
-                            isInCooldown -> AccentGold.copy(alpha = 0.2f)
-                            canSend -> AccentGold
-                            else -> SystemDarkGrouped
+                            isInCooldown -> LabelPrimary.copy(alpha = 0.2f)
+                            canSend -> LabelPrimary
+                            else -> Color(0xFF1E1E22)
                         },
                         animationSpec = tween(220),
                         label = "sendColor"
@@ -985,12 +986,10 @@ fun AskScreen(
                             .scale(sendScale)
                             .clip(CircleShape)
                             .background(sendColor)
-                            .clickable(
+                            .cosmicPressable(
                                 enabled = canSend,
-                                interactionSource = sendInteraction,
-                                indication = null
+                                hapticType = HapticFeedbackType.Medium
                             ) {
-                                haptic.play(HapticFeedbackType.Medium)
                                 submitQuestion(inputQuery)
                             },
                         contentAlignment = Alignment.Center

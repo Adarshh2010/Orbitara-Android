@@ -45,19 +45,25 @@ fun PlacementsCarousel(
                     .clip(RoundedCornerShape(CosmicRadius.Large.dp))
                     .background(CardBackgroundElevated)
                     .border(0.5.dp, SeparatorColor, RoundedCornerShape(CosmicRadius.Large.dp))
-                    .clickable {
-                        haptic.play(HapticFeedbackType.Light)
+                    .cosmicPressable {
                         onPlanetClick(planet)
                     }
                     .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                CelestialNode(
-                    planet = planet,
-                    size = 56.dp,
-                    showGlow = false,
-                    showGlyph = true
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    SubtleCelestialHalo(
+                        sizeDp = 64.dp,
+                        haloColor = Color.White
+                    )
+                    CelestialNode(
+                        planet = planet,
+                        size = 50.dp,
+                        showGlow = false,
+                        showGlyph = false,
+                        useDetailedSphere = true
+                    )
+                }
                 
                 Spacer(modifier = Modifier.height(12.dp))
                 

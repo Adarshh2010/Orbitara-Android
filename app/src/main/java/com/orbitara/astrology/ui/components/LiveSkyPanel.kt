@@ -212,12 +212,23 @@ private fun LivePlanetRow(planet: PlanetaryTransitEngine.LivePlanet) {
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = planet.symbol,
-            style = MaterialTheme.typography.bodyMedium,
-            color = AccentGold,
-            modifier = Modifier.widthIn(min = 20.dp),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.widthIn(min = 34.dp)
+        ) {
+            PlanetSphereVisual(
+                planetName = planet.name,
+                size = 18.dp,
+                showAtmosphereGlow = false
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = planet.symbol,
+                style = MaterialTheme.typography.bodyMedium,
+                color = LabelPrimary,
+            )
+        }
+        Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = planet.name,
             style = MaterialTheme.typography.bodySmall,

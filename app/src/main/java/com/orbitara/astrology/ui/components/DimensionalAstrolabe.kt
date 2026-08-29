@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
@@ -282,7 +283,7 @@ fun DimensionalAstrolabe(
                     style = Stroke(0.8.dp.toPx())
                 )
                 drawCircle(
-                    color = AccentGold.copy(alpha = 0.7f),
+                    color = LabelPrimary.copy(alpha = 0.8f),
                     radius = 2.5.dp.toPx(),
                     center = center
                 )
@@ -316,12 +317,32 @@ fun DimensionalAstrolabe(
                         }
                 ) {
                     val isSelected = selectedPlanet?.name.equals(planet.name, ignoreCase = true)
-                    CelestialNode(
-                        planet = planet,
-                        size = nodeSizeDp,
-                        showGlow = isSelected,
-                        showGlyph = true
+                    val nodeScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.22f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "nodeScale"
                     )
+                    Box(
+                        modifier = Modifier.scale(nodeScale),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isSelected) {
+                            SubtleCelestialHalo(
+                                sizeDp = nodeSizeDp * 1.5f,
+                                haloColor = Color.White
+                            )
+                        }
+                        CelestialNode(
+                            planet = planet,
+                            size = if (isSelected) nodeSizeDp * 1.2f else nodeSizeDp,
+                            showGlow = isSelected,
+                            showGlyph = !isSelected,
+                            useDetailedSphere = isSelected
+                        )
+                    }
                 }
             }
         }
