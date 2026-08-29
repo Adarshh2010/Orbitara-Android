@@ -602,7 +602,7 @@ fun ExploreScreen(
                             Text(
                                 text = "NATAL CHART • SIDEREAL LAHIRI",
                                 style = OrbitaraEyebrow,
-                                color = AccentBlue,
+                                color = AccentGold,
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -622,7 +622,7 @@ fun ExploreScreen(
                         Icon(
                             imageVector = Icons.Rounded.ChevronRight,
                             contentDescription = null,
-                            tint = AccentBlue.copy(alpha = 0.7f),
+                            tint = AccentGold.copy(alpha = 0.85f),
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -871,7 +871,7 @@ fun ExploreScreen(
                                     )
                                     .border(
                                         1.dp,
-                                        if (zodiac.name == sign?.name) AccentBlue.copy(alpha = 0.5f) else Color.Transparent,
+                                        if (zodiac.name == sign?.name) AccentGold.copy(alpha = 0.6f) else Color.Transparent,
                                         RoundedCornerShape(CosmicRadius.Medium.dp)
                                     )
                                     .pressable(haptic = HapticFeedbackType.Selection) {
@@ -1077,13 +1077,13 @@ private fun ProBadge() {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(CosmicRadius.Small.dp))
-            .background(AccentBlue.copy(alpha = 0.15f))
+            .background(AccentGold.copy(alpha = 0.16f))
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Text(
             text = "PRO",
             style = OrbitaraEyebrow,
-            color = AccentBlue,
+            color = AccentGold,
             fontSize = 10.sp
         )
     }

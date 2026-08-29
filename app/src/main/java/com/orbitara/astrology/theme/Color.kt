@@ -66,10 +66,10 @@ import androidx.compose.ui.graphics.Color
 // on an all-dark product it makes every card look like a grey box sitting on top of the page
 // instead of part of it.
 val SystemBlack = Color(0xFF000000)
-val SystemDarkBackground = Color(0xFF0C0C0E)
-val SystemDarkElevated = Color(0xFF1C1C1E)
-val SystemDarkGrouped = Color(0xFF2C2C2E)
-val SystemDarkTertiary = Color(0xFF3A3A3C)
+val SystemDarkBackground = Color(0xFF090A10)
+val SystemDarkElevated = Color(0xFF131520)
+val SystemDarkGrouped = Color(0xFF1B1E2D)
+val SystemDarkTertiary = Color(0xFF24283C)
 
 // ── Glass Materials ──
 val GlassThin = Color(0x1AFFFFFF)       // Ultra-thin frosted overlay
@@ -81,7 +81,7 @@ val GlassUltraThin = Color(0x0DFFFFFF)  // Subtle hint of glass
 //  The Accents (Quiet Luxury / Museum-Grade Astronomical Palette)
 // ═══════════════════════════════════════════════════════════
 
-val AccentIvory = Color(0xFFF4EFE6)
+val AccentIvory = Color(0xFFF6F4EE)
 val AccentIvoryMuted = Color(0xFFC7BEB2)
 val AccentBlue = Color(0xFF6B80A2)
 val AccentBlueMuted = Color(0xFF506484)
@@ -92,21 +92,21 @@ val AccentMint = Color(0xFF66927E)
 val AccentOrange = Color(0xFFB87E46)
 
 // ── Text Colors (iOS Label Hierarchy) ──
-val LabelPrimary = Color(0xFFFFFFFF)
-val LabelSecondary = Color(0xFF8E8E93)
-val LabelTertiary = Color(0xFF636366)
-val LabelQuaternary = Color(0xFF48484A)
+val LabelPrimary = Color(0xFFF6F4EE)
+val LabelSecondary = Color(0xFF9699A6)
+val LabelTertiary = Color(0xFF676A78)
+val LabelQuaternary = Color(0xFF4C4F5D)
 
 // ── Surface/Card Colors ──
-val CardBackground = Color(0xFF0B0D12)
-val CardBackgroundElevated = Color(0xFF11141C)
-val CardBackgroundSubtle = Color(0xFF080A0E)
-val CardWashTop = Color(0xFF171A24)
-val CardWashBottom = Color(0xFF0B0D12)
+val CardBackground = Color(0xFF0B0D14)
+val CardBackgroundElevated = Color(0xFF131622)
+val CardBackgroundSubtle = Color(0xFF08090E)
+val CardWashTop = Color(0xFF181B29)
+val CardWashBottom = Color(0xFF0B0D14)
 
 // ── Separator & Fill (iOS System) ──
-val SeparatorColor = Color(0xFF1B1E28)
-val SeparatorOpaque = Color(0xFF262B3A)
+val SeparatorColor = Color(0xFF1F2336)
+val SeparatorOpaque = Color(0xFF2B3048)
 val SystemFill = Color(0x29787880)
 val TertiaryFill = Color(0x1E767680)
 

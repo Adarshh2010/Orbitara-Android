@@ -355,7 +355,7 @@ fun ProfileScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-                                        .background(if (selectedChartStyle == style) AccentBlue.copy(alpha = 0.2f) else CardBackground)
+                                        .background(if (selectedChartStyle == style) AccentGold.copy(alpha = 0.18f) else CardBackground)
                                         .clickable {
                                             haptic.play(HapticFeedbackType.Light)
                                             if (locked) {
@@ -383,7 +383,7 @@ fun ProfileScreen(
                                             text = label,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = when {
-                                                selectedChartStyle == style -> AccentBlue
+                                                selectedChartStyle == style -> AccentGold
                                                 locked -> StardustGold
                                                 else -> LabelSecondary
                                             },
@@ -938,7 +938,7 @@ fun ProfileScreen(
             },
             confirmButton = {
                 TextButton(onClick = { birthDetailsSavedNotice = false }) {
-                    Text("Done", color = AccentBlue, fontWeight = FontWeight.Bold)
+                    Text("Done", color = AccentGold, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -1025,7 +1025,7 @@ fun ProfileScreen(
                                 },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = LabelPrimary,
-                                    checkedTrackColor = AccentBlue
+                                    checkedTrackColor = AccentGold
                                 )
                             )
                         }
@@ -1041,7 +1041,7 @@ fun ProfileScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showNotificationsDialog = false }) {
-                    Text("Done", color = AccentBlue, fontWeight = FontWeight.Bold)
+                    Text("Done", color = AccentGold, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -1117,9 +1117,9 @@ fun ProfileScreen(
                         UserManager.setSelectedLanguage(context, newLang)
                         pendingLanguageToConfirm = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentBlue)
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentGold)
                 ) {
-                    Text("Confirm $newLang", color = LabelPrimary, fontWeight = FontWeight.Bold)
+                    Text("Confirm $newLang", color = Color.Black, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -1155,11 +1155,11 @@ fun ProfileScreen(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentBlue)
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentGold)
                     ) {
-                        Icon(Icons.Rounded.Email, contentDescription = null, tint = LabelPrimary)
+                        Icon(Icons.Rounded.Email, contentDescription = null, tint = Color.Black)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Email support@orbitara.app", color = LabelPrimary, fontWeight = FontWeight.Bold)
+                        Text("Email support@orbitara.app", color = Color.Black, fontWeight = FontWeight.Bold)
                     }
                 }
             },
@@ -1558,14 +1558,14 @@ private fun ChartUnavailableCallout(
             .fillMaxWidth()
             .clip(shape)
             .background(CardBackground)
-            .border(1.dp, AccentBlue.copy(alpha = 0.25f), shape)
+            .border(1.dp, AccentGold.copy(alpha = 0.25f), shape)
             .padding(CosmicSpacing.Medium.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = AccentBlue,
+            tint = AccentGold,
             modifier = Modifier.size(CosmicIconSize.Large.dp),
         )
         Spacer(modifier = Modifier.height(CosmicSpacing.Small.dp))
@@ -1592,7 +1592,7 @@ private fun ChartUnavailableCallout(
             Text(
                 text = "Contact support",
                 style = MaterialTheme.typography.labelMedium,
-                color = AccentBlue,
+                color = AccentGold,
                 fontWeight = FontWeight.SemiBold,
             )
         }
@@ -1609,14 +1609,14 @@ private fun UnknownBirthTimeNotice() {
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(AccentBlue.copy(alpha = 0.07f))
+            .background(AccentGold.copy(alpha = 0.07f))
             .padding(horizontal = CosmicSpacing.Small.dp, vertical = CosmicSpacing.XSmall.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = Icons.Rounded.Info,
             contentDescription = null,
-            tint = AccentBlue,
+            tint = AccentGold,
             modifier = Modifier.size(CosmicIconSize.XSmall.dp),
         )
         Spacer(modifier = Modifier.width(CosmicSpacing.XSmall.dp))
@@ -1861,7 +1861,7 @@ private fun BirthDetailsEditorDialog(
             ) {
                 Text(
                     text = "Save",
-                    color = if (isDateValid && hasChanges) AccentBlue else LabelQuaternary,
+                    color = if (isDateValid && hasChanges) AccentGold else LabelQuaternary,
                     fontWeight = FontWeight.Bold,
                 )
             }

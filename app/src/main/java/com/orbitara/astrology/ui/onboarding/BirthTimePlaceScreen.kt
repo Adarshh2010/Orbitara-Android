@@ -275,7 +275,7 @@ fun BirthTimePlaceScreen(
                                     Icon(
                                         imageVector = Icons.Filled.Search,
                                         contentDescription = null,
-                                        tint = AccentBlue,
+                                        tint = AccentGold,
                                         modifier = Modifier.size(18.dp).padding(end = 4.dp)
                                     )
                                     Text(
