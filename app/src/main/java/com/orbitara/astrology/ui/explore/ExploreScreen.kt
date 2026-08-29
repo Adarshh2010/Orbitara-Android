@@ -676,27 +676,13 @@ fun ExploreScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(CosmicRadius.Large.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color(0xFF2C1C4D),
-                                    Color(0xFF4A1E6D),
-                                    Color(0xFF1F1133)
-                                )
-                            )
+                        .background(CardBackgroundElevated)
+                        .celestialBreathingBorder(
+                            shape = RoundedCornerShape(CosmicRadius.Large.dp),
+                            baseColor = SeparatorColor,
+                            highlightColor = Color.White
                         )
-                        .border(
-                            width = 1.5.dp,
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(
-                                    AccentGold.copy(alpha = glowAlpha),
-                                    AccentPurple.copy(alpha = glowAlpha),
-                                    AccentBlue.copy(alpha = glowAlpha)
-                                )
-                            ),
-                            shape = RoundedCornerShape(CosmicRadius.Large.dp)
-                        )
-                        .pressable(haptic = HapticFeedbackType.Medium) {
+                        .cosmicPressable {
                             onNavigateToTarot()
                         }
                         .padding(20.dp)
@@ -711,13 +697,13 @@ fun ExploreScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(AccentGold.copy(alpha = 0.2f))
+                                        .background(Color.White.copy(alpha = 0.12f))
                                         .padding(horizontal = 8.dp, vertical = 3.dp)
                                 ) {
                                     Text(
                                         text = "CELESTIAL SYNTHESIS",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = AccentGold,
+                                        color = LabelPrimary,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.sp
                                     )

@@ -95,9 +95,9 @@ fun JournalScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(CircleShape)
-                            .background(AccentBlue.copy(alpha = 0.1f))
+                            .background(LabelPrimary.copy(alpha = 0.1f))
                     ) {
-                        Icon(imageVector = Icons.Rounded.Add, contentDescription = "New Entry", tint = AccentBlue, modifier = Modifier.align(Alignment.Center))
+                        Icon(imageVector = Icons.Rounded.Add, contentDescription = "New Entry", tint = LabelPrimary, modifier = Modifier.align(Alignment.Center))
                     }
                 }
             }
@@ -507,7 +507,7 @@ private fun JournalStarterPrompts(
                         Icon(
                             imageVector = Icons.Rounded.Edit,
                             contentDescription = null,
-                            tint = AccentBlue,
+                            tint = LabelSecondary,
                             modifier = Modifier.size(15.dp),
                         )
                     }

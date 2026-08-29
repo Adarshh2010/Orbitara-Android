@@ -169,6 +169,7 @@ fun HomeScreen(
     var showNotificationCenterSheet by remember { mutableStateOf(false) }
     var isCosmicWeatherUnread by remember { mutableStateOf(UserManager.isCosmicWeatherUnread(context, cacheDateKey)) }
     val isPremium = SubscriptionManager.isPremiumUser.value
+    var streakPulseTrigger by remember { mutableStateOf(0L) }
 
     LaunchedEffect(cacheDateKey) {
         isCosmicWeatherUnread = UserManager.isCosmicWeatherUnread(context, cacheDateKey)
@@ -262,38 +263,40 @@ fun HomeScreen(
                         // so a silent "1" here is how a 40-day streak gets lost for good.
                         val canRestore = streakState.recoverableStreak > 0
                         val streakTint = if (canRestore) AccentGold else StardustGold
-                        Row(
-                            modifier = Modifier
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(
-                                    streakTint.copy(alpha = if (canRestore) 0.24f else 0.15f)
+                        StreakPulseBurst(trigger = streakPulseTrigger) {
+                            Row(
+                                modifier = Modifier
+                                    .height(44.dp)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(
+                                        streakTint.copy(alpha = if (canRestore) 0.24f else 0.15f)
+                                    )
+                                    .cosmicPressable {
+                                        streakPulseTrigger = System.currentTimeMillis()
+                                        showRoadmap = true
+                                    }
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (canRestore) Icons.Rounded.Restore
+                                                  else Icons.Rounded.LocalFireDepartment,
+                                    contentDescription = if (canRestore)
+                                        "Restore your ${streakState.recoverableStreak} day streak"
+                                    else
+                                        "Streak",
+                                    tint = streakTint,
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                .clickable {
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    showRoadmap = true
-                                }
-                                .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = if (canRestore) Icons.Rounded.Restore
-                                              else Icons.Rounded.LocalFireDepartment,
-                                contentDescription = if (canRestore)
-                                    "Restore your ${streakState.recoverableStreak} day streak"
-                                else
-                                    "Streak",
-                                tint = streakTint,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (canRestore) "Restore ${streakState.recoverableStreak}"
-                                       else "${streakState.currentStreak}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = streakTint,
-                                fontWeight = FontWeight.Bold
-                            )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (canRestore) "Restore ${streakState.recoverableStreak}"
+                                           else "${streakState.currentStreak}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = streakTint,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                         
                         Spacer(modifier = Modifier.width(10.dp))
@@ -451,12 +454,18 @@ fun HomeScreen(
 
                     Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
                         LiquidGlassCard(
-                            onClick = { 
-                                haptic.play(HapticFeedbackType.Selection)
-                                if (isHoroscopeRevealed) {
-                                    showCosmicInsightSheet = true 
-                                }
-                            }
+                            modifier = Modifier
+                                .celestialBreathingBorder(
+                                    shape = RoundedCornerShape(CosmicRadius.Large.dp),
+                                    baseColor = SeparatorColor,
+                                    highlightColor = Color.White
+                                )
+                                .cosmicPressable {
+                                    if (isHoroscopeRevealed) {
+                                        showCosmicInsightSheet = true
+                                    }
+                                },
+                            onClick = null
                         ) {
                             // The card is now always revealed without requiring a tap.
                             if (isFetchingHoroscope) {
@@ -706,7 +715,7 @@ fun HomeScreen(
                                 colors = TextFieldDefaults.colors(
                                     focusedTextColor = LabelPrimary,
                                     unfocusedTextColor = LabelPrimary,
-                                    cursorColor = AccentGold,
+                                    cursorColor = LabelPrimary,
                                     focusedContainerColor = Color.Transparent,
                                     unfocusedContainerColor = Color.Transparent,
                                     focusedIndicatorColor = Color.Transparent,
@@ -717,13 +726,21 @@ fun HomeScreen(
                             )
                             
                             val canSend = quickAskQuery.trim().isNotEmpty()
+                            val sendScale by animateFloatAsState(
+                                targetValue = if (canSend) 1f else 0.84f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                ),
+                                label = "quick_ask_send_scale"
+                            )
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
+                                    .scale(sendScale)
                                     .clip(CircleShape)
-                                    .background(if (canSend) AccentGold else SystemDarkGrouped)
-                                    .clickable(enabled = canSend) { 
-                                        haptic.play(HapticFeedbackType.Selection)
+                                    .background(if (canSend) LabelPrimary else Color(0xFF1E1E22))
+                                    .cosmicPressable(enabled = canSend) { 
                                         SubscriptionManager.autoSubmitQuestion.value = quickAskQuery
                                         quickAskQuery = ""
                                         onAskQuestion()
@@ -733,7 +750,7 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowUpward,
                                     contentDescription = "Send message",
-                                    tint = if (canSend) Color.Black else LabelTertiary,
+                                    tint = if (canSend) SystemBlack else LabelTertiary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -761,12 +778,12 @@ fun HomeScreen(
                         ) {
                             SectionHeader("QUICK QUESTIONS")
                             if (isRefreshingQuestions) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = AccentGold, strokeWidth = 2.dp)
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = LabelPrimary, strokeWidth = 2.dp)
                             } else {
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
                                     contentDescription = "Refresh Questions",
-                                    tint = AccentGold,
+                                    tint = LabelSecondary,
                                     modifier = Modifier
                                         .size(20.dp)
                                         .clickable {
@@ -1123,10 +1140,10 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
-                        shape = RoundedCornerShape(CosmicRadius.Medium.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentGold)
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = LabelPrimary)
                     ) {
-                        Text("Ask About Today", style = MaterialTheme.typography.labelLarge, color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text("Ask About Today", style = MaterialTheme.typography.bodyLarge, color = SystemBlack, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -1655,14 +1672,14 @@ private fun ContextualAskRow(label: String, onClick: () -> Unit) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = AccentGold,
+            color = LabelPrimary,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f),
         )
         Icon(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
-            tint = AccentGold,
+            tint = LabelSecondary,
             modifier = Modifier.size(18.dp),
         )
     }
@@ -1681,7 +1698,7 @@ private fun CosmicWeatherCard(icon: androidx.compose.ui.graphics.vector.ImageVec
             .border(
                 width = 0.5.dp,
                 brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                    colors = listOf(AccentGold.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
+                    colors = listOf(LabelPrimary.copy(alpha = 0.25f), Color.White.copy(alpha = 0.05f))
                 ),
                 shape = RoundedCornerShape(CosmicRadius.Medium.dp)
             )
@@ -1692,7 +1709,7 @@ private fun CosmicWeatherCard(icon: androidx.compose.ui.graphics.vector.ImageVec
                 .fillMaxWidth()
                 .padding(12.dp)
         ) {
-            Icon(imageVector = icon, contentDescription = title, tint = AccentGold, modifier = Modifier.size(28.dp))
+            Icon(imageVector = icon, contentDescription = title, tint = LabelPrimary, modifier = Modifier.size(28.dp))
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = title, style = MaterialTheme.typography.labelMedium, color = LabelPrimary)
             Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = LabelSecondary)

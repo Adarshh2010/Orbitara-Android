@@ -35,6 +35,7 @@ fun CelestialNode(
     size: Dp = 28.dp,
     showGlow: Boolean = false,
     showGlyph: Boolean = true,
+    useDetailedSphere: Boolean = true
 ) {
     val planetColor = Color(getPlanetColor(planet.name))
 
@@ -56,33 +57,41 @@ fun CelestialNode(
                 if (showGlow) {
                     // Subtle, whisper-thin focus halo
                     drawCircle(
-                        color = planetColor.copy(alpha = 0.22f * selectedPulse),
+                        color = planetColor.copy(alpha = 0.25f * selectedPulse),
                         radius = (size.toPx() / 2f) + 4.dp.toPx()
                     )
                 }
             },
         contentAlignment = Alignment.Center
     ) {
-        // Core enclosure
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(CircleShape)
-                .background(SystemDarkElevated)
-                .border(
-                    width = if (showGlow) 1.2.dp else 0.6.dp,
-                    color = if (showGlow) planetColor.copy(alpha = selectedPulse) else planetColor.copy(alpha = 0.45f),
-                    shape = CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            if (showGlyph) {
-                CosmicGlyph(
-                    planetName = planet.name,
-                    size = size * 0.54f,
-                    color = if (showGlow) planetColor else planetColor.copy(alpha = 0.85f),
-                    strokeWidth = (size.value * 0.055f).coerceIn(1.2f, 2.4f)
-                )
+        if (useDetailedSphere && size >= 32.dp) {
+            PlanetSphereVisual(
+                planetName = planet.name,
+                size = size,
+                showAtmosphereGlow = showGlow
+            )
+        } else {
+            // Core enclosure
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(SystemDarkElevated)
+                    .border(
+                        width = if (showGlow) 1.2.dp else 0.6.dp,
+                        color = if (showGlow) planetColor.copy(alpha = selectedPulse) else planetColor.copy(alpha = 0.45f),
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (showGlyph) {
+                    CosmicGlyph(
+                        planetName = planet.name,
+                        size = size * 0.54f,
+                        color = if (showGlow) planetColor else planetColor.copy(alpha = 0.85f),
+                        strokeWidth = (size.value * 0.055f).coerceIn(1.2f, 2.4f)
+                    )
+                }
             }
         }
 
@@ -95,13 +104,13 @@ fun CelestialNode(
                     .size((size * 0.38f).coerceIn(10.dp, 13.dp))
                     .clip(CircleShape)
                     .background(Color(0xFF1B1B22))
-                    .border(0.5.dp, AccentGold.copy(alpha = 0.8f), CircleShape),
+                    .border(0.5.dp, Color.White.copy(alpha = 0.8f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "℞",
                     fontSize = 8.sp,
-                    color = AccentGold,
+                    color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontFamily = OrbitaraSansFamily
                 )
