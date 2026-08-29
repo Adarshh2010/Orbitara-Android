@@ -12,7 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -235,7 +235,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        imageVector = Icons.Filled.Star,
+                                        imageVector = Icons.Rounded.AccountBalanceWallet,
                                         contentDescription = null,
                                         tint = StarColor,
                                         modifier = Modifier.size(20.dp)

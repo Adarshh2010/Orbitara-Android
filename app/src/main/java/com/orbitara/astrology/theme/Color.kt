@@ -66,72 +66,74 @@ import androidx.compose.ui.graphics.Color
 // on an all-dark product it makes every card look like a grey box sitting on top of the page
 // instead of part of it.
 val SystemBlack = Color(0xFF000000)
-val SystemDarkBackground = Color(0xFF090A10)
-val SystemDarkElevated = Color(0xFF131520)
-val SystemDarkGrouped = Color(0xFF1B1E2D)
-val SystemDarkTertiary = Color(0xFF24283C)
+val SystemDarkBackground = Color(0xFF000000)
+val SystemDarkElevated = Color(0xFF141414)
+val SystemDarkGrouped = Color(0xFF1C1C1E)
+val SystemDarkTertiary = Color(0xFF2C2C2E)
 
 // ── Glass Materials ──
-val GlassThin = Color(0x1AFFFFFF)       // Ultra-thin frosted overlay
-val GlassRegular = Color(0x33FFFFFF)    // Standard frosted panel
-val GlassThick = Color(0x4DFFFFFF)      // Prominent frosted card
-val GlassUltraThin = Color(0x0DFFFFFF)  // Subtle hint of glass
+val GlassThin = Color(0x14FFFFFF)       // Ultra-thin frosted overlay
+val GlassRegular = Color(0x26FFFFFF)    // Standard frosted panel
+val GlassThick = Color(0x40FFFFFF)      // Prominent frosted card
+val GlassUltraThin = Color(0x0AFFFFFF)  // Subtle hint of glass
 
 // ═══════════════════════════════════════════════════════════
-//  The Accents (Quiet Luxury / Museum-Grade Astronomical Palette)
+//  The Accents (Co-Star & Nebula Monochromatic Design System)
+//  ONE visual colour design: Crisp White / Ivory + Muted Silver & Slate
+//  ZERO yellow, ZERO green, ZERO purple.
 // ═══════════════════════════════════════════════════════════
 
-val AccentIvory = Color(0xFFF6F4EE)
-val AccentIvoryMuted = Color(0xFFC7BEB2)
-val AccentBlue = Color(0xFF6B80A2)
-val AccentBlueMuted = Color(0xFF506484)
-val AccentPurple = Color(0xFF7E6B96)
-val AccentIndigo = Color(0xFF5C608A)
-val AccentTeal = Color(0xFF668C9C)
-val AccentMint = Color(0xFF66927E)
-val AccentOrange = Color(0xFFB87E46)
+val AccentIvory = Color(0xFFFFFFFF)
+val AccentIvoryMuted = Color(0xFF8E8E93)
+val AccentBlue = Color(0xFFFFFFFF)
+val AccentBlueMuted = Color(0xFF8E8E93)
+val AccentPurple = Color(0xFF8E8E93)
+val AccentIndigo = Color(0xFF8E8E93)
+val AccentTeal = Color(0xFF8E8E93)
+val AccentMint = Color(0xFF8E8E93)
+val AccentOrange = Color(0xFF8E8E93)
 
-// ── Text Colors (iOS Label Hierarchy) ──
-val LabelPrimary = Color(0xFFF6F4EE)
-val LabelSecondary = Color(0xFF9699A6)
-val LabelTertiary = Color(0xFF676A78)
-val LabelQuaternary = Color(0xFF4C4F5D)
+// ── Text Colors (Co-Star / Nebula Monochromatic Hierarchy) ──
+val LabelPrimary = Color(0xFFFFFFFF)
+val LabelSecondary = Color(0xFF8E8E93)
+val LabelTertiary = Color(0xFF5A5A5E)
+val LabelQuaternary = Color(0xFF3A3A3C)
 
 // ── Surface/Card Colors ──
-val CardBackground = Color(0xFF0B0D14)
-val CardBackgroundElevated = Color(0xFF131622)
-val CardBackgroundSubtle = Color(0xFF08090E)
-val CardWashTop = Color(0xFF181B29)
-val CardWashBottom = Color(0xFF0B0D14)
+val CardBackground = Color(0xFF101010)
+val CardBackgroundElevated = Color(0xFF161616)
+val CardBackgroundSubtle = Color(0xFF0A0A0A)
+val CardWashTop = Color(0xFF1A1A1A)
+val CardWashBottom = Color(0xFF101010)
 
-// ── Separator & Fill (iOS System) ──
-val SeparatorColor = Color(0xFF1F2336)
-val SeparatorOpaque = Color(0xFF2B3048)
+// ── Separator & Fill ──
+val SeparatorColor = Color(0xFF242424)
+val SeparatorOpaque = Color(0xFF333333)
 val SystemFill = Color(0x29787880)
 val TertiaryFill = Color(0x1E767680)
 
-// ── Semantic Colors ──
-val SuccessGreen = Color(0xFF449960)
-val DestructiveRed = Color(0xFFB84E48)
-val WarningYellow = Color(0xFFC8A040)
-val InfoBlue = Color(0xFF5B7EA6)
-val ErrorRed = Color(0xFFB84E48)
+// ── Semantic Colors (Monochrome Disciplined) ──
+val SuccessGreen = Color(0xFFFFFFFF)
+val DestructiveRed = Color(0xFFE05252)
+val WarningYellow = Color(0xFF8E8E93)
+val InfoBlue = Color(0xFFFFFFFF)
+val ErrorRed = Color(0xFFE05252)
 
-// ── Energy Ring Colors ──
-val EnergyLove = Color(0xFFAA5866)       // Muted Terracotta / Dusty Rose — Love
-val EnergyMind = Color(0xFF5A8466)       // Muted Sage Green — Mind
-val EnergyCareer = Color(0xFF587E96)     // Muted Slate Blue — Career
+// ── Energy Ring Colors (Monochromatic Tiers: White, Silver, Slate) ──
+val EnergyLove = Color(0xFFFFFFFF)       // Tier 1: Crisp Pure White
+val EnergyMind = Color(0xFFB0B0B5)       // Tier 2: Muted Silver
+val EnergyCareer = Color(0xFF6B6B72)     // Tier 3: Slate Graphite
 
 // ── Gradient Tones ──
-val GradientDarkTop = Color(0xFF0A0B0E)
-val GradientDarkBottom = Color(0xFF0F1016)
+val GradientDarkTop = Color(0xFF000000)
+val GradientDarkBottom = Color(0xFF0A0A0A)
 
-// ── Extended Colors ──
-val StardustGold = Color(0xFFC8A96E)     // Antique Champagne Gold (Quiet Luxury)
-val AccentGold = Color(0xFFC8A96E)
-val SystemDarkSecondary = Color(0xFF1A1A1E)
-val DeepSpace = Color(0xFF08080E)
-val BackgroundDark = Color(0xFF0A0B0E)
+// ── Extended Colors (Unified to One Visual Language) ──
+val StardustGold = Color(0xFFFFFFFF)     // Unified White Accent
+val AccentGold = Color(0xFFFFFFFF)       // Unified White Accent
+val SystemDarkSecondary = Color(0xFF161616)
+val DeepSpace = Color(0xFF000000)
+val BackgroundDark = Color(0xFF000000)
 
 // ═══════════════════════════════════════════════════════════
 //  iOS Light Mode

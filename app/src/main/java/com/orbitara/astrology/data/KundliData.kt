@@ -149,20 +149,20 @@ fun getPlanetSymbol(name: String): String = when (name.lowercase()) {
 }
 
 fun getPlanetColor(name: String): Long = when (name.lowercase()) {
-    "sun" -> 0xFFC8A96E    // Antique Champagne Gold
-    "moon" -> 0xFFD8D8E0   // Pearl Silver
-    "mars" -> 0xFFB85048   // Muted Ochre-Red
-    "mercury" -> 0xFF5A8E72 // Muted Celestial Sage
-    "jupiter" -> 0xFFC28E52 // Warm Honey Ochre
-    "venus" -> 0xFFB57088  // Soft Muted Rose
-    "saturn" -> 0xFF6A82A0 // Slate Blue-Grey
-    "rahu" -> 0xFF7E669E   // Muted Amethyst
-    "ketu" -> 0xFF8E7058   // Earth Ochre
-    "uranus" -> 0xFF5E8E9E // Muted Ice Teal
-    "neptune" -> 0xFF5672A4 // Muted Deep Periwinkle
-    "pluto" -> 0xFF7E4A52  // Muted Deep Garnet
-    "ascendant" -> 0xFFF4EFE6 // Warm Ivory
-    else -> 0xFF9E9EA8
+    "sun" -> 0xFFFFFFFF    // Crisp Pure White
+    "moon" -> 0xFFE0E0E6   // Silver Ivory
+    "mars" -> 0xFFCCCCCC   // Light Muted Silver
+    "mercury" -> 0xFFB8B8C2 // Cool Silver
+    "jupiter" -> 0xFFA8A8B4 // Slate Silver
+    "venus" -> 0xFFD8D8E0  // Soft Pearl
+    "saturn" -> 0xFF9898A4 // Slate Graphite
+    "rahu" -> 0xFF888894   // Muted Charcoal
+    "ketu" -> 0xFF787884   // Muted Charcoal
+    "uranus" -> 0xFFA0A0AC // Soft Pewter
+    "neptune" -> 0xFF90909C // Soft Pewter
+    "pluto" -> 0xFF80808C  // Deep Slate
+    "ascendant" -> 0xFFFFFFFF // Crisp Pure White
+    else -> 0xFF8E8E93
 }
 
 // ── Prokerala API response models ──

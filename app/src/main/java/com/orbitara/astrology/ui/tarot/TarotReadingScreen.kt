@@ -261,9 +261,9 @@ fun TarotReadingScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Star,
+                                    imageVector = Icons.Rounded.Style,
                                     contentDescription = null,
-                                    tint = AccentGold,
+                                    tint = LabelPrimary,
                                     modifier = Modifier.size(14.dp)
                                 )
                             }
