@@ -100,7 +100,7 @@ enum class DeviceCapabilityTier {
      * event, so the starfield never gets to idle. On anything below High that is a continuous
      * battery draw for an effect that is subtle by design.
      */
-    val allowSensorParallax: Boolean get() = this == High
+    val allowSensorParallax: Boolean get() = true
 
     /** Scroll-linked parallax between background and content layers. */
     val allowScrollParallax: Boolean get() = this != Low

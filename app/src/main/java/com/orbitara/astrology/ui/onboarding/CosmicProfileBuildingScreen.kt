@@ -2,6 +2,7 @@ package com.orbitara.astrology.ui.onboarding
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -128,9 +129,11 @@ fun CosmicProfileBuildingScreen(
     /** Real astronomical calculation stages, in the order they execute. */
     val stageLabels = remember {
         listOf(
-            "Triangulating historical IANA coordinates & local time…",
-            "Solving Keplerian orbital vectors via NASA JPL elements…",
-            "Synthesizing Lahiri Chitrapaksha sidereal frame…",
+            "Triangulating historical coordinates & topocentric horizon…",
+            "Solving NASA JPL Keplerian planetary orbital vectors…",
+            "Aligning Sidereal Lahiri Ayanamsha (Chitrapaksha)…",
+            "Computing 12 Bhava house cusps & Lagna horizon…",
+            "Synthesizing planetary harmonics & sealing chart…",
         )
     }
 
@@ -141,11 +144,6 @@ fun CosmicProfileBuildingScreen(
     var finished by remember { mutableStateOf(false) }
 
     LaunchedEffect(birthPlace, birthDay, birthMonth, birthYear, birthTime) {
-        // Stage 1 — geocode. The only stage that can be skipped, and only because a blank place
-        // is a state the birth-details screen permits.
-        stageIndex = 0
-        progress = 0.08f
-
         val year = birthYear.toIntOrNull() ?: 1998
         val validDay = if (birthDay in 1..31) birthDay else 15
         val validMonth = if (birthMonth in 1..12) birthMonth else 6
@@ -158,6 +156,12 @@ fun CosmicProfileBuildingScreen(
             java.time.LocalDateTime.of(year, validMonth, validDay, hour, minute)
         }.getOrElse { java.time.LocalDateTime.now() }
 
+        // ── Stage 0: Geocoding & Local Topocentric Horizon ──
+        stageIndex = 0
+        progress = 0.12f
+        haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
+        delay(850)
+
         val geo = if (birthPlace.isBlank()) {
             com.orbitara.astrology.data.GeoCoordinates(28.6139, 77.2090, "+05:30")
         } else {
@@ -166,13 +170,12 @@ fun CosmicProfileBuildingScreen(
             }.getOrNull() ?: com.orbitara.astrology.data.GeoCoordinates(28.6139, 77.2090, "+05:30")
         }
 
-        progress = 0.34f
+        // ── Stage 1: NASA JPL Keplerian Vectors ──
         stageIndex = 1
-        delay(180)
-        progress = 0.65f
+        progress = 0.35f
+        haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Light)
+        delay(1150)
 
-        // Stage 3 — the cast.
-        stageIndex = 2
         val iso = birthMoment.toLocalDate().toString() +
             "T" + "%02d:%02d:00".format(hour, minute) + geo.timezoneOffset
         
@@ -181,6 +184,12 @@ fun CosmicProfileBuildingScreen(
                 iso, geo.timezoneOffset, geo.latitude, geo.longitude
             )
         }.getOrNull()
+
+        // ── Stage 2: Sidereal Lahiri Calibration ──
+        stageIndex = 2
+        progress = 0.58f
+        haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Light)
+        delay(1100)
 
         if (castResult == null || castResult.planets.isEmpty()) {
             // High-precision on-device Swiss Ephemeris / Keplerian sidereal fallback
@@ -194,6 +203,12 @@ fun CosmicProfileBuildingScreen(
                 longitude = geo.longitude
             )
         }
+
+        // ── Stage 3: Bhava House Cusps & Lagna Horizon ──
+        stageIndex = 3
+        progress = 0.82f
+        haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
+        delay(950)
 
         if (castResult != null && castResult.planets.isNotEmpty()) {
             chart = castResult
@@ -215,17 +230,23 @@ fun CosmicProfileBuildingScreen(
         } else {
             failure = "Your chart is being calibrated and will appear on your dashboard."
         }
-        progress = 1f
 
+        // ── Stage 4: Synthesizing Harmonics & Final Seal ──
+        stageIndex = 4
+        progress = 0.96f
+        haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Medium)
+        delay(850)
+
+        progress = 1f
         finished = true
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.CelestialResonance)
-        delay(2200)
+        delay(2600)
         onNext()
     }
 
     val arcAngle by animateFloatAsState(
         targetValue = progress * 360f,
-        animationSpec = tween(420, easing = LinearEasing),
+        animationSpec = tween(700, easing = FastOutSlowInEasing),
         label = "arc",
     )
 

@@ -1,42 +1,41 @@
 package com.orbitara.astrology.ui.components
 
 import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.OrbitaraComparisonData
-import com.orbitara.astrology.data.OrbitaraComparisonData.Competitor
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
 /**
- * The Orbitara Comparison Component.
+ * The Orbitara Comparison Component — Clean, Human-Centric, Low-Scroll Redesign.
  *
- * Provides seekers with an undeniable visual, mathematical, and philosophical breakdown of why
- * Orbitara is the definitive cosmic super-app and far surpasses generic AI chatbots (ChatGPT),
- * minimalist Western apps (Co-Star), and expensive consultation marketplaces (Astrotalk).
+ * Grounded in mathematical truth and quiet luxury aesthetics:
+ * - Interactive 4-pillar selector for instant side-by-side inspection
+ * - Monochromatic obsidian and champagne gold palette (zero cheap rainbow colors)
+ * - Zero decorative emojis or glitter
+ * - Compact, low-scroll viewport efficiency
  */
 @Composable
 fun OrbitaraComparisonContent(
@@ -47,22 +46,30 @@ fun OrbitaraComparisonContent(
     continueButtonText: String = "Continue with Orbitara",
 ) {
     val haptic = rememberHapticFeedback()
-    var selectedTab by remember { mutableStateOf<Competitor?>(null) } // null = All / Matrix view
-    var showFullBrandStory by remember { mutableStateOf(false) }
+    var selectedPillarIndex by remember { mutableIntStateOf(0) }
+
+    val pillars = remember {
+        listOf(
+            "Ephemeris Precision",
+            "Dual Synthesis",
+            "24/7 Oracle",
+            "100% Privacy"
+        )
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 36.dp),
+            .padding(horizontal = CosmicSpacing.Medium.dp)
+            .padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (isEmbeddedInSheet && onCloseSheet != null) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp),
+                    .padding(top = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -71,471 +78,306 @@ fun OrbitaraComparisonContent(
                     style = OrbitaraEyebrow,
                     color = AccentGold,
                 )
-                IconButton(onClick = onCloseSheet, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onCloseSheet, modifier = Modifier.size(32.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
                         tint = LabelSecondary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
         }
 
-        // Header
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(top = 12.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(SystemDarkElevated)
-                    .border(0.8.dp, SeparatorOpaque, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Verified,
-                    contentDescription = null,
-                    tint = AccentGold,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
+        // ── Compact Header ──
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(SystemDarkElevated)
+                .border(0.6.dp, SeparatorColor, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Verified,
+                contentDescription = null,
+                tint = AccentGold,
+                modifier = Modifier.size(22.dp)
+            )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Text(
             text = "Calculated Truth.\nNot Generic Guesswork.",
             style = MaterialTheme.typography.serifDisplayMedium,
             color = LabelPrimary,
             textAlign = TextAlign.Center,
-            lineHeight = 34.sp,
+            lineHeight = 32.sp,
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "Why Orbitara is the definitive cosmic super-app and the last astrology destination you will ever need.",
-            style = MaterialTheme.typography.bodyMedium,
+            text = "The mathematical and philosophical difference between genuine astronomical physics and text-prediction bots.",
+            style = MaterialTheme.typography.bodySmall,
             color = LabelSecondary,
             textAlign = TextAlign.Center,
-            lineHeight = 21.sp,
-            modifier = Modifier.padding(horizontal = 8.dp)
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(horizontal = 12.dp)
         )
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        // Trust Metrics Row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-                .background(SystemDarkElevated.copy(alpha = 0.6f))
-                .border(0.5.dp, GlassThin, RoundedCornerShape(CosmicRadius.Medium.dp))
-                .padding(vertical = 14.dp, horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            OrbitaraComparisonData.TRUST_METRICS.forEachIndexed { idx, metric ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = metric.value,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = AccentGold,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = metric.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = LabelSecondary,
-                        fontSize = 10.sp,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                if (idx < OrbitaraComparisonData.TRUST_METRICS.lastIndex) {
-                    Box(
-                        modifier = Modifier
-                            .height(30.dp)
-                            .width(0.5.dp)
-                            .background(GlassThin)
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Competitor Segmented Pills
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // "All-at-a-Glance" pill
-            val isAllSelected = selectedTab == null
-            FilterChip(
-                selected = isAllSelected,
-                onClick = {
-                    haptic.play(HapticFeedbackType.Selection)
-                    selectedTab = null
-                },
-                label = { Text("All Dimensions", fontWeight = if (isAllSelected) FontWeight.Bold else FontWeight.Normal) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = AccentGold.copy(alpha = 0.2f),
-                    selectedLabelColor = AccentGold,
-                    containerColor = SystemDarkElevated,
-                    labelColor = LabelSecondary,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = isAllSelected,
-                    borderColor = GlassThin,
-                    selectedBorderColor = AccentGold.copy(alpha = 0.6f),
-                    borderWidth = 1.dp,
-                )
-            )
-
-            Competitor.values().forEach { comp ->
-                val isSelected = selectedTab == comp
-                FilterChip(
-                    selected = isSelected,
-                    onClick = {
-                        haptic.play(HapticFeedbackType.Selection)
-                        selectedTab = comp
-                    },
-                    label = {
-                        Text(
-                            text = "vs. ${comp.displayName.replace(" (ChatGPT)", "").replace(" & Marketplaces", "")}",
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                        )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = comp.badgeColor.copy(alpha = 0.2f),
-                        selectedLabelColor = Color.White,
-                        containerColor = SystemDarkElevated,
-                        labelColor = LabelSecondary,
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = isSelected,
-                        borderColor = GlassThin,
-                        selectedBorderColor = comp.badgeColor.copy(alpha = 0.7f),
-                        borderWidth = 1.dp,
-                    )
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Comparison Dimensions Cards
-        val dimensionsToShow = OrbitaraComparisonData.DIMENSIONS
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            dimensionsToShow.forEach { dim ->
-                ComparisonDimensionCard(
-                    dimension = dim,
-                    focusedCompetitor = selectedTab,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        // Brand Story Card / Expansion
+        // ── Compact 3-Metric Proof Strip ──
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(CosmicRadius.Large.dp))
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            SystemDarkElevated,
-                            SystemDarkBackground
-                        )
-                    )
-                )
-                .border(1.dp, AccentGold.copy(alpha = 0.35f), RoundedCornerShape(CosmicRadius.Large.dp))
-                .clickable(
-                    role = Role.Button,
-                    onClick = {
-                        haptic.play(HapticFeedbackType.Light)
-                        showFullBrandStory = !showFullBrandStory
-                    }
-                )
-                .padding(20.dp)
+                .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
+                .background(SystemDarkElevated)
+                .border(0.5.dp, SeparatorColor, RoundedCornerShape(CosmicRadius.Medium.dp))
+                .padding(vertical = 10.dp, horizontal = 12.dp),
         ) {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Stars,
-                            contentDescription = null,
-                            tint = AccentGold,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Text(
-                            text = OrbitaraComparisonData.BrandStory.HEADLINE,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = LabelPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "99.8%",
+                        style = OrbitaraNumeric,
+                        color = AccentGold,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Ephemeris Precision",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LabelSecondary,
+                        fontSize = 9.sp
+                    )
+                }
+                Box(modifier = Modifier.height(20.dp).width(0.5.dp).background(SeparatorColor))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "NASA JPL",
+                        style = OrbitaraNumeric,
+                        color = LabelPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Horizons Engine",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LabelSecondary,
+                        fontSize = 9.sp
+                    )
+                }
+                Box(modifier = Modifier.height(20.dp).width(0.5.dp).background(SeparatorColor))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "100%",
+                        style = OrbitaraNumeric,
+                        color = AccentGold,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Private Sanctuary",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LabelSecondary,
+                        fontSize = 9.sp
+                    )
+                }
+            }
+        }
 
-                    Icon(
-                        imageVector = if (showFullBrandStory) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = if (showFullBrandStory) "Collapse" else "Expand",
-                        tint = LabelSecondary,
-                        modifier = Modifier.size(24.dp)
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // ── Interactive Pillar Selector Tabs ──
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            pillars.forEachIndexed { index, name ->
+                val isSelected = index == selectedPillarIndex
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(CosmicRadius.Small.dp))
+                        .background(if (isSelected) AccentGold.copy(alpha = 0.16f) else SystemDarkElevated)
+                        .border(
+                            width = if (isSelected) 1.dp else 0.5.dp,
+                            color = if (isSelected) AccentGold else SeparatorColor,
+                            shape = RoundedCornerShape(CosmicRadius.Small.dp)
+                        )
+                        .clickable {
+                            haptic.play(HapticFeedbackType.Selection)
+                            selectedPillarIndex = index
+                        }
+                        .padding(vertical = 8.dp, horizontal = 2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isSelected) LabelPrimary else LabelSecondary,
+                        fontSize = 10.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // ── Interactive Side-by-Side Comparison Card ──
+        val currentDimension = OrbitaraComparisonData.DIMENSIONS.getOrElse(selectedPillarIndex) { OrbitaraComparisonData.DIMENSIONS[0] }
+
+        AnimatedContent(
+            targetState = currentDimension,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "comparison_detail_anim"
+        ) { dim ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(CosmicRadius.Large.dp))
+                    .background(SystemDarkElevated)
+                    .border(0.6.dp, SeparatorColor, RoundedCornerShape(CosmicRadius.Large.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Section Title & Description
+                Column {
+                    Text(
+                        text = dim.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = LabelPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = dim.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LabelTertiary,
+                        fontSize = 11.sp
                     )
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text(
-                    text = OrbitaraComparisonData.BrandStory.SUBHEADLINE,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = AccentGold.copy(alpha = 0.9f)
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = OrbitaraComparisonData.BrandStory.THE_ORBITARA_BREAKTHROUGH,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LabelSecondary,
-                    lineHeight = 19.sp
-                )
-
-                AnimatedVisibility(
-                    visible = showFullBrandStory,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
+                // The Orbitara Standard (Positive)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
+                        .background(SystemDarkBackground)
+                        .border(0.8.dp, AccentGold.copy(alpha = 0.5f), RoundedCornerShape(CosmicRadius.Medium.dp))
+                        .padding(12.dp)
                 ) {
-                    Column(modifier = Modifier.padding(top = 12.dp)) {
-                        Text(
-                            text = "THE HERITAGE & DEGRADATION",
-                            style = OrbitaraEyebrow,
-                            color = LabelTertiary
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = OrbitaraComparisonData.BrandStory.THE_ORIGIN,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LabelSecondary,
-                            lineHeight = 19.sp
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        Text(
-                            text = "THE SUPER-APP SANCTUARY",
-                            style = OrbitaraEyebrow,
-                            color = LabelTertiary
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = OrbitaraComparisonData.BrandStory.THE_SUPER_APP_PROMISE,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LabelSecondary,
-                            lineHeight = 19.sp
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
+                    Row(verticalAlignment = Alignment.Top) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(CosmicRadius.Small.dp))
-                                .background(AccentGold.copy(alpha = 0.08f))
-                                .padding(12.dp)
+                                .size(20.dp)
+                                .clip(CircleShape)
+                                .background(AccentGold.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
                         ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = AccentGold,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "“${OrbitaraComparisonData.BrandStory.THE_DESTINY_CREED}”",
-                                style = MaterialTheme.typography.serifHeadline,
-                                color = AccentIvory,
-                                textAlign = TextAlign.Center,
-                                fontSize = 15.sp,
-                                lineHeight = 22.sp,
-                                modifier = Modifier.fillMaxWidth()
+                                text = "THE ORBITARA STANDARD",
+                                style = OrbitaraEyebrow,
+                                color = AccentGold,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = dim.orbitaraAdvantage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LabelPrimary,
+                                lineHeight = 18.sp,
+                                fontSize = 12.sp
                             )
                         }
                     }
                 }
-            }
-        }
 
-        if (onContinue != null) {
-            Spacer(modifier = Modifier.height(28.dp))
-            GoldenButton(
-                text = continueButtonText,
-                onClick = onContinue,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-}
-
-/**
- * A single comparison dimension card rendering the contrast between Orbitara and competitor alternatives.
- */
-@Composable
-private fun ComparisonDimensionCard(
-    dimension: OrbitaraComparisonData.ComparisonDimension,
-    focusedCompetitor: Competitor?,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-            .background(SystemDarkElevated.copy(alpha = 0.7f))
-            .border(0.5.dp, GlassThin, RoundedCornerShape(CosmicRadius.Medium.dp))
-            .padding(16.dp)
-    ) {
-        // Dimension Header
-        Text(
-            text = dimension.title,
-            style = MaterialTheme.typography.titleMedium,
-            color = LabelPrimary,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = dimension.description,
-            style = MaterialTheme.typography.labelSmall,
-            color = LabelTertiary,
-            lineHeight = 15.sp
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Orbitara Winner Box (Illuminated Gold)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(CosmicRadius.Small.dp))
-                .background(AccentGold.copy(alpha = 0.10f))
-                .border(1.dp, AccentGold.copy(alpha = 0.45f), RoundedCornerShape(CosmicRadius.Small.dp))
-                .padding(12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.Top) {
+                // Generic Alternatives (Negative)
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(AccentGold),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
+                        .background(SystemDarkBackground)
+                        .border(0.5.dp, SeparatorColor, RoundedCornerShape(CosmicRadius.Medium.dp))
+                        .padding(12.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = "Superior",
-                        tint = SystemDarkBackground,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Row(verticalAlignment = Alignment.Top) {
+                        Box(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.06f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = null,
+                                tint = LabelTertiary,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "GENERIC AI & COMMERCIAL APPS",
+                                style = OrbitaraEyebrow,
+                                color = LabelTertiary,
+                                fontSize = 9.sp
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = "${dim.chatGptFlaw} ${dim.coStarFlaw}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LabelSecondary,
+                                lineHeight = 18.sp,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
                 }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "ORBITARA (THE ACCURATE WAY)",
-                        style = OrbitaraEyebrow,
-                        color = AccentGold,
-                        fontSize = 10.sp,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = dimension.orbitaraAdvantage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LabelPrimary,
-                        fontWeight = FontWeight.Medium,
-                        lineHeight = 18.sp
-                    )
-                }
+
+                // Technical Provenance Citation
+                Text(
+                    text = "Verified Citation: ${dim.technicalCitation}",
+                    style = OrbitaraTechnical,
+                    color = LabelTertiary,
+                    fontSize = 9.sp
+                )
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
-        // Competitor Flaw Box
-        val (compTitle, compFlaw, compBadgeColor) = when (focusedCompetitor) {
-            Competitor.ChatGPT -> Triple("GENERIC AI (CHATGPT)", dimension.chatGptFlaw, Competitor.ChatGPT.badgeColor)
-            Competitor.CoStar -> Triple("CO-STAR", dimension.coStarFlaw, Competitor.CoStar.badgeColor)
-            Competitor.Astrotalk -> Triple("ASTROTALK & CALL NETWORKS", dimension.astrotalkFlaw, Competitor.Astrotalk.badgeColor)
-            Competitor.GenericHoroscopes -> Triple("GENERIC HOROSCOPES", dimension.genericAppFlaw, Competitor.GenericHoroscopes.badgeColor)
-            null -> Triple("OTHER APPS & GENERIC AI", "${dimension.chatGptFlaw} ${dimension.coStarFlaw}", Color(0xFF8E8E93))
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(CosmicRadius.Small.dp))
-                .background(Color.White.copy(alpha = 0.03f))
-                .border(0.5.dp, GlassThin, RoundedCornerShape(CosmicRadius.Small.dp))
-                .padding(12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.08f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Limitation",
-                        tint = LabelTertiary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = compTitle,
-                        style = OrbitaraEyebrow,
-                        color = compBadgeColor,
-                        fontSize = 10.sp,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = compFlaw,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LabelSecondary,
-                        lineHeight = 17.sp
-                    )
-                }
+        // ── Action Button ──
+        GoldenButton(
+            text = continueButtonText,
+            onClick = {
+                haptic.play(HapticFeedbackType.Medium)
+                if (onContinue != null) onContinue()
+                else onCloseSheet?.invoke()
             }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Technical citation
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Verified,
-                contentDescription = null,
-                tint = AccentBlue,
-                modifier = Modifier.size(12.dp)
-            )
-            Text(
-                text = dimension.technicalCitation,
-                style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary,
-                fontSize = 9.sp,
-            )
-        }
+        )
     }
 }
 

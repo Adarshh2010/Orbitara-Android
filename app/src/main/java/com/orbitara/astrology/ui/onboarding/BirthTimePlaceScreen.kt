@@ -152,7 +152,7 @@ fun BirthTimePlaceScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp),
         ) {
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(72.dp))
 
             Text(
                 text = "TIME & PLACE",

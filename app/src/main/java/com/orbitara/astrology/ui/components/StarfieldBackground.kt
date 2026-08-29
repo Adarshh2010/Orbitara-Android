@@ -43,70 +43,68 @@ fun StarfieldBackground(
 
     val actualStarCount = remember(tier, starCount) {
         when (tier) {
-            DeviceCapabilityTier.High -> minOf(starCount, 70)
-            DeviceCapabilityTier.Medium -> minOf(starCount, 40)
-            DeviceCapabilityTier.Low -> minOf(starCount, 22)
+            DeviceCapabilityTier.High -> minOf(starCount, 95)
+            DeviceCapabilityTier.Medium -> minOf(starCount, 75)
+            DeviceCapabilityTier.Low -> minOf(starCount, 50)
         }
     }
 
-    // Gyroscope / Tilt State — High tier only.
-    // Medium and Low tiers avoid waking sensor listeners at 60Hz.
+    // Gyroscope / Tilt State for real-time 3D star parallax
     var tiltOffset by remember { mutableStateOf(Offset.Zero) }
 
-    if (tier.allowSensorParallax) {
-        DisposableEffect(context) {
-            val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-            val rotationSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-                ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    DisposableEffect(context) {
+        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val rotationSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+            ?: sensorManager?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+            ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
-            val sensorEventListener = object : SensorEventListener {
-                override fun onSensorChanged(event: SensorEvent?) {
-                    event?.let {
-                        if (it.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
-                            val rotationMatrix = FloatArray(9)
-                            SensorManager.getRotationMatrixFromVector(rotationMatrix, it.values)
-                            val orientationAngles = FloatArray(3)
-                            SensorManager.getOrientation(rotationMatrix, orientationAngles)
+        val rotationMatrix = FloatArray(9)
+        val orientationAngles = FloatArray(3)
 
-                            val pitch = -orientationAngles[1]
-                            val roll = orientationAngles[2]
-                            val maxOffset = 180f
-                            tiltOffset = Offset(
-                                x = (roll * maxOffset).coerceIn(-maxOffset, maxOffset),
-                                y = (pitch * maxOffset).coerceIn(-maxOffset, maxOffset)
-                            )
-                        } else if (it.sensor.type == Sensor.TYPE_ACCELEROMETER) {
-                            val maxOffset = 180f
-                            val roll = (it.values[0] / 9.8f)
-                            val pitch = (it.values[1] / 9.8f)
-                            tiltOffset = Offset(
-                                x = (roll * maxOffset).coerceIn(-maxOffset, maxOffset),
-                                y = (pitch * maxOffset).coerceIn(-maxOffset, maxOffset)
-                            )
-                        }
+        val sensorEventListener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent?) {
+                event?.let {
+                    val maxOffset = 140f
+                    if (it.sensor.type == Sensor.TYPE_ROTATION_VECTOR || it.sensor.type == Sensor.TYPE_GAME_ROTATION_VECTOR) {
+                        SensorManager.getRotationMatrixFromVector(rotationMatrix, it.values)
+                        SensorManager.getOrientation(rotationMatrix, orientationAngles)
+
+                        val pitch = -orientationAngles[1]
+                        val roll = orientationAngles[2]
+                        tiltOffset = Offset(
+                            x = (roll * maxOffset).coerceIn(-maxOffset, maxOffset),
+                            y = (pitch * maxOffset).coerceIn(-maxOffset, maxOffset)
+                        )
+                    } else if (it.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+                        val roll = (-it.values[0] / 9.81f)
+                        val pitch = (it.values[1] / 9.81f)
+                        tiltOffset = Offset(
+                            x = (roll * maxOffset).coerceIn(-maxOffset, maxOffset),
+                            y = (pitch * maxOffset).coerceIn(-maxOffset, maxOffset)
+                        )
                     }
                 }
-                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
             }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        }
 
-            rotationSensor?.let {
-                sensorManager?.registerListener(sensorEventListener, it, SensorManager.SENSOR_DELAY_UI)
-            }
+        rotationSensor?.let {
+            sensorManager?.registerListener(sensorEventListener, it, SensorManager.SENSOR_DELAY_UI)
+        }
 
-            onDispose {
-                sensorManager?.unregisterListener(sensorEventListener)
-            }
+        onDispose {
+            sensorManager?.unregisterListener(sensorEventListener)
         }
     }
 
     val animatedTiltX by animateFloatAsState(
-        targetValue = if (tier.allowSensorParallax) tiltOffset.x else 0f,
-        animationSpec = tween(150),
+        targetValue = tiltOffset.x,
+        animationSpec = spring(stiffness = Spring.StiffnessLow, dampingRatio = 0.85f),
         label = "tiltX"
     )
     val animatedTiltY by animateFloatAsState(
-        targetValue = if (tier.allowSensorParallax) tiltOffset.y else 0f,
-        animationSpec = tween(150),
+        targetValue = tiltOffset.y,
+        animationSpec = spring(stiffness = Spring.StiffnessLow, dampingRatio = 0.85f),
         label = "tiltY"
     )
 
