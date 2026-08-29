@@ -98,35 +98,12 @@ fun WelcomeScreen(
                             contentDescription = "Orbitara"
                         },
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    // Subtle precision trust badge
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                color = SystemDarkElevated.copy(alpha = 0.7f),
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(CosmicRadius.Full.dp)
-                            )
-                            .border(
-                                0.5.dp,
-                                GlassThin,
-                                androidx.compose.foundation.shape.RoundedCornerShape(CosmicRadius.Full.dp)
-                            )
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "NASA JPL EPHEMERIS PRECISION · VEDIC SYNTHESIS",
-                            style = com.orbitara.astrology.theme.OrbitaraEyebrow,
-                            color = AccentGold,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(40.dp))
+            Spacer(modifier = Modifier.height(48.dp))
 
-            // Premium Typography Headers
+            // Authentic Typography Headers
             AnimatedVisibility(
                 visible = showTitle,
                 enter = fadeIn(tween(800)) + slideInVertically(
@@ -135,11 +112,11 @@ fun WelcomeScreen(
                 ),
             ) {
                 Text(
-                    text = "Your Final\nCosmic Sanctuary",
+                    text = "The sky\nknows you",
                     style = MaterialTheme.typography.serifDisplayMedium,
                     color = LabelPrimary,
                     textAlign = TextAlign.Center,
-                    lineHeight = 38.sp,
+                    lineHeight = 40.sp,
                 )
             }
 
@@ -150,12 +127,12 @@ fun WelcomeScreen(
                 enter = fadeIn(tween(800)),
             ) {
                 Text(
-                    text = "The definitive celestial super-app. High-precision mathematical calculations, 24/7 contextual oracle, and living transits unified in one compass.",
+                    text = "Personal readings calculated from your birth date, time, and place.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = LabelSecondary,
                     textAlign = TextAlign.Center,
                     lineHeight = 22.sp,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    modifier = Modifier.padding(horizontal = 24.dp)
                 )
             }
 
@@ -168,13 +145,20 @@ fun WelcomeScreen(
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxWidth(0.9f)
+                    modifier = Modifier.fillMaxWidth(0.92f)
                 ) {
-                    com.orbitara.astrology.ui.components.SwipeToUnlockSlider(
-                        text = "Swipe to Begin",
-                        onUnlock = onNext,
+                    GoldenButton(
+                        text = "Create My Birth Chart",
+                        onClick = onNext,
                     )
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "About one minute · You can edit details later",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LabelTertiary,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(modifier = Modifier.height(18.dp))
                     androidx.compose.material3.TextButton(onClick = onLoginClick) {
                         Text(
                             text = "Already have an account? Log in",
@@ -186,7 +170,7 @@ fun WelcomeScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(40.dp))
+            Spacer(modifier = Modifier.height(36.dp))
         }
     }
 }
