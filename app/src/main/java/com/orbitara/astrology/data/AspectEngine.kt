@@ -14,11 +14,11 @@ enum class AspectType(
     val colorHex: Long,
     val nature: String
 ) {
-    CONJUNCTION(0.0, 8.0, "Conjunction", "☌", 0xFFFFFFFF, "Direct Fusion & Core Intensity"),
-    SEXTILE(60.0, 6.0, "Sextile", "⚹", 0xFFD0D0D8, "Harmonious Opportunity & Flow"),
-    SQUARE(90.0, 7.0, "Square", "□", 0xFF9E9EA8, "Dynamic Tension & Catalytic Growth"),
-    TRINE(120.0, 8.0, "Trine", "△", 0xFFFFFFFF, "Effortless Grace, Gifts & Flow"),
-    OPPOSITION(180.0, 8.0, "Opposition", "☍", 0xFFB8B8C2, "Polarity, Awareness & Integration")
+    CONJUNCTION(0.0, 8.0, "Conjunction", "☌", 0xFFD4AF37, "Direct Fusion & Core Intensity"),
+    SEXTILE(60.0, 6.0, "Sextile", "⚹", 0xFF6888B0, "Harmonious Opportunity & Flow"),
+    SQUARE(90.0, 7.0, "Square", "□", 0xFFC87A3E, "Dynamic Tension & Catalytic Growth"),
+    TRINE(120.0, 8.0, "Trine", "△", 0xFF5A8466, "Effortless Grace, Gifts & Flow"),
+    OPPOSITION(180.0, 8.0, "Opposition", "☍", 0xFFC06868, "Polarity, Awareness & Integration")
 }
 
 data class PlanetAspect(

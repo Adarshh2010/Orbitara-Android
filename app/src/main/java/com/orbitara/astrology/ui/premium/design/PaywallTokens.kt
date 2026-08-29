@@ -129,37 +129,37 @@ data class PaywallPalette(
          * clarification most worth making on these screens.
          */
         val Chart = PaywallPalette(
-            accent = Color(0xFFFFFFFF),
-            glow = Color(0xFF242428),
+            accent = Color(0xFFC8A96E),
+            glow = Color(0x33C8A96E),
             onAccent = Color(0xFF000000),
         )
 
         val Pro = PaywallPalette(
-            accent = Color(0xFFFFFFFF),
-            glow = Color(0xFF242428),
+            accent = Color(0xFFD4AF37),
+            glow = Color(0x33D4AF37),
             onAccent = Color(0xFF000000),
         )
 
         val Relationship = PaywallPalette(
-            accent = Color(0xFFFFFFFF),
-            glow = Color(0xFF242428),
-            onAccent = Color(0xFF000000),
+            accent = Color(0xFFC06868),
+            glow = Color(0x33C06868),
+            onAccent = Color(0xFFFFFFFF),
         )
 
         val Tarot = PaywallPalette(
-            accent = Color(0xFFFFFFFF),
-            glow = Color(0xFF242428),
-            onAccent = Color(0xFF000000),
+            accent = Color(0xFF7B6894),
+            glow = Color(0x337B6894),
+            onAccent = Color(0xFFFFFFFF),
         )
 
         val Credits = PaywallPalette(
-            accent = Color(0xFFFFFFFF),
-            glow = Color(0xFF242428),
-            onAccent = Color(0xFF000000),
+            accent = Color(0xFF6888B0),
+            glow = Color(0x336888B0),
+            onAccent = Color(0xFFFFFFFF),
         )
 
-        /** The second identity on a two-person surface: silver-slate. */
-        val CounterpartBlue: Color = Color(0xFFD0D0D8)
+        /** The second identity on a two-person surface: celestial slate. */
+        val CounterpartBlue: Color = Color(0xFF6888B0)
 
     }
 }
