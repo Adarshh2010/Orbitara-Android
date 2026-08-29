@@ -85,25 +85,19 @@ fun OrbitaraComparisonContent(
 
         // Header
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(top = 12.dp)) {
-            LivingCosmicAura(
-                auraSize = 140.dp,
-                primaryColor = AccentGold,
-                secondaryColor = AccentPurple,
-                cycleDurationMs = 6000
-            )
             Box(
                 modifier = Modifier
-                    .size(54.dp)
+                    .size(52.dp)
                     .clip(CircleShape)
                     .background(SystemDarkElevated)
-                    .border(1.dp, GlassThick, CircleShape),
+                    .border(0.8.dp, SeparatorOpaque, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
+                    imageVector = Icons.Rounded.Verified,
                     contentDescription = null,
                     tint = AccentGold,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
         }

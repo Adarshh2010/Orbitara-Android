@@ -19,8 +19,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Info
+import com.orbitara.astrology.theme.CardBackgroundElevated
+import com.orbitara.astrology.theme.SeparatorColor
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -96,8 +98,9 @@ fun NorthIndianKundaliChart(
 
     Column(modifier = modifier.fillMaxWidth()) {
         Surface(
-            color = AccentGold.copy(alpha = 0.12f),
+            color = CardBackgroundElevated,
             shape = RoundedCornerShape(20.dp),
+            border = androidx.compose.foundation.BorderStroke(0.5.dp, SeparatorColor),
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(bottom = 10.dp)
@@ -108,15 +111,15 @@ fun NorthIndianKundaliChart(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
+                    imageVector = Icons.Rounded.Info,
                     contentDescription = null,
-                    tint = AccentGold,
+                    tint = LabelTertiary,
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
-                    text = "Tap any house to inspect its rulers & life domain",
+                    text = "Tap any house to inspect its planetary rulers",
                     style = MaterialTheme.typography.labelSmall,
-                    color = AccentGold,
+                    color = LabelSecondary,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -135,7 +138,7 @@ fun NorthIndianKundaliChart(
         Text(
             text = "This is where everything was when you were born. The 1st house is your rising sign. The rest is what you are working with.",
             style = MaterialTheme.typography.bodySmall,
-            color = AccentGold,
+            color = LabelSecondary,
             modifier = Modifier.padding(horizontal = 4.dp)
         )
         Spacer(modifier = Modifier.height(8.dp))

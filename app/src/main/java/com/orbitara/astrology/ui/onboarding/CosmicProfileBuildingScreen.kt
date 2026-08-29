@@ -231,7 +231,6 @@ fun CosmicProfileBuildingScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         StarfieldBackground()
-        com.orbitara.astrology.ui.components.ConnectingCosmicDust(particleCount = 14)
         Column(
             modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

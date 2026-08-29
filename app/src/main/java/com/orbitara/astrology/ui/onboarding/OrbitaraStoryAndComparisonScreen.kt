@@ -27,7 +27,6 @@ fun OrbitaraStoryAndComparisonScreen(
             .background(SystemDarkBackground)
     ) {
         StarfieldBackground()
-        ConnectingCosmicDust(particleCount = 16)
 
         Column(
             modifier = Modifier
