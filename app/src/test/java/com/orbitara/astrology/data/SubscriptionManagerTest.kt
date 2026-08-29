@@ -88,7 +88,7 @@ class SubscriptionManagerTest {
 
     @Test
     fun `initialize sets default values`() {
-        assertEquals(100, SubscriptionManager.walletTokens.intValue)
+        assertEquals(150, SubscriptionManager.walletTokens.intValue)
         assertFalse(SubscriptionManager.isPremiumUser.value)
     }
 
@@ -341,7 +341,7 @@ class SubscriptionManagerTest {
 
         SubscriptionManager.resetLocalState()
 
-        assertEquals(100, SubscriptionManager.walletTokens.intValue)
+        assertEquals(150, SubscriptionManager.walletTokens.intValue)
         assertFalse(SubscriptionManager.isPremiumUser.value)
         assertFalse(SubscriptionManager.natalChartUnlocked.value)
         assertEquals(0, SubscriptionManager.compatibilityExtraCredits.intValue)
@@ -397,7 +397,7 @@ class SubscriptionManagerTest {
         // The wallet resets to the free-tier starting balance on sign-out, and no cycle may add
         // anything on top of it — activatePremium no longer pays a welcome bonus and
         // grantMonthlyPremiumCredits no longer pays at all.
-        assertEquals(100, SubscriptionManager.walletTokens.intValue)
+        assertEquals(150, SubscriptionManager.walletTokens.intValue)
         assertEquals(500, walletBefore)
 
         // One purchase, still one report — and the report spent before signing out stays

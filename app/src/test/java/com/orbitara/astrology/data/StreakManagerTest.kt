@@ -174,13 +174,13 @@ class StreakManagerTest {
     fun `later streak milestones unlock content without minting local credits`() {
         val milestone = StreakManager.milestoneFor(100)
         assertNotNull(milestone)
-        assertEquals(500, milestone!!.credits)
+        assertEquals(1000, milestone!!.credits)
 
         SubscriptionManager.setWalletTokens(200)
         StreakManager.overrideStreak(mockContext, 100)
 
-        assertEquals(500, StreakManager.claimMilestone(mockContext, 100))
-        assertEquals(700, SubscriptionManager.walletTokens.intValue)
+        assertEquals(1000, StreakManager.claimMilestone(mockContext, 100))
+        assertEquals(1200, SubscriptionManager.walletTokens.intValue)
     }
 
     // ── Streak protection: earned freezes ─────────────────────────────────────

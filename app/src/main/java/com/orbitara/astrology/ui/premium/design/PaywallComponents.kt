@@ -2,7 +2,12 @@ package com.orbitara.astrology.ui.premium.design
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,6 +16,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -426,6 +432,18 @@ fun PremiumCTA(
     val shape = RoundedCornerShape(PaywallTokens.RadiusPill)
     val baseColor = if (active) palette.accent else palette.accent.copy(alpha = 0.38f)
 
+    val motion = LocalMotionPreferences.current
+    val infiniteTransition = rememberInfiniteTransition(label = "cta_shimmer")
+    val shimmerOffset by infiniteTransition.animateFloat(
+        initialValue = -1f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shimmer_sweep"
+    )
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -433,14 +451,32 @@ fun PremiumCTA(
             .scale(scale)
             .clip(shape)
             .background(baseColor)
-            // The highlight, drawn once. Top-weighted and very shallow — a full-height
-            // gradient would read as a Web 2.0 gloss.
+            // The highlight, drawn once. Top-weighted and very shallow
             .background(
                 Brush.verticalGradient(
                     0f to Color.White.copy(alpha = if (active) 0.22f else 0.06f),
                     0.45f to Color.Transparent,
                     1f to Color.Black.copy(alpha = if (active) 0.10f else 0f),
                 )
+            )
+            .then(
+                if (active && !motion.reduceMotion) {
+                    Modifier.drawBehind {
+                        val shimmerWidth = size.width * 0.45f
+                        val startX = size.width * shimmerOffset
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = 0.22f),
+                                    Color.Transparent
+                                ),
+                                startX = startX,
+                                endX = startX + shimmerWidth
+                            )
+                        )
+                    }
+                } else Modifier
             )
             .semantics { role = Role.Button }
             .clickable(
@@ -561,34 +597,41 @@ private fun BenefitRow(benefit: Benefit, palette: PaywallPalette) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            // Merged into one announcement: "Exact birth sky. Calculated from your birth
-            // time and location." Unmerged, the icon and two labels are three stops.
             .semantics(mergeDescendants = true) {
                 contentDescription = "${benefit.label}. ${benefit.detail}"
             },
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = benefit.icon,
-            contentDescription = null,
-            tint = palette.accent,
+        Box(
             modifier = Modifier
-                .padding(top = 1.dp)
-                .size(17.dp),
-        )
-        Spacer(modifier = Modifier.width(13.dp))
-        Column {
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(palette.accent.copy(alpha = 0.12f))
+                .border(0.75.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = benefit.icon,
+                contentDescription = null,
+                tint = palette.accent,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = benefit.label.uppercase(),
                 style = OrbitaraEyebrow,
                 color = PaywallTokens.TextPrimary,
+                fontSize = 11.sp,
+                letterSpacing = 1.2.sp,
             )
-            Spacer(modifier = Modifier.height(3.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = benefit.detail,
                 style = MaterialTheme.typography.bodyMedium,
                 color = PaywallTokens.TextSecondary,
-                lineHeight = 19.sp,
+                lineHeight = 18.sp,
             )
         }
     }

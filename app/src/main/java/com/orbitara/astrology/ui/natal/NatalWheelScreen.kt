@@ -25,10 +25,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.InteractiveNatalWheel
+import com.orbitara.astrology.ui.components.DimensionalAstrolabe
 import com.orbitara.astrology.ui.components.IosGroupedCard
 import com.orbitara.astrology.ui.components.IosRowDivider
-import com.orbitara.astrology.ui.components.PlanetBadge3D
+import com.orbitara.astrology.ui.components.CelestialNode
 import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -113,7 +113,7 @@ fun NatalWheelScreen(
                 }
             } else {
                 // ── Interactive Natal Wheel ──
-                InteractiveNatalWheel(
+                DimensionalAstrolabe(
                     natalChart = chartData,
                     selectedPlanet = selectedPlanet,
                     onSelectPlanet = { selectedPlanet = it },
@@ -288,7 +288,7 @@ private fun BigThreeCard(
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            PlanetBadge3D(planet = planet, size = 44.dp, showGlow = false, showGlyph = false)
+            CelestialNode(planet = planet, size = 44.dp, showGlow = false, showGlyph = false)
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = title,

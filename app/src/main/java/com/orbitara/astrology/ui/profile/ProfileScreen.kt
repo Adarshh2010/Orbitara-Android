@@ -45,7 +45,6 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.*
 import com.orbitara.astrology.ui.premium.design.PaywallPalette
 import com.orbitara.astrology.ui.premium.design.TermsAndPrivacySheet
-import com.orbitara.astrology.ui.community.TestimonialsSheet
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -99,7 +98,7 @@ fun ProfileScreen(
     var showStreakRoadmap by remember { mutableStateOf(false) }
     var showPrintStudio by remember { mutableStateOf(false) }
     var showMethodology by remember { mutableStateOf(false) }
-    var showTestimonials by remember { mutableStateOf(false) }
+    var showComparisonSheet by remember { mutableStateOf(false) }
 
     /**
      * Confirmed coordinates for the birth place, or null if it never resolved.
@@ -237,10 +236,12 @@ fun ProfileScreen(
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = userProfile.name.ifEmpty { "Explorer" },
-                        style = MaterialTheme.typography.headlineSmall,
+                        text = userProfile.name.ifEmpty { "Seeker" },
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = com.orbitara.astrology.theme.OrbitaraSerifFamily,
+                            fontWeight = FontWeight.Medium
+                        ),
                         color = LabelPrimary,
-                        fontWeight = FontWeight.Bold,
                     )
                     if (sign != null) {
                         Spacer(modifier = Modifier.height(4.dp))
@@ -430,7 +431,7 @@ fun ProfileScreen(
                                             }
                                         ) { style ->
                                             when (style) {
-                                                "cosmic" -> InteractiveNatalWheel(
+                                                "cosmic" -> DimensionalAstrolabe(
                                                     natalChart = chart,
                                                     selectedPlanet = selectedPlanet,
                                                     onSelectPlanet = { selectedPlanet = it }
@@ -447,7 +448,7 @@ fun ProfileScreen(
                                                             userProfile.hasUnknownBirthTime(),
                                                     )
                                                 } else {
-                                                    InteractiveNatalWheel(
+                                                    DimensionalAstrolabe(
                                                         natalChart = chart,
                                                         selectedPlanet = selectedPlanet,
                                                         onSelectPlanet = { selectedPlanet = it }
@@ -521,16 +522,18 @@ fun ProfileScreen(
                                         )
                                     } else {
                                         Text(
-                                            text = "Your Natal Placements",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = LabelPrimary
-                                        )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Text(
-                                            text = chart.getSummary(),
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            text = "YOUR NATAL PLACEMENTS",
+                                            style = OrbitaraEyebrow,
                                             color = LabelSecondary,
-                                            lineHeight = 22.sp
+                                            modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        PlacementsCarousel(
+                                            placements = chart.plottableBodies(),
+                                            onPlanetClick = { planet -> 
+                                                selectedPlanet = planet
+                                            },
+                                            modifier = Modifier.padding(bottom = 8.dp)
                                         )
                                     }
                                 }
@@ -538,44 +541,6 @@ fun ProfileScreen(
                         }
                     }
 
-                    val chartForAsk = chartData
-                    if (chartForAsk != null && hasChartAccess) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = CosmicSpacing.Medium.dp)
-                        ) {
-                            LiquidGlassCard(
-                                onClick = {
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value = 
-                                        "Analyze my exact planetary placements and tell me my core strengths and destiny."
-                                    onNavigateToAsk()
-                                }
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        // The sparkle emoji is gone rather than replaced. The
-                                        // emoji audit forbids pictographs in user-facing copy
-                                        // because they render inconsistently across OEM fonts and
-                                        // read as decoration in a product whose case rests on
-                                        // being precise. Astronomical symbols stay; sparkles do not.
-                                        text = "Ask Orbitara about my placements",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = AccentIvory,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-                        }
-                    }
 
                     // Print studio. Sits directly under the chart because that is the
                     // moment the chart feels like an object worth owning. Rendered inside
@@ -623,67 +588,72 @@ fun ProfileScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                    CalculationProvenanceCard(
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Light)
-                            showMethodology = true
-                        },
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CalculationProvenanceCard(
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Light)
+                                showMethodology = true
+                            },
+                        )
+
+                        IosGroupedCard {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(
+                                        role = androidx.compose.ui.semantics.Role.Button,
+                                        onClickLabel = "Compare Orbitara with other brands and read brand story",
+                                        onClick = {
+                                            haptic.play(HapticFeedbackType.Light)
+                                            showComparisonSheet = true
+                                        }
+                                    )
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = AccentGold,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Why Orbitara vs. Other Apps",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = LabelPrimary,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "Compare our precision against ChatGPT, Co-Star, and Astrotalk · Read our Brand Story.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = LabelSecondary,
+                                        lineHeight = 15.sp,
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = null,
+                                    tint = LabelTertiary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
                 }
                 if (showMethodology) {
                     CalculationMethodologySheet(onDismiss = { showMethodology = false })
+                }
+                if (showComparisonSheet) {
+                    OrbitaraComparisonSheet(onDismiss = { showComparisonSheet = false })
                 }
 
                 Spacer(modifier = Modifier.height(28.dp))
 
                 // ── Trust & Community ──
-                Text(
-                    text = "TRUST & COMMUNITY",
-                    style = OrbitaraEyebrow,
-                    color = LabelSecondary,
-                    modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                    IosGroupedCard {
-                        IosListRow(
-                            title = "Why Seekers Trust Orbitara",
-                            subtitle = "500M+ believers • 4.9 rating • Verified reviews",
-                            trailingContent = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "4.9",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = AccentGold
-                                    )
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Icon(
-                                        imageVector = Icons.Rounded.Star,
-                                        contentDescription = null,
-                                        tint = AccentGold,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                }
-                            },
-                            onClick = {
-                                haptic.play(HapticFeedbackType.Selection)
-                                showTestimonials = true
-                            }
-                        )
-                    }
-                }
-                if (showTestimonials) {
-                    TestimonialsSheet(
-                        onDismiss = { showTestimonials = false },
-                        onUnlockPro = {
-                            showTestimonials = false
-                            SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Pro Membership"))
-                        }
-                    )
-                }
 
-                Spacer(modifier = Modifier.height(28.dp))
 
                 // Account section
                 Text(

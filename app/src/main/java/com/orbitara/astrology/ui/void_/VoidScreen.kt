@@ -115,11 +115,13 @@ fun VoidScreen(
     // Audio manager
     val audioManager = remember { VoidAudioManager(context) }
 
-    // Auto-reset when screen is dismissed or navigated away
+    // Auto-reset when screen is dismissed or navigated away + isolate Orba audio
     DisposableEffect(Unit) {
+        com.orbitara.astrology.utils.AmbientAudioEngine.pause()
         onDispose {
             vm.reset()
             audioManager.release()
+            com.orbitara.astrology.utils.AmbientAudioEngine.initAndPlay(context)
         }
     }
 
@@ -129,6 +131,7 @@ fun VoidScreen(
             when (event) {
                 Lifecycle.Event.ON_STOP -> audioManager.pause()
                 Lifecycle.Event.ON_START -> {
+                    com.orbitara.astrology.utils.AmbientAudioEngine.pause()
                     if (vm.phase == VoidViewModel.Phase.IMMERSIVE && !vm.isAudioMuted) {
                         audioManager.resume()
                     }
@@ -244,6 +247,7 @@ fun VoidScreen(
 //  Title at top, glowing star in center, input + DONE at bottom
 // ═══════════════════════════════════════════════════════════
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VoidInputPhase(
     vm: VoidViewModel,
@@ -294,28 +298,41 @@ private fun VoidInputPhase(
             )
         }
 
+        val isKeyboardOpen = WindowInsets.isImeVisible
+        val starScale by animateFloatAsState(
+            targetValue = if (isKeyboardOpen) 0.65f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 400f),
+            label = "star_scale_kb"
+        )
+        val starOffsetY by animateDpAsState(
+            targetValue = if (isKeyboardOpen) (-60).dp else (-20).dp,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 400f),
+            label = "star_offset_kb"
+        )
+
         // ── Title text (top area) ──
         Text(
             text = VoidCopy.INPUT_QUESTION,
             style = TextStyle(
                 fontFamily = OrbitaraSerifFamily,
-                fontSize = 28.sp,
+                fontSize = if (isKeyboardOpen) 22.sp else 28.sp,
                 fontWeight = FontWeight.Normal,
                 color = MutedText.copy(alpha = 0.85f),
-                lineHeight = 36.sp,
+                lineHeight = if (isKeyboardOpen) 28.sp else 36.sp,
                 textAlign = TextAlign.Center,
             ),
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .padding(top = 72.dp, start = 32.dp, end = 32.dp),
+                .padding(top = if (isKeyboardOpen) 44.dp else 72.dp, start = 28.dp, end = 28.dp),
         )
 
         // ── Glowing Star (center) ──
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = (-20).dp)
+                .offset(y = starOffsetY)
+                .scale(starScale)
                 .alpha(starAlpha.value),
             contentAlignment = Alignment.Center
         ) {
@@ -325,13 +342,15 @@ private fun VoidInputPhase(
             )
         }
 
-        // ── Bottom input area ──
+        // ── Bottom input area (positioned above keyboard) ──
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(bottom = 24.dp),
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(bottom = if (isKeyboardOpen) 8.dp else 24.dp),
         ) {
             // White rounded input field
             BasicTextField(
@@ -350,7 +369,7 @@ private fun VoidInputPhase(
                     onDone = { if (vm.thoughtText.isNotBlank()) onContinue() }
                 ),
                 modifier = Modifier
-                    .fillMaxWidth(0.85f)
+                    .fillMaxWidth(0.88f)
                     .focusRequester(focusRequester),
                 decorationBox = { innerTextField ->
                     Box(
@@ -375,7 +394,7 @@ private fun VoidInputPhase(
                 },
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // Copper DONE button
             AnimatedVisibility(
@@ -409,20 +428,22 @@ private fun VoidInputPhase(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            if (!isKeyboardOpen) {
+                Spacer(modifier = Modifier.height(16.dp))
 
-            // Attribution — "Inspired by pixelthoughts.co"
-            Text(
-                text = "Inspired by pixelthoughts.co",
-                style = TextStyle(
-                    fontFamily = OrbitaraSansFamily,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Normal,
-                    fontStyle = FontStyle.Italic,
-                    color = Color.White.copy(alpha = 0.35f),
-                    textAlign = TextAlign.Center,
-                ),
-            )
+                // Attribution — "Inspired by pixelthoughts.co"
+                Text(
+                    text = "Inspired by pixelthoughts.co",
+                    style = TextStyle(
+                        fontFamily = OrbitaraSansFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Normal,
+                        fontStyle = FontStyle.Italic,
+                        color = Color.White.copy(alpha = 0.35f),
+                        textAlign = TextAlign.Center,
+                    ),
+                )
+            }
         }
     }
 }

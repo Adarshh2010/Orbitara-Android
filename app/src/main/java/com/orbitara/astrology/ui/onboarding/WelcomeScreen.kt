@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import com.orbitara.astrology.R
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
@@ -73,13 +74,21 @@ fun WelcomeScreen(
                 ),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_splash_mark),
-                        contentDescription = null,
-                        modifier = Modifier.size(100.dp),
-                        contentScale = ContentScale.Fit,
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Box(contentAlignment = Alignment.Center) {
+                        com.orbitara.astrology.ui.components.LivingCosmicAura(
+                            auraSize = 160.dp,
+                            primaryColor = AccentGold,
+                            secondaryColor = AccentPurple,
+                            cycleDurationMs = 7000
+                        )
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_splash_mark),
+                            contentDescription = null,
+                            modifier = Modifier.size(96.dp),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
                     Text(
                         text = "ORBITARA",
                         style = OrbitaraWordmark,
@@ -89,10 +98,33 @@ fun WelcomeScreen(
                             contentDescription = "Orbitara"
                         },
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    // Subtle precision trust badge
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                color = SystemDarkElevated.copy(alpha = 0.7f),
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(CosmicRadius.Full.dp)
+                            )
+                            .border(
+                                0.5.dp,
+                                GlassThin,
+                                androidx.compose.foundation.shape.RoundedCornerShape(CosmicRadius.Full.dp)
+                            )
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "NASA JPL EPHEMERIS PRECISION · VEDIC SYNTHESIS",
+                            style = com.orbitara.astrology.theme.OrbitaraEyebrow,
+                            color = AccentGold,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(56.dp))
+            Spacer(modifier = Modifier.height(40.dp))
 
             // Premium Typography Headers
             AnimatedVisibility(
@@ -103,7 +135,7 @@ fun WelcomeScreen(
                 ),
             ) {
                 Text(
-                    text = "The sky\nknows you",
+                    text = "Your Final\nCosmic Sanctuary",
                     style = MaterialTheme.typography.serifDisplayMedium,
                     color = LabelPrimary,
                     textAlign = TextAlign.Center,
@@ -111,18 +143,18 @@ fun WelcomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             AnimatedVisibility(
                 visible = showSubtitle,
                 enter = fadeIn(tween(800)),
             ) {
                 Text(
-                    text = "Personal readings calculated from your birth date, time, and place.",
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = "The definitive celestial super-app. High-precision mathematical calculations, 24/7 contextual oracle, and living transits unified in one compass.",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = LabelSecondary,
                     textAlign = TextAlign.Center,
-                    lineHeight = 24.sp,
+                    lineHeight = 22.sp,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
@@ -138,16 +170,9 @@ fun WelcomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxWidth(0.9f)
                 ) {
-                    GoldenButton(
-                        text = "Create My Birth Chart",
-                        onClick = onNext,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "About one minute · You can edit details later",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = LabelTertiary,
-                        textAlign = TextAlign.Center,
+                    com.orbitara.astrology.ui.components.SwipeToUnlockSlider(
+                        text = "Swipe to Begin",
+                        onUnlock = onNext,
                     )
                     Spacer(modifier = Modifier.height(20.dp))
                     androidx.compose.material3.TextButton(onClick = onLoginClick) {

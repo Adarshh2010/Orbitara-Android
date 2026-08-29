@@ -26,7 +26,7 @@ import com.orbitara.astrology.data.getPlanetColor
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.IosGroupedCard
 import com.orbitara.astrology.ui.components.IosRowDivider
-import com.orbitara.astrology.ui.components.PlanetBadge3D
+import com.orbitara.astrology.ui.components.CelestialNode
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
@@ -88,7 +88,7 @@ fun PlanetPlacementSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PlanetBadge3D(planet = planet, size = 68.dp)
+            CelestialNode(planet = planet, size = 68.dp)
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

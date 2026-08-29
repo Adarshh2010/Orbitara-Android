@@ -17,6 +17,8 @@ import com.orbitara.astrology.data.UserManager
 import androidx.compose.foundation.background
 import com.orbitara.astrology.theme.SystemDarkBackground
 
+import com.orbitara.astrology.ui.community.TestimonialsScreen
+
 fun isValidCalendarDate(day: Int, month: Int, year: Int?): Boolean {
     if (day < 1 || month !in 1..12) return false
     val maxDays = when (month) {
@@ -46,15 +48,20 @@ private fun onboardingStepName(page: Int): String = when (page) {
     1 -> "Onboarding_01_BirthDetails"
     2 -> "Onboarding_02_BirthTimePlace"
     3 -> "Onboarding_03_CosmicFocus"
-    4 -> "Onboarding_04_ChartBuilding"
-    5 -> "Onboarding_05_Signup"
+    4 -> "Onboarding_04_CommunityTrust"
+    5 -> "Onboarding_05_ChartBuilding"
+    6 -> "Onboarding_06_BrandStandard"
+    7 -> "Onboarding_07_Signup"
     else -> "Onboarding_Unknown_$page"
 }
 
 private const val PROFILE_INPUT_STEP_COUNT = 3
 
+/** The brand standard comparison page index. */
+private const val PAGE_BRAND_STANDARD = 6
+
 /** The signup page index, referenced by the auto-skip and the back handler. */
-private const val PAGE_SIGNUP = 5
+private const val PAGE_SIGNUP = 7
 
 @Composable
 fun OnboardingScreen(
@@ -62,7 +69,7 @@ fun OnboardingScreen(
     onLoginClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val totalPages = 6
+    val totalPages = 8
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // Any progress from a previous, abandoned run of this funnel.
@@ -144,6 +151,7 @@ fun OnboardingScreen(
     // one continuous surface the flow moves across, which is the point.
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
         com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
+        com.orbitara.astrology.ui.components.ConnectingCosmicDust(particleCount = 14)
         // One screen_view per step. Keyed on currentPage so it fires on forward and back
         // navigation but not on recomposition — a step re-entered after a back tap is a
         // real second view, whereas a recomposition is not.
@@ -234,7 +242,11 @@ fun OnboardingScreen(
                     onNext = goToNext,
                     onFocusSelected = { coreFocus = it }
                 )
-                4 -> CosmicProfileBuildingScreen(
+                4 -> TestimonialsScreen(
+                    onNavigateBack = goToPrevious,
+                    onContinue = goToNext,
+                )
+                5 -> CosmicProfileBuildingScreen(
                     onNext = goToNext,
                     userName = userName,
                     birthDay = birthDay,
@@ -242,6 +254,9 @@ fun OnboardingScreen(
                     birthYear = birthYear,
                     birthTime = birthTime,
                     birthPlace = birthPlace,
+                )
+                PAGE_BRAND_STANDARD -> OrbitaraStoryAndComparisonScreen(
+                    onNext = goToNext,
                 )
                 PAGE_SIGNUP -> {
                     if (AuthManager.isLoggedIn()) {

@@ -102,6 +102,7 @@ fun LiquidGlassCard(
 fun AppleLargeTitle(
     title: String,
     subtitle: String? = null,
+    serifTitle: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
@@ -115,7 +116,15 @@ fun AppleLargeTitle(
         }
         Text(
             text = title,
-            style = MaterialTheme.typography.displayLarge,
+            style = if (serifTitle) {
+                MaterialTheme.typography.displayLarge.copy(
+                    fontFamily = com.orbitara.astrology.theme.OrbitaraSerifFamily,
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = 0.sp
+                )
+            } else {
+                MaterialTheme.typography.displayLarge
+            },
             color = LabelPrimary
         )
     }

@@ -57,10 +57,12 @@ import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.ChevronRight
 import com.orbitara.astrology.ui.components.AppleLargeTitle
 import com.orbitara.astrology.ui.components.CosmicThinkingIndicator
-import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.ui.components.TypewriterText
 import com.orbitara.astrology.ui.components.VideoBackground
 import com.orbitara.astrology.ui.components.glassmorphicBackground
 import com.orbitara.astrology.ui.components.AnimatedCosmicAura
+import com.orbitara.astrology.ui.components.ConnectingCosmicDust
+import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.orbitara.astrology.utils.LocalMotionPolicy
@@ -543,91 +545,9 @@ fun AskScreen(
             AppleLargeTitle(
                 title = "Ask",
                 subtitle = "Synthesized against your 12 houses & active planetary transits",
+                serifTitle = true,
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
             )
-
-            // ── Orba Sacred Meditation Ritual Card ──
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                Color(0xFF1C1A3A),
-                                Color(0xFF0F1124),
-                                Color(0xFF1A1738)
-                            )
-                        )
-                    )
-                    .border(
-                        1.dp,
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                AccentBlue.copy(alpha = 0.45f),
-                                AccentPurple.copy(alpha = 0.35f),
-                                AccentGold.copy(alpha = 0.3f)
-                            )
-                        ),
-                        RoundedCornerShape(16.dp)
-                    )
-                    .pressable(haptic = HapticFeedbackType.HarmonicPulse) {
-                        onNavigateToOrba()
-                    }
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(AccentBlue.copy(alpha = 0.15f))
-                            .border(1.dp, AccentBlue.copy(alpha = 0.35f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.BlurOn,
-                            contentDescription = null,
-                            tint = AccentIvory,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "ORBA RITUAL",
-                                style = OrbitaraEyebrow,
-                                color = AccentGold
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "• 60s Reset",
-                                style = OrbitaraTechnical,
-                                color = LabelTertiary,
-                                fontSize = 10.sp
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Release a stressful thought to the cosmos",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = AccentIvory
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = LabelTertiary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
 
             // ── Category Tabs ──
             val categories = listOf("Astrology", "Future", "Compatibility", "Numerology", "Past Life", "Soul Urge")
@@ -954,8 +874,9 @@ fun AskScreen(
                     .fillMaxWidth()
                     .background(SystemDarkElevated)
                     .padding(horizontal = 12.dp)
-                    .padding(top = 4.dp, bottom = if (!isKeyboardOpen) 72.dp else 4.dp)
-                    .then(if (!isKeyboardOpen) Modifier.navigationBarsPadding() else Modifier)
+                    // Let imePadding() and navigationBarsPadding() do their jobs automatically
+                    // Provide 64.dp padding to clear BottomNavBar when keyboard is closed
+                    .padding(top = 4.dp, bottom = if (isKeyboardOpen) 12.dp else 72.dp)
             ) {
                 val shape = RoundedCornerShape(CosmicRadius.Full.dp)
                 Row(
@@ -1276,10 +1197,12 @@ private fun CosmosBubble(
             else -> {
                 Box(
                     modifier = Modifier
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 20.dp))
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .clip(RoundedCornerShape(CosmicRadius.Large.dp))
                         .background(SystemDarkElevated)
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .border(0.5.dp, GlassThin, RoundedCornerShape(CosmicRadius.Large.dp))
+                        .padding(20.dp)
                 ) {
                     Column {
                         val cleanText = remember(msg.text) {
@@ -1287,13 +1210,27 @@ private fun CosmosBubble(
                         }
 
                         if (msg.showTypewriter) {
-                            LaunchedEffect(msg.id) { onComplete() }
+                            TypewriterText(
+                                text = cleanText,
+                                style = androidx.compose.ui.text.TextStyle(
+                                    fontFamily = OrbitaraSerifFamily,
+                                    fontSize = 18.sp,
+                                    lineHeight = 26.sp,
+                                ),
+                                color = LabelPrimary,
+                                onCompleted = { onComplete() }
+                            )
+                        } else {
+                            Text(
+                                text = cleanText,
+                                style = androidx.compose.ui.text.TextStyle(
+                                    fontFamily = OrbitaraSerifFamily,
+                                    fontSize = 18.sp,
+                                    lineHeight = 26.sp,
+                                ),
+                                color = LabelPrimary
+                            )
                         }
-                        Text(
-                            text = cleanText,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = LabelPrimary
-                        )
 
                         // Share button appears after typewriter completes
                         if (!msg.showTypewriter && msg.text.length > 100) {

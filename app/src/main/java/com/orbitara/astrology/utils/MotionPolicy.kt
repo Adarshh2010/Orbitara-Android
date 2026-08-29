@@ -20,7 +20,7 @@ data class MotionPolicy(
 private val DefaultMotionPolicy = MotionPolicy(
     reduceMotion = false,
     allowVideoBackground = true,
-    allowAmbientParticles = false,
+    allowAmbientParticles = true,
     allowExpressiveMotion = true,
 )
 
