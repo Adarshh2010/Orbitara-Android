@@ -556,13 +556,13 @@ fun HomeScreen(
                                             Text(
                                                 text = "Read more",
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = AccentBlue,
+                                                color = AccentGold,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                             Icon(
                                                 imageVector = Icons.Rounded.ChevronRight,
                                                 contentDescription = null,
-                                                tint = AccentBlue,
+                                                tint = AccentGold,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
@@ -682,7 +682,7 @@ fun HomeScreen(
                                 colors = TextFieldDefaults.colors(
                                     focusedTextColor = LabelPrimary,
                                     unfocusedTextColor = LabelPrimary,
-                                    cursorColor = AccentBlue,
+                                    cursorColor = AccentGold,
                                     focusedContainerColor = Color.Transparent,
                                     unfocusedContainerColor = Color.Transparent,
                                     focusedIndicatorColor = Color.Transparent,
@@ -697,7 +697,7 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(if (canSend) AccentBlue else SystemDarkGrouped)
+                                    .background(if (canSend) AccentGold else SystemDarkGrouped)
                                     .clickable(enabled = canSend) { 
                                         haptic.play(HapticFeedbackType.Selection)
                                         SubscriptionManager.autoSubmitQuestion.value = quickAskQuery
@@ -709,7 +709,7 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowUpward,
                                     contentDescription = "Send message",
-                                    tint = if (canSend) Color.White else LabelTertiary,
+                                    tint = if (canSend) Color.Black else LabelTertiary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -737,12 +737,12 @@ fun HomeScreen(
                         ) {
                             SectionHeader("QUICK QUESTIONS")
                             if (isRefreshingQuestions) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = AccentBlue, strokeWidth = 2.dp)
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = AccentGold, strokeWidth = 2.dp)
                             } else {
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
                                     contentDescription = "Refresh Questions",
-                                    tint = AccentBlue,
+                                    tint = AccentGold,
                                     modifier = Modifier
                                         .size(20.dp)
                                         .clickable {
@@ -1108,9 +1108,9 @@ fun HomeScreen(
                             .fillMaxWidth()
                             .height(50.dp),
                         shape = RoundedCornerShape(CosmicRadius.Medium.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentBlue)
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentGold)
                     ) {
-                        Text("Ask About Today", style = MaterialTheme.typography.labelLarge, color = LabelPrimary)
+                        Text("Ask About Today", style = MaterialTheme.typography.labelLarge, color = Color.Black, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1639,13 +1639,14 @@ private fun ContextualAskRow(label: String, onClick: () -> Unit) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = AccentBlue,
+            color = AccentGold,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f),
         )
         Icon(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
-            tint = AccentBlue,
+            tint = AccentGold,
             modifier = Modifier.size(18.dp),
         )
     }
@@ -1664,7 +1665,7 @@ private fun CosmicWeatherCard(icon: androidx.compose.ui.graphics.vector.ImageVec
             .border(
                 width = 0.5.dp,
                 brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                    colors = listOf(AccentBlue.copy(alpha = 0.4f), Color.White.copy(alpha = 0.1f))
+                    colors = listOf(AccentGold.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
                 ),
                 shape = RoundedCornerShape(CosmicRadius.Medium.dp)
             )
@@ -1675,7 +1676,7 @@ private fun CosmicWeatherCard(icon: androidx.compose.ui.graphics.vector.ImageVec
                 .fillMaxWidth()
                 .padding(12.dp)
         ) {
-            Icon(imageVector = icon, contentDescription = title, tint = AccentBlue, modifier = Modifier.size(28.dp))
+            Icon(imageVector = icon, contentDescription = title, tint = AccentGold, modifier = Modifier.size(28.dp))
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = title, style = MaterialTheme.typography.labelMedium, color = LabelPrimary)
             Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = LabelSecondary)

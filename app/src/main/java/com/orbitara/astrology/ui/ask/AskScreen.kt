@@ -466,12 +466,12 @@ fun AskScreen(
                     modifier = Modifier
                         .clip(RoundedCornerShape(16.dp))
                         .background(
-                            if (isPremiumUser) AccentBlue.copy(alpha = 0.15f)
+                            if (isPremiumUser) AccentGold.copy(alpha = 0.15f)
                             else SystemDarkElevated
                         )
                         .border(
                             0.5.dp,
-                            if (isPremiumUser) AccentBlue.copy(alpha = 0.5f)
+                            if (isPremiumUser) AccentGold.copy(alpha = 0.5f)
                             else GlassThin,
                             RoundedCornerShape(16.dp)
                         )
@@ -490,14 +490,14 @@ fun AskScreen(
                         Icon(
                             if (isPremiumUser) Icons.Rounded.Verified else Icons.Filled.Lock,
                             contentDescription = null,
-                            tint = if (isPremiumUser) AccentBlue else LabelSecondary,
+                            tint = if (isPremiumUser) AccentGold else LabelSecondary,
                             modifier = Modifier.size(12.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Deep Analysis",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (isPremiumUser) AccentBlue else LabelSecondary,
+                            color = if (isPremiumUser) AccentGold else LabelSecondary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp
                         )
@@ -506,7 +506,7 @@ fun AskScreen(
                             Text(
                                 text = "ON",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = AccentBlue.copy(alpha = 0.7f),
+                                color = AccentGold.copy(alpha = 0.8f),
                                 fontWeight = FontWeight.Normal,
                                 fontSize = 8.sp
                             )
@@ -561,16 +561,16 @@ fun AskScreen(
             ) {
                 categories.forEach { category ->
                     val isSelected = category == selectedCategory
-                    val animatedBgColor by animateColorAsState(if (isSelected) AccentIvory else CardBackground)
-                    val animatedTextColor by animateColorAsState(if (isSelected) SystemBlack else LabelPrimary)
+                    val animatedBgColor by animateColorAsState(if (isSelected) AccentGold.copy(alpha = 0.16f) else SystemDarkElevated)
+                    val animatedTextColor by animateColorAsState(if (isSelected) AccentIvory else LabelSecondary)
                     
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(CosmicRadius.Large.dp))
                             .background(animatedBgColor)
                             .border(
-                                width = 1.dp,
-                                color = if (isSelected) AccentIvory else SeparatorColor.copy(alpha = 0.3f),
+                                width = if (isSelected) 1.dp else 0.5.dp,
+                                color = if (isSelected) AccentGold else SeparatorColor,
                                 shape = RoundedCornerShape(CosmicRadius.Large.dp)
                             )
                             .clickable {
@@ -902,7 +902,7 @@ fun AskScreen(
                             .size(32.dp)
                             .scale(helpScale)
                             .clip(CircleShape)
-                            .background(AccentBlue.copy(alpha = 0.16f))
+                            .background(AccentGold.copy(alpha = 0.14f))
                             .clickable(
                                 interactionSource = helpInteraction,
                                 indication = null
@@ -916,7 +916,7 @@ fun AskScreen(
                         Text(
                             text = "?",
                             style = MaterialTheme.typography.titleMedium,
-                            color = AccentBlue,
+                            color = AccentGold,
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp
                         )
@@ -972,7 +972,7 @@ fun AskScreen(
                     val sendColor by animateColorAsState(
                         targetValue = when {
                             isInCooldown -> AccentGold.copy(alpha = 0.2f)
-                            canSend -> AccentBlue
+                            canSend -> AccentGold
                             else -> SystemDarkGrouped
                         },
                         animationSpec = tween(220),
@@ -1016,7 +1016,7 @@ fun AskScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowUpward,
                                     contentDescription = "Send message",
-                                    tint = if (canSend) Color.White else LabelTertiary,
+                                    tint = if (canSend) Color.Black else LabelTertiary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -1129,13 +1129,14 @@ private fun UserBubble(text: String) {
                     transformOrigin = TransformOrigin(1f, 1f)
                 }
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 4.dp))
-                .background(AccentBlue)
+                .background(Color(0xFF1B1D28))
+                .border(0.8.dp, AccentGold.copy(alpha = 0.35f), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 4.dp))
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyLarge,
-                color = Color.White,
+                color = AccentIvory,
                 textAlign = TextAlign.Start
             )
         }
@@ -1242,7 +1243,7 @@ private fun CosmosBubble(
                                 Text(
                                     text = "SHARE READING",
                                     style = OrbitaraEyebrow,
-                                    color = AccentBlue,
+                                    color = AccentGold,
                                     modifier = Modifier.clickable { onShare(cleanText) }
                                 )
                             }

@@ -272,8 +272,8 @@ private fun CosmicTextField(
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = LabelPrimary,
             unfocusedTextColor = LabelPrimary,
-            cursorColor = AccentBlue,
-            focusedBorderColor = AccentBlue,
+            cursorColor = AccentGold,
+            focusedBorderColor = AccentGold,
             unfocusedBorderColor = SeparatorColor,
             focusedContainerColor = CardBackground,
             unfocusedContainerColor = CardBackgroundSubtle,
@@ -356,7 +356,7 @@ private fun CosmicDropdown(
                         androidx.compose.foundation.text.ClickableText(
                             text = androidx.compose.ui.text.AnnotatedString(item),
                             style = MaterialTheme.typography.bodyLarge.copy(
-                                color = if (selectedIndex == index) AccentBlue else LabelPrimary,
+                                color = if (selectedIndex == index) AccentGold else LabelPrimary,
                                 textAlign = TextAlign.Center
                             ),
                             onClick = {

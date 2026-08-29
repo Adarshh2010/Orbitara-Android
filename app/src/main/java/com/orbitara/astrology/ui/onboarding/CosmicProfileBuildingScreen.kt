@@ -339,7 +339,7 @@ fun CosmicProfileBuildingScreen(
                         Icon(
                             imageVector = Icons.Rounded.Verified,
                             contentDescription = null,
-                            tint = AccentBlue,
+                            tint = AccentGold,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(

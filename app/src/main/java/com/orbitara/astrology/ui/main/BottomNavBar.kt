@@ -136,12 +136,12 @@ private fun BottomNavItemView(
     )
 
     val iconTint by animateColorAsState(
-        targetValue = if (isSelected) LabelPrimary else LabelSecondary,
+        targetValue = if (isSelected) AccentGold else LabelSecondary,
         animationSpec = tween(180),
         label = "nav_icon_tint"
     )
     val labelColor by animateColorAsState(
-        targetValue = if (isSelected) LabelPrimary else LabelSecondary,
+        targetValue = if (isSelected) AccentGold else LabelSecondary,
         animationSpec = tween(180),
         label = "nav_label_color"
     )
@@ -178,12 +178,22 @@ private fun BottomNavItemView(
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                letterSpacing = 0.2.sp,
+            ),
             color = labelColor,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            fontSize = 10.5.sp
+        )
+        // Subtle active gold indicator dot
+        Spacer(modifier = Modifier.height(2.dp))
+        Box(
+            modifier = Modifier
+                .size(width = if (isSelected) 12.dp else 0.dp, height = 2.dp)
+                .clip(RoundedCornerShape(1.dp))
+                .background(if (isSelected) AccentGold else Color.Transparent)
         )
     }
 }

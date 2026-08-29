@@ -123,10 +123,10 @@ fun CosmicFocusScreen(
                                 .fillMaxWidth()
                                 .scale(cardScale)
                                 .clip(shape)
-                                .background(if (isSelected) AccentBlue.copy(alpha = 0.15f) else CardBackgroundSubtle)
+                                .background(if (isSelected) AccentGold.copy(alpha = 0.16f) else CardBackgroundSubtle)
                                 .border(
                                     1.dp,
-                                    if (isSelected) AccentIvory else SeparatorColor.copy(alpha = 0.2f),
+                                    if (isSelected) AccentGold else SeparatorColor.copy(alpha = 0.3f),
                                     shape
                                 )
                                 .clickable {

@@ -1123,7 +1123,7 @@ private fun MysteryDialog(isFetching: Boolean, text: String, onDismiss: () -> Un
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = AccentBlue)
+                Text("Close", color = AccentGold, fontWeight = FontWeight.SemiBold)
             }
         },
     )
