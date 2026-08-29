@@ -2,25 +2,34 @@ package com.orbitara.astrology.ui.components
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.orbitara.astrology.data.AspectEngine
 import com.orbitara.astrology.utils.LocalMotionPolicy
 
 /**
- * Museum-grade, procedural Compose Canvas renderer for planetary bodies.
+ * Museum-grade, hybrid procedural and photographic Compose renderer for planetary bodies.
  * 
  * Replaces generic flat dots with rich, authentic celestial spheres featuring
  * realistic physical characteristics:
@@ -38,21 +47,11 @@ fun PlanetSphereVisual(
     modifier: Modifier = Modifier,
     size: Dp = 48.dp,
     showAtmosphereGlow: Boolean = true,
+    preferPhotographicTexture: Boolean = true
 ) {
     val motionPolicy = LocalMotionPolicy.current
     val infiniteTransition = rememberInfiniteTransition(label = "planet_motion")
     
-    // Slow rotational atmospheric drift for gas giants and the Sun
-    val atmosphericPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (motionPolicy.reduceMotion) 0 else 18000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "atmosphere_drift"
-    )
-
     val coronalPulse by infiniteTransition.animateFloat(
         initialValue = 0.85f,
         targetValue = 1.15f,
@@ -63,29 +62,150 @@ fun PlanetSphereVisual(
         label = "coronal_pulse"
     )
 
+    val cleanName = planetName.lowercase().trim()
+    val isSaturn = cleanName == "saturn" || cleanName == "shani"
+    val usePhoto = preferPhotographicTexture && size >= 36.dp
+
     Box(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = this.size.width
-            val h = this.size.height
-            val center = Offset(w / 2f, h / 2f)
-            val radius = minOf(w, h) * 0.38f
+        if (usePhoto) {
+            val textureRes = remember(planetName) { AspectEngine.getPlanetTextureRes(planetName) }
+            val sphereSize = if (isSaturn) size * 0.68f else size * 0.82f
 
-            when (planetName.lowercase().trim()) {
-                "sun", "surya" -> drawSunSphere(center, radius, coronalPulse, showAtmosphereGlow)
-                "moon", "chandra" -> drawMoonSphere(center, radius, showAtmosphereGlow)
-                "mars", "mangal" -> drawMarsSphere(center, radius, showAtmosphereGlow)
-                "mercury", "budha" -> drawMercurySphere(center, radius, showAtmosphereGlow)
-                "jupiter", "guru", "brihaspati" -> drawJupiterSphere(center, radius, atmosphericPhase, showAtmosphereGlow)
-                "saturn", "shani" -> drawSaturnSphere(center, radius, showAtmosphereGlow)
-                "venus", "shukra" -> drawVenusSphere(center, radius, showAtmosphereGlow)
-                "uranus" -> drawUranusSphere(center, radius, showAtmosphereGlow)
-                "neptune" -> drawNeptuneSphere(center, radius, showAtmosphereGlow)
-                "rahu" -> drawNodalCrossSphere(center, radius, isNorthNode = true)
-                "ketu" -> drawNodalCrossSphere(center, radius, isNorthNode = false)
-                else -> drawGenericCelestialSphere(center, radius, planetName)
+            // Saturn's tilted back rings (rendered behind the photographic sphere)
+            if (isSaturn) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = this.size.width
+                    val h = this.size.height
+                    val center = Offset(w / 2f, h / 2f)
+                    val r = minOf(w, h) * 0.38f
+                    val ringWidth = r * 2.3f
+                    val ringHeight = r * 0.72f
+                    val ringRect = Rect(
+                        left = center.x - ringWidth,
+                        top = center.y - ringHeight,
+                        right = center.x + ringWidth,
+                        bottom = center.y + ringHeight
+                    )
+                    drawArc(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color(0xFF888892).copy(alpha = 0.6f),
+                                Color(0xFFCCCCCC).copy(alpha = 0.75f),
+                                Color(0xFF666670).copy(alpha = 0.5f)
+                            ),
+                            start = Offset(ringRect.left, ringRect.top),
+                            end = Offset(ringRect.right, ringRect.bottom)
+                        ),
+                        startAngle = 180f,
+                        sweepAngle = 180f,
+                        useCenter = false,
+                        topLeft = Offset(ringRect.left, ringRect.top),
+                        size = Size(ringRect.width, ringRect.height),
+                        style = Stroke(width = r * 0.38f)
+                    )
+                }
+            }
+
+            // Real High-Resolution Photographic NASA Texture Sphere
+            Box(
+                modifier = Modifier
+                    .size(sphereSize)
+                    .clip(CircleShape)
+                    .border(0.6.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+            ) {
+                Image(
+                    painter = painterResource(id = textureRes),
+                    contentDescription = planetName,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                // Specular limb lighting overlay for 3D depth
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.25f),
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.45f)
+                                ),
+                                center = Offset.Zero,
+                                radius = 60f
+                            )
+                        )
+                )
+            }
+
+            // Saturn's front rings (rendered in front of sphere for true 3D occlusion)
+            if (isSaturn) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = this.size.width
+                    val h = this.size.height
+                    val center = Offset(w / 2f, h / 2f)
+                    val r = minOf(w, h) * 0.38f
+                    val ringWidth = r * 2.3f
+                    val ringHeight = r * 0.72f
+                    val ringRect = Rect(
+                        left = center.x - ringWidth,
+                        top = center.y - ringHeight,
+                        right = center.x + ringWidth,
+                        bottom = center.y + ringHeight
+                    )
+                    drawArc(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color(0xFFCCCCCC).copy(alpha = 0.85f),
+                                Color(0xFFFFFFFF).copy(alpha = 0.95f),
+                                Color(0xFF9999A4).copy(alpha = 0.75f)
+                            ),
+                            start = Offset(ringRect.left, ringRect.top),
+                            end = Offset(ringRect.right, ringRect.bottom)
+                        ),
+                        startAngle = 0f,
+                        sweepAngle = 180f,
+                        useCenter = false,
+                        topLeft = Offset(ringRect.left, ringRect.top),
+                        size = Size(ringRect.width, ringRect.height),
+                        style = Stroke(width = r * 0.38f)
+                    )
+                    // Cassini Division
+                    drawArc(
+                        color = Color.Black.copy(alpha = 0.7f),
+                        startAngle = 0f,
+                        sweepAngle = 180f,
+                        useCenter = false,
+                        topLeft = Offset(ringRect.left + r * 0.08f, ringRect.top + r * 0.03f),
+                        size = Size(ringRect.width - r * 0.16f, ringRect.height - r * 0.06f),
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                }
+            }
+        } else {
+            // Procedural Canvas rendering for razor-sharp micro scales
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = this.size.width
+                val h = this.size.height
+                val center = Offset(w / 2f, h / 2f)
+                val radius = minOf(w, h) * 0.38f
+
+                when (cleanName) {
+                    "sun", "surya" -> drawSunSphere(center, radius, coronalPulse, showAtmosphereGlow)
+                    "moon", "chandra" -> drawMoonSphere(center, radius, showAtmosphereGlow)
+                    "mars", "mangal" -> drawMarsSphere(center, radius, showAtmosphereGlow)
+                    "mercury", "budha" -> drawMercurySphere(center, radius, showAtmosphereGlow)
+                    "jupiter", "guru", "brihaspati" -> drawJupiterSphere(center, radius, 0f, showAtmosphereGlow)
+                    "saturn", "shani" -> drawSaturnSphere(center, radius, showAtmosphereGlow)
+                    "venus", "shukra" -> drawVenusSphere(center, radius, showAtmosphereGlow)
+                    "uranus" -> drawUranusSphere(center, radius, showAtmosphereGlow)
+                    "neptune" -> drawNeptuneSphere(center, radius, showAtmosphereGlow)
+                    "rahu" -> drawNodalCrossSphere(center, radius, isNorthNode = true)
+                    "ketu" -> drawNodalCrossSphere(center, radius, isNorthNode = false)
+                    else -> drawGenericCelestialSphere(center, radius, planetName)
+                }
             }
         }
     }
