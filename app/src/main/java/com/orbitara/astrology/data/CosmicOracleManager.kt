@@ -278,19 +278,48 @@ object CosmicOracleManager {
     suspend fun generateTarotReading(userProfile: UserProfile, drawnCards: List<TarotCard>, spreadType: String, context: android.content.Context? = null): String {
         val isDaily = spreadType == "daily" || drawnCards.size < 3
 
-        // The user's directive: tarot uses fixed, traditional card meanings — not AI-personalised
-        // readings built from chart data. The drawn card's `detailedMeaning` is the authoritative
-        // text, written by the tarot tradition rather than generated per-request. This removes
-        // network dependency entirely and keeps tarot grounded in established symbolism.
-        return if (isDaily) {
-            "${drawnCards[0].name}\n\n${drawnCards[0].detailedMeaning}"
+        val promptContext = if (isDaily) {
+            "Card Drawn: ${drawnCards[0].name}\nTraditional Meaning: ${drawnCards[0].detailedMeaning}"
+        } else {
+            buildString {
+                append("Three-Card Spread:\n")
+                append("Past - ${drawnCards[0].name}: ${drawnCards[0].detailedMeaning}\n")
+                append("Present - ${drawnCards[1].name}: ${drawnCards[1].detailedMeaning}\n")
+                append("Future - ${drawnCards[2].name}: ${drawnCards[2].detailedMeaning}")
+            }
+        }
+
+        val prompt = """
+            You are an insightful Tarot reader. Interpret the drawn cards directly, grounding your reading in the traditional archetypes and symbols of the cards.
+            Do NOT mention the reader's birth chart, zodiac sign, ascendant, or astrological placements. Tarot speaks through the cards themselves.
+
+            $promptContext
+
+            GUIDELINES:
+            1. If one card is drawn (Daily guidance / question):
+               - Paragraph 1: Interpret the core energetic theme and message of ${drawnCards[0].name}. Explain what it reveals about current circumstances, mental state, or hidden influences.
+               - Paragraph 2: Offer practical, grounded advice on what to embrace or watch out for today.
+            2. If three cards are drawn (Past, Present, Future spread):
+               - Write exactly four sections labelled:
+                 Past: [2-3 sentences on what shaped the current foundation]
+                 Present: [2-3 sentences on the core challenge, decision, or dynamic active right now]
+                 Future: [2-3 sentences on the trajectory and what is unfolding]
+                 Together: [2-3 sentences synthesizing all three cards into clear, empowering guidance]
+            3. Tone: Direct, warm, insightful, and practical. No cheesy mystical filler ("the cosmos whispers", "stars align"). No markdown asterisks or bullet points.
+        """.trimIndent()
+
+        val fallback = if (isDaily) {
+            "${drawnCards[0].name}\n\n${drawnCards[0].detailedMeaning}\n\nGuidance: Step into this energy with conscious presence. Focus on what is within your control and act with clarity."
         } else {
             buildString {
                 append("Past: ${drawnCards[0].name}\n${drawnCards[0].detailedMeaning}\n\n")
                 append("Present: ${drawnCards[1].name}\n${drawnCards[1].detailedMeaning}\n\n")
-                append("Future: ${drawnCards[2].name}\n${drawnCards[2].detailedMeaning}")
+                append("Future: ${drawnCards[2].name}\n${drawnCards[2].detailedMeaning}\n\n")
+                append("Together: The sequence from ${drawnCards[0].name} through ${drawnCards[1].name} to ${drawnCards[2].name} reminds you to trust your discernment and take steady, deliberate steps forward.")
             }
         }
+
+        return generateGeminiResponseRaw(prompt, fallback)
     }
 
     suspend fun generateCompatibilityMatch(userProfile: UserProfile, partnerName: String, partnerDob: String, fallbackResponse: String, context: android.content.Context? = null): String {

@@ -87,7 +87,7 @@ fun DailyCardPull(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         if (isLoading) {
-                            OrbitalResonancePulse(sizeDp = 64.dp, ringColor = Color.White)
+                            OrbitalResonancePulse(sizeDp = 64.dp, ringColor = StardustGold)
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
                                 text = loadingTexts[loadingTextIndex],
@@ -96,12 +96,12 @@ fun DailyCardPull(
                                 textAlign = TextAlign.Center
                             )
                         } else {
-                            OrbitalResonancePulse(sizeDp = 80.dp, ringColor = Color.White)
+                            OrbitalResonancePulse(sizeDp = 80.dp, ringColor = StardustGold)
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
                                 text = "TAP TO REVEAL DAILY INTENTION",
                                 style = OrbitaraEyebrow,
-                                color = LabelSecondary,
+                                color = StardustGold,
                                 textAlign = TextAlign.Center,
                                 letterSpacing = 1.2.sp
                             )
@@ -120,7 +120,7 @@ fun DailyCardPull(
                     .celestialBreathingBorder(
                         shape = RoundedCornerShape(18.dp),
                         baseColor = SeparatorColor,
-                        highlightColor = Color.White
+                        highlightColor = StardustGold.copy(alpha = 0.85f)
                     )
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
@@ -132,7 +132,7 @@ fun DailyCardPull(
                     Text(
                         text = card.title.uppercase(),
                         style = OrbitaraEyebrow,
-                        color = LabelSecondary,
+                        color = StardustGold,
                         letterSpacing = 1.5.sp
                     )
                     Spacer(modifier = Modifier.height(14.dp))
