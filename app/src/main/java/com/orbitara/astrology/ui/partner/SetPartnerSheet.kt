@@ -38,6 +38,7 @@ import com.orbitara.astrology.data.*
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.cosmicPressable
+import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
@@ -66,6 +67,17 @@ fun SetPartnerSheet(
     var yearText by rememberSaveable { mutableStateOf(existingPartner?.birthYear ?: "") }
 
     var placeText by rememberSaveable { mutableStateOf(existingPartner?.birthPlace ?: "") }
+    var placeSuggestions by remember { mutableStateOf<List<CitySuggestion>>(emptyList()) }
+
+    LaunchedEffect(placeText) {
+        val query = placeText.trim()
+        if (query.length >= 2) {
+            kotlinx.coroutines.delay(260)
+            placeSuggestions = GeoLocationProvider.searchCities(query, limit = 5)
+        } else {
+            placeSuggestions = emptyList()
+        }
+    }
 
     var errorMessage by remember { mutableStateOf("") }
 
@@ -307,7 +319,7 @@ fun SetPartnerSheet(
                 }
             }
 
-            // Optional Birth Place
+            // Optional Birth Place with Live Dropdown
             Spacer(modifier = Modifier.height(14.dp))
             OutlinedTextField(
                 value = placeText,
@@ -330,6 +342,52 @@ fun SetPartnerSheet(
                     unfocusedContainerColor = Color(0xFF181628)
                 )
             )
+
+            // Location Suggestions Dropdown Card
+            AnimatedVisibility(
+                visible = placeSuggestions.isNotEmpty(),
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1E1B2E))
+                        .border(0.5.dp, SeparatorColor, RoundedCornerShape(12.dp))
+                ) {
+                    placeSuggestions.forEachIndexed { index, suggestion ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .iosPressable(hapticType = HapticFeedbackType.Selection) {
+                                    placeText = suggestion.displayName
+                                    placeSuggestions = emptyList()
+                                }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocationOn,
+                                contentDescription = null,
+                                tint = Color(0xFFFF2D55),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = suggestion.displayName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = AccentIvory,
+                                maxLines = 1
+                            )
+                        }
+                        if (index < placeSuggestions.lastIndex) {
+                            HorizontalDivider(color = SeparatorColor.copy(alpha = 0.4f), thickness = 0.5.dp)
+                        }
+                    }
+                }
+            }
 
             if (errorMessage.isNotBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
