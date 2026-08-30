@@ -110,13 +110,23 @@ fun DestinyBlueprintPaywallScreen(
         }
     }
 
+    val motionPolicy = com.orbitara.astrology.utils.LocalMotionPolicy.current
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(SystemDarkBackground)
             .systemBarsPadding()
     ) {
-        StarfieldBackground(modifier = Modifier.fillMaxSize())
+        if (motionPolicy.allowVideoBackground) {
+            com.orbitara.astrology.ui.components.VideoBackground(
+                rawResId = CosmicVideo.SOLAR_ECLIPSE,
+                modifier = Modifier.fillMaxSize(),
+                overlayColor = CosmicVideo.SOLAR_ECLIPSE_SCRIM
+            )
+        } else {
+            StarfieldBackground(modifier = Modifier.fillMaxSize())
+        }
 
         Column(
             modifier = Modifier

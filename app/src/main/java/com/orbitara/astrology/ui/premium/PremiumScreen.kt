@@ -168,11 +168,21 @@ fun PremiumScreen(
         label = "star_rotation"
     )
 
+    val motionPolicy = com.orbitara.astrology.utils.LocalMotionPolicy.current
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(SystemDarkBackground)
     ) {
+        if (motionPolicy.allowVideoBackground) {
+            com.orbitara.astrology.ui.components.VideoBackground(
+                rawResId = CosmicVideo.SOLAR_ECLIPSE,
+                modifier = Modifier.fillMaxSize(),
+                overlayColor = CosmicVideo.SOLAR_ECLIPSE_SCRIM
+            )
+        }
+
         // ── Canvas Ambient Physics & Celestial Particles ──
         Canvas(modifier = Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height * 0.16f)
