@@ -235,7 +235,7 @@ fun PremiumScreen(
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // ── Top Bar: Close "X" Button ──
             Row(
@@ -245,7 +245,7 @@ fun PremiumScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(32.dp)
                         .clip(CircleShape)
                         .background(SystemDarkElevated)
                         .border(0.5.dp, SeparatorColor, CircleShape)
@@ -258,42 +258,42 @@ fun PremiumScreen(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
                         tint = LabelSecondary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             // ── Hero Crown Icon ──
             Box(
                 modifier = Modifier
-                    .size(76.dp)
+                    .size(56.dp)
                     .clip(CircleShape)
                     .background(
                         Brush.radialGradient(
                             listOf(
-                                StardustGold.copy(alpha = 0.35f),
+                                StardustGold.copy(alpha = 0.30f),
                                 CardBackgroundElevated
                             )
                         )
                     )
-                    .border(1.2.dp, StardustGold.copy(alpha = 0.6f), CircleShape),
+                    .border(1.dp, StardustGold.copy(alpha = 0.5f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.WorkspacePremium,
                     contentDescription = "Orbitara Pro",
                     tint = StardustGold,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(28.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // ── Headline & Contextual Framing ──
             Text(
-                text = "NASA JPL EPHEMERIS · ORBITARA PRO",
+                text = "ORBITARA PRO",
                 style = OrbitaraEyebrow,
                 color = StardustGold,
                 letterSpacing = 2.sp,
@@ -305,80 +305,72 @@ fun PremiumScreen(
             val (headline, subheadline) = remember(paywallContext) {
                 when (paywallContext) {
                     is PaywallContext.AskLimit ->
-                        "Continue Without Limits" to "Your credits are paused. Unlock unlimited AI conversations and deep astronomical clarity."
+                        "Continue Without Limits" to "Unlimited AI conversations and deep astronomical clarity."
                     is PaywallContext.FeatureGate ->
-                        "Unlock ${paywallContext.feature}" to "Access NASA JPL ephemeris timing, deep relationship match, and continuous guidance."
+                        "Unlock ${paywallContext.feature}" to "NASA JPL ephemeris timing and deep continuous guidance."
                     is PaywallContext.StreakRisk ->
-                        "Protect Your ${paywallContext.streakDays}-Day Streak" to "Keep your daily ritual alive with unmetered access and priority AI answers."
+                        "Protect Your Streak" to "Keep your daily ritual alive with unmetered access."
                     is PaywallContext.Tarot ->
-                        "Unlock Deep Tarot Wisdom" to "Draw full 3-card spreads, receive deep multi-dimensional card synthesis, and master your path."
+                        "Unlock Deep Tarot" to "Full 3-card spreads and deep multi-dimensional card synthesis."
                     is PaywallContext.Relationship ->
-                        "Unlock Deep Couple Connection" to "Map both your charts together across 12 life areas for unfiltered relationship truth."
+                        "Unlock Couple Connection" to "Map both your charts together across 12 life areas."
                     else ->
-                        "Unlock Your Full\nAstrological Blueprint" to "NASA JPL planetary transits, unmetered AI guidance, and your personalized karmic timeline."
+                        "Unlock Full Access" to "NASA JPL precision, unmetered AI guidance & karmic timeline."
                 }
             }
 
             Text(
                 text = headline,
-                style = MaterialTheme.typography.headlineMedium.copy(
+                style = MaterialTheme.typography.headlineSmall.copy(
                     fontFamily = OrbitaraSerifFamily,
                     fontWeight = FontWeight.Bold
                 ),
                 color = AccentIvory,
-                textAlign = TextAlign.Center,
-                lineHeight = 32.sp
+                textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(3.dp))
 
             Text(
                 text = subheadline,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = LabelSecondary,
                 textAlign = TextAlign.Center,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                modifier = Modifier.padding(horizontal = 12.dp)
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // ── The 4 Core Luxury Value Pillars ──
+            // ── Clean Streamlined Perks ──
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(SystemDarkElevated)
-                    .border(0.5.dp, SeparatorColor, RoundedCornerShape(16.dp))
-                    .padding(vertical = 8.dp)
+                    .border(0.5.dp, SeparatorColor, RoundedCornerShape(14.dp))
+                    .padding(vertical = 4.dp)
             ) {
                 PaywallValueRow(
                     icon = Icons.Rounded.Psychology,
                     title = "Unmetered AI Oracle",
-                    subtitle = "Unlimited life questions with zero token costs & no cooldowns."
+                    subtitle = "Ask any question with zero cooldowns"
                 )
-                HorizontalDivider(color = SeparatorColor, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                HorizontalDivider(color = SeparatorColor, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 14.dp))
                 PaywallValueRow(
                     icon = Icons.Rounded.Explore,
                     title = "NASA JPL Ephemeris Precision",
-                    subtitle = "Arc-second accuracy for live planetary transits & dasha cycles."
+                    subtitle = "Arc-second astronomical transits & dasha cycles"
                 )
-                HorizontalDivider(color = SeparatorColor, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                HorizontalDivider(color = SeparatorColor, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 14.dp))
                 PaywallValueRow(
                     icon = Icons.Rounded.Favorite,
                     title = "Deep Relationship Match",
-                    subtitle = "Full couple compatibility overlays & mutual karmic anchors."
-                )
-                HorizontalDivider(color = SeparatorColor, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                PaywallValueRow(
-                    icon = Icons.Rounded.AccountBalanceWallet,
-                    title = "Monthly Bonus Credits",
-                    subtitle = "Up to +1,500 monthly credits delivered directly to your wallet."
+                    subtitle = "Full couple compatibility & synastry overlays"
                 )
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // ── 3-Tier Direct Pricing Selector ──
             Text(
@@ -397,23 +389,23 @@ fun PremiumScreen(
             val monthlyPriceStr = resolvedMonthly?.product?.price?.formatted?.let { "$it / mo" } ?: PricingFormatter.PRICE_PENDING
             val weeklyPriceStr = resolvedWeekly?.product?.price?.formatted?.let { "$it / wk" } ?: PricingFormatter.PRICE_PENDING
 
-            // Tier 1: ANNUAL (VIP Best Value - High Conversion Psychology)
+            // Tier 1: ANNUAL (VIP Best Value)
             PlanCard(
                 tier = SubscriptionTier.ANNUAL,
                 isSelected = selectedTier == SubscriptionTier.ANNUAL,
-                badge = "BEST VALUE · SAVE $dynamicSavings% · 84% CHOOSE THIS",
+                badge = "BEST VALUE · SAVE $dynamicSavings%",
                 badgeColor = StardustGold,
-                title = "VIP Annual Pass",
+                title = "Annual Access",
                 headlinePrice = annualHeadlinePrice,
-                billingNote = "Direct 12-Month Access · ~$0.19 / day",
-                bonusCredits = "+1,500 Credits / mo (Yours to Keep)",
+                billingNote = "Billed annually · ~$0.19 / day",
+                bonusCredits = "+1,500 Credits/mo",
                 onClick = {
                     haptic.play(HapticFeedbackType.Selection)
                     selectedTier = SubscriptionTier.ANNUAL
                 }
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Tier 2: MONTHLY (Flexible)
             PlanCard(
@@ -421,61 +413,33 @@ fun PremiumScreen(
                 isSelected = selectedTier == SubscriptionTier.MONTHLY,
                 badge = null,
                 badgeColor = Color.Transparent,
-                title = "Monthly Flexible Pass",
+                title = "Monthly Pass",
                 headlinePrice = monthlyPriceStr,
-                billingNote = "Flexible Monthly Access",
-                bonusCredits = "+420 Credits / mo",
+                billingNote = "Billed monthly · Cancel anytime",
+                bonusCredits = "+420 Credits/mo",
                 onClick = {
                     haptic.play(HapticFeedbackType.Selection)
                     selectedTier = SubscriptionTier.MONTHLY
                 }
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // Tier 3: WEEKLY (Decoy Option)
+            // Tier 3: WEEKLY
             PlanCard(
                 tier = SubscriptionTier.WEEKLY,
                 isSelected = selectedTier == SubscriptionTier.WEEKLY,
-                badge = "SHORT TERM",
-                badgeColor = LabelTertiary,
-                title = "Weekly Access Pass",
+                badge = null,
+                badgeColor = Color.Transparent,
+                title = "Weekly Pass",
                 headlinePrice = weeklyPriceStr,
-                billingNote = "Instant Weekly Access",
-                bonusCredits = "+100 Credits / wk",
+                billingNote = "Billed weekly",
+                bonusCredits = "+100 Credits/wk",
                 onClick = {
                     haptic.play(HapticFeedbackType.Selection)
                     selectedTier = SubscriptionTier.WEEKLY
                 }
             )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // ── Psychological Trust & Credit Assurance ──
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF161922))
-                    .border(0.5.dp, StardustGold.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Verified,
-                    contentDescription = null,
-                    tint = StardustGold,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Accumulated credits never expire and stay in your wallet even if your plan changes.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AccentIvory,
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp
-                )
-            }
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -488,15 +452,15 @@ fun PremiumScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
             }
 
             // ── Shimmering Golden CTA Button ──
             val ctaText = remember(selectedTier, dynamicSavings) {
                 when (selectedTier) {
-                    SubscriptionTier.ANNUAL -> "Unlock VIP Annual Access · Save $dynamicSavings%"
-                    SubscriptionTier.MONTHLY -> "Unlock Monthly Access"
-                    SubscriptionTier.WEEKLY -> "Unlock Weekly Access"
+                    SubscriptionTier.ANNUAL -> "Start VIP Annual · Save $dynamicSavings%"
+                    SubscriptionTier.MONTHLY -> "Start Monthly Pass"
+                    SubscriptionTier.WEEKLY -> "Start Weekly Pass"
                 }
             }
 
@@ -512,7 +476,7 @@ fun PremiumScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .scale(ctaScale)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(
@@ -540,20 +504,19 @@ fun PremiumScreen(
                         if (chosenPkg != null) {
                             billing?.purchaseSubscription(chosenPkg)
                         } else {
-                            // Fallback direct billing flow
                             (context as? Activity)?.let { act ->
                                 billing?.launchBillingFlow(act)
                             }
                         }
                     }
-                    .padding(vertical = 16.dp),
+                    .padding(vertical = 15.dp),
                 contentAlignment = Alignment.Center
             ) {
                 if (isProcessing) {
                     CircularProgressIndicator(
                         color = SystemDarkBackground,
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 2.5.dp
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp
                     )
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -561,7 +524,8 @@ fun PremiumScreen(
                             text = ctaText,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp
+                                letterSpacing = 0.5.sp,
+                                fontSize = 15.sp
                             ),
                             color = SystemDarkBackground
                         )
@@ -570,36 +534,24 @@ fun PremiumScreen(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
                             tint = SystemDarkBackground,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // ── Trust & Compliance Bar ──
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.VerifiedUser,
-                    contentDescription = null,
-                    tint = LabelTertiary,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "NASA JPL Ephemeris Precision • 100% Encrypted & Private",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LabelTertiary,
-                    fontSize = 11.sp
-                )
-            }
+            // ── Trust Line ──
+            Text(
+                text = "NASA JPL Precision • Cancel Anytime",
+                style = MaterialTheme.typography.labelSmall,
+                color = LabelTertiary,
+                fontSize = 11.sp,
+                textAlign = TextAlign.Center
+            )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // ── Legal Links & Credits Shortcut ──
             Row(
@@ -608,7 +560,7 @@ fun PremiumScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Terms of Service",
+                    text = "Terms",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelTertiary,
                     modifier = Modifier.clickable {
@@ -619,7 +571,7 @@ fun PremiumScreen(
                 )
                 Text(text = "  •  ", color = LabelTertiary, style = MaterialTheme.typography.labelSmall)
                 Text(
-                    text = "Privacy Policy",
+                    text = "Privacy",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelTertiary,
                     modifier = Modifier.clickable {
@@ -640,7 +592,7 @@ fun PremiumScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }

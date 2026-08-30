@@ -316,42 +316,6 @@ private fun JournalCard(
             )
             
             Spacer(modifier = Modifier.height(16.dp))
-            
-            // Astrological Correlation
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(CosmicRadius.Small.dp))
-                    .background(SystemDarkElevated)
-                    .padding(12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Icon(
-                        imageVector = Icons.Rounded.Edit,
-                        contentDescription = null,
-                        tint = LabelSecondary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = "Astrological Context",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = LabelSecondary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = entry.astrologicalContext,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LabelSecondary,
-                            lineHeight = 18.sp
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
 
             // Ask Cosmic Guide About This Entry Button
             Box(
@@ -416,7 +380,7 @@ private fun JournalStarterPrompts(
 ) {
     val prompts = remember {
         listOf(
-            "Dump your 2 AM overthinking right here:",
+            "What is on your mind right now:",
             "Today, in one completely honest sentence:",
             "What did today actually cost my peace of mind?",
             "Someone made me smile today, and here is why:",

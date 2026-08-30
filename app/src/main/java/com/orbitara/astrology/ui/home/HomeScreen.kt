@@ -467,93 +467,10 @@ fun HomeScreen(
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
-
-                    // ── YOUR PERSON (SYNASTRY & LOYALTY) ──
-                    Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                        val existingPartner = remember(partnerRefreshTrigger) { PartnerManager.getPartner(context) }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(CosmicRadius.Large.dp))
-                                .background(CardBackgroundElevated)
-                                .border(
-                                    width = 0.5.dp,
-                                    color = if (existingPartner != null) Color(0xFFFF2D55).copy(alpha = 0.5f) else StardustGold.copy(alpha = 0.4f),
-                                    shape = RoundedCornerShape(CosmicRadius.Large.dp)
-                                )
-                                .clickable {
-                                    haptic.play(HapticFeedbackType.Selection)
-                                    showSetPartnerSheet = true
-                                }
-                                .padding(16.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFFF2D55).copy(alpha = 0.15f))
-                                        .border(1.dp, Color(0xFFFF2D55).copy(alpha = 0.5f), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Favorite,
-                                        contentDescription = "Your Person",
-                                        tint = Color(0xFFFF2D55),
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(14.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = if (existingPartner != null) "LOCKED IN · 100% LOYALTY" else "ADD YOUR PERSON · LOVE MATCH",
-                                        style = OrbitaraEyebrow,
-                                        color = Color(0xFFFF2D55),
-                                        letterSpacing = 1.sp
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = if (existingPartner != null) "Tied to ${existingPartner.name}" else "Who Holds Your Heart?",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = AccentIvory,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = if (existingPartner != null)
-                                            "Tap to view daily connection & relationship insights"
-                                        else
-                                            "Add their name & birthday to unlock deep compatibility insights",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = LabelSecondary,
-                                        fontSize = 12.sp
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Icon(
-                                    imageVector = Icons.Rounded.ChevronRight,
-                                    contentDescription = "Open Partner",
-                                    tint = if (existingPartner != null) Color(0xFFFF2D55) else StardustGold,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(20.dp))
                     
                     // ── DAILY HOROSCOPE ──
                     SectionHeader("TODAY'S HOROSCOPE")
-                    Text(
-                        text = "Your unvarnished cosmic forecast — no sugarcoating.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LabelSecondary,
-                        modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp, vertical = 2.dp)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
                         LiquidGlassCard(
@@ -812,7 +729,7 @@ fun HomeScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Orba Sanctuary",
+                                    text = "Orba",
                                     style = OrbitaraEyebrow,
                                     color = StardustGold,
                                     fontSize = 11.sp
@@ -952,12 +869,6 @@ fun HomeScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 SectionHeader("QUICK QUESTIONS")
-                                Text(
-                                    text = "Tap what's keeping you awake at 2 AM. The stars already know.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = LabelSecondary,
-                                    modifier = Modifier.padding(top = 2.dp)
-                                )
                             }
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
@@ -1700,23 +1611,6 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             StreakRoadmapScreen(onClose = { showRoadmap = false })
-        }
-
-        if (showSetPartnerSheet) {
-            SetPartnerSheet(
-                userName = userProfile.name,
-                onDismiss = { showSetPartnerSheet = false },
-                onPartnerSaved = {
-                    partnerRefreshTrigger++
-                    showSetPartnerSheet = false
-                },
-                onAskQuestionDirectly = { partner, question ->
-                    showSetPartnerSheet = false
-                    SubscriptionManager.autoSubmitQuestion.value = question
-                    SubscriptionManager.autoCategory.value = "Love"
-                    onAskQuestion()
-                }
-            )
         }
     }
 }

@@ -142,11 +142,11 @@ fun CosmicProfileBuildingScreen(
 
     val stageSubtitles = remember {
         listOf(
-            "Pinpointing where the universe hid your good luck...",
-            "Decoding why you overthink texts at 2 AM...",
-            "Aligning Venus with your stubborn romantic standards...",
-            "Consulting Jupiter on when that money is finally hitting your account...",
-            "Sealing your chart — get ready, the universe has a lot to say about you!"
+            "Pinpointing the precise astronomical coordinates of your birth...",
+            "Decoding planetary alignments and core placements...",
+            "Aligning Venus with your relationship and affinity patterns...",
+            "Analyzing Jupiter transits and prosperity cycles...",
+            "Sealing your chart — preparing your cosmic blueprint..."
         )
     }
 
