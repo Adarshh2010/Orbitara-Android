@@ -221,7 +221,7 @@ fun BirthDetailsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "${sign.name} energy explains a lot about your 2 AM overthinking... let's see what the stars cooked up.",
+                                        text = "${sign.name} energy reveals your unique cosmic blueprint... let's see what the stars hold.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = LabelSecondary,
                                         textAlign = TextAlign.Center,

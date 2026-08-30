@@ -750,62 +750,6 @@ fun ExploreScreen(
             }
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Partner Lock-in / Sync Card
-            val currentPartner = remember(partnerRefreshTrigger) { PartnerManager.getPartner(context) }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CosmicSpacing.Medium.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFFF2D55).copy(alpha = 0.12f))
-                    .border(0.5.dp, Color(0xFFFF2D55).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                    .iosPressable(hapticType = HapticFeedbackType.Selection) {
-                        showSetPartnerSheet = true
-                    }
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Favorite,
-                            contentDescription = "Partner",
-                            tint = Color(0xFFFF2D55),
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = if (currentPartner != null) "Tied to ${currentPartner.name} (Locked In)" else "Lock in your person profile",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = AccentIvory
-                            )
-                            Text(
-                                text = if (currentPartner != null) "Tap to view couple guidance & relationship insights" else "Add their details once to sync daily compatibility",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LabelSecondary,
-                                fontSize = 11.sp
-                            )
-                        }
-                    }
-                    Text(
-                        text = if (currentPartner != null) "VIEW" else "SET",
-                        style = OrbitaraEyebrow,
-                        color = Color(0xFFFF2D55),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-
             if (sign != null) {
                 CompatibilityMatcher(
                     userProfile = userProfile,
@@ -899,13 +843,13 @@ fun ExploreScreen(
                     )
                     IosRowDivider(startIndent = 58.dp)
                     IosListRow(
-                        title = "Mind Sanctuary (Orba)",
+                        title = "Orba",
                         subtitle = "Star dissolution meditation for stillness",
                         leadingContent = {
                             IosIconBadge(
                                 backgroundColor = StardustGold,
                                 icon = Icons.Rounded.Spa,
-                                contentDescription = "Orba Sanctuary"
+                                contentDescription = "Orba"
                             )
                         },
                         onClick = {
@@ -1144,23 +1088,6 @@ fun ExploreScreen(
 
         if (showComparisonSheet) {
             OrbitaraComparisonSheet(onDismiss = { showComparisonSheet = false })
-        }
-
-        if (showSetPartnerSheet) {
-            SetPartnerSheet(
-                userName = userProfile.name,
-                onDismiss = { showSetPartnerSheet = false },
-                onPartnerSaved = {
-                    partnerRefreshTrigger++
-                    showSetPartnerSheet = false
-                },
-                onAskQuestionDirectly = { partner, question ->
-                    showSetPartnerSheet = false
-                    SubscriptionManager.autoSubmitQuestion.value = question
-                    SubscriptionManager.autoCategory.value = "Love"
-                    onNavigateToAsk()
-                }
-            )
         }
     }
 }
