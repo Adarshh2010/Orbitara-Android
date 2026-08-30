@@ -32,9 +32,9 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.BillingManager
 import com.orbitara.astrology.data.CreditCatalog
-import com.orbitara.astrology.data.CreditPack
 import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.SubscriptionManager
+import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
@@ -132,8 +132,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
                     modifier = Modifier
                         .size(40.dp)
                         .clip(RoundedCornerShape(20.dp))
-                        .clickable {
-                            haptic.play(HapticFeedbackType.Light)
+                        .iosPressable(hapticType = HapticFeedbackType.Light) {
                             dismissWithTracking()
                         },
                     contentAlignment = Alignment.Center
@@ -209,8 +208,11 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
                             .background(cardBg)
                             .border(cardBorder, shape)
                             .semantics { role = Role.Button }
-                            .clickable(enabled = !processing) {
-                                haptic.play(HapticFeedbackType.Medium)
+                            .iosPressable(
+                                enabled = !processing,
+                                pressedScale = 0.98f,
+                                hapticType = HapticFeedbackType.Medium
+                            ) {
                                 selectedPackId = pack.productId
                                 AnalyticsManager.logPaywallCtaTapped(
                                     surface = AnalyticsManager.PaywallSurface.CreditPack,

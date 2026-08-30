@@ -34,6 +34,7 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.OrbitaraComparisonContent
 import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlin.math.cos
@@ -263,8 +264,7 @@ fun TestimonialsScreen(
                                 color = if (isSelected) AccentGold else SeparatorColor,
                                 shape = RoundedCornerShape(CosmicRadius.Full.dp)
                             )
-                            .clickable {
-                                haptic.play(HapticFeedbackType.Selection)
+                            .iosPressable(hapticType = HapticFeedbackType.Selection) {
                                 selectedCategory = category
                             }
                             .padding(horizontal = 14.dp, vertical = 7.dp)
@@ -299,8 +299,7 @@ fun TestimonialsScreen(
                             .clip(RoundedCornerShape(CosmicRadius.Large.dp))
                             .background(SystemDarkElevated)
                             .border(0.6.dp, SeparatorColor, RoundedCornerShape(CosmicRadius.Large.dp))
-                            .clickable {
-                                haptic.play(HapticFeedbackType.Light)
+                            .iosPressable(pressedScale = 0.985f, hapticType = HapticFeedbackType.Light) {
                                 expandedInsightStoryId = if (isExpanded) null else currentStory.id
                             }
                             .padding(20.dp)
@@ -469,8 +468,7 @@ fun TestimonialsScreen(
                                 .size(if (isActive) 8.dp else 6.dp)
                                 .clip(CircleShape)
                                 .background(if (isActive) AccentGold else SeparatorColor)
-                                .clickable {
-                                    haptic.play(HapticFeedbackType.Selection)
+                                .iosPressable(hapticType = HapticFeedbackType.Selection) {
                                     activeStoryIndex = idx
                                 }
                         )
@@ -493,8 +491,7 @@ fun TestimonialsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable {
-                        haptic.play(HapticFeedbackType.Light)
+                    .iosPressable(hapticType = HapticFeedbackType.Light) {
                         showComparisonSheet = true
                     }
                     .padding(vertical = 4.dp),

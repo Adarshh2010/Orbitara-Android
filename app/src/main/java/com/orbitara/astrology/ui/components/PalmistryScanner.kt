@@ -514,7 +514,7 @@ fun PalmistryScanner(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = AccentBlue,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.clickable { reset() },
+                                modifier = Modifier.iosPressable(hapticType = HapticFeedbackType.Selection) { reset() },
                             )
                         }
 
@@ -572,8 +572,7 @@ fun PalmistryScanner(
                                         .height(46.dp)
                                         .clip(RoundedCornerShape(100.dp))
                                         .background(AccentPurple)
-                                        .clickable {
-                                            haptic.play(HapticFeedbackType.Medium)
+                                        .iosPressable(hapticType = HapticFeedbackType.Medium) {
                                             SubscriptionManager.autoCategory.value = "Palmistry"
                                             SubscriptionManager.autoSubmitQuestion.value =
                                                 "Tell me more about what my palm reading reveals " +
@@ -813,8 +812,7 @@ private fun LivePalmCameraViewfinder(
                         )
                     )
                     .border(2.5.dp, Color.White.copy(alpha = 0.85f), CircleShape)
-                    .clickable {
-                        haptic.play(HapticFeedbackType.Medium)
+                    .iosPressable(hapticType = HapticFeedbackType.Medium) {
                         imageCapture.takePicture(
                             ContextCompat.getMainExecutor(context),
                             object : ImageCapture.OnImageCapturedCallback() {
@@ -921,7 +919,7 @@ private fun IdleContent(errorMessage: String?, onScan: () -> Unit) {
                 .height(50.dp)
                 .clip(RoundedCornerShape(100.dp))
                 .background(AccentPurple)
-                .clickable(onClick = onScan),
+                .iosPressable(hapticType = HapticFeedbackType.Medium) { onScan() },
             contentAlignment = Alignment.Center,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1311,7 +1309,7 @@ private fun ShareRow(onShare: () -> Unit) {
             .clip(RoundedCornerShape(100.dp))
             .background(SystemDarkElevated)
             .border(1.dp, SeparatorOpaque, RoundedCornerShape(100.dp))
-            .clickable(onClick = onShare),
+            .iosPressable(hapticType = HapticFeedbackType.Selection) { onShare() },
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

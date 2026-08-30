@@ -459,8 +459,7 @@ fun DestinyBlueprintPaywallScreen(
                 color = LabelTertiary,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable {
-                        haptic.play(HapticFeedbackType.Light)
+                    .cosmicPressable(hapticType = HapticFeedbackType.Light) {
                         onContinueFree()
                     }
                     .padding(8.dp)
