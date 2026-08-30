@@ -86,7 +86,7 @@ fun ExploreScreen(
         mutableStateOf(
             CosmicCard(
                 id = 1,
-                title = sign?.let { "${it.name.uppercase()} DAILY" } ?: "DAILY HOROSCOPE",
+                title = "DAILY INTENTION",
                 message = "",
                 symbol = "",
                 category = "blessing"
@@ -131,7 +131,7 @@ fun ExploreScreen(
             val cachedWhisper = UserManager.getDailyWhisper(context, sign.name, todayKey)
             if (cachedWhisper != null && cachedWhisper != PreGeneratedContent.cosmicWhisper(userProfile)) {
                 dailyCard = dailyCard.copy(
-                    title = "${sign.name.uppercase()} DAILY",
+                    title = "DAILY INTENTION",
                     message = cachedWhisper
                 )
                 isWhisperRevealed = true
@@ -318,7 +318,7 @@ fun ExploreScreen(
 
                                 UserManager.saveDailyWhisper(context, sign.name, cacheKey, whisper)
                                 dailyCard = dailyCard.copy(
-                                    title = "${sign.name.uppercase()} DAILY",
+                                    title = "DAILY INTENTION",
                                     message = whisper,
                                     category = "blessing",
                                 )

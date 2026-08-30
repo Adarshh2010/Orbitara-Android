@@ -122,20 +122,13 @@ fun DailyCardPull(
                         baseColor = SeparatorColor,
                         highlightColor = StardustGold.copy(alpha = 0.85f)
                     )
-                    .padding(24.dp),
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(
-                        text = card.title.uppercase(),
-                        style = OrbitaraEyebrow,
-                        color = StardustGold,
-                        letterSpacing = 1.5.sp
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
                     Text(
                         text = card.message,
                         style = MaterialTheme.typography.bodyLarge.copy(

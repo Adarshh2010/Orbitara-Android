@@ -210,29 +210,26 @@ object CosmicOracleManager {
     )
 
     suspend fun generateCosmicWhisper(userProfile: UserProfile, transitsContext: String, context: android.content.Context? = null): String {
-        if (transitsContext.isBlank()) {
-            return ""
-        }
-
-        val sign = userProfile.zodiacSign?.name ?: "Unknown"
         val deepProfile = buildDeepProfileContext(userProfile, context, includeFollowUps = false)
+        val transits = transitsContext.ifBlank { "Planetary transits favoring personal growth and clarity" }
         
-        val prompt = "Give me my daily cosmic reading. Here are my current transits: $transitsContext. Write it exactly like this example: 'Today, your Moon is in Kumbha, and you should take 10 minutes to meditate.'"
+        val prompt = "Provide today's direct, personal cosmic insight and guiding message for ${userProfile.name} based on active transits: $transits. Speak directly to them in second person ('You...')."
         val systemOverride = """
             $SAFETY_INSTRUCTION
             $deepProfile 
-            Write a deeply personalized, highly specific daily reading.
-            ONLY discuss the planetary transits provided and how they practically affect the user's emotions or actions today.
-            DO NOT mention startups, business ideas, or technology unless the user's profile specifically says they are a tech founder.
-            Be encouraging, specific, and grounded in real planetary positions.
-            Make it exactly 1 or 2 sentences.
+            You are Orbitara's cosmic oracle.
+            Write a deeply personal, atmospheric, and empowering single daily insight statement (1 to 2 clear, poetic, and grounded sentences).
+            Speak directly to the user about their mindset, focus, or inner rhythm today.
+            Do NOT include any greetings, titles, zodiac prefixes (e.g. do not say 'Pisces Daily:' or 'Dear Pisces'), introductory headers, or follow-ups.
+            Provide ONLY the raw statement text.
         """.trimIndent()
         
-        return generateResponseRaw(
+        val raw = generateResponseRaw(
             prompt,
             "",
             systemOverride = systemOverride
         )
+        return raw.trim().replace(Regex("""^["']|["']$"""), "")
     }
 
     /**
