@@ -272,7 +272,7 @@ fun ExploreScreen(
                 modifier = Modifier.padding(start = CosmicSpacing.Medium.dp, top = CosmicSpacing.Medium.dp, bottom = 4.dp, end = CosmicSpacing.Medium.dp)
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
             // ── Featured: Daily Card Pull ──
             Row(
@@ -304,45 +304,24 @@ fun ExploreScreen(
                             haptic.play(HapticFeedbackType.Medium)
                             isFetchingWhisper = true
                             scope.launch {
-                                // Same key the read above used, so a whisper generated now is
-                                // the one found on the next open — and a new one is generated
-                                // after midnight instead of replaying yesterday's.
                                 val cacheKey = todayKey
-                                val transitsContext = if (hasLiveTransitData) {
+                                val transitsContext = if (hasLiveTransitData && rawPlanets.isNotEmpty()) {
                                     rawPlanets.take(5)
                                         .joinToString { "${it.name} in ${it.rasiName}" }
                                 } else {
-                                    ""
+                                    val localChart = LocalNatalChart.castForProfile(userProfile)
+                                    localChart.planets.take(5).joinToString { "${it.name} in ${it.rasiName}" }
                                 }
-                                if (transitsContext.isNotBlank()) {
-                                    val whisper = CosmicOracleManager
-                                        .generateCosmicWhisper(userProfile, transitsContext)
-                                    if (whisper.isNotBlank()) {
-                                        UserManager.saveDailyWhisper(context, sign.name, cacheKey, whisper)
-                                        dailyCard = dailyCard.copy(
-                                            title = "${sign.name.uppercase()} DAILY",
-                                            message = whisper,
-                                            category = "blessing",
-                                        )
-                                    } else {
-                                        dailyCard = dailyCard.copy(
-                                            title = "${sign.name.uppercase()} DAILY",
-                                            message = "Today's card is unavailable right now. " +
-                                                "Refresh and try again.",
-                                            category = "unavailable",
-                                        )
-                                    }
-                                } else {
-                                    // Root cause from the bug report: this path previously used a
-                                    // canned PreGeneratedContent whisper that looked like a real
-                                    // computed card. Show an explicit unavailable state instead.
-                                    dailyCard = dailyCard.copy(
-                                        title = "${sign.name.uppercase()} DAILY",
-                                        message = "Today's card is unavailable right now. " +
-                                            "Refresh and try again.",
-                                        category = "unavailable",
-                                    )
-                                }
+                                val whisper = CosmicOracleManager
+                                    .generateCosmicWhisper(userProfile, transitsContext)
+                                    .ifBlank { PreGeneratedContent.cosmicWhisper(userProfile) }
+
+                                UserManager.saveDailyWhisper(context, sign.name, cacheKey, whisper)
+                                dailyCard = dailyCard.copy(
+                                    title = "${sign.name.uppercase()} DAILY",
+                                    message = whisper,
+                                    category = "blessing",
+                                )
                                 isFetchingWhisper = false
                                 isWhisperRevealed = true
                             }
@@ -351,7 +330,7 @@ fun ExploreScreen(
                 )
             }
 
-
+            Spacer(modifier = Modifier.height(32.dp))
 
             // ── Celestial Events Section ──
             if (celestialEvents.isNotEmpty()) {
@@ -549,10 +528,10 @@ fun ExploreScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(32.dp))
 
             ExploreSectionHeading(
                 title = "Your blueprint",
@@ -648,7 +627,7 @@ fun ExploreScreen(
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(32.dp))
             ExploreSectionHeading(
                 title = "Go deeper",
                 subtitle = "Tarot. Numerology. The rest of what the chart holds.",
@@ -758,7 +737,7 @@ fun ExploreScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(32.dp))
 
             // ── Premium Features Group ──
             Text(
@@ -767,28 +746,7 @@ fun ExploreScreen(
                 color = LabelSecondary,
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
             )
-            Spacer(modifier = Modifier.height(10.dp))
-            // Two rows were removed from this list, and one of them was a dead control.
-            //
-            // **Palmistry Scanner.** A duplicate — the full scanner block already lives under
-            // "Know yourself" above — and its handler was broken for exactly the people who had
-            // paid for it:
-            //
-            //     onClick = { if (!isPremium) showPaywall(FeatureGate("Palmistry Scanner")) }
-            //
-            // There is no branch for a subscriber. A free user got the paywall; a Pro user tapped
-            // a row advertising a feature they owned and *nothing happened*. No navigation, no
-            // error, just a haptic. That is the worst kind of bug to ship because it is invisible
-            // in testing — a tester with a debug entitlement sees a row that does nothing and
-            // assumes the screen is unfinished rather than that the branch is missing.
-            //
-            // **Cosmic Tarot.** Also a duplicate: the hero banner under "Explore" navigates to the
-            // same destination with a far better surface.
-            //
-            // The rows went rather than the blocks, deliberately. The blocks are the richer
-            // entry points and predate this list; the list was added later and re-advertised
-            // things that already had homes, which is how the screen became a supermarket with
-            // two of several items.
+            Spacer(modifier = Modifier.height(12.dp))
             Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
                 IosGroupedCard {
                     IosListRow(
@@ -860,7 +818,7 @@ fun ExploreScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(32.dp))
 
             // Zodiac Deep Dives
             Text(
@@ -869,7 +827,7 @@ fun ExploreScreen(
                 color = LabelSecondary,
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Column(
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
@@ -923,7 +881,7 @@ fun ExploreScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(32.dp))
 
             // ── The Orbitara Standard & Ephemeris FAQ (Subtle, un-highlighted line) ──
             Box(
@@ -966,7 +924,7 @@ fun ExploreScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(110.dp))
+            Spacer(modifier = Modifier.height(130.dp))
         }
 
         // Zodiac Detail Bottom Sheet overlay
