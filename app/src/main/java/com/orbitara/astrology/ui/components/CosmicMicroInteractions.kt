@@ -69,6 +69,22 @@ fun Modifier.cosmicPressable(
 }
 
 /**
+ * Signature iOS Tactile Spring Interaction
+ */
+fun Modifier.iosPressable(
+    enabled: Boolean = true,
+    pressedScale: Float = 0.965f,
+    hapticType: HapticFeedbackType = HapticFeedbackType.Selection,
+    onClick: () -> Unit,
+): Modifier = this.cosmicPressable(
+    enabled = enabled,
+    pressedScale = pressedScale,
+    hapticType = hapticType,
+    onClick = onClick
+)
+
+
+/**
  * Breathing hairline starlight sweep.
  *
  * Adds a slow, hypnotic ambient luminance shift around card borders (cycle ~5500ms),

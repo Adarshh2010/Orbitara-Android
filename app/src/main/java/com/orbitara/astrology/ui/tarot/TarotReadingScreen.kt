@@ -138,7 +138,9 @@ fun TarotReadingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 56.dp, start = 16.dp, end = 16.dp, bottom = 24.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -296,7 +298,7 @@ fun TarotReadingScreen(
                             .padding(horizontal = 16.dp)
                     )
 
-                    Spacer(modifier = Modifier.height(64.dp))
+                    Spacer(modifier = Modifier.height(80.dp))
                 }
             }
         }

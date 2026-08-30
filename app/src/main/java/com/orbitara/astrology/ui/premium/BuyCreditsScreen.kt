@@ -67,7 +67,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
 
     // Default to the popular pack (500 Credits)
     var selectedPackId by remember {
-        mutableStateOf((packs.firstOrNull { it.isPopular } ?: packs.first()).productId)
+        mutableStateOf((packs.firstOrNull { it.isPopular } ?: packs.firstOrNull())?.productId.orEmpty())
     }
 
     var unlocked by remember { mutableStateOf<UnlockedProduct.Credits?>(null) }
@@ -190,7 +190,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
                 packs.forEach { pack ->
                     val isSelected = selectedPackId == pack.productId
                     val pkg = creditPackages[pack.productId]
-                    val priceFormatted = pkg?.product?.price?.formatted ?: "Unavailable"
+                    val priceFormatted = pkg?.product?.price?.formatted ?: com.orbitara.astrology.data.PricingFormatter.PRICE_PENDING
                     val shape = RoundedCornerShape(18.dp)
 
                     val isHighlighted = isSelected || pack.isPopular
@@ -319,7 +319,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
 
                 // Regional Pricing Disclaimer Footnote
                 Text(
-                    text = "Regional pricing is handled automatically via Google Play Billing. You will see your local currency before completing any purchase.",
+                    text = "Regional pricing is calculated securely in your local currency before completing any purchase.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextFootnoteColor,
                     fontSize = 13.sp,

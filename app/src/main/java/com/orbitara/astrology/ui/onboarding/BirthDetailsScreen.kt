@@ -87,6 +87,8 @@ fun BirthDetailsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
@@ -105,14 +107,14 @@ fun BirthDetailsScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "Your Birth Details",
+                        text = "Tell Us Your Origin Story",
                         style = MaterialTheme.typography.serifDisplayMedium,
                         color = LabelPrimary,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Enter your details for a personalized reading",
+                        text = "The exact moment Earth was blessed (and slightly stressed) by your arrival",
                         style = MaterialTheme.typography.bodyMedium,
                         color = LabelSecondary,
                         textAlign = TextAlign.Center,
@@ -209,7 +211,7 @@ fun BirthDetailsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
-                                        text = "You're a ${sign.name}",
+                                        text = "Ah, a ${sign.name}!",
                                         style = MaterialTheme.typography.headlineMedium,
                                         color = LabelPrimary,
                                         fontWeight = FontWeight.SemiBold,
@@ -217,7 +219,7 @@ fun BirthDetailsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = sign.dateRange + " · ${sign.element}",
+                                        text = "${sign.name} energy explains a lot about your 2 AM overthinking... let's see what the stars cooked up.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = LabelSecondary,
                                         textAlign = TextAlign.Center,
@@ -230,7 +232,7 @@ fun BirthDetailsScreen(
                     Spacer(modifier = Modifier.height(48.dp)) // Added proper space after zodiac
 
                     GoldenButton(
-                        text = "Continue",
+                        text = "Unlock My Cosmic Blueprint",
                         onClick = {
                             val fullName = "$firstName $lastName".trim()
                             onDetailsCollected(fullName, selectedDay, selectedMonth, selectedYear, "", "")

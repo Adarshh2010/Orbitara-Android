@@ -55,6 +55,15 @@ sealed class PaywallContext {
      * and the reason being given is the two charts.
      */
     data object Relationship : PaywallContext()
+
+    /**
+     * High-conversion psychological paywall presenting the calculated Destiny Blueprint,
+     * the Curiosity Gap (Zeigarnik Effect), and the 70% Welcome Grant.
+     */
+    data class DestinyBlueprint(
+        val discountPercent: Int = 70,
+        val house: Int? = null
+    ) : PaywallContext()
 }
 
 object SubscriptionManager {
@@ -209,7 +218,13 @@ object SubscriptionManager {
      * cause of the "my credits went up on their own" reports. Keep this value in step with
      * `PREMIUM_MONTHLY_CREDITS` in backend/functions/index.js; the backend is the one that pays.
      */
+    const val PREMIUM_WEEKLY_CREDITS = 100
     const val PREMIUM_MONTHLY_CREDITS = 420
+    const val PREMIUM_ANNUAL_CREDITS = 1500
+
+    const val PRO_WEEKLY_PRODUCT_ID = "orbitara_pro_weekly"
+    const val PRO_MONTHLY_PRODUCT_ID = "orbitara_pro_monthly"
+    const val PRO_ANNUAL_PRODUCT_ID = "orbitara_pro_annual"
 
     /**
      * Fair-use reference point for premium, in questions per day. Premium is never
@@ -223,6 +238,16 @@ object SubscriptionManager {
     var isPremiumUser = mutableStateOf(false)
         private set
     val isProUser get() = isPremiumUser
+
+    var showProCelebrationScreen = mutableStateOf(false)
+    var celebrationPlanTitle = mutableStateOf("Orbitara Pro")
+    var celebrationCreditsGranted = mutableIntStateOf(PREMIUM_ANNUAL_CREDITS)
+
+    fun showCelebration(planTitle: String = "Orbitara Pro", credits: Int = PREMIUM_ANNUAL_CREDITS) {
+        celebrationPlanTitle.value = planTitle
+        celebrationCreditsGranted.intValue = credits
+        showProCelebrationScreen.value = true
+    }
 
     /**
      * Whether the debug Admin Panel is currently forcing every paid surface open.

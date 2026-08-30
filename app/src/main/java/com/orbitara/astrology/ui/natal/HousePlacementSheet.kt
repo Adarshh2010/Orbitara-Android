@@ -4,10 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
@@ -58,7 +62,8 @@ fun HousePlacementSheet(
             .fillMaxWidth()
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             .background(SystemDarkGrouped)
-            .padding(top = 12.dp, bottom = 28.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(top = 12.dp, bottom = 36.dp)
             .padding(horizontal = 20.dp)
     ) {
         // Drag handle & close
@@ -125,7 +130,7 @@ fun HousePlacementSheet(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${overview.sanskrit.uppercase()} • HOUSE $house",
+                    text = "HOUSE $house • LIFE AREA",
                     style = OrbitaraEyebrow,
                     color = StardustGold
                 )
@@ -137,8 +142,8 @@ fun HousePlacementSheet(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = if (planetsInHouse.isEmpty()) "Autonomous House (No Plotted Planets)"
-                    else "${planetsInHouse.size} Plotted ${if (planetsInHouse.size == 1) "Planet" else "Planets"} Occupying",
+                    text = if (planetsInHouse.isEmpty()) "Open House (Guided by ruling planet)"
+                    else "${planetsInHouse.size} ${if (planetsInHouse.size == 1) "Planet" else "Planets"} Present: ${planetsInHouse.joinToString { it.name }}",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (planetsInHouse.isEmpty()) LabelTertiary else AccentBlue
                 )
@@ -377,7 +382,64 @@ fun HousePlacementSheet(
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // ── Curiosity Dossier Teaser ──
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF161824))
+                .border(1.dp, StardustGold.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                .clickable {
+                    haptic.play(HapticFeedbackType.Medium)
+                    com.orbitara.astrology.data.SubscriptionManager.showPaywall(
+                        com.orbitara.astrology.data.PaywallContext.DestinyBlueprint(0, house)
+                    )
+                }
+                .padding(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(StardustGold.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = StardustGold,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "UNLOCK FULL HOUSE $house TIMELINE",
+                        style = OrbitaraEyebrow,
+                        color = StardustGold,
+                        fontSize = 10.sp
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "View your personalized karmic dates and transit roadmap",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AccentIvory,
+                        fontSize = 12.sp
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = StardustGold,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
 
         // ── 4. Ask Oracle Action ──
         GoldenButton(

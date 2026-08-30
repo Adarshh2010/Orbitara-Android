@@ -82,7 +82,7 @@ fun TarotScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             com.orbitara.astrology.ui.components.IosNavigationBar(
-                title = "COSMIC TAROT",
+                title = "TAROT ORACLE",
                 onBack = onNavigateBack,
                 modifier = Modifier.fillMaxWidth()
             )

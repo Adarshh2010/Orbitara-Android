@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.ui.components.cosmicPressable
 
 @Composable
 fun SoulMetricsScreen(
@@ -138,20 +139,23 @@ fun SoulMetricsScreen(
                     state = pagerState,
                     contentPadding = PaddingValues(horizontal = 24.dp),
                     pageSpacing = 14.dp,
-                    modifier = Modifier.fillMaxWidth().height(410.dp)
+                    modifier = Modifier.fillMaxWidth().height(420.dp)
                 ) { page ->
-                    MetricCard(slide = metrics[page])
+                    val slide = metrics.getOrNull(page) ?: metrics.firstOrNull()
+                    if (slide != null) {
+                        MetricCard(slide = slide)
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Row(
-                    Modifier
-                        .fillMaxWidth(),
+                    Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center
                 ) {
+                    val safeCurrentPage = pagerState.currentPage.coerceIn(0, (metrics.size - 1).coerceAtLeast(0))
                     repeat(metrics.size) { iteration ->
-                        val color = if (pagerState.currentPage == iteration) AccentIvory else CardBackgroundElevated
+                        val color = if (safeCurrentPage == iteration) AccentIvory else CardBackgroundElevated
                         Box(
                             modifier = Modifier
                                 .padding(4.dp)
@@ -162,14 +166,14 @@ fun SoulMetricsScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
                 ExploreDeeperRail(onOpen = { category, question ->
                     SubscriptionManager.autoCategory.value = category
                     onAskQuestion(question)
                 })
 
-                Spacer(modifier = Modifier.height(36.dp))
+                Spacer(modifier = Modifier.height(110.dp))
             }
         }
     }
@@ -185,11 +189,8 @@ private fun MetricCard(slide: MetricSlide) {
             .border(1.dp, SeparatorColor.copy(alpha = 0.3f), RoundedCornerShape(20.dp))
             .padding(18.dp)
     ) {
-        val cardScrollState = rememberScrollState()
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(cardScrollState),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -355,13 +356,17 @@ private fun ExploreCard(
     destination: ExploreDestination,
     onOpen: (category: String, question: String) -> Unit
 ) {
+    val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()
     Column(
         modifier = Modifier
             .width(140.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(CardBackground)
             .border(1.dp, destination.accent.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-            .clickable { onOpen(destination.category, destination.question) }
+            .cosmicPressable {
+                haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Medium)
+                onOpen(destination.category, destination.question)
+            }
             .padding(16.dp),
         horizontalAlignment = Alignment.Start
     ) {

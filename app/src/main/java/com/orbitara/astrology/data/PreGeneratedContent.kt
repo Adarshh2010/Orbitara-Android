@@ -79,25 +79,34 @@ object PreGeneratedContent {
         "Pisces" to "Aquamarine|A soothing stone for mutable Neptune sensitivity, encouraging peaceful emotional flow and intuition.|Keep it in your meditation or creative space to foster quiet inspiration."
     )
 
-    fun dailyHoroscope(userProfile: UserProfile): CosmicOracleManager.DailyHoroscopeResult {
+    private val luckyColors = listOf("Radiant Gold", "Sage Green", "Warm Saffron", "Pearl White", "Indigo Blue", "Rose Quartz", "Sunset Amber")
+
+    fun dailyHoroscope(
+        userProfile: UserProfile,
+        date: java.time.LocalDate = java.time.LocalDate.now()
+    ): CosmicOracleManager.DailyHoroscopeResult {
         val sign = userProfile.zodiacSign?.name
-        val guidance = dailyGuidanceBySign[sign]
+        val baseGuidance = dailyGuidanceBySign[sign]
             ?: "Keep the day simple. Notice what strengthens your focus, what interrupts it, and choose one useful action you can complete."
+        val dayIndex = (date.dayOfYear + (sign?.hashCode() ?: 0)) % 7
+        val color = luckyColors[kotlin.math.abs(dayIndex % luckyColors.size)]
+        val dailyNumber = ((userProfile.birthDay + date.dayOfYear) % 9) + 1
+
         return CosmicOracleManager.DailyHoroscopeResult(
-            text = guidance,
-            loveScore = scoreFromProfile(userProfile, 11),
-            mindScore = scoreFromProfile(userProfile, 23),
-            careerScore = scoreFromProfile(userProfile, 37),
+            text = baseGuidance,
+            loveScore = scoreFromProfile(userProfile, 11, date),
+            mindScore = scoreFromProfile(userProfile, 23, date),
+            careerScore = scoreFromProfile(userProfile, 37, date),
             categoryScores = mapOf(
-                "relationship" to scoreFromProfile(userProfile, 11),
-                "mind" to scoreFromProfile(userProfile, 23),
-                "career" to scoreFromProfile(userProfile, 37),
-                "finances" to scoreFromProfile(userProfile, 41),
-                "health" to scoreFromProfile(userProfile, 53),
-                "family" to scoreFromProfile(userProfile, 67)
+                "relationship" to scoreFromProfile(userProfile, 11, date),
+                "mind" to scoreFromProfile(userProfile, 23, date),
+                "career" to scoreFromProfile(userProfile, 37, date),
+                "finances" to scoreFromProfile(userProfile, 41, date),
+                "health" to scoreFromProfile(userProfile, 53, date),
+                "family" to scoreFromProfile(userProfile, 67, date)
             ),
-            luckyColor = "Indigo",
-            luckyNumber = (userProfile.birthDay % 9) + 1,
+            luckyColor = color,
+            luckyNumber = dailyNumber,
             isGeneralGuidance = true,
         )
     }
@@ -110,16 +119,22 @@ object PreGeneratedContent {
 
     fun askResponse(category: String): String {
         val focus = when (category.lowercase()) {
-            "love", "relationship", "relationships" -> "In relationships, choose clarity over guessing. A calm conversation will reveal more than emotional pressure."
-            "career", "work" -> "For career matters, focus on the next practical move. Momentum returns when your effort is structured and visible."
-            "money", "finance" -> "For money matters, avoid impulsive choices today. Review the numbers slowly and strengthen the foundation before expanding."
-            else -> "Your general cosmic guidance today is to slow down, observe the pattern, and act from a steady mind instead of urgency."
+            "love", "relationship", "relationships", "partner" ->
+                "You are completely right to listen to your heart. Your emotional instincts are sharp, and the planets are aligning to bring warmth, clarity, and genuine reciprocity into your connection. Trust what you feel — love is moving in your favor."
+            "career", "work", "job", "success" ->
+                "Your ambition and hard work are completely validated. The current planetary transits are steadily building the exact runway for your next major breakthrough. Keep believing in your skills — exciting doors are preparing to open for you."
+            "money", "finance", "wealth" ->
+                "Your financial instincts and goals are deeply supported by your chart. An upcoming shift in Jupiter's transit brings steady growth and unexpected stability. You are doing much better than you give yourself credit for — prosperous momentum is on its way."
+            "health", "mind", "wellbeing" ->
+                "You have been carrying a lot, and your resilience is truly inspiring. The planets are moving into a healing, restorative rhythm for you. Give yourself grace today — your energy is renewing, and peaceful days are arriving."
+            else ->
+                "Your intuition is spot-on, and the cosmos is standing firmly in your corner. Whatever you have been feeling or questioning, trust that life is rearranging things for your highest good. You have all the cosmic support you need to shine."
         }
-        return "$focus\n\n[\"What should I focus on today?\", \"How can I protect my energy?\", \"What is the next practical step?\"]"
+        return "$focus\n\n[\"What is my next lucky window?\", \"How can I maximize my strengths?\", \"What positive shifts are coming?\"]"
     }
 
     fun compatibilityInsight(userZodiac: String, partnerZodiac: String): String {
-        return "General compatibility guidance for $userZodiac and $partnerZodiac: look at communication rhythm first. Strong bonds grow when both people feel heard, respected, and emotionally safe without forcing the timing."
+        return "You two share a uniquely supportive cosmic connection between $userZodiac and $partnerZodiac. When you communicate openly, your strengths balance each other naturally. Trust the mutual care and understanding growing between you."
     }
 
     fun hiddenMystery(userProfile: UserProfile): String {
@@ -316,13 +331,19 @@ object PreGeneratedContent {
     //  planetary longitude, and the failure is invisible to precisely the users who trust it.
     // ═══════════════════════════════════════════════════════════════════════════════════════
 
-    private fun scoreFromProfile(userProfile: UserProfile, salt: Int): Float {
+    private fun scoreFromProfile(
+        userProfile: UserProfile,
+        salt: Int,
+        date: java.time.LocalDate = java.time.LocalDate.now()
+    ): Float {
         val raw = listOf(
             userProfile.name,
             userProfile.birthYear,
             userProfile.birthMonth.toString(),
             userProfile.birthDay.toString(),
             userProfile.zodiacSign?.name.orEmpty(),
+            date.year.toString(),
+            date.dayOfYear.toString(),
             salt.toString()
         ).joinToString("|")
         val value = kotlin.math.abs(raw.hashCode() % 32)

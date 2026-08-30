@@ -135,7 +135,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                 Spacer(modifier = Modifier.height(32.dp))
 
                 Text(
-                    text = "SYNASTRY DEEP DIVE",
+                    text = "RELATIONSHIP DEEP DIVE",
                     style = OrbitaraEyebrow,
                     color = EnergyLove,
                 )

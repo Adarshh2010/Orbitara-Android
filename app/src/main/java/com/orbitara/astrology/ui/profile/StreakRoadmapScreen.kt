@@ -273,7 +273,7 @@ fun StreakRoadmapScreen(
                 },
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(120.dp))
         }
     }
 
@@ -1095,7 +1095,7 @@ private fun MysteryDialog(isFetching: Boolean, text: String, onDismiss: () -> Un
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Visibility, contentDescription = null, tint = AccentGold)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Cosmic Revelation", color = LabelPrimary)
+                Text(text = "Celestial Revelation", color = LabelPrimary)
             }
         },
         text = {

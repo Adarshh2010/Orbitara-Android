@@ -123,7 +123,9 @@ fun DailyReadingCards(
     if (sections.isEmpty()) return
 
     val split = remember(sections, isPremium) {
-        if (isPremium) {
+        if (sections.isEmpty()) {
+            ReadingTeaser.Split(emptyList(), lockedCount = 0, lockedCharacters = 0)
+        } else if (isPremium) {
             ReadingTeaser.Split(sections, lockedCount = 0, lockedCharacters = 0)
         } else {
             // Free users: show only first 2-3 lines of the first card, lock everything else.
@@ -133,7 +135,7 @@ fun DailyReadingCards(
             // Show roughly 2-3 lines (about 120 characters, cut at sentence boundary)
             val cutPoint = text.indexOf('.', 80).let { if (it > 0) it + 1 else minOf(120, text.length) }
             val visibleText = text.substring(0, cutPoint).trim()
-            val lockedChars = sections.sumOf { it.body.length } - visibleText.length
+            val lockedChars = (sections.sumOf { it.body.length } - visibleText.length).coerceAtLeast(0)
             ReadingTeaser.Split(
                 visible = listOf(firstSection.copy(body = visibleText)),
                 lockedCount = sections.size,

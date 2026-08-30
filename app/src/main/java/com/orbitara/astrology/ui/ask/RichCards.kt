@@ -49,7 +49,7 @@ fun CompatibilityCardComponent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Cosmic Synergy Analysis",
+                    text = "Astrological Compatibility Analysis",
                     style = MaterialTheme.typography.labelSmall,
                     color = AccentBlue,
                     fontWeight = FontWeight.Bold,

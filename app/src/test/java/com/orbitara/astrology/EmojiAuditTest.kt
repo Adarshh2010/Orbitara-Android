@@ -22,6 +22,7 @@ class EmojiAuditTest {
         // U+FE0F (Variation Selector-16)
         if (codePoint in 0x1F300..0x1FAFF) return true
         if (codePoint in 0x2600..0x27BF && !allowedSymbols.contains(codePoint.toChar())) return true
+        if (codePoint in 0x2B00..0x2BFF && !allowedSymbols.contains(codePoint.toChar())) return true
         if (codePoint == 0xFE0F) return true
 
         return false

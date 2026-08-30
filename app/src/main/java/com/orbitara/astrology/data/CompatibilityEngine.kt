@@ -231,7 +231,7 @@ object CompatibilityEngine {
 
         val highlights = listOf(
             SynastryHighlight(
-                title = "House Synastry (${ordinal(houseInUserChart)} House)",
+                title = "House Overlay (${ordinal(houseInUserChart)} House)",
                 description = "Their Sun activates your house of $houseDomain, creating a distinctive magnetic focus in this area of life.",
                 icon = "☉"
             ),

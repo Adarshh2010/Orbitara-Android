@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -38,12 +39,18 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.orbitara.astrology.data.*
+import com.orbitara.astrology.data.PartnerManager
+import com.orbitara.astrology.data.PartnerProfile
+import com.orbitara.astrology.data.PartnerQuestionsPool
+import com.orbitara.astrology.ui.partner.SetPartnerSheet
+import com.orbitara.astrology.ui.partner.PartnerLoyaltyDialog
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.R
 import kotlin.math.abs
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Share
@@ -187,6 +194,10 @@ fun AskScreen(
     val cooldownRemaining by viewModel.cooldownRemaining.collectAsState()
     val premiumCategories = remember { emptySet<String>() } // All categories free to browse
 
+    var showSetPartnerSheet by remember { mutableStateOf(false) }
+    var showLoyaltyDialog by remember { mutableStateOf(false) }
+    var partnerProfile by remember { mutableStateOf(PartnerManager.getPartner(context)) }
+
     // Snackbar for rate-limit feedback
     var snackbarMessage by remember { mutableStateOf<String?>(null) }
 
@@ -200,22 +211,31 @@ fun AskScreen(
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
-    val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name) {
+    val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name, partnerProfile) {
         if (chatMessages.isEmpty()) {
-            when (selectedCategory) {
-                // Icebreakers, in the words a reader would actually use. These were written in
-                // the register of an astrology textbook — "Are there any karmic events
-                // approaching?", "How does my soul urge impact my career?" — which asks the
-                // reader to already know the vocabulary before they are allowed to ask their
-                // first question. Most of the audience reads English as a second language, and
-                // a chip nobody understands is a chip nobody taps.
-                "Astrology" -> CosmicOracleManager.FIRST_TIME_DASHBOARD_QUESTIONS
-                "Future" -> listOf("Will I become wealthy & successful?", "When will this difficult phase end?", "Is a major career change coming in 6 months?", "Which year will bring my biggest breakthrough?", "Will I relocate or travel soon?")
-                "Compatibility" -> listOf("Will I find true love & marry soon?", "Is my partner truly loyal and committed to me?", "Will our relationship lead to marriage?", "Why do I keep attracting the wrong partners?", "What is secretly missing in my love life?")
-                "Numerology" -> listOf("What is my lucky number for money & career?", "What does my life path reveal about my wealth?", "Is this year auspicious for big financial decisions?", "What karmic debts am I carrying?")
-                "Past Life" -> listOf("What karmic lessons am I repeating in this life?", "Have I known my current partner in a past life?", "What hidden talent did I carry over?", "Why do I have unexplainable fears or attachments?")
-                "Soul Urge" -> listOf("What is my true soul purpose and destiny?", "What is secretly holding me back from greatness?", "Which career path aligns with my soul power?", "How do I attract total abundance and peace?")
-                else -> listOf("What major cosmic transit is affecting my destiny right now?", "How can I maximize my luck and wealth today?")
+            val catEnum = QuickQuestionsPool.QuestionCategory.fromString(selectedCategory)
+            if (catEnum != null) {
+                QuickQuestionsPool.getShuffledQuickQuestions(
+                    userProfile = userProfile,
+                    count = 5,
+                    category = catEnum,
+                    partnerName = partnerProfile?.name
+                )
+            } else {
+                when (selectedCategory) {
+                    "Astrology" -> QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 5, partnerName = partnerProfile?.name)
+                    "Compatibility" -> {
+                        if (partnerProfile != null) {
+                            PartnerQuestionsPool.getShuffledQuestions(partnerProfile?.name, count = 4)
+                        } else {
+                            QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 5, category = QuickQuestionsPool.QuestionCategory.LOVE)
+                        }
+                    }
+                    "Numerology" -> listOf("What is my lucky number for money & career?", "What does my life path reveal about my wealth?", "Is this year auspicious for big financial decisions?", "What karmic debts am I carrying?")
+                    "Past Life" -> listOf("What karmic lessons am I repeating in this life?", "Have I known my current partner in a past life?", "What hidden talent did I carry over?", "Why do I have unexplainable fears or attachments?")
+                    "Soul Urge" -> listOf("What is my true soul purpose and destiny?", "What is secretly holding me back from greatness?", "Which career path aligns with my soul power?", "How do I attract total abundance and peace?")
+                    else -> QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 5, partnerName = partnerProfile?.name)
+                }
             }
         } else {
             val lastMsg = chatMessages.lastOrNull()
@@ -262,6 +282,12 @@ fun AskScreen(
 
         keyboardController?.hide()
         focusManager.clearFocus()
+
+        if (selectedCategory == "Compatibility" && !PartnerManager.hasPartner(context)) {
+            haptic.play(HapticFeedbackType.Medium)
+            showSetPartnerSheet = true
+            return
+        }
 
         // All categories are free to browse; tokens are checked on send
         if (!isPremium && walletTokens < SubscriptionManager.QUESTION_COST) {
@@ -439,136 +465,109 @@ fun AskScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val remainingTokens = com.orbitara.astrology.data.SubscriptionManager.walletTokens.intValue
                 val isPremiumUser = com.orbitara.astrology.data.SubscriptionManager.isPremiumUser.value
 
-                // ORBA Mind Sanctuary Button
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(CardBackgroundElevated)
-                        .border(0.5.dp, StardustGold.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                        .cosmicPressable {
-                            onNavigateToOrba()
-                        }
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(StardustGold)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = "ORBA",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = StardustGold,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            letterSpacing = 1.sp
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-
+                // Left side: Pro Member indicator (if active) or subtle brand tag
                 if (isPremiumUser) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(AccentGold.copy(alpha = 0.15f))
-                            .border(0.5.dp, AccentGold.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(AccentGold.copy(alpha = 0.12f))
+                            .border(0.5.dp, AccentGold.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Verified, contentDescription = null, tint = AccentGold, modifier = Modifier.size(12.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("PRO", style = MaterialTheme.typography.labelSmall, color = AccentGold, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                }
-
-                // Deep Analysis Badge — tappable: free → paywall, pro → unlocked
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            if (isPremiumUser) AccentGold.copy(alpha = 0.15f)
-                            else SystemDarkElevated
-                        )
-                        .border(
-                            0.5.dp,
-                            if (isPremiumUser) AccentGold.copy(alpha = 0.5f)
-                            else GlassThin,
-                            RoundedCornerShape(16.dp)
-                        )
-                        .clickable {
-                            haptic.play(HapticFeedbackType.Selection)
-                            if (!isPremiumUser) {
-                                SubscriptionManager.showPaywall(
-                                    com.orbitara.astrology.data.PaywallContext.FeatureGate("Deep Analysis")
-                                )
-                            }
-                        }
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            if (isPremiumUser) Icons.Rounded.Verified else Icons.Filled.Lock,
-                            contentDescription = null,
-                            tint = if (isPremiumUser) AccentGold else LabelSecondary,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Deep Analysis",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isPremiumUser) AccentGold else LabelSecondary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp
-                        )
-                        if (isPremiumUser) {
-                            Spacer(modifier = Modifier.width(3.dp))
                             Text(
-                                text = "ON",
+                                text = "PRO MEMBER",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = AccentGold.copy(alpha = 0.8f),
-                                fontWeight = FontWeight.Normal,
-                                fontSize = 8.sp
+                                color = AccentGold,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.sp,
+                                letterSpacing = 0.5.sp
                             )
                         }
                     }
+                } else {
+                    Spacer(modifier = Modifier.width(1.dp))
                 }
-                Spacer(modifier = Modifier.width(8.dp))
 
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(SystemDarkElevated)
-                        .border(0.5.dp, GlassThin, RoundedCornerShape(16.dp))
-                        .clickable {
-                            haptic.play(HapticFeedbackType.Selection)
-                            com.orbitara.astrology.data.SubscriptionManager.showWalletDialog.value = true
-                        }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center
+                // Right side: Deep Analysis toggle & Credits pill (fits every screen perfectly)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.MonetizationOn, contentDescription = null, tint = AccentGold, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "$remainingTokens Credits",
-                            style = OrbitaraNumeric.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-                            color = AccentIvory,
-                        )
+                    // Deep Analysis Badge — tappable: free → paywall, pro → unlocked
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (isPremiumUser) AccentGold.copy(alpha = 0.15f)
+                                else SystemDarkElevated
+                            )
+                            .border(
+                                0.5.dp,
+                                if (isPremiumUser) AccentGold.copy(alpha = 0.5f)
+                                else GlassThin,
+                                RoundedCornerShape(14.dp)
+                            )
+                            .clickable {
+                                haptic.play(HapticFeedbackType.Selection)
+                                if (!isPremiumUser) {
+                                    SubscriptionManager.showPaywall(
+                                        com.orbitara.astrology.data.PaywallContext.FeatureGate("Deep Analysis")
+                                    )
+                                }
+                            }
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                if (isPremiumUser) Icons.Rounded.Verified else Icons.Filled.Lock,
+                                contentDescription = null,
+                                tint = if (isPremiumUser) AccentGold else LabelSecondary,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isPremiumUser) "Deep: ON" else "Deep Analysis",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isPremiumUser) AccentGold else LabelSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+
+                    // Credits Pill (always fits comfortably without clipping)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(SystemDarkElevated)
+                            .border(0.5.dp, GlassThin, RoundedCornerShape(14.dp))
+                            .clickable {
+                                haptic.play(HapticFeedbackType.Selection)
+                                com.orbitara.astrology.data.SubscriptionManager.showWalletDialog.value = true
+                            }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.MonetizationOn, contentDescription = null, tint = AccentGold, modifier = Modifier.size(13.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "$remainingTokens Credits",
+                                style = OrbitaraNumeric.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                                color = AccentIvory,
+                            )
+                        }
                     }
                 }
             }
@@ -584,7 +583,7 @@ fun AskScreen(
             )
 
             // ── Category Tabs ──
-            val categories = listOf("Astrology", "Future", "Compatibility", "Numerology", "Past Life", "Soul Urge")
+            val categories = listOf("Love", "Money", "Career", "Health", "Future", "Partner", "Success", "Astrology", "Numerology", "Past Life")
             
             Row(
                 modifier = Modifier
@@ -608,6 +607,11 @@ fun AskScreen(
                                 shape = RoundedCornerShape(CosmicRadius.Large.dp)
                             )
                             .cosmicPressable {
+                                if (category == "Compatibility" && partnerProfile == null) {
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    showSetPartnerSheet = true
+                                    return@cosmicPressable
+                                }
                                 viewModel.setCategory(category) // All categories free to browse
                             }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -619,6 +623,49 @@ fun AskScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = animatedTextColor,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+
+                // Dedicated Partner Pill (Zomato/Swiggy Loyalty Check Trigger)
+                if (partnerProfile != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(CosmicRadius.Large.dp))
+                            .background(Color(0xFFFF2D55).copy(alpha = 0.15f))
+                            .border(
+                                width = 1.dp,
+                                color = Color(0xFFFF2D55).copy(alpha = 0.6f),
+                                shape = RoundedCornerShape(CosmicRadius.Large.dp)
+                            )
+                            .cosmicPressable {
+                                haptic.play(HapticFeedbackType.Light)
+                                showLoyaltyDialog = true
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Favorite,
+                                contentDescription = null,
+                                tint = Color(0xFFFF2D55),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = partnerProfile!!.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = AccentIvory,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = null,
+                                tint = LabelTertiary,
+                                modifier = Modifier.size(11.dp)
                             )
                         }
                     }
@@ -661,20 +708,30 @@ fun AskScreen(
                                 // AstrologerPersona.DIRECT_IDENTITY_RULE.
                                 // Greet the user by name like Nebula does — it makes the
                                 // empty state feel personal rather than generic.
-                                val greeting = if (userProfile.name.isNotEmpty())
-                                    "What's been on\nyour mind, ${userProfile.name.split(" ").first()}?"
+                                val firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty()
+                                val greeting = if (firstName.isNotEmpty())
+                                    "Spill the tea, $firstName."
                                 else
-                                    "What's been on\nyour mind?"
+                                    "Spill the tea to the stars."
                                 Text(
                                     text = greeting,
                                     style = androidx.compose.ui.text.TextStyle(
                                         fontFamily = OrbitaraSerifFamily,
                                         fontWeight = FontWeight.Medium,
-                                        fontSize = 20.sp,
+                                        fontSize = 22.sp,
                                         color = LabelPrimary
                                     ),
                                     textAlign = TextAlign.Center,
-                                    lineHeight = 28.sp
+                                    lineHeight = 30.sp
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Ask anything — your crush, your boss, that late-night overthinking, or when that money is coming. The cosmos keeps secrets better than your best friend.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LabelSecondary,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 24.dp),
+                                    lineHeight = 18.sp
                                 )
 
                                 Spacer(modifier = Modifier.height(24.dp))
@@ -709,16 +766,17 @@ fun AskScreen(
                     }
                 }
 
-                items(
+                itemsIndexed(
                     items = chatMessages,
-                    key = { it.id },
-                    contentType = { it.sender }
-                ) { msg ->
+                    key = { _, msg -> msg.id },
+                    contentType = { _, msg -> msg.sender }
+                ) { index, msg ->
                     if (msg.sender == "user") {
                         UserBubble(text = msg.text)
                     } else {
                         CosmosBubble(
                             msg = msg,
+                            showReadingBasis = (index % 3 == 0),
                             onComplete = {
                                 viewModel.onTypewriterComplete(msg.id)
                             },
@@ -959,11 +1017,12 @@ fun AskScreen(
                         value = inputQuery,
                         onValueChange = { inputQuery = it },
                         placeholder = {
+                            val firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty()
                             Text(
-                                text = if (userProfile.name.isNotEmpty())
-                                    "Ask ${userProfile.name.split(" ").first()}..."
+                                text = if (firstName.isNotEmpty())
+                                    "Ask anything, $firstName... don't be shy"
                                 else
-                                    "What's on your mind?",
+                                    "Ask Orbitara anything... don't be shy",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = LabelTertiary
                             )
@@ -1134,6 +1193,35 @@ fun AskScreen(
                 }
             )
         }
+
+        if (showSetPartnerSheet) {
+            SetPartnerSheet(
+                userName = userProfile.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "You",
+                onDismiss = { showSetPartnerSheet = false },
+                onPartnerSaved = { newPartner ->
+                    partnerProfile = newPartner
+                    viewModel.setCategory("Compatibility")
+                    showSetPartnerSheet = false
+                },
+                onAskQuestionDirectly = { newPartner, question ->
+                    partnerProfile = newPartner
+                    viewModel.setCategory("Compatibility")
+                    showSetPartnerSheet = false
+                    submitQuestion(question)
+                }
+            )
+        }
+
+        if (showLoyaltyDialog && partnerProfile != null) {
+            PartnerLoyaltyDialog(
+                partnerName = partnerProfile!!.name,
+                onDismiss = { showLoyaltyDialog = false },
+                onChangePartnerAnyway = {
+                    showLoyaltyDialog = false
+                    showSetPartnerSheet = true
+                }
+            )
+        }
     }
 }
 
@@ -1159,15 +1247,14 @@ private fun UserBubble(text: String) {
                     scaleY = 0.95f + 0.05f * entrance.value
                     transformOrigin = TransformOrigin(1f, 1f)
                 }
-                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 4.dp))
-                .background(Color(0xFF1C1C1E))
-                .border(0.8.dp, LabelPrimary.copy(alpha = 0.25f), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 4.dp))
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp))
+                .background(Color(0xFF0A84FF))
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyLarge,
-                color = LabelPrimary,
+                color = Color.White,
                 textAlign = TextAlign.Start
             )
         }
@@ -1177,6 +1264,7 @@ private fun UserBubble(text: String) {
 @Composable
 private fun CosmosBubble(
     msg: ChatMessage,
+    showReadingBasis: Boolean = true,
     onComplete: () -> Unit,
     onShare: (String) -> Unit,
     onGetPro: () -> Unit = {},
@@ -1203,18 +1291,6 @@ private fun CosmosBubble(
         horizontalArrangement = Arrangement.Start
     ) {
         when (msg.type) {
-            // The COMPATIBILITY_CARD and NUMEROLOGY_CARD branches that used to be here are gone.
-            //
-            // Both were unreachable — a repo-wide search finds no code that ever sets those
-            // message types — and both rendered hardcoded values: a fixed Scorpio/Cancer pairing
-            // at "94%" with a written-out summary, and a fixed "Life Path 7". So they were a
-            // loaded gun rather than a feature: the moment any future code set one of those
-            // types, the user would have been shown a stranger's compatibility score or somebody
-            // else's life path, in their own conversation, as a personalised card. Removing them
-            // is what makes reaching for them a compile error instead of a silent fabrication.
-            //
-            // If these cards come back they belong here reading from CompatibilityEngine and the
-            // numerology path respectively, with the values passed in on the message.
             MessageType.SYSTEM_NOTICE -> {
                 SystemNoticeCard(
                     kind = msg.noticeKind ?: SystemNoticeKind.REQUEST_FAILED,
@@ -1231,10 +1307,10 @@ private fun CosmosBubble(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(CosmicRadius.Large.dp))
-                        .background(SystemDarkElevated)
-                        .border(0.5.dp, GlassThin, RoundedCornerShape(CosmicRadius.Large.dp))
-                        .padding(20.dp)
+                        .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp))
+                        .background(SystemDarkGrouped)
+                        .border(0.5.dp, SeparatorColor, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp))
+                        .padding(18.dp)
                 ) {
                     Column {
                         val cleanText = remember(msg.text) {
@@ -1280,7 +1356,7 @@ private fun CosmosBubble(
                             }
                         }
 
-                        if (!msg.showTypewriter && msg.readingBasis != null) {
+                        if (!msg.showTypewriter && msg.readingBasis != null && showReadingBasis) {
                             Spacer(modifier = Modifier.height(12.dp))
                             ReadingBasisCard(msg.readingBasis)
                         }

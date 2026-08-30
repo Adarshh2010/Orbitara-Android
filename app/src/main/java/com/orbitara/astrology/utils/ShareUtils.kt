@@ -171,7 +171,7 @@ object ShareUtils {
             textAlign = Paint.Align.CENTER
             isAntiAlias = true
         }
-        canvas.drawText("Synastry score from your birth charts", CARD_W / 2f, 1520f, subPaint)
+        canvas.drawText("Compatibility score from your birth charts", CARD_W / 2f, 1520f, subPaint)
 
         drawCardFooter(canvas, cardInvitation(CARD_MATCH))
         shareBitmap(context, bitmap, CARD_MATCH, "My Cosmic Match", "Share Cosmic Match")

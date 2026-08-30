@@ -4,10 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,28 +22,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.AspectEngine
-import com.orbitara.astrology.data.AspectType
-import com.orbitara.astrology.data.PlanetAspect
 import com.orbitara.astrology.data.PlanetPosition
+import com.orbitara.astrology.data.PlanetHouseInterpretations
 import com.orbitara.astrology.data.getPlanetColor
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.IosGroupedCard
-import com.orbitara.astrology.ui.components.IosRowDivider
 import com.orbitara.astrology.ui.components.CelestialNode
+import com.orbitara.astrology.ui.components.IosGroupedCard
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
 @Composable
 fun PlanetPlacementSheet(
     planet: PlanetPosition,
-    allAspects: List<PlanetAspect>,
     onAskOracle: (String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = rememberHapticFeedback()
     val planetColor = Color(getPlanetColor(planet.name))
-    val planetAspects = AspectEngine.getAspectsForPlanet(planet, allAspects)
     val dignity = AspectEngine.getPlanetDignity(planet)
 
     Column(
@@ -48,7 +47,8 @@ fun PlanetPlacementSheet(
             .fillMaxWidth()
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             .background(SystemDarkGrouped)
-            .padding(top = 12.dp, bottom = 28.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(top = 12.dp, bottom = 36.dp)
             .padding(horizontal = 20.dp)
     ) {
         // Drag handle & close
@@ -165,8 +165,8 @@ fun PlanetPlacementSheet(
 
         // ── 2. Deep Predictive Placement Card ──
         if (planet.house in 1..12) {
-            val insight = com.orbitara.astrology.data.PlanetHouseInterpretations.getInsight(planet.name, planet.house)
-            val houseOverview = com.orbitara.astrology.data.PlanetHouseInterpretations.getHouseOverview(planet.house)
+            val insight = PlanetHouseInterpretations.getInsight(planet.name, planet.house)
+            val houseOverview = PlanetHouseInterpretations.getHouseOverview(planet.house)
 
             IosGroupedCard {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -291,107 +291,17 @@ fun PlanetPlacementSheet(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(24.dp))
         }
 
-        // ── 3. Active Geometric Aspects ──
-        Text(
-            text = "ACTIVE GEOMETRIC ASPECTS (${planetAspects.size})",
-            style = OrbitaraEyebrow,
-            color = LabelTertiary
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        if (planetAspects.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(SystemDarkElevated)
-                    .padding(14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "No major aspect rays within classical orb limits.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LabelTertiary
-                )
-            }
-        } else {
-            IosGroupedCard {
-                planetAspects.forEachIndexed { index, aspect ->
-                    val otherPlanet = if (aspect.planet1.name.equals(planet.name, ignoreCase = true)) aspect.planet2 else aspect.planet1
-                    val aspectColor = Color(aspect.type.colorHex)
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(aspectColor.copy(alpha = 0.2f))
-                                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = "${aspect.type.symbol} ${aspect.type.label.uppercase()}",
-                                        style = OrbitaraTechnical,
-                                        color = aspectColor,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "to ${otherPlanet.name} (${otherPlanet.rasiName})",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = LabelPrimary
-                                )
-                            }
-                            Text(
-                                text = String.format("%.1f° orb", aspect.orb),
-                                style = OrbitaraTechnical,
-                                color = LabelTertiary
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = aspect.interpretation,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LabelSecondary,
-                            lineHeight = 18.sp
-                        )
-                    }
-                    if (index < planetAspects.size - 1) {
-                        IosRowDivider()
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(22.dp))
-
-        // ── 4. Ask Orbitara Button ──
+        // ── 3. Ask Orbitara Button ──
         Button(
             onClick = {
                 haptic.play(HapticFeedbackType.Medium)
-                val otherAspectNames = planetAspects.take(2).map { 
-                    val other = if (it.planet1.name.equals(planet.name, ignoreCase = true)) it.planet2 else it.planet1
-                    "${it.type.label} with ${other.name}"
-                }.joinToString(", ")
-                
                 val prompt = buildString {
                     append("Tell me in detail about my ${planet.name} in ${planet.rasiName}")
                     if (planet.house in 1..12) append(" in House ${planet.house}")
-                    if (otherAspectNames.isNotBlank()) append(" (and its $otherAspectNames)")
-                    append(". How does this cosmic placement shape my personal evolution, career, and deepest relationships?")
+                    append(". How does this cosmic placement shape my personal evolution, career, and life direction?")
                 }
                 onAskOracle(prompt)
             },

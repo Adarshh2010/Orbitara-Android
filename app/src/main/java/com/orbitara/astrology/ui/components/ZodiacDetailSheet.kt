@@ -3,6 +3,7 @@ package com.orbitara.astrology.ui.components
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -50,26 +51,28 @@ fun ZodiacDetailSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.78f)
-                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                .background(CardBackground)
+                .fillMaxHeight(0.80f)
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .background(SystemDarkElevated)
+                .border(0.5.dp, SeparatorColor, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 .clickable(
                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                     indication = null,
                     onClick = {} // prevent dismiss on sheet tap
                 )
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(top = 14.dp, bottom = 32.dp),
+                .padding(top = 10.dp, bottom = 32.dp),
         ) {
-            // Drag handle
+            // Apple Grabber Bar
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .width(36.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(LabelQuaternary),
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(2.5.dp))
+                    .background(Color(0x4D8E8E93)),
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -254,7 +257,7 @@ fun ZodiacDetailSheet(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = person.first().toString(),
+                                    text = person.firstOrNull()?.toString().orEmpty(),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = AccentIvory,
                                     fontWeight = FontWeight.Bold,
@@ -275,31 +278,32 @@ fun ZodiacDetailSheet(
             Spacer(modifier = Modifier.height(24.dp))
 
             // Ask about this sign CTA
+            // Apple Pill Action CTA
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(AccentBlue.copy(alpha = 0.12f))
+                    .height(50.dp)
+                    .clip(RoundedCornerShape(CosmicRadius.Full.dp))
+                    .background(Color(0xFF0A84FF))
                     .clickable {
                         onAskAboutSign("What does ${sign.name} energy reveal about personality and destiny?")
-                    }
-                    .padding(vertical = 14.dp),
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = "Ask about ${sign.name} energy",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = LabelPrimary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                         contentDescription = null,
-                        tint = LabelPrimary,
+                        tint = Color.White,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -312,8 +316,9 @@ fun ZodiacDetailSheet(
 private fun InfoChip(label: String, value: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(CardBackgroundElevated)
+            .clip(RoundedCornerShape(12.dp))
+            .background(SystemDarkGrouped)
+            .border(0.5.dp, SeparatorColor, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Column {

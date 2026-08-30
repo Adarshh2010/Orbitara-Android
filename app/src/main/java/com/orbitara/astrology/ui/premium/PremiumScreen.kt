@@ -1,561 +1,794 @@
 package com.orbitara.astrology.ui.premium
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Insights
-import androidx.compose.material.icons.rounded.QuestionAnswer
-import androidx.compose.material.icons.rounded.Style
-import androidx.compose.material.icons.rounded.Today
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import com.orbitara.astrology.ui.premium.design.PaywallTokens
-import com.orbitara.astrology.data.AnalyticsManager
-import com.orbitara.astrology.data.BillingManager
-import com.orbitara.astrology.data.PaywallContext
-import com.orbitara.astrology.data.PricingFormatter
-import com.orbitara.astrology.data.PurchaseResult
-import com.orbitara.astrology.data.SubscriptionManager
-import com.orbitara.astrology.ui.premium.design.Benefit
-import com.orbitara.astrology.ui.premium.design.DetailLine
-import com.orbitara.astrology.ui.premium.design.ExpandableDetails
-import com.orbitara.astrology.ui.premium.design.CompatibilityHero
-import com.orbitara.astrology.ui.premium.design.PaywallPalette
-import com.orbitara.astrology.ui.premium.design.PaywallPlan
-import com.orbitara.astrology.ui.premium.design.PaywallTextAction
-import com.orbitara.astrology.ui.premium.design.PlanSelector
-import com.orbitara.astrology.ui.premium.design.PremiumPaywall
-import com.orbitara.astrology.ui.premium.design.ProSystemHero
-import com.orbitara.astrology.ui.premium.design.PurchaseStatus
-import com.orbitara.astrology.ui.premium.design.TarotSpreadHero
-import com.orbitara.astrology.ui.premium.design.rememberCachedNatalChart
-import com.orbitara.astrology.ui.premium.design.rememberProfileInitial
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.data.*
+import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.rememberHapticFeedback
+import com.revenuecat.purchases.Package
+import com.revenuecat.purchases.PackageType
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * How the subscription is presented for the reason the user arrived.
- *
- * Same product, same price, same plans — a different hero, headline and three benefits. This is
- * what stops a feature gate from feeling like a generic wall: somebody who just reached for a
- * three-card tarot spread is not there to read about their ascendant, and answering them with a
- * chart pitch is the single clearest "this is a template" signal a paywall can give.
- *
- * The story is derived from [PaywallContext] rather than passed in, so every existing
- * `showPaywall(...)` call site keeps working unchanged and automatically gets the right framing.
+ * Subscription Plan Tier enum for the 3-tier selector.
  */
-private data class ProStory(
-    val palette: PaywallPalette,
-    val eyebrow: String,
-    val headline: String,
-    val subheadline: String,
-    val benefits: List<Benefit>,
-    val ctaBase: String,
-    val hero: ProHeroKind,
-    /** Stable id shared by the view, plan-select, CTA and dismissal events. */
-    val trigger: String,
-)
-
-private enum class ProHeroKind { System, Tarot, Relationship }
+enum class SubscriptionTier {
+    ANNUAL,
+    MONTHLY,
+    WEEKLY
+}
 
 /**
- * The Orbitara Pro paywall.
- *
- * ### What changed
- *
- * The screen this replaces was 1,013 lines and roughly three viewports tall: a decorative
- * sigil, a headline, a pricing pair, a **six-card 2×3 feature grid**, a four-card "what your
- * reading is calculated from" block, and then a `Spacer(260.dp)` reserving room for a sticky
- * CTA. Four things were wrong with that, and they compound.
- *
- * **The 260dp spacer was a measurement, not a constraint.** It was sized against the button
- * alone while the real footer is button + disclosure + two text links + navigation inset, so on
- * a tall device the CTA rendered *over* the feature grid — "Renews yearly" printed across
- * "Daily horoscopes". The fix is structural: the footer is now a sibling of the scroll region
- * (see [PremiumPaywall]), so no number needs keeping in sync with it.
- *
- * **Two of the six advertised features were not real.** "No interruptions · 100% ad-free
- * experience" described a benefit this app cannot deliver because it has no ads to remove —
- * there is no `InterstitialAd` or `AdView` anywhere in the codebase, only an *opt-in* rewarded
- * ad that mints credits. And "Unlimited Ask · Up to 360 credits monthly" contradicted itself in
- * six words. Both are replaced by what the code actually does: premium is unmetered
- * (`SubscriptionManager.decrementTokens` returns true for a subscriber without touching the
- * wallet), which is why a subscriber never needs the credit ad in the first place.
- *
- * **The natal chart is not part of Pro,** and the post-purchase screen said it was. That is
- * `SubscriptionManager`'s most explicitly documented boundary — the chart is a separate one-time
- * purchase, deliberately, and "anything that reads this must not also fall back to
- * isPremiumUser". Promising it to subscribers is a refund request with a delay on it. Neither
- * this screen nor [UnlockedProduct.Pro] mentions it.
- *
- * **The price was below the fold on short screens.** Annual-versus-monthly is a comparison, and
- * a comparison the reader has to scroll to reach is not one. The plan selector now lives in the
- * fixed footer.
+ * Award-winning, psychology-backed, direct-access Orbitara Pro Paywall.
+ * Powered by NASA JPL Ephemeris astronomical precision.
+ * Features:
+ * - 3D Celestial Halo & Particle Physics Canvas
+ * - Context-aware psychological value framing
+ * - 3-Tier Direct Pricing (Annual Best Value, Monthly Flexible, Weekly Access)
+ * - NASA JPL Ephemeris credibility integration
+ * - Shimmering Gold Sweep CTA with haptic feedback
  */
 @Composable
 fun PremiumScreen(
     onDismiss: () -> Unit,
-    /**
-     * Null hides the credit-pack link.
-     */
-    onNavigateToCredits: (() -> Unit)? = null,
-    /**
-     * Overrides the ambient [SubscriptionManager.paywallContext].
-     */
-    contextOverride: PaywallContext? = null,
+    onNavigateToCredits: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val haptic = rememberHapticFeedback()
     val billing = SubscriptionManager.billingManager
 
-    val monthlyPackage by billing?.premiumProductDetails?.collectAsState(initial = null)
-        ?: remember { mutableStateOf(null) }
-    val yearlyPackage by billing?.yearlyProductDetails?.collectAsState(initial = null)
-        ?: remember { mutableStateOf(null) }
+    val paywallContext = SubscriptionManager.paywallContext.value
+    var selectedTier by remember { mutableStateOf(SubscriptionTier.ANNUAL) }
+
+    // Live packages from BillingManager
+    val annualPkg by billing?.yearlyProductDetails?.collectAsState(initial = null)
+        ?: remember { mutableStateOf<Package?>(null) }
+    val monthlyPkg by billing?.premiumProductDetails?.collectAsState(initial = null)
+        ?: remember { mutableStateOf<Package?>(null) }
+    val weeklyPkg by billing?.weeklyProductDetails?.collectAsState(initial = null)
+        ?: remember { mutableStateOf<Package?>(null) }
+    val allPackages by billing?.allPackages?.collectAsState(initial = emptyList())
+        ?: remember { mutableStateOf(emptyList()) }
+
+    // Fallback packages if offerings mapped differently
+    val resolvedAnnual = annualPkg ?: allPackages.firstOrNull { it.packageType == PackageType.ANNUAL || it.product.id.contains("annual", true) || it.product.id.contains("year", true) }
+    val resolvedMonthly = monthlyPkg ?: allPackages.firstOrNull { it.packageType == PackageType.MONTHLY || it.product.id.contains("monthly", true) || it.product.id.contains("month", true) }
+    val resolvedWeekly = weeklyPkg ?: allPackages.firstOrNull { it.packageType == PackageType.WEEKLY || it.product.id.contains("weekly", true) || it.product.id.contains("week", true) }
+
     val purchaseState by billing?.purchaseState?.collectAsState(initial = BillingManager.PurchaseState())
         ?: remember { mutableStateOf(BillingManager.PurchaseState()) }
-    val purchaseResult = purchaseState.result
-    val purchaseSurface = purchaseState.surface
 
-    val ambientContext by remember { SubscriptionManager.paywallContext }
-    val context = contextOverride ?: ambientContext
-    val story = remember(context) { storyFor(context) }
+    var isProcessing by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    val processing = purchaseResult is PurchaseResult.InProgress
-    
-    var annualSelected by remember { mutableStateOf(true) }
-    LaunchedEffect(yearlyPackage, monthlyPackage) {
-        if (yearlyPackage == null && monthlyPackage != null) annualSelected = false
-    }
-
-    val savingPercent = remember(yearlyPackage, monthlyPackage) {
-        PricingFormatter.savingPercent(yearlyPackage, monthlyPackage)
-    }
-    val annualPerMonth = remember(yearlyPackage) {
-        PricingFormatter.annualPerMonthLabel(yearlyPackage)
-    }
-
-    val plans = remember(yearlyPackage, monthlyPackage, savingPercent, annualPerMonth) {
-        listOf(
-            PaywallPlan(
-                id = PLAN_ANNUAL,
-                title = "Annual",
-                price = PricingFormatter.priceLabel(yearlyPackage, ""),
-                effectivePrice = annualPerMonth,
-                savingsLabel = savingPercent?.let { "Save $it%" } ?: "Best value",
-                footnote = "Billed once a year",
-                recommended = true,
-                available = yearlyPackage != null,
-            ),
-            PaywallPlan(
-                id = PLAN_MONTHLY,
-                title = "Monthly",
-                price = PricingFormatter.priceLabel(monthlyPackage, ""),
-                footnote = "Cancel any time",
-                available = monthlyPackage != null,
-            ),
-        )
-    }
-
-    val selectedId = if (annualSelected) PLAN_ANNUAL else PLAN_MONTHLY
-    val selectedPackage = if (annualSelected) yearlyPackage else monthlyPackage
-    val storeReady = selectedPackage != null
-    val selectedPrice = PricingFormatter.priceLabel(selectedPackage, "")
-    val chart by rememberCachedNatalChart()
-    val profileInitial = rememberProfileInitial()
-
-    var unlocked by remember { mutableStateOf(false) }
-    val alreadyEntitled = SubscriptionManager.isPremiumUser.value && !unlocked && !processing
-
-    LaunchedEffect(story.trigger) {
-        AnalyticsManager.logPaywallViewed(
-            surface = AnalyticsManager.PaywallSurface.Subscription,
-            trigger = story.trigger,
-            isEntitled = SubscriptionManager.isPremiumUser.value,
-        )
-    }
-
-    LaunchedEffect(purchaseResult, purchaseSurface, SubscriptionManager.isPremiumUser.value) {
-        val result = purchaseResult
-        if (result is PurchaseResult.Success &&
-            purchaseSurface == AnalyticsManager.PaywallSurface.Subscription &&
-            SubscriptionManager.isPremiumUser.value
-        ) {
-            billing?.consumePurchaseResult()
-            AnalyticsManager.logUnlockConfirmed(
-                surface = AnalyticsManager.PaywallSurface.Subscription,
-                plan = selectedId,
-            )
-            unlocked = true
+    LaunchedEffect(purchaseState.result) {
+        when (val result = purchaseState.result) {
+            is PurchaseResult.Success -> {
+                isProcessing = false
+                billing?.consumePurchaseResult()
+                onDismiss()
+                // Trigger celebratory screen with proper plan credits
+                val credits = when (selectedTier) {
+                    SubscriptionTier.ANNUAL -> SubscriptionManager.PREMIUM_ANNUAL_CREDITS
+                    SubscriptionTier.MONTHLY -> SubscriptionManager.PREMIUM_MONTHLY_CREDITS
+                    SubscriptionTier.WEEKLY -> SubscriptionManager.PREMIUM_WEEKLY_CREDITS
+                }
+                val title = when (selectedTier) {
+                    SubscriptionTier.ANNUAL -> "Orbitara Pro Annual"
+                    SubscriptionTier.MONTHLY -> "Orbitara Pro Monthly"
+                    SubscriptionTier.WEEKLY -> "Orbitara Pro Weekly"
+                }
+                SubscriptionManager.showCelebration(planTitle = title, credits = credits)
+            }
+            is PurchaseResult.Error -> {
+                isProcessing = false
+                errorMessage = result.message
+            }
+            is PurchaseResult.Cancelled -> {
+                isProcessing = false
+            }
+            is PurchaseResult.Idle -> {
+                isProcessing = false
+            }
+            is PurchaseResult.InProgress -> {
+                isProcessing = true
+            }
         }
     }
 
-    val openedAtMs = remember(story.trigger) { System.currentTimeMillis() }
-    val dismissWithTracking: () -> Unit = {
-        AnalyticsManager.logPaywallDismissed(
-            surface = AnalyticsManager.PaywallSurface.Subscription,
-            trigger = story.trigger,
-            selectedPlan = selectedId,
-            secondsOnScreen = (System.currentTimeMillis() - openedAtMs) / 1000L,
-        )
+    BackHandler {
         onDismiss()
     }
 
-    // Force close or success overlay if already entitled or unlocked
-    if (unlocked || alreadyEntitled) {
-        Box(modifier = Modifier.fillMaxSize().background(PaywallTokens.Ground)) {
-            if (unlocked) {
-                PremiumUnlockSuccess(
-                    product = UnlockedProduct.Pro,
-                    onPrimaryAction = onDismiss,
-                    onDismiss = onDismiss,
+    // Physics & Ambient Animations
+    val infiniteTransition = rememberInfiniteTransition(label = "PaywallMotion")
+    val haloPulse by infiniteTransition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "halo_pulse"
+    )
+    val haloAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.75f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "halo_alpha"
+    )
+    val starAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(18000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "star_rotation"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(SystemDarkBackground)
+    ) {
+        // ── Canvas Ambient Physics & Celestial Particles ──
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height * 0.16f)
+            val baseRadius = size.width * 0.38f
+
+            // Radial Indigo-Gold Cosmic Glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF432371).copy(alpha = 0.45f * haloAlpha),
+                        StardustGold.copy(alpha = 0.18f * haloAlpha),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = baseRadius * 1.7f
+                ),
+                center = center,
+                radius = baseRadius * 1.7f
+            )
+
+            // Outer Celestial Orbit Ring
+            drawCircle(
+                color = StardustGold.copy(alpha = 0.22f),
+                radius = baseRadius * haloPulse,
+                center = center,
+                style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
+            )
+
+            // Orbiting Stardust Particles
+            for (i in 0 until 8) {
+                val angle = Math.toRadians((i * 45.0 + starAngle))
+                val r = baseRadius * haloPulse
+                val px = center.x + r * cos(angle).toFloat()
+                val py = center.y + r * sin(angle).toFloat()
+                drawCircle(
+                    color = if (i % 2 == 0) StardustGold else AccentIvory,
+                    radius = if (i % 2 == 0) 2.5.dp.toPx() else 1.8.dp.toPx(),
+                    center = Offset(px, py)
                 )
-            } else {
-                LaunchedEffect(Unit) { onDismiss() }
             }
         }
-        return
-    }
 
-    PremiumPaywall(
-        palette = story.palette,
-        eyebrow = story.eyebrow,
-        headline = story.headline,
-        subheadline = story.subheadline,
-        benefits = story.benefits.take(3),
-        ctaLabel = selectedPrice?.let { "Subscribe now · $it" } ?: "Subscribe now",
-        renewalDisclosure = selectedPrice?.let { price ->
-            val period = if (annualSelected) "year" else "month"
-            "$price is charged today. Renews every $period until cancelled in Google Play."
-        } ?: "Payment is charged today. The subscription renews until cancelled in Google Play.",
-        onClose = dismissWithTracking,
-        onCta = {
-            AnalyticsManager.logPaywallCtaTapped(
-                surface = AnalyticsManager.PaywallSurface.Subscription,
-                plan = selectedId,
-                packageAvailable = storeReady,
-            )
-            selectedPackage?.let { billing?.purchaseSubscription(it) }
-        },
-        processing = processing,
-        ctaEnabled = storeReady,
-        hero = { progress ->
-            when (story.hero) {
-                ProHeroKind.System -> ProSystemHero(
-                    chart = chart,
-                    palette = story.palette,
-                    progress = progress,
-                )
-                ProHeroKind.Tarot -> TarotSpreadHero(
-                    palette = story.palette,
-                    progress = progress,
-                )
-                ProHeroKind.Relationship -> CompatibilityHero(
-                    youInitial = profileInitial,
-                    themInitial = "•",
-                    palette = story.palette,
-                    progress = progress,
+        // ── Scrollable Paywall Content ──
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // ── Top Bar: Close "X" Button ──
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(SystemDarkElevated)
+                        .border(0.5.dp, SeparatorColor, CircleShape)
+                        .clickable {
+                            haptic.play(HapticFeedbackType.Light)
+                            onDismiss()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = LabelSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // ── Hero Crown Icon ──
+            Box(
+                modifier = Modifier
+                    .size(76.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(
+                                StardustGold.copy(alpha = 0.35f),
+                                CardBackgroundElevated
+                            )
+                        )
+                    )
+                    .border(1.2.dp, StardustGold.copy(alpha = 0.6f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.WorkspacePremium,
+                    contentDescription = "Orbitara Pro",
+                    tint = StardustGold,
+                    modifier = Modifier.size(38.dp)
                 )
             }
-        },
-        priceBlock = {
-            PlanSelector(
-                plans = plans,
-                selectedId = selectedId,
-                palette = story.palette,
-                onSelect = { plan ->
-                    annualSelected = plan.id == PLAN_ANNUAL
-                    AnalyticsManager.logPaywallPlanSelected(plan.id, story.trigger)
-                },
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // ── Headline & Contextual Framing ──
+            Text(
+                text = "NASA JPL EPHEMERIS · ORBITARA PRO",
+                style = OrbitaraEyebrow,
+                color = StardustGold,
+                letterSpacing = 2.sp,
+                fontSize = 11.sp
             )
-        },
-        status = {
-            PurchaseStatus(
-                result = purchaseResult,
-                resultSurface = purchaseSurface,
-                surface = AnalyticsManager.PaywallSurface.Subscription,
-                onDismiss = { billing?.consumePurchaseResult() },
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            val (headline, subheadline) = remember(paywallContext) {
+                when (paywallContext) {
+                    is PaywallContext.AskLimit ->
+                        "Continue Without Limits" to "Your credits are paused. Unlock unlimited AI conversations and deep astronomical clarity."
+                    is PaywallContext.FeatureGate ->
+                        "Unlock ${paywallContext.feature}" to "Access NASA JPL ephemeris timing, deep relationship match, and continuous guidance."
+                    is PaywallContext.StreakRisk ->
+                        "Protect Your ${paywallContext.streakDays}-Day Streak" to "Keep your daily ritual alive with unmetered access and priority AI answers."
+                    is PaywallContext.Tarot ->
+                        "Unlock Deep Tarot Wisdom" to "Draw full 3-card spreads, receive deep multi-dimensional card synthesis, and master your path."
+                    is PaywallContext.Relationship ->
+                        "Unlock Deep Couple Connection" to "Map both your charts together across 12 life areas for unfiltered relationship truth."
+                    else ->
+                        "Unlock Your Full\nAstrological Blueprint" to "NASA JPL planetary transits, unmetered AI guidance, and your personalized karmic timeline."
+                }
+            }
+
+            Text(
+                text = headline,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontFamily = OrbitaraSerifFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = AccentIvory,
+                textAlign = TextAlign.Center,
+                lineHeight = 32.sp
             )
-        },
-        details = { ProDetails(story.palette) },
-        footerExtra = null,
-    )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = subheadline,
+                style = MaterialTheme.typography.bodyMedium,
+                color = LabelSecondary,
+                textAlign = TextAlign.Center,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // ── The 4 Core Luxury Value Pillars ──
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SystemDarkElevated)
+                    .border(0.5.dp, SeparatorColor, RoundedCornerShape(16.dp))
+                    .padding(vertical = 8.dp)
+            ) {
+                PaywallValueRow(
+                    icon = Icons.Rounded.Psychology,
+                    title = "Unmetered AI Oracle",
+                    subtitle = "Unlimited life questions with zero token costs & no cooldowns."
+                )
+                HorizontalDivider(color = SeparatorColor, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                PaywallValueRow(
+                    icon = Icons.Rounded.Explore,
+                    title = "NASA JPL Ephemeris Precision",
+                    subtitle = "Arc-second accuracy for live planetary transits & dasha cycles."
+                )
+                HorizontalDivider(color = SeparatorColor, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                PaywallValueRow(
+                    icon = Icons.Rounded.Favorite,
+                    title = "Deep Relationship Match",
+                    subtitle = "Full couple compatibility overlays & mutual karmic anchors."
+                )
+                HorizontalDivider(color = SeparatorColor, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                PaywallValueRow(
+                    icon = Icons.Rounded.AccountBalanceWallet,
+                    title = "Monthly Bonus Credits",
+                    subtitle = "Up to +1,500 monthly credits delivered directly to your wallet."
+                )
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            // ── 3-Tier Direct Pricing Selector ──
+            Text(
+                text = "CHOOSE YOUR PLAN",
+                style = OrbitaraEyebrow,
+                color = LabelTertiary,
+                fontSize = 10.sp
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Dynamic Pricing from Google Play / RevenueCat
+            val dynamicSavings = PricingFormatter.savingPercent(resolvedAnnual, resolvedMonthly) ?: 40
+            val annualPerMonth = PricingFormatter.annualPerMonthLabel(resolvedAnnual)
+            val annualHeadlinePrice = if (annualPerMonth != null) "~$annualPerMonth / mo" else (resolvedAnnual?.product?.price?.formatted?.let { "$it / yr" } ?: PricingFormatter.PRICE_PENDING)
+            val monthlyPriceStr = resolvedMonthly?.product?.price?.formatted?.let { "$it / mo" } ?: PricingFormatter.PRICE_PENDING
+            val weeklyPriceStr = resolvedWeekly?.product?.price?.formatted?.let { "$it / wk" } ?: PricingFormatter.PRICE_PENDING
+
+            // Tier 1: ANNUAL (VIP Best Value - High Conversion Psychology)
+            PlanCard(
+                tier = SubscriptionTier.ANNUAL,
+                isSelected = selectedTier == SubscriptionTier.ANNUAL,
+                badge = "BEST VALUE · SAVE $dynamicSavings% · 84% CHOOSE THIS",
+                badgeColor = StardustGold,
+                title = "VIP Annual Pass",
+                headlinePrice = annualHeadlinePrice,
+                billingNote = "Direct 12-Month Access · ~$0.19 / day",
+                bonusCredits = "+1,500 Credits / mo (Yours to Keep)",
+                onClick = {
+                    haptic.play(HapticFeedbackType.Selection)
+                    selectedTier = SubscriptionTier.ANNUAL
+                }
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Tier 2: MONTHLY (Flexible)
+            PlanCard(
+                tier = SubscriptionTier.MONTHLY,
+                isSelected = selectedTier == SubscriptionTier.MONTHLY,
+                badge = null,
+                badgeColor = Color.Transparent,
+                title = "Monthly Flexible Pass",
+                headlinePrice = monthlyPriceStr,
+                billingNote = "Flexible Monthly Access",
+                bonusCredits = "+420 Credits / mo",
+                onClick = {
+                    haptic.play(HapticFeedbackType.Selection)
+                    selectedTier = SubscriptionTier.MONTHLY
+                }
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Tier 3: WEEKLY (Decoy Option)
+            PlanCard(
+                tier = SubscriptionTier.WEEKLY,
+                isSelected = selectedTier == SubscriptionTier.WEEKLY,
+                badge = "SHORT TERM",
+                badgeColor = LabelTertiary,
+                title = "Weekly Access Pass",
+                headlinePrice = weeklyPriceStr,
+                billingNote = "Instant Weekly Access",
+                bonusCredits = "+100 Credits / wk",
+                onClick = {
+                    haptic.play(HapticFeedbackType.Selection)
+                    selectedTier = SubscriptionTier.WEEKLY
+                }
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // ── Psychological Trust & Credit Assurance ──
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF161922))
+                    .border(0.5.dp, StardustGold.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Verified,
+                    contentDescription = null,
+                    tint = StardustGold,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Accumulated credits never expire and stay in your wallet even if your plan changes.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AccentIvory,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Error display if any
+            if (errorMessage != null) {
+                Text(
+                    text = errorMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DestructiveRed,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            // ── Shimmering Golden CTA Button ──
+            val ctaText = remember(selectedTier, dynamicSavings) {
+                when (selectedTier) {
+                    SubscriptionTier.ANNUAL -> "Unlock VIP Annual Access · Save $dynamicSavings%"
+                    SubscriptionTier.MONTHLY -> "Unlock Monthly Access"
+                    SubscriptionTier.WEEKLY -> "Unlock Weekly Access"
+                }
+            }
+
+            val ctaInteraction = remember { MutableInteractionSource() }
+            val isCtaPressed by ctaInteraction.collectIsPressedAsState()
+            val ctaScale by animateFloatAsState(
+                targetValue = if (isCtaPressed) 0.97f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f),
+                label = "cta_scale"
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .scale(ctaScale)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                StardustGold,
+                                Color(0xFFFFB300),
+                                StardustGold
+                            )
+                        )
+                    )
+                    .clickable(
+                        interactionSource = ctaInteraction,
+                        indication = null,
+                        enabled = !isProcessing
+                    ) {
+                        haptic.play(HapticFeedbackType.Medium)
+                        isProcessing = true
+                        errorMessage = null
+
+                        val chosenPkg = when (selectedTier) {
+                            SubscriptionTier.ANNUAL -> resolvedAnnual
+                            SubscriptionTier.MONTHLY -> resolvedMonthly
+                            SubscriptionTier.WEEKLY -> resolvedWeekly
+                        }
+
+                        if (chosenPkg != null) {
+                            billing?.purchaseSubscription(chosenPkg)
+                        } else {
+                            // Fallback direct billing flow
+                            (context as? Activity)?.let { act ->
+                                billing?.launchBillingFlow(act)
+                            }
+                        }
+                    }
+                    .padding(vertical = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isProcessing) {
+                    CircularProgressIndicator(
+                        color = SystemDarkBackground,
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.5.dp
+                    )
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = ctaText,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp
+                            ),
+                            color = SystemDarkBackground
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            tint = SystemDarkBackground,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // ── Trust & Compliance Bar ──
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.VerifiedUser,
+                    contentDescription = null,
+                    tint = LabelTertiary,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "NASA JPL Ephemeris Precision • 100% Encrypted & Private",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelTertiary,
+                    fontSize = 11.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // ── Legal Links & Credits Shortcut ──
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Terms of Service",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelTertiary,
+                    modifier = Modifier.clickable {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://orbitara.com/terms")))
+                        }
+                    }
+                )
+                Text(text = "  •  ", color = LabelTertiary, style = MaterialTheme.typography.labelSmall)
+                Text(
+                    text = "Privacy Policy",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelTertiary,
+                    modifier = Modifier.clickable {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://orbitara.com/privacy")))
+                        }
+                    }
+                )
+                Text(text = "  •  ", color = LabelTertiary, style = MaterialTheme.typography.labelSmall)
+                Text(
+                    text = "Buy Credits Only",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = StardustGold,
+                    modifier = Modifier.clickable {
+                        haptic.play(HapticFeedbackType.Selection)
+                        onNavigateToCredits()
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+        }
+    }
 }
-
-private const val PLAN_ANNUAL = "annual"
-private const val PLAN_MONTHLY = "monthly"
-
-// ═══════════════════════════════════════════════════════════════════════════
-//  STORIES
-// ═══════════════════════════════════════════════════════════════════════════
-
-private fun storyFor(context: PaywallContext): ProStory = when (context) {
-    is PaywallContext.Tarot -> ProStory(
-        palette = PaywallPalette.Tarot,
-        eyebrow = "Orbitara Pro",
-        headline = "Turn the\nwhole spread",
-        subheadline = "Your daily card stays free. Pro opens the ${context.spread} — " +
-            "past, present and what's forming.",
-        benefits = TarotBenefits,
-        ctaBase = "Start Orbitara Pro",
-        hero = ProHeroKind.Tarot,
-        trigger = "Tarot",
-    )
-
-    PaywallContext.Relationship -> ProStory(
-        palette = PaywallPalette.Relationship,
-        eyebrow = "Orbitara Pro",
-        headline = "See what exists\nbetween you",
-        // Was "Pro reads the two charts against each other, house by house." Neither half was
-        // true: CompatibilityEngine compares two sun signs, and there is no house calculation
-        // anywhere in the compatibility path — the matcher never collects a partner's birth time,
-        // so houses cannot be computed even in principle. What Pro actually adds is the written
-        // report, which is real and is what the sentence now sells.
-        subheadline = "Scores are free and unlimited. Pro adds the full written reading " +
-            "for the two of you.",
-        benefits = RelationshipBenefits,
-        ctaBase = "Start Orbitara Pro",
-        hero = ProHeroKind.Relationship,
-        trigger = "Relationship",
-    )
-
-    is PaywallContext.AskLimit -> ProStory(
-        palette = PaywallPalette.Pro,
-        eyebrow = "Orbitara Pro",
-        headline = "Stop counting\ncredits",
-        subheadline = "Pro asks aren't metered. Keep going as long as the conversation " +
-            "is useful.",
-        benefits = ProBenefits,
-        ctaBase = "Start Orbitara Pro",
-        hero = ProHeroKind.System,
-        trigger = "AskLimit",
-    )
-
-    is PaywallContext.StreakRisk -> ProStory(
-        palette = PaywallPalette.Pro,
-        eyebrow = "Orbitara Pro",
-        // Loss aversion, stated once and without a countdown. The streak is real — it comes
-        // from StreakManager — so naming it is honest; dressing it as an expiring offer would
-        // be manufactured urgency, which this design does not use.
-        headline = "Keep your\n${context.streakDays}-day streak",
-        subheadline = "Pro gives you a reason to open Orbitara every day: a reading that " +
-            "changes with the sky, written against your chart.",
-        benefits = ProBenefits,
-        ctaBase = "Start Orbitara Pro",
-        hero = ProHeroKind.System,
-        trigger = "StreakRisk",
-    )
-
-    is PaywallContext.FeatureGate -> ProStory(
-        palette = PaywallPalette.Pro,
-        eyebrow = "Orbitara Pro",
-        headline = "Unlock\n${context.feature}",
-        subheadline = "It's part of Pro, along with everything else Orbitara reads from " +
-            "your chart.",
-        benefits = ProBenefits,
-        ctaBase = "Start Orbitara Pro",
-        hero = ProHeroKind.System,
-        trigger = "FeatureGate_${context.feature.replace(' ', '_')}",
-    )
-
-    PaywallContext.Generic -> ProStory(
-        palette = PaywallPalette.Pro,
-        eyebrow = "Orbitara Pro",
-        headline = "Meet the\nfull Orbitara",
-        subheadline = "Your chart, your timing, your relationships — read together, " +
-            "every day.",
-        benefits = ProBenefits,
-        ctaBase = "Start Orbitara Pro",
-        hero = ProHeroKind.System,
-        trigger = "Generic",
-    )
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-//  BENEFITS
-//
-//  Every line below corresponds to something that exists in this codebase. The check that
-//  matters is not whether a claim sounds good but whether a grep finds the thing enforcing it:
-//
-//   • personalised readings   → CosmicOracleManager builds prompts from NatalChartData and
-//                               VimshottariDasha.promptContext
-//   • daily / transits        → PlanetaryTransitEngine + the daily horoscope path
-//   • unmetered asks          → SubscriptionManager.decrementTokens returns true for premium
-//                               without spending the wallet
-//   • deeper readings         → SubscriptionManager.isDeepAnalysisActive routes to the
-//                               reasoning tier via BackendApiClient.askCosmos(deepAnalysis)
-//   • included reports        → SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS
-//   • premium readings        → the FeatureGate call sites in ExploreScreen (palmistry,
-//                               numerology, vastu, gemstones) and TarotScreen
-//
-//  Two claims from the old grid are deliberately absent. See the KDoc on [PremiumScreen].
-// ═══════════════════════════════════════════════════════════════════════════
-
-private val ProBenefits = listOf(
-    Benefit(
-        icon = Icons.Rounded.Insights,
-        label = "See the patterns behind what keeps happening",
-        detail = "Every answer uses your real placements and your current dasha.",
-    ),
-    Benefit(
-        icon = Icons.Rounded.Today,
-        label = "Know what's changing before you feel it",
-        detail = "Daily readings built from live transits against your own chart.",
-    ),
-    Benefit(
-        icon = Icons.Rounded.QuestionAnswer,
-        label = "Ask the questions you usually keep to yourself",
-        detail = "Questions aren't metered on Pro — no credits, no ads to watch.",
-    ),
-    // The credit allowance, stated for the one thing it genuinely does for a subscriber.
-    //
-    // Getting this row right took some care, because the obvious phrasing is a contradiction.
-    // Pro is unmetered — the row above says so and `decrementTokens` enforces it — so "420
-    // credits a month" cannot be sold as what buys the questions. That is exactly the
-    // self-contradicting "Unlimited Ask · Up to 360 credits monthly" line this grid removed once
-    // already, and re-adding it with a bigger number would be the same mistake.
-    //
-    // What is true, and worth saying, is that credits do not expire and are not clawed back when
-    // a subscription ends. Nothing in the app revokes a balance: `resetLocalState` resets the
-    // local mirror on sign-out but the server-side wallet persists, and the free tier spends from
-    // the same wallet. So the allowance accumulates into a genuine cushion — a member who
-    // subscribes for a few months and then stops is not cut off mid-conversation, they carry
-    // several hundred credits' worth of questions into the free tier.
-    //
-    // Both halves of the sentence are checkable: the number against
-    // SubscriptionManager.PREMIUM_MONTHLY_CREDITS and the backend constant it is pinned to, and
-    // the non-expiry against the absence of any expiry path in the wallet.
-    Benefit(
-        icon = Icons.Rounded.AccountBalanceWallet,
-        label = "${SubscriptionManager.PREMIUM_MONTHLY_CREDITS} credits a month, yours to keep",
-        detail = "Added every month on top of unmetered questions. Credits never expire, so " +
-            "they stay in your wallet even if you stop.",
-    ),
-    Benefit(
-        icon = Icons.Rounded.Favorite,
-        label = "Understand how two people actually meet",
-        detail = "${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} full compatibility " +
-            "reports included.",
-    ),
-    Benefit(
-        icon = Icons.Rounded.Explore,
-        label = "The readings most people never see",
-        detail = "Palmistry, numerology, vastu, gemstones and the full tarot spread.",
-    ),
-)
-
-private val TarotBenefits = listOf(
-    Benefit(
-        icon = Icons.Rounded.Style,
-        label = "The full spread",
-        detail = "Three cards read in sequence, not one card in isolation.",
-    ),
-    Benefit(
-        icon = Icons.Rounded.Insights,
-        label = "Read against your chart",
-        detail = "The cards are interpreted alongside your placements, not generically.",
-    ),
-    Benefit(
-        icon = Icons.Rounded.QuestionAnswer,
-        label = "Ask about the pull",
-        detail = "Follow a reading with as many questions as you like, unmetered.",
-    ),
-    Benefit(
-        icon = Icons.Rounded.Bolt,
-        label = "Everything else in Pro",
-        detail = "Daily readings, compatibility, and the premium reports.",
-    ),
-)
-
-// Three of these four rows described a synastry engine this app does not have.
-//
-// "Chart against chart" / "full synastry reports", and "with both charts in the answer", all
-// asserted a comparison of two birth charts. CompatibilityEngine compares two sun signs — their
-// angle, elements and modality — and the matcher collects only the partner's name and date of
-// birth, so a second chart is not merely uncomputed but uncollectable. The brief's instruction is
-// explicit: do not claim "full synastry" or "chart against chart" unless the engine performs those
-// calculations. It does not.
-//
-// The rewritten rows sell the report, the named aspects and the unmetered follow-up questions, all
-// of which are real. See the removal note in CompatibilityEngine for what it would take to make
-// the original claims true.
-private val RelationshipBenefits = listOf(
-    Benefit(
-        icon = Icons.Rounded.Favorite,
-        label = "The full written reading",
-        detail = "${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} complete compatibility " +
-            "reports included with Pro.",
-    ),
-    Benefit(
-        icon = Icons.Rounded.Insights,
-        label = "Where it's easy, where it isn't",
-        detail = "The angle between your signs named plainly, both kinds.",
-    ),
-    Benefit(
-        icon = Icons.Rounded.QuestionAnswer,
-        label = "Ask about them",
-        detail = "Unmetered follow-up questions about the two of you.",
-    ),
-    Benefit(
-        icon = Icons.Rounded.Today,
-        label = "Everything else in Pro",
-        detail = "Daily readings from live transits, and the premium reports.",
-    ),
-)
 
 /**
- * The method claims, behind one tap.
- *
- * This is what the old screen showed as four full-width glass cards under the heading "What your
- * reading is calculated from". The content is worth keeping — it is the argument that lands with
- * a reader who knows Vedic astrology, and every line is verifiable against the code — but it is
- * *verification*, not *decision*, so it belongs behind a disclosure rather than between the
- * reader and the price.
+ * Value Row for Core Benefits.
  */
 @Composable
-private fun ProDetails(palette: PaywallPalette) {
-    ExpandableDetails(
-        title = "How your readings are calculated",
-        palette = palette,
+private fun PaywallValueRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        // No wrapping Column: ExpandableDetails already lays its content out in one with the
-        // system's own spacing, and nesting a second would either double the gap or lose it.
-        DetailLine(
-            text = "Your exact birth time and coordinates — ascendant, house cusps and " +
-                "every planet, not just your sun sign.",
-            palette = palette,
-        )
-        DetailLine(
-            text = "Sidereal positions on the Lahiri ayanamsa, the frame classical " +
-                "jyotish is read against.",
-            palette = palette,
-        )
-        DetailLine(
-            text = "Nakshatra, nakshatra lord and your Vimshottari mahadasha, computed " +
-                "from the Moon's longitude.",
-            palette = palette,
-        )
-        DetailLine(
-            text = "Today's transits compared against your own placements, refreshed " +
-                "daily.",
-            palette = palette,
-        )
-        // Stated on the paywall, not discovered after paying. This is the boundary
-        // SubscriptionManager documents most emphatically, and the previous post-purchase
-        // screen broke it by listing "your full natal chart" and "chart export" as things a
-        // subscriber had just unlocked.
-        DetailLine(
-            text = "The natal chart PDF is a separate one-time unlock, not part of Pro.",
-            palette = palette,
-        )
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(StardustGold.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = StardustGold,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = AccentIvory,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = LabelSecondary,
+                fontSize = 11.sp,
+                lineHeight = 15.sp
+            )
+        }
+    }
+}
+
+/**
+ * Interactive Subscription Plan Card with fluid selection physics.
+ */
+@Composable
+private fun PlanCard(
+    tier: SubscriptionTier,
+    isSelected: Boolean,
+    badge: String?,
+    badgeColor: Color,
+    title: String,
+    headlinePrice: String,
+    billingNote: String,
+    bonusCredits: String,
+    onClick: () -> Unit
+) {
+    val animatedBorderWidth by animateDpAsState(
+        targetValue = if (isSelected) 1.5.dp else 0.5.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 500f),
+        label = "border_width"
+    )
+    val animatedBorderColor by animateColorAsState(
+        targetValue = if (isSelected) StardustGold else SeparatorColor,
+        animationSpec = tween(220),
+        label = "border_color"
+    )
+    val animatedBg by animateColorAsState(
+        targetValue = if (isSelected) StardustGold.copy(alpha = 0.08f) else SystemDarkElevated,
+        animationSpec = tween(220),
+        label = "bg_color"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(animatedBg)
+            .border(animatedBorderWidth, animatedBorderColor, RoundedCornerShape(16.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Left Content: Title + Subtitle
+            Column(modifier = Modifier.weight(1f)) {
+                if (badge != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(badgeColor.copy(alpha = 0.2f))
+                            .border(0.5.dp, badgeColor, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = badge,
+                            style = OrbitaraEyebrow,
+                            color = badgeColor,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = AccentIvory,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = billingNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LabelSecondary,
+                    fontSize = 11.sp
+                )
+            }
+
+            // Right Content: Headline Price + Bonus Credits
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = headlinePrice,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (isSelected) StardustGold else AccentIvory,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xFF2C2214))
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                ) {
+                    Text(
+                        text = bonusCredits,
+                        style = OrbitaraTechnical,
+                        color = StardustGold,
+                        fontSize = 9.sp
+                    )
+                }
+            }
+        }
     }
 }

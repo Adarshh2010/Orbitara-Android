@@ -181,6 +181,7 @@ fun IosListRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     detailText: String? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
     /** Overridden only by destructive rows, which must not read as ordinary settings. */
@@ -200,22 +201,6 @@ fun IosListRow(
             .background(SystemBlack.copy(alpha = backgroundAlpha))
             .then(
                 if (onClick != null) {
-                    // One accessibility node per row, announced as a button.
-                    //
-                    // A row is up to four separate Text nodes: title, subtitle, detailText and
-                    // whatever the caller passes as trailingContent. Unmerged, TalkBack stops
-                    // on each of them, so "Birth details" and "12/5/1990 · Delhi" are two
-                    // separate swipes and neither announces that the row opens anything.
-                    // Merging makes it a single stop that reads the whole row, and Role.Button
-                    // says what tapping it does.
-                    //
-                    // Applied to the shared component because this row is the entire Profile
-                    // settings list and most of Explore's feature list — roughly twenty rows,
-                    // every one of which would otherwise need the same three lines.
-                    //
-                    // Only when onClick != null: a purely informational row is not a button,
-                    // and labelling it one would have TalkBack offer an action that does
-                    // nothing.
                     Modifier
                         .semantics(mergeDescendants = true) { role = Role.Button }
                         .heightIn(min = 48.dp)
@@ -226,12 +211,17 @@ fun IosListRow(
                         )
                 } else Modifier
             )
-            .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 14.dp),
+            .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 12.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
+            if (leadingContent != null) {
+                leadingContent()
+                Spacer(modifier = Modifier.width(12.dp))
+            }
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,

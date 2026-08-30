@@ -64,11 +64,12 @@ fun CelestialNode(
             },
         contentAlignment = Alignment.Center
     ) {
-        if (useDetailedSphere && size >= 32.dp) {
+        if (useDetailedSphere) {
             PlanetSphereVisual(
                 planetName = planet.name,
                 size = size,
-                showAtmosphereGlow = showGlow
+                showAtmosphereGlow = showGlow,
+                preferPhotographicTexture = true
             )
         } else {
             // Core enclosure

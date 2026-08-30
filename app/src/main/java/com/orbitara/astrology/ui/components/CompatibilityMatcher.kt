@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -18,6 +19,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.orbitara.astrology.data.PartnerManager
+import com.orbitara.astrology.data.PartnerProfile
+import com.orbitara.astrology.data.PartnerQuestionsPool
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -108,6 +112,7 @@ fun CompatibilityMatcher(
     modifier: Modifier = Modifier,
 ) {
     val userSign = userProfile.zodiacSign?.name
+    val context = LocalContext.current
     if (userSign == null) {
         Box(
             modifier = modifier.fillMaxSize().padding(24.dp),
@@ -125,21 +130,11 @@ fun CompatibilityMatcher(
     var stage by rememberSaveable(stateSaver = CompatibilityStageSaver) {
         mutableStateOf(CompatibilityStage.INPUT)
     }
-    var partnerName by rememberSaveable { mutableStateOf("") }
-    var partnerMonthIndex by rememberSaveable { mutableIntStateOf(0) }
-
-    // Empty, not pre-filled.
-    //
-    // These defaulted to "15" and "1998". A user who typed a partner's name, glanced at the
-    // populated date fields and tapped through got a confident, shareable synastry reading for
-    // someone born on 15 January 1998 — a person who does not exist. The reading is
-    // deterministic and looks entirely legitimate, so there is nothing on screen to reveal the
-    // mistake, and the score is the part people screenshot and send to the partner.
-    //
-    // A placeholder that looks like an answer is worse than an empty field: an empty field
-    // cannot be mistaken for data the user supplied.
-    var partnerDay by rememberSaveable { mutableStateOf("") }
-    var partnerYear by rememberSaveable { mutableStateOf("") }
+    val existingPartner = remember { PartnerManager.getPartner(context) }
+    var partnerName by rememberSaveable { mutableStateOf(existingPartner?.name ?: "") }
+    var partnerMonthIndex by rememberSaveable { mutableIntStateOf(if ((existingPartner?.birthMonth ?: 0) > 0) (existingPartner!!.birthMonth - 1).coerceIn(0, 11) else 0) }
+    var partnerDay by rememberSaveable { mutableStateOf(if ((existingPartner?.birthDay ?: 0) > 0) existingPartner!!.birthDay.toString() else "") }
+    var partnerYear by rememberSaveable { mutableStateOf(existingPartner?.birthYear ?: "") }
     var insightText by rememberSaveable { mutableStateOf("") }
     var statusIndex by rememberSaveable { mutableIntStateOf(0) }
     var awaitingUnlock by rememberSaveable { mutableStateOf(false) }
@@ -151,7 +146,6 @@ fun CompatibilityMatcher(
     var yearMenuExpanded by remember { mutableStateOf(false) }
 
     val coroutineScope = rememberCoroutineScope()
-    val context = LocalContext.current
     val accessUnavailableMessage = stringResource(R.string.compatibility_access_unavailable)
     val compatibilityTextUnavailable = stringResource(R.string.compatibility_text_unavailable)
     val haptic = rememberHapticFeedback()
@@ -340,6 +334,7 @@ fun CompatibilityMatcher(
                     CompatibilityStage.INPUT -> MatcherInput(
                         partnerName = partnerName,
                         onPartnerNameChange = { partnerName = it },
+                        existingPartnerName = existingPartner?.name,
                         monthLabel = monthsList[partnerMonthIndex],
                         dayLabel = partnerDay,
                         yearLabel = partnerYear,
@@ -381,6 +376,18 @@ fun CompatibilityMatcher(
                                     errorMessage = null
                                     statusIndex = 0
                                     insightText = ""
+                                    if (PartnerManager.getPartner(context) == null) {
+                                        PartnerManager.savePartner(
+                                            context,
+                                            PartnerProfile(
+                                                name = partnerName.trim(),
+                                                birthDay = day,
+                                                birthMonth = partnerMonthIndex + 1,
+                                                birthYear = year.toString(),
+                                                zodiacSign = getZodiacByMonth(partnerMonthIndex + 1, day)
+                                            )
+                                        )
+                                    }
                                     stage = CompatibilityStage.ANALYZING
                                 }
                             }
@@ -501,6 +508,7 @@ private fun analysisLines(
 private fun MatcherInput(
     partnerName: String,
     onPartnerNameChange: (String) -> Unit,
+    existingPartnerName: String? = null,
     monthLabel: String,
     dayLabel: String,
     yearLabel: String,
@@ -536,6 +544,34 @@ private fun MatcherInput(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+
+        if (!existingPartnerName.isNullOrBlank()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFFF2D55).copy(alpha = 0.12f))
+                    .border(0.8.dp, Color(0xFFFF2D55).copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Favorite,
+                        contentDescription = null,
+                        tint = Color(0xFFFF2D55),
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Loyalty locked with $existingPartnerName · Ek hi dil hai, stay with the one!",
+                        style = OrbitaraTechnical,
+                        color = AccentIvory,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
 
         Text(
             // Was "Two charts, read against each other." The engine reads two sun signs — see
@@ -1095,7 +1131,59 @@ private fun ReportPane(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+
+        val viralQuestions = remember(partnerName) {
+            PartnerQuestionsPool.getShuffledQuestions(partnerName, count = 3)
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "BURNING QUESTIONS FOR YOU & $partnerName",
+                style = OrbitaraEyebrow,
+                color = EnergyLove,
+                fontSize = 10.sp,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            viralQuestions.forEach { q ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(SystemDarkElevated)
+                        .border(0.5.dp, EnergyLove.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                        .clickable {
+                            SubscriptionManager.autoSubmitQuestion.value = q
+                            onAsk()
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = q,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LabelPrimary,
+                            modifier = Modifier.weight(1f),
+                            lineHeight = 18.sp
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            tint = EnergyLove,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         Text(
             text = "Check someone else",

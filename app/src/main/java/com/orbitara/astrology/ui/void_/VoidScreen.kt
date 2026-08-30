@@ -117,10 +117,15 @@ fun VoidScreen(
 
     // Auto-reset when screen is dismissed or navigated away + isolate Orba audio
     DisposableEffect(Unit) {
-        com.orbitara.astrology.utils.AmbientAudioEngine.pause()
+        com.orbitara.astrology.utils.AmbientAudioEngine.isSuppressed = true
+        com.orbitara.astrology.utils.AmbientAudioEngine.pauseImmediately()
+        if (!vm.isAudioMuted) {
+            audioManager.start()
+        }
         onDispose {
             vm.reset()
             audioManager.release()
+            com.orbitara.astrology.utils.AmbientAudioEngine.isSuppressed = false
             com.orbitara.astrology.utils.AmbientAudioEngine.initAndPlay(context)
         }
     }
@@ -131,8 +136,9 @@ fun VoidScreen(
             when (event) {
                 Lifecycle.Event.ON_STOP -> audioManager.pause()
                 Lifecycle.Event.ON_START -> {
-                    com.orbitara.astrology.utils.AmbientAudioEngine.pause()
-                    if (vm.phase == VoidViewModel.Phase.IMMERSIVE && !vm.isAudioMuted) {
+                    com.orbitara.astrology.utils.AmbientAudioEngine.isSuppressed = true
+                    com.orbitara.astrology.utils.AmbientAudioEngine.pauseImmediately()
+                    if (!vm.isAudioMuted) {
                         audioManager.resume()
                     }
                 }

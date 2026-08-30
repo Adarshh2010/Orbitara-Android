@@ -101,7 +101,7 @@ fun VastuInsightsScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "COSMIC ALIGNMENT",
+                    text = "SPATIAL ALIGNMENT",
                     style = MaterialTheme.typography.labelMedium,
                     color = AccentBlue,
                     letterSpacing = 1.5.sp
