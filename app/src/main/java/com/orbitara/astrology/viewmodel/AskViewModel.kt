@@ -440,21 +440,28 @@ class AskViewModel : ViewModel() {
 
     /**
      * Break one answer into the messages it should arrive as.
-     *
-     * Three strategies, in falling order of trust:
-     *
-     * 1. The [CosmicOracleManager.MESSAGE_BREAK] marker the prompt asks for. When the
-     *    model cooperates this is exact and the other two never run.
-     * 2. Blank lines. Models drop the marker often enough — a fallback provider that
-     *    never saw the chat contract, a truncated response, a stubborn paragraph — that
-     *    treating paragraphs as beats is worth having.
-     * 3. Sentence grouping. The last resort for a single unbroken block, which is
-     *    precisely the case the user complained about, so it has to produce something
-     *    readable rather than give up and emit the wall of text again.
-     *
-     * Splitting is never allowed to lose text: every branch is a partition of the input,
-     * and the final [ifEmpty] guarantees at least one message even for pathological input.
      */
+    private fun isJsonOrMetadataBeat(beat: String): Boolean {
+        val trimmed = beat.trim()
+        if (trimmed.isEmpty()) return true
+        if (trimmed.startsWith("{") && trimmed.endsWith("}")) return true
+        if (trimmed.startsWith("[") && trimmed.endsWith("]")) return true
+        if (trimmed.contains("\"followUps\"") || trimmed.contains("\"basis\"")) return true
+        if (trimmed == CosmicOracleManager.MESSAGE_BREAK_META || trimmed == CosmicOracleManager.MESSAGE_BREAK) return true
+        if (trimmed.startsWith("```") && trimmed.endsWith("```")) return true
+        return false
+    }
+
+    private fun cleanBeatText(beat: String): String {
+        return beat
+            .replace(Regex("(?i)\\[\\[?\\s*next\\s*\\]\\]?"), "")
+            .replace(CosmicOracleManager.MESSAGE_BREAK_META, "")
+            .replace(Regex("""(?s)\{\s*"followUps".*?\}"""), "")
+            .replace(Regex("""(?s)\{\s*"basis".*?\}"""), "")
+            .replace(Regex("""^\s*\[\s*".*?"\s*(?:,\s*".*?"\s*)*\]\s*$""", RegexOption.MULTILINE), "")
+            .trim()
+    }
+
     internal fun splitIntoBeats(answer: String): List<String> {
         // Sanitize any malformed, lowercase, or stray NEXT markers from the raw response
         val sanitized = answer
@@ -464,19 +471,19 @@ class AskViewModel : ViewModel() {
 
         val marked = sanitized
             .split(CosmicOracleManager.MESSAGE_BREAK)
-            .map { it.replace(Regex("(?i)\\[\\[?\\s*next\\s*\\]\\]?"), "").trim() }
-            .filter { it.isNotEmpty() }
+            .map { cleanBeatText(it) }
+            .filter { it.isNotEmpty() && !isJsonOrMetadataBeat(it) }
         if (marked.size > 1) return coalesce(marked)
 
         // The marker is gone. Paragraphs are the next best evidence of intended breaks.
         val paragraphs = sanitized
             .split(Regex("\\n\\s*\\n"))
-            .map { it.replace(Regex("(?i)\\[\\[?\\s*next\\s*\\]\\]?"), "").trim() }
-            .filter { it.isNotEmpty() }
+            .map { cleanBeatText(it) }
+            .filter { it.isNotEmpty() && !isJsonOrMetadataBeat(it) }
         if (paragraphs.size > 1) return coalesce(paragraphs)
 
-        val sentenceCleaned = sanitized.replace(CosmicOracleManager.MESSAGE_BREAK, "").trim()
-        return coalesce(bySentences(sentenceCleaned).map { it.replace(Regex("(?i)\\[\\[?\\s*next\\s*\\]\\]?"), "").trim() }.filter { it.isNotEmpty() })
+        val sentenceCleaned = cleanBeatText(sanitized.replace(CosmicOracleManager.MESSAGE_BREAK, ""))
+        return coalesce(bySentences(sentenceCleaned).map { cleanBeatText(it) }.filter { it.isNotEmpty() && !isJsonOrMetadataBeat(it) })
     }
 
     /**
@@ -524,9 +531,10 @@ class AskViewModel : ViewModel() {
      */
     private fun coalesce(parts: List<String>): List<String> {
         val merged = mutableListOf<String>()
-        for (part in parts) {
-            val clean = part.trim()
-            if (clean.isEmpty()) continue
+        val filtered = parts.map { cleanBeatText(it) }.filter { it.isNotEmpty() && !isJsonOrMetadataBeat(it) }
+        for (part in filtered) {
+            val clean = cleanBeatText(part)
+            if (clean.isEmpty() || isJsonOrMetadataBeat(clean)) continue
             val tooShort = clean.length < MIN_BEAT_CHARS
             val full = merged.size >= MAX_BEATS
             if ((tooShort || full) && merged.isNotEmpty()) {
@@ -535,7 +543,7 @@ class AskViewModel : ViewModel() {
                 merged.add(clean)
             }
         }
-        return merged.ifEmpty { parts.map { it.trim() }.filter { it.isNotEmpty() } }
+        return merged.ifEmpty { filtered }
     }
 
     /**

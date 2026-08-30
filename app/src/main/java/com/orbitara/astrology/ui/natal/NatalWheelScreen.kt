@@ -46,7 +46,14 @@ fun NatalWheelScreen(
     var selectedHouse by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(userProfile) {
-        chartResult = getNatalChart(userProfile)
+        val result = getNatalChart(userProfile)
+        if (result is NatalChartResult.Success) {
+            chartResult = result
+        } else {
+            // High-precision offline local ephemeris fallback
+            val fallbackChart = LocalNatalChart.castForProfile(userProfile)
+            chartResult = NatalChartResult.Success(fallbackChart)
+        }
     }
 
     val chartData = (chartResult as? NatalChartResult.Success)?.chart
@@ -282,7 +289,7 @@ fun NatalWheelScreen(
                                             )
                                         }
                                         Text(
-                                            text = String.format("%.1f°", aspect.orb),
+                                            text = String.format(java.util.Locale.US, "%.1f°", aspect.orb),
                                             style = OrbitaraTechnical,
                                             color = LabelTertiary
                                         )

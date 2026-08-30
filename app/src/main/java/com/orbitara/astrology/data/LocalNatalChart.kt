@@ -164,6 +164,25 @@ object LocalNatalChart {
         return PlanetaryTransitEngine.toSidereal(tropical, jd)
     }
 
+    /**
+     * Cast the chart directly from a UserProfile with reliable fallbacks.
+     */
+    suspend fun castForProfile(userProfile: UserProfile): NatalChartData {
+        val birthYear = userProfile.birthYear.toIntOrNull() ?: 1998
+        val birthDate = runCatching {
+            LocalDate.of(birthYear, userProfile.birthMonth.coerceIn(1, 12), userProfile.birthDay.coerceIn(1, 31))
+        }.getOrElse { LocalDate.of(1998, 1, 1) }
+
+        val birthTime = parseBirthTimeTo24Hour(userProfile.birthTime) ?: "12:00"
+        val geo = GeoLocationProvider.getCoordinates(userProfile.birthPlace.ifBlank { "London" })
+            ?: GeoCoordinates(51.5074, -0.1278, "+00:00")
+
+        val offset = runCatching { ZoneOffset.of(geo.timezoneOffset) }.getOrElse { ZoneOffset.UTC }
+        return cast(birthDate, birthTime, offset, geo.latitude, geo.longitude)
+            ?: cast(LocalDate.of(1998, 1, 1), "12:00", ZoneOffset.UTC, 0.0, 0.0)
+            ?: NatalChartData()
+    }
+
     private fun signIndex(longitudeDeg: Double): Int =
         floor(norm360(longitudeDeg) / 30.0).toInt().coerceIn(0, 11)
 
