@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.ui.components.iosPressable
+import com.orbitara.astrology.utils.HapticFeedbackType
 import kotlinx.coroutines.delay
 
 @Composable
@@ -130,7 +132,7 @@ fun CosmicFocusScreen(
                                     if (isSelected) AccentGold else SeparatorColor.copy(alpha = 0.3f),
                                     shape
                                 )
-                                .clickable {
+                                .iosPressable(hapticType = HapticFeedbackType.Selection) {
                                     selectedOptions = if (isSelected) {
                                         selectedOptions - option
                                     } else {

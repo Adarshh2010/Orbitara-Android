@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.CosmicRadius
 import com.orbitara.astrology.theme.LabelPrimary
+import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.OrbitaraEyebrow
 import com.orbitara.astrology.theme.StardustGold
@@ -285,7 +286,7 @@ fun ProWelcomeScreen(
                 color = LabelSecondary,
                 modifier = Modifier
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(CosmicRadius.Small.dp))
-                    .clickable { onContinue() }
+                    .iosPressable(hapticType = HapticFeedbackType.Selection) { onContinue() }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }

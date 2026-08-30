@@ -806,8 +806,8 @@ private fun StreakProtectionCard(
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = when {
-                            onVacation ->
-                                "Protected through ${vacationUntil!!.format(HOLD_DATE_FORMAT)}. " +
+                            vacationUntil != null ->
+                                "Protected through ${vacationUntil.format(HOLD_DATE_FORMAT)}. " +
                                     "Missed days will not break your run."
                             freezesAvailable > 0 ->
                                 "$freezesAvailable of ${StreakManager.MAX_FREEZES} banked. " +

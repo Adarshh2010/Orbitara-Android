@@ -31,6 +31,8 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.ui.components.iosPressable
+import com.orbitara.astrology.utils.HapticFeedbackType
 import kotlinx.coroutines.delay
 
 data class InsightItem(
@@ -255,7 +257,8 @@ fun TeaserReadingScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable {
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .iosPressable(hapticType = HapticFeedbackType.Selection) {
                                                 val category = when(insight.title) {
                                                     "Love & Relationship Blueprint" -> "Compatibility"
                                                     "Past Life Connections" -> "Past Life"

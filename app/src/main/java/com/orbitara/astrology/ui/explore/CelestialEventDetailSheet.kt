@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.CosmicEventsRepository
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
@@ -130,8 +132,7 @@ fun CelestialEventDetailSheet(
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.5f))
-                            .clickable {
-                                haptic.play(HapticFeedbackType.Selection)
+                            .iosPressable(hapticType = HapticFeedbackType.Selection) {
                                 onDismiss()
                             },
                         contentAlignment = Alignment.Center
@@ -150,7 +151,7 @@ fun CelestialEventDetailSheet(
                         CosmicEventsRepository.EventType.LUNAR_ECLIPSE -> Icons.Rounded.NightsStay
                         CosmicEventsRepository.EventType.METEOR_SHOWER -> Icons.Rounded.WbTwilight
                         CosmicEventsRepository.EventType.CONJUNCTION -> Icons.Rounded.JoinInner
-                        CosmicEventsRepository.EventType.OPPOSITION -> Icons.Rounded.CompareArrows
+                        CosmicEventsRepository.EventType.OPPOSITION -> Icons.AutoMirrored.Rounded.CompareArrows
                         CosmicEventsRepository.EventType.SUPERMOON -> Icons.Rounded.Brightness7
                         CosmicEventsRepository.EventType.EQUINOX -> Icons.Rounded.Balance
                     }

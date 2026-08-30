@@ -43,6 +43,7 @@ import com.orbitara.astrology.theme.AccentBlue
 import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.CardBackground
 import com.orbitara.astrology.theme.CosmicRadius
+import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.theme.LabelPrimary
 import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.LabelTertiary
@@ -232,11 +233,7 @@ fun ReportAskRail(
                     .padding(bottom = 8.dp)
                     .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
                     .background(SystemDarkElevated)
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = "Ask: $prompt",
-                    ) {
-                        haptic.play(HapticFeedbackType.Medium)
+                    .iosPressable(hapticType = HapticFeedbackType.Medium) {
                         onAsk(prompt)
                     }
                     .padding(horizontal = 14.dp, vertical = 14.dp),
@@ -281,8 +278,7 @@ fun ReportFallbackNotice(
             .padding(horizontal = 32.dp)
             .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
             .background(SystemDarkElevated)
-            .clickable(role = Role.Button, onClickLabel = "Try again") {
-                haptic.play(HapticFeedbackType.Medium)
+            .iosPressable(hapticType = HapticFeedbackType.Medium) {
                 onRetry()
             }
             .padding(14.dp),

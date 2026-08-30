@@ -72,6 +72,7 @@ import com.orbitara.astrology.theme.OrbitaraEyebrow
 import com.orbitara.astrology.theme.SuccessGreen
 import com.orbitara.astrology.theme.SystemDarkGrouped
 import com.orbitara.astrology.ui.components.glassmorphicBackground
+import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -677,8 +678,7 @@ fun ExpandableDetails(
                 .clip(RoundedCornerShape(PaywallTokens.RadiusControl))
                 .heightIn(min = 44.dp)
                 .semantics { role = Role.Button }
-                .clickable {
-                    haptic.play(HapticFeedbackType.Light)
+                .iosPressable(hapticType = HapticFeedbackType.Light) {
                     expanded = !expanded
                 }
                 .padding(vertical = 8.dp),

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
+import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
@@ -188,8 +189,7 @@ fun PartnerLoyaltyDialog(
                     color = LabelTertiary,
                     fontSize = 11.sp,
                     modifier = Modifier
-                        .clickable {
-                            haptic.play(HapticFeedbackType.Light)
+                        .iosPressable(hapticType = HapticFeedbackType.Light) {
                             onChangePartnerAnyway()
                         }
                         .padding(8.dp)
