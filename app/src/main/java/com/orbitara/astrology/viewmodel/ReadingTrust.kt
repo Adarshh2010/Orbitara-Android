@@ -3,6 +3,7 @@ package com.orbitara.astrology.viewmodel
 import androidx.compose.runtime.Immutable
 import com.orbitara.astrology.data.CosmicOracleManager
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -82,42 +83,64 @@ internal fun immediateSafetyResponse(raw: String): ImmediateSafetyResponse? {
     return null
 }
 
+private fun extractMetadataFromElement(metadata: JsonObject): Pair<List<String>, ReadingBasis?> {
+    val followUps = metadata["followUps"]?.jsonArray.orEmpty().mapNotNull { value ->
+        value.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
+    }
+
+    val basis = metadata["basis"]?.jsonObject?.let { value ->
+        val label = value["label"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+        val evidence = value["evidence"]?.jsonArray.orEmpty().mapNotNull { element ->
+            val item = element.jsonObject
+            val title = item["title"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val detail = item["detail"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            if (title.isEmpty() || detail.isEmpty()) null else ReadingEvidence(title, detail)
+        }
+        if (label.isEmpty() || evidence.isEmpty()) null else ReadingBasis(
+            label = label,
+            personalised = value["personalised"]?.jsonPrimitive?.booleanOrNull ?: false,
+            evidence = evidence.take(4),
+            limitation = value["limitation"]?.jsonPrimitive?.contentOrNull
+                ?.trim()?.takeIf(String::isNotEmpty),
+        )
+    }
+    return Pair(followUps, basis)
+}
+
 /** Separates the visible answer from its model-generated explanation metadata. */
 internal fun parseAskResponse(raw: String): ParsedAskResponse {
     var text = raw.trim()
     var followUps = emptyList<String>()
     var basis: ReadingBasis? = null
 
+    // 1. Explicit [[ORBITARA_META]] marker
     val markerIndex = text.lastIndexOf(CosmicOracleManager.MESSAGE_BREAK_META)
     if (markerIndex >= 0) {
         val metaStr = text.substring(markerIndex + CosmicOracleManager.MESSAGE_BREAK_META.length).trim()
         text = text.substring(0, markerIndex).trim()
         runCatching {
             val metadata = Json.parseToJsonElement(metaStr).jsonObject
-            followUps = metadata["followUps"]?.jsonArray.orEmpty().mapNotNull { value ->
-                value.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
-            }
-
-            basis = metadata["basis"]?.jsonObject?.let { value ->
-                val label = value["label"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-                val evidence = value["evidence"]?.jsonArray.orEmpty().mapNotNull { element ->
-                    val item = element.jsonObject
-                    val title = item["title"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-                    val detail = item["detail"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-                    if (title.isEmpty() || detail.isEmpty()) null else ReadingEvidence(title, detail)
-                }
-                if (label.isEmpty() || evidence.isEmpty()) null else ReadingBasis(
-                    label = label,
-                    personalised = value["personalised"]?.jsonPrimitive?.booleanOrNull ?: false,
-                    evidence = evidence.take(4),
-                    limitation = value["limitation"]?.jsonPrimitive?.contentOrNull
-                        ?.trim()?.takeIf(String::isNotEmpty),
-                )
-            }
+            val (extractedFollowUps, extractedBasis) = extractMetadataFromElement(metadata)
+            followUps = extractedFollowUps
+            basis = extractedBasis
         }
     }
 
-    // Also detect and cleanly extract any trailing raw JSON array (e.g. ["What...", "How..."])
+    // 2. Trailing or isolated JSON object (e.g. {"followUps":[]}) even if [[ORBITARA_META]] was omitted by model
+    val jsonObjectRegex = Regex("""(?s)\{\s*"(?:followUps|basis)".*?\}\s*$""")
+    val objMatch = jsonObjectRegex.find(text)
+    if (objMatch != null) {
+        val matchedJson = objMatch.value.trim()
+        runCatching {
+            val metadata = Json.parseToJsonElement(matchedJson).jsonObject
+            val (extractedFollowUps, extractedBasis) = extractMetadataFromElement(metadata)
+            if (followUps.isEmpty()) followUps = extractedFollowUps
+            if (basis == null) basis = extractedBasis
+        }
+        text = text.substring(0, objMatch.range.first).trim()
+    }
+
+    // 3. Trailing raw JSON array (e.g. ["What...", "How..."])
     val jsonArrayRegex = Regex("""(?s)\[\s*".*?"\s*(?:,\s*".*?"\s*)*\]\s*$""")
     val arrayMatch = jsonArrayRegex.find(text)
     if (arrayMatch != null) {
@@ -136,10 +159,17 @@ internal fun parseAskResponse(raw: String): ParsedAskResponse {
         }
     }
 
-    // Safety cleanup: strip any stray markdown code blocks or json remnants from display body
-    text = text.replace(Regex("""```json.*?```""", RegexOption.DOT_MATCHES_ALL), "")
+    // 4. Aggressive safety cleanup: strip ANY stray markdown code blocks, JSON objects, or metadata tags
+    text = text
+        .replace(Regex("""```json.*?```""", RegexOption.DOT_MATCHES_ALL), "")
         .replace(Regex("""```.*?```""", RegexOption.DOT_MATCHES_ALL), "")
+        .replace(Regex("""(?s)\{\s*"followUps"\s*:\s*\[.*?\]\s*(?:,\s*"basis"\s*:\s*\{.*?\})?\s*\}"""), "")
+        .replace(Regex("""(?s)\{\s*"followUps"\s*:\s*\[.*?\]\s*\}"""), "")
+        .replace(Regex("""(?s)\{\s*"basis"\s*:\s*\{.*?\}\s*\}"""), "")
+        .replace(Regex("""(?s)\{\s*".*?"\s*:\s*.*?\}(?:\s*\}*)*$"""), "")
         .replace(Regex("""^\s*\[\s*".*?"\s*(?:,\s*".*?"\s*)*\]\s*$""", RegexOption.MULTILINE), "")
+        .replace(Regex("""(?i)\{\s*"followUps"\s*:\s*\[\s*\]\s*\}"""), "")
+        .replace(CosmicOracleManager.MESSAGE_BREAK_META, "")
         .trim()
 
     return ParsedAskResponse(text, followUps, basis)

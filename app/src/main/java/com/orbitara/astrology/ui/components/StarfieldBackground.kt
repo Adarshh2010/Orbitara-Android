@@ -22,10 +22,12 @@ import kotlin.random.Random
 
 @Immutable
 data class Star(
-    val x: Float,
-    val y: Float,
+    val initialX: Float,
+    val initialY: Float,
+    val speedX: Float,
+    val speedY: Float,
     val radius: Float,
-    val alpha: Float,
+    val baseAlpha: Float,
     val twinkleSpeed: Float,
     val twinkleOffset: Float,
     val zDepth: Float
@@ -35,7 +37,7 @@ data class Star(
 fun StarfieldBackground(
     modifier: Modifier = Modifier,
     showBackgroundGradient: Boolean = false,
-    starCount: Int = 75,
+    starCount: Int = 85,
     @Suppress("UNUSED_PARAMETER") showNebula: Boolean = false,
 ) {
     val tier = rememberEffectiveTier()
@@ -43,19 +45,21 @@ fun StarfieldBackground(
 
     val actualStarCount = remember(tier, starCount) {
         when (tier) {
-            DeviceCapabilityTier.High -> minOf(starCount, 95)
-            DeviceCapabilityTier.Medium -> minOf(starCount, 75)
-            DeviceCapabilityTier.Low -> minOf(starCount, 50)
+            DeviceCapabilityTier.High -> minOf(starCount, 100)
+            DeviceCapabilityTier.Medium -> minOf(starCount, 85)
+            DeviceCapabilityTier.Low -> minOf(starCount, 60)
         }
     }
 
-    // Gyroscope / Tilt State for real-time 3D star parallax
-    var tiltOffset by remember { mutableStateOf(Offset.Zero) }
+    // Gyroscope / Tilt State for real-time 3D star steering
+    var rawTiltX by remember { mutableFloatStateOf(0f) }
+    var rawTiltY by remember { mutableFloatStateOf(0f) }
 
     DisposableEffect(context) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val rotationSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
             ?: sensorManager?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+            ?: sensorManager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
             ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
         val rotationMatrix = FloatArray(9)
@@ -63,25 +67,22 @@ fun StarfieldBackground(
 
         val sensorEventListener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent?) {
-                event?.let {
-                    val maxOffset = 140f
-                    if (it.sensor.type == Sensor.TYPE_ROTATION_VECTOR || it.sensor.type == Sensor.TYPE_GAME_ROTATION_VECTOR) {
-                        SensorManager.getRotationMatrixFromVector(rotationMatrix, it.values)
+                if (event == null) return
+                val maxOffset = 160f
+                when (event.sensor.type) {
+                    Sensor.TYPE_ROTATION_VECTOR, Sensor.TYPE_GAME_ROTATION_VECTOR -> {
+                        SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                         SensorManager.getOrientation(rotationMatrix, orientationAngles)
-
                         val pitch = -orientationAngles[1]
                         val roll = orientationAngles[2]
-                        tiltOffset = Offset(
-                            x = (roll * maxOffset).coerceIn(-maxOffset, maxOffset),
-                            y = (pitch * maxOffset).coerceIn(-maxOffset, maxOffset)
-                        )
-                    } else if (it.sensor.type == Sensor.TYPE_ACCELEROMETER) {
-                        val roll = (-it.values[0] / 9.81f)
-                        val pitch = (it.values[1] / 9.81f)
-                        tiltOffset = Offset(
-                            x = (roll * maxOffset).coerceIn(-maxOffset, maxOffset),
-                            y = (pitch * maxOffset).coerceIn(-maxOffset, maxOffset)
-                        )
+                        rawTiltX = (roll * maxOffset).coerceIn(-maxOffset, maxOffset)
+                        rawTiltY = (pitch * maxOffset).coerceIn(-maxOffset, maxOffset)
+                    }
+                    Sensor.TYPE_GRAVITY, Sensor.TYPE_ACCELEROMETER -> {
+                        val roll = (-event.values[0] / 9.81f)
+                        val pitch = (event.values[1] / 9.81f)
+                        rawTiltX = (roll * maxOffset).coerceIn(-maxOffset, maxOffset)
+                        rawTiltY = (pitch * maxOffset).coerceIn(-maxOffset, maxOffset)
                     }
                 }
             }
@@ -98,12 +99,12 @@ fun StarfieldBackground(
     }
 
     val animatedTiltX by animateFloatAsState(
-        targetValue = tiltOffset.x,
+        targetValue = rawTiltX,
         animationSpec = spring(stiffness = Spring.StiffnessLow, dampingRatio = 0.85f),
         label = "tiltX"
     )
     val animatedTiltY by animateFloatAsState(
-        targetValue = tiltOffset.y,
+        targetValue = rawTiltY,
         animationSpec = spring(stiffness = Spring.StiffnessLow, dampingRatio = 0.85f),
         label = "tiltY"
     )
@@ -111,33 +112,42 @@ fun StarfieldBackground(
     val stars = remember(actualStarCount) {
         val random = Random(42L)
         List(actualStarCount) {
+            val depth = random.nextFloat() * 1.5f + 0.5f
+            val angle = random.nextFloat() * 2f * PI.toFloat()
+            val speed = (random.nextFloat() * 0.006f + 0.002f) * depth
             Star(
-                x = random.nextFloat(),
-                y = random.nextFloat(),
-                radius = random.nextFloat() * 1.3f + 0.5f,
-                alpha = random.nextFloat() * 0.4f + 0.2f,
-                twinkleSpeed = random.nextFloat() * 3500f + 2500f,
+                initialX = random.nextFloat(),
+                initialY = random.nextFloat(),
+                speedX = cos(angle) * speed,
+                speedY = sin(angle) * speed,
+                radius = random.nextFloat() * 1.3f + 0.6f,
+                baseAlpha = random.nextFloat() * 0.45f + 0.25f,
+                twinkleSpeed = random.nextFloat() * 3200f + 2000f,
                 twinkleOffset = random.nextFloat() * 2f * PI.toFloat(),
-                zDepth = random.nextFloat() * 1.5f + 0.3f
+                zDepth = depth
             )
         }
     }
 
-    val time = if (tier.allowAmbientMotion) {
-        val infiniteTransition = rememberInfiniteTransition(label = "starfield")
-        val animatedTime by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 2f * PI.toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(10000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "time",
-        )
-        animatedTime
-    } else {
-        0f
-    }
+    val infiniteTransition = rememberInfiniteTransition(label = "starfield_motion")
+    val ambientDrift by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(28000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "ambient_drift",
+    )
+    val twinkleTime by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 2f * PI.toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(8000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "twinkle",
+    )
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
@@ -154,25 +164,30 @@ fun StarfieldBackground(
             )
         }
 
-        val hasMotion = tier.allowAmbientMotion
-        val hasParallax = tier.allowSensorParallax
-
         stars.forEach { star ->
-            val alpha = if (hasMotion) {
-                val twinkle = sin(time * (2f * PI.toFloat() / star.twinkleSpeed * 1000f) + star.twinkleOffset)
-                (star.alpha * (0.6f + 0.4f * twinkle)).coerceIn(0.08f, 0.75f)
-            } else {
-                star.alpha
-            }
+            val twinkle = sin(twinkleTime * (2f * PI.toFloat() / star.twinkleSpeed * 1000f) + star.twinkleOffset)
+            val alpha = (star.baseAlpha * (0.65f + 0.35f * twinkle)).coerceIn(0.12f, 0.85f)
 
-            val pX = if (hasParallax) animatedTiltX * star.zDepth else 0f
-            val pY = if (hasParallax) animatedTiltY * star.zDepth else 0f
+            // Dynamic Gyroscope steering + Ambient Cosmic drift
+            val gyroOffsetX = (animatedTiltX / (w.takeIf { it > 0f } ?: 1f)) * star.zDepth
+            val gyroOffsetY = (animatedTiltY / (h.takeIf { it > 0f } ?: 1f)) * star.zDepth
+
+            // Stars continuously float in space and steer along with tilt
+            val driftFactor = ambientDrift * 8f
+            val rawNormX = (star.initialX + (star.speedX * driftFactor) + gyroOffsetX).mod(1f)
+            val rawNormY = (star.initialY + (star.speedY * driftFactor) + gyroOffsetY).mod(1f)
+
+            val normX = if (rawNormX < 0f) rawNormX + 1f else rawNormX
+            val normY = if (rawNormY < 0f) rawNormY + 1f else rawNormY
+
+            val px = normX * w
+            val py = normY * h
 
             drawCircle(
                 color = Color.White,
                 alpha = alpha,
                 radius = star.radius,
-                center = Offset(star.x * w + pX, star.y * h + pY),
+                center = Offset(px, py),
             )
         }
     }

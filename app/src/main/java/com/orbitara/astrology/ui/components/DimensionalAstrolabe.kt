@@ -43,8 +43,11 @@ private val ZODIAC_SYMBOLS = listOf(
     "♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"
 )
 
-private fun screenAngleDeg(longitude: Double, ascLongitude: Double): Float =
-    (180.0 - (longitude - ascLongitude)).toFloat()
+private fun screenAngleDeg(longitude: Double, ascLongitude: Double): Float {
+    val safeLon = if (longitude.isNaN() || longitude.isInfinite()) 0.0 else longitude
+    val safeAsc = if (ascLongitude.isNaN() || ascLongitude.isInfinite()) 0.0 else ascLongitude
+    return (180.0 - (safeLon - safeAsc)).toFloat()
+}
 
 private fun wheelPoint(
     center: Offset,
@@ -52,10 +55,13 @@ private fun wheelPoint(
     longitude: Double,
     ascLongitude: Double,
 ): Offset {
+    val safeRadius = if (radius.isNaN() || radius.isInfinite() || radius < 0f) 0f else radius
     val rad = Math.toRadians(screenAngleDeg(longitude, ascLongitude).toDouble())
+    val cosVal = cos(rad).toFloat().takeIf { !it.isNaN() && !it.isInfinite() } ?: 0f
+    val sinVal = sin(rad).toFloat().takeIf { !it.isNaN() && !it.isInfinite() } ?: 0f
     return Offset(
-        center.x + radius * cos(rad).toFloat(),
-        center.y + radius * sin(rad).toFloat(),
+        center.x + safeRadius * cosVal,
+        center.y + safeRadius * sinVal,
     )
 }
 
@@ -200,14 +206,16 @@ fun DimensionalAstrolabe(
                     // Zodiac Glyph
                     val midSignLongitude = startLongitude + 15.0
                     val glyphPoint = wheelPoint(center, (outerRadius + zodiacInnerRadius) / 2f, midSignLongitude, ascLongitude)
-                    drawContext.canvas.nativeCanvas.apply {
-                        val paint = android.graphics.Paint().apply {
-                            color = android.graphics.Color.argb(160, 200, 180, 150)
-                            textSize = size.width * 0.034f
-                            textAlign = android.graphics.Paint.Align.CENTER
-                            isAntiAlias = true
+                    if (size.width > 0f && !glyphPoint.x.isNaN() && !glyphPoint.y.isNaN()) {
+                        drawContext.canvas.nativeCanvas.apply {
+                            val paint = android.graphics.Paint().apply {
+                                color = android.graphics.Color.argb(160, 200, 180, 150)
+                                textSize = (size.width * 0.034f).coerceAtLeast(10f)
+                                textAlign = android.graphics.Paint.Align.CENTER
+                                isAntiAlias = true
+                            }
+                            drawText(ZODIAC_SYMBOLS[sign % 12], glyphPoint.x, glyphPoint.y + paint.textSize * 0.36f, paint)
                         }
-                        drawText(ZODIAC_SYMBOLS[sign], glyphPoint.x, glyphPoint.y + paint.textSize * 0.36f, paint)
                     }
                 }
 
@@ -256,14 +264,17 @@ fun DimensionalAstrolabe(
                 val radius = planetTrackRadius + offsetPx
                 val p = wheelPoint(center, radius, planet.longitude, ascLongitude)
 
+                val safeX = (p.x - (hitTargetPx / 2f)).takeIf { !it.isNaN() && !it.isInfinite() } ?: 0f
+                val safeY = (p.y - (hitTargetPx / 2f)).takeIf { !it.isNaN() && !it.isInfinite() } ?: 0f
+
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .size(hitTargetDp)
                         .offset {
                             IntOffset(
-                                x = (p.x - (hitTargetPx / 2f)).roundToInt(),
-                                y = (p.y - (hitTargetPx / 2f)).roundToInt()
+                                x = safeX.roundToInt(),
+                                y = safeY.roundToInt()
                             )
                         }
                         .clickable(

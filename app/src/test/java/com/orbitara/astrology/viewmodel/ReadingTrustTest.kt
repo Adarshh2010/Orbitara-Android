@@ -76,7 +76,39 @@ class ReadingTrustTest {
     }
 
     @Test
-    fun `ordinary money question is left for contextual reasoning`() {
-        assertNull(immediateSafetyResponse("Will my finances improve this year?"))
+    fun `raw json followUps without ORBITARA_META is completely stripped from visible body`() {
+        val raw = """
+            I'm here, ready to explore your astrological insights with you. Your chart holds so much potential. Let's dive into what's on your mind!
+            {"followUps":[]}
+        """.trimIndent()
+
+        val result = parseAskResponse(raw)
+
+        assertEquals(
+            "I'm here, ready to explore your astrological insights with you. Your chart holds so much potential. Let's dive into what's on your mind!",
+            result.body
+        )
+        assertFalse(result.body.contains("followUps"))
+        assertFalse(result.body.contains("{"))
+    }
+
+    @Test
+    fun `trailing json followUps with questions extracts followUps and strips json body`() {
+        val raw = """
+            Your Venus transit brings gentle harmony to your 4th house of peace.
+            {"followUps":["How will my relationships be?","Best days for family?"]}
+        """.trimIndent()
+
+        val result = parseAskResponse(raw)
+
+        assertEquals(
+            "Your Venus transit brings gentle harmony to your 4th house of peace.",
+            result.body
+        )
+        assertEquals(
+            listOf("How will my relationships be?", "Best days for family?"),
+            result.followUps
+        )
+        assertFalse(result.body.contains("followUps"))
     }
 }

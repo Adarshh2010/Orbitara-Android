@@ -5,9 +5,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -19,7 +16,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.launch
 
 /**
  * State holder for normalized device tilt angles in range [-1f, 1f].
@@ -31,7 +27,7 @@ data class DeviceTilt(
 )
 
 /**
- * Returns a smoothly animated [DeviceTilt] derived from the device's rotation sensor or accelerometer.
+ * Returns a smoothly filtered [DeviceTilt] derived from the device's rotation sensor or accelerometer.
  *
  * Automatically manages lifecycle subscription, battery policy, and low-pass filtering.
  * Returns a stationary [DeviceTilt] if motion policy disables expressive motion or sensor is unavailable.
@@ -56,10 +52,6 @@ fun rememberDeviceTilt(
         return tiltState
     }
 
-    val pitchAnim = remember { Animatable(0f) }
-    val rollAnim = remember { Animatable(0f) }
-    val coroutineScope = rememberCoroutineScope()
-
     DisposableEffect(lifecycleOwner, canAnimate) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val sensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
@@ -75,13 +67,15 @@ fun rememberDeviceTilt(
                         listener = object : SensorEventListener {
                             private val rotationMatrix = FloatArray(9)
                             private val orientationValues = FloatArray(3)
+                            private var smoothPitch = 0f
+                            private var smoothRoll = 0f
 
-                            override fun onSensorChanged(event: SensorEvent?) {
-                                if (event == null) return
+                            override fun onSensorChanged(sensorEvent: SensorEvent?) {
+                                if (sensorEvent == null) return
 
-                                val (rawPitch, rawRoll) = when (event.sensor.type) {
+                                val (rawPitch, rawRoll) = when (sensorEvent.sensor.type) {
                                     Sensor.TYPE_ROTATION_VECTOR -> {
-                                        SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+                                        SensorManager.getRotationMatrixFromVector(rotationMatrix, sensorEvent.values)
                                         SensorManager.getOrientation(rotationMatrix, orientationValues)
                                         // orientationValues: [azimuth, pitch, roll] in radians
                                         val p = (orientationValues[1] / 0.785f).coerceIn(-1f, 1f) // ~45 deg max
@@ -89,31 +83,21 @@ fun rememberDeviceTilt(
                                         p to r
                                     }
                                     Sensor.TYPE_GRAVITY, Sensor.TYPE_ACCELEROMETER -> {
-                                        val x = (event.values[0] / 5.0f).coerceIn(-1f, 1f)
-                                        val y = (event.values[1] / 5.0f).coerceIn(-1f, 1f)
+                                        val x = (sensorEvent.values[0] / 5.0f).coerceIn(-1f, 1f)
+                                        val y = (sensorEvent.values[1] / 5.0f).coerceIn(-1f, 1f)
                                         y to -x
                                     }
                                     else -> 0f to 0f
                                 }
 
-                                coroutineScope.launch {
-                                    pitchAnim.animateTo(
-                                        targetValue = rawPitch,
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = 180f
-                                        )
-                                    )
-                                }
-                                coroutineScope.launch {
-                                    rollAnim.animateTo(
-                                        targetValue = rawRoll,
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = 180f
-                                        )
-                                    )
-                                }
+                                // Exponential moving average low-pass filter for butter-smooth, crash-free motion
+                                smoothPitch += 0.12f * (rawPitch - smoothPitch)
+                                smoothRoll += 0.12f * (rawRoll - smoothRoll)
+
+                                tiltState.value = DeviceTilt(
+                                    pitch = smoothPitch.coerceIn(-1f, 1f),
+                                    roll = smoothRoll.coerceIn(-1f, 1f)
+                                )
                             }
 
                             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -121,7 +105,7 @@ fun rememberDeviceTilt(
                         sensorManager?.registerListener(
                             listener,
                             sensor,
-                            SensorManager.SENSOR_DELAY_GAME
+                            SensorManager.SENSOR_DELAY_UI
                         )
                     }
                 }
@@ -141,11 +125,11 @@ fun rememberDeviceTilt(
             lifecycleOwner.lifecycle.removeObserver(observer)
             listener?.let {
                 sensorManager?.unregisterListener(it)
+                listener = null
             }
         }
     }
 
-    tiltState.value = DeviceTilt(pitch = pitchAnim.value, roll = rollAnim.value)
     return tiltState
 }
 
@@ -161,14 +145,17 @@ fun Modifier.deviceTiltParallax(
     val tilt by rememberDeviceTilt(enabled = enabled)
     val density = LocalDensity.current
 
-    val offsetX = with(density) { (depthX * tilt.roll).toPx() }
-    val offsetY = with(density) { (depthY * tilt.pitch).toPx() }
+    val safeRoll = if (tilt.roll.isNaN() || tilt.roll.isInfinite()) 0f else tilt.roll
+    val safePitch = if (tilt.pitch.isNaN() || tilt.pitch.isInfinite()) 0f else tilt.pitch
+
+    val offsetX = with(density) { (depthX * safeRoll).toPx() }
+    val offsetY = with(density) { (depthY * safePitch).toPx() }
 
     this.graphicsLayer {
         translationX = offsetX
         translationY = offsetY
-        rotationX = -tilt.pitch * rotationMaxDeg
-        rotationY = tilt.roll * rotationMaxDeg
+        rotationX = -safePitch * rotationMaxDeg
+        rotationY = safeRoll * rotationMaxDeg
         cameraDistance = 12f * density.density
     }
 }
