@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import com.orbitara.astrology.ui.components.iosPressable
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -857,7 +858,7 @@ private fun StreakProtectionCard(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(CosmicRadius.Small.dp))
-                        .clickable(onClick = onEndVacation)
+                        .iosPressable(hapticType = HapticFeedbackType.Medium) { onEndVacation() }
                         .padding(vertical = 6.dp, horizontal = 4.dp)
                         .semantics { contentDescription = "End the streak hold early" },
                 )
@@ -879,7 +880,7 @@ private fun StreakProtectionCard(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(CosmicRadius.Full.dp))
                                 .background(AccentTeal.copy(alpha = 0.12f))
-                                .clickable { onStartVacation(days) }
+                                .iosPressable(hapticType = HapticFeedbackType.Selection) { onStartVacation(days) }
                                 .padding(horizontal = 14.dp, vertical = 7.dp)
                                 .semantics {
                                     contentDescription = "Hold my streak for $days days"

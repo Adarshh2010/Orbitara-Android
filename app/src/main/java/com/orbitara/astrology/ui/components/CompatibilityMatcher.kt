@@ -936,7 +936,7 @@ private fun ReadyPane(
                 .height(48.dp)
                 .clip(RoundedCornerShape(100.dp))
                 .background(Brush.horizontalGradient(listOf(EnergyLove, AccentPurple)))
-                .clickable(onClick = onShowReport),
+                .iosPressable(hapticType = HapticFeedbackType.Medium) { onShowReport() },
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -967,7 +967,7 @@ private fun ReadyPane(
             style = MaterialTheme.typography.bodySmall,
             color = LabelTertiary,
             modifier = Modifier
-                .clickable(onClick = onStartOver)
+                .iosPressable(hapticType = HapticFeedbackType.Selection) { onStartOver() }
                 .padding(8.dp),
         )
     }
@@ -1084,7 +1084,7 @@ private fun ReportPane(
                 .clip(RoundedCornerShape(100.dp))
                 .background(SystemDarkElevated)
                 .border(1.dp, SeparatorOpaque, RoundedCornerShape(100.dp))
-                .clickable(onClick = onShare),
+                .iosPressable(hapticType = HapticFeedbackType.Selection) { onShare() },
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1111,7 +1111,7 @@ private fun ReportPane(
                 .height(46.dp)
                 .clip(RoundedCornerShape(100.dp))
                 .background(Brush.horizontalGradient(listOf(EnergyLove, AccentPurple)))
-                .clickable(onClick = onAsk),
+                .iosPressable(hapticType = HapticFeedbackType.Medium) { onAsk() },
             contentAlignment = Alignment.Center,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1154,7 +1154,7 @@ private fun ReportPane(
                         .clip(RoundedCornerShape(12.dp))
                         .background(SystemDarkElevated)
                         .border(0.5.dp, EnergyLove.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                        .clickable {
+                        .iosPressable(hapticType = HapticFeedbackType.Medium) {
                             SubscriptionManager.autoSubmitQuestion.value = q
                             onAsk()
                         }
@@ -1190,7 +1190,7 @@ private fun ReportPane(
             style = MaterialTheme.typography.bodySmall,
             color = LabelTertiary,
             modifier = Modifier
-                .clickable(onClick = onStartOver)
+                .iosPressable(hapticType = HapticFeedbackType.Selection) { onStartOver() }
                 .padding(8.dp),
         )
     }
@@ -1542,7 +1542,7 @@ private fun IosDropdownSelector(label: String, onClick: () -> Unit) {
             .clip(RoundedCornerShape(12.dp))
             .background(CardBackgroundSubtle)
             .border(1.dp, SeparatorColor, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .iosPressable(hapticType = HapticFeedbackType.Selection) { onClick() }
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.CenterStart,
     ) {

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.revenuecat.purchases.Package
@@ -248,8 +249,7 @@ fun PremiumScreen(
                         .clip(CircleShape)
                         .background(SystemDarkElevated)
                         .border(0.5.dp, SeparatorColor, CircleShape)
-                        .clickable {
-                            haptic.play(HapticFeedbackType.Light)
+                        .iosPressable(hapticType = HapticFeedbackType.Light) {
                             onDismiss()
                         },
                     contentAlignment = Alignment.Center
@@ -731,7 +731,7 @@ private fun PlanCard(
             .clip(RoundedCornerShape(16.dp))
             .background(animatedBg)
             .border(animatedBorderWidth, animatedBorderColor, RoundedCornerShape(16.dp))
-            .clickable { onClick() }
+            .iosPressable(pressedScale = 0.98f, hapticType = HapticFeedbackType.Selection) { onClick() }
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         Row(

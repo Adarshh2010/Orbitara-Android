@@ -25,6 +25,7 @@ import com.orbitara.astrology.data.GeoLocationProvider
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
@@ -206,7 +207,7 @@ fun BirthTimePlaceScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { isTimeKnown = !isTimeKnown }
+                        .iosPressable(hapticType = HapticFeedbackType.Selection) { isTimeKnown = !isTimeKnown }
                         .padding(vertical = 4.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -262,8 +263,7 @@ fun BirthTimePlaceScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
-                                        haptic.play(HapticFeedbackType.Selection)
+                                    .iosPressable(hapticType = HapticFeedbackType.Selection) {
                                         suppressLookup = true
                                         birthPlace = city
                                         remoteMatches = emptyList()
@@ -347,8 +347,7 @@ fun BirthTimePlaceScreen(
                     color = LabelTertiary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
-                        .clickable {
-                            haptic.play(HapticFeedbackType.Selection)
+                        .iosPressable(hapticType = HapticFeedbackType.Selection) {
                             keyboardController?.hide()
                             onTimePlaceCollected("", "")
                             onNext()
