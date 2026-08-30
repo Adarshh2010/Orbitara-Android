@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.deviceTiltParallax
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -111,6 +112,7 @@ fun DimensionalAstrolabe(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .padding(4.dp)
+                .deviceTiltParallax(depthX = 8.dp, depthY = 8.dp, rotationMaxDeg = 3.5f)
         ) {
             val sizePx = constraints.maxWidth.toFloat()
             val center = Offset(sizePx / 2f, sizePx / 2f)

@@ -714,23 +714,42 @@ private fun PlanCard(
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 500f),
         label = "border_width"
     )
-    val animatedBorderColor by animateColorAsState(
-        targetValue = if (isSelected) StardustGold else SeparatorColor,
-        animationSpec = tween(220),
-        label = "border_color"
-    )
     val animatedBg by animateColorAsState(
         targetValue = if (isSelected) StardustGold.copy(alpha = 0.08f) else SystemDarkElevated,
         animationSpec = tween(220),
         label = "bg_color"
     )
 
+    val infiniteTransition = rememberInfiniteTransition(label = "planBorder")
+    val shimmerPhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shimmerPhase"
+    )
+
+    val borderBrush = if (isSelected) {
+        Brush.sweepGradient(
+            listOf(
+                StardustGold,
+                AccentIvory,
+                StardustGold.copy(alpha = 0.4f),
+                StardustGold
+            )
+        )
+    } else {
+        Brush.linearGradient(listOf(SeparatorColor, SeparatorColor))
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(animatedBg)
-            .border(animatedBorderWidth, animatedBorderColor, RoundedCornerShape(16.dp))
+            .border(animatedBorderWidth, borderBrush, RoundedCornerShape(16.dp))
             .iosPressable(pressedScale = 0.98f, hapticType = HapticFeedbackType.Selection) { onClick() }
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {

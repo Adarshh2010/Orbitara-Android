@@ -391,7 +391,7 @@ fun PremiumTarotCard(
             ) {
             if (isFlipped) {
                 // ── CARD FRONT ──
-                CardFrontFace(card)
+                CardFrontFace(card, rotation)
             } else {
                 // ── CARD BACK — Sacred Geometry ──
                 CardBackFace()
@@ -402,7 +402,9 @@ fun PremiumTarotCard(
 }
 
 @Composable
-private fun CardFrontFace(card: TarotCard) {
+private fun CardFrontFace(card: TarotCard, rotation: Float = 180f) {
+    val sheenProgress = ((rotation - 90f) / 90f).coerceIn(0f, 1f)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -418,6 +420,26 @@ private fun CardFrontFace(card: TarotCard) {
             )
             .padding(10.dp)
     ) {
+        // Specular gold leaf sweep overlay
+        if (sheenProgress < 0.98f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                AccentGold.copy(alpha = 0.25f * (1f - sheenProgress)),
+                                Color.White.copy(alpha = 0.40f * (1f - sheenProgress)),
+                                Color.Transparent
+                            ),
+                            start = Offset(sheenProgress * 250f, 0f),
+                            end = Offset((sheenProgress + 0.35f) * 250f, 400f)
+                        )
+                    )
+            )
+        }
+
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween,

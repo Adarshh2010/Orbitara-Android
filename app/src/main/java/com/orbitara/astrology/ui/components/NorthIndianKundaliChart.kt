@@ -76,6 +76,7 @@ import com.orbitara.astrology.theme.LabelTertiary
 import com.orbitara.astrology.theme.SeparatorColor
 import com.orbitara.astrology.theme.SystemDarkElevated
 import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.deviceTiltParallax
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
 /**
@@ -173,6 +174,7 @@ private fun KundaliSquare(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
+            .deviceTiltParallax(depthX = 6.dp, depthY = 6.dp, rotationMaxDeg = 2.5f)
             .clip(RoundedCornerShape(12.dp))
             .background(SystemDarkElevated)
             .padding(14.dp)

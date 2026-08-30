@@ -53,6 +53,7 @@ import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.ui.components.ShimmerTextBlock
 import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.deviceTiltParallax
 import com.orbitara.astrology.utils.ReviewPrompter
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
@@ -376,7 +377,9 @@ private fun StreakHero(currentStreak: Int, nextDay: Int, previousDay: Int) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier.size(208.dp),
+            modifier = Modifier
+                .size(208.dp)
+                .deviceTiltParallax(depthX = 8.dp, depthY = 8.dp, rotationMaxDeg = 3f),
             contentAlignment = Alignment.Center,
         ) {
             Box(
