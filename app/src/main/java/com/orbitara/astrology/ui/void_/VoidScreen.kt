@@ -51,7 +51,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.ui.components.VideoBackground
 import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.LocalMotionPolicy
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
 
@@ -156,6 +158,8 @@ fun VoidScreen(
         if (vm.isAudioMuted) audioManager.mute() else audioManager.unmute()
     }
 
+    val motionPolicy = LocalMotionPolicy.current
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -171,8 +175,15 @@ fun VoidScreen(
             }
             .systemBarsPadding()
     ) {
-        // Draw twinkling starfield on top of the gradient
-        StarfieldBackground(modifier = Modifier.fillMaxSize())
+        if (motionPolicy.allowVideoBackground) {
+            VideoBackground(
+                rawResId = CosmicVideo.MOON_VOID,
+                modifier = Modifier.fillMaxSize(),
+                overlayColor = CosmicVideo.MOON_VOID_SCRIM
+            )
+        } else {
+            StarfieldBackground(modifier = Modifier.fillMaxSize())
+        }
 
         AnimatedContent(
             targetState = vm.phase,
