@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
+import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlin.math.cos
@@ -162,8 +163,7 @@ fun ProCelebrationScreen(
                             .clip(CircleShape)
                             .background(SystemDarkElevated)
                             .border(0.5.dp, SeparatorColor, CircleShape)
-                            .clickable {
-                                haptic.play(HapticFeedbackType.Light)
+                            .iosPressable(hapticType = HapticFeedbackType.Light) {
                                 onDismiss()
                             },
                         contentAlignment = Alignment.Center

@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.theme.*
 import androidx.compose.ui.platform.LocalContext
+import com.orbitara.astrology.ui.components.iosPressable
+import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.ShareUtils
 
 /**
@@ -117,7 +119,7 @@ fun CompatibilityCardComponent(
                     .height(40.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(AccentBlue.copy(alpha = 0.15f))
-                    .clickable { 
+                    .iosPressable(hapticType = HapticFeedbackType.Selection) { 
                         ShareUtils.shareMatchCard(context, userSign, partnerSign, matchPercentage)
                     },
                 contentAlignment = Alignment.Center
@@ -255,7 +257,9 @@ fun InlineUpsellCardComponent(
                     .height(42.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(AccentIvory)
-                    .clickable { SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Upgrade to Super+")) },
+                    .iosPressable(hapticType = HapticFeedbackType.Medium) {
+                        SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Upgrade to Super+"))
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Text(

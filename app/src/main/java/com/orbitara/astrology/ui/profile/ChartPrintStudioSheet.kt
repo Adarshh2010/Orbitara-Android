@@ -46,6 +46,7 @@ import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.hasUnknownBirthTime
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
+import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.ChartPrintRenderer
 import com.orbitara.astrology.utils.DownloadSaver
 import com.orbitara.astrology.utils.HapticFeedbackType
@@ -507,7 +508,7 @@ private fun StudioOption(
             .clip(shape)
             .background(if (selected) AccentGold.copy(alpha = 0.10f) else CardBackground)
             .border(1.dp, if (selected) AccentGold else SeparatorColor, shape)
-            .clickable(onClick = onClick)
+            .iosPressable(hapticType = HapticFeedbackType.Selection) { onClick() }
             .padding(horizontal = CosmicSpacing.Small.dp, vertical = CosmicSpacing.Small.dp),
     ) {
         Column {
@@ -754,7 +755,7 @@ private fun ReceiptAction(
             .clip(RoundedCornerShape(CosmicRadius.Small.dp))
             .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
             .semantics { role = Role.Button }
-            .clickable(onClick = onClick)
+            .iosPressable(hapticType = HapticFeedbackType.Light) { onClick() }
             .padding(horizontal = CosmicSpacing.XSmall.dp),
         contentAlignment = Alignment.Center,
     ) {

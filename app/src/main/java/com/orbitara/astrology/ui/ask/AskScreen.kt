@@ -71,6 +71,7 @@ import com.orbitara.astrology.ui.components.AnimatedCosmicAura
 import com.orbitara.astrology.ui.components.ConnectingCosmicDust
 import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.ui.components.cosmicPressable
+import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.ui.components.celestialBreathingBorder
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -517,8 +518,7 @@ fun AskScreen(
                                 else GlassThin,
                                 RoundedCornerShape(14.dp)
                             )
-                            .clickable {
-                                haptic.play(HapticFeedbackType.Selection)
+                            .iosPressable(hapticType = HapticFeedbackType.Selection) {
                                 if (!isPremiumUser) {
                                     SubscriptionManager.showPaywall(
                                         com.orbitara.astrology.data.PaywallContext.FeatureGate("Deep Analysis")
@@ -552,8 +552,7 @@ fun AskScreen(
                             .clip(RoundedCornerShape(14.dp))
                             .background(SystemDarkElevated)
                             .border(0.5.dp, GlassThin, RoundedCornerShape(14.dp))
-                            .clickable {
-                                haptic.play(HapticFeedbackType.Selection)
+                            .iosPressable(hapticType = HapticFeedbackType.Selection) {
                                 com.orbitara.astrology.data.SubscriptionManager.showWalletDialog.value = true
                             }
                             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -851,8 +850,7 @@ fun AskScreen(
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(AccentGold.copy(alpha = 0.10f))
                                 .border(0.8.dp, AccentGold.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
-                                .clickable {
-                                    haptic.play(HapticFeedbackType.Light)
+                                .iosPressable(hapticType = HapticFeedbackType.Light) {
                                     submitQuestion(suggestion)
                                 }
                                 .padding(horizontal = 14.dp, vertical = 9.dp),
@@ -941,8 +939,7 @@ fun AskScreen(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(SystemDarkGrouped)
-                                .clickable {
-                                    haptic.play(HapticFeedbackType.Light)
+                                .iosPressable(hapticType = HapticFeedbackType.Light) {
                                     inputQuery = suggestion
                                     submitQuestion(suggestion)
                                 }
@@ -1351,7 +1348,7 @@ private fun CosmosBubble(
                                     text = "SHARE READING",
                                     style = OrbitaraEyebrow,
                                     color = AccentGold,
-                                    modifier = Modifier.clickable { onShare(cleanText) }
+                                    modifier = Modifier.iosPressable(hapticType = HapticFeedbackType.Selection) { onShare(cleanText) }
                                 )
                             }
                         }
@@ -1385,8 +1382,7 @@ private fun ReadingBasisCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable {
-                    haptic.play(HapticFeedbackType.Selection)
+                .iosPressable(hapticType = HapticFeedbackType.Selection) {
                     expanded = !expanded
                 }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1613,7 +1609,7 @@ private fun SuggestedQuestionsSheet(
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .background(tabBg)
-                            .clickable { activeTab = tab }
+                            .iosPressable(hapticType = HapticFeedbackType.Selection) { activeTab = tab }
                             .padding(horizontal = 14.dp, vertical = 7.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1670,7 +1666,7 @@ private fun SuggestedQuestionsSheet(
                                 }
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(CardBackground)
-                                .clickable {
+                                .iosPressable(hapticType = HapticFeedbackType.Selection) {
                                     onSelect(question)
                                     onDismiss()
                                 }

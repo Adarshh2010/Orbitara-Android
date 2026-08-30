@@ -28,6 +28,8 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.ui.components.iosPressable
+import com.orbitara.astrology.utils.HapticFeedbackType
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -312,7 +314,7 @@ private fun CosmicDropdown(
                 .clip(shape)
                 .background(CardBackgroundSubtle)
                 .border(1.dp, SeparatorColor, shape)
-                .clickable { showSheet = true }
+                .iosPressable(hapticType = HapticFeedbackType.Selection) { showSheet = true }
                 .padding(horizontal = 12.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {

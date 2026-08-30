@@ -759,8 +759,7 @@ fun ExploreScreen(
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color(0xFFFF2D55).copy(alpha = 0.12f))
                     .border(0.5.dp, Color(0xFFFF2D55).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                    .clickable {
-                        haptic.play(HapticFeedbackType.Selection)
+                    .iosPressable(hapticType = HapticFeedbackType.Selection) {
                         showSetPartnerSheet = true
                     }
                     .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -990,8 +989,7 @@ fun ExploreScreen(
                     .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
                     .background(SystemDarkElevated)
                     .border(0.5.dp, SeparatorColor, RoundedCornerShape(CosmicRadius.Medium.dp))
-                    .clickable {
-                        haptic.play(HapticFeedbackType.Light)
+                    .iosPressable(hapticType = HapticFeedbackType.Light) {
                         showComparisonSheet = true
                     }
                     .padding(horizontal = 16.dp, vertical = 14.dp)

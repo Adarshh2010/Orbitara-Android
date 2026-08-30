@@ -27,6 +27,8 @@ import com.orbitara.astrology.theme.AccentBlue
 import com.orbitara.astrology.theme.ErrorRed
 import com.orbitara.astrology.theme.LabelPrimary
 import com.orbitara.astrology.theme.SuccessGreen
+import com.orbitara.astrology.ui.components.iosPressable
+import com.orbitara.astrology.utils.HapticFeedbackType
 import kotlinx.coroutines.delay
 
 /**
@@ -98,7 +100,7 @@ fun PurchaseResultBanner(
                     color = AccentBlue,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable { onDismiss() }
+                        .iosPressable(hapticType = HapticFeedbackType.Light) { onDismiss() }
                         .padding(horizontal = 6.dp, vertical = 4.dp)
                 )
             }
