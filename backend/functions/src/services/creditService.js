@@ -7,9 +7,10 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
  */
 async function initializeUserDocSafe(transaction, userRef) {
   const doc = await transaction.get(userRef);
+  const { STARTING_CREDITS } = require('../constants');
+  const initialGrantRef = userRef.collection('ledger').doc('initial_grant');
+
   if (!doc.exists) {
-    const { STARTING_CREDITS } = require('../constants');
-    
     // MIGRATION LOGIC: Check old wallets/entitlements collections
     const db = getFirestore();
     const oldWalletDoc = await transaction.get(db.collection('wallets').doc(userRef.id));
@@ -42,6 +43,12 @@ async function initializeUserDocSafe(transaction, userRef) {
        if (eData.premiumProductId) premiumProductId = eData.premiumProductId;
     }
 
+    // Older app versions began new wallets at 100 credits. Migrating that value verbatim
+    // meant a person's first authenticated session could permanently miss part of the
+    // advertised 150-credit welcome balance. Preserve every higher legacy balance, but never
+    // initialize a migrated account below the current welcome amount.
+    creditsToSet = Math.max(creditsToSet, STARTING_CREDITS);
+
     const newUserData = {
       credits: creditsToSet,
       isPremium,
@@ -58,21 +65,44 @@ async function initializeUserDocSafe(transaction, userRef) {
 
     transaction.set(userRef, newUserData, { merge: true });
     
-    // Write an initial ledger entry ONLY if we didn't migrate a custom balance
-    if (!oldWalletDoc.exists && creditsToSet === STARTING_CREDITS) {
-      const ledgerRef = userRef.collection('ledger').doc('initial_grant');
-      transaction.set(ledgerRef, {
+    // Every initialized account gets the same idempotency marker, including legacy migrations.
+    // Without it, a later repair cannot tell a missing welcome grant from already-spent credit.
+    transaction.set(initialGrantRef, {
         type: 'grant',
         amount: STARTING_CREDITS,
         reason: 'WELCOME',
         createdAt: FieldValue.serverTimestamp(),
         idempotencyKey: 'initial_grant'
-      });
-    }
+    });
     
     return newUserData;
   }
-  return doc.data();
+  const existingData = doc.data();
+  const initialGrant = await transaction.get(initialGrantRef);
+  if (initialGrant.exists) return existingData;
+
+  // One-time repair for accounts created by versions that did not persist the welcome ledger.
+  // Only the missing amount is applied, so retrying is harmless and balances above 150 remain
+  // untouched. The transaction writes the marker and balance together.
+  const currentCredits = Number.isFinite(existingData.credits) ? existingData.credits : 0;
+  const repairedCredits = Math.max(currentCredits, STARTING_CREDITS);
+  const repairAmount = repairedCredits - currentCredits;
+
+  if (repairAmount > 0) {
+    transaction.update(userRef, {
+      credits: repairedCredits,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  }
+  transaction.set(initialGrantRef, {
+    type: 'grant',
+    amount: repairAmount,
+    reason: 'WELCOME_REPAIR',
+    createdAt: FieldValue.serverTimestamp(),
+    idempotencyKey: 'initial_grant',
+  });
+
+  return { ...existingData, credits: repairedCredits };
 }
 
 /**

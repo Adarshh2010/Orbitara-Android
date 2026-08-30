@@ -1,9 +1,14 @@
 package com.orbitara.astrology.ui.natal
 
 import androidx.compose.animation.*
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -19,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,9 +34,9 @@ import com.orbitara.astrology.ui.components.DimensionalAstrolabe
 import com.orbitara.astrology.ui.components.IosGroupedCard
 import com.orbitara.astrology.ui.components.IosRowDivider
 import com.orbitara.astrology.ui.components.CelestialNode
-import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.ui.components.cosmicPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.LocalMotionPolicy
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
 @Composable
@@ -41,6 +47,7 @@ fun NatalWheelScreen(
     modifier: Modifier = Modifier
 ) {
     val haptic = rememberHapticFeedback()
+    val motion = LocalMotionPolicy.current
     var chartResult by remember { mutableStateOf<NatalChartResult?>(null) }
     var selectedPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
     var selectedHouse by remember { mutableStateOf<Int?>(null) }
@@ -63,21 +70,24 @@ fun NatalWheelScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SystemDarkBackground)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF08080D), SystemDarkBackground, Color(0xFF050507))
+                )
+            )
             .systemBarsPadding()
     ) {
-        StarfieldBackground(modifier = Modifier.fillMaxSize())
+        NatalChartBackdrop(modifier = Modifier.fillMaxSize())
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
         ) {
-            // ── Top Navigation Bar ──
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
@@ -85,7 +95,7 @@ fun NatalWheelScreen(
                         haptic.play(HapticFeedbackType.Light)
                         onBack()
                     },
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -94,18 +104,18 @@ fun NatalWheelScreen(
                         modifier = Modifier.size(22.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(4.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "NASA JPL EPHEMERIS · SIDEREAL LAHIRI",
-                        style = OrbitaraEyebrow,
-                        color = StardustGold
-                    )
-                    Text(
-                        text = "Interactive 360° Wheel",
-                        style = MaterialTheme.typography.titleLarge,
+                        text = "Your natal chart",
+                        style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = LabelPrimary
+                    )
+                    Text(
+                        text = "360° sidereal wheel · Lahiri",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LabelSecondary
                     )
                 }
             }
@@ -114,41 +124,59 @@ fun NatalWheelScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(350.dp),
+                        .height(420.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(color = LabelPrimary, modifier = Modifier.size(32.dp))
                 }
             } else {
-                // ── Interactive Natal Wheel ──
-                DimensionalAstrolabe(
-                    natalChart = chartData,
-                    selectedPlanet = selectedPlanet,
-                    onSelectPlanet = {
-                        selectedPlanet = it
-                        if (it != null) selectedHouse = null
-                    },
-                    selectedHouse = selectedHouse,
-                    onSelectHouse = {
-                        selectedHouse = it
-                        if (it != null) selectedPlanet = null
-                    },
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn(tween(motion.duration(420))) +
+                        scaleIn(tween(motion.duration(520)), initialScale = 0.96f),
                 ) {
-                    Text(
-                        text = "Calculated from NASA JPL Ephemeris · Arc-second planetary accuracy",
-                        style = OrbitaraTechnical,
-                        color = LabelTertiary,
-                        fontSize = 10.sp
-                    )
+                    Column {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(28.dp))
+                                .background(Color(0xB30B0B11))
+                                .border(
+                                    1.dp,
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.14f),
+                                            StardustGold.copy(alpha = 0.12f),
+                                            Color.White.copy(alpha = 0.05f),
+                                        )
+                                    ),
+                                    RoundedCornerShape(28.dp)
+                                )
+                                .padding(top = 14.dp, bottom = 16.dp)
+                        ) {
+                            DimensionalAstrolabe(
+                                natalChart = chartData,
+                                selectedPlanet = selectedPlanet,
+                                onSelectPlanet = {
+                                    selectedPlanet = it
+                                    if (it != null) selectedHouse = null
+                                },
+                                selectedHouse = selectedHouse,
+                                onSelectHouse = {
+                                    selectedHouse = it
+                                    if (it != null) selectedPlanet = null
+                                },
+                            )
+                        }
+
+                        Text(
+                            text = "Tap a planet or house to inspect its exact placement.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LabelSecondary,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -161,7 +189,11 @@ fun NatalWheelScreen(
                         else -> "overview"
                     },
                     transitionSpec = {
-                        fadeIn() + expandVertically() togetherWith fadeOut() + shrinkVertically()
+                        fadeIn(tween(motion.duration(220))) + expandVertically(
+                            animationSpec = tween(motion.duration(300))
+                        ) togetherWith fadeOut(tween(motion.duration(160))) + shrinkVertically(
+                            animationSpec = tween(motion.duration(220))
+                        )
                     },
                     label = "selection_anim"
                 ) { target ->
@@ -239,7 +271,7 @@ fun NatalWheelScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(24.dp))
+                            Spacer(modifier = Modifier.height(32.dp))
 
                             Text(
                                 text = "MAJOR CELESTIAL ASPECTS (${allAspects.size})",
@@ -300,7 +332,7 @@ fun NatalWheelScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(56.dp))
+                            Spacer(modifier = Modifier.height(64.dp))
                         }
                     }
                 }
@@ -308,6 +340,53 @@ fun NatalWheelScreen(
         }
     }
 }
+}
+
+@Composable
+private fun NatalChartBackdrop(modifier: Modifier = Modifier) {
+    val motion = LocalMotionPolicy.current
+    val drift = if (motion.allowAmbientParticles) {
+        val transition = rememberInfiniteTransition(label = "natal_backdrop")
+        transition.animateFloat(
+            initialValue = -0.08f,
+            targetValue = 0.08f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(14_000),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "natal_backdrop_drift",
+        ).value
+    } else {
+        0f
+    }
+
+    Canvas(modifier = modifier) {
+        val radius = size.maxDimension * 0.72f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    StardustGold.copy(alpha = 0.075f),
+                    Color.Transparent,
+                ),
+                center = Offset(size.width * (0.76f + drift), size.height * 0.17f),
+                radius = radius,
+            ),
+            radius = radius,
+            center = Offset(size.width * (0.76f + drift), size.height * 0.17f),
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFF564A8A).copy(alpha = 0.09f),
+                    Color.Transparent,
+                ),
+                center = Offset(size.width * (0.08f - drift), size.height * 0.58f),
+                radius = radius * 0.8f,
+            ),
+            radius = radius * 0.8f,
+            center = Offset(size.width * (0.08f - drift), size.height * 0.58f),
+        )
+    }
 }
 
 @Composable

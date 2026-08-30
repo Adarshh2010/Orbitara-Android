@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.LocalMotionPolicy
 import com.orbitara.astrology.utils.deviceTiltParallax
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlin.math.cos
@@ -85,6 +87,7 @@ fun DimensionalAstrolabe(
     showInlineDetail: Boolean = false,
 ) {
     val haptic = rememberHapticFeedback()
+    val motion = LocalMotionPolicy.current
     var inspectorMode by remember { mutableStateOf(if (selectedHouse != null) 1 else 0) }
     val ascendantLongitude = remember(natalChart) { natalChart.ascendantLongitudeOrNull() }
     val ascLongitude = ascendantLongitude ?: 0.0
@@ -117,7 +120,7 @@ fun DimensionalAstrolabe(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .padding(4.dp)
+                .padding(8.dp)
                 .deviceTiltParallax(depthX = 8.dp, depthY = 8.dp, rotationMaxDeg = 3.5f)
         ) {
             val sizePx = constraints.maxWidth.toFloat()
@@ -133,7 +136,15 @@ fun DimensionalAstrolabe(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 // Background Disc
                 drawCircle(
-                    color = CardBackgroundSubtle,
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF17151C),
+                            CardBackgroundSubtle,
+                            Color(0xFF07070A),
+                        ),
+                        center = Offset(center.x * 0.78f, center.y * 0.72f),
+                        radius = outerRadius * 1.35f,
+                    ),
                     radius = outerRadius,
                     center = center
                 )
@@ -256,7 +267,7 @@ fun DimensionalAstrolabe(
             // ── Planet Nodes (Compact, Non-Overlapping Composables with Generous 44dp Touch Area) ──
             val density = LocalDensity.current
             val nodeSizeDp = 28.dp
-            val hitTargetDp = 44.dp
+            val hitTargetDp = 48.dp
             val hitTargetPx = with(density) { hitTargetDp.toPx() }
             plottedPlanets.forEach { planet ->
                 val offsetVal = planetRadiiOffsets[planet.name] ?: 0f
@@ -289,7 +300,7 @@ fun DimensionalAstrolabe(
                     val isSelected = selectedPlanet?.name.equals(planet.name, ignoreCase = true)
                     val nodeScale by animateFloatAsState(
                         targetValue = if (isSelected) 1.22f else 1f,
-                        animationSpec = spring(
+                        animationSpec = if (motion.reduceMotion) snap() else spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
                             stiffness = Spring.StiffnessMedium
                         ),
@@ -402,6 +413,7 @@ fun DimensionalAstrolabe(
             ) {
                 Box(
                     modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(if (inspectorMode == 0) StardustGold.copy(alpha = 0.22f) else Color.Transparent)
                         .clickable {
@@ -420,6 +432,7 @@ fun DimensionalAstrolabe(
                 }
                 Box(
                     modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(if (inspectorMode == 1) StardustGold.copy(alpha = 0.22f) else Color.Transparent)
                         .clickable {
@@ -456,6 +469,7 @@ fun DimensionalAstrolabe(
 
                     Box(
                         modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
                             .clip(RoundedCornerShape(CosmicRadius.Small.dp))
                             .background(if (isSelected) planetColor.copy(alpha = 0.15f) else SystemDarkElevated)
                             .border(
@@ -513,6 +527,7 @@ fun DimensionalAstrolabe(
 
                     Box(
                         modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
                             .clip(RoundedCornerShape(CosmicRadius.Small.dp))
                             .background(if (isSelected) StardustGold.copy(alpha = 0.2f) else SystemDarkElevated)
                             .border(
