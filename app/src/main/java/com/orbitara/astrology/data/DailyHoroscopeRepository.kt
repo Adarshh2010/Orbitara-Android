@@ -77,7 +77,7 @@ object DailyHoroscopeRepository {
         // whose lucky values and timing could look personally calculated.
         val fetched = fetch(sign, dateKey)
             ?: generateDirectDailyHoroscope(context, userProfile, date)
-            ?: return null
+            ?: PreGeneratedContent.dailyHoroscope(userProfile, date)
         val withNote = fetched.copy(personalNote = personalNote(context, userProfile, date))
         UserManager.saveDailyHoroscope(context, sign, dateKey, withNote)
         return withLocalScoreFallback(withNote, sign)
@@ -115,21 +115,25 @@ object DailyHoroscopeRepository {
         val ascendant = chart?.ascendant?.takeIf { it.isNotBlank() } ?: "Ascendant aligning"
         val dashaContext = personalNote(context, userProfile, date).ifBlank { "Active planetary transit cycle" }
 
+        val selectedLang = UserManager.getSelectedLanguage(context)
+
         val prompt = """
             You are a senior, highly experienced Vedic and Western astrologer writing an authentic, practical, and highly predictive daily horoscope for $date, in the trusted style of senior astrologers on AstroTalk and AstroSage.
             User Profile: Name: ${userProfile.name}, Sun Sign: $sign, Moon Sign: $moonSign, Ascendant: $ascendant, Core Focus: ${userProfile.coreFocus}, Profession: ${userProfile.professionalStatus}
             Active Vedic Timeline (Dasha): $dashaContext
             Active Planetary Transits: $transits
+            Selected App Language: $selectedLang
             
             CRITICAL ASTROTALK / ASTROSAGE WRITING RULES:
             1. REAL, PRACTICAL PREDICTIONS: Absolutely NO vague AI poetry or philosophical essays. Predict real events that unfold today across Career, Relationships, Finances, and Health!
-            2. STRUCTURE OF THE READING ("text"):
+            2. MULTILINGUAL OUTPUT: Generate the entire reading ("text", "why", "todo", "mood", "focus", "luckyColor") in natural, authentic, fluent $selectedLang (e.g. if Hindi, write in pure Devanagari script).
+            3. STRUCTURE OF THE READING ("text"):
                - Morning / Professional Life: Specific predictions on meetings, tasks, superiors, or business decisions.
                - Afternoon / Personal & Love: Interaction with partner, spouse, or family members.
                - Evening / Finances & Mindset: Spending warnings, pending dues, or relaxation.
-            3. DAILY REMEDY / UPAY ("todo"): Provide ONE tangible, authentic astrological remedy or daily action (e.g. offering water to the Sun, wearing a specific color, chanting a mantra, or practical spending discipline).
-            4. VOICE: Direct, warm, authoritative, and deeply personal ("You will notice...", "Today brings favorable results for...", "Be mindful of...").
-            5. FORMAT: Return strictly a raw JSON object with NO markdown formatting, NO backticks, NO emojis, and NO conversational preamble.
+            4. DAILY REMEDY / UPAY ("todo"): Provide ONE tangible, authentic astrological remedy or daily action (e.g. offering water to the Sun, wearing a specific color, chanting a mantra, or practical spending discipline).
+            5. VOICE: Direct, warm, authoritative, and deeply personal ("You will notice...", "Today brings favorable results for...", "Be mindful of...").
+            6. FORMAT: Return strictly a raw JSON object with NO markdown formatting, NO backticks, NO emojis, and NO conversational preamble.
             
             Schema:
             {

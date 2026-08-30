@@ -7,7 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.*
@@ -25,6 +25,7 @@ import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.IosGroupedCard
 import com.orbitara.astrology.ui.components.IosListRow
 import com.orbitara.astrology.ui.components.IosRowDivider
+import com.orbitara.astrology.ui.components.IosSwitch
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.google.firebase.firestore.FirebaseFirestore
@@ -82,7 +83,7 @@ fun AdminPanelScreen(
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp, vertical = 8.dp)
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(imageVector = Icons.Rounded.ArrowBack, contentDescription = "Back", tint = LabelPrimary)
+                    Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = LabelPrimary)
                 }
             }
             
@@ -304,17 +305,12 @@ fun AdminPanelScreen(
                         title = "Orbitara Pro",
                         subtitle = "Palmistry, Vastu, unmetered questions",
                         trailingContent = {
-                            Switch(
+                            IosSwitch(
                                 checked = isPremium,
                                 onCheckedChange = {
-                                    haptic.play(HapticFeedbackType.Medium)
                                     SubscriptionManager.debugSetPremium(it)
                                     coroutineScope.launch { CloudBackupManager.syncToCloud(context) }
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = AccentIvory,
-                                    checkedTrackColor = AccentBlue
-                                )
+                                }
                             )
                         }
                     )
@@ -327,17 +323,12 @@ fun AdminPanelScreen(
                         title = "Natal Chart & PDF",
                         subtitle = "One-time purchase — not included with Pro",
                         trailingContent = {
-                            Switch(
+                            IosSwitch(
                                 checked = hasChart,
                                 onCheckedChange = {
-                                    haptic.play(HapticFeedbackType.Medium)
                                     SubscriptionManager.debugSetNatalChartUnlocked(it)
                                     coroutineScope.launch { CloudBackupManager.syncToCloud(context) }
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = AccentIvory,
-                                    checkedTrackColor = AccentPurple
-                                )
+                                }
                             )
                         }
                     )

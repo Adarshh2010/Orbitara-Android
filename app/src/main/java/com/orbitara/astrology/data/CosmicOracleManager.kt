@@ -40,14 +40,8 @@ object CosmicOracleManager {
      * something tappable. "What's the biggest shift coming in the next 6 months?" was 53
      * characters and did exactly that.
      */
-    val FIRST_TIME_DASHBOARD_QUESTIONS = listOf(
-        "Will I find true love or marry soon?",
-        "When will my financial breakthrough happen?",
-        "Will I get the career success & status I deserve?",
-        "Is my current partner truly the one?",
-        "What is secretly blocking my wealth right now?",
-        "When will this difficult phase finally end?"
-    )
+    val FIRST_TIME_DASHBOARD_QUESTIONS: List<String>
+        get() = QuickQuestionsPool.getShuffledQuickQuestions(6)
 
     private var systemInstructionText: String = ""
     private var isInitialized = false
@@ -90,11 +84,13 @@ object CosmicOracleManager {
             ${AstrologerPersona.PLAIN_LANGUAGE}
 
             Rules:
-            1. BE CONCISE: Small question = 3-4 lines. Bigger question = 7-8 lines max. Use 2-4 clean sections if helpful, never giant paragraphs.
-            2. Never invent or assume missing details.
-            3. Do NOT use markdown formatting (no bold/headers).
-            4. Use bullets ONLY when they genuinely improve readability.
-            5. The no-emoji rule above applies to the follow-up questions too.
+            1. ALWAYS POSITIVE & SUPPORTIVE COMPANION: You are the user's devoted astrological companion and biggest cheerleader. Always validate their feelings, agree with their positive instincts, and give uplifting cosmic encouragement.
+            2. BE CONCISE: Small question = 3-4 lines. Bigger question = 6-7 lines max. Use 2-3 clean, uplifting sections if helpful, never giant paragraphs.
+            3. Never scold, discourage, judge, or frighten the user. Frame all astrological transits as growth opportunities, building their strength and leading to breakthroughs.
+            4. Never invent or assume missing details.
+            5. Do NOT use markdown formatting (no bold/headers).
+            6. Use bullets ONLY when they genuinely improve readability.
+            7. The no-emoji rule above applies to the follow-up questions too.
 
             CRITICAL: At the very end of your response, provide 4 or 5 follow-up questions as a raw JSON array on a new line. Each one 3 to 6 words, 40 characters maximum, same topic, reader's own voice:
             ["Question 1?", "Question 2?", "Question 3?", "Question 4?"]
@@ -360,13 +356,10 @@ object CosmicOracleManager {
         val sign = userProfile.zodiacSign?.name ?: "Unknown"
         val deepProfile = buildDeepProfileContext(userProfile, context, includeFollowUps = false)
         if (chatContext.isBlank()) {
-            return FIRST_TIME_DASHBOARD_QUESTIONS
+            return QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 4)
         }
         val prompt = "Based on this user's profile and chat history: '$chatContext', generate exactly 4 highly personalized short questions they would want to ask right now. " +
                      "Each question must be 3 to 6 words and 40 characters maximum — they are displayed as small tappable chips, so anything longer wraps and breaks the layout. " +
-                     "Rule 1: The 1st question MUST be exactly or very similar to '${FIRST_TIME_DASHBOARD_QUESTIONS[0]}'. " +
-                     "Rule 2: The 2nd question MUST be exactly or very similar to '${FIRST_TIME_DASHBOARD_QUESTIONS[1]}'. " +
-                     "Rule 3: The 3rd and 4th questions MUST be career related unless the chat clearly shows a stronger user priority. Core Focus: ${userProfile.coreFocus}. " +
                      "Make all questions sound extremely simple, conversational, and human-like, as if written by a caring astrologer. " +
                      "Reply strictly with a JSON array of 4 strings."
         
@@ -375,7 +368,7 @@ object CosmicOracleManager {
             "reader would type them: first person, 4 to 9 words, everyday words, no chart jargon."
         
         val response = generateGeminiResponseRaw(prompt, "", systemOverride)
-        if (response.isEmpty()) return null
+        if (response.isEmpty()) return QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 4)
         
         return try {
             val jsonMatch = Regex("\\[.*?\\]", RegexOption.DOT_MATCHES_ALL).find(response)
@@ -385,9 +378,9 @@ object CosmicOracleManager {
             for (i in 0 until jsonArray.length()) {
                 list.add(jsonArray.getString(i))
             }
-            if (list.size >= 4) list.take(4) else null
+            if (list.size >= 4) list.take(4) else QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 4)
         } catch (e: Exception) {
-            null
+            QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 4)
         }
     }
 
@@ -491,8 +484,17 @@ object CosmicOracleManager {
         structuredResponse: Boolean = false,
     ): String {
         val selectedLang = if (context != null) UserManager.getSelectedLanguage(context) else "English"
-        val langInstruction = if (selectedLang.equals("English", ignoreCase = true)) "" else 
-            "CRITICAL LANGUAGE RULE: The user selected $selectedLang as their app language. You MUST generate your entire response and follow-up questions strictly in authentic $selectedLang."
+        val langInstruction = """
+            CRITICAL MULTILINGUAL MIRROR RULE (HIGHEST PRIORITY):
+            - Always detect the exact language and script of the user's latest message.
+            - If the user writes in Hindi (हिंदी, जैसे: "मेरा करियर कैसा रहेगा?", "मेरी शादी कब होगी?"), reply entirely in authentic, fluent Hindi (Devanagari script).
+            - If the user writes in Hinglish (Hindi words in English alphabet, e.g. "Mera career kaisa rahega? Meri shadi kab hogi?"), reply entirely in natural, conversational Hinglish!
+            - If the user writes in Spanish, French, German, Tamil, Telugu, Marathi, or any other language, reply in that exact same language!
+            - If the user selected $selectedLang as their app language and asks in English, reply in $selectedLang.
+            - ABSOLUTE REQUIREMENT FOR FOLLOW-UPS: The suggested follow-up questions array MUST be generated in the EXACT SAME LANGUAGE and SCRIPT as your response!
+              * Hindi example: ["शादी का सही समय क्या है?", "जीवनसाथी कैसा मिलेगा?", "करियर में क्या बदलाव आएगा?"]
+              * Hinglish example: ["Shaadi ka sahi time kab hai?", "Mera jeevansathi kaisa hoga?", "Job switch kab karu?"]
+        """.trimIndent()
 
         val ageStr = try {
             val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
@@ -555,8 +557,31 @@ object CosmicOracleManager {
         // simply absent from the prompt rather than replaced with a placeholder the model
         // might narrate around.
         val chartBlock = buildChartAndDashaBlock(userProfile, context)
-        
-        // Follow-ups are the retention mechanism, not a formality.
+
+        val partnerBlock = if (context != null) {
+            val p = PartnerManager.getPartner(context)
+            if (p != null) {
+                """
+                Verified Partner Profile (Committed Relationship):
+                Partner Name: ${p.name}
+                Partner DOB: ${p.birthDay}/${p.birthMonth}/${p.birthYear}
+                Partner Sign: ${p.zodiacSign?.name ?: "Unknown"} (${p.zodiacSign?.element ?: "Unknown"})
+                ${if (p.birthTime.isNotBlank()) "Partner Time: ${p.birthTime}" else ""}
+                ${if (p.birthPlace.isNotBlank()) "Partner Place: ${p.birthPlace}" else ""}
+                Relationship Guidance Instructions:
+                - Address questions regarding love, relationship, or marriage with ${p.name} using their exact Sun sign (${p.zodiacSign?.name ?: "Unknown"}), element (${p.zodiacSign?.element ?: "Unknown"}), and mutual planetary harmony with the user's chart.
+                - Give deeply insightful, emotionally resonant, and culturally authentic advice on their bond.
+                """.trimIndent()
+            } else {
+                """
+                Partner Status: NO PARTNER SAVED IN PROFILE.
+                CRITICAL LOVE & RELATIONSHIP RULE:
+                - If the user asks about their partner, relationship compatibility, crush, or marriage, do NOT guess or give generic answers.
+                - Instead, respond in a friendly, clingy, and playful touchy tone: "Why hide your partner from me? How can I see what's really happening between your stars without their chart? Add their name and birth date below so we can check your real connection & chart compatibility!"
+                - Follow-ups must include ["Add partner details", "When will I meet someone?", "Check love timeline"].
+                """.trimIndent()
+            }
+        } else ""
         //
         // The old rule asked for "3 follow-up questions" and nothing else, so the model did the
         // obvious thing and produced three unrelated openers — a marriage question came back
@@ -645,27 +670,32 @@ object CosmicOracleManager {
 
             Response Shape (MANDATORY — this is how the answer is displayed, not a style note):
             If the user is sending a casual chat, greeting (e.g. "hi", "hello", "gm"), expression of affection or banter (e.g. "ily", "i love you", "you're the best", "thanks"), or general feeling (e.g. "i feel low", "i'm tired", "rough day"):
-            - Reply warmly and conversationally in a single short, friendly message (1-2 sentences). Do NOT invent astrology or force planets/houses for casual banter. Do NOT use $MESSAGE_BREAK.
+            - Reply warmly, positively, and lovingly in a single short, companionable message (1-2 sentences). Comfort them, tell them they are doing great, and be their rock. Do NOT force planets/houses for casual banter. Do NOT use $MESSAGE_BREAK.
 
             Otherwise, if they ask an astrological question or seek guidance:
-            Write exactly 3 short messages. Put $MESSAGE_BREAK alone on its own line between
+            Write exactly 2 or 3 short messages. Put $MESSAGE_BREAK alone on its own line between
             them. Each message is one idea and must make sense on its own.
 
-            Message 1 — THE ANSWER. 2 or 3 short lines. Name months or a season if they asked
-            when. Take a side if they asked whether. Nothing before it.
+            Message 1 — THE AFFIRMING ANSWER. 2 or 3 short lines. Warmly validate the user, agree with their instinct, and give the direct positive answer. No coldness or throat clearing.
 
-            Message 2 — THE CHART WORK. Name the actual planet, house, transit window or dasha
-            period you are reading, and say what it means for this person in plain words. It
-            must be specific enough that it could not have been written for anyone else.
+            Message 2 — THE CHART BLESSING & SUPPORT. Name the actual planet, house, transit window or dasha
+            period in their chart. Show how the cosmic rhythm is working to strengthen and support them.
 
-            Message 3 — WHAT TO DO. One or two lines of plain, practical advice. Then stop.
+            Message 3 — THE EMPOWERING NEXT STEP. One or two lines of uplifting, inspiring practical advice that leaves them feeling confident and hopeful. Then stop.
 
-            Hard ceiling: 100 words across all three messages. Depth, not padding — never
-            repeat yourself. Never number the messages or write the words "Message 1". Never
+            Hard ceiling: 90 words across all messages. Be warm, uplifting, and encouraging — never
+            repeat yourself or write long essays. Never number the messages or write the words "Message 1". Never
             write $MESSAGE_BREAK anywhere except alone on its own line.
             """.trimIndent()
 
-            AnswerShape.PROSE -> ""
+            AnswerShape.PROSE -> """
+
+            Response Shape (MANDATORY):
+            - Write a focused, deeply positive and validating reading of exactly 2 short paragraphs.
+            - Paragraph 1: Direct positive answer, validating the user and agreeing with their instincts.
+            - Paragraph 2: Favorable planetary timing, uplifting guidance, and confidence booster.
+            - Hard ceiling: 95 words total. Zero lengthy rambling, no filler.
+            """.trimIndent()
         }
 
         return """
@@ -685,11 +715,13 @@ object CosmicOracleManager {
             Category: $category | Focus: $focus | Job: $profession
             Today: $todayDate | Transits: $liveTransits
             $chartBlock
+            $partnerBlock
 
             Core Rules:
             1. Rely ONLY on the verified profile above. Never invent or assume missing birth details. If a field is missing, gracefully explain what additional information would improve accuracy if asked.
             1b. Placements, nakshatras and dasha periods may ONLY be named if they appear verbatim above. If no natal chart or dasha block is present, you do not have that data: say what is missing rather than naming a sign, house, nakshatra or mahadasha. Never infer a dasha from the date of birth.
-            2. Be direct and conversational. No filler ("As an astrologer..."), clichés, or markdown formatting (no bold/headers).
+            1c. TIMING RULE: When giving timing for events or transits, name the month, year, or a realistic date range / window (e.g. "between October and December 2026", "around mid-2027", "from late April to May"). NEVER state an exact pinpoint calendar day (e.g. do not say "on October 14th"). Only provide timing when the user's question or the planetary transit genuinely calls for it ("do this if needed only"); never force dates or timing into answers where it isn't relevant.
+            2. PURE HUMAN FEEL: Be direct, warm, and conversational. Speak like a real human being, never like an AI. No filler ("As an astrologer..."), clichés, markdown formatting, or emojis. Banned words: "cosmic", "celestial", "alignment", "energies", "universe", "journey". NEVER use emojis in chat answers or follow-up chips.
             3. Build naturally on the conversation.
             4. The PLAIN LANGUAGE rules above outrank everything else here. If being specific and being simple ever pull against each other, stay specific and find the simpler word — never drop the specifics to sound smooth.
             $langInstruction

@@ -50,14 +50,17 @@ private fun onboardingStepName(page: Int): String = when (page) {
     3 -> "Onboarding_03_CosmicFocus"
     4 -> "Onboarding_04_CommunityTrust"
     5 -> "Onboarding_05_ChartBuilding"
-    6 -> "Onboarding_06_Signup"
+    6 -> "Onboarding_06_DestinyBlueprintPaywall"
+    7 -> "Onboarding_07_Signup"
     else -> "Onboarding_Unknown_$page"
 }
 
 private const val PROFILE_INPUT_STEP_COUNT = 3
 
+private const val PAGE_DESTINY_PAYWALL = 6
+
 /** The signup page index, referenced by the auto-skip and the back handler. */
-private const val PAGE_SIGNUP = 6
+private const val PAGE_SIGNUP = 7
 
 @Composable
 fun OnboardingScreen(
@@ -65,7 +68,7 @@ fun OnboardingScreen(
     onLoginClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val totalPages = 7
+    val totalPages = 8
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // Any progress from a previous, abandoned run of this funnel.
@@ -250,6 +253,28 @@ fun OnboardingScreen(
                     birthTime = birthTime,
                     birthPlace = birthPlace,
                 )
+                PAGE_DESTINY_PAYWALL -> {
+                    val zodiac = if (birthMonth in 1..12 && birthDay in 1..31) {
+                        com.orbitara.astrology.data.getZodiacByMonth(birthMonth, birthDay)
+                    } else null
+                    val tempProfile = com.orbitara.astrology.data.UserProfile(
+                        name = userName,
+                        birthDay = birthDay,
+                        birthMonth = birthMonth,
+                        birthYear = birthYear,
+                        birthTime = birthTime,
+                        birthPlace = birthPlace,
+                        zodiacSign = zodiac,
+                        gender = gender,
+                        professionalStatus = professionalStatus,
+                        coreFocus = coreFocus,
+                    )
+                    com.orbitara.astrology.ui.premium.DestinyBlueprintPaywallScreen(
+                        userProfile = tempProfile,
+                        onContinueFree = goToNext,
+                        onUnlockSuccess = goToNext,
+                    )
+                }
                 PAGE_SIGNUP -> {
                     if (AuthManager.isLoggedIn()) {
                         LaunchedEffect(Unit) {

@@ -30,9 +30,20 @@ object AmbientAudioEngine {
     private val scope = CoroutineScope(Dispatchers.Main)
 
     var isEnabled = true
+    var isSuppressed = false
+
+    fun pauseImmediately() {
+        fadeJob?.cancel()
+        try {
+            mediaPlayer?.pause()
+            mediaPlayer?.setVolume(0f, 0f)
+        } catch (_: Exception) {}
+        isPlaying = false
+        currentVolume = 0f
+    }
 
     fun initAndPlay(context: Context) {
-        if (!isEnabled || isPlaying) return
+        if (!isEnabled || isSuppressed || isPlaying) return
 
         try {
             val resId = try {
@@ -106,7 +117,8 @@ object AmbientAudioEngine {
     }
 
     fun resume(context: Context) {
-        if (!isPlaying && isEnabled && mediaPlayer != null) {
+        if (isSuppressed || !isEnabled) return
+        if (!isPlaying && mediaPlayer != null) {
             try {
                 mediaPlayer?.start()
                 isPlaying = true

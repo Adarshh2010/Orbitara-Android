@@ -156,7 +156,8 @@ object UserManager {
      * written by an older build still loads instead of being discarded and re-fetched.
      */
     fun getDailyHoroscope(context: Context, signName: String, dateKey: String): CosmicOracleManager.DailyHoroscopeResult? {
-        val jsonStr = getPrefs(context).getString("horoscope_v2_${signName}_$dateKey", null) ?: return null
+        val lang = getSelectedLanguage(context)
+        val jsonStr = getPrefs(context).getString("horoscope_v2_${signName}_${dateKey}_$lang", null) ?: return null
         return try {
             val jsonObj = org.json.JSONObject(jsonStr)
             if (
@@ -218,15 +219,18 @@ object UserManager {
             if (result.personalNote.isNotBlank()) put("personalNote", result.personalNote)
             put("isGeneralGuidance", result.isGeneralGuidance)
         }.toString()
-        getPrefs(context).edit().putString("horoscope_v2_${signName}_$dateKey", jsonStr).apply()
+        val lang = getSelectedLanguage(context)
+        getPrefs(context).edit().putString("horoscope_v2_${signName}_${dateKey}_$lang", jsonStr).apply()
     }
 
     fun getDailyWhisper(context: Context, signName: String, dateKey: String): String? {
-        return getPrefs(context).getString("whisper_${signName}_$dateKey", null)
+        val lang = getSelectedLanguage(context)
+        return getPrefs(context).getString("whisper_${signName}_${dateKey}_$lang", null)
     }
 
     fun saveDailyWhisper(context: Context, signName: String, dateKey: String, whisper: String) {
-        getPrefs(context).edit().putString("whisper_${signName}_$dateKey", whisper).apply()
+        val lang = getSelectedLanguage(context)
+        getPrefs(context).edit().putString("whisper_${signName}_${dateKey}_$lang", whisper).apply()
     }
 
     fun appendChatHistory(context: Context, newQuestion: String) {

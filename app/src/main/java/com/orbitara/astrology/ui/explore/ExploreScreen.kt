@@ -19,10 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
@@ -41,6 +38,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
+import com.orbitara.astrology.ui.partner.SetPartnerSheet
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.*
 import com.orbitara.astrology.utils.HapticFeedbackType
@@ -54,6 +52,7 @@ fun ExploreScreen(
     onNavigateToAsk: () -> Unit = {},
     onNavigateToTarot: () -> Unit = {},
     onNavigateToNatalWheel: () -> Unit = {},
+    onNavigateToOrba: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val sign = userProfile.zodiacSign
@@ -63,6 +62,8 @@ fun ExploreScreen(
     val isPremium = SubscriptionManager.isPremiumUser.value
     val haptic = rememberHapticFeedback()
     val context = LocalContext.current
+    var showSetPartnerSheet by remember { mutableStateOf(false) }
+    var partnerRefreshTrigger by remember { mutableIntStateOf(0) }
     val liveSkyUnavailable = stringResource(R.string.live_sky_unavailable)
 
     var showSoulMetrics by remember { mutableStateOf(false) }
@@ -85,7 +86,7 @@ fun ExploreScreen(
         mutableStateOf(
             CosmicCard(
                 id = 1,
-                title = sign?.let { "${it.name.uppercase()} DAILY" } ?: "COSMIC WHISPER",
+                title = sign?.let { "${it.name.uppercase()} DAILY" } ?: "DAILY HOROSCOPE",
                 message = "",
                 symbol = "",
                 category = "blessing"
@@ -271,13 +272,7 @@ fun ExploreScreen(
                 modifier = Modifier.padding(start = CosmicSpacing.Medium.dp, top = CosmicSpacing.Medium.dp, bottom = 4.dp, end = CosmicSpacing.Medium.dp)
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-
-            ExploreSectionHeading(
-                title = "Today's sky",
-                subtitle = "Active celestial alignments and daily cosmic focus.",
-            )
+            Spacer(modifier = Modifier.height(16.dp))
 
             // ── Featured: Daily Card Pull ──
             Row(
@@ -288,7 +283,7 @@ fun ExploreScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "TODAY'S CARD",
+                    text = "TODAY'S CELESTIAL CARD",
                     style = OrbitaraEyebrow,
                     color = LabelSecondary,
                 )
@@ -557,7 +552,7 @@ fun ExploreScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             ExploreSectionHeading(
                 title = "Your blueprint",
@@ -629,7 +624,7 @@ fun ExploreScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // ── Palmistry Reading Scanner ──
             Column(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
@@ -653,7 +648,7 @@ fun ExploreScreen(
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
             ExploreSectionHeading(
                 title = "Go deeper",
                 subtitle = "Tarot. Numerology. The rest of what the chart holds.",
@@ -711,7 +706,7 @@ fun ExploreScreen(
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Cosmic Tarot Reading",
+                                text = "Deep Tarot Reading",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = AccentIvory,
                                 fontWeight = FontWeight.Bold
@@ -734,24 +729,84 @@ fun ExploreScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+
+
+            Spacer(modifier = Modifier.height(24.dp))
 
             // ── Compatibility Matcher ──
             Column(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
                 Text(
-                    text = "RELATIONSHIPS • 24-VECTOR SYNASTRY",
+                    text = "RELATIONSHIPS • LOVE COMPATIBILITY",
                     style = OrbitaraEyebrow,
                     color = LabelSecondary,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Overlays Sun, Moon, Rising, Venus & Mars across 12 harmonic houses.",
+                    text = "Analyzes Sun, Moon, Rising, Venus & Mars across 12 life areas.",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelTertiary,
                     fontSize = 11.sp
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
+
+            // Partner Lock-in / Sync Card
+            val currentPartner = remember(partnerRefreshTrigger) { PartnerManager.getPartner(context) }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CosmicSpacing.Medium.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFFF2D55).copy(alpha = 0.12f))
+                    .border(0.5.dp, Color(0xFFFF2D55).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .clickable {
+                        haptic.play(HapticFeedbackType.Selection)
+                        showSetPartnerSheet = true
+                    }
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Favorite,
+                            contentDescription = "Partner",
+                            tint = Color(0xFFFF2D55),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = if (currentPartner != null) "Tied to ${currentPartner.name} (Locked In)" else "Lock in your person profile",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AccentIvory
+                            )
+                            Text(
+                                text = if (currentPartner != null) "Tap to view couple guidance & relationship insights" else "Add their details once to sync daily compatibility",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LabelSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (currentPartner != null) "VIEW" else "SET",
+                        style = OrbitaraEyebrow,
+                        color = Color(0xFFFF2D55),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+
             if (sign != null) {
                 CompatibilityMatcher(
                     userProfile = userProfile,
@@ -760,7 +815,7 @@ fun ExploreScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // ── Premium Features Group ──
             Text(
@@ -796,36 +851,73 @@ fun ExploreScreen(
                     IosListRow(
                         title = "Numerology",
                         subtitle = "Life path and soul number",
+                        leadingContent = {
+                            IosIconBadge(
+                                backgroundColor = AccentTeal,
+                                icon = Icons.Rounded.Numbers,
+                                contentDescription = "Numerology"
+                            )
+                        },
                         trailingContent = { ProBadge() },
                         onClick = {
                             haptic.play(HapticFeedbackType.Medium)
                             if (isPremium) showSoulMetrics = true else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology"))
                         }
                     )
-                    IosRowDivider()
+                    IosRowDivider(startIndent = 58.dp)
                     IosListRow(
                         title = "Vastu Insights",
-                        subtitle = "Cosmic home alignment",
+                        subtitle = "Harmonious living spaces",
+                        leadingContent = {
+                            IosIconBadge(
+                                backgroundColor = Color(0xFF34C759),
+                                icon = Icons.Rounded.Home,
+                                contentDescription = "Vastu Insights"
+                            )
+                        },
                         trailingContent = { ProBadge() },
                         onClick = {
                             haptic.play(HapticFeedbackType.Medium)
                             if (isPremium) showVastu = true else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Vastu Insights"))
                         }
                     )
-                    IosRowDivider()
+                    IosRowDivider(startIndent = 58.dp)
                     IosListRow(
                         title = "Gemstones",
                         subtitle = "Personalized stone recommendations",
+                        leadingContent = {
+                            IosIconBadge(
+                                backgroundColor = AccentPurple,
+                                icon = Icons.Rounded.Star,
+                                contentDescription = "Gemstones"
+                            )
+                        },
                         trailingContent = { ProBadge() },
                         onClick = {
                             haptic.play(HapticFeedbackType.Medium)
                             if (isPremium) showGemstones = true else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Gemstones"))
                         }
                     )
+                    IosRowDivider(startIndent = 58.dp)
+                    IosListRow(
+                        title = "Mind Sanctuary (Orba)",
+                        subtitle = "Star dissolution meditation for stillness",
+                        leadingContent = {
+                            IosIconBadge(
+                                backgroundColor = StardustGold,
+                                icon = Icons.Rounded.Spa,
+                                contentDescription = "Orba Sanctuary"
+                            )
+                        },
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Selection)
+                            onNavigateToOrba()
+                        }
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // Zodiac Deep Dives
             Text(
@@ -888,7 +980,7 @@ fun ExploreScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // ── The Orbitara Standard & Ephemeris FAQ (Subtle, un-highlighted line) ──
             Box(
@@ -932,7 +1024,7 @@ fun ExploreScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(100.dp))
+            Spacer(modifier = Modifier.height(110.dp))
         }
 
         // Zodiac Detail Bottom Sheet overlay
@@ -1054,6 +1146,23 @@ fun ExploreScreen(
 
         if (showComparisonSheet) {
             OrbitaraComparisonSheet(onDismiss = { showComparisonSheet = false })
+        }
+
+        if (showSetPartnerSheet) {
+            SetPartnerSheet(
+                userName = userProfile.name,
+                onDismiss = { showSetPartnerSheet = false },
+                onPartnerSaved = {
+                    partnerRefreshTrigger++
+                    showSetPartnerSheet = false
+                },
+                onAskQuestionDirectly = { partner, question ->
+                    showSetPartnerSheet = false
+                    SubscriptionManager.autoSubmitQuestion.value = question
+                    SubscriptionManager.autoCategory.value = "Love"
+                    onNavigateToAsk()
+                }
+            )
         }
     }
 }

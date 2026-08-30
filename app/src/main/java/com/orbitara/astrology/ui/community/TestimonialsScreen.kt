@@ -203,8 +203,15 @@ fun TestimonialsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = null,
+                            tint = AccentGold,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
                         Text(
-                            text = "★ 4.9",
+                            text = "4.9",
                             style = OrbitaraNumeric,
                             color = AccentGold,
                             fontSize = 13.sp,

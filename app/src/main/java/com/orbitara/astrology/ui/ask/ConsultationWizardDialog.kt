@@ -22,7 +22,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.SentimentDissatisfied
 import androidx.compose.material.icons.rounded.SentimentNeutral
 import androidx.compose.material.icons.rounded.SentimentSatisfied
@@ -89,7 +89,7 @@ private val Moods = listOf(
     MoodOption("Anxious", Icons.Rounded.SentimentNeutral, AccentGold),
     MoodOption("Lonely", Icons.Rounded.SentimentDissatisfied, Color(0xFF7C8AA8)),
     MoodOption("Hurting", Icons.Rounded.SentimentVeryDissatisfied, Color(0xFFFF375F)),
-    MoodOption("Confused", Icons.Rounded.HelpOutline, Color(0xFFAF7CFF))
+    MoodOption("Confused", Icons.Rounded.Psychology, Color(0xFFAF7CFF))
 )
 
 /** Openers per topic, so step three is relevant to what was chosen rather than generic. */
@@ -204,6 +204,7 @@ fun ConsultationWizardDialog(
                 )
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 WizardHeader(

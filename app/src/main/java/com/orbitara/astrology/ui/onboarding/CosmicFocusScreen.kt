@@ -59,6 +59,7 @@ fun CosmicFocusScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp),
         ) {
             Spacer(modifier = Modifier.height(72.dp))
@@ -75,7 +76,7 @@ fun CosmicFocusScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "Cosmic Focus",
+                        text = "Your Life Focus",
                         style = MaterialTheme.typography.displaySmall,
                         color = LabelPrimary,
                         textAlign = TextAlign.Center,

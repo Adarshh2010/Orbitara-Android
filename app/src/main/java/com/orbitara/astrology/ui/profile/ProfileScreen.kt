@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import com.orbitara.astrology.ui.natal.PlanetPlacementSheet
+import com.orbitara.astrology.ui.natal.HousePlacementSheet
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,6 +44,7 @@ import com.orbitara.astrology.data.*
 import com.orbitara.astrology.notifications.DailyNotificationManager
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.*
+import com.orbitara.astrology.ui.partner.SetPartnerSheet
 import com.orbitara.astrology.ui.premium.design.PaywallPalette
 import com.orbitara.astrology.ui.premium.design.TermsAndPrivacySheet
 import com.orbitara.astrology.utils.HapticFeedbackType
@@ -52,6 +54,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     userProfile: UserProfile,
@@ -128,6 +131,10 @@ fun ProfileScreen(
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showDeleteAccountConfirm by remember { mutableStateOf(false) }
+    var showSetPartnerSheet by remember { mutableStateOf(false) }
+    var partnerRefreshTrigger by remember { mutableIntStateOf(0) }
+    var selectedPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
+    var selectedHouse by remember { mutableStateOf<Int?>(null) }
     var isDeletingAccount by remember { mutableStateOf(false) }
     var deleteAccountError by remember { mutableStateOf<String?>(null) }
 
@@ -291,7 +298,6 @@ fun ProfileScreen(
                 // Birth Chart section
                 if (sign != null) {
                     var selectedChartStyle by remember { mutableStateOf("cosmic") }
-                    var selectedPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
 
                     // Reads ONLY the one-time unlock state. The chart and its PDF are a 
                     // separate purchase from the Pro subscription (as defined in SubscriptionManager).
@@ -346,7 +352,7 @@ fun ProfileScreen(
                                 .padding(bottom = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            listOf("cosmic" to "Cosmic Wheel", "vedic" to "Vedic Chart").forEach { (style, label) ->
+                            listOf("cosmic" to "Astrolabe Wheel", "vedic" to "Vedic Kundali").forEach { (style, label) ->
                                 // The wheel is free for everyone. Only the kundli is gated, so
                                 // every user still sees their own planets placed before being
                                 // asked for anything.
@@ -434,7 +440,15 @@ fun ProfileScreen(
                                                 "cosmic" -> DimensionalAstrolabe(
                                                     natalChart = chart,
                                                     selectedPlanet = selectedPlanet,
-                                                    onSelectPlanet = { selectedPlanet = it }
+                                                    onSelectPlanet = {
+                                                        selectedPlanet = it
+                                                        if (it != null) selectedHouse = null
+                                                    },
+                                                    selectedHouse = selectedHouse,
+                                                    onSelectHouse = {
+                                                        selectedHouse = it
+                                                        if (it != null) selectedPlanet = null
+                                                    }
                                                 )
                                                 // Guarded as well as toggle-gated: paid
                                                 // content should not depend on a single
@@ -451,7 +465,15 @@ fun ProfileScreen(
                                                     DimensionalAstrolabe(
                                                         natalChart = chart,
                                                         selectedPlanet = selectedPlanet,
-                                                        onSelectPlanet = { selectedPlanet = it }
+                                                        onSelectPlanet = {
+                                                            selectedPlanet = it
+                                                            if (it != null) selectedHouse = null
+                                                        },
+                                                        selectedHouse = selectedHouse,
+                                                        onSelectHouse = {
+                                                            selectedHouse = it
+                                                            if (it != null) selectedPlanet = null
+                                                        }
                                                     )
                                                 }
                                             }
@@ -474,22 +496,20 @@ fun ProfileScreen(
                                 }
                                 val chart = chartData
                                 if (chart != null) {
-                                    if (selectedChartStyle == "cosmic" && selectedPlanet != null) {
-                                        val plottedPlanets = remember(chart) { chart.plottableBodies() }
-                                        val allAspects = remember(plottedPlanets) { AspectEngine.calculateAspects(plottedPlanets) }
-                                        Spacer(modifier = Modifier.height(14.dp))
-                                        PlanetPlacementSheet(
-                                            planet = selectedPlanet!!,
-                                            allAspects = allAspects,
-                                            onAskOracle = { prompt ->
-                                                SubscriptionManager.autoSubmitQuestion.value = prompt
-                                                onNavigateToAsk()
-                                            },
-                                            onDismiss = { selectedPlanet = null }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "NASA JPL Ephemeris · High-precision planetary calculations",
+                                            style = OrbitaraTechnical,
+                                            color = LabelTertiary,
+                                            fontSize = 10.sp
                                         )
                                     }
-
-                                    Spacer(modifier = Modifier.height(16.dp))
+                                    Spacer(modifier = Modifier.height(14.dp))
 
                                     if (userProfile.hasUnknownBirthTime()) {
                                         // Disclosed, not hidden. Without a birth time the
@@ -597,49 +617,21 @@ fun ProfileScreen(
                         )
 
                         IosGroupedCard {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(
-                                        role = androidx.compose.ui.semantics.Role.Button,
-                                        onClickLabel = "Compare Orbitara with other brands and read brand story",
-                                        onClick = {
-                                            haptic.play(HapticFeedbackType.Light)
-                                            showComparisonSheet = true
-                                        }
+                            IosListRow(
+                                title = "Why Orbitara vs. Other Apps",
+                                subtitle = "Compare our precision against ChatGPT, Co-Star, and Astrotalk · Read our Brand Story.",
+                                leadingContent = {
+                                    IosIconBadge(
+                                        backgroundColor = AccentGold,
+                                        icon = Icons.Rounded.Verified,
+                                        contentDescription = "Precision Comparison"
                                     )
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Verified,
-                                    contentDescription = null,
-                                    tint = AccentGold,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Why Orbitara vs. Other Apps",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = LabelPrimary,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = "Compare our precision against ChatGPT, Co-Star, and Astrotalk · Read our Brand Story.",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = LabelSecondary,
-                                        lineHeight = 15.sp,
-                                    )
+                                },
+                                onClick = {
+                                    haptic.play(HapticFeedbackType.Light)
+                                    showComparisonSheet = true
                                 }
-                                Icon(
-                                    imageVector = Icons.Rounded.ChevronRight,
-                                    contentDescription = null,
-                                    tint = LabelTertiary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                            )
                         }
                     }
                 }
@@ -670,7 +662,14 @@ fun ProfileScreen(
                         // Subscription Row
                         IosListRow(
                             title = if (isPremium) "Pro Plan" else "Free Plan",
-                            subtitle = if (isPremium) "Active · manage or cancel in Google Play" else "Upgrade for unmetered access",
+                            subtitle = if (isPremium) "Orbitara Pro Active" else "Upgrade for unmetered access",
+                            leadingContent = {
+                                IosIconBadge(
+                                    backgroundColor = AccentGold,
+                                    icon = Icons.Rounded.Star,
+                                    contentDescription = "Subscription"
+                                )
+                            },
                             trailingContent = if (!isPremium) {
                                 {
                                     Box(
@@ -704,32 +703,33 @@ fun ProfileScreen(
                             }
                         )
                         
-                        IosRowDivider()
+                        IosRowDivider(startIndent = 58.dp)
                         
                         // Wallet Row
                         IosListRow(
                             title = "Wallet Balance",
-                            // "credits", not "tokens". Every other surface the user sees — the Ask
-                            // header pill, the per-question line, the rewarded-ad dialog — calls
-                            // this currency credits. Only this row said tokens, which reads as a
-                            // second, separate balance rather than the same number under a
-                            // different name. The internal field keeps its name; the label is what
-                            // the user has to reconcile.
                             subtitle = "${SubscriptionManager.walletTokens.intValue} credits remaining",
+                            leadingContent = {
+                                IosIconBadge(
+                                    backgroundColor = Color(0xFF007AFF),
+                                    icon = Icons.Rounded.AccountBalanceWallet,
+                                    contentDescription = "Wallet"
+                                )
+                            },
                             trailingContent = {
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(CosmicRadius.Small.dp))
                                         .background(SystemDarkElevated)
                                         .padding(horizontal = 12.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = "Add",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = AccentBlue,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
+                                    ) {
+                                        Text(
+                                            text = "Add",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = AccentBlue,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                             },
                             onClick = {
                                 haptic.play(HapticFeedbackType.Medium)
@@ -737,14 +737,39 @@ fun ProfileScreen(
                             }
                         )
 
-                        IosRowDivider()
+                        IosRowDivider(startIndent = 58.dp)
 
-                        // Invite row. Directly under the balance on purpose — the number of
-                        // tokens left is what makes free ones worth having, and this is the
-                        // one screen where the user is already looking at that number.
+                        // Partner Profile Row
+                        val existingPartner = remember(partnerRefreshTrigger) { PartnerManager.getPartner(context) }
+                        IosListRow(
+                            title = "Your Person",
+                            subtitle = if (existingPartner != null) "Locked in with ${existingPartner.name}" else "Not set · Tap to add your person",
+                            leadingContent = {
+                                IosIconBadge(
+                                    backgroundColor = Color(0xFFFF2D55),
+                                    icon = Icons.Rounded.Favorite,
+                                    contentDescription = "Partner Profile"
+                                )
+                            },
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Selection)
+                                showSetPartnerSheet = true
+                            }
+                        )
+
+                        IosRowDivider(startIndent = 58.dp)
+
+                        // Invite row.
                         IosListRow(
                             title = "Invite Friends",
                             subtitle = "You both get ${ReferralManager.rewardQuestions} free questions",
+                            leadingContent = {
+                                IosIconBadge(
+                                    backgroundColor = Color(0xFFFF9500),
+                                    icon = Icons.Rounded.CardGiftcard,
+                                    contentDescription = "Invite"
+                                )
+                            },
                             trailingContent = {
                                 Box(
                                     modifier = Modifier
@@ -788,47 +813,75 @@ fun ProfileScreen(
                                 DailyNotificationManager.SLOTS.size -> "All moments on"
                                 else -> "$enabledSlotCount of ${DailyNotificationManager.SLOTS.size} moments on"
                             },
+                            leadingContent = {
+                                IosIconBadge(
+                                    backgroundColor = Color(0xFFFF3B30),
+                                    icon = Icons.Rounded.Notifications,
+                                    contentDescription = "Notifications"
+                                )
+                            },
                             onClick = {
                                 haptic.play(HapticFeedbackType.Light)
                                 showNotificationsDialog = true
                             }
                         )
-                        IosRowDivider()
+                        IosRowDivider(startIndent = 58.dp)
                         IosListRow(
-                            // "(Fixed)" was accurate when this row opened an alert saying
-                            // birth details could never be changed. It now opens
-                            // BirthDetailsEditorDialog, so the label was the last piece of
-                            // the old behaviour still on screen — and the one telling users
-                            // not to bother tapping it. A correction typo'd at onboarding is
-                            // the single thing most likely to make every reading wrong, so
-                            // the row has to invite the tap, not warn against it.
                             title = "Birth details",
                             subtitle = "${userProfile.birthDay}/${userProfile.birthMonth}/${userProfile.birthYear} • ${userProfile.birthPlace.ifEmpty { "Location set" }}",
+                            leadingContent = {
+                                IosIconBadge(
+                                    backgroundColor = Color(0xFF5856D6),
+                                    icon = Icons.Rounded.CalendarToday,
+                                    contentDescription = "Birth Details"
+                                )
+                            },
                             onClick = {
                                 haptic.play(HapticFeedbackType.Light)
                                 showFixedBirthDetailsAlert = true
                             }
                         )
-                        IosRowDivider()
+                        IosRowDivider(startIndent = 58.dp)
                         IosListRow(
                             title = "Language",
                             detailText = selectedLanguage,
+                            leadingContent = {
+                                IosIconBadge(
+                                    backgroundColor = Color(0xFF5AC8FA),
+                                    icon = Icons.Rounded.Language,
+                                    contentDescription = "Language"
+                                )
+                            },
                             onClick = {
                                 haptic.play(HapticFeedbackType.Light)
                                 showLanguageDialog = true
                             }
                         )
-                        IosRowDivider()
+                        IosRowDivider(startIndent = 58.dp)
                         IosListRow(
                             title = "Help & Support",
+                            leadingContent = {
+                                IosIconBadge(
+                                    backgroundColor = Color(0xFF34C759),
+                                    icon = Icons.Rounded.Info,
+                                    contentDescription = "Support"
+                                )
+                            },
                             onClick = {
                                 haptic.play(HapticFeedbackType.Light)
                                 showSupportDialog = true
                             }
                         )
-                        IosRowDivider()
+                        IosRowDivider(startIndent = 58.dp)
                         IosListRow(
                             title = "Terms & Privacy",
+                            leadingContent = {
+                                IosIconBadge(
+                                    backgroundColor = Color(0xFF8E8E93),
+                                    icon = Icons.Rounded.Shield,
+                                    contentDescription = "Privacy"
+                                )
+                            },
                             onClick = {
                                 haptic.play(HapticFeedbackType.Light)
                                 showPrivacyDialog = true
@@ -844,19 +897,30 @@ fun ProfileScreen(
                     IosGroupedCard {
                         IosListRow(
                             title = "Logout",
+                            leadingContent = {
+                                IosIconBadge(
+                                    backgroundColor = Color(0xFFFF9500),
+                                    icon = Icons.Rounded.Lock,
+                                    contentDescription = "Logout"
+                                )
+                            },
                             onClick = {
                                 haptic.play(HapticFeedbackType.Warning)
                                 showLogoutConfirm = true
                             }
                         )
-                        IosRowDivider()
-                        // Play policy: an account created in the app has to be
-                        // destroyable from inside the app. Kept visually quiet and last
-                        // so it is never mistaken for the logout row above it.
+                        IosRowDivider(startIndent = 58.dp)
                         IosListRow(
                             title = "Delete Account",
                             subtitle = "Permanently erases your readings and chart",
                             titleColor = DestructiveRed,
+                            leadingContent = {
+                                IosIconBadge(
+                                    backgroundColor = Color(0xFFFF3B30),
+                                    icon = Icons.Rounded.DeleteForever,
+                                    contentDescription = "Delete Account"
+                                )
+                            },
                             onClick = {
                                 haptic.play(HapticFeedbackType.Warning)
                                 showDeleteAccountConfirm = true
@@ -865,7 +929,7 @@ fun ProfileScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(100.dp))
+                Spacer(modifier = Modifier.height(110.dp))
             }
         }
     }
@@ -1011,10 +1075,9 @@ fun ProfileScreen(
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
-                            Switch(
+                            IosSwitch(
                                 checked = enabled,
                                 onCheckedChange = { next ->
-                                    haptic.play(HapticFeedbackType.Medium)
                                     enabled = next
                                     // Applied immediately. Deferring to the next launch would
                                     // leave an already-registered repeating alarm firing.
@@ -1022,11 +1085,7 @@ fun ProfileScreen(
                                     // Which slot people mute first is the clearest signal of
                                     // which interruption is not worth its cost.
                                     AnalyticsManager.logNotificationSlotToggled(slot.type, next)
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = LabelPrimary,
-                                    checkedTrackColor = AccentGold
-                                )
+                                }
                             )
                         }
                     }
@@ -1305,7 +1364,79 @@ fun ProfileScreen(
             }
         )
     }
-}
+
+        if (showSetPartnerSheet) {
+            SetPartnerSheet(
+                userName = userProfile.name,
+                onDismiss = { showSetPartnerSheet = false },
+                onPartnerSaved = {
+                    partnerRefreshTrigger++
+                    showSetPartnerSheet = false
+                },
+                onAskQuestionDirectly = { partner, question ->
+                    showSetPartnerSheet = false
+                    SubscriptionManager.autoSubmitQuestion.value = question
+                    SubscriptionManager.autoCategory.value = "Love"
+                    onNavigateToAsk()
+                }
+            )
+        }
+
+        // Planet Detail Modal Bottom Sheet
+        if (selectedPlanet != null) {
+            val chart = chartData
+            if (chart != null) {
+                ModalBottomSheet(
+                    onDismissRequest = { selectedPlanet = null },
+                    containerColor = SystemDarkGrouped,
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    dragHandle = null
+                ) {
+                    PlanetPlacementSheet(
+                        planet = selectedPlanet!!,
+                        onAskOracle = { prompt ->
+                            selectedPlanet = null
+                            SubscriptionManager.autoSubmitQuestion.value = prompt
+                            onNavigateToAsk()
+                        },
+                        onDismiss = { selectedPlanet = null }
+                    )
+                }
+            }
+        }
+
+        // House Detail Modal Bottom Sheet
+        if (selectedHouse != null) {
+            val chart = chartData
+            if (chart != null) {
+                val plottedPlanets = remember(chart) { chart.plottableBodies() }
+                val planetsInHouse = remember(plottedPlanets, selectedHouse) {
+                    plottedPlanets.filter { it.house == selectedHouse }
+                }
+                ModalBottomSheet(
+                    onDismissRequest = { selectedHouse = null },
+                    containerColor = SystemDarkGrouped,
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    dragHandle = null
+                ) {
+                    HousePlacementSheet(
+                        house = selectedHouse!!,
+                        planetsInHouse = planetsInHouse,
+                        onSelectPlanet = {
+                            selectedHouse = null
+                            selectedPlanet = it
+                        },
+                        onAskOracle = { prompt ->
+                            selectedHouse = null
+                            SubscriptionManager.autoSubmitQuestion.value = prompt
+                            onNavigateToAsk()
+                        },
+                        onDismiss = { selectedHouse = null }
+                    )
+                }
+            }
+        }
+    }
 
 /**
  * Entry point to the chart studio, where the chart is downloaded as a PDF.
@@ -1541,8 +1672,8 @@ private fun ChartUnavailableCallout(
 
         else ->
             "Your chart could not be calculated" to
-                "We could not reach the ephemeris service. Nothing is lost — your birth " +
-                    "details are saved, and the chart will be cast the moment it is back."
+                "We could not connect to the planetary calculation service. Nothing is lost — your birth " +
+                    "details are saved, and the chart will be cast as soon as connection is restored."
     }
 
     val retryable = failure !is NatalChartResult.IncompleteBirthData

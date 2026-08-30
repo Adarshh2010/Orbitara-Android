@@ -84,22 +84,24 @@ fun JournalScreen(
                 )
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clickable { 
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(SystemDarkElevated)
+                        .border(0.5.dp, SeparatorColor, CircleShape)
+                        .iosPressable {
+                            haptic.play(HapticFeedbackType.Selection)
                             newEntryText = ""
                             editingEntryId = null
-                            showNewEntrySheet = true 
+                            showNewEntrySheet = true
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                            .background(LabelPrimary.copy(alpha = 0.1f))
-                    ) {
-                        Icon(imageVector = Icons.Rounded.Add, contentDescription = "New Entry", tint = LabelPrimary, modifier = Modifier.align(Alignment.Center))
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "New Entry",
+                        tint = AccentIvory,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
 
@@ -161,6 +163,8 @@ fun JournalScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
                         .padding(horizontal = 24.dp, vertical = 16.dp)
                 ) {
                     Text("What's on your mind?", style = MaterialTheme.typography.headlineSmall, color = LabelPrimary, fontWeight = FontWeight.Bold)
@@ -221,75 +225,47 @@ fun JournalScreen(
         }
 
         if (entryToDelete != null) {
-            AlertDialog(
-                onDismissRequest = { entryToDelete = null },
-                containerColor = SystemDarkElevated,
-                title = { Text("Delete Entry?", color = LabelPrimary) },
-                text = { Text("Are you sure you want to delete this journal entry? This action cannot be undone.", color = LabelSecondary) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        haptic.play(HapticFeedbackType.Medium)
-                        com.orbitara.astrology.data.JournalManager.deleteEntry(context, entryToDelete!!.id)
-                        entries = com.orbitara.astrology.data.JournalManager.getEntries(context)
-                        entryToDelete = null
-                    }) {
-                        Text("Delete", color = MaterialTheme.colorScheme.error)
-                    }
+            IosAlertDialog(
+                title = "Delete Entry?",
+                message = "Are you sure you want to delete this journal entry? This action cannot be undone.",
+                confirmText = "Delete",
+                isDestructive = true,
+                onConfirm = {
+                    haptic.play(HapticFeedbackType.Medium)
+                    com.orbitara.astrology.data.JournalManager.deleteEntry(context, entryToDelete!!.id)
+                    entries = com.orbitara.astrology.data.JournalManager.getEntries(context)
+                    entryToDelete = null
                 },
-                dismissButton = {
-                    TextButton(onClick = { entryToDelete = null }) {
-                        Text("Cancel", color = AccentBlue)
-                    }
-                }
+                onDismissRequest = { entryToDelete = null }
             )
         }
 
         if (entryActionTarget != null) {
-            @OptIn(ExperimentalMaterial3Api::class)
-            ModalBottomSheet(
-                onDismissRequest = { entryActionTarget = null },
-                containerColor = SystemDarkElevated,
-                dragHandle = { BottomSheetDefaults.DragHandle(color = LabelTertiary) },
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
-                    Text(
-                        "Entry Options",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = LabelPrimary,
-                        modifier = Modifier.padding(16.dp)
+            IosActionSheet(
+                title = "Journal Entry Options",
+                actions = listOf(
+                    IosActionItem(
+                        title = "Edit Entry",
+                        icon = Icons.Rounded.Edit,
+                        onClick = {
+                            newEntryText = entryActionTarget!!.content
+                            editingEntryId = entryActionTarget!!.id
+                            showNewEntrySheet = true
+                            entryActionTarget = null
+                        }
+                    ),
+                    IosActionItem(
+                        title = "Delete Entry",
+                        icon = Icons.Rounded.Delete,
+                        isDestructive = true,
+                        onClick = {
+                            entryToDelete = entryActionTarget
+                            entryActionTarget = null
+                        }
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                newEntryText = entryActionTarget!!.content
-                                editingEntryId = entryActionTarget!!.id
-                                showNewEntrySheet = true
-                                entryActionTarget = null
-                            }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "Edit", tint = AccentBlue)
-                        Spacer(Modifier.width(16.dp))
-                        Text("Edit Entry", color = LabelPrimary)
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                entryToDelete = entryActionTarget
-                                entryActionTarget = null
-                            }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
-                        Spacer(Modifier.width(16.dp))
-                        Text("Delete Entry", color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            }
+                ),
+                onDismissRequest = { entryActionTarget = null }
+            )
         }
     }
 }
@@ -359,7 +335,7 @@ private fun JournalCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = "Cosmic Context",
+                            text = "Astrological Context",
                             style = MaterialTheme.typography.labelSmall,
                             color = LabelSecondary,
                             fontWeight = FontWeight.Bold
@@ -440,12 +416,13 @@ private fun JournalStarterPrompts(
 ) {
     val prompts = remember {
         listOf(
-            "Today, in one honest sentence:",
-            "What surprised me today was",
-            "What did today actually cost me?",
-            "Did today's reading land? Where it did, and where it didn't:",
-            "Something I keep circling back to:",
-            "What I'm ready to put down:",
+            "Dump your 2 AM overthinking right here:",
+            "Today, in one completely honest sentence:",
+            "What did today actually cost my peace of mind?",
+            "Someone made me smile today, and here is why:",
+            "Something I keep circling back to in my head:",
+            "What I'm finally ready to let go of for good:",
+            "Dear universe, here is what I need right now:"
         )
     }
 
@@ -456,15 +433,14 @@ private fun JournalStarterPrompts(
             .padding(bottom = 120.dp),
     ) {
         Text(
-            text = "Start anywhere",
+            text = "Your private sanctuary",
             style = MaterialTheme.typography.titleMedium,
             color = LabelPrimary,
             fontWeight = FontWeight.SemiBold,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Tap a line to begin an entry with it. Nothing here leaves your phone " +
-                "unless you sign in and turn on backup.",
+            text = "Tap a line to begin. No judgment, no filters — the cosmos keeps your secrets safe.",
             style = MaterialTheme.typography.bodySmall,
             color = LabelSecondary,
             lineHeight = 19.sp,

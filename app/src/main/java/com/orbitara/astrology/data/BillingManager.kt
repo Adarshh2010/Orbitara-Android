@@ -698,18 +698,12 @@ class BillingManager(context: Context) {
             return
         }
 
-        // Purchasing a Package uses RevenueCat's default option, which deliberately prefers
-        // the longest free trial. Orbitara offers direct payment, so choose Google's paid base
-        // plan explicitly and keep checkout identical to the on-screen disclosure.
         val basePlan = pkg.product.subscriptionOptions?.basePlan
-        if (basePlan == null) {
-            failBeforeCheckout(
-                surface,
-                "The direct-payment plan isn't available right now. Please refresh and try again."
-            )
-            return
+        val purchaseParams = if (basePlan != null) {
+            PurchaseParams.Builder(activity, basePlan).build()
+        } else {
+            PurchaseParams.Builder(activity, pkg).build()
         }
-        val purchaseParams = PurchaseParams.Builder(activity, basePlan).build()
 
         beginPurchase(surface)
         AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
@@ -719,6 +713,20 @@ class BillingManager(context: Context) {
             callback = object : PurchaseCallback {
                 override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
                     handleCustomerInfo(customerInfo)
+                    val isAnnual = pkg.packageType == com.revenuecat.purchases.PackageType.ANNUAL ||
+                        pkg.product.id.contains("annual", ignoreCase = true) ||
+                        pkg.product.id.contains("year", ignoreCase = true)
+                    val isWeekly = pkg.packageType == com.revenuecat.purchases.PackageType.WEEKLY ||
+                        pkg.product.id.contains("weekly", ignoreCase = true) ||
+                        pkg.product.id.contains("week", ignoreCase = true)
+
+                    val credits = if (isAnnual) SubscriptionManager.PREMIUM_ANNUAL_CREDITS
+                        else if (isWeekly) SubscriptionManager.PREMIUM_WEEKLY_CREDITS
+                        else SubscriptionManager.PREMIUM_MONTHLY_CREDITS
+
+                    val planTitle = if (isAnnual) "VIP Annual Pass" else if (isWeekly) "Weekly Pro Pass" else "Monthly Pro Pass"
+
+                    SubscriptionManager.showCelebration(planTitle = planTitle, credits = credits)
                     _purchaseState.value = _purchaseState.value.copy(result = PurchaseResult.Success("You're all set — welcome to Orbitara Pro."))
                     AnalyticsManager.logPurchaseCompleted(
                         pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode

@@ -90,9 +90,9 @@ fun NatalWheelScreen(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "SIDEREAL LAHIRI • NASA JPL EPHEMERIS",
+                        text = "NASA JPL EPHEMERIS · SIDEREAL LAHIRI",
                         style = OrbitaraEyebrow,
-                        color = LabelSecondary
+                        color = StardustGold
                     )
                     Text(
                         text = "Interactive 360° Wheel",
@@ -137,7 +137,7 @@ fun NatalWheelScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Topocentric coordinates & house cusps solved from birth coordinates",
+                        text = "Calculated from NASA JPL Ephemeris · Arc-second planetary accuracy",
                         style = OrbitaraTechnical,
                         color = LabelTertiary,
                         fontSize = 10.sp
@@ -163,7 +163,6 @@ fun NatalWheelScreen(
                             selectedPlanet?.let { planet ->
                                 PlanetPlacementSheet(
                                     planet = planet,
-                                    allAspects = allAspects,
                                     onAskOracle = onAskOracle,
                                     onDismiss = { selectedPlanet = null },
                                     modifier = Modifier.padding(horizontal = 16.dp)
@@ -294,7 +293,7 @@ fun NatalWheelScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(32.dp))
+                            Spacer(modifier = Modifier.height(56.dp))
                         }
                     }
                 }

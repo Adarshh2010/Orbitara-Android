@@ -82,7 +82,6 @@ fun DimensionalAstrolabe(
     val ascendantLongitude = remember(natalChart) { natalChart.ascendantLongitudeOrNull() }
     val ascLongitude = ascendantLongitude ?: 0.0
     val plottedPlanets = remember(natalChart) { natalChart.plottableBodies() }
-    val allAspects = remember(plottedPlanets) { AspectEngine.calculateAspects(plottedPlanets) }
 
     // Smart clustering: sort planets by degree and alternate radius for close conjunctions
     val planetRadiiOffsets: Map<String, Float> = remember(plottedPlanets) {
@@ -106,17 +105,6 @@ fun DimensionalAstrolabe(
         offsets
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "astrolabe_glow")
-    val aspectPulse by infiniteTransition.animateFloat(
-        initialValue = 0.6f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "aspect_pulse"
-    )
-
     Column(modifier = modifier.fillMaxWidth()) {
         BoxWithConstraints(
             modifier = Modifier
@@ -127,11 +115,11 @@ fun DimensionalAstrolabe(
             val sizePx = constraints.maxWidth.toFloat()
             val center = Offset(sizePx / 2f, sizePx / 2f)
 
-            val outerRadius = sizePx * 0.47f
-            val zodiacInnerRadius = sizePx * 0.385f
-            val planetTrackRadius = sizePx * 0.315f
-            val aspectDiscRadius = sizePx * 0.23f
-            val hubRadius = sizePx * 0.05f
+            val outerRadius = sizePx * 0.45f
+            val zodiacInnerRadius = sizePx * 0.365f
+            val planetTrackRadius = sizePx * 0.295f
+            val aspectDiscRadius = sizePx * 0.21f
+            val hubRadius = sizePx * 0.045f
 
             // ── Base Chart (Canvas) ──
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -236,43 +224,6 @@ fun DimensionalAstrolabe(
                     }
                 }
 
-                // Geometric Aspect Chords inside the Aspect Disc
-                allAspects.forEach { aspect ->
-                    val isConnectedToSelected = selectedPlanet != null && (
-                        aspect.planet1.name.equals(selectedPlanet.name, ignoreCase = true) ||
-                        aspect.planet2.name.equals(selectedPlanet.name, ignoreCase = true)
-                    )
-
-                    val pt1 = wheelPoint(center, aspectDiscRadius, aspect.planet1.longitude, ascLongitude)
-                    val pt2 = wheelPoint(center, aspectDiscRadius, aspect.planet2.longitude, ascLongitude)
-
-                    val baseAspectColor = Color(aspect.type.colorHex)
-
-                    if (selectedPlanet == null) {
-                        // Quiet, subtle background geometric lines
-                        drawLine(
-                            color = baseAspectColor.copy(alpha = 0.14f),
-                            start = pt1, end = pt2,
-                            strokeWidth = 0.75.dp.toPx()
-                        )
-                    } else if (isConnectedToSelected) {
-                        // Smooth illumination when connected planet is selected
-                        drawLine(
-                            color = baseAspectColor.copy(alpha = 0.85f * aspectPulse),
-                            start = pt1, end = pt2,
-                            strokeWidth = 1.8.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                    } else {
-                        // Faded whisper for non-connected lines
-                        drawLine(
-                            color = baseAspectColor.copy(alpha = 0.03f),
-                            start = pt1, end = pt2,
-                            strokeWidth = 0.5f
-                        )
-                    }
-                }
-
                 // Astrolabe Center Hub (Observer / Earth Origin)
                 drawCircle(
                     color = CardBackgroundElevated,
@@ -292,10 +243,11 @@ fun DimensionalAstrolabe(
                 )
             }
 
-            // ── Planet Nodes (Compact, Non-Overlapping Composables) ──
+            // ── Planet Nodes (Compact, Non-Overlapping Composables with Generous 44dp Touch Area) ──
             val density = LocalDensity.current
             val nodeSizeDp = 28.dp
-            val nodeSizePx = with(density) { nodeSizeDp.toPx() }
+            val hitTargetDp = 44.dp
+            val hitTargetPx = with(density) { hitTargetDp.toPx() }
             plottedPlanets.forEach { planet ->
                 val offsetVal = planetRadiiOffsets[planet.name] ?: 0f
                 val offsetPx = with(density) { offsetVal.dp.toPx() }
@@ -305,10 +257,11 @@ fun DimensionalAstrolabe(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
+                        .size(hitTargetDp)
                         .offset {
                             IntOffset(
-                                x = (p.x - (nodeSizePx / 2f)).roundToInt(),
-                                y = (p.y - (nodeSizePx / 2f)).roundToInt()
+                                x = (p.x - (hitTargetPx / 2f)).roundToInt(),
+                                y = (p.y - (hitTargetPx / 2f)).roundToInt()
                             )
                         }
                         .clickable(
@@ -317,7 +270,8 @@ fun DimensionalAstrolabe(
                         ) {
                             haptic.play(HapticFeedbackType.Selection)
                             onSelectPlanet(if (planet == selectedPlanet) null else planet)
-                        }
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
                     val isSelected = selectedPlanet?.name.equals(planet.name, ignoreCase = true)
                     val nodeScale by animateFloatAsState(
@@ -340,10 +294,10 @@ fun DimensionalAstrolabe(
                         }
                         CelestialNode(
                             planet = planet,
-                            size = if (isSelected) nodeSizeDp * 1.2f else nodeSizeDp,
+                            size = if (isSelected) nodeSizeDp * 1.25f else nodeSizeDp,
                             showGlow = isSelected,
-                            showGlyph = !isSelected,
-                            useDetailedSphere = isSelected
+                            showGlyph = false,
+                            useDetailedSphere = true
                         )
                     }
                 }
@@ -361,9 +315,6 @@ fun DimensionalAstrolabe(
             ) {
                 selectedPlanet?.let { p ->
                     val pColor = Color(getPlanetColor(p.name))
-                    val connectedCount = allAspects.count {
-                        it.planet1.name.equals(p.name, ignoreCase = true) || it.planet2.name.equals(p.name, ignoreCase = true)
-                    }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -394,7 +345,7 @@ fun DimensionalAstrolabe(
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        text = "House ${p.house} · $connectedCount active aspects",
+                                        text = if (p.house in 1..12) "House ${p.house}" else "Calculated placement",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = LabelTertiary
                                     )
@@ -424,8 +375,8 @@ fun DimensionalAstrolabe(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (inspectorMode == 0) "CELESTIAL BODIES (${plottedPlanets.size})"
-                       else "12 HOUSES (BHAVAS)",
+                text = if (inspectorMode == 0) "PLANETARY PLACEMENTS (${plottedPlanets.size})"
+                       else "12 LIFE HOUSES",
                 style = OrbitaraEyebrow,
                 color = LabelTertiary
             )

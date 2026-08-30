@@ -103,7 +103,7 @@ object ShareableDailyStoryCard {
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.1f
         }
-        val signName = userProfile.zodiacSign?.name ?: "Cosmic Seeker"
+        val signName = userProfile.zodiacSign?.name ?: "Astrology Seeker"
         canvas.drawText("$dateString • $signName", width / 2f, 375f, datePaint)
 
         // 5. Cosmic Mood Badge

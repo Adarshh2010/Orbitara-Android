@@ -113,7 +113,6 @@ fun MainScreen(
         val cat = com.orbitara.astrology.data.SubscriptionManager.autoCategory.value
         if (cat.isNotEmpty()) {
             goToDestination(MainDestination.Ask)
-            com.orbitara.astrology.data.SubscriptionManager.autoCategory.value = "" // Clear to prevent re-trigger
         }
     }
 
@@ -195,6 +194,7 @@ fun MainScreen(
                             onNavigateToAsk = { goToDestination(MainDestination.Ask) },
                             onNavigateToTarot = onNavigateToTarot,
                             onNavigateToNatalWheel = onNavigateToNatalWheel,
+                            onNavigateToOrba = onNavigateToVoid,
                         )
                         MainDestination.Profile -> ProfileScreen(
                             userProfile = userProfile,

@@ -22,8 +22,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Verified
@@ -129,11 +132,21 @@ fun CosmicProfileBuildingScreen(
     /** Real astronomical calculation stages, in the order they execute. */
     val stageLabels = remember {
         listOf(
-            "Triangulating historical coordinates & topocentric horizon…",
-            "Solving NASA JPL Keplerian planetary orbital vectors…",
-            "Aligning Sidereal Lahiri Ayanamsha (Chitrapaksha)…",
-            "Computing 12 Bhava house cusps & Lagna horizon…",
-            "Synthesizing planetary harmonics & sealing chart…",
+            "Pinpointing exact coordinates & birth horizon…",
+            "Solving NASA JPL planetary orbital elements…",
+            "Aligning Sidereal Lahiri Ephemeris coordinates…",
+            "Calculating your 12 life houses & rising sign…",
+            "Synthesizing your personal blueprint & sealing chart…",
+        )
+    }
+
+    val stageSubtitles = remember {
+        listOf(
+            "Pinpointing where the universe hid your good luck...",
+            "Decoding why you overthink texts at 2 AM...",
+            "Aligning Venus with your stubborn romantic standards...",
+            "Consulting Jupiter on when that money is finally hitting your account...",
+            "Sealing your chart — get ready, the universe has a lot to say about you!"
         )
     }
 
@@ -253,7 +266,12 @@ fun CosmicProfileBuildingScreen(
     Box(modifier = modifier.fillMaxSize()) {
         StarfieldBackground()
         Column(
-            modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(modifier = Modifier.height(72.dp))
@@ -306,13 +324,22 @@ fun CosmicProfileBuildingScreen(
                 },
                 label = "stage",
             ) { idx ->
-                Text(
-                    text = stageLabels[idx.coerceIn(stageLabels.indices)],
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LabelSecondary,
-                    textAlign = TextAlign.Center,
-                    fontWeight = FontWeight.Medium,
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = stageLabels[idx.coerceIn(stageLabels.indices)],
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = LabelSecondary,
+                        textAlign = TextAlign.Center,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stageSubtitles[idx.coerceIn(stageSubtitles.indices)],
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AccentGold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.weight(1f))
