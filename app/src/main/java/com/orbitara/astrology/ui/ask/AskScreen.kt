@@ -214,28 +214,23 @@ fun AskScreen(
 
     val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name, partnerProfile) {
         if (chatMessages.isEmpty()) {
-            val catEnum = QuickQuestionsPool.QuestionCategory.fromString(selectedCategory)
-            if (catEnum != null) {
-                QuickQuestionsPool.getShuffledQuickQuestions(
-                    userProfile = userProfile,
-                    count = 5,
-                    category = catEnum,
-                    partnerName = partnerProfile?.name
+            if ((selectedCategory.equals("Love", ignoreCase = true) || selectedCategory.equals("Partner", ignoreCase = true)) && partnerProfile == null) {
+                listOf(
+                    "Add partner to unlock love compatibility",
+                    "Add partner to calculate synastry",
+                    "Add partner to see 7th house connection"
                 )
             } else {
-                when (selectedCategory) {
-                    "Astrology" -> QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 5, partnerName = partnerProfile?.name)
-                    "Compatibility" -> {
-                        if (partnerProfile != null) {
-                            PartnerQuestionsPool.getShuffledQuestions(partnerProfile?.name, count = 4)
-                        } else {
-                            QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 5, category = QuickQuestionsPool.QuestionCategory.LOVE)
-                        }
-                    }
-                    "Numerology" -> listOf("What is my lucky number for money & career?", "What does my life path reveal about my wealth?", "Is this year auspicious for big financial decisions?", "What karmic debts am I carrying?")
-                    "Past Life" -> listOf("What karmic lessons am I repeating in this life?", "Have I known my current partner in a past life?", "What hidden talent did I carry over?", "Why do I have unexplainable fears or attachments?")
-                    "Soul Urge" -> listOf("What is my true soul purpose and destiny?", "What is secretly holding me back from greatness?", "Which career path aligns with my soul power?", "How do I attract total abundance and peace?")
-                    else -> QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 5, partnerName = partnerProfile?.name)
+                val catEnum = QuickQuestionsPool.QuestionCategory.fromString(selectedCategory)
+                if (catEnum != null) {
+                    QuickQuestionsPool.getShuffledQuickQuestions(
+                        userProfile = userProfile,
+                        count = 5,
+                        category = catEnum,
+                        partnerName = partnerProfile?.name
+                    )
+                } else {
+                    QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 5, partnerName = partnerProfile?.name)
                 }
             }
         } else {
@@ -284,8 +279,13 @@ fun AskScreen(
         keyboardController?.hide()
         focusManager.clearFocus()
 
-        if (selectedCategory == "Compatibility" && !PartnerManager.hasPartner(context)) {
+        val isLoveQuery = selectedCategory.equals("Love", ignoreCase = true) || 
+                          selectedCategory.equals("Partner", ignoreCase = true) || 
+                          selectedCategory.equals("Compatibility", ignoreCase = true) ||
+                          isLoveOrPartnerQuestion(questionText)
+        if (isLoveQuery && partnerProfile == null) {
             haptic.play(HapticFeedbackType.Medium)
+            snackbarMessage = "Add your partner first in Profile to unlock Love & Compatibility insights."
             showSetPartnerSheet = true
             return
         }
@@ -581,8 +581,8 @@ fun AskScreen(
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
             )
 
-            // ── Category Tabs ──
-            val categories = listOf("Love", "Money", "Career", "Health", "Future", "Partner", "Success", "Astrology", "Numerology", "Past Life")
+            // ── Category Tabs (5 Core Pillars) ──
+            val categories = listOf("Love", "Career", "Money", "Future", "Health")
             
             Row(
                 modifier = Modifier
@@ -606,12 +606,13 @@ fun AskScreen(
                                 shape = RoundedCornerShape(CosmicRadius.Large.dp)
                             )
                             .cosmicPressable {
-                                if (category == "Compatibility" && partnerProfile == null) {
+                                if (category == "Love" && partnerProfile == null) {
                                     haptic.play(HapticFeedbackType.Medium)
+                                    snackbarMessage = "Add your partner first to unlock Love & Compatibility."
                                     showSetPartnerSheet = true
                                     return@cosmicPressable
                                 }
-                                viewModel.setCategory(category) // All categories free to browse
+                                viewModel.setCategory(category)
                             }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
@@ -707,6 +708,69 @@ fun AskScreen(
                                 // AstrologerPersona.DIRECT_IDENTITY_RULE.
                                 // Greet the user by name like Nebula does — it makes the
                                 // empty state feel personal rather than generic.
+                            if (selectedCategory == "Love" && partnerProfile == null) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(54.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFFF2D55).copy(alpha = 0.15f))
+                                        .border(1.dp, Color(0xFFFF2D55).copy(alpha = 0.5f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Favorite,
+                                        contentDescription = "Partner",
+                                        tint = Color(0xFFFF2D55),
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Text(
+                                    text = "Add Your Person",
+                                    style = androidx.compose.ui.text.TextStyle(
+                                        fontFamily = OrbitaraSerifFamily,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 22.sp,
+                                        color = LabelPrimary
+                                    ),
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Love & synastry readings require your partner's birth details to calculate dual-chart compatibility.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LabelSecondary,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 24.dp),
+                                    lineHeight = 18.sp
+                                )
+                                Spacer(modifier = Modifier.height(20.dp))
+                                Button(
+                                    onClick = {
+                                        haptic.play(HapticFeedbackType.Medium)
+                                        showSetPartnerSheet = true
+                                    },
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF2D55)),
+                                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Favorite,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Set Up Partner Profile",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            } else {
                                 val firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty()
                                 val greeting = if (firstName.isNotEmpty())
                                     "Spill the tea, $firstName."
@@ -725,7 +789,7 @@ fun AskScreen(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Ask anything — your crush, your boss, that late-night overthinking, or when that money is coming. The cosmos keeps secrets better than your best friend.",
+                                    text = "Ask anything — your career, your finances, life direction, or what the universe has prepared for you.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = LabelSecondary,
                                     textAlign = TextAlign.Center,
@@ -760,6 +824,7 @@ fun AskScreen(
                                         )
                                     }
                                 }
+                            }
                             }
                         }
                     }
@@ -1753,4 +1818,16 @@ private suspend fun LazyListState.stickToBottom() {
     val last = info.visibleItemsInfo.lastOrNull { it.index == target } ?: return
     val overflow = last.offset + last.size - info.viewportEndOffset
     if (overflow > 0) scrollBy(overflow.toFloat())
+}
+
+private fun isLoveOrPartnerQuestion(text: String): Boolean {
+    val lower = text.lowercase()
+    return lower.contains("partner") || lower.contains("relationship") || 
+           lower.contains("compatibility") || lower.contains("synastry") || 
+           lower.contains("my ex") || lower.contains("soulmate") || 
+           lower.contains("marriage") || lower.contains("marry") || 
+           lower.contains("dating") || lower.contains("tied to") ||
+           lower.contains("crush") || lower.contains("boyfriend") ||
+           lower.contains("girlfriend") || lower.contains("husband") ||
+           lower.contains("wife")
 }
