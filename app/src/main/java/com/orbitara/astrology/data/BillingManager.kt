@@ -315,11 +315,28 @@ class BillingManager(context: Context) {
                         "Offerings received — current=$currentId all=[$allOfferingIds] " +
                         "packages=[$allPkgIds]")
                 }
-                val premiumPackage = offerings.current?.monthly
+                // Resolve each tier by its stable product ID across every offering first.
+                // Package position is a dashboard convenience, not an entitlement contract:
+                // a custom package or a plan moved out of `current` must not silently remove
+                // that tier from the paywall.
+                val premiumPackage = findPackage(
+                    offerings,
+                    SubscriptionManager.PRO_MONTHLY_PRODUCT_ID,
+                ) ?: offerings.current?.monthly
+                val yearlyPackage = findPackage(
+                    offerings,
+                    SubscriptionManager.PRO_ANNUAL_PRODUCT_ID,
+                ) ?: offerings.current?.annual
+                val weeklyPackage = findPackage(
+                    offerings,
+                    SubscriptionManager.PRO_WEEKLY_PRODUCT_ID,
+                ) ?: offerings.current?.weekly
+
                 _premiumProductDetails.value = premiumPackage
-                _yearlyProductDetails.value = offerings.current?.annual
-                _weeklyProductDetails.value = offerings.current?.weekly
-                _allPackages.value = offerings.current?.availablePackages ?: emptyList()
+                _yearlyProductDetails.value = yearlyPackage
+                _weeklyProductDetails.value = weeklyPackage
+                _allPackages.value = listOfNotNull(yearlyPackage, premiumPackage, weeklyPackage)
+                    .distinctBy { it.product.id }
                 _natalChartPackage.value =
                     findPackage(offerings, SubscriptionManager.NATAL_CHART_PRODUCT_ID)
                 _compatibilityReportPackage.value =
@@ -724,10 +741,18 @@ class BillingManager(context: Context) {
                         else if (isWeekly) SubscriptionManager.PREMIUM_WEEKLY_CREDITS
                         else SubscriptionManager.PREMIUM_MONTHLY_CREDITS
 
-                    val planTitle = if (isAnnual) "VIP Annual Pass" else if (isWeekly) "Weekly Pro Pass" else "Monthly Pro Pass"
-
-                    SubscriptionManager.showCelebration(planTitle = planTitle, credits = credits)
-                    _purchaseState.value = _purchaseState.value.copy(result = PurchaseResult.Success("You're all set — welcome to Orbitara Pro."))
+                    val entitlementActive = SubscriptionManager.isPremiumUser.value
+                    _purchaseState.value = _purchaseState.value.copy(
+                        result = PurchaseResult.Success(
+                            message = if (entitlementActive) {
+                                "You're all set — welcome to Orbitara Pro."
+                            } else {
+                                "Payment confirmed. Your Pro access is still being verified."
+                            },
+                            creditsGranted = if (entitlementActive) credits else 0,
+                            deliveryPending = !entitlementActive,
+                        )
+                    )
                     AnalyticsManager.logPurchaseCompleted(
                         pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode
                     )

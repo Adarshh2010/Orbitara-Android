@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Lock
 import com.orbitara.astrology.theme.AccentBlue
 import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.CosmicRadius
@@ -244,7 +244,9 @@ fun PremiumPaywall(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // ── Apple-Grade Social Proof / Trust Badge ──
+                // Trust is earned with verifiable product facts. The previous chip claimed a
+                // 4.9 rating and 500K users without a source; invented social proof on a
+                // purchase screen is both a conversion liability and a policy risk.
                 StaggeredReveal(progress = progress, index = 2) {
                     Box(
                         modifier = Modifier
@@ -259,7 +261,7 @@ fun PremiumPaywall(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "4.9 RATING",
+                                text = "PRIVATE BY DESIGN",
                                 style = OrbitaraEyebrow,
                                 color = AccentGold,
                                 fontSize = 10.sp,
@@ -271,7 +273,7 @@ fun PremiumPaywall(
                                 fontSize = 10.sp,
                             )
                             Text(
-                                text = "500K+ SEEKERS",
+                                text = "STORE-SECURED",
                                 style = OrbitaraEyebrow,
                                 color = LabelSecondary,
                                 fontSize = 10.sp,
@@ -282,7 +284,7 @@ fun PremiumPaywall(
                                 fontSize = 10.sp,
                             )
                             Text(
-                                text = "NASA JPL PRECISION",
+                                text = "LIVE LOCAL PRICING",
                                 style = OrbitaraEyebrow,
                                 color = AccentBlue,
                                 fontSize = 10.sp,
@@ -497,7 +499,7 @@ private fun PaywallFooter(
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(
-                imageVector = Icons.Rounded.VerifiedUser,
+                imageVector = Icons.Rounded.Lock,
                 contentDescription = null,
                 tint = palette.accent.copy(alpha = 0.7f),
                 modifier = Modifier.size(13.dp)
@@ -585,5 +587,4 @@ private fun StaggeredReveal(
         content()
     }
 }
-
 

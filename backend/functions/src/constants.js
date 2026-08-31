@@ -21,9 +21,12 @@ module.exports = {
   // Subscription Credit Grants
   WEEKLY_CREDITS: 120,
   MONTHLY_CREDITS: 420,
-  YEARLY_MONTHLY_CREDITS: 504,
+  YEARLY_CREDITS: 504,
 
   // Premium Product IDs
+  PRO_WEEKLY_PRODUCT: 'orbitara_pro_weekly',
+  PRO_MONTHLY_PRODUCT: 'orbitara_pro_monthly',
+  PRO_ANNUAL_PRODUCT: 'orbitara_pro_annual',
   COMPATIBILITY_PRODUCT: 'orbitara_compatibility_report',
   NATAL_CHART_PRODUCT: 'orbitara_natal_chart_lifetime',
   

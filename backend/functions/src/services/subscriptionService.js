@@ -3,7 +3,10 @@ const crypto = require('crypto');
 const { 
   WEEKLY_CREDITS, 
   MONTHLY_CREDITS, 
-  YEARLY_MONTHLY_CREDITS, 
+  YEARLY_CREDITS,
+  PRO_WEEKLY_PRODUCT,
+  PRO_MONTHLY_PRODUCT,
+  PRO_ANNUAL_PRODUCT,
   COMPATIBILITY_PRODUCT, 
   NATAL_CHART_PRODUCT 
 } = require('../constants');
@@ -11,7 +14,31 @@ const { grantCredits, initializeUserDocSafe } = require('./creditService');
 
 function normalizeProductId(productId) {
   if (typeof productId !== 'string') return '';
-  return productId.replace(/^.+:/, '');
+  // Google Play may append a base-plan suffix (`product:base-plan`). The product is the
+  // stable portion before the colon; keeping the suffix made a configured annual product
+  // look unknown to the backend.
+  return productId.split(':')[0];
+}
+
+function subscriptionPlanForProduct(productId) {
+  const normalized = normalizeProductId(productId);
+  if (normalized === PRO_WEEKLY_PRODUCT) return 'weekly';
+  if (normalized === PRO_MONTHLY_PRODUCT) return 'monthly';
+  if (normalized === PRO_ANNUAL_PRODUCT) return 'annual';
+
+  // Migration safety for subscribers on older dashboard identifiers. Explicit IDs above
+  // remain authoritative; this fallback only keeps their renewal grants working.
+  if (normalized.includes('week')) return 'weekly';
+  if (normalized.includes('annual') || normalized.includes('year')) return 'annual';
+  return 'monthly';
+}
+
+function subscriptionCreditGrantFor(productId) {
+  switch (subscriptionPlanForProduct(productId)) {
+    case 'weekly': return WEEKLY_CREDITS;
+    case 'annual': return YEARLY_CREDITS;
+    default: return MONTHLY_CREDITS;
+  }
 }
 
 function findEntitlement(entitlements, acceptedIds) {
@@ -59,10 +86,6 @@ async function reconcileRevenueCatUser(uid) {
   const isPro = Boolean(premiumEntitlement) && (premiumExpiresAtMs === 0 || premiumExpiresAtMs > Date.now());
   const premiumProductId = normalizeProductId(premiumEntitlement?.product_identifier);
   
-  let isWeekly = premiumProductId.includes('week');
-  let isAnnual = premiumProductId.includes('annual') || premiumProductId.includes('year');
-  let isMonthly = !isWeekly && !isAnnual && premiumProductId; // default to monthly if unknown, given its popular
-
   // Sync entitlement logic
   const userRef = db.collection('users').doc(uid);
   
@@ -87,9 +110,7 @@ async function reconcileRevenueCatUser(uid) {
     const purchaseDate = premiumEntitlement.purchase_date; 
     const idempotencyKey = `sub_grant_${premiumProductId}_${purchaseDate}`;
     
-    let grantAmount = MONTHLY_CREDITS;
-    if (isWeekly) grantAmount = WEEKLY_CREDITS;
-    if (isAnnual) grantAmount = YEARLY_MONTHLY_CREDITS;
+    const grantAmount = subscriptionCreditGrantFor(premiumProductId);
 
     // We can safely try granting, if it's already granted for this period, it will be skipped by idempotency
     await grantCredits(uid, grantAmount, `Subscription Grant: ${premiumProductId}`, idempotencyKey);
@@ -160,5 +181,8 @@ async function reconcileRevenueCatUser(uid) {
 
 module.exports = {
   fetchRevenueCatSubscriber,
-  reconcileRevenueCatUser
+  reconcileRevenueCatUser,
+  normalizeProductId,
+  subscriptionPlanForProduct,
+  subscriptionCreditGrantFor,
 };
