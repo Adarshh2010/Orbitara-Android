@@ -142,7 +142,7 @@ android {
         // scrim instead. See the redaction work in the paywall surfaces.
         minSdk = 24
         targetSdk = 36
-        versionCode = 7
+        versionCode = 8
         versionName = "1.0.4"
     }
 
