@@ -636,7 +636,7 @@ fun AskScreen(
                             )
                             .cosmicPressable {
                                 haptic.play(HapticFeedbackType.Light)
-                                showLoyaltyDialog = true
+                                snackbarMessage = "${partnerProfile!!.name}'s chart is connected."
                             }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center

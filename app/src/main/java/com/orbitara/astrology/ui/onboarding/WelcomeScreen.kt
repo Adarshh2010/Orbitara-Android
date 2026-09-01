@@ -21,7 +21,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import com.orbitara.astrology.R
 import com.orbitara.astrology.theme.*
-import coil.compose.AsyncImage
 import com.orbitara.astrology.ui.components.GoldenButton
 import kotlinx.coroutines.delay
 
@@ -48,8 +47,8 @@ fun WelcomeScreen(
     }
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        AsyncImage(
-            model = "https://images.unsplash.com/photo-1534447677768-be436bb09401?q=80&w=1000&auto=format&fit=crop", // Minimalist dark moody abstract
+        Image(
+            painter = painterResource(R.drawable.splash_background),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()

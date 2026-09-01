@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -27,7 +26,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.orbitara.astrology.data.PartnerManager
 import com.orbitara.astrology.data.PartnerProfile
 import com.orbitara.astrology.theme.*
@@ -65,15 +63,17 @@ fun SetPartnerScreen(
             .fillMaxSize()
             .background(Color(0xFF0D0C14))
     ) {
-        // High-end cinematic background from Unsplash (Abstract minimal romantic/moody aesthetic)
-        AsyncImage(
-            model = "https://images.unsplash.com/photo-1518599904199-0ca897819ddb?q=80&w=1000&auto=format&fit=crop",
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
+        // Local atmospheric field: instant, private and reliable offline.
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.6f)
                 .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF252039), Color(0xFF171424), Color(0xFF0D0C14))
+                    )
+                )
         )
 
         // Gradient overlay for seamless fade into the dark background
