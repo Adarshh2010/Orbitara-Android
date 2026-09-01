@@ -44,7 +44,7 @@ import com.orbitara.astrology.data.*
 import com.orbitara.astrology.notifications.DailyNotificationManager
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.*
-import com.orbitara.astrology.ui.partner.SetPartnerSheet
+import com.orbitara.astrology.ui.partner.SetPartnerScreen
 import com.orbitara.astrology.ui.premium.design.PaywallPalette
 import com.orbitara.astrology.ui.premium.design.TermsAndPrivacySheet
 import com.orbitara.astrology.utils.HapticFeedbackType
@@ -127,11 +127,11 @@ fun ProfileScreen(
     var showNotificationsDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var pendingLanguageToConfirm by remember { mutableStateOf<String?>(null) }
+    var showSetPartnerScreen by remember { mutableStateOf(false) }
     var showSupportDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showDeleteAccountConfirm by remember { mutableStateOf(false) }
-    var showSetPartnerSheet by remember { mutableStateOf(false) }
     var partnerRefreshTrigger by remember { mutableIntStateOf(0) }
     var selectedPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
     var selectedHouse by remember { mutableStateOf<Int?>(null) }
@@ -752,8 +752,12 @@ fun ProfileScreen(
                                 )
                             },
                             onClick = {
-                                haptic.play(HapticFeedbackType.Selection)
-                                showSetPartnerSheet = true
+                                if (existingPartner == null) {
+                                    haptic.play(HapticFeedbackType.Selection)
+                                    showSetPartnerScreen = true
+                                } else {
+                                    haptic.play(HapticFeedbackType.Error)
+                                }
                             }
                         )
 
@@ -1365,19 +1369,12 @@ fun ProfileScreen(
         )
     }
 
-        if (showSetPartnerSheet) {
-            SetPartnerSheet(
-                userName = userProfile.name,
-                onDismiss = { showSetPartnerSheet = false },
-                onPartnerSaved = {
+        if (showSetPartnerScreen) {
+            SetPartnerScreen(
+                onNavigateBack = { showSetPartnerScreen = false },
+                onPartnerLockedIn = {
                     partnerRefreshTrigger++
-                    showSetPartnerSheet = false
-                },
-                onAskQuestionDirectly = { partner, question ->
-                    showSetPartnerSheet = false
-                    SubscriptionManager.autoSubmitQuestion.value = question
-                    SubscriptionManager.autoCategory.value = "Love"
-                    onNavigateToAsk()
+                    showSetPartnerScreen = false
                 }
             )
         }

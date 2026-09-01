@@ -1,11 +1,11 @@
 # Orbitara Pro paywall research
 
-Research date: 2026-08-30
+Research date: 2026-09-01
 
 ## Sources and method
 
-- RevenueCat's current [Paywalls library](https://www.paywalls.com/) was reviewed in its
-  trending view. The sample below covers the first 45 distinct apps visible in that ranking,
+- RevenueCat's current [Paywalls library](https://www.paywalls.com/) was reviewed again on
+  September 1, 2026 in its trending view. The sample below covers 55 distinct apps visible in that ranking,
   across nine categories. Detail pages were spot-checked for capture date, version history,
   category rank, and estimated revenue context.
 - RevenueCat's [Essential guide to mobile paywalls](https://www.revenuecat.com/blog/growth/guide-to-mobile-paywalls-subscription-apps)
@@ -16,7 +16,7 @@ Research date: 2026-08-30
 - Google Play remains the checkout authority. Prices shown by Orbitara are therefore read from
   RevenueCat's live Google Play packages, never copied from competitor screenshots or hard-coded.
 
-## 45-paywall sample
+## 55-paywall sample
 
 The library's dominant tag was **Highlighted Pricing**. That is more meaningful than any one
 visual style: top apps make the commercial choice easy to scan instead of giving every plan
@@ -69,6 +69,37 @@ equal visual weight. Free-trial messaging appeared selectively, not as a univers
 | 43 | Microsoft PowerPoint | Productivity | Highlighted pricing |
 | 44 | Lightroom | Photo & Video | Highlighted pricing |
 | 45 | ChatOn AI | Productivity | Highlighted pricing |
+| 46 | Getcontact | Utilities | Highlighted pricing |
+| 47 | DramaWave | Entertainment | Discount badge |
+| 48 | Truecaller | Utilities | Highlighted pricing |
+| 49 | Gauth | Education | Highlighted pricing |
+| 50 | Chess.com | Games | Highlighted pricing |
+| 51 | Microsoft OneDrive | Productivity | Highlighted pricing |
+| 52 | Amazon Music | Music | Highlighted pricing |
+| 53 | Photoroom | Photo & Video | Highlighted pricing |
+| 54 | NordVPN | Utilities | Highlighted pricing |
+| 55 | Bible Chat | Lifestyle | Benefit-led subscription framing |
+
+## Revalidation applied to the replacement screen
+
+- The updated RevenueCat guide reports that plan and price presentation generally has more
+  impact than decorative value framing. Orbitara therefore keeps all three requested periods
+  visible, selects yearly by default, and derives its saving only from the live yearly and
+  monthly packages.
+- Contextual paywalls work best when they preserve the action that brought the person there.
+  Orbitara keeps a short context headline for Ask, relationships, tarot, streak and feature
+  gates, while the product and entitlement remain identical.
+- Native paywalls load and behave more consistently than web overlays. The replacement remains
+  Compose-native and uses RevenueCat only as the store/entitlement authority.
+- Official Android subscription guidance requires clear current-plan choices and a path to
+  restore/manage purchases. Restore remains visible in the header; localized price, renewal
+  cadence, automatic renewal and Google Play cancellation are stated beside the CTA.
+- The high-performing sample strongly favors one visually dominant price choice. Orbitara gives
+  yearly the only recommendation/saving treatment; monthly and weekly stay honest, selectable
+  alternatives rather than being hidden.
+- A 30–35% paid conversion cannot be promised from a visual redesign. The implementation keeps
+  the existing impression, trigger, plan-selection, checkout, dismissal and entitlement events
+  so conversion can be measured by placement, country and plan.
 
 ## Synthesis applied to Orbitara
 
@@ -106,4 +137,3 @@ equal visual weight. Free-trial messaging appeared selectively, not as a univers
    decoy, and only observed retention/LTV can distinguish those outcomes.
 5. Test an actual store-configured trial only after the non-trial baseline is stable. Never show
    trial copy unless the selected package is demonstrably trial-eligible.
-

@@ -21,9 +21,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import com.orbitara.astrology.R
 import com.orbitara.astrology.theme.*
+import coil.compose.AsyncImage
 import com.orbitara.astrology.ui.components.GoldenButton
-import com.orbitara.astrology.ui.components.StarfieldBackground
-import com.orbitara.astrology.ui.components.VideoBackground
 import kotlinx.coroutines.delay
 
 @Composable
@@ -49,12 +48,26 @@ fun WelcomeScreen(
     }
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        VideoBackground(
-            rawResId = CosmicVideo.EARTH_GLOBE,
-            modifier = Modifier.fillMaxSize(),
-            overlayColor = CosmicVideo.EARTH_GLOBE_SCRIM
+        AsyncImage(
+            model = "https://images.unsplash.com/photo-1534447677768-be436bb09401?q=80&w=1000&auto=format&fit=crop", // Minimalist dark moody abstract
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
         )
-        StarfieldBackground()
+        // Dark gradient overlay to ensure text legibility
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colors = listOf(
+                            SystemBlack.copy(alpha = 0.3f),
+                            SystemBlack.copy(alpha = 0.8f),
+                            SystemBlack
+                        )
+                    )
+                )
+        )
 
         Column(
             modifier = Modifier
@@ -75,18 +88,7 @@ fun WelcomeScreen(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(contentAlignment = Alignment.Center) {
-                        com.orbitara.astrology.ui.components.LivingCosmicAura(
-                            auraSize = 160.dp,
-                            primaryColor = AccentGold,
-                            secondaryColor = AccentPurple,
-                            cycleDurationMs = 7000
-                        )
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_splash_mark),
-                            contentDescription = null,
-                            modifier = Modifier.size(96.dp),
-                            contentScale = ContentScale.Fit,
-                        )
+                        // Removed AI-generated glowing aura and splash mark for minimalism
                     }
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(

@@ -41,7 +41,7 @@ import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.PaywallContext
 import com.orbitara.astrology.data.QuickQuestionsPool
 import com.orbitara.astrology.data.PartnerManager
-import com.orbitara.astrology.ui.partner.SetPartnerSheet
+
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.*
 import com.orbitara.astrology.ui.profile.StreakRoadmapScreen
@@ -173,7 +173,7 @@ fun HomeScreen(
 
     var showCosmicInsightSheet by remember { mutableStateOf(false) }
     var showNotificationCenterSheet by remember { mutableStateOf(false) }
-    var showSetPartnerSheet by remember { mutableStateOf(false) }
+
     var partnerRefreshTrigger by remember { mutableIntStateOf(0) }
     var isCosmicWeatherUnread by remember { mutableStateOf(UserManager.isCosmicWeatherUnread(context, cacheDateKey)) }
     val isPremium = SubscriptionManager.isPremiumUser.value
@@ -214,17 +214,7 @@ fun HomeScreen(
     val scrollState = rememberScrollState()
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        // One ambient layer at a time. Stacking a decoder-backed video and a continuously
-        // redrawn star field caused avoidable heat and frame drops on mainstream devices.
-        if (motionPolicy.allowVideoBackground) {
-            VideoBackground(
-                rawResId = CosmicVideo.EARTH_DAWN,
-                modifier = Modifier.fillMaxSize(),
-                overlayColor = CosmicVideo.EARTH_DAWN_SCRIM
-            )
-        } else if (motionPolicy.allowAmbientParticles) {
-            StarfieldBackground(modifier = Modifier.fillMaxSize())
-        }
+        // Removed VideoBackground and StarfieldBackground for minimalism
 
         Column(
             modifier = Modifier

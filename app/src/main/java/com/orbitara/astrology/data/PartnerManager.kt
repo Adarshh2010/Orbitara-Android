@@ -10,8 +10,6 @@ data class PartnerProfile(
     val birthDay: Int,
     val birthMonth: Int,
     val birthYear: String,
-    val birthTime: String = "",
-    val birthPlace: String = "",
     val zodiacSign: ZodiacSign? = null
 )
 
@@ -21,14 +19,21 @@ object PartnerManager {
     private const val KEY_DAY = "partner_day"
     private const val KEY_MONTH = "partner_month"
     private const val KEY_YEAR = "partner_year"
-    private const val KEY_TIME = "partner_time"
-    private const val KEY_PLACE = "partner_place"
 
     private fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
+    /**
+     * Saves the partner profile.
+     * Enforces a strict one-time lock-in: if a partner already exists, this does nothing.
+     */
     fun savePartner(context: Context, partner: PartnerProfile) {
+        if (hasPartner(context)) {
+            // Partner is permanent and cannot be changed.
+            return
+        }
+
         val zodiac = if (partner.zodiacSign != null) {
             partner.zodiacSign
         } else if (partner.birthMonth in 1..12 && partner.birthDay in 1..31) {
@@ -40,8 +45,6 @@ object PartnerManager {
             putInt(KEY_DAY, partner.birthDay)
             putInt(KEY_MONTH, partner.birthMonth)
             putString(KEY_YEAR, partner.birthYear.trim())
-            putString(KEY_TIME, partner.birthTime.trim())
-            putString(KEY_PLACE, partner.birthPlace.trim())
             apply()
         }
     }
@@ -52,8 +55,6 @@ object PartnerManager {
         val day = prefs.getInt(KEY_DAY, 0)
         val month = prefs.getInt(KEY_MONTH, 0)
         val year = prefs.getString(KEY_YEAR, "") ?: ""
-        val time = prefs.getString(KEY_TIME, "") ?: ""
-        val place = prefs.getString(KEY_PLACE, "") ?: ""
 
         val zodiac = if (month in 1..12 && day in 1..31) {
             getZodiacByMonth(month, day)
@@ -64,8 +65,6 @@ object PartnerManager {
             birthDay = day,
             birthMonth = month,
             birthYear = year,
-            birthTime = time,
-            birthPlace = place,
             zodiacSign = zodiac
         )
     }
@@ -74,6 +73,7 @@ object PartnerManager {
         return getPartner(context) != null
     }
 
+    // Left for debug/utility purposes only, should not be exposed in user-facing UI
     fun clearPartner(context: Context) {
         getPrefs(context).edit().clear().apply()
     }
