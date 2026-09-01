@@ -38,7 +38,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
-import com.orbitara.astrology.ui.partner.SetPartnerSheet
+
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.*
 import com.orbitara.astrology.utils.HapticFeedbackType
@@ -62,7 +62,7 @@ fun ExploreScreen(
     val isPremium = SubscriptionManager.isPremiumUser.value
     val haptic = rememberHapticFeedback()
     val context = LocalContext.current
-    var showSetPartnerSheet by remember { mutableStateOf(false) }
+
     var partnerRefreshTrigger by remember { mutableIntStateOf(0) }
     val liveSkyUnavailable = stringResource(R.string.live_sky_unavailable)
 

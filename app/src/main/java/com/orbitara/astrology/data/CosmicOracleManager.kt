@@ -563,8 +563,7 @@ object CosmicOracleManager {
                 Partner Name: ${p.name}
                 Partner DOB: ${p.birthDay}/${p.birthMonth}/${p.birthYear}
                 Partner Sign: ${p.zodiacSign?.name ?: "Unknown"} (${p.zodiacSign?.element ?: "Unknown"})
-                ${if (p.birthTime.isNotBlank()) "Partner Time: ${p.birthTime}" else ""}
-                ${if (p.birthPlace.isNotBlank()) "Partner Place: ${p.birthPlace}" else ""}
+                (User has permanently locked in this partner)
                 Relationship Guidance Instructions:
                 - Address questions regarding love, relationship, or marriage with ${p.name} using their exact Sun sign (${p.zodiacSign?.name ?: "Unknown"}), element (${p.zodiacSign?.element ?: "Unknown"}), and mutual planetary harmony with the user's chart.
                 - Give deeply insightful, emotionally resonant, and culturally authentic advice on their bond.

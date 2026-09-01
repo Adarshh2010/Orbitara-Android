@@ -42,8 +42,7 @@ import com.orbitara.astrology.data.*
 import com.orbitara.astrology.data.PartnerManager
 import com.orbitara.astrology.data.PartnerProfile
 import com.orbitara.astrology.data.PartnerQuestionsPool
-import com.orbitara.astrology.ui.partner.SetPartnerSheet
-import com.orbitara.astrology.ui.partner.PartnerLoyaltyDialog
+import com.orbitara.astrology.ui.partner.SetPartnerScreen
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.R
 import kotlin.math.abs
@@ -195,8 +194,8 @@ fun AskScreen(
     val cooldownRemaining by viewModel.cooldownRemaining.collectAsState()
     val premiumCategories = remember { emptySet<String>() } // All categories free to browse
 
-    var showSetPartnerSheet by remember { mutableStateOf(false) }
-    var showLoyaltyDialog by remember { mutableStateOf(false) }
+    var showSetPartnerScreen by remember { mutableStateOf(false) }
+
     var partnerProfile by remember { mutableStateOf(PartnerManager.getPartner(context)) }
 
     // Snackbar for rate-limit feedback
@@ -286,7 +285,7 @@ fun AskScreen(
         if (isLoveQuery && partnerProfile == null) {
             haptic.play(HapticFeedbackType.Medium)
             snackbarMessage = "Add your partner first in Profile to unlock Love & Compatibility insights."
-            showSetPartnerSheet = true
+            showSetPartnerScreen = true
             return
         }
 
@@ -442,14 +441,10 @@ fun AskScreen(
         }
     }
 
+
+
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        if (motionPolicy.allowVideoBackground) {
-            VideoBackground(
-                rawResId = CosmicVideo.GALAXY_GOLD,
-                modifier = Modifier.matchParentSize(),
-                overlayColor = CosmicVideo.GALAXY_GOLD_SCRIM
-            )
-        } else if (motionPolicy.allowAmbientParticles) {
+        if (motionPolicy.allowAmbientParticles) {
             StarfieldBackground(modifier = Modifier.matchParentSize())
         }
 
@@ -609,7 +604,7 @@ fun AskScreen(
                                 if (category == "Love" && partnerProfile == null) {
                                     haptic.play(HapticFeedbackType.Medium)
                                     snackbarMessage = "Add your partner first to unlock Love & Compatibility."
-                                    showSetPartnerSheet = true
+                                    showSetPartnerScreen = true
                                     return@cosmicPressable
                                 }
                                 viewModel.setCategory(category)
@@ -748,7 +743,7 @@ fun AskScreen(
                                 Button(
                                     onClick = {
                                         haptic.play(HapticFeedbackType.Medium)
-                                        showSetPartnerSheet = true
+                                        showSetPartnerScreen = true
                                     },
                                     shape = RoundedCornerShape(24.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF2D55)),
@@ -1256,31 +1251,13 @@ fun AskScreen(
             )
         }
 
-        if (showSetPartnerSheet) {
-            SetPartnerSheet(
-                userName = userProfile.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "You",
-                onDismiss = { showSetPartnerSheet = false },
-                onPartnerSaved = { newPartner ->
-                    partnerProfile = newPartner
+        if (showSetPartnerScreen) {
+            SetPartnerScreen(
+                onNavigateBack = { showSetPartnerScreen = false },
+                onPartnerLockedIn = {
+                    partnerProfile = PartnerManager.getPartner(context)
                     viewModel.setCategory("Compatibility")
-                    showSetPartnerSheet = false
-                },
-                onAskQuestionDirectly = { newPartner, question ->
-                    partnerProfile = newPartner
-                    viewModel.setCategory("Compatibility")
-                    showSetPartnerSheet = false
-                    submitQuestion(question)
-                }
-            )
-        }
-
-        if (showLoyaltyDialog && partnerProfile != null) {
-            PartnerLoyaltyDialog(
-                partnerName = partnerProfile!!.name,
-                onDismiss = { showLoyaltyDialog = false },
-                onChangePartnerAnyway = {
-                    showLoyaltyDialog = false
-                    showSetPartnerSheet = true
+                    showSetPartnerScreen = false
                 }
             )
         }
