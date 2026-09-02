@@ -2,13 +2,14 @@ package com.orbitara.astrology.ui.premium
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -24,24 +25,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.R
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.ui.premium.design.*
+import com.orbitara.astrology.ui.premium.design.ProSystemHero
+import com.orbitara.astrology.ui.premium.design.rememberCachedNatalChart
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPolicy
 import com.orbitara.astrology.utils.rememberHapticFeedback
-import kotlin.math.cos
-import kotlin.math.sin
 
 private enum class ProPlan(val productId: String, val title: String, val periodLabel: String) {
     Annual(SubscriptionManager.PRO_ANNUAL_PRODUCT_ID, "Yearly", "year"),
@@ -63,14 +65,16 @@ private data class PaywallStory(
 fun PremiumScreen(
     onDismiss: () -> Unit,
     onNavigateToCredits: () -> Unit = {},
+    paywallContext: PaywallContext? = null,
     modifier: Modifier = Modifier,
 ) {
     val billing = SubscriptionManager.billingManager
-    val context = SubscriptionManager.paywallContext.value
+    val context = paywallContext ?: SubscriptionManager.paywallContext.value
     val story = remember(context) { storyFor(context) }
     val trigger = remember(context) { paywallTrigger(context) }
     val motion = LocalMotionPolicy.current
     val haptic = rememberHapticFeedback()
+    val cachedChart by rememberCachedNatalChart()
 
     val annualPackage by billing?.yearlyProductDetails?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
@@ -223,7 +227,12 @@ fun PremiumScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(4.dp))
-                ProReveal(reveal.value, 0) { PremiumOrbitHero() }
+                ProReveal(reveal.value, 0) {
+                    PremiumCosmosHero(
+                        chart = cachedChart,
+                        progress = reveal.value,
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
                 ProReveal(reveal.value, 1) {
                     Text(
@@ -389,59 +398,92 @@ private fun ProHeader(processing: Boolean, onClose: () -> Unit, onRestore: () ->
 }
 
 @Composable
-private fun PremiumOrbitHero() {
+private fun PremiumCosmosHero(chart: NatalChartData?, progress: Float) {
     val motion = LocalMotionPolicy.current
-    val rotation = if (motion.allowExpressiveMotion) {
-        val transition = rememberInfiniteTransition(label = "pro_orbit")
+    val imageScale = if (motion.allowExpressiveMotion) {
+        val transition = rememberInfiniteTransition(label = "pro_cosmos")
         transition.animateFloat(
-            0f,
-            360f,
-            infiniteRepeatable(tween(18_000, easing = LinearEasing), RepeatMode.Restart),
-            label = "pro_orbit_rotation",
+            1f,
+            1.045f,
+            infiniteRepeatable(tween(9_000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "pro_cosmos_scale",
         ).value
-    } else 18f
+    } else 1f
 
-    Box(Modifier.size(142.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().rotate(rotation)) {
-            val outer = size.minDimension * 0.45f
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(PaywallPalette.Pro.accent.copy(alpha = 0.16f), Color.Transparent),
-                    center,
-                    outer,
-                ),
-                outer,
-            )
-            drawCircle(Color.White.copy(alpha = 0.17f), outer, style = Stroke(1.dp.toPx()))
-            drawCircle(
-                PaywallPalette.Pro.accent.copy(alpha = 0.28f),
-                outer * 0.68f,
-                style = Stroke(1.dp.toPx()),
-            )
-            repeat(3) { index ->
-                val angle = Math.toRadians(index * 120.0 + 12.0)
-                val radius = if (index == 1) outer * 0.68f else outer
-                val point = Offset(
-                    center.x + cos(angle).toFloat() * radius,
-                    center.y + sin(angle).toFloat() * radius,
-                )
-                drawCircle(
-                    if (index == 0) PaywallPalette.Pro.accent else Color(0xFFEAE8E4),
-                    if (index == 0) 4.5.dp.toPx() else 3.dp.toPx(),
-                    point,
-                )
-            }
-        }
+    Box(
+        Modifier.fillMaxWidth().height(198.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(Color(0xFF111116))
+            .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp)),
+    ) {
+        Image(
+            painter = painterResource(R.drawable.orbitara_pro_webb),
+            contentDescription = "James Webb view of a star-forming region in the Carina Nebula",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                scaleX = imageScale
+                scaleY = imageScale
+            },
+        )
         Box(
-            Modifier.size(62.dp).clip(CircleShape).background(Color(0xFF111116))
-                .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
-            contentAlignment = Alignment.Center,
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.52f to Color(0x18050506),
+                    1f to Color(0xE8050506),
+                )
+            )
+        )
+        Surface(
+            color = Color.Black.copy(alpha = 0.42f),
+            shape = RoundedCornerShape(50),
+            border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(alpha = 0.2f)),
+            modifier = Modifier.align(Alignment.TopStart).padding(14.dp),
         ) {
             Text(
-                "O",
-                style = MaterialTheme.typography.headlineLarge,
+                "ORBITARA PRO",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+            )
+        }
+        Box(
+            Modifier.align(Alignment.TopEnd).padding(12.dp).size(86.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.34f))
+                .border(0.5.dp, Color.White.copy(alpha = 0.2f), CircleShape)
+                .padding(8.dp),
+        ) {
+            ProSystemHero(
+                chart = chart,
+                palette = PaywallPalette.Pro,
+                progress = progress,
+            )
+        }
+        Column(
+            Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Text(
+                "THE OBSERVED UNIVERSE",
+                style = MaterialTheme.typography.labelSmall,
                 color = PaywallPalette.Pro.accent,
-                fontWeight = FontWeight.Light,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.1.sp,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                "Carina Nebula · James Webb Space Telescope",
+                style = MaterialTheme.typography.titleSmall,
+                color = Color(0xFFF7F5F2),
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "Image: ESA/Webb, NASA & CSA · M. Reiter",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.68f),
             )
         }
     }
@@ -515,16 +557,10 @@ private fun ProBackdrop(modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val radius = size.maxDimension * 0.65f
         val first = Offset(size.width * 0.78f, size.height * 0.08f)
-        val second = Offset(size.width * 0.12f, size.height * 0.46f)
         drawCircle(
-            Brush.radialGradient(listOf(Color(0xFF6D5E9D).copy(alpha = 0.13f), Color.Transparent), first, radius),
+            Brush.radialGradient(listOf(Color(0xFF6D5E9D).copy(alpha = 0.09f), Color.Transparent), first, radius),
             radius,
             first,
-        )
-        drawCircle(
-            Brush.radialGradient(listOf(PaywallPalette.Pro.accent.copy(alpha = 0.055f), Color.Transparent), second, radius * 0.75f),
-            radius * 0.75f,
-            second,
         )
     }
 }

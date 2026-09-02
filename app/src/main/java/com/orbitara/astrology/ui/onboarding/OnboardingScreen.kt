@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import com.orbitara.astrology.ui.components.CosmicProgressBar
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.AuthManager
+import com.orbitara.astrology.data.PaywallContext
 import com.orbitara.astrology.data.UserManager
 import androidx.compose.foundation.background
 import com.orbitara.astrology.theme.SystemDarkBackground
@@ -254,25 +255,9 @@ fun OnboardingScreen(
                     birthPlace = birthPlace,
                 )
                 PAGE_DESTINY_PAYWALL -> {
-                    val zodiac = if (birthMonth in 1..12 && birthDay in 1..31) {
-                        com.orbitara.astrology.data.getZodiacByMonth(birthMonth, birthDay)
-                    } else null
-                    val tempProfile = com.orbitara.astrology.data.UserProfile(
-                        name = userName,
-                        birthDay = birthDay,
-                        birthMonth = birthMonth,
-                        birthYear = birthYear,
-                        birthTime = birthTime,
-                        birthPlace = birthPlace,
-                        zodiacSign = zodiac,
-                        gender = gender,
-                        professionalStatus = professionalStatus,
-                        coreFocus = coreFocus,
-                    )
-                    com.orbitara.astrology.ui.premium.DestinyBlueprintPaywallScreen(
-                        userProfile = tempProfile,
-                        onContinueFree = goToNext,
-                        onUnlockSuccess = goToNext,
+                    com.orbitara.astrology.ui.premium.PremiumScreen(
+                        onDismiss = goToNext,
+                        paywallContext = PaywallContext.DestinyBlueprint(),
                     )
                 }
                 PAGE_SIGNUP -> {

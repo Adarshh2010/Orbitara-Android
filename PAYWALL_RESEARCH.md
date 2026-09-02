@@ -101,6 +101,26 @@ equal visual weight. Free-trial messaging appeared selectively, not as a univers
   the existing impression, trigger, plan-selection, checkout, dismissal and entitlement events
   so conversion can be measured by placement, country and plan.
 
+## Visual benchmark pass
+
+The latest captured paywalls for ChatGPT, Duolingo and Picsart were reviewed at full-device
+resolution. Claude's restrained product presentation was also used as an editorial reference;
+no competitor artwork, copy or branding was copied into Orbitara.
+
+- **ChatGPT:** extremely low visual noise, one short promise, a direct free-versus-paid comparison,
+  and a single high-contrast purchase action.
+- **Duolingo:** one memorable hero, a clear before-and-after benefit comparison, and an action that
+  remains visually dominant even on a dense screen.
+- **Picsart:** visual proof of the paid outcome appears before the plan decision; pricing remains
+  immediately scannable instead of being hidden behind decorative content.
+- **Claude:** calm typography, generous spacing and restrained motion make the product feel more
+  credible than urgency devices or exaggerated social proof.
+
+Orbitara's synthesis is deliberately product-specific: one authentic James Webb telescope image,
+a short chart-led value hierarchy, a yearly recommendation with honest alternatives, and a fixed
+Google Play purchase area. The image is bundled locally so the paywall never waits for an image
+request. Its source and full credit are recorded in `THIRD_PARTY_NOTICES.md`.
+
 ## Synthesis applied to Orbitara
 
 1. **One obvious recommendation.** Annual is selected first and receives the only “save”

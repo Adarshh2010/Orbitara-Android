@@ -56,14 +56,8 @@ sealed class PaywallContext {
      */
     data object Relationship : PaywallContext()
 
-    /**
-     * High-conversion psychological paywall presenting the calculated Destiny Blueprint,
-     * the Curiosity Gap (Zeigarnik Effect), and the 70% Welcome Grant.
-     */
-    data class DestinyBlueprint(
-        val discountPercent: Int = 70,
-        val house: Int? = null
-    ) : PaywallContext()
+    /** The user opened Pro from a chart blueprint or a locked house interpretation. */
+    data class DestinyBlueprint(val house: Int? = null) : PaywallContext()
 }
 
 object SubscriptionManager {

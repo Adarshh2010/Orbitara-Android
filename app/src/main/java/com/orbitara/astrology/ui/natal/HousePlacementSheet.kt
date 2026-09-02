@@ -394,7 +394,7 @@ fun HousePlacementSheet(
                 .clickable {
                     haptic.play(HapticFeedbackType.Medium)
                     com.orbitara.astrology.data.SubscriptionManager.showPaywall(
-                        com.orbitara.astrology.data.PaywallContext.DestinyBlueprint(0, house)
+                        com.orbitara.astrology.data.PaywallContext.DestinyBlueprint(house)
                     )
                 }
                 .padding(14.dp)
