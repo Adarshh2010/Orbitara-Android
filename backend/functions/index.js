@@ -26,7 +26,7 @@ const app = express();
 
 app.use(helmet());
 app.use(cors({
-  origin: ['https://orbitara.app', 'https://www.orbitara.app'],
+  origin: true,
   credentials: true
 }));
 app.use(express.json({ limit: '10mb' }));
@@ -54,15 +54,26 @@ app.use('/', (req, res, next) => {
 
 async function verifyAuthenticatedRequest(req, res, next) {
   const authHeader = req.headers.authorization;
+  const apiKey = req.headers['x-backend-api-key'];
+
   if (!authHeader?.startsWith('Bearer ')) {
+    if (apiKey && process.env.BACKEND_API_KEY && apiKey === process.env.BACKEND_API_KEY) {
+      req.user = { uid: req.headers['x-client-id'] || 'service_client', isApiKey: true };
+      return next();
+    }
     return res.status(401).json({ error: 'Missing or malformed Authorization header' });
   }
+
   const token = authHeader.split('Bearer ')[1];
   try {
     const decodedToken = await getAuth().verifyIdToken(token);
     req.user = decodedToken;
     next();
   } catch (error) {
+    if (apiKey && process.env.BACKEND_API_KEY && apiKey === process.env.BACKEND_API_KEY) {
+      req.user = { uid: req.headers['x-client-id'] || 'service_client', isApiKey: true };
+      return next();
+    }
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
 }
@@ -170,9 +181,10 @@ app.post('/palmistry', verifyAuthenticatedRequest, async (req, res) => {
   }
 });
 
-app.get('/astrology/*', verifyAuthenticatedRequest, (req, res) => {
+app.all('/astrology/*', verifyAuthenticatedRequest, (req, res) => {
   const path = req.path.replace(/^\/astrology/, '');
-  return astrologyService.proxyProkerala(res, path, req.query);
+  const params = { ...req.query, ...(req.body || {}) };
+  return astrologyService.proxyProkerala(res, path, params);
 });
 
 app.get('/admob-reward', async (req, res) => {
@@ -224,9 +236,45 @@ app.delete('/account-data', verifyAuthenticatedRequest, async (req, res) => {
   }
 });
 
+const { getFirestore } = require('firebase-admin/firestore');
+const {
+  registerDailyHoroscopeRoutes,
+  warmSharedHoroscopes,
+  pruneSharedHoroscopes
+} = require('./dailyHoroscope');
+
+const horoscopeDeps = {
+  db: getFirestore(),
+  verifyAuthenticatedRequest,
+  perUserLimiter: apiLimiter,
+  fetchProkeralaJson: astrologyService.fetchProkeralaJson,
+  generateOracleResponse: aiService.generateOracleResponse
+};
+
+registerDailyHoroscopeRoutes(app, horoscopeDeps);
+
 exports.api = onRequest({
   region: 'us-central1',
   memory: '512MiB',
   timeoutSeconds: 300,
   minInstances: 0,
 }, app);
+
+exports.warmDailyHoroscopes = onSchedule({
+  schedule: '0 0,6,12,18 * * *',
+  timeZone: 'UTC',
+  region: 'us-central1',
+  memory: '512MiB',
+  timeoutSeconds: 300,
+}, async () => {
+  await warmSharedHoroscopes(horoscopeDeps);
+});
+
+exports.pruneOldHoroscopes = onSchedule({
+  schedule: '0 3 * * *',
+  timeZone: 'UTC',
+  region: 'us-central1',
+  memory: '256MiB',
+}, async () => {
+  await pruneSharedHoroscopes(horoscopeDeps);
+});

@@ -149,9 +149,9 @@ fun DimensionalAstrolabe(
                     center = center
                 )
 
-                // Ecliptic Outer Ring
+                // Ecliptic Outer Ring (Sacred Gold Astrolabe Rim)
                 drawCircle(
-                    color = SeparatorColor,
+                    color = AccentGold.copy(alpha = 0.55f),
                     radius = outerRadius,
                     center = center,
                     style = Stroke(1.dp.toPx())
@@ -159,7 +159,7 @@ fun DimensionalAstrolabe(
 
                 // Zodiac Divider Ring
                 drawCircle(
-                    color = SeparatorOpaque,
+                    color = AccentGold.copy(alpha = 0.30f),
                     radius = zodiacInnerRadius,
                     center = center,
                     style = Stroke(0.8.dp.toPx())
@@ -167,7 +167,7 @@ fun DimensionalAstrolabe(
 
                 // Planetary Orbit Track
                 drawCircle(
-                    color = SeparatorColor.copy(alpha = 0.4f),
+                    color = AccentGold.copy(alpha = 0.18f),
                     radius = planetTrackRadius,
                     center = center,
                     style = Stroke(0.5.dp.toPx())

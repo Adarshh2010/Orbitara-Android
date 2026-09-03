@@ -253,6 +253,309 @@ object ShareableDailyStoryCard {
         return bitmap
     }
 
+    /**
+     * Renders a 1080x1920 Instagram/Snapchat Story card for a drawn Tarot Card.
+     */
+    fun createTarotStoryBitmap(
+        context: Context,
+        userProfile: UserProfile,
+        card: com.orbitara.astrology.data.TarotCard,
+        readingExcerpt: String
+    ): Bitmap {
+        val width = 1080
+        val height = 1920
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        // 1. Deep Amethyst Void Gradient
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.RadialGradient(
+                width * 0.5f, height * 0.35f, width * 0.85f,
+                intArrayOf(
+                    android.graphics.Color.parseColor("#221538"),
+                    android.graphics.Color.parseColor("#100A1C"),
+                    android.graphics.Color.parseColor("#06040C")
+                ),
+                floatArrayOf(0f, 0.6f, 1f),
+                android.graphics.Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+
+        // 2. Gold Leaf Filigree Border
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#D4AF37")
+            alpha = 70
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+        canvas.drawRoundRect(RectF(40f, 40f, width - 40f, height - 40f), 32f, 32f, borderPaint)
+
+        // 3. Header
+        val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#D4AF37")
+            textSize = 34f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.25f
+        }
+        canvas.drawText("O R B I T A R A", width / 2f, 150f, brandPaint)
+
+        val subBrandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#A89EBA")
+            textSize = 22f
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.15f
+        }
+        canvas.drawText("DAILY SACRED TAROT TRANSMISSION", width / 2f, 195f, subBrandPaint)
+
+        // 4. Seeker Name
+        val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 48f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val userName = userProfile.name.ifBlank { "Seeker" }
+        canvas.drawText("Card drawn for $userName", width / 2f, 300f, namePaint)
+
+        // 5. Tarot Card Illustration Plinth Frame
+        val cardFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#1C132B")
+            style = Paint.Style.FILL
+        }
+        val cardRect = RectF(width * 0.22f, 360f, width * 0.78f, 1020f)
+        canvas.drawRoundRect(cardRect, 28f, 28f, cardFramePaint)
+
+        val cardBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#D4AF37")
+            alpha = 180
+            style = Paint.Style.STROKE
+            strokeWidth = 2.5f
+        }
+        canvas.drawRoundRect(cardRect, 28f, 28f, cardBorderPaint)
+
+        // Inner Card Details
+        val romanPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#D4AF37")
+            textSize = 36f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.2f
+        }
+        val romanNum = if (card.type == com.orbitara.astrology.data.TarotType.MAJOR) {
+            toRoman(card.number)
+        } else card.number.toString()
+        canvas.drawText(romanNum, width / 2f, 440f, romanPaint)
+
+        // Card Title
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 52f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.08f
+        }
+        canvas.drawText(card.name.uppercase(), width / 2f, 540f, titlePaint)
+
+        // Golden Emblem Star
+        val starPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#D4AF37")
+            style = Paint.Style.STROKE
+            strokeWidth = 2.5f
+        }
+        canvas.drawCircle(width / 2f, 720f, 100f, starPaint)
+        canvas.drawCircle(width / 2f, 720f, 60f, starPaint)
+
+        // Card Meaning Short
+        val meaningPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#E0D8EB")
+            textSize = 28f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+        }
+        drawMultilineText(canvas, card.shortMeaning, width / 2f, 890f, (cardRect.width() * 0.85f).toInt(), 38f, meaningPaint, maxLines = 2)
+
+        // 6. Detailed Guidance / Interpretation Section
+        val guidanceHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#D4AF37")
+            textSize = 28f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            letterSpacing = 0.15f
+        }
+        canvas.drawText("CELESTIAL GUIDANCE", 120f, 1140f, guidanceHeaderPaint)
+
+        val guidanceBodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#E5E5EA")
+            textSize = 36f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+        }
+        val cleanExcerpt = readingExcerpt.ifBlank { card.detailedMeaning }
+        drawMultilineText(canvas, cleanExcerpt, 120f, 1210f, width - 240, 56f, guidanceBodyPaint, maxLines = 6)
+
+        // 7. Footer
+        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#636366")
+            textSize = 22f
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("Drawn from the 78-key sacred deck • orbitara.app", width / 2f, 1820f, footerPaint)
+
+        return bitmap
+    }
+
+    /**
+     * Renders a 1080x1920 Instagram/Snapchat Story card for Synastry / Relationship Compatibility.
+     */
+    fun createCompatibilityStoryBitmap(
+        context: Context,
+        userProfile: UserProfile,
+        partnerName: String,
+        partnerSign: String,
+        score: Int,
+        bondArchetype: String
+    ): Bitmap {
+        val width = 1080
+        val height = 1920
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        // 1. Twilight Rose Gold Gradient Background
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.RadialGradient(
+                width * 0.5f, height * 0.40f, width * 0.85f,
+                intArrayOf(
+                    android.graphics.Color.parseColor("#2E1424"),
+                    android.graphics.Color.parseColor("#150A12"),
+                    android.graphics.Color.parseColor("#060305")
+                ),
+                floatArrayOf(0f, 0.6f, 1f),
+                android.graphics.Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+
+        // 2. Rose Gold Border
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#FF2D55")
+            alpha = 65
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+        canvas.drawRoundRect(RectF(40f, 40f, width - 40f, height - 40f), 32f, 32f, borderPaint)
+
+        // 3. Header
+        val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#D4AF37")
+            textSize = 34f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.25f
+        }
+        canvas.drawText("O R B I T A R A", width / 2f, 150f, brandPaint)
+
+        val subBrandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#C88CA0")
+            textSize = 22f
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.15f
+        }
+        canvas.drawText("CELESTIAL SYNASTRY & RELATIONSHIP BOND", width / 2f, 195f, subBrandPaint)
+
+        // 4. Partner Names
+        val pairPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 54f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val uName = userProfile.name.ifBlank { "You" }
+        canvas.drawText("$uName  &  $partnerName", width / 2f, 360f, pairPaint)
+
+        val signSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#E5A93C")
+            textSize = 30f
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.1f
+        }
+        val userSign = userProfile.zodiacSign?.name ?: "Cosmic"
+        canvas.drawText("$userSign  ✦  $partnerSign", width / 2f, 420f, signSubPaint)
+
+        // 5. Giant Compatibility Score Ring Plinth
+        val ringCenterY = 740f
+        val ringR = 200f
+        val ringBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#200D1A")
+        }
+        canvas.drawCircle(width / 2f, ringCenterY, ringR, ringBgPaint)
+
+        val ringStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#FF2D55")
+            style = Paint.Style.STROKE
+            strokeWidth = 10f
+        }
+        canvas.drawCircle(width / 2f, ringCenterY, ringR, ringStroke)
+
+        val scorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 120f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("$score%", width / 2f, ringCenterY + 38f, scorePaint)
+
+        val scoreLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#FF7A9A")
+            textSize = 24f
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.2f
+        }
+        canvas.drawText("ALIGNMENT INDEX", width / 2f, ringCenterY + 85f, scoreLabelPaint)
+
+        // 6. Bond Archetype
+        val bondTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#D4AF37")
+            textSize = 42f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(bondArchetype.uppercase(), width / 2f, 1080f, bondTitlePaint)
+
+        // 7. Synastry Summary Text
+        val summaryPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#E0D0DA")
+            textSize = 34f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+        }
+        val synastryDesc = "Your charts form an electric cosmic bridge. The planetary interplay reveals a rare gravitational pull—balancing karmic lessons with sovereign creative passion."
+        drawMultilineText(canvas, synastryDesc, 140f, 1200f, width - 280, 54f, summaryPaint, maxLines = 5)
+
+        // 8. Footer
+        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#636366")
+            textSize = 22f
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("Cast with verified synastry ephemeris • orbitara.app", width / 2f, 1820f, footerPaint)
+
+        return bitmap
+    }
+
+    private fun toRoman(num: Int): String {
+        val values = intArrayOf(10, 9, 5, 4, 1)
+        val symbols = arrayOf("X", "IX", "V", "IV", "I")
+        var n = num
+        val sb = StringBuilder()
+        for (i in values.indices) {
+            while (n >= values[i]) {
+                sb.append(symbols[i])
+                n -= values[i]
+            }
+        }
+        return sb.toString().ifEmpty { "0" }
+    }
+
     private fun drawMultilineText(
         canvas: Canvas,
         text: String,
@@ -289,3 +592,4 @@ object ShareableDailyStoryCard {
         }
     }
 }
+

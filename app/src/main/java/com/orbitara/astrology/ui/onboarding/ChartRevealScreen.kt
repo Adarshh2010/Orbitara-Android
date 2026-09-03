@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -176,6 +177,8 @@ fun ChartRevealScreen(
         cast = true
 
         if (result is NatalChartResult.Success) {
+            com.orbitara.astrology.utils.SoundEffectEngine.playUnlock()
+            com.orbitara.astrology.utils.HapticManager.performMysticPulse(context)
             hook = runCatching {
                 CosmicOracleManager.generateOnboardingHook(profile, context)
             }.getOrNull()
@@ -370,15 +373,20 @@ fun ChartRevealScreen(
 @Composable
 private fun PlacementLine(label: String, sign: String, degree: String?) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.Bottom,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        com.orbitara.astrology.ui.components.PlanetSphereVisual(
+            planetName = label,
+            size = 24.dp
+        )
+        Spacer(modifier = Modifier.width(10.dp))
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
+            text = label.uppercase(),
+            style = OrbitaraEyebrow,
             color = LabelTertiary,
-            modifier = Modifier.padding(end = 12.dp, bottom = 4.dp),
+            modifier = Modifier.padding(end = 8.dp),
         )
         Text(
             text = sign.ifBlank { "\u2014" },
@@ -389,8 +397,8 @@ private fun PlacementLine(label: String, sign: String, degree: String?) {
             Text(
                 text = "  $degree",
                 style = MaterialTheme.typography.labelMedium,
-                color = LabelSecondary,
-                modifier = Modifier.padding(start = 6.dp, bottom = 4.dp),
+                color = com.orbitara.astrology.theme.AccentGold.copy(alpha = 0.85f),
+                modifier = Modifier.padding(start = 6.dp),
             )
         }
     }

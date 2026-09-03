@@ -426,17 +426,15 @@ private fun StreakHero(currentStreak: Int, nextDay: Int, previousDay: Int) {
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    imageVector = Icons.Rounded.LocalFireDepartment,
-                    contentDescription = null,
-                    tint = AccentOrange,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .graphicsLayer {
-                            scaleX = flameScale
-                            scaleY = flameScale
-                            alpha = flameAlpha
-                        },
+                com.orbitara.astrology.ui.components.CosmicStreakFlame(
+                    size = 54.dp,
+                    isActive = currentStreak > 0,
+                    emberCount = 6,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = flameScale
+                        scaleY = flameScale
+                        alpha = flameAlpha
+                    }
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(

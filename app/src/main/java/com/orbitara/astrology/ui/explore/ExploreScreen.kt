@@ -46,6 +46,7 @@ import com.orbitara.astrology.utils.rememberHapticFeedback
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
+@androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
 fun ExploreScreen(
     userProfile: UserProfile,
@@ -70,6 +71,7 @@ fun ExploreScreen(
     var showVastu by remember { mutableStateOf(false) }
     var showGemstones by remember { mutableStateOf(false) }
     var showComparisonSheet by remember { mutableStateOf(false) }
+    var showSoundSanctuary by remember { mutableStateOf(false) }
 
     // ── Celestial Events state ──
     val celestialEvents = remember { CosmicEventsRepository.displayEvents() }
@@ -113,11 +115,14 @@ fun ExploreScreen(
     var rawPlanets by remember { mutableStateOf<List<PlanetPosition>>(emptyList()) }
     var hasLiveTransitData by remember { mutableStateOf(false) }
     var transitError by remember { mutableStateOf<String?>(null) }
+    
+    var isRefreshing by remember { mutableStateOf(false) }
 
-    LaunchedEffect(todayKey) {
+    LaunchedEffect(todayKey, isRefreshing) {
         liveTransitStories = emptyList()
         hasLiveTransitData = false
         transitError = null
+        if (isRefreshing) kotlinx.coroutines.delay(1000)
         val now = AstrologyApiClient.nowForEphemeris()
         // The observer's current location, not their birth place, and no silent substitution of
         // New Delhi when geocoding fails — the previous `?: 28.6139 / ?: 77.2090` meant a user
@@ -253,19 +258,29 @@ fun ExploreScreen(
             }
             liveTransitStories = emptyList()
         }
+        if (isRefreshing) isRefreshing = false
     }
 
 
     val scrollState = rememberScrollState()
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        StarfieldBackground(modifier = Modifier.fillMaxSize())
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .verticalScroll(scrollState),
+        com.orbitara.astrology.ui.components.VideoBackground(
+            rawResId = com.orbitara.astrology.theme.CosmicVideo.EARTH_GLOBE,
+            modifier = Modifier.matchParentSize(),
+            overlayColor = com.orbitara.astrology.theme.CosmicVideo.EARTH_GLOBE_SCRIM
+        )
+        com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { isRefreshing = true },
+            modifier = Modifier.fillMaxSize()
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .verticalScroll(scrollState),
+            ) {
             AppleLargeTitle(
                 title = "Explore",
                 serifTitle = true,
@@ -815,6 +830,22 @@ fun ExploreScreen(
                             onNavigateToOrba()
                         }
                     )
+                    IosRowDivider(startIndent = 58.dp)
+                    IosListRow(
+                        title = "Sound Sanctuary",
+                        subtitle = "Solfeggio frequency bath & box breathing",
+                        leadingContent = {
+                            IosIconBadge(
+                                backgroundColor = AccentGold,
+                                icon = Icons.Rounded.Headphones,
+                                contentDescription = "Sound Sanctuary"
+                            )
+                        },
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Selection)
+                            showSoundSanctuary = true
+                        }
+                    )
                 }
             }
 
@@ -840,39 +871,63 @@ fun ExploreScreen(
                     ) {
                         row.forEachIndexed { _, zodiac ->
                             val globalIndex = zodiacSigns.indexOf(zodiac)
+                            val isUserSign = zodiac.name == sign?.name
+                            val elementColor = when (zodiac.element.lowercase()) {
+                                "fire" -> Color(0xFFFF7043)
+                                "earth" -> Color(0xFF81C784)
+                                "air" -> Color(0xFF80DEEA)
+                                "water" -> Color(0xFF64B5F6)
+                                else -> AccentGold
+                            }
+
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
                                     .background(
-                                        if (zodiac.name == sign?.name) SystemDarkGrouped
-                                        else SystemDarkElevated
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                if (isUserSign) AccentGold.copy(alpha = 0.22f) else elementColor.copy(alpha = 0.10f),
+                                                if (isUserSign) SystemDarkGrouped else SystemDarkElevated
+                                            )
+                                        )
                                     )
                                     .border(
-                                        1.dp,
-                                        if (zodiac.name == sign?.name) AccentGold.copy(alpha = 0.6f) else Color.Transparent,
-                                        RoundedCornerShape(CosmicRadius.Medium.dp)
+                                        width = if (isUserSign) 1.2.dp else 0.75.dp,
+                                        color = if (isUserSign) AccentGold.copy(alpha = 0.85f) else elementColor.copy(alpha = 0.28f),
+                                        shape = RoundedCornerShape(CosmicRadius.Medium.dp)
                                     )
                                     .pressable(haptic = HapticFeedbackType.Selection) {
                                         selectedZodiacIndex = globalIndex
                                     }
-                                    .padding(vertical = 14.dp),
+                                    .padding(vertical = 12.dp, horizontal = 4.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
-                                    Text(
-                                        text = zodiac.symbol,
-                                        fontSize = 24.sp,
-                                        color = if (zodiac.name == sign?.name) AccentIvory else LabelSecondary,
+                                    ZodiacVectorGlyph(
+                                        signName = zodiac.name,
+                                        size = 28.dp,
+                                        tint = if (isUserSign) AccentGold else AccentIvory,
+                                        showGlow = isUserSign
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = zodiac.name,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = LabelSecondary,
-                                        fontSize = 10.sp,
+                                        color = if (isUserSign) AccentGold else LabelPrimary,
+                                        fontWeight = if (isUserSign) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = zodiac.element.uppercase(),
+                                        style = OrbitaraEyebrow,
+                                        color = elementColor.copy(alpha = 0.75f),
+                                        fontSize = 7.5.sp,
+                                        letterSpacing = 0.6.sp
                                     )
                                 }
                             }
@@ -925,6 +980,7 @@ fun ExploreScreen(
             }
 
             Spacer(modifier = Modifier.height(130.dp))
+        }
         }
 
         // Zodiac Detail Bottom Sheet overlay
@@ -982,12 +1038,13 @@ fun ExploreScreen(
         }
 
         androidx.activity.compose.BackHandler(
-            enabled = showSoulMetrics || showVastu || showGemstones ||
+            enabled = showSoulMetrics || showVastu || showGemstones || showSoundSanctuary ||
                 selectedZodiacIndex >= 0 || activeStoryIndex != null ||
                 selectedCelestialEvent != null
         ) {
             when {
                 selectedCelestialEvent != null -> selectedCelestialEvent = null
+                showSoundSanctuary -> showSoundSanctuary = false
                 showSoulMetrics -> showSoulMetrics = false
                 showVastu -> showVastu = false
                 showGemstones -> showGemstones = false
@@ -1009,6 +1066,16 @@ fun ExploreScreen(
                     SubscriptionManager.autoSubmitQuestion.value = it
                     onNavigateToAsk()
                 }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = showSoundSanctuary,
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+        ) {
+            SoundSanctuaryScreen(
+                onBack = { showSoundSanctuary = false }
             )
         }
         

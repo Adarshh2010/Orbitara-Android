@@ -241,8 +241,8 @@ private fun KundaliSquare(
                 drawPath(path = selectedPoly, color = AccentGold.copy(alpha = 0.22f))
             }
 
-            val frameColor = SeparatorColor.copy(alpha = 0.85f)
-            val innerColor = SeparatorColor.copy(alpha = 0.6f)
+            val frameColor = AccentGold.copy(alpha = 0.70f)
+            val innerColor = AccentGold.copy(alpha = 0.40f)
             val frameWidth = (side * 0.0055f).coerceAtLeast(1.4.dp.toPx())
             val innerWidth = (side * 0.0035f).coerceAtLeast(1f)
 

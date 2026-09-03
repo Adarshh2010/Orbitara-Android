@@ -42,17 +42,11 @@ fun SetPartnerScreen(
     val context = LocalContext.current
     val haptic = rememberHapticFeedback()
 
-    // If partner is already set, they shouldn't be here, but just in case
-    LaunchedEffect(Unit) {
-        if (PartnerManager.hasPartner(context)) {
-            onNavigateBack()
-        }
-    }
-
-    var name by rememberSaveable { mutableStateOf("") }
-    var dayText by rememberSaveable { mutableStateOf("") }
-    var monthText by rememberSaveable { mutableStateOf("") }
-    var yearText by rememberSaveable { mutableStateOf("") }
+    val existingPartner = remember { PartnerManager.getPartner(context) }
+    var name by rememberSaveable { mutableStateOf(existingPartner?.name ?: "") }
+    var dayText by rememberSaveable { mutableStateOf(existingPartner?.birthDay?.takeIf { it > 0 }?.toString() ?: "") }
+    var monthText by rememberSaveable { mutableStateOf(existingPartner?.birthMonth?.takeIf { it > 0 }?.toString() ?: "") }
+    var yearText by rememberSaveable { mutableStateOf(existingPartner?.birthYear ?: "") }
     var errorMessage by remember { mutableStateOf("") }
 
     val day = dayText.toIntOrNull() ?: 0
@@ -120,7 +114,7 @@ fun SetPartnerScreen(
             Spacer(modifier = Modifier.height(60.dp)) // Extra push down
 
             Text(
-                text = "WHO HOLDS YOUR HEART?",
+                text = if (existingPartner != null) "UPDATE SACRED BOND" else "WHO HOLDS YOUR HEART?",
                 style = OrbitaraEyebrow,
                 color = Color(0xFFFF2D55),
                 fontSize = 12.sp,
@@ -130,7 +124,10 @@ fun SetPartnerScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "Add their details to unlock deep, unedited relationship truths. Choose carefully. You can only set this once.",
+                text = if (existingPartner != null)
+                    "Refine your partner's celestial details to recalibrate your cosmic synastry and relationship truths."
+                else
+                    "Add their details to unlock deep, unedited relationship truths and sacred synastry.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = LabelSecondary,
                 textAlign = TextAlign.Center,
@@ -273,6 +270,7 @@ fun SetPartnerScreen(
                             birthYear = yearText.trim()
                         )
                         PartnerManager.savePartner(context, profile)
+                        com.orbitara.astrology.utils.SoundEffectEngine.playChime()
                         haptic.play(HapticFeedbackType.CelestialResonance)
                         onPartnerLockedIn()
                     },
@@ -282,7 +280,7 @@ fun SetPartnerScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 
                 Text(
-                    text = "This action is permanent.",
+                    text = "Synastry calculated against your real natal chart.",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelTertiary,
                     modifier = Modifier.fillMaxWidth(),

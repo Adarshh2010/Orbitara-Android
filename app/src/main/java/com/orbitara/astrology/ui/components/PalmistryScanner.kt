@@ -758,18 +758,17 @@ private fun LivePalmCameraViewfinder(
                 )
             }
             
-            // Subtle Hand Silhouette in Center
+            // Holographic Biometric Hand Reticle
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(36.dp),
+                    .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.BackHand,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.18f),
-                    modifier = Modifier.size(90.dp)
+                BiometricHandReticle(
+                    size = 280.dp,
+                    laserScanProgress = laserProgress,
+                    isScanning = true
                 )
             }
             
@@ -1249,12 +1248,11 @@ private fun PalmAuraGauge(metrics: List<PalmMetric>, index: Int) {
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                imageVector = Icons.Rounded.BackHand,
-                contentDescription = null,
-                tint = LabelPrimary,
-                modifier = Modifier.size(48.dp)
+            BiometricHandReticle(
+                size = 46.dp,
+                isScanning = false
             )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "PALM INDEX",
                 style = MaterialTheme.typography.labelSmall,

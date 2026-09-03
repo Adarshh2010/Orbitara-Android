@@ -1,1 +1,0 @@
-# Orbitara Astrology - Privacy Policy

@@ -199,22 +199,10 @@ private fun MetricCard(slide: MetricSlide) {
                 color = AccentBlue,
             )
             Spacer(modifier = Modifier.height(12.dp))
-            Box(
-                modifier = Modifier
-                    .size(76.dp)
-                    .clip(CircleShape)
-                    .background(CardBackgroundElevated)
-                    .border(1.dp, AccentIvory.copy(alpha = 0.5f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = slide.number,
-                    style = MaterialTheme.typography.serifDisplayLarge,
-                    color = AccentIvory,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Normal
-                )
-            }
+            com.orbitara.astrology.ui.components.SacredNumerologySeal(
+                number = slide.number,
+                size = 92.dp
+            )
             Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = slide.subtitle,

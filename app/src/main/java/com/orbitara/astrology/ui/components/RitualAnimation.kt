@@ -119,77 +119,12 @@ fun RitualAnimation(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Planetary orbit canvas
+            // Sacred Celestial Invocation Portal
             Box(
                 modifier = Modifier.size(160.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val cx = size.width / 2
-                    val cy = size.height / 2
-                    val minDim = minOf(size.width, size.height)
-
-                    // Draw orbit rings (subtle)
-                    orbitRadii.forEachIndexed { i, radiusFraction ->
-                        val radius = minDim * radiusFraction
-                        drawCircle(
-                            color = SeparatorColor.copy(alpha = 0.15f),
-                            radius = radius,
-                            center = Offset(cx, cy),
-                            style = Stroke(width = 0.8f),
-                        )
-                    }
-
-                    // Draw center glow
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color(0xFFF5E6D3).copy(alpha = 0.3f * centerPulse),
-                                Color.Transparent,
-                            ),
-                            center = Offset(cx, cy),
-                            radius = minDim * 0.15f,
-                        ),
-                        radius = minDim * 0.15f,
-                        center = Offset(cx, cy),
-                    )
-
-                    // Draw center point
-                    drawCircle(
-                        color = Color(0xFFF5E6D3).copy(alpha = centerPulse),
-                        radius = 6f,
-                        center = Offset(cx, cy),
-                    )
-
-                    // Draw orbiting planets
-                    orbitAngles.forEachIndexed { i, angle ->
-                        val radius = minDim * orbitRadii[i]
-                        val rad = Math.toRadians(angle.toDouble())
-                        val px = cx + radius * cos(rad).toFloat()
-                        val py = cy + radius * sin(rad).toFloat()
-
-                        // Planet glow
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    planetColors[i].copy(alpha = 0.4f),
-                                    Color.Transparent,
-                                ),
-                                center = Offset(px, py),
-                                radius = planetSizes[i] * 3f,
-                            ),
-                            radius = planetSizes[i] * 3f,
-                            center = Offset(px, py),
-                        )
-
-                        // Planet body
-                        drawCircle(
-                            color = planetColors[i],
-                            radius = planetSizes[i],
-                            center = Offset(px, py),
-                        )
-                    }
-                }
+                CosmicPortalMandala(size = 150.dp)
             }
 
             Spacer(modifier = Modifier.height(20.dp))

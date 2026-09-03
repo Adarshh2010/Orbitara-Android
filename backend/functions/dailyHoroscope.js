@@ -581,6 +581,20 @@ function registerDailyHoroscopeRoutes(app, deps) {
       }
     }
   );
+
+  app.post(
+    '/horoscope/warm',
+    deps.verifyAuthenticatedRequest,
+    async (req, res) => {
+      try {
+        const summary = await warmSharedHoroscopes(deps);
+        return res.json({ success: true, summary });
+      } catch (error) {
+        console.error('Error in /horoscope/warm:', error.message);
+        return res.status(500).json({ error: error.message });
+      }
+    }
+  );
 }
 
 module.exports = {

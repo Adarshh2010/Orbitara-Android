@@ -71,39 +71,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
+@androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
 fun HomeScreen(
     userProfile: UserProfile,
     onAskQuestion: () -> Unit,
     onNavigateToVoid: () -> Unit,
+    onNavigateToTarot: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val motionPolicy = LocalMotionPolicy.current
-    // A profile with no derivable zodiac gets a recovery screen, not an empty one.
-    //
-    // This was `val sign = userProfile.zodiacSign ?: return`. Returning from a composable
-    // emits nothing, so the entire Home tab — the app's landing screen — rendered as a
-    // blank black rectangle with a bottom bar under it. No error, no spinner, nothing to
-    // tap. It is not a hypothetical state either: zodiacSign is derived from birthMonth and
-    // birthDay, and UserManager.loadProfile returns a profile as soon as it finds a *name*,
-    // so any profile whose date fields failed to restore lands here. A cloud restore that
-    // recovered partially produces exactly that shape.
-    //
-    // The recovery path sends the user to Profile, where the birth details can now be
-    // corrected, which is the only action that actually resolves the condition.
     val sign = userProfile.zodiacSign
     if (sign == null) {
         MissingBirthDateRecovery(modifier = modifier)
         return
     }
-    // The live sky, as a state machine rather than a list with a fabricated default.
-    //
-    // This was `var livePlanets by remember { mutableStateOf(weatherPlanets(userProfile)) }`,
-    // whose initial value was five bodies all placed in the user's own sun sign. That rendered
-    // on first frame, before any fetch, and again after every failure — see LiveSkyState for
-    // why that specific shape is impossible and why it was invisible to the people it misled.
-    //
-    // Loading is the honest initial state: nothing has been computed yet.
+
+    var isRefreshing by remember { mutableStateOf(false) }
+
     var liveSky by remember { mutableStateOf<LiveSkyState>(LiveSkyState.Loading) }
     var skyReloadToken by remember { mutableIntStateOf(0) }
     val livePlanets = liveSky.planetsOrEmpty
@@ -144,10 +129,17 @@ fun HomeScreen(
         StreakManager.initialize(context)
     }
 
-    LaunchedEffect(stableDateKey, skyReloadToken) {
-        liveSky = LiveSkyState.Loading
-        liveSky = withContext(Dispatchers.Default) {
-            LiveSkyRepository.currentSky(userProfile)
+    LaunchedEffect(stableDateKey, skyReloadToken, isRefreshing) {
+        try {
+            liveSky = LiveSkyState.Loading
+            if (isRefreshing) delay(1000)
+            liveSky = withContext(Dispatchers.Default) {
+                LiveSkyRepository.currentSky(userProfile)
+            }
+        } catch (e: Exception) {
+            // handle error state
+        } finally {
+            if (isRefreshing) isRefreshing = false
         }
     }
 
@@ -214,15 +206,23 @@ fun HomeScreen(
     val scrollState = rememberScrollState()
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        // Removed VideoBackground and StarfieldBackground for minimalism
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .verticalScroll(scrollState),
+        VideoBackground(
+            rawResId = com.orbitara.astrology.theme.CosmicVideo.EARTH_DAWN,
+            modifier = Modifier.fillMaxSize(),
+            overlayColor = com.orbitara.astrology.theme.CosmicVideo.EARTH_DAWN_SCRIM
+        )
+        com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { isRefreshing = true },
+            modifier = Modifier.fillMaxSize()
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .verticalScroll(scrollState),
+            ) {
+                Spacer(modifier = Modifier.height(16.dp))
 
             // ── Header / Greeting (Apple Large Title Layout) ──
                 Column(modifier = Modifier.fillMaxWidth().entrance(0, entrance)) {
@@ -277,16 +277,20 @@ fun HomeScreen(
                                     .padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = if (canRestore) Icons.Rounded.Restore
-                                                  else Icons.Rounded.LocalFireDepartment,
-                                    contentDescription = if (canRestore)
-                                        "Restore your ${streakState.recoverableStreak} day streak"
-                                    else
-                                        "Streak",
-                                    tint = streakTint,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                if (canRestore) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Restore,
+                                        contentDescription = "Restore your ${streakState.recoverableStreak} day streak",
+                                        tint = streakTint,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                } else {
+                                    com.orbitara.astrology.ui.components.CosmicStreakFlame(
+                                        size = 20.dp,
+                                        isActive = streakState.currentStreak > 0,
+                                        emberCount = 3
+                                    )
+                                }
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (canRestore) "Restore ${streakState.recoverableStreak}"
@@ -681,7 +685,13 @@ fun HomeScreen(
                         }
                     }
 
-
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                        com.orbitara.astrology.ui.components.DailyTarotCardWidget(
+                            userProfile = userProfile,
+                            onOpenFullTarot = onNavigateToTarot
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(28.dp))
                     Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
@@ -1027,6 +1037,14 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = LabelSecondary,
                             )
+                        }
+                        if (activeHoroscope.text.isNotBlank()) {
+                            com.orbitara.astrology.ui.components.CelestialVoiceButton(
+                                textToSpeak = activeHoroscope.text,
+                                utteranceId = "daily_horoscope_${todayDateString}",
+                                size = 36.dp
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
                         }
                         IconButton(
                             onClick = {
@@ -1591,6 +1609,7 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(32.dp))
                 }
             }
+        }
         }
         
         // Roadmap Overlay
