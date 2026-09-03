@@ -66,12 +66,25 @@ fun JournalScreen(
     var editingEntryId by remember { mutableStateOf<String?>(null) }
     var entryToDelete by remember { mutableStateOf<com.orbitara.astrology.ui.journal.JournalEntry?>(null) }
     var entryActionTarget by remember { mutableStateOf<com.orbitara.astrology.ui.journal.JournalEntry?>(null) }
+    
+    var isRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(isRefreshing) {
+        if (isRefreshing) {
+            kotlinx.coroutines.delay(1000)
+            isRefreshing = false
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
         StarfieldBackground(modifier = Modifier.fillMaxSize())
-        Column(
-            modifier = Modifier.fillMaxSize().statusBarsPadding()
+        com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { isRefreshing = true },
+            modifier = Modifier.fillMaxSize()
         ) {
+            Column(
+                modifier = Modifier.fillMaxSize().statusBarsPadding()
+            ) {
             // Header
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = CosmicSpacing.Medium.dp, vertical = CosmicSpacing.Medium.dp),
@@ -149,6 +162,7 @@ fun JournalScreen(
                     }
                 }
             }
+        }
         }
 
         // New Entry Sheet

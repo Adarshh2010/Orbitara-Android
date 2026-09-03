@@ -48,6 +48,10 @@ import com.orbitara.astrology.data.getZodiacByMonth
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.rounded.IosShare
+import com.orbitara.astrology.data.UserManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -226,6 +230,7 @@ fun CompatibilityMatcher(
         }
         delay(700)
         stage = CompatibilityStage.READY
+        com.orbitara.astrology.utils.SoundEffectEngine.playChime()
         haptic.play(HapticFeedbackType.Success)
     }
 
@@ -959,6 +964,55 @@ private fun ReadyPane(
             color = LabelTertiary,
             fontSize = 10.sp,
         )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val haptic = rememberHapticFeedback()
+
+        OutlinedButton(
+            onClick = {
+                haptic.play(HapticFeedbackType.Medium)
+                scope.launch(Dispatchers.IO) {
+                    val userProfile = UserManager.loadProfile(context) ?: return@launch
+                    val storyBmp = ShareableDailyStoryCard.createCompatibilityStoryBitmap(
+                        context = context,
+                        userProfile = userProfile,
+                        partnerName = partnerName,
+                        partnerSign = partnerSign,
+                        score = reading.overall,
+                        bondArchetype = reading.verdict
+                    )
+                    ImageShareHelper.shareBitmap(
+                        context = context,
+                        bitmap = storyBmp,
+                        cardType = "synastry_story",
+                        shareText = "Our celestial synastry alignment, calculated by Orbitara.",
+                        chooserTitle = "Share Your Compatibility Bond"
+                    )
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            shape = RoundedCornerShape(100.dp),
+            border = BorderStroke(1.dp, EnergyLove.copy(alpha = 0.6f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = EnergyLove)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.IosShare,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Share Match to Story",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.3.sp
+            )
+        }
 
         Spacer(modifier = Modifier.height(10.dp))
 

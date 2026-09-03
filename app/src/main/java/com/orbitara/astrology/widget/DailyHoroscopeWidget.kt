@@ -40,13 +40,15 @@ class DailyHoroscopeWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val profile = UserManager.loadProfile(context)
         val sign = profile?.zodiacSign?.name
-        val reading = sign?.let {
+        val reading = if (profile != null && sign != null) {
             DailyHoroscopeRepository.cached(
                 context = context,
-                signName = it,
+                signName = sign,
                 dateKey = DailyHoroscopeRepository.dateKeyOf(LocalDate.now()),
-            )
-        }
+            ) ?: runCatching {
+                DailyHoroscopeRepository.reading(context, profile)
+            }.getOrNull()
+        } else null
         val state = dailyWidgetState(sign, reading?.text)
         val title = when (state) {
             DailyWidgetState.Setup -> context.getString(R.string.widget_setup_title)
@@ -93,24 +95,24 @@ fun WidgetContent(title: String, body: String, questionLabel: String, questions:
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(Color(0xFF0F172A))
+            .background(Color(0xFF0C0E17))
             .padding(16.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Text(
             text = title,
-            style = TextStyle(color = androidx.glance.unit.ColorProvider(Color.White), fontWeight = FontWeight.Bold)
+            style = TextStyle(color = androidx.glance.unit.ColorProvider(Color(0xFFE5C07B)), fontWeight = FontWeight.Bold)
         )
         Spacer(modifier = GlanceModifier.height(8.dp))
         Text(
             text = body,
-            style = TextStyle(color = androidx.glance.unit.ColorProvider(Color.LightGray))
+            style = TextStyle(color = androidx.glance.unit.ColorProvider(Color(0xFFE2E4EE)))
         )
-        Spacer(modifier = GlanceModifier.height(16.dp))
+        Spacer(modifier = GlanceModifier.height(14.dp))
         
         Text(
             text = questionLabel,
-            style = TextStyle(color = androidx.glance.unit.ColorProvider(Color.White), fontWeight = FontWeight.Medium)
+            style = TextStyle(color = androidx.glance.unit.ColorProvider(Color(0xFFE5C07B)), fontWeight = FontWeight.Medium)
         )
         Spacer(modifier = GlanceModifier.height(8.dp))
         
@@ -119,14 +121,14 @@ fun WidgetContent(title: String, body: String, questionLabel: String, questions:
                 modifier = GlanceModifier
                     .fillMaxWidth()
                     .padding(bottom = 6.dp)
-                    .background(Color(0xFF1E293B))
+                    .background(Color(0xFF161926))
                     .clickable(actionRunCallback<LaunchAskAction>()),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = q,
                     modifier = GlanceModifier.padding(8.dp),
-                    style = TextStyle(color = androidx.glance.unit.ColorProvider(Color.White))
+                    style = TextStyle(color = androidx.glance.unit.ColorProvider(Color(0xFFCCCCCC)))
                 )
             }
         }

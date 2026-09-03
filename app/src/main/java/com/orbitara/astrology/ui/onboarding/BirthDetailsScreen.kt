@@ -64,8 +64,9 @@ fun BirthDetailsScreen(
     // Auto-reveal zodiac when valid date entered
     LaunchedEffect(selectedMonth, selectedDay) {
         if (selectedMonth in 1..12 && selectedDay in 1..31) {
-            delay(400)
+            delay(350)
             showZodiacReveal = true
+            com.orbitara.astrology.utils.SoundEffectEngine.playChime()
             delay(600)
             showPercentages = true
         }
@@ -206,20 +207,28 @@ fun BirthDetailsScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text(
-                                        text = sign.symbol,
-                                        style = MaterialTheme.typography.displayLarge,
-                                        color = AccentIvory,
+                                    com.orbitara.astrology.ui.components.ZodiacVectorGlyph(
+                                        signName = sign.name,
+                                        size = 46.dp,
+                                        tint = AccentGold,
+                                        showGlow = true
                                     )
-                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Spacer(modifier = Modifier.height(6.dp))
                                     Text(
                                         text = "Ah, a ${sign.name}!",
                                         style = MaterialTheme.typography.headlineMedium,
                                         color = LabelPrimary,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Bold,
                                         textAlign = TextAlign.Center,
                                     )
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                    // Living Astrological Constellation Map
+                                    com.orbitara.astrology.ui.components.ConstellationMapVisual(
+                                        signName = sign.name,
+                                        height = 110.dp,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(14.dp))
                                     Text(
                                         text = "${sign.name} energy reveals your unique cosmic blueprint... let's see what the stars hold.",
                                         style = MaterialTheme.typography.bodySmall,

@@ -115,10 +115,11 @@ fun ZodiacDetailSheet(
                             fontWeight = FontWeight.Bold,
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = sign.symbol,
-                            fontSize = 20.sp,
-                            color = LabelSecondary,
+                        ZodiacVectorGlyph(
+                            signName = sign.name,
+                            size = 22.dp,
+                            tint = AccentGold,
+                            showGlow = true
                         )
                     }
                     Text(
@@ -145,7 +146,15 @@ fun ZodiacDetailSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Sacred Constellation Starfield Map
+            ConstellationMapVisual(
+                signName = sign.name,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Element + Life Theme
             Row(

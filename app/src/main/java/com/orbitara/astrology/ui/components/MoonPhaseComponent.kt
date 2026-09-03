@@ -147,6 +147,7 @@ fun MoonPhaseComponent(
     // `remember` initialiser runs on the main thread during composition, so it landed as a
     // hitch the first time Home was drawn.
     var moonDataState by remember { mutableStateOf<MoonPhaseData?>(null) }
+    var showLunarCalendar by remember { mutableStateOf(false) }
 
     // The backend /moon-phase override is deliberately gone. It answered in UTC with no
     // latitude, longitude or timezone, so it could only ever return one global answer — and it
@@ -447,7 +448,49 @@ fun MoonPhaseComponent(
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Tap target for 30-Day Lunar Horizon Calendar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showLunarCalendar = true
+                    }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Explore,
+                        contentDescription = null,
+                        tint = AccentGold,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Explore 30-Day Lunar Horizon & Void Moon",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AccentGold,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = AccentGold,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
+    }
+
+    if (showLunarCalendar) {
+        LunarCalendarSheet(onDismiss = { showLunarCalendar = false })
     }
 }
 

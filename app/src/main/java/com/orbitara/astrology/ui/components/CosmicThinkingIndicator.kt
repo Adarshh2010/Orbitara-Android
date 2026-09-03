@@ -68,12 +68,7 @@ fun CosmicThinkingIndicator(modifier: Modifier = Modifier) {
         }
         Spacer(modifier = Modifier.width(10.dp))
 
-        val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.loading))
-        LottieAnimation(
-            composition = composition,
-            iterations = LottieConstants.IterateForever,
-            modifier = Modifier.size(24.dp)
-        )
+        CosmicPortalMandala(size = 20.dp)
     }
 }
 
@@ -90,12 +85,7 @@ fun CosmicEarthLoader(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.loading))
-        LottieAnimation(
-            composition = composition,
-            iterations = LottieConstants.IterateForever,
-            modifier = Modifier.size(90.dp)
-        )
+        CosmicPortalMandala(size = 88.dp)
         Spacer(modifier = Modifier.height(18.dp))
         Text(
             text = label,

@@ -178,6 +178,7 @@ fun CosmicAudioEnvironment() {
     DisposableEffect(lifecycleOwner) {
         // Start playing when the environment is mounted
         AmbientAudioEngine.initAndPlay(context)
+        SoundEffectEngine.init(context)
 
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -192,6 +193,7 @@ fun CosmicAudioEnvironment() {
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             AmbientAudioEngine.stopAndRelease()
+            SoundEffectEngine.release()
         }
     }
 }

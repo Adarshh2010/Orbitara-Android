@@ -334,6 +334,7 @@ fun BirthTimePlaceScreen(
                     text = "Continue",
                     onClick = {
                         haptic.play(HapticFeedbackType.Selection)
+                        com.orbitara.astrology.utils.SoundEffectEngine.playWhoosh()
                         keyboardController?.hide()
                         onTimePlaceCollected(getTimeString(), birthPlace)
                         onNext()

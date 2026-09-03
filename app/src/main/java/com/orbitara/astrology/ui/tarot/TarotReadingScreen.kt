@@ -38,6 +38,7 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import kotlin.math.cos
 import kotlin.math.sin
 import com.orbitara.astrology.ui.components.AnimatedCosmicAura
@@ -98,6 +99,8 @@ fun TarotReadingScreen(
 
     LaunchedEffect(allFlipped) {
         if (allFlipped && readingText == null) {
+            com.orbitara.astrology.utils.SoundEffectEngine.playUnlock()
+            haptic.play(HapticFeedbackType.CelestialResonance)
             isLoadingReading = true
             try {
                 val res = kotlinx.coroutines.withTimeoutOrNull(8000L) {
@@ -189,6 +192,7 @@ fun TarotReadingScreen(
                         onClick = {
                             if (!flippedStates[index]) {
                                 com.orbitara.astrology.utils.HapticManager.performTarotDraw(context)
+                                com.orbitara.astrology.utils.SoundEffectEngine.playCardFlip()
                                 flippedStates[index] = true
                             }
                         },
@@ -297,6 +301,51 @@ fun TarotReadingScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
                     )
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    // 1-Tap Viral Instagram / Social Story Export
+                    OutlinedButton(
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Medium)
+                            scope.launch(Dispatchers.IO) {
+                                val primaryCard = drawnCards.firstOrNull() ?: return@launch
+                                val storyBmp = com.orbitara.astrology.ui.components.ShareableDailyStoryCard.createTarotStoryBitmap(
+                                    context = context,
+                                    userProfile = userProfile,
+                                    card = primaryCard,
+                                    readingExcerpt = readingText?.take(280) ?: primaryCard.detailedMeaning
+                                )
+                                com.orbitara.astrology.ui.components.ImageShareHelper.shareBitmap(
+                                    context = context,
+                                    bitmap = storyBmp,
+                                    cardType = "tarot_story",
+                                    shareText = "My sacred Tarot reading for today, cast by Orbitara.",
+                                    chooserTitle = "Share Your Tarot Reading"
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .height(50.dp),
+                        shape = RoundedCornerShape(25.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, AccentGold.copy(alpha = 0.6f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentGold)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.IosShare,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Share Sacred Reading to Story",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.5.sp
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(80.dp))
                 }
@@ -466,23 +515,12 @@ private fun CardFrontFace(card: TarotCard, rotation: Float = 180f) {
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // Card sigil — Canvas-drawn star
-            Canvas(modifier = Modifier.size(32.dp)) {
-                val cx = size.width / 2f
-                val cy = size.height / 2f
-                val r = size.minDimension / 2.5f
-                val points = 6
-                val path = androidx.compose.ui.graphics.Path()
-                for (i in 0 until points * 2) {
-                    val rad = if (i % 2 == 0) r else r * 0.45f
-                    val angle = Math.PI / points * i - Math.PI / 2
-                    val x = cx + rad * cos(angle).toFloat()
-                    val y = cy + rad * sin(angle).toFloat()
-                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-                path.close()
-                drawPath(path, color = Color(0xFFD4A843), style = Stroke(width = 1f))
-            }
+            // Card sigil — Esoteric gold-leaf archetype artwork
+            TarotCardArtwork(
+                card = card,
+                size = 68.dp,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
 
             Spacer(modifier = Modifier.weight(1f))
 

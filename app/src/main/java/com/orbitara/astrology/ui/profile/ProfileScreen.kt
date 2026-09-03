@@ -148,6 +148,14 @@ fun ProfileScreen(
     }
     var selectedLanguage by remember { mutableStateOf(UserManager.getSelectedLanguage(context)) }
 
+    var isRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(isRefreshing) {
+        if (isRefreshing) {
+            kotlinx.coroutines.delay(1000)
+            isRefreshing = false
+        }
+    }
+
     LaunchedEffect(Unit) {
         CloudBackupManager.autoSync(context)
     }
@@ -196,12 +204,17 @@ fun ProfileScreen(
         } else if (showStreakRoadmap) {
             StreakRoadmapScreen(onClose = { showStreakRoadmap = false }, modifier = Modifier.fillMaxSize())
         } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .verticalScroll(profileScrollState),
+            com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = { isRefreshing = true },
+                modifier = Modifier.fillMaxSize()
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .verticalScroll(profileScrollState),
+                ) {
                 // Avatar + Name Card
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -934,6 +947,7 @@ fun ProfileScreen(
                 }
 
                 Spacer(modifier = Modifier.height(110.dp))
+            }
             }
         }
     }

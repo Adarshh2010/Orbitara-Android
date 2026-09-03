@@ -25,12 +25,10 @@ object PartnerManager {
     }
 
     /**
-     * Saves the partner profile.
-     * Enforces a strict one-time lock-in: if a partner already exists, this does nothing.
+     * Saves or updates the partner profile.
      */
-    fun savePartner(context: Context, partner: PartnerProfile) {
-        if (hasPartner(context)) {
-            // Partner is permanent and cannot be changed.
+    fun savePartner(context: Context, partner: PartnerProfile, allowUpdate: Boolean = true) {
+        if (!allowUpdate && hasPartner(context)) {
             return
         }
 
@@ -47,6 +45,10 @@ object PartnerManager {
             putString(KEY_YEAR, partner.birthYear.trim())
             apply()
         }
+    }
+
+    fun updatePartner(context: Context, partner: PartnerProfile) {
+        savePartner(context, partner, allowUpdate = true)
     }
 
     fun getPartner(context: Context): PartnerProfile? {

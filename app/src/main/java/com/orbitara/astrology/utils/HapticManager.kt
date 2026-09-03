@@ -6,10 +6,12 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
+import com.orbitara.astrology.R
 
 object HapticManager {
 
     fun performTarotDraw(context: Context) {
+        SoundEffectEngine.play(R.raw.sfx_card_flip)
         try {
             val vibrator = getVibrator(context) ?: return
             if (!vibrator.hasVibrator()) return
@@ -28,6 +30,7 @@ object HapticManager {
     }
 
     fun performSubtleTick(context: Context) {
+        SoundEffectEngine.play(R.raw.sfx_selection_tick)
         try {
             val vibrator = getVibrator(context) ?: return
             if (!vibrator.hasVibrator()) return
@@ -46,6 +49,7 @@ object HapticManager {
     }
 
     fun performSuccess(context: Context) {
+        SoundEffectEngine.play(R.raw.sfx_unlock_glow)
         try {
             val vibrator = getVibrator(context) ?: return
             if (!vibrator.hasVibrator()) return
@@ -66,6 +70,7 @@ object HapticManager {
     }
 
     fun performMysticPulse(context: Context) {
+        SoundEffectEngine.play(R.raw.sfx_deep_resonance)
         try {
             val vibrator = getVibrator(context) ?: return
             if (!vibrator.hasVibrator()) return

@@ -113,6 +113,14 @@ fun AskScreen(
     
     var inputQuery by remember { mutableStateOf("") }
     val chatState = rememberLazyListState()
+    
+    var isRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(isRefreshing) {
+        if (isRefreshing) {
+            kotlinx.coroutines.delay(1000)
+            isRefreshing = false
+        }
+    }
 
     // ── Preset Question Pool for Auto-Suggest ──
     // When the user types 3+ characters, matching questions appear as tappable chips.
@@ -444,18 +452,25 @@ fun AskScreen(
 
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        if (motionPolicy.allowAmbientParticles) {
-            StarfieldBackground(modifier = Modifier.matchParentSize())
-        }
+        com.orbitara.astrology.ui.components.VideoBackground(
+            rawResId = com.orbitara.astrology.theme.CosmicVideo.GALAXY_GOLD,
+            modifier = Modifier.matchParentSize(),
+            overlayColor = com.orbitara.astrology.theme.CosmicVideo.GALAXY_GOLD_SCRIM
+        )
 
         val isKeyboardOpen = WindowInsets.isImeVisible
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .imePadding(),
+        com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { isRefreshing = true },
+            modifier = Modifier.fillMaxSize()
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .imePadding(),
+            ) {
             // ── Top Header Actions Cluster ──
             Row(
                 modifier = Modifier
@@ -1172,6 +1187,7 @@ fun AskScreen(
                 }
             }
         }
+        }
         // ── Rate-limit snackbar ──
         AnimatedVisibility(
             visible = snackbarMessage != null,
@@ -1379,18 +1395,25 @@ private fun CosmosBubble(
                             )
                         }
 
-                        // Share button appears after typewriter completes
-                        if (!msg.showTypewriter && msg.text.length > 100) {
+                        // Spoken voice playback and Share button appear after typewriter completes
+                        if (!msg.showTypewriter && msg.text.length > 30) {
                             Spacer(modifier = Modifier.height(16.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Start
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "SHARE READING",
                                     style = OrbitaraEyebrow,
                                     color = AccentGold,
                                     modifier = Modifier.iosPressable(hapticType = HapticFeedbackType.Selection) { onShare(cleanText) }
+                                )
+
+                                com.orbitara.astrology.ui.components.CelestialVoiceButton(
+                                    textToSpeak = cleanText,
+                                    utteranceId = "chat_${msg.id}",
+                                    size = 32.dp
                                 )
                             }
                         }

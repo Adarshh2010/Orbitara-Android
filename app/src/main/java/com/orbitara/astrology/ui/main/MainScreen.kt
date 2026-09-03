@@ -26,7 +26,10 @@ import com.orbitara.astrology.utils.LocalMotionPolicy
 
 import com.orbitara.astrology.ui.components.PremiumOverlayDialogs
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(
+    ExperimentalLayoutApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class
+)
 @Composable
 fun MainScreen(
     userProfile: UserProfile,
@@ -151,35 +154,49 @@ fun MainScreen(
     Box(modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
             // Content area — directional slide based on tab index for iOS-grade feel
-            AnimatedContent(
-                targetState = selectedDestination,
-                transitionSpec = {
-                    if (motionPolicy.reduceMotion) {
-                        return@AnimatedContent fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                    }
-                    val isMovingRight = targetState.ordinal > initialState.ordinal
-                    val slideDistance = 60
-                    val enterSpec = spring<IntOffset>(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                    val fadeSpec = tween<Float>(220)
+            // Content area — HorizontalPager for swipe navigation
+            val pagerState = androidx.compose.foundation.pager.rememberPagerState(
+                initialPage = MainDestination.valueOf(selectedDestinationName).ordinal,
+                pageCount = { MainDestination.entries.size }
+            )
 
-                    (slideInHorizontally(enterSpec) { if (isMovingRight) slideDistance else -slideDistance } +
-                            fadeIn(fadeSpec)) togetherWith
-                            (slideOutHorizontally(tween(200)) { if (isMovingRight) -slideDistance else slideDistance } +
-                                    fadeOut(fadeSpec))
-                },
-                label = "tab_content",
-            ) { destination ->
-                // Each tab keeps its own saved state across switches. The key is the tab
-                // index, which is already this app's tab identity everywhere else.
+            // Sync external navigation changes (like BottomNavBar clicks) to the pager
+            LaunchedEffect(selectedDestinationName) {
+                val targetPage = MainDestination.valueOf(selectedDestinationName).ordinal
+                if (pagerState.currentPage != targetPage) {
+                    if (motionPolicy.reduceMotion) {
+                        pagerState.scrollToPage(targetPage)
+                    } else {
+                        pagerState.animateScrollToPage(targetPage)
+                    }
+                }
+            }
+
+            // Sync swipe gestures from the pager to the navigation state
+            LaunchedEffect(pagerState.currentPage, pagerState.isScrollInProgress) {
+                if (!pagerState.isScrollInProgress) {
+                    val visibleDestination = MainDestination.entries[pagerState.currentPage]
+                    if (selectedDestinationName != visibleDestination.name) {
+                        goToDestination(visibleDestination)
+                    }
+                }
+            }
+
+            androidx.compose.foundation.pager.HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = true
+            ) { pageIndex ->
+                val destination = MainDestination.entries[pageIndex]
+                
+                // Each tab keeps its own saved state across switches.
                 tabStateHolder.SaveableStateProvider(key = destination.name) {
                     when (destination) {
                         MainDestination.Home -> HomeScreen(
                             userProfile = userProfile,
                             onAskQuestion = { goToDestination(MainDestination.Ask) },
                             onNavigateToVoid = onNavigateToVoid,
+                            onNavigateToTarot = onNavigateToTarot,
                         )
                         MainDestination.Ask -> AskScreen(
                             userProfile = userProfile,
