@@ -102,18 +102,38 @@ async function reconcileRevenueCatUser(uid) {
 
   // Now, deal with Credits grant for ACTIVE PRO subscriptions
   if (isPro) {
-    // Generate a deterministic period ID based on subscription purchase date
-    // Or based on the current month relative to the original purchase date.
-    // For weekly, we grant based on each renewal.
+    // Grant credits once per billing period, not once per subscription lifetime.
+    //
+    // The old key was `sub_grant_{product}_{purchase_date}`, which never changes across
+    // renewals — so a user who subscribed in month 1 never received month 2's credits.
+    // The fix is a period-specific key that advances with each billing cycle:
+    //   weekly  → ISO week   (sub_grant_weekly_2026-W36)
+    //   monthly → year-month (sub_grant_monthly_2026-09)
+    //   annual  → year       (sub_grant_annual_2026)
+    //
+    // Idempotency is preserved: the same period string always produces the same key,
+    // so retries within a period are harmless.
+    const plan = subscriptionPlanForProduct(premiumProductId);
+    const now = new Date();
+    let periodId;
+    if (plan === 'weekly') {
+      // ISO week: the Thursday-based week number
+      const jan4 = new Date(now.getFullYear(), 0, 4);
+      const daysSinceJan4 = Math.floor((now - jan4) / 86400000);
+      const weekNum = Math.ceil((daysSinceJan4 + jan4.getDay() + 1) / 7);
+      periodId = `${now.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
+    } else if (plan === 'annual') {
+      periodId = `${now.getFullYear()}`;
+    } else {
+      // monthly (default)
+      periodId = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
     
-    // Simplest reliable way for RevenueCat: use the `purchase_date` of the entitlement to identify the current period
-    const purchaseDate = premiumEntitlement.purchase_date; 
-    const idempotencyKey = `sub_grant_${premiumProductId}_${purchaseDate}`;
-    
+    const idempotencyKey = `sub_grant_${plan}_${periodId}`;
     const grantAmount = subscriptionCreditGrantFor(premiumProductId);
 
-    // We can safely try granting, if it's already granted for this period, it will be skipped by idempotency
-    await grantCredits(uid, grantAmount, `Subscription Grant: ${premiumProductId}`, idempotencyKey);
+    // Safe to call on every reconciliation — if already granted for this period, skipped.
+    await grantCredits(uid, grantAmount, `Subscription Grant: ${plan} (${periodId})`, idempotencyKey);
   }
 
   // Check one-time purchases from non-subscriptions

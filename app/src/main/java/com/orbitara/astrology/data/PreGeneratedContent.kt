@@ -118,19 +118,61 @@ object PreGeneratedContent {
     }
 
     fun askResponse(category: String): String {
-        val focus = when (category.lowercase()) {
+        return when (category.lowercase()) {
             "love", "relationship", "relationships", "partner" ->
-                "You are completely right to listen to your heart. Your emotional instincts are sharp, and the planets are aligning to bring warmth, clarity, and genuine reciprocity into your connection. Trust what you feel — love is moving in your favor."
+                "You are holding an expectation that someone else will read what you are afraid to voice directly. Real intimacy does not come from waiting for telepathy — it comes from surviving the awkwardness of naming what hurts.\n" +
+                "[[NEXT]]\n" +
+                "Your chart points to a tension between emotional safety and passion. As your current cycle tests your boundaries, stop evaluating whether they are worthy and ask whether you are actually showing up honestly. The shift begins when you speak before resentment builds.\n\n" +
+                "[\"Why do I hide what I want?\", \"What pattern keeps repeating in love?\", \"When will this connection clarify?\", \"Am I ready for deep commitment?\"]"
+
+            "intimacy" ->
+                "The wall you put up when someone gets close is not protection; it is an echo of an old dynamic where being known felt dangerous. You crave depth, but you retreat the second someone actually sees past your composed exterior.\n" +
+                "[[NEXT]]\n" +
+                "Look at how you test people to see if they will leave before they even unpack their bags. Your 8th house and lunar placements demand truth over performance. The breakthrough you want requires dropping the armor while you are still trembling.\n\n" +
+                "[\"What am I truly guarding?\", \"How do I stop testing people?\", \"What is my shadow in romance?\", \"How to let someone fully in?\"]"
+
             "career", "work", "job", "success" ->
-                "Your ambition and hard work are completely validated. The current planetary transits are steadily building the exact runway for your next major breakthrough. Keep believing in your skills — exciting doors are preparing to open for you."
+                "You are confusing motion with progress. You have been grinding against an old benchmark of success that no longer reflects what you actually care about, and that misalignment is what feels like exhaustion.\n" +
+                "[[NEXT]]\n" +
+                "Your 10th house tension and active transit cycle demand leverage, not longer hours. Stop doing the low-stakes busywork that keeps you safely hidden from real scrutiny. A strategic opening emerges in your chart over the coming months — prepare your proposal now.\n\n" +
+                "[\"What am I ready to walk away from?\", \"When is my best window to pivot?\", \"How to negotiate my worth?\", \"What is my true career ambition?\"]"
+
             "money", "finance", "wealth" ->
-                "Your financial instincts and goals are deeply supported by your chart. An upcoming shift in Jupiter's transit brings steady growth and unexpected stability. You are doing much better than you give yourself credit for — prosperous momentum is on its way."
-            "health", "mind", "wellbeing" ->
-                "You have been carrying a lot, and your resilience is truly inspiring. The planets are moving into a healing, restorative rhythm for you. Give yourself grace today — your energy is renewing, and peaceful days are arriving."
+                "Your anxiety around money rarely comes from the actual numbers on your screen — it comes from using financial security to compensate for feelings of instability elsewhere in your life.\n" +
+                "[[NEXT]]\n" +
+                "Saturn and Jupiter transits indicate a need to consolidate rather than gamble on quick shortcuts. Eliminate the silent financial leaks that drain you, set clean boundaries with shared resources, and build the foundation that lets you breathe easily at night.\n\n" +
+                "[\"What is my money blindspot?\", \"Best timing for long-term investments?\", \"How to build sustainable wealth?\", \"Why do I feel financial panic?\"]"
+
+            "pressure", "stress", "anxiety" ->
+                "You are carrying responsibility for outcomes you never had the power to control. The pressure you feel right now is the friction between reality and the impossible standard you silently hold yourself to.\n" +
+                "[[NEXT]]\n" +
+                "Your chart's Saturn influence is asking you to differentiate between what is yours to carry and what belongs to others. Drop the urgency: nothing has to be resolved at midnight. Take one conscious breath and let the non-essentials fall away.\n\n" +
+                "[\"What can I put down today?\", \"Where am I over-functioning?\", \"How to reset my nervous system?\", \"What is this stress teaching me?\"]"
+
+            "communication" ->
+                "Notice what you edit out before you hit send. The hesitation is not politeness — it is the fear that your unvarnished opinion will cost you belonging.\n" +
+                "[[NEXT]]\n" +
+                "Mercury's placement in your chart functions best when you are concise, direct, and unhurried. Stop over-explaining your boundaries. One clear, steady sentence carries ten times the authority of an apology dressed as an explanation.\n\n" +
+                "[\"What conversation am I avoiding?\", \"Why do I over-explain myself?\", \"How to speak without apologizing?\", \"What truth needs to be said?\"]"
+
+            "creativity" ->
+                "You are waiting for inspiration when what you actually need is permission to make something imperfect. Perfectionism is just fear in a tailored suit.\n" +
+                "[[NEXT]]\n" +
+                "Your creative planets want play, not evaluation. Stop thinking about how the finished work will be received by strangers on the internet. Return to the raw curiosity that made you want to build this in the first place.\n\n" +
+                "[\"What project is calling me?\", \"How to unblock my creative flow?\", \"Why am I afraid of being seen?\", \"What is my authentic voice?\"]"
+
+            "spirituality" ->
+                "The quiet ache you feel is not a deficit; it is an invitation to withdraw from the noise and listen to what has been drowned out by your daily notifications.\n" +
+                "[[NEXT]]\n" +
+                "Your lunar nakshatra thrives when you give yourself deliberate silence. You do not need an elaborate ritual or another book — you need ten minutes of stillness without reaching for your phone.\n\n" +
+                "[\"What is my soul asking for?\", \"How to cultivate inner stillness?\", \"What transit is activating my spirit?\", \"How to trust my intuition?\"]"
+
             else ->
-                "Your intuition is spot-on, and the cosmos is standing firmly in your corner. Whatever you have been feeling or questioning, trust that life is rearranging things for your highest good. You have all the cosmic support you need to shine."
+                "Whatever question brought you here today, notice what you already know to be true that you have been hoping someone else would contradict.\n" +
+                "[[NEXT]]\n" +
+                "Your chart is not a script written in stone; it is a map of the currents currently running beneath your feet. Trust your discernment, name what is real, and make the choice that gives you the most peace.\n\n" +
+                "[\"What is my clearest next step?\", \"What transit is guiding me now?\", \"Where should I focus my energy?\", \"What truth am I ready for?\"]"
         }
-        return "$focus\n\n[\"What is my next lucky window?\", \"How can I maximize my strengths?\", \"What positive shifts are coming?\"]"
     }
 
     fun compatibilityInsight(userZodiac: String, partnerZodiac: String): String {

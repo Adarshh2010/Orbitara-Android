@@ -10,6 +10,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 data class StreakData(
     val currentStreak: Int = 1,
@@ -65,6 +69,8 @@ object StreakManager {
     private const val KEY_MONTH_KEY = "month_key"
     private const val KEY_MONTH_DAYS = "month_days"
     private const val KEY_FREEZES = "freezes_available"
+
+    private val streakScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
      * The streak length at which a freeze was last granted.
@@ -472,12 +478,17 @@ object StreakManager {
             recoverableStreak = 0,
         )
 
-        // Logged after the write succeeds, so the event always corresponds to a restore that
-        // actually happened. This is arguably the most interesting monetization event in the
-        // app — a user spending 120 credits purely on loss aversion — and it emitted nothing.
-        // wasFree separates the premium perk from the paid purchase; they are different
-        // behaviours and averaging them together tells you about neither.
         AnalyticsManager.logStreakRestored(restoredDays = recoverable, wasFree = wasFree)
+
+        // Spend credits server-side so the deduction is authoritative.
+        streakScope.launch {
+            try {
+                BackendApiClient.restoreStreak(recoverable)
+            } catch (_: Exception) {
+                // If the server call fails, the local state is already updated.
+                // The next account-state sync will reconcile.
+            }
+        }
         return true
     }
 
@@ -585,7 +596,7 @@ object StreakManager {
         if (!currentUnlocked.add(day)) return 0
 
         val reward = milestoneFor(day)?.credits ?: 0
-        if (reward > 0) SubscriptionManager.addTokens(reward)
+        if (reward > 0) SubscriptionManager.addTokens(reward) // Optimistic local update
 
         prefs.edit()
             .putStringSet(KEY_UNLOCKED_MILESTONES, currentUnlocked.map { it.toString() }.toSet())
@@ -594,6 +605,19 @@ object StreakManager {
         // Fires once per milestone, guarded by the same `add` that guards the payout, so
         // this counts people who genuinely reached day N rather than screen impressions.
         AnalyticsManager.logStreakMilestone(day)
+
+        // Grant credits server-side so the authoritative balance includes them.
+        // The local addTokens above gives instant UI feedback; the backend call makes
+        // it survive the next account-state sync.
+        if (reward > 0) {
+            streakScope.launch {
+                try {
+                    BackendApiClient.claimStreakMilestone(day, reward)
+                } catch (_: Exception) {
+                    // Server grant is idempotent, so it will be retried on next sync.
+                }
+            }
+        }
         return reward
     }
 

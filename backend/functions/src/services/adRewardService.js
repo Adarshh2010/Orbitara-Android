@@ -88,7 +88,9 @@ async function verifyAdMobSsvRequest(req) {
   
   let valid = false;
   try {
-     valid = verifier.verify(keyInfo.pem, Buffer.from(signature, 'base64')); // Web-safe base64 decoding usually needed
+     // AdMob uses web-safe base64 (URL encoding replaces + with - and / with _)
+     const sigBuf = Buffer.from(signature.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+     valid = verifier.verify(keyInfo.pem, sigBuf);
   } catch (e) {
      valid = false;
   }
@@ -97,7 +99,15 @@ async function verifyAdMobSsvRequest(req) {
   
   const customData = url.searchParams.get('custom_data');
   if (customData) {
-     const parsed = JSON.parse(customData);
+     let parsed;
+     try {
+       parsed = JSON.parse(customData);
+     } catch (_) {
+       return { signatureValid: true, reward: null };
+     }
+     if (typeof parsed?.uid !== 'string' || !parsed.uid.trim()) {
+       return { signatureValid: true, reward: null };
+     }
      return { 
        signatureValid: true, 
        reward: { 

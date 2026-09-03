@@ -7,22 +7,24 @@ import java.io.File
 class EmojiAuditTest {
 
     private val allowedSymbols = setOf(
-        '♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓',
-        '☉', '☽', '☿', '♀', '♂', '♃', '♄', '♅', '♆', '♇', '⛢', '☄', '☊', '☋',
-        '☌', '⚹', '☍', '△', '□',
-        '↑', '─', '═', '✕'
+        '♈'.code, '♉'.code, '♊'.code, '♋'.code, '♌'.code, '♍'.code, '♎'.code, '♏'.code, '♐'.code, '♑'.code, '♒'.code, '♓'.code,
+        '☉'.code, '☽'.code, '☿'.code, '♀'.code, '♂'.code, '♃'.code, '♄'.code, '♅'.code, '♆'.code, '♇'.code, '⛢'.code, '☄'.code, '☊'.code, '☋'.code,
+        '☌'.code, '⚹'.code, '☍'.code, '△'.code, '□'.code,
+        '✦'.code, 0x26B7 /* Chiron ⚷ */, 0x26B8 /* Lilith ⚸ */,
+        0x1F311, 0x1F312, 0x1F313, 0x1F314, 0x1F315, 0x1F316, 0x1F317, 0x1F318, // Astronomical moon phases for widget & lunar sheet
+        '↑'.code, '─'.code, '═'.code, '✕'.code
     )
 
     private fun isPictographicEmoji(codePoint: Int): Boolean {
-        if (allowedSymbols.contains(codePoint.toChar())) return false
+        if (allowedSymbols.contains(codePoint)) return false
 
         // Check Unicode ranges for pictographic emojis
         // U+1F300-U+1FAFF (Misc Symbols and Pictographs, Emoticons, Transport, Supplemental, etc.)
         // U+2600-U+27BF (Misc Symbols, Dingbats, except allowed astro symbols)
         // U+FE0F (Variation Selector-16)
         if (codePoint in 0x1F300..0x1FAFF) return true
-        if (codePoint in 0x2600..0x27BF && !allowedSymbols.contains(codePoint.toChar())) return true
-        if (codePoint in 0x2B00..0x2BFF && !allowedSymbols.contains(codePoint.toChar())) return true
+        if (codePoint in 0x2600..0x27BF && !allowedSymbols.contains(codePoint)) return true
+        if (codePoint in 0x2B00..0x2BFF && !allowedSymbols.contains(codePoint)) return true
         if (codePoint == 0xFE0F) return true
 
         return false

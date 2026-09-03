@@ -68,9 +68,6 @@ fun ExploreScreen(
     val liveSkyUnavailable = stringResource(R.string.live_sky_unavailable)
 
     var showSoulMetrics by remember { mutableStateOf(false) }
-    var showVastu by remember { mutableStateOf(false) }
-    var showGemstones by remember { mutableStateOf(false) }
-    var showComparisonSheet by remember { mutableStateOf(false) }
     var showSoundSanctuary by remember { mutableStateOf(false) }
 
     // ── Celestial Events state ──
@@ -546,6 +543,47 @@ fun ExploreScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
+            // ── LIVE SKY (Planetary Positions — Moved from Home) ──
+            val liveSky: LiveSkyState = remember(hasLiveTransitData, rawPlanets, transitError) {
+                when {
+                    hasLiveTransitData && rawPlanets.isNotEmpty() -> LiveSkyState.Live(
+                        planets = rawPlanets,
+                        source = LiveSkyState.Source.ON_DEVICE,
+                        computedAtMs = System.currentTimeMillis()
+                    )
+                    transitError != null -> LiveSkyState.Unavailable(transitError ?: "Live sky unavailable")
+                    else -> LiveSkyState.Loading
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CosmicSpacing.Medium.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "LIVE SKY • CURRENT TRANSITS",
+                    style = OrbitaraEyebrow,
+                    color = LabelSecondary,
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            when (liveSky) {
+                is LiveSkyState.Loading -> LiveSkyLoadingRow()
+                is LiveSkyState.Unavailable -> Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                    LiveSkyUnavailableCard(reason = liveSky.reason, onRetry = { isRefreshing = true })
+                }
+                is LiveSkyState.Live -> LiveSkyPlanetRow(
+                    sky = liveSky,
+                    onSelect = { p ->
+                        val idx = liveTransitStories.indexOfFirst { it.name.equals(p.name, ignoreCase = true) }
+                        if (idx >= 0) activeStoryIndex = idx
+                    }
+                )
+            }
+
             Spacer(modifier = Modifier.height(32.dp))
 
             ExploreSectionHeading(
@@ -776,42 +814,30 @@ fun ExploreScreen(
                         },
                         trailingContent = { ProBadge() },
                         onClick = {
-                            haptic.play(HapticFeedbackType.Medium)
                             if (isPremium) showSoulMetrics = true else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology"))
                         }
                     )
                     IosRowDivider(startIndent = 58.dp)
                     IosListRow(
-                        title = "Vastu Insights",
-                        subtitle = "Harmonious living spaces",
-                        leadingContent = {
-                            IosIconBadge(
-                                backgroundColor = Color(0xFF34C759),
-                                icon = Icons.Rounded.Home,
-                                contentDescription = "Vastu Insights"
-                            )
-                        },
-                        trailingContent = { ProBadge() },
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Medium)
-                            if (isPremium) showVastu = true else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Vastu Insights"))
-                        }
-                    )
-                    IosRowDivider(startIndent = 58.dp)
-                    IosListRow(
-                        title = "Gemstones",
-                        subtitle = "Personalized stone recommendations",
+                        title = "Intimacy Inquiry",
+                        subtitle = "Vulnerability, desire, and shadow in connections",
                         leadingContent = {
                             IosIconBadge(
                                 backgroundColor = AccentPurple,
-                                icon = Icons.Rounded.Star,
-                                contentDescription = "Gemstones"
+                                icon = Icons.Rounded.Favorite,
+                                contentDescription = "Intimacy Inquiry"
                             )
                         },
                         trailingContent = { ProBadge() },
                         onClick = {
                             haptic.play(HapticFeedbackType.Medium)
-                            if (isPremium) showGemstones = true else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Gemstones"))
+                            if (isPremium) {
+                                SubscriptionManager.autoSubmitQuestion.value = "What is my biggest vulnerability in intimacy?"
+                                SubscriptionManager.autoCategory.value = "Love"
+                                onNavigateToAsk()
+                            } else {
+                                SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy Inquiry"))
+                            }
                         }
                     )
                     IosRowDivider(startIndent = 58.dp)
@@ -851,7 +877,7 @@ fun ExploreScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // Zodiac Deep Dives
+            // Zodiac Deep Dives — Sleek horizontal carousel
             Text(
                 text = "ZODIAC SIGNS",
                 style = OrbitaraEyebrow,
@@ -860,122 +886,75 @@ fun ExploreScreen(
             )
             Spacer(modifier = Modifier.height(12.dp))
 
-            Column(
-                modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                zodiacSigns.chunked(4).forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        row.forEachIndexed { _, zodiac ->
-                            val globalIndex = zodiacSigns.indexOf(zodiac)
-                            val isUserSign = zodiac.name == sign?.name
-                            val elementColor = when (zodiac.element.lowercase()) {
-                                "fire" -> Color(0xFFFF7043)
-                                "earth" -> Color(0xFF81C784)
-                                "air" -> Color(0xFF80DEEA)
-                                "water" -> Color(0xFF64B5F6)
-                                else -> AccentGold
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                if (isUserSign) AccentGold.copy(alpha = 0.22f) else elementColor.copy(alpha = 0.10f),
-                                                if (isUserSign) SystemDarkGrouped else SystemDarkElevated
-                                            )
-                                        )
-                                    )
-                                    .border(
-                                        width = if (isUserSign) 1.2.dp else 0.75.dp,
-                                        color = if (isUserSign) AccentGold.copy(alpha = 0.85f) else elementColor.copy(alpha = 0.28f),
-                                        shape = RoundedCornerShape(CosmicRadius.Medium.dp)
-                                    )
-                                    .pressable(haptic = HapticFeedbackType.Selection) {
-                                        selectedZodiacIndex = globalIndex
-                                    }
-                                    .padding(vertical = 12.dp, horizontal = 4.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    ZodiacVectorGlyph(
-                                        signName = zodiac.name,
-                                        size = 28.dp,
-                                        tint = if (isUserSign) AccentGold else AccentIvory,
-                                        showGlow = isUserSign
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = zodiac.name,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isUserSign) AccentGold else LabelPrimary,
-                                        fontWeight = if (isUserSign) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = zodiac.element.uppercase(),
-                                        style = OrbitaraEyebrow,
-                                        color = elementColor.copy(alpha = 0.75f),
-                                        fontSize = 7.5.sp,
-                                        letterSpacing = 0.6.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // ── The Orbitara Standard & Ephemeris FAQ (Subtle, un-highlighted line) ──
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = CosmicSpacing.Medium.dp)
-                    .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-                    .background(SystemDarkElevated)
-                    .border(0.5.dp, SeparatorColor, RoundedCornerShape(CosmicRadius.Medium.dp))
-                    .iosPressable(hapticType = HapticFeedbackType.Light) {
-                        showComparisonSheet = true
-                    }
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = CosmicSpacing.Medium.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Astronomical Ephemeris & Standards",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = LabelPrimary,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "How Orbitara calculates reality vs. generic astrology apps",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LabelTertiary
-                        )
+                zodiacSigns.forEach { zodiac ->
+                    val globalIndex = zodiacSigns.indexOf(zodiac)
+                    val isUserSign = zodiac.name == sign?.name
+                    val elementColor = when (zodiac.element.lowercase()) {
+                        "fire" -> Color(0xFFFF7043)
+                        "earth" -> Color(0xFF81C784)
+                        "air" -> Color(0xFF80DEEA)
+                        "water" -> Color(0xFF64B5F6)
+                        else -> AccentGold
                     }
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = "Read standard",
-                        tint = LabelTertiary,
-                        modifier = Modifier.size(18.dp)
-                    )
+
+                    Box(
+                        modifier = Modifier
+                            .width(82.dp)
+                            .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        if (isUserSign) AccentGold.copy(alpha = 0.22f) else elementColor.copy(alpha = 0.10f),
+                                        if (isUserSign) SystemDarkGrouped else SystemDarkElevated
+                                    )
+                                )
+                            )
+                            .border(
+                                width = if (isUserSign) 1.2.dp else 0.75.dp,
+                                color = if (isUserSign) AccentGold.copy(alpha = 0.85f) else elementColor.copy(alpha = 0.28f),
+                                shape = RoundedCornerShape(CosmicRadius.Medium.dp)
+                            )
+                            .pressable(haptic = HapticFeedbackType.Selection) {
+                                selectedZodiacIndex = globalIndex
+                            }
+                            .padding(vertical = 14.dp, horizontal = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            ZodiacVectorGlyph(
+                                signName = zodiac.name,
+                                size = 26.dp,
+                                tint = if (isUserSign) AccentGold else AccentIvory,
+                                showGlow = isUserSign
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = zodiac.name,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isUserSign) AccentGold else LabelPrimary,
+                                fontWeight = if (isUserSign) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = zodiac.element.uppercase(),
+                                style = OrbitaraEyebrow,
+                                color = elementColor.copy(alpha = 0.75f),
+                                fontSize = 8.sp,
+                                letterSpacing = 0.6.sp
+                            )
+                        }
+                    }
                 }
             }
 
@@ -1012,18 +991,7 @@ fun ExploreScreen(
                 onDismiss = { activeStoryIndex = null }
             )
         }
-        
-        // Back closes whichever full-screen overlay is open, before MainScreen's tab
-        // handler ever sees the press.
-        //
-        // These three screens, the zodiac sheet and the planet story are all rendered as
-        // overlays inside this tab rather than as navigation destinations, so they had no
-        // back handling at all. A back press fell through to MainScreen, which switched to
-        // Home and disposed this entire tab — so the user lost the overlay AND the screen
-        // behind it, and the only documented way out was a small X in the corner.
-        //
-        // Ordered most-recent-first is unnecessary here because only one can be open at a
-        // time: each is opened by a mutually exclusive tap in the Premium Reports list.
+
         // Celestial Event Detail Bottom Sheet
         selectedCelestialEvent?.let { event ->
             CelestialEventDetailSheet(
@@ -1038,7 +1006,7 @@ fun ExploreScreen(
         }
 
         androidx.activity.compose.BackHandler(
-            enabled = showSoulMetrics || showVastu || showGemstones || showSoundSanctuary ||
+            enabled = showSoulMetrics || showSoundSanctuary ||
                 selectedZodiacIndex >= 0 || activeStoryIndex != null ||
                 selectedCelestialEvent != null
         ) {
@@ -1046,8 +1014,6 @@ fun ExploreScreen(
                 selectedCelestialEvent != null -> selectedCelestialEvent = null
                 showSoundSanctuary -> showSoundSanctuary = false
                 showSoulMetrics -> showSoulMetrics = false
-                showVastu -> showVastu = false
-                showGemstones -> showGemstones = false
                 activeStoryIndex != null -> activeStoryIndex = null
                 selectedZodiacIndex >= 0 -> selectedZodiacIndex = -1
             }
@@ -1077,42 +1043,6 @@ fun ExploreScreen(
             SoundSanctuaryScreen(
                 onBack = { showSoundSanctuary = false }
             )
-        }
-        
-        AnimatedVisibility(
-            visible = showVastu,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-        ) {
-            VastuInsightsScreen(
-                userProfile = userProfile,
-                onBack = { showVastu = false },
-                onAskQuestion = {
-                    showVastu = false
-                    SubscriptionManager.autoSubmitQuestion.value = it
-                    onNavigateToAsk()
-                }
-            )
-        }
-        
-        AnimatedVisibility(
-            visible = showGemstones,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-        ) {
-            GemstoneRecommendationsScreen(
-                userProfile = userProfile,
-                onBack = { showGemstones = false },
-                onAskQuestion = {
-                    showGemstones = false
-                    SubscriptionManager.autoSubmitQuestion.value = it
-                    onNavigateToAsk()
-                }
-            )
-        }
-
-        if (showComparisonSheet) {
-            OrbitaraComparisonSheet(onDismiss = { showComparisonSheet = false })
         }
     }
 }
