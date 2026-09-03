@@ -530,33 +530,7 @@ object BackendApiClient {
             }
         }
 
-    /**
-     * Fetch Live Real-Time Astronomical Moon Phase Data from Backend Proxy
-     */
-    suspend fun fetchLiveMoonPhase(): JSONObject? = withContext(Dispatchers.IO) {
-        if (!isBackendAvailable()) {
-            return@withContext null
-        }
-        try {
-            val request = Request.Builder()
-                .url("$BACKEND_URL/moon-phase")
-                .withStandardHeaders()
-                .get()
-                .build()
 
-            client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val responseBody = response.body?.string()
-                    if (responseBody != null) {
-                        return@withContext JSONObject(responseBody)
-                    }
-                }
-            }
-            null
-        } catch (e: Exception) {
-            null
-        }
-    }
     
     /**
      * Analyze Palm photo using backend OpenRouter Vision API (/palmistry)
@@ -574,6 +548,7 @@ object BackendApiClient {
             val jsonBody = JSONObject().apply {
                 put("base64Image", base64Image)
                 put("userName", userName)
+                put("requestId", java.util.UUID.randomUUID().toString())
             }
 
             val request = Request.Builder()
@@ -641,6 +616,73 @@ object BackendApiClient {
                 }
             }
             null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Claim a streak milestone reward server-side.
+     *
+     * Idempotent: the backend keys on the milestone day number, so calling this
+     * multiple times for the same day is a no-op after the first.
+     */
+    suspend fun claimStreakMilestone(day: Int, credits: Int): AccountState? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext null
+        try {
+            val jsonBody = JSONObject().apply {
+                put("day", day)
+                put("credits", credits)
+            }
+            val request = Request.Builder()
+                .url("$BACKEND_URL/streak/claim")
+                .withStandardHeaders()
+                .addHeader("content-type", "application/json")
+                .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val body = response.body?.string()
+                    if (body != null) {
+                        val json = JSONObject(body)
+                        json.optJSONObject("account")?.let { applyAccountState(it) }
+                    } else null
+                } else null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Restore a broken streak server-side.
+     *
+     * For Pro users, this is free. For free users, the backend deducts
+     * RESTORE_COST (120) credits.
+     */
+    suspend fun restoreStreak(streakDays: Int): AccountState? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext null
+        try {
+            val jsonBody = JSONObject().apply {
+                put("streakDays", streakDays)
+            }
+            val request = Request.Builder()
+                .url("$BACKEND_URL/streak/restore")
+                .withStandardHeaders()
+                .addHeader("content-type", "application/json")
+                .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val body = response.body?.string()
+                    if (body != null) {
+                        val json = JSONObject(body)
+                        json.optJSONObject("account")?.let { applyAccountState(it) }
+                    } else null
+                } else null
+            }
         } catch (e: Exception) {
             null
         }

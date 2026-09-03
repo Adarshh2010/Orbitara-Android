@@ -323,7 +323,10 @@ function buildPrompt(sign, dateId, planets, prokeralaText) {
     // share sheet, which both read it alone, still get a complete short reading.
     'Reply with strictly this JSON object and nothing else:',
     '{',
+    '  "headline": "A bold, punchy, poetic daily headline (3 to 6 words maximum, e.g. Silence is your weapon)",',
     '  "text": "A full-sized, in-depth daily horoscope covering 6 aspects of life: Love, Mind, Career, Money, Family, and Health. At least 150 words and 10 sentences.",',
+    '  "embrace": ["3 or 4 things to do / lean into today, each 2-4 everyday words, e.g. Warm beverages, Cold water, Direct boundaries, Long walk"],',
+    '  "release": ["3 or 4 things to avoid / let go of today, each 2-4 everyday words, e.g. Overthinking texts, Explaining twice, Late scrolling, Lurking"],',
     '  "why": "The one planet or house behind it, and what that means in plain words. 1 sentence, 20 words maximum.",',
     '  "todo": "One thing to actually do today. 1 sentence, 15 words maximum. Start with a verb.",',
     '  "mood": "one or two everyday words",',
@@ -355,10 +358,13 @@ function parseGenerated(raw) {
   if (!text) return null;
   const luckyNumber = Number.parseInt(parsed.luckyNumber, 10);
   const clip = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+  const parseList = (arr) => Array.isArray(arr) ? arr.filter(x => typeof x === 'string').map(x => clip(x, 40)).slice(0, 4) : [];
+
   return {
+    headline: clip(parsed.headline, 80),
     text,
-    // Optional, deliberately. `text` alone is a complete reading, so a model that returns only
-    // that is degraded rather than broken: the app renders however many cards it was given.
+    embrace: parseList(parsed.embrace),
+    release: parseList(parsed.release),
     why: clip(parsed.why, 220),
     todo: clip(parsed.todo, 200),
     mood: clip(parsed.mood, 40),
@@ -372,7 +378,10 @@ function publicShape(data) {
   return {
     sign: data.sign,
     date: data.dateId,
+    headline: data.headline || '',
     text: data.text,
+    embrace: data.embrace || [],
+    release: data.release || [],
     why: data.why || '',
     todo: data.todo || '',
     mood: data.mood || '',

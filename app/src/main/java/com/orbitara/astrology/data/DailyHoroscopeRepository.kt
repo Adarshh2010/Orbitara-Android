@@ -10,6 +10,7 @@ import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -201,6 +202,20 @@ object DailyHoroscopeRepository {
             return categoryScores[category] ?: 0.5f
         }
 
+        // ── Headline ──
+        val headline = payload["headline"]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+        // ── Embrace / Release ──
+        // Backend may return these as JSON arrays of strings. If absent, the UI fills them
+        // from EmbraceReleaseCatalog.forDay(), so the reading is never missing these visually.
+        val embrace = runCatching {
+            payload["embrace"]?.jsonArray?.map { it.jsonPrimitive.content }
+        }.getOrNull() ?: emptyList()
+
+        val release = runCatching {
+            payload["release"]?.jsonArray?.map { it.jsonPrimitive.content }
+        }.getOrNull() ?: emptyList()
+
         return DailyHoroscopeResult(
             text = text,
             loveScore = ring("love", "relationship"),
@@ -212,7 +227,10 @@ object DailyHoroscopeRepository {
             mood = payload["mood"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             luckyColor = payload["luckyColor"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             luckyNumber = payload["luckyNumber"]?.jsonPrimitive?.intOrNull ?: 0,
-            focus = payload["focus"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            focus = payload["focus"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            headline = headline,
+            embrace = embrace,
+            release = release,
         )
     }
 

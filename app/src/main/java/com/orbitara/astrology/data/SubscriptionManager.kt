@@ -212,9 +212,9 @@ object SubscriptionManager {
      * cause of the "my credits went up on their own" reports. Keep this value in step with
      * `PREMIUM_MONTHLY_CREDITS` in backend/functions/index.js; the backend is the one that pays.
      */
-    const val PREMIUM_WEEKLY_CREDITS = 120
-    const val PREMIUM_MONTHLY_CREDITS = 420
-    const val PREMIUM_ANNUAL_CREDITS = 504
+    const val PREMIUM_WEEKLY_CREDITS = 144    // 120 + 20% bonus
+    const val PREMIUM_MONTHLY_CREDITS = 504   // 420 + 20% bonus
+    const val PREMIUM_ANNUAL_CREDITS = 6048   // 5040 + 20% bonus (504 * 12)
 
     const val PRO_WEEKLY_PRODUCT_ID = "orbitara_pro_weekly"
     const val PRO_MONTHLY_PRODUCT_ID = "orbitara_pro_monthly"

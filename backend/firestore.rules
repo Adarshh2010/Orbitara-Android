@@ -71,6 +71,16 @@ service cloud.firestore {
       allow write: if false; 
     }
 
+    // ---- Server-Generated Daily Horoscopes (Read-Only to users) --------
+    match /dailyHoroscopes/{docId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    match /dailyTransits/{docId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
     // ---- Legacy Data ---------------------------------------------------
     // Block all client writes. Migrated automatically by Cloud Functions.
     match /wallets/{userId} {

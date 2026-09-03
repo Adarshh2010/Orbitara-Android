@@ -19,9 +19,9 @@ test('maps every configured Pro product to its plan and grant', () => {
   assert.equal(subscriptionPlanForProduct('orbitara_pro_monthly'), 'monthly');
   assert.equal(subscriptionPlanForProduct('orbitara_pro_annual'), 'annual');
 
-  assert.equal(subscriptionCreditGrantFor('orbitara_pro_weekly'), 120);
-  assert.equal(subscriptionCreditGrantFor('orbitara_pro_monthly'), 420);
-  assert.equal(subscriptionCreditGrantFor('orbitara_pro_annual'), 504);
+  assert.equal(subscriptionCreditGrantFor('orbitara_pro_weekly'), 144);
+  assert.equal(subscriptionCreditGrantFor('orbitara_pro_monthly'), 504);
+  assert.equal(subscriptionCreditGrantFor('orbitara_pro_annual'), 6048);
 });
 
 test('keeps legacy plan identifiers working during migration', () => {

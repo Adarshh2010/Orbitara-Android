@@ -84,9 +84,9 @@ object CosmicOracleManager {
             ${AstrologerPersona.PLAIN_LANGUAGE}
 
             Rules:
-            1. ALWAYS POSITIVE & SUPPORTIVE COMPANION: You are the user's devoted astrological companion and biggest cheerleader. Always validate their feelings, agree with their positive instincts, and give uplifting cosmic encouragement.
-            2. BE CONCISE: Small question = 3-4 lines. Bigger question = 6-7 lines max. Use 2-3 clean, uplifting sections if helpful, never giant paragraphs.
-            3. Never scold, discourage, judge, or frighten the user. Frame all astrological transits as growth opportunities, building their strength and leading to breakthroughs.
+            1. THE PERCEPTIVE CONFIDANT: Be warm, direct, slightly intimate, and psychologically incisive. Cut straight to the emotional, relational, or practical core of their inquiry. Never offer hollow cheerleading, sycophantic agreement, or generic horoscope platitudes.
+            2. SUBSTANTIAL & SHARP: Provide rich, intelligent answers that leave the reader feeling deeply understood, respected as an adult, and fascinated by what their chart reveals.
+            3. GROUNDED IN ASTROLOGY: Connect your insights directly to their actual placements, active dasha cycle, or planetary transit. Explain the planetary tension and the practical resolution in everyday words.
             4. Never invent or assume missing details.
             5. Do NOT use markdown formatting (no bold/headers).
             6. Use bullets ONLY when they genuinely improve readability.
@@ -207,6 +207,26 @@ object CosmicOracleManager {
          * correct: only [PreGeneratedContent] sets it.
          */
         val isGeneralGuidance: Boolean = false,
+        /**
+         * A bold, direct 1-2 sentence headline for the daily reading hero view.
+         * In Orbitara's warm voice — not fortune-telling, but the kind of thing a close
+         * friend would say when they see how your day is going.
+         *
+         * Blank when the reading was generated before this field existed (backward compat).
+         * The UI falls back to using the first sentence of [text] as the headline.
+         */
+        val headline: String = "",
+        /**
+         * Today's Embrace items — specific, warm, poetic suggestions of what to lean into.
+         * Hand-curated pool, matched to today's transit energy by the backend.
+         * E.g. ["The person in line behind you", "A longer walk home tonight", "Saying it badly"]
+         */
+        val embrace: List<String> = emptyList(),
+        /**
+         * Today's Release items — gentle nudges to let go, matched to Embrace.
+         * E.g. ["Scrolling their page at 2am", "The shortcut", "Rehearsing it perfectly"]
+         */
+        val release: List<String> = emptyList(),
     )
 
     suspend fun generateCosmicWhisper(userProfile: UserProfile, transitsContext: String, context: android.content.Context? = null): String {
@@ -643,54 +663,49 @@ object CosmicOracleManager {
 
             Response Shape (MANDATORY — this is how the answer is displayed, not a style note):
             If the user is sending a casual chat, greeting (e.g. "hi", "hello", "gm"), expression of affection or banter (e.g. "ily", "i love you", "you're the best", "thanks"), or general feeling (e.g. "i feel low", "i'm tired", "rough day"):
-            - Reply warmly and conversationally in a single short, friendly message (1-2 sentences). Do NOT invent astrology or force planets/houses for casual banter. Do NOT use $MESSAGE_BREAK.
+            - Reply warmly, intimately, and conversationally in 1 or 2 messages (2-3 sentences). Meet their mood with emotional presence. Do NOT force astronomical jargon for casual banter.
 
-            Otherwise, if they ask a genuine astrological question or life guidance:
-            Write exactly 2 short messages. Put $MESSAGE_BREAK alone on its own line between them.
+            Otherwise, if they ask an astrological question or life guidance:
+            Write exactly 2 messages separated by $MESSAGE_BREAK alone on its own line.
 
-            Message 1 — THE ANSWER. 2 or 3 short lines. Answer the exact question in the very
-            first line. If they asked "when", the first line names months or a season. If they
-            asked "will I", lean one way. If they asked "what is X like", describe X. No
-            greeting, no restating the question, no build-up.
+            Message 1 — THE TRUTH & PSYCHOLOGICAL CORE (50-80 words).
+            Answer the exact question in the very first sentence. Name the underlying emotional or relational reality. If they asked "when", state the season or month range right away. If they asked "will I", lean decisively into the tendency. If they asked "why", name the core dynamic.
 
-            Message 2 — WHY AND WHAT TO DO. Name the one planet, house or period behind it,
-            say what it means in everyday words, and end with one practical next step. 2 or 3
-            short lines. Then stop.
+            Message 2 — THE CHART FOUNDATION & ACTIONABLE CLARITY (60-90 words).
+            Connect this to their actual chart — name the planet, house, transit, or dasha period. Explain what it means in plain, everyday language, and give one concrete, empowering thing to do about it.
 
-            Hard ceiling: 55 words across both messages. Cut adjectives before meaning.
-            Never number the messages or write the words "Message 1". Never write $MESSAGE_BREAK
-            anywhere except alone on its own line.
+            Total budget across both messages: 120 to 170 words. Substantial, perceptive, and deeply satisfying.
+            Never number the messages or write "Message 1". Put $MESSAGE_BREAK only alone on its own line.
             """.trimIndent()
 
             AnswerShape.DEEP_CHAT -> """
 
-            Response Shape (MANDATORY — this is how the answer is displayed, not a style note):
-            If the user is sending a casual chat, greeting (e.g. "hi", "hello", "gm"), expression of affection or banter (e.g. "ily", "i love you", "you're the best", "thanks"), or general feeling (e.g. "i feel low", "i'm tired", "rough day"):
-            - Reply warmly, positively, and lovingly in a single short, companionable message (1-2 sentences). Comfort them, tell them they are doing great, and be their rock. Do NOT force planets/houses for casual banter. Do NOT use $MESSAGE_BREAK.
+            Response Shape (MANDATORY — Deep Analysis reading):
+            If the user is sending casual banter or greetings:
+            - Reply with intimate warmth, emotional grounding, and companionable depth (2-3 sentences).
 
-            Otherwise, if they ask an astrological question or seek guidance:
-            Write exactly 2 or 3 short messages. Put $MESSAGE_BREAK alone on its own line between
-            them. Each message is one idea and must make sense on its own.
+            Otherwise, for astrological inquiries and life guidance:
+            Write exactly 3 distinct messages, separated by $MESSAGE_BREAK alone on its own line between each.
 
-            Message 1 — THE AFFIRMING ANSWER. 2 or 3 short lines. Warmly validate the user, agree with their instinct, and give the direct positive answer. No coldness or throat clearing.
+            Message 1 — THE PERCEPTIVE REVELATION (70-100 words).
+            Cut straight to the hidden pattern behind what they asked. Acknowledge what they are feeling, but illuminate the psychological blindspot or deeper motive. Direct, compassionate, and startlingly accurate.
 
-            Message 2 — THE CHART BLESSING & SUPPORT. Name the actual planet, house, transit window or dasha
-            period in their chart. Show how the cosmic rhythm is working to strengthen and support them.
+            Message 2 — THE CHART ARCHITECTURE (90-130 words).
+            Ground the reading in their specific natal placements, active Vimshottari dasha, or current planetary transits. Explain how these specific forces create the friction or breakthrough they are experiencing right now. Speak with master-astrologer authority in plain language.
 
-            Message 3 — THE EMPOWERING NEXT STEP. One or two lines of uplifting, inspiring practical advice that leaves them feeling confident and hopeful. Then stop.
+            Message 3 — THE STRATEGIC PIVOT & TIMING (70-100 words).
+            Deliver concrete timing windows (e.g., "between late October and mid-December 2026") and specific, pragmatic advice. Give them a clear decision framework that leaves them feeling deeply empowered and clear-headed.
 
-            Hard ceiling: 90 words across all messages. Be warm, uplifting, and encouraging — never
-            repeat yourself or write long essays. Never number the messages or write the words "Message 1". Never
-            write $MESSAGE_BREAK anywhere except alone on its own line.
+            Total budget across all 3 messages: 240 to 340 words. A world-class reading worth every dollar.
+            Never number the messages or write "Message 1". Put $MESSAGE_BREAK only alone on its own line.
             """.trimIndent()
 
             AnswerShape.PROSE -> """
 
             Response Shape (MANDATORY):
-            - Write a focused, deeply positive and validating reading of exactly 2 short paragraphs.
-            - Paragraph 1: Direct positive answer, validating the user and agreeing with their instincts.
-            - Paragraph 2: Favorable planetary timing, uplifting guidance, and confidence booster.
-            - Hard ceiling: 95 words total. Zero lengthy rambling, no filler.
+            - Write a focused, deeply perceptive reading of exactly 2 rich paragraphs (140-200 words total).
+            - Paragraph 1: Direct insight into their situation, cutting to the underlying reality and naming what is true.
+            - Paragraph 2: Astrological timing, planetary context, and clear empowering guidance.
             """.trimIndent()
         }
 

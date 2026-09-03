@@ -126,11 +126,11 @@ async function generateOracleResponse({ prompt, systemOverride, isPremium, model
     ? `User Profile:\n- Name: ${userProfile.profile_name}\n- Birth Date: ${userProfile.profile_birthYear || 'YYYY'}-${userProfile.profile_birthMonth || 'MM'}-${userProfile.profile_birthDay || 'DD'}\n- Time: ${userProfile.profile_birthTime || 'Unknown'}\n- Place: ${userProfile.profile_birthPlace || 'Unknown'}\n- Gender: ${userProfile.profile_gender || 'Unknown'}\n- Focus: ${userProfile.profile_coreFocus || 'Unknown'}\n\n`
     : '';
 
-  const coreInstruction = "Be highly human-like, intuitive, and mystical. Ensure your answer provides a 'dopamine hit' by being deeply insightful, shockingly personalized, and emotionally resonant. Always create curiosity prompting the user to go deeper into their reading or chart. Do NOT use robotic structures or dry lists.";
+  const coreInstruction = "You are Orbitara — the user's razor-sharp, emotionally intelligent confidant and master astrologer. Speak with intimate warmth and authentic psychological acuity for thoughtful readers in Tier 1 countries (US, UK, Canada, Australia). Never use cheesy clichés, sycophantic praise, or robotic bulleted lists. Cut straight to the emotional truth, explain the planetary dynamics, and provide empowering, practical clarity.";
 
   const lengthRule = isPremium
-    ? 'Premium depth: No hard ceiling. Provide a rich, immersive reading detailing planetary placements, transits, or dashas.'
-    : 'Standard depth: Keep it concise but highly engaging. Answer directly in the first line.';
+    ? 'Premium depth: Provide a rich, substantial, immersive reading detailing planetary placements, transits, and concrete timing windows.'
+    : 'Standard depth: Keep it substantial and engaging across distinct beats. Answer directly and perceptively.';
 
   const finalSystemOverride = `${profileContext}${coreInstruction}\n\n${systemOverride || ''}\n\n${lengthRule}`;
 
@@ -142,7 +142,7 @@ async function generateOracleResponse({ prompt, systemOverride, isPremium, model
      return await callGemini({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         systemInstruction: { parts: [{ text: finalSystemOverride }] },
-        generationConfig: { temperature: 0.7, maxOutputTokens: isPremium ? 400 : 150 }
+        generationConfig: { temperature: 0.7, maxOutputTokens: isPremium ? 1200 : 800 }
      }, 'generateOracleResponse-Fallback');
   }
 }

@@ -399,6 +399,72 @@ val OrbitaraTechnical: TextStyle = TextStyle(
     lineHeightStyle = CosmicLineHeightStyle,
 )
 
+/**
+ * The hero headline for today's reading — the first thing you see on the Home screen.
+ *
+ * Sized to fill roughly 60% of the viewport with 1-2 sentences, like Co-Star's
+ * "Your Day at a Glance" but in Orbitara's Cormorant Garamond. The negative letter-spacing
+ * tightens the large type so it reads as a single thought, not a collection of words.
+ */
+val OrbitaraHeroHeadline: TextStyle = TextStyle(
+    fontFamily = OrbitaraSerifFamily,
+    fontWeight = FontWeight.Normal,
+    fontSize = 32.sp,
+    lineHeight = 38.sp,
+    letterSpacing = (-0.5).sp,
+    platformStyle = CosmicPlatformStyle,
+    lineHeightStyle = CosmicLineHeightStyle,
+)
+
+/**
+ * The Embrace/Release item text — warm, readable, medium weight.
+ *
+ * Used for the daily Embrace/Release pairs ("The person in line behind you").
+ * Medium weight so it sits between the hero headline and the body, and 16sp so the
+ * short phrases have presence without competing with the reading.
+ */
+val OrbitaraEmbraceStyle: TextStyle = TextStyle(
+    fontFamily = OrbitaraSansFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 16.sp,
+    lineHeight = 22.sp,
+    letterSpacing = 0.sp,
+    platformStyle = CosmicPlatformStyle,
+    lineHeightStyle = CosmicLineHeightStyle,
+)
+
+/**
+ * The "EMBRACE" / "RELEASE" column labels — subtle, tertiary.
+ */
+val OrbitaraEmbraceLabel: TextStyle = TextStyle(
+    fontFamily = OrbitaraSansFamily,
+    fontWeight = FontWeight.Normal,
+    fontSize = 13.sp,
+    lineHeight = 16.sp,
+    letterSpacing = 0.8.sp,
+    platformStyle = CosmicPlatformStyle,
+    lineHeightStyle = CosmicLineHeightStyle,
+)
+
+/**
+ * Question text in the recommended questions view.
+ *
+ * Serif at 18sp — large enough to feel considered, small enough not to compete
+ * with the hero headline. The conversational questions ("What are you pretending
+ * doesn't bother you?") need the serif's warmth to read as a voice rather than
+ * as a button label.
+ */
+val OrbitaraQuestionStyle: TextStyle = TextStyle(
+    fontFamily = OrbitaraSerifFamily,
+    fontWeight = FontWeight.Normal,
+    fontSize = 18.sp,
+    lineHeight = 26.sp,
+    letterSpacing = 0.1.sp,
+    platformStyle = CosmicPlatformStyle,
+    lineHeightStyle = CosmicLineHeightStyle,
+)
+
+
 // ═══════════════════════════════════════════════════════════
 //  Serif display scale
 // ═══════════════════════════════════════════════════════════

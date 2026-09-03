@@ -189,15 +189,35 @@ async function grantCredits(uid, amount, reason, idempotencyKey) {
 }
 
 /**
- * Reads the canonical account state.
+ * Returns today's date in IST for daily limit bucketing.
+ * Must match the same function in adRewardService.js.
+ */
+function currentDateId() {
+  const d = new Date();
+  const istOffset = 5.5 * 60 * 60 * 1000;
+  const istTime = new Date(d.getTime() + istOffset);
+  return istTime.toISOString().split('T')[0];
+}
+
+/**
+ * Reads the canonical account state, including computed fields the client needs.
  */
 async function getAccountState(uid) {
   const db = getFirestore();
   const userRef = db.collection('users').doc(uid);
+  const { MAX_REWARDED_ADS_PER_DAY } = require('../constants');
   
-  // We can just run this as a safe read, initializing if missing
   return db.runTransaction(async (transaction) => {
-    return await initializeUserDocSafe(transaction, userRef);
+    const data = await initializeUserDocSafe(transaction, userRef);
+
+    // Compute adsRemainingToday from the stored reward counter.
+    const today = currentDateId();
+    const usedToday = data.adRewardDate === today
+      ? Math.max(0, Number(data.adRewardCount || 0))
+      : 0;
+    const adsRemainingToday = Math.max(0, MAX_REWARDED_ADS_PER_DAY - usedToday);
+
+    return { ...data, adsRemainingToday };
   });
 }
 

@@ -254,17 +254,17 @@ class SubscriptionManagerTest {
     fun `advertised premium allowance is pinned to the backend constant`() {
         assertEquals(
             "PREMIUM_WEEKLY_CREDITS must match backend/functions/src/constants.js",
-            120,
+            144,
             SubscriptionManager.PREMIUM_WEEKLY_CREDITS,
         )
         assertEquals(
             "PREMIUM_MONTHLY_CREDITS must match backend/functions/src/constants.js",
-            420,
+            504,
             SubscriptionManager.PREMIUM_MONTHLY_CREDITS,
         )
         assertEquals(
             "PREMIUM_ANNUAL_CREDITS must match backend/functions/src/constants.js",
-            504,
+            6048,
             SubscriptionManager.PREMIUM_ANNUAL_CREDITS,
         )
     }

@@ -55,7 +55,7 @@ object EmotionalCopy {
     const val EMPTY_HISTORY_TITLE = "Nothing to look back on yet."
     const val EMPTY_HISTORY_SUBTITLE = ""
 
-    const val EMPTY_ASK_TITLE = "What's been on your mind?"
+    const val EMPTY_ASK_TITLE = "What's keeping you up tonight?"
 
     // ═══════════════════════════════════════════════════════════
     //  Error States
@@ -76,8 +76,8 @@ object EmotionalCopy {
     const val ERROR_TOKENS = "You've used your questions for now."
     const val ERROR_TOKENS_SUBTITLE = "Upgrade to Pro or earn more credits."
 
-    const val ERROR_GENERIC = "Something didn't work."
-    const val ERROR_GENERIC_SUBTITLE = "Try again — it usually does."
+    const val ERROR_GENERIC = "That didn't land."
+    const val ERROR_GENERIC_SUBTITLE = "Try again — it usually works."
 
     // ═══════════════════════════════════════════════════════════
     //  Success / Feedback States
@@ -85,7 +85,7 @@ object EmotionalCopy {
 
     const val SUCCESS_JOURNAL_SAVED = "We'll keep this one."
     const val SUCCESS_FIRST_CHART = "Now we know where you begin."
-    const val SUCCESS_FIRST_QUESTION = "First answer. There will be more."
+    const val SUCCESS_FIRST_QUESTION = "There it is."
     const val SUCCESS_FIRST_COMPATIBILITY = "Now there are two skies to compare."
     const val SUCCESS_FIRST_JOURNAL = "You left something here."
     const val SUCCESS_REPORT_COMPLETE = "There's more to this story."
@@ -96,7 +96,7 @@ object EmotionalCopy {
     //  Premium / Paywall Copy
     // ═══════════════════════════════════════════════════════════
 
-    const val PREMIUM_HEADLINE = "The deeper picture"
+    const val PREMIUM_HEADLINE = "The part you've been avoiding"
     const val PREMIUM_FREE_LABEL = "A glimpse"
     const val PREMIUM_PRO_LABEL = "The full story"
 
@@ -120,4 +120,27 @@ object EmotionalCopy {
         in 17..20 -> "Good evening"
         else -> "Good evening"
     }
+
+    // ═══════════════════════════════════════════════════════════
+    //  Do / Don't Daily Format
+    // ═══════════════════════════════════════════════════════════
+
+    const val EMBRACE_LABEL = "Do"
+    const val RELEASE_LABEL = "Don't"
+    const val DO_LABEL = "Do"
+    const val DONT_LABEL = "Don't"
+
+    // ═══════════════════════════════════════════════════════════
+    //  Recommended Questions
+    // ═══════════════════════════════════════════════════════════
+
+    const val QUESTIONS_HEADLINE = "WHAT TO ASK TODAY"
+    const val QUESTIONS_ASK_BAR_PLACEHOLDER = "What's on your mind..."
+
+    // ═══════════════════════════════════════════════════════════
+    //  Daily Reading
+    // ═══════════════════════════════════════════════════════════
+
+    const val DAILY_READING_EYEBROW = "YOUR DAY AT A GLANCE"
+    const val DAILY_READING_CTA = "Dive deeper"
 }
