@@ -1,14 +1,10 @@
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const crypto = require('crypto');
-const { 
-  WEEKLY_CREDITS, 
-  MONTHLY_CREDITS, 
-  YEARLY_CREDITS,
+const {
   PRO_WEEKLY_PRODUCT,
   PRO_MONTHLY_PRODUCT,
   PRO_ANNUAL_PRODUCT,
-  COMPATIBILITY_PRODUCT, 
-  NATAL_CHART_PRODUCT 
+  COMPATIBILITY_PRODUCT,
+  NATAL_CHART_PRODUCT
 } = require('../constants');
 const { grantCredits, initializeUserDocSafe } = require('./creditService');
 
@@ -33,12 +29,15 @@ function subscriptionPlanForProduct(productId) {
   return 'monthly';
 }
 
+/**
+ * Subscribers are unmetered, so no plan carries a credit grant. The function is
+ * retained because callers and tests assert the invariant explicitly: any Pro
+ * product must resolve to zero credits. If this ever returns non-zero again,
+ * subscribers are being metered and the v2 monetization model has regressed.
+ */
 function subscriptionCreditGrantFor(productId) {
-  switch (subscriptionPlanForProduct(productId)) {
-    case 'weekly': return WEEKLY_CREDITS;
-    case 'annual': return YEARLY_CREDITS;
-    default: return MONTHLY_CREDITS;
-  }
+  void subscriptionPlanForProduct(productId);
+  return 0;
 }
 
 function findEntitlement(entitlements, acceptedIds) {
@@ -89,6 +88,11 @@ async function reconcileRevenueCatUser(uid) {
   // Sync entitlement logic
   const userRef = db.collection('users').doc(uid);
   
+  // The plan is persisted because the monthly model budget is derived from it
+  // (see pricing.monthlyBudgetForPlan). Without it every subscriber would be
+  // budgeted as monthly — over-funding weekly and under-funding annual.
+  const premiumPlan = isPro ? subscriptionPlanForProduct(premiumProductId) : '';
+
   // We run this first to ensure doc exists
   await db.runTransaction(async (t) => {
     await initializeUserDocSafe(t, userRef);
@@ -96,45 +100,16 @@ async function reconcileRevenueCatUser(uid) {
       isPremium: isPro,
       premiumExpiresAtMs: Number.isFinite(premiumExpiresAtMs) ? premiumExpiresAtMs : 0,
       premiumProductId,
+      premiumPlan,
       updatedAt: FieldValue.serverTimestamp()
     });
   });
 
-  // Now, deal with Credits grant for ACTIVE PRO subscriptions
-  if (isPro) {
-    // Grant credits once per billing period, not once per subscription lifetime.
-    //
-    // The old key was `sub_grant_{product}_{purchase_date}`, which never changes across
-    // renewals — so a user who subscribed in month 1 never received month 2's credits.
-    // The fix is a period-specific key that advances with each billing cycle:
-    //   weekly  → ISO week   (sub_grant_weekly_2026-W36)
-    //   monthly → year-month (sub_grant_monthly_2026-09)
-    //   annual  → year       (sub_grant_annual_2026)
-    //
-    // Idempotency is preserved: the same period string always produces the same key,
-    // so retries within a period are harmless.
-    const plan = subscriptionPlanForProduct(premiumProductId);
-    const now = new Date();
-    let periodId;
-    if (plan === 'weekly') {
-      // ISO week: the Thursday-based week number
-      const jan4 = new Date(now.getFullYear(), 0, 4);
-      const daysSinceJan4 = Math.floor((now - jan4) / 86400000);
-      const weekNum = Math.ceil((daysSinceJan4 + jan4.getDay() + 1) / 7);
-      periodId = `${now.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
-    } else if (plan === 'annual') {
-      periodId = `${now.getFullYear()}`;
-    } else {
-      // monthly (default)
-      periodId = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    }
-    
-    const idempotencyKey = `sub_grant_${plan}_${periodId}`;
-    const grantAmount = subscriptionCreditGrantFor(premiumProductId);
-
-    // Safe to call on every reconciliation — if already granted for this period, skipped.
-    await grantCredits(uid, grantAmount, `Subscription Grant: ${plan} (${periodId})`, idempotencyKey);
-  }
+  // No subscription credit grant. Pro is unmetered, so there is nothing to top up
+  // per billing period. This retires the whole period-key apparatus that the metered
+  // model needed — including the hand-rolled ISO-week key, which drifted at year
+  // boundaries — along with a Firestore transaction that ran on every reconciliation
+  // to grant exactly zero credits.
 
   // Check one-time purchases from non-subscriptions
   const nonSubscriptions = subscriber.non_subscriptions || {};
@@ -179,7 +154,7 @@ async function reconcileRevenueCatUser(uid) {
     }
   }
 
-  const NATAL_CHART_ENTITLEMENT_IDS = (process.env.NATAL_CHART_ENTITLEMENT_ID || 'natal_chart_lifetime')
+  const NATAL_CHART_ENTITLEMENT_IDS = (process.env.NATAL_CHART_ENTITLEMENT_ID || 'natal_chart,natal_chart_lifetime')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
