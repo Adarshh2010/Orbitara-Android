@@ -107,7 +107,7 @@ fun Modifier.accessibilityRole(role: Role): Modifier =
  */
 object SemanticLabels {
     const val HOME_TAB = "Home tab"
-    const val ASK_TAB = "Ask Oracle tab"
+    const val ASK_TAB = "Ask tab"
     const val JOURNAL_TAB = "Journal tab"
     const val EXPLORE_TAB = "Explore tab"
     const val PROFILE_TAB = "Profile tab"

@@ -120,14 +120,14 @@ object DailyHoroscopeRepository {
         val selectedLang = UserManager.getSelectedLanguage(context)
 
         val prompt = """
-            You are a senior, highly experienced Vedic and Western astrologer writing an authentic, practical, and highly predictive daily horoscope for $date, in the trusted style of senior astrologers on AstroTalk and AstroSage.
+            You are a senior, highly experienced Vedic and Western astrologer writing a practical, specific daily horoscope for $date. Write the way a practising astrologer speaks to a client of many years: plainly, concretely, and about today rather than about the cosmos.
             User Profile: Name: ${userProfile.name}, Sun Sign: $sign, Moon Sign: $moonSign, Ascendant: $ascendant, Core Focus: ${userProfile.coreFocus}, Profession: ${userProfile.professionalStatus}
             Active Vedic Timeline (Dasha): $dashaContext
             Active Planetary Transits: $transits
             Selected App Language: $selectedLang
             
-            CRITICAL ASTROTALK / ASTROSAGE WRITING RULES:
-            1. REAL, PRACTICAL PREDICTIONS: Absolutely NO vague AI poetry or philosophical essays. Predict real events that unfold today across Career, Relationships, Finances, and Health!
+            CRITICAL WRITING RULES:
+            1. REAL, PRACTICAL PREDICTIONS: No cosmic poetry, no philosophical essays, no lines that would read the same for any other sign. Name things that could actually happen today across Career, Relationships, Finances and Health.
             2. MULTILINGUAL OUTPUT: Generate the entire reading ("text", "why", "todo", "mood", "focus", "luckyColor") in natural, authentic, fluent $selectedLang (e.g. if Hindi, write in pure Devanagari script).
             3. STRUCTURE OF THE READING ("text"):
                - Morning / Professional Life: Specific predictions on meetings, tasks, superiors, or business decisions.

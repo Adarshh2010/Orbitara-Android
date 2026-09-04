@@ -441,9 +441,9 @@ fun HousePlacementSheet(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // ── 4. Ask Oracle Action ──
+        // ── 4. Ask action ──
         GoldenButton(
-            text = "Ask Oracle about House $house",
+            text = "Ask about House $house",
             onClick = {
                 haptic.play(HapticFeedbackType.Medium)
                 val planetNames = planetsInHouse.joinToString(", ") { it.name }

@@ -763,10 +763,10 @@ object PlanetHouseInterpretations {
 
         put("rahu_5", PlanetHouseInsight(
             title = "The Speculative Innovator",
-            prediction = "You have a sharp, restless mind that loves modern ideas. You are drawn to new technology, AI, coding, and stock or crypto trading. You spot market trends years ahead of others. In love, you prefer exciting, unconventional connections.",
+            prediction = "You have a sharp, restless mind that loves modern ideas. You are drawn to new technology, machine learning, coding, and stock or crypto trading. You spot market trends years ahead of others. In love, you prefer exciting, unconventional connections.",
             superpower = "Spotting market trends and thinking 5 years ahead.",
             watchOut = "Impulsive gambling, trading on hype, or getting overly attached.",
-            wealthAndCareer = "Fintech, stock market trading, AI, media, and tech startups.",
+            wealthAndCareer = "Fintech, stock market trading, machine learning, media, and tech startups.",
             karmicAdvice = "Patience and risk management turn quick gains into real wealth."
         ))
 

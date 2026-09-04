@@ -142,11 +142,13 @@ class SubscriptionManagerTest {
     // --- Premium entitlement -------------------------------------------------
 
     /**
-     * Regression: this used to assert 400, expecting `activatePremium` to hand out the
-     * monthly 300 credits on the `!isPremiumUser` edge. That grant fired exactly once
-     * per install and never again, so renewing subscribers stopped receiving the
-     * allowance the paywall sells. Credits now come only from
-     * [SubscriptionManager.grantMonthlyPremiumCredits], and this test pins that split.
+     * Regression: this used to assert 400, expecting `activatePremium` to hand out 300 credits
+     * on the `!isPremiumUser` edge. That grant fired exactly once per install and never again,
+     * so renewing subscribers stopped receiving the allowance the paywall sold.
+     *
+     * The allowance itself has since been retired — a subscription grants no credits at all now
+     * — which makes this assertion stronger rather than obsolete: activating premium must leave
+     * the wallet exactly where it was.
      */
     @Test
     fun `activatePremium sets entitlement without granting credits`() {
@@ -207,24 +209,27 @@ class SubscriptionManagerTest {
         SubscriptionManager.setPremium(true)
         SubscriptionManager.setWalletTokens(0)
 
-        assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-08", 420))
+        assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-08"))
         assertEquals(0, SubscriptionManager.walletTokens.intValue)
 
         // Replayed on every launch, sign-in, purchase and restore. Still nothing.
-        assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-08", 420))
+        assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-08"))
         assertEquals(0, SubscriptionManager.walletTokens.intValue)
 
         // A new calendar period is the case that used to pay out a second time.
-        assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-09", 420))
+        assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-09"))
         assertEquals(0, SubscriptionManager.walletTokens.intValue)
     }
 
-    /** The period marker is still recorded, so the UI can say when the next top-up lands. */
+    /**
+     * The period marker is still recorded, so the UI can render a billing-period boundary
+     * without a network call. It marks a boundary, not a payout — nothing is topped up.
+     */
     @Test
     fun `grantMonthlyPremiumCredits records the period it was called for`() {
         SubscriptionManager.setPremium(true)
 
-        SubscriptionManager.grantMonthlyPremiumCredits("2026-08", 420)
+        SubscriptionManager.grantMonthlyPremiumCredits("2026-08")
 
         assertEquals("2026-08", SubscriptionManager.lastGrantedPeriod())
     }
@@ -234,38 +239,54 @@ class SubscriptionManagerTest {
         SubscriptionManager.setPremium(false)
         SubscriptionManager.setWalletTokens(0)
 
-        assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-08", 420))
+        assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-08"))
         assertEquals(0, SubscriptionManager.walletTokens.intValue)
     }
 
     /**
-     * The advertised allowance and the figure the server pays must be the same number.
+     * The fair-use figure the paywall discloses and the figure the server enforces must be the
+     * same number.
      *
-     * This cannot assert against the backend directly from a JVM unit test, so it pins the
-     * client constant instead and names the file that has to match. It exists because the two
-     * values are in different languages in different directories, and the failure mode when they
-     * drift is silent: the paywall promises one number and the wallet receives another, which
-     * looks to the user like the app shortchanged them.
+     * This replaces `advertised premium allowance is pinned to the backend constant`, which
+     * pinned `PREMIUM_WEEKLY_CREDITS` / `PREMIUM_MONTHLY_CREDITS` / `PREMIUM_ANNUAL_CREDITS` to
+     * 144 / 504 / 6048. Those constants are gone: a subscription grants no credits, so there is
+     * no allowance left to keep in step.
      *
-     * If this fails, the fix is to change both this expectation and
-     * `PREMIUM_MONTHLY_CREDITS` in backend/functions/index.js — not just this line.
+     * What now has to agree across the wire is the fair-use ceiling, and the consequence of
+     * drift is worse than a wrong number on a card. The app says "unlimited" next to this
+     * figure. If the server enforces a lower one, a subscriber is refused at a point the app
+     * told them they would not be — the app would be advertising a limit it does not honour.
+     *
+     * A JVM unit test cannot read the Node constant, so it pins the client side and names the
+     * file that has to match. If this fails, change both this expectation and
+     * `PRO_DAILY_QUESTION_CAP` in backend/functions/src/pricing.js — not just this line. The
+     * backend has its own guard on the same pair in
+     * `backend/functions/src/services/monetization.test.js`.
      */
     @Test
-    fun `advertised premium allowance is pinned to the backend constant`() {
+    fun `disclosed fair-use cap is pinned to the backend constant`() {
         assertEquals(
-            "PREMIUM_WEEKLY_CREDITS must match backend/functions/src/constants.js",
-            144,
-            SubscriptionManager.PREMIUM_WEEKLY_CREDITS,
+            "PREMIUM_FAIR_USE_DAILY_QUESTIONS must match PRO_DAILY_QUESTION_CAP " +
+                "in backend/functions/src/pricing.js",
+            30,
+            SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS,
         )
+    }
+
+    /**
+     * A question must cost the same on both sides of the wire.
+     *
+     * The client debits optimistically so the balance moves the instant the user sends, and the
+     * server debits authoritatively. If the two costs differ, every question leaves the wallet
+     * off by the difference until the next `refreshAccountState` snaps it back — which reads as
+     * a balance that changes on its own.
+     */
+    @Test
+    fun `question cost is pinned to the backend constant`() {
         assertEquals(
-            "PREMIUM_MONTHLY_CREDITS must match backend/functions/src/constants.js",
-            504,
-            SubscriptionManager.PREMIUM_MONTHLY_CREDITS,
-        )
-        assertEquals(
-            "PREMIUM_ANNUAL_CREDITS must match backend/functions/src/constants.js",
-            6048,
-            SubscriptionManager.PREMIUM_ANNUAL_CREDITS,
+            "QUESTION_COST must match QUESTION_COST_CREDITS in backend/functions/src/pricing.js",
+            30,
+            SubscriptionManager.QUESTION_COST,
         )
     }
 
@@ -299,7 +320,7 @@ class SubscriptionManagerTest {
     }
 
     @Test
-    fun `free user has no included compatibility reports`() {
+    fun `free user has no compatibility reports`() {
         SubscriptionManager.setPremium(false)
 
         assertEquals(0, SubscriptionManager.compatibilityReportsRemaining)
@@ -307,20 +328,44 @@ class SubscriptionManagerTest {
         assertFalse(SubscriptionManager.consumeCompatibilityReport())
     }
 
+    /**
+     * The report is not a subscription perk.
+     *
+     * Pro used to include two, which made the $9.99 SKU unsellable: weekly Pro is $6.99,
+     * so anyone who wanted one report was better off subscribing, taking both, and
+     * cancelling. Subscribing must now grant exactly nothing here — a subscriber and a
+     * free user read from the same balance, and the only ways to fill it are a one-time
+     * purchase or the 30-day streak milestone.
+     */
     @Test
-    fun `premium user consumes the included allowance then hits the paywall`() {
+    fun `premium alone grants no compatibility reports`() {
         SubscriptionManager.setPremium(true)
 
-        assertEquals(
-            SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS,
-            SubscriptionManager.compatibilityReportsRemaining
-        )
-        repeat(SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS) {
-            assertTrue(SubscriptionManager.consumeCompatibilityReport())
-        }
-
+        assertEquals(0, SubscriptionManager.compatibilityReportsTotal)
         assertEquals(0, SubscriptionManager.compatibilityReportsRemaining)
+        assertFalse(SubscriptionManager.canOpenCompatibilityReport)
         assertFalse(SubscriptionManager.consumeCompatibilityReport())
+    }
+
+    /**
+     * Losing a subscription must not disturb a report the user bought outright.
+     *
+     * Under the old bundle the remaining count was a function of `isPremiumUser`, so a
+     * lapsed subscription silently revoked purchased reports along with the included
+     * ones. Reports are now one-time property: nothing renews, so nothing expires.
+     */
+    @Test
+    fun `purchased reports survive losing premium`() {
+        SubscriptionManager.setPremium(true)
+        assertEquals(1, SubscriptionManager.creditCompatibilityPurchases(listOf("txn_paid")))
+        assertEquals(1, SubscriptionManager.compatibilityReportsRemaining)
+
+        SubscriptionManager.setPremium(false)
+
+        assertEquals(1, SubscriptionManager.compatibilityReportsRemaining)
+        assertTrue(SubscriptionManager.canOpenCompatibilityReport)
+        assertTrue(SubscriptionManager.consumeCompatibilityReport())
+        assertEquals(0, SubscriptionManager.compatibilityReportsRemaining)
     }
 
     // --- Natal chart (non-consumable) ----------------------------------------
@@ -401,7 +446,7 @@ class SubscriptionManagerTest {
             SubscriptionManager.reloadAccountLedger()
             SubscriptionManager.activatePremium()
             SubscriptionManager.creditCompatibilityPurchases(listOf("txn_paid"))
-            SubscriptionManager.grantMonthlyPremiumCredits("2026-08", 420)
+            SubscriptionManager.grantMonthlyPremiumCredits("2026-08")
         }
 
         // The wallet resets to the free-tier starting balance on sign-out, and no cycle may add

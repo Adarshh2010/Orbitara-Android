@@ -54,8 +54,22 @@ object UserManager {
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
-        } catch (e: Exception) {
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        } catch (e: Throwable) {
+            try {
+                context.deleteSharedPreferences(PREFS_NAME)
+                val masterKey = MasterKey.Builder(context)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                    .build()
+                EncryptedSharedPreferences.create(
+                    context,
+                    PREFS_NAME,
+                    masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                )
+            } catch (e2: Throwable) {
+                context.getSharedPreferences("${PREFS_NAME}_fallback", Context.MODE_PRIVATE)
+            }
         }
     }
 
@@ -96,35 +110,39 @@ object UserManager {
         CloudBackupManager.autoSync(context)
     }
 
-    fun loadProfile(context: Context): UserProfile? {
+    fun loadProfile(context: Context): UserProfile? = runCatching {
         val prefs = getPrefs(context)
-        val name = prefs.getString(KEY_NAME, null) ?: return null
+        val name = runCatching { prefs.getString(KEY_NAME, null) }.getOrNull() ?: return@runCatching null
         
-        val birthDay = prefs.getInt(KEY_BIRTH_DAY, 0)
-        val birthMonth = prefs.getInt(KEY_BIRTH_MONTH, 0)
+        val birthDay = runCatching { prefs.getInt(KEY_BIRTH_DAY, 0) }.getOrDefault(0)
+        val birthMonth = runCatching { prefs.getInt(KEY_BIRTH_MONTH, 0) }.getOrDefault(0)
         
         val zodiac = if (birthMonth in 1..12 && birthDay in 1..31) {
             getZodiacByMonth(birthMonth, birthDay)
         } else null
 
-        val lat = if (prefs.contains(KEY_LATITUDE)) prefs.getFloat(KEY_LATITUDE, 0f).toDouble() else null
-        val lon = if (prefs.contains(KEY_LONGITUDE)) prefs.getFloat(KEY_LONGITUDE, 0f).toDouble() else null
+        val lat = runCatching {
+            if (prefs.contains(KEY_LATITUDE)) prefs.getFloat(KEY_LATITUDE, 0f).toDouble() else null
+        }.getOrNull()
+        val lon = runCatching {
+            if (prefs.contains(KEY_LONGITUDE)) prefs.getFloat(KEY_LONGITUDE, 0f).toDouble() else null
+        }.getOrNull()
 
-        return UserProfile(
+        UserProfile(
             name = normalizeName(name),
             birthDay = birthDay,
             birthMonth = birthMonth,
-            birthYear = prefs.getString(KEY_BIRTH_YEAR, "") ?: "",
-            birthTime = prefs.getString(KEY_BIRTH_TIME, "") ?: "",
-            birthPlace = prefs.getString(KEY_BIRTH_PLACE, "") ?: "",
+            birthYear = runCatching { prefs.getString(KEY_BIRTH_YEAR, "2000") }.getOrDefault("2000") ?: "2000",
+            birthTime = runCatching { prefs.getString(KEY_BIRTH_TIME, "12:00") }.getOrDefault("12:00") ?: "12:00",
+            birthPlace = runCatching { prefs.getString(KEY_BIRTH_PLACE, "") }.getOrDefault("") ?: "",
             zodiacSign = zodiac,
-            gender = prefs.getString(KEY_GENDER, "") ?: "",
-            professionalStatus = prefs.getString(KEY_PROF_STATUS, "") ?: "",
-            coreFocus = prefs.getString(KEY_CORE_FOCUS, "") ?: "",
+            gender = runCatching { prefs.getString(KEY_GENDER, "") }.getOrDefault("") ?: "",
+            professionalStatus = runCatching { prefs.getString(KEY_PROF_STATUS, "") }.getOrDefault("") ?: "",
+            coreFocus = runCatching { prefs.getString(KEY_CORE_FOCUS, "") }.getOrDefault("") ?: "",
             latitude = lat,
             longitude = lon
         )
-    }
+    }.getOrNull()
 
     /**
      * Clears every trace of the signed-in user from this device.
@@ -190,6 +208,13 @@ object UserManager {
                 focus = jsonObj.optString("focus", ""),
                 personalNote = jsonObj.optString("personalNote", ""),
                 isGeneralGuidance = jsonObj.optBoolean("isGeneralGuidance", false),
+                headline = jsonObj.optString("headline", ""),
+                embrace = jsonObj.optJSONArray("embrace")?.let { arr ->
+                    List(arr.length()) { idx -> arr.optString(idx) }.filter { it.isNotBlank() }
+                } ?: emptyList(),
+                release = jsonObj.optJSONArray("release")?.let { arr ->
+                    List(arr.length()) { idx -> arr.optString(idx) }.filter { it.isNotBlank() }
+                } ?: emptyList(),
             )
         } catch (e: Exception) {
             null
@@ -218,6 +243,9 @@ object UserManager {
             if (result.focus.isNotBlank()) put("focus", result.focus)
             if (result.personalNote.isNotBlank()) put("personalNote", result.personalNote)
             put("isGeneralGuidance", result.isGeneralGuidance)
+            if (result.headline.isNotBlank()) put("headline", result.headline)
+            if (result.embrace.isNotEmpty()) put("embrace", org.json.JSONArray(result.embrace))
+            if (result.release.isNotEmpty()) put("release", org.json.JSONArray(result.release))
         }.toString()
         val lang = getSelectedLanguage(context)
         getPrefs(context).edit().putString("horoscope_v2_${signName}_${dateKey}_$lang", jsonStr).apply()

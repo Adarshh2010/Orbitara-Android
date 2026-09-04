@@ -140,9 +140,9 @@ sealed interface UnlockedProduct {
         val deliveryPending: Boolean = false,
     ) : UnlockedProduct {
         override val palette = PaywallPalette.Credits
-        override val eyebrow = if (deliveryPending) "Payment confirmed" else "Credits added"
+        override val eyebrow = if (deliveryPending) "Payment confirmed" else "Questions added"
         override val headline: String = when {
-            granted > 0 -> "+$granted credits"
+            granted > 0 -> "+${granted / com.orbitara.astrology.data.SubscriptionManager.QUESTION_COST} questions"
             deliveryPending -> "Payment received"
             else -> "You're topped up"
         }
@@ -153,8 +153,8 @@ sealed interface UnlockedProduct {
             // No balance quoted here on purpose: the number we hold is the pre-purchase one,
             // and printing it would be the false confirmation this branch exists to avoid.
             deliveryPending ->
-                "Your credits will be added as soon as you're back online. Nothing more to do."
-            else -> "Your balance is up to date at $balance credits."
+                "Your questions will be added as soon as you're back online. Nothing more to do."
+            else -> "Your balance is up to date at ${balance / com.orbitara.astrology.data.SubscriptionManager.QUESTION_COST} questions."
         }
         override val primaryAction = "Ask something"
     }

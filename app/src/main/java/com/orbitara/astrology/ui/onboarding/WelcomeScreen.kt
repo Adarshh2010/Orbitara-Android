@@ -47,12 +47,6 @@ fun WelcomeScreen(
     }
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        Image(
-            painter = painterResource(R.drawable.splash_background),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
         // Dark gradient overlay to ensure text legibility
         Box(
             modifier = Modifier

@@ -774,7 +774,7 @@ fun ExploreScreen(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Analyzes Sun, Moon, Rising, Venus & Mars across 12 life areas.",
+                    text = "Elemental chemistry, modality rhythms, and four core bond facets.",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelTertiary,
                     fontSize = 11.sp

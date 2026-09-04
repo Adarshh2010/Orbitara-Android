@@ -74,7 +74,11 @@ fun PremiumOverlayDialogs() {
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (showCreditsScreen) {
-                BuyCreditsScreen(onDismiss = { showCreditsScreen = false })
+                BuyCreditsScreen(
+                    onDismiss = { showCreditsScreen = false },
+                    // Same slot, so returning to the subscription is just clearing the flag.
+                    onSeePro = { showCreditsScreen = false },
+                )
             } else {
                 PremiumScreen(
                     onDismiss = { SubscriptionManager.showPaywallDialog.value = false },

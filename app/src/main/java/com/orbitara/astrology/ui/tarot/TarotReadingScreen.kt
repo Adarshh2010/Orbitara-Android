@@ -148,7 +148,7 @@ fun TarotReadingScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             com.orbitara.astrology.ui.components.IosNavigationBar(
-                title = if (spreadType == "daily") "Daily Oracle" else "Three-Card Spread",
+                title = if (spreadType == "daily") "Card of the Day" else "Three-Card Spread",
                 onBack = onNavigateBack,
                 modifier = Modifier.fillMaxWidth()
             )

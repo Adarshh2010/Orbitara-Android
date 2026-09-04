@@ -13,10 +13,6 @@ import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import com.orbitara.astrology.theme.CosmicPathTheme
 
-import androidx.compose.foundation.LocalOverscrollFactory
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.ExperimentalFoundationApi
-
 class MainActivity : ComponentActivity() {
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
@@ -26,7 +22,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-    @OptIn(ExperimentalFoundationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         // Hand back from the launch theme to the real one, before super.onCreate.
         //
@@ -47,68 +42,81 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         // Initialize Analytics and Crashlytics
-        com.orbitara.astrology.data.AnalyticsManager.initialize(this)
+        try {
+            com.orbitara.astrology.data.AnalyticsManager.initialize(this)
+        } catch (e: Throwable) {
+            android.util.Log.e("MainActivity", "AnalyticsManager init failed", e)
+        }
         
         // Root detection, off the launch path.
-        //
-        // `RootBeer.isRooted` stats a list of filesystem paths, queries PackageManager for known
-        // root packages and shells out looking for `su` and build props. That is disk and binder
-        // work, and it was running synchronously before `setContent` — so every cold start paid
-        // for it before the first frame could be drawn.
-        //
-        // Nothing needs the answer synchronously: its only effect is a Crashlytics attribute
-        // that explains failure modes stock devices do not produce, and an attribute attached a
-        // few hundred milliseconds later is attached to the same session.
         lifecycleScope.launch(Dispatchers.IO) {
-            if (com.scottyab.rootbeer.RootBeer(this@MainActivity).isRooted) {
-                android.util.Log.w(
-                    "CosmicSecurity",
-                    "Rooted device detected. App features may be limited or monitored."
-                )
-                // A Crashlytics key, not a screen view. It belongs on the crash record it
-                // helps explain, and a security flag filed as a screen inflates the screen
-                // report that exists to rank actual screens.
-                com.orbitara.astrology.data.AnalyticsManager.logCustomAttribute("device_rooted", "true")
+            runCatching {
+                if (com.scottyab.rootbeer.RootBeer(this@MainActivity).isRooted) {
+                    android.util.Log.w(
+                        "CosmicSecurity",
+                        "Rooted device detected. App features may be limited or monitored."
+                    )
+                    com.orbitara.astrology.data.AnalyticsManager.logCustomAttribute("device_rooted", "true")
+                }
+            }.onFailure { e ->
+                android.util.Log.w("CosmicSecurity", "Root detection check failed: ${e.message}")
             }
         }
 
         // Initialize FCM Push Notifications
-        com.orbitara.astrology.notifications.FCMManager.initialize(this)
+        try {
+            com.orbitara.astrology.notifications.FCMManager.initialize(this)
+        } catch (e: Throwable) {
+            android.util.Log.e("MainActivity", "FCMManager init failed", e)
+        }
         
-        com.orbitara.astrology.data.SubscriptionManager.initialize(this)
-        com.orbitara.astrology.data.StreakManager.initialize(this)
+        try {
+            com.orbitara.astrology.data.SubscriptionManager.initialize(this)
+        } catch (e: Throwable) {
+            android.util.Log.e("MainActivity", "SubscriptionManager init failed", e)
+        }
+
+        try {
+            com.orbitara.astrology.data.StreakManager.initialize(this)
+        } catch (e: Throwable) {
+            android.util.Log.e("MainActivity", "StreakManager init failed", e)
+        }
 
         // Referrals. Ordered after SubscriptionManager because a reward granted during the
         // install-referrer read is credited through it, and a grant before its wallet has
         // been loaded from disk would be overwritten by the load.
-        com.orbitara.astrology.data.ReferralManager.initialize(this)
-
+        try {
+            com.orbitara.astrology.data.ReferralManager.initialize(this)
+        } catch (e: Throwable) {
+            android.util.Log.e("MainActivity", "ReferralManager init failed", e)
+        }
 
         // Attribute a notification-driven launch before anything consumes the Intent.
-        handleNotificationAttribution(intent)
+        runCatching { handleNotificationAttribution(intent) }
 
         // Handle Auto Ask Deep Link from Notifications
-        handleAutoAskIntent(intent)
+        runCatching { handleAutoAskIntent(intent) }
 
         // Handle an orbitara:// link that cold-started the app.
-        handleDeepLink(intent)
+        runCatching { handleDeepLink(intent) }
 
         // Initialize Billing Manager.
-        // The manager is a process-lifetime singleton, so it is constructed with the
-        // application context and given the Activity separately via attachActivity —
-        // holding the Activity inside it would leak it and go stale on recreation.
         if (BuildConfig.REVENUECAT_API_KEY != "NO_API_KEY" && BuildConfig.REVENUECAT_API_KEY.isNotBlank()) {
-            val existing = com.orbitara.astrology.data.SubscriptionManager.billingManager
-            val manager = existing
-                ?: com.orbitara.astrology.data.BillingManager(applicationContext).also {
-                    com.orbitara.astrology.data.SubscriptionManager.billingManager = it
+            try {
+                val existing = com.orbitara.astrology.data.SubscriptionManager.billingManager
+                val manager = existing
+                    ?: com.orbitara.astrology.data.BillingManager(applicationContext).also {
+                        com.orbitara.astrology.data.SubscriptionManager.billingManager = it
+                }
+                manager.attachActivity(this)
+            } catch (e: Throwable) {
+                android.util.Log.e("MainActivity", "BillingManager attach failed", e)
             }
-            manager.attachActivity(this)
         }
-        com.orbitara.astrology.data.AuthManager.syncCurrentSession()
+        runCatching { com.orbitara.astrology.data.AuthManager.syncCurrentSession() }
         
         // Schedule Daily Notifications
-        scheduleDailyNotifications()
+        runCatching { scheduleDailyNotifications() }
 
         // No screen_view is logged here. The Activity hosts every screen in the app, so a
         // view named after it fired once per launch and outranked every real screen in the
@@ -116,13 +124,9 @@ class MainActivity : ComponentActivity() {
         // collects app_open and session_start on its own.
 
         setContent {
-            CompositionLocalProvider(
-                LocalOverscrollFactory provides null
-            ) {
-                CosmicPathTheme {
-                    com.orbitara.astrology.utils.CosmicAudioEnvironment()
-                    MainNavigation()
-                }
+            CosmicPathTheme {
+                com.orbitara.astrology.utils.CosmicAudioEnvironment()
+                MainNavigation()
             }
         }
     }

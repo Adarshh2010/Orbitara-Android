@@ -4,20 +4,28 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import kotlinx.coroutines.delay
 
 /**
  * Animation timing and press feedback, as tokens.
@@ -76,6 +84,98 @@ object CosmicMotion {
 
     /** A slightly deeper press for large tappable surfaces, where 0.97 is imperceptible. */
     const val PressScaleLarge = 0.95f
+
+    /**
+     * Gap between successive items in a staggered entrance, in milliseconds.
+     *
+     * 55 ms is the useful window. Below about 40 the items read as arriving together and the
+     * stagger is wasted work; above about 80 the last item in a six-item group is landing more
+     * than half a second after the first, which stops feeling like one gesture and starts
+     * feeling like a slow screen. Apple's own table-view choreography sits in the same band.
+     */
+    const val StaggerStep = 55
+
+    /**
+     * How far a revealing element travels, in dp.
+     *
+     * Small on purpose. A long slide draws the eye to the movement; a short one reads as the
+     * content settling into place, which is what iOS does and what keeps attention on the text
+     * rather than on the transition.
+     */
+    const val RevealRise = 12
+}
+
+/**
+ * One element of a staggered entrance: fade up into place, [index] steps after the first.
+ *
+ * ## Why this is here and not written inline again
+ *
+ * Ten screens had already grown their own version of this — a `remember { mutableStateOf(false) }`,
+ * a `LaunchedEffect` with a hand-picked `delay`, and an `AnimatedVisibility` with a
+ * `slideInVertically` whose offset was a different literal each time. They were all trying to do
+ * the same thing and none of them agreed on the numbers, which is the same erosion [pressable]
+ * was written to stop. Choreography is a design-system concern: if two lists on adjacent screens
+ * cascade at different rates, the app feels assembled rather than designed.
+ *
+ * ## Why the animation is driven by a state flip rather than by AnimatedVisibility alone
+ *
+ * The element has to be composed and measured *before* it animates, so it occupies its final
+ * height from the first frame. Animating visibility would relayout the column as each item
+ * appears, and text below would jump — which is exactly the artefact that makes a staggered
+ * reveal look broken on a slow device. Here only alpha and translation change, so layout is
+ * settled from the start.
+ *
+ * ## Accessibility
+ *
+ * Under reduce-motion the content is composed at full opacity and zero offset with no animation
+ * at all. Not a shortened version — a person who has asked for no animation is not asking for a
+ * faster one, and a stagger is pure decoration with no information in it.
+ *
+ * @param index position in the group; 0 arrives first. Multiply by [CosmicMotion.StaggerStep].
+ * @param enabled false holds the element hidden — use for content that arrives after a load.
+ */
+@Composable
+fun StaggeredReveal(
+    index: Int,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val motion = LocalMotionPreferences.current
+    val instant = motion.reduceMotion
+
+    var arrived by remember { mutableStateOf(false) }
+    LaunchedEffect(enabled, instant) {
+        if (!enabled) {
+            arrived = false
+            return@LaunchedEffect
+        }
+        if (instant) {
+            arrived = true
+        } else {
+            delay((index.coerceAtLeast(0) * CosmicMotion.StaggerStep).toLong())
+            arrived = true
+        }
+    }
+
+    val progress by animateFloatAsState(
+        targetValue = if (arrived) 1f else 0f,
+        animationSpec = if (instant) snap() else spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "stagger_$index",
+    )
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                alpha = progress
+                translationY = (1f - progress) * CosmicMotion.RevealRise.dp.toPx()
+            }
+    ) {
+        content()
+    }
 }
 
 /**

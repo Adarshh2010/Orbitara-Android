@@ -33,7 +33,7 @@
     <string name="action_close">Close</string>
     <string name="action_share">Share</string>
     <string name="action_upgrade">Upgrade</string>
-    <string name="action_get_tokens">Get Credits</string>
+    <string name="action_get_tokens">Get Questions</string>
     
     <!-- Greetings -->
     <string name="greeting_morning">Good morning</string>
@@ -46,10 +46,10 @@
     <string name="home_quick_questions">Quick Questions</string>
     <string name="home_reveal_horoscope">Reveal Today\'s Horoscope</string>
     <string name="home_streak_title">%d Day Streak</string>
-    <string name="home_tokens_count">%d credits</string>
+    <string name="home_tokens_count">%d questions</string>
     
     <!-- Ask Screen -->
-    <string name="ask_title">Ask the Oracle</string>
+    <string name="ask_title">Ask Your Astrologer</string>
     <string name="ask_placeholder">Ask your question…</string>
     <string name="ask_category_career">Career</string>
     <string name="ask_category_love">Love</string>
@@ -57,7 +57,7 @@
     <string name="ask_category_health">Health</string>
     <string name="ask_category_finance">Finance</string>
     <string name="ask_category_general">General</string>
-    <string name="ask_cost">Costs %d credits</string>
+    <string name="ask_cost">Costs %d questions</string>
     <string name="ask_premium_unlimited">Unmetered questions, subject to fair use</string>
     
     <!-- Journal Screen -->
@@ -79,7 +79,7 @@
     <string name="profile_title">Profile</string>
     <string name="profile_premium">Pro</string>
     <string name="profile_streak">Streak</string>
-    <string name="profile_tokens">Credits</string>
+    <string name="profile_tokens">Questions</string>
     <string name="profile_settings">Settings</string>
     <string name="profile_logout">Logout</string>
     
@@ -118,11 +118,11 @@
     <string name="error_rate_limit">Too many requests. Please wait.</string>
     <string name="error_server">Service unavailable. Try again later.</string>
     <string name="error_unknown">Something went wrong. Try again.</string>
-    <string name="error_insufficient_tokens">Not enough credits. Get more or upgrade.</string>
+    <string name="error_insufficient_tokens">Not enough questions. Get more or upgrade.</string>
     
     <!-- Loading States -->
     <string name="loading_horoscope">Loading your cosmic insights…</string>
-    <string name="loading_answer">The oracle is thinking…</string>
+    <string name="loading_answer">Reading your chart…</string>
     <string name="loading_chart">Calculating planetary positions…</string>
     <string name="loading_compatibility">Checking cosmic compatibility…</string>
     

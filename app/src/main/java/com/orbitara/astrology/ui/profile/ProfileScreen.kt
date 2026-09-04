@@ -721,7 +721,7 @@ fun ProfileScreen(
                         // Wallet Row
                         IosListRow(
                             title = "Wallet Balance",
-                            subtitle = "${SubscriptionManager.walletTokens.intValue} credits remaining",
+                            subtitle = "${SubscriptionManager.walletTokens.intValue / SubscriptionManager.QUESTION_COST} questions remaining",
                             leadingContent = {
                                 IosIconBadge(
                                     backgroundColor = Color(0xFF007AFF),
@@ -1215,7 +1215,7 @@ fun ProfileScreen(
             title = { Text("Help & Support", color = LabelPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    Text("Need help with your readings, credits, or account?", color = LabelSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text("Need help with your readings, questions, or account?", color = LabelSecondary, style = MaterialTheme.typography.bodyMedium)
                     Spacer(modifier = Modifier.height(16.dp))
                     Text("Contact our support team directly:", color = LabelPrimary, fontWeight = FontWeight.Medium)
                     Spacer(modifier = Modifier.height(8.dp))

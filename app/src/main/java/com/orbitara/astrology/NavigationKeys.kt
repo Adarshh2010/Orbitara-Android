@@ -2,10 +2,11 @@ package com.orbitara.astrology
 
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerialName
 
-@Serializable data object Onboarding : NavKey
-@Serializable data object Login : NavKey
-@Serializable
+@Serializable @SerialName("Onboarding") data object Onboarding : NavKey
+@Serializable @SerialName("Login") data object Login : NavKey
+@Serializable @SerialName("MainApp")
 data class MainApp(
     val name: String,
     val birthDay: Int,
@@ -18,9 +19,9 @@ data class MainApp(
     val coreFocus: String = "",
 ) : NavKey
 
-@Serializable data object Tarot : NavKey
-@Serializable data object Void : NavKey
-@Serializable data object NatalWheel : NavKey
+@Serializable @SerialName("Tarot") data object Tarot : NavKey
+@Serializable @SerialName("Void") data object Void : NavKey
+@Serializable @SerialName("NatalWheel") data object NatalWheel : NavKey
 
-@Serializable
+@Serializable @SerialName("TarotReading")
 data class TarotReading(val spreadType: String) : NavKey

@@ -157,8 +157,9 @@ class EntitlementLifecycleTest {
     }
 
     /**
-     * A renewal crossing a month boundary must not mint credits on the client either. The server
-     * grants per calendar period; the client only records which period it has seen.
+     * A renewal crossing a month boundary must not mint credits on the client either. Neither
+     * side grants a subscription allowance any more; the client only records which billing
+     * period it has seen, and this pins that the recording never moves the wallet.
      */
     @Test
     fun `a renewal into a new calendar month grants nothing locally`() {

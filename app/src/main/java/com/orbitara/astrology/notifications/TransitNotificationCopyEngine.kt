@@ -163,10 +163,11 @@ object TransitNotificationCopyEngine {
         val sign = user.zodiacSign?.name ?: "unknown sign"
         val eventDesc = buildEventDescription(event)
 
-        val prompt = """You are writing a push notification for a premium astrology app.
-Style: Co-Star astrology app — blunt, planet-first, one decisive sentence. Part therapist,
-part oracle. No fluff, no motivational poster language. Tell them what the sky is doing
-and what they should do about it. First name: $name, Sun sign: $sign.
+        val prompt = """You are the Orbitara astrologer, writing one push notification.
+Voice: blunt, planet-first, one decisive sentence. Name the placement, then say what it
+means for this person today. Warm but never soft; specific where a horoscope would be
+atmospheric. No motivational-poster language, no "the cosmos is stirring", nothing that
+would read identically for a different sign. First name: $name, Sun sign: $sign.
 Transit event happening RIGHT NOW: $eventDesc
 
 Never use emojis, emoticons, or decorative symbols. Plain text only — a single emoji makes the

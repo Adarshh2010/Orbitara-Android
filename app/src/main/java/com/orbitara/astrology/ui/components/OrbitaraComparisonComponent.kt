@@ -44,6 +44,7 @@ fun OrbitaraComparisonContent(
     onCloseSheet: (() -> Unit)? = null,
     onContinue: (() -> Unit)? = null,
     continueButtonText: String = "Continue with Orbitara",
+    leadingContent: (@Composable () -> Unit)? = null,
 ) {
     val haptic = rememberHapticFeedback()
     var selectedPillarIndex by remember { mutableIntStateOf(0) }
@@ -52,8 +53,11 @@ fun OrbitaraComparisonContent(
         listOf(
             "Ephemeris Precision",
             "Dual Synthesis",
-            "24/7 Oracle",
-            "100% Privacy"
+            "Readings Any Hour",
+            // Not "100% Privacy". Charts sync through Firestore and crashes are reported,
+            // so a 100% claim is one a sceptic could disprove in an afternoon — and this
+            // screen's entire argument is that our claims survive being checked.
+            "Private by Default"
         )
     }
 
@@ -88,6 +92,15 @@ fun OrbitaraComparisonContent(
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        // Optional lead-in, rendered inside this scroll container rather than stacked above
+        // it by the caller. Stacking would leave the lead-in pinned while only the comparison
+        // scrolled, which on a 5-inch phone means a fixed header eating most of the viewport.
+        // The lead-in inherits this Column's horizontal padding and must not add its own.
+        if (leadingContent != null) {
+            leadingContent()
+            Spacer(modifier = Modifier.height(CosmicSpacing.Section.dp))
         }
 
         // ── Compact Header ──
@@ -340,7 +353,7 @@ fun OrbitaraComparisonContent(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "GENERIC AI & COMMERCIAL APPS",
+                                text = "CHATBOTS & COMMERCIAL APPS",
                                 style = OrbitaraEyebrow,
                                 color = LabelTertiary,
                                 fontSize = 9.sp

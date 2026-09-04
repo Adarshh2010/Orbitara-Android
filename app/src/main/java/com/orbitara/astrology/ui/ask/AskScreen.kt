@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -96,8 +97,8 @@ fun AskScreen(
 ) {
     val sign = userProfile.zodiacSign ?: zodiacSigns.first()
     val isPremium = SubscriptionManager.isPremiumUser.value
-    var teaserCategory by remember { mutableStateOf<String?>(null) }
-    var showConsultationWizard by remember { mutableStateOf(false) }
+    var teaserCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var showConsultationWizard by rememberSaveable { mutableStateOf(false) }
 
     /**
      * Whether the "how your readings are made" sheet is open.
@@ -105,13 +106,21 @@ fun AskScreen(
      * Opened from the astrologer intro card in the empty state, and reachable from Profile
      * too, so the disclosure does not disappear the moment the reader sends a first message.
      */
-    var showAstrologerDisclosure by remember { mutableStateOf(false) }
-    var showSuggestedSheet by remember { mutableStateOf(false) }
+    var showAstrologerDisclosure by rememberSaveable { mutableStateOf(false) }
+    var showSuggestedSheet by rememberSaveable { mutableStateOf(false) }
     
     val walletTokens = SubscriptionManager.walletTokens.intValue
+    val questionsRemaining = walletTokens / SubscriptionManager.QUESTION_COST
     val streakDays = StreakManager.streakState.collectAsState().value.currentStreak
+
+    // Deep Reading toggle defaults to OFF on every screen entry. The subscriber has to
+    // opt in each session, which keeps most questions cheap (4o-mini) and makes the
+    // premium model feel like a deliberate upgrade rather than an assumed baseline.
+    LaunchedEffect(Unit) {
+        SubscriptionManager.setDeepAnalysisEnabled(false)
+    }
     
-    var inputQuery by remember { mutableStateOf("") }
+    var inputQuery by rememberSaveable { mutableStateOf("") }
     val chatState = rememberLazyListState()
     
     var isRefreshing by remember { mutableStateOf(false) }
@@ -479,8 +488,8 @@ fun AskScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val remainingTokens = com.orbitara.astrology.data.SubscriptionManager.walletTokens.intValue
                 val isPremiumUser = com.orbitara.astrology.data.SubscriptionManager.isPremiumUser.value
+                val isDeepActive = com.orbitara.astrology.data.SubscriptionManager.isDeepAnalysisActive
 
                 // Left side: Pro Member indicator (if active) or subtle brand tag
                 if (isPremiumUser) {
@@ -509,30 +518,52 @@ fun AskScreen(
                     Spacer(modifier = Modifier.width(1.dp))
                 }
 
-                // Right side: Deep Analysis toggle & Credits pill (fits every screen perfectly)
+                // Right side: Deep Reading toggle + Questions pill
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Deep Analysis Badge — tappable: free → paywall, pro → unlocked
+                    // Deep Reading toggle — tappable: free → paywall, pro → toggle deep mode
+                    val deepToggleBg by animateColorAsState(
+                        targetValue = when {
+                            isDeepActive -> AccentGold.copy(alpha = 0.18f)
+                            isPremiumUser -> SystemDarkElevated
+                            else -> SystemDarkElevated
+                        },
+                        animationSpec = tween(220),
+                        label = "deepBg"
+                    )
+                    val deepToggleBorder by animateColorAsState(
+                        targetValue = when {
+                            isDeepActive -> AccentGold.copy(alpha = 0.6f)
+                            isPremiumUser -> AccentGold.copy(alpha = 0.25f)
+                            else -> GlassThin
+                        },
+                        animationSpec = tween(220),
+                        label = "deepBorder"
+                    )
+                    val deepToggleTint by animateColorAsState(
+                        targetValue = when {
+                            isDeepActive -> AccentGold
+                            isPremiumUser -> AccentGold.copy(alpha = 0.6f)
+                            else -> LabelSecondary
+                        },
+                        animationSpec = tween(220),
+                        label = "deepTint"
+                    )
+
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                if (isPremiumUser) AccentGold.copy(alpha = 0.15f)
-                                else SystemDarkElevated
-                            )
-                            .border(
-                                0.5.dp,
-                                if (isPremiumUser) AccentGold.copy(alpha = 0.5f)
-                                else GlassThin,
-                                RoundedCornerShape(14.dp)
-                            )
+                            .background(deepToggleBg)
+                            .border(0.5.dp, deepToggleBorder, RoundedCornerShape(14.dp))
                             .iosPressable(hapticType = HapticFeedbackType.Selection) {
                                 if (!isPremiumUser) {
                                     SubscriptionManager.showPaywall(
-                                        com.orbitara.astrology.data.PaywallContext.FeatureGate("Deep Analysis")
+                                        com.orbitara.astrology.data.PaywallContext.FeatureGate("Deep Reading")
                                     )
+                                } else {
+                                    SubscriptionManager.setDeepAnalysisEnabled(!isDeepActive)
                                 }
                             }
                             .padding(horizontal = 9.dp, vertical = 4.dp),
@@ -540,42 +571,52 @@ fun AskScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (isPremiumUser) Icons.Rounded.Verified else Icons.Filled.Lock,
+                                when {
+                                    isDeepActive -> Icons.Rounded.Verified
+                                    isPremiumUser -> Icons.Rounded.Psychology
+                                    else -> Icons.Filled.Lock
+                                },
                                 contentDescription = null,
-                                tint = if (isPremiumUser) AccentGold else LabelSecondary,
+                                tint = deepToggleTint,
                                 modifier = Modifier.size(11.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (isPremiumUser) "Deep: ON" else "Deep Analysis",
+                                // One label in every state, deliberately. The icon already
+                                // carries the state (lock / brain / verified); repeating it in
+                                // words would make the pill wider without saying more, and the
+                                // label's job is to name the feature the paywall is gating.
+                                text = "Deep Reading",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isPremiumUser) AccentGold else LabelSecondary,
+                                color = deepToggleTint,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 10.sp
                             )
                         }
                     }
 
-                    // Credits Pill (always fits comfortably without clipping)
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(SystemDarkElevated)
-                            .border(0.5.dp, GlassThin, RoundedCornerShape(14.dp))
-                            .iosPressable(hapticType = HapticFeedbackType.Selection) {
-                                com.orbitara.astrology.data.SubscriptionManager.showWalletDialog.value = true
+                    // Questions pill — free users only. Pro is unmetered, no number shown.
+                    if (!isPremiumUser) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(SystemDarkElevated)
+                                .border(0.5.dp, GlassThin, RoundedCornerShape(14.dp))
+                                .iosPressable(hapticType = HapticFeedbackType.Selection) {
+                                    com.orbitara.astrology.data.SubscriptionManager.showWalletDialog.value = true
+                                }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.GeneratingTokens, contentDescription = null, tint = AccentGold, modifier = Modifier.size(13.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "$questionsRemaining Questions",
+                                    style = OrbitaraNumeric.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                                    color = AccentIvory,
+                                )
                             }
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.MonetizationOn, contentDescription = null, tint = AccentGold, modifier = Modifier.size(13.dp))
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = "$remainingTokens Credits",
-                                style = OrbitaraNumeric.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
-                                color = AccentIvory,
-                            )
                         }
                     }
                 }
@@ -844,13 +885,29 @@ fun AskScreen(
                     items = chatMessages,
                     key = { _, msg -> msg.id },
                     contentType = { _, msg -> msg.sender }
-                ) { index, msg ->
+                ) { _, msg ->
                     if (msg.sender == "user") {
                         UserBubble(text = msg.text)
                     } else {
                         CosmosBubble(
                             msg = msg,
-                            showReadingBasis = (index % 3 == 0),
+                            // Every reading that has a basis shows it.
+                            //
+                            // This was `index % 3 == 0`, which surfaced the receipt on one message
+                            // in three. The intent was declutter, and the cost was the product's
+                            // single strongest differentiator being invisible two-thirds of the
+                            // time — a reader could hold an entire conversation and conclude the
+                            // app generalises like every other one, because the evidence for the
+                            // opposite was suppressed on the messages they happened to read.
+                            //
+                            // Showing it always is affordable because the card is already quiet:
+                            // collapsed it is one 10dp row of eyebrow text with a chevron, and it
+                            // renders only when the reading actually returned evidence
+                            // (`msg.readingBasis != null`), so casual conversational turns — which
+                            // the prompt instructs to omit `basis` — stay clean on their own.
+                            //
+                            // Provenance is the brand (see BRAND.md §2). It cannot be rationed.
+                            showReadingBasis = true,
                             onComplete = {
                                 viewModel.onTypewriterComplete(msg.id)
                             },
@@ -866,13 +923,14 @@ fun AskScreen(
                             onRetry = {
                                 viewModel.retryLastQuestion(userProfile, context)
                             },
-                            onShare = { body ->
+                            onShare = { body, provenance ->
                                 haptic.play(HapticFeedbackType.Medium)
                                 com.orbitara.astrology.utils.ShareUtils.shareReading(
                                     context = context,
                                     title = selectedCategory,
                                     body = body,
                                     userName = userProfile.name,
+                                    provenance = provenance,
                                 )
                             }
                         )
@@ -955,7 +1013,7 @@ fun AskScreen(
                 ) {
                     if (!isKeyboardOpen && !isPremium) {
                         Text(
-                            text = "$walletTokens credits · 30 per question",
+                            text = "$questionsRemaining questions remaining",
                             style = MaterialTheme.typography.labelSmall,
                             color = LabelSecondary,
                         )
@@ -1321,7 +1379,7 @@ private fun CosmosBubble(
     msg: ChatMessage,
     showReadingBasis: Boolean = true,
     onComplete: () -> Unit,
-    onShare: (String) -> Unit,
+    onShare: (String, List<String>) -> Unit,
     onGetPro: () -> Unit = {},
     onTopUp: () -> Unit = {},
     onRetry: () -> Unit = {},
@@ -1407,7 +1465,19 @@ private fun CosmosBubble(
                                     text = "SHARE READING",
                                     style = OrbitaraEyebrow,
                                     color = AccentGold,
-                                    modifier = Modifier.iosPressable(hapticType = HapticFeedbackType.Selection) { onShare(cleanText) }
+                                    // The evidence *titles* travel with the share, not the
+                                    // full detail lines: titles are capped at 24 characters
+                                    // by the metadata contract, so three of them read as a
+                                    // clean list of placements on the card, whereas the
+                                    // detail strings would each be truncated mid-sentence.
+                                    // Empty when the reading had no basis — casual replies
+                                    // share as plain text, with no receipt to imply one.
+                                    modifier = Modifier.iosPressable(hapticType = HapticFeedbackType.Selection) {
+                                        onShare(
+                                            cleanText,
+                                            msg.readingBasis?.evidence?.map { it.title }.orEmpty(),
+                                        )
+                                    }
                                 )
 
                                 com.orbitara.astrology.ui.components.CelestialVoiceButton(

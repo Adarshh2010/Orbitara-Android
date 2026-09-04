@@ -237,8 +237,8 @@ object CosmicOracleManager {
         val systemOverride = """
             $SAFETY_INSTRUCTION
             $deepProfile 
-            You are Orbitara's cosmic oracle.
-            Write a deeply personal, atmospheric, and empowering single daily insight statement (1 to 2 clear, poetic, and grounded sentences).
+            You are the Orbitara astrologer.
+            Write a single daily insight statement (1 to 2 clear, grounded sentences) drawn from the transits above.
             Speak directly to the user about their mindset, focus, or inner rhythm today.
             Do NOT include any greetings, titles, zodiac prefixes (e.g. do not say 'Pisces Daily:' or 'Dear Pisces'), introductory headers, or follow-ups.
             Provide ONLY the raw statement text.
@@ -401,6 +401,51 @@ object CosmicOracleManager {
         }
     }
 
+    /**
+     * The one place a model response is checked against the persona before a user sees it.
+     *
+     * ## Why this exists at all
+     *
+     * `AstrologerPersona.VOICE_VIOLATIONS` and `hasVoiceViolation` were written to catch the
+     * voice slipping, and until now nothing called either of them. The list documented an
+     * enforcement mechanism the app did not have — the prompt asked the model not to say
+     * "as an AI" or sound like a chatbot, and if it said it anyway, the words went to the
+     * screen unexamined. A prompt rule is a request; this is the check.
+     *
+     * ## Why here and not at each call site
+     *
+     * Same argument as the exception boundary this sits inside. Every reading in the app —
+     * chat, daily horoscope, tarot, transit copy, compatibility — funnels through this one
+     * function, and a check installed per-caller would be forgotten by the thirteenth caller.
+     *
+     * ## Why it repairs the noun but only reports the rest
+     *
+     * "oracle" is substitutable: swapping one noun for another cannot change what a sentence
+     * claims, so [AstrologerPersona.repairBannedNouns] fixes it silently and the user never
+     * sees the slip. The "as an AI" family is not substitutable — excising a mid-clause phrase
+     * risks ungrammatical output in a reading someone paid for, which is a worse failure than
+     * the one being prevented. Those are recorded and left intact, so the residual rate becomes
+     * a number in Crashlytics instead of an anecdote. If it turns out to be non-trivial, the
+     * fix is a better prompt or a regeneration, and both need this data first.
+     *
+     * Non-fatal by construction: a voice slip must never cost the user their answer.
+     */
+    private fun enforceVoice(answer: String, category: String): String {
+        val repaired = AstrologerPersona.repairBannedNouns(answer)
+        if (repaired != answer) {
+            AnalyticsManager.logBreadcrumb("voice: repaired banned noun in '$category'")
+        }
+        if (AstrologerPersona.hasVoiceViolation(repaired)) {
+            // The phrase itself, not the reading. Sending the answer would put a user's
+            // personal chart question into a crash report.
+            val slip = AstrologerPersona.VOICE_VIOLATIONS
+                .firstOrNull { repaired.lowercase().contains(it) }
+                ?: "unknown"
+            AnalyticsManager.logBreadcrumb("voice violation '$slip' in '$category'")
+        }
+        return repaired
+    }
+
     private suspend fun generateGeminiResponseRaw(
         prompt: String,
         fallbackResponse: String,
@@ -437,7 +482,7 @@ object CosmicOracleManager {
             // the process down with it. Content still returns, because a locked feature should
             // degrade to the offline reading, not to a blank screen.
             try {
-                BackendApiClient.askCosmos(
+                val answer = BackendApiClient.askCosmos(
                     prompt = prompt,
                     systemOverride = systemOverride,
                     category = category,
@@ -446,6 +491,7 @@ object CosmicOracleManager {
                     requestId = requestId,
                     surfaceErrors = throwExceptions,
                 )?.takeIf { it.isNotBlank() } ?: fallbackResponse
+                enforceVoice(answer, category)
             } catch (e: PremiumRequiredException) {
                 AnalyticsManager.logBreadcrumb("askCosmos 403: premium required for '$category'")
                 if (throwExceptions) throw e

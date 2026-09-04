@@ -74,7 +74,7 @@ fun WatchAdsPaywallDialog(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Out of Credits?",
+                    text = "Out of Questions?",
                     style = MaterialTheme.typography.titleLarge,
                     color = LabelPrimary,
                     fontWeight = FontWeight.Bold,
@@ -91,8 +91,7 @@ fun WatchAdsPaywallDialog(
             ) {
                 Text(
                     text = "Watch ${AdManager.ADS_PER_QUESTION} quick video ads to claim " +
-                        "${AdManager.ADS_PER_QUESTION * AdManager.TOKENS_PER_AD} Free Credits " +
-                        "(+${AdManager.TOKENS_PER_AD} per ad), or top up instantly.",
+                        "1 Free Question, or top up instantly.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = LabelSecondary,
                     textAlign = TextAlign.Center,
@@ -156,7 +155,7 @@ fun WatchAdsPaywallDialog(
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = if (isDone) "+${AdManager.TOKENS_PER_AD}" else "Ad $step",
+                                text = if (isDone) "Done" else "Ad $step",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (isDone) SuccessGreen else LabelSecondary
                             )
@@ -256,12 +255,12 @@ fun WatchAdsPaywallDialog(
                         Text(
                             text = when {
                                 allAdsWatched ->
-                                    "Claimed ${AdManager.ADS_PER_QUESTION * AdManager.TOKENS_PER_AD} Credits!"
+                                    "1 Free Question Claimed!"
                                 dailyLimitReached -> "Daily limit reached — back tomorrow"
                                 // Describes the state instead of asserting a limit that may
                                 // not exist. Ordered after dailyLimitReached so a genuine cap
                                 // still reads as a cap.
-                                stateUnknown -> "Checking your free credits..."
+                                stateUnknown -> "Checking free questions..."
                                 isAdLoading -> "Loading ad..."
                                 else -> "Watch Ad (${adsWatched}/${AdManager.ADS_PER_QUESTION} Watched)"
                             },
@@ -297,7 +296,7 @@ fun WatchAdsPaywallDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Buy Credits Pack",
+                            text = "Get Question Pack",
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )

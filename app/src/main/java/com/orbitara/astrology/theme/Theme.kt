@@ -76,16 +76,21 @@ fun CosmicPathTheme(
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as Activity).window
-            window.statusBarColor = SystemBlack.toArgb()
-            window.navigationBarColor = SystemBlack.toArgb()
-            
-            // Enable edge-to-edge
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-            
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
+            val activity = generateSequence(view.context) { ctx ->
+                if (ctx is android.content.ContextWrapper) ctx.baseContext else null
+            }.filterIsInstance<Activity>().firstOrNull()
+
+            activity?.window?.let { window ->
+                window.statusBarColor = SystemBlack.toArgb()
+                window.navigationBarColor = SystemBlack.toArgb()
+                
+                // Enable edge-to-edge
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+                
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = false
+                    isAppearanceLightNavigationBars = false
+                }
             }
         }
     }

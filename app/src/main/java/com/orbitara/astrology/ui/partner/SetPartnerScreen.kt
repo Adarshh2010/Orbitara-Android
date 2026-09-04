@@ -125,9 +125,9 @@ fun SetPartnerScreen(
 
             Text(
                 text = if (existingPartner != null)
-                    "Refine your partner's celestial details to recalibrate your cosmic synastry and relationship truths."
+                    "Refine your partner's celestial details to recalibrate your relationship compatibility and bond insights."
                 else
-                    "Add their details to unlock deep, unedited relationship truths and sacred synastry.",
+                    "Add their details to unlock relationship truths and celestial compatibility.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = LabelSecondary,
                 textAlign = TextAlign.Center,
@@ -280,7 +280,7 @@ fun SetPartnerScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 
                 Text(
-                    text = "Synastry calculated against your real natal chart.",
+                    text = "Compatibility calculated from your signs, elements, and bond facets.",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelTertiary,
                     modifier = Modifier.fillMaxWidth(),

@@ -33,7 +33,7 @@ import androidx.compose.animation.togetherWith
 fun MainNavigation() {
     val context = LocalContext.current
     var isCheckingBackup by remember { mutableStateOf(false) }
-    var savedProfile by remember { mutableStateOf(UserManager.loadProfile(context)) }
+    var savedProfile by remember { mutableStateOf(try { UserManager.loadProfile(context) } catch (_: Throwable) { null }) }
 
     LaunchedEffect(Unit) {
         if (savedProfile == null && AuthManager.isLoggedIn()) {
@@ -68,18 +68,6 @@ fun MainNavigation() {
         }
     }
 
-    if (isCheckingBackup) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(com.orbitara.astrology.theme.SystemDarkBackground),
-            contentAlignment = Alignment.Center
-        ) {
-            com.orbitara.astrology.ui.components.CosmicEarthLoader(label = "Connecting to the cosmos\u2026")
-        }
-        return
-    }
-
     fun UserProfile.toMainApp() = MainApp(
         name = name,
         birthDay = birthDay,
@@ -92,16 +80,28 @@ fun MainNavigation() {
         coreFocus = coreFocus
     )
 
-    val initialRoute = if (savedProfile != null) {
-        savedProfile!!.toMainApp()
-    } else {
-        Onboarding
+    val initialRoute = remember(savedProfile) {
+        if (savedProfile != null) {
+            savedProfile!!.toMainApp()
+        } else {
+            Onboarding
+        }
     }
 
     val backStack = rememberNavBackStack(initialRoute)
 
-    NavDisplay(
-        backStack = backStack,
+    if (isCheckingBackup) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(com.orbitara.astrology.theme.SystemDarkBackground),
+            contentAlignment = Alignment.Center
+        ) {
+            com.orbitara.astrology.ui.components.CosmicEarthLoader(label = "Connecting to the cosmos\u2026")
+        }
+    } else {
+        NavDisplay(
+            backStack = backStack,
         // Never pop the last entry: NavDisplay has no destination to render with an
         // empty backstack, so letting it empty turns a system back press on the root
         // screen into a crash. At the root we let the system handle back (exit).
@@ -256,5 +256,6 @@ fun MainNavigation() {
                     }
                 }
             },
-    )
+        )
+    }
 }

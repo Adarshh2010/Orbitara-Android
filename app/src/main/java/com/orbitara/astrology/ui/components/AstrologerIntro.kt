@@ -112,7 +112,7 @@ fun AstrologerIntroCard(
                 modifier = Modifier.size(13.dp),
             )
             Text(
-                text = "Arc-second ephemeris · Zero generic AI hallucinations · See method",
+                text = "Arc-second ephemeris · No invented placements · See method",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelSecondary,
                 fontWeight = FontWeight.Medium
@@ -205,7 +205,7 @@ fun AstrologerDisclosureSheet(onDismiss: () -> Unit) {
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Orbitara vs. Generic AI & Other Brands",
+                            text = "Orbitara vs. Chatbots & Other Brands",
                             style = MaterialTheme.typography.bodyMedium,
                             color = LabelPrimary,
                             fontWeight = FontWeight.SemiBold

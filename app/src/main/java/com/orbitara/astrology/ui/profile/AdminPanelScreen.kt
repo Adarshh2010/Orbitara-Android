@@ -206,7 +206,7 @@ fun AdminPanelScreen(
                                             val snapshot = docRef.get().await()
                                             val currentTokens = snapshot.getLong("tokens")?.toInt() ?: 0
                                             docRef.update("tokens", currentTokens + 300).await()
-                                            remoteSearchStatus = "Success! Added +300 Credits to $targetUserUid (Total: ${currentTokens + 300})"
+                                            remoteSearchStatus = "Success! Added +10 Questions (+300 tokens) to $targetUserUid (Total: ${currentTokens + 300})"
                                             haptic.play(HapticFeedbackType.Success)
                                         } catch (e: Exception) {
                                             remoteSearchStatus = "Failed: ${e.localizedMessage}"
@@ -218,7 +218,7 @@ fun AdminPanelScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = AccentPurple),
                                 enabled = !isSearchingRemote
                             ) {
-                                Text("+300 Credits", color = LabelPrimary, fontWeight = FontWeight.Bold)
+                                Text("+10 Questions", color = LabelPrimary, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
