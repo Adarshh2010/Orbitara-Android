@@ -4,13 +4,16 @@ const { MAX_REWARDED_ADS_PER_DAY, REWARDED_AD_CREDITS } = require('../constants'
 const { initializeUserDocSafe } = require('./creditService');
 
 /**
- * Returns today's date in IST for daily limit bucketing.
+ * Returns today's date in the user's local timezone (or UTC if unspecified) for daily limit bucketing.
+ * @param {number} [offsetMinutes] Timezone offset in minutes (e.g., -300 for EST, +330 for IST)
  */
-function currentDateId() {
+function currentDateId(offsetMinutes) {
   const d = new Date();
-  const istOffset = 5.5 * 60 * 60 * 1000; // IST is UTC+5:30
-  const istTime = new Date(d.getTime() + istOffset);
-  return istTime.toISOString().split('T')[0];
+  if (typeof offsetMinutes === 'number' && !isNaN(offsetMinutes) && offsetMinutes >= -840 && offsetMinutes <= 840) {
+    const localTime = new Date(d.getTime() + (offsetMinutes * 60 * 1000));
+    return localTime.toISOString().split('T')[0];
+  }
+  return d.toISOString().split('T')[0];
 }
 
 async function grantVerifiedAdReward(reward) {
@@ -29,7 +32,10 @@ async function grantVerifiedAdReward(reward) {
 
     const userData = await initializeUserDocSafe(transaction, userRef);
     
-    const today = currentDateId();
+    const userOffset = typeof reward.timezoneOffsetMinutes === 'number'
+      ? reward.timezoneOffsetMinutes
+      : userData.timezoneOffsetMinutes;
+    const today = currentDateId(userOffset);
     const rewardsToday = userData.adRewardDate === today
       ? Math.max(0, Number(userData.adRewardCount || 0))
       : 0;

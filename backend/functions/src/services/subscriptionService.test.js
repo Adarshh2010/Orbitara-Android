@@ -14,14 +14,23 @@ test('normalizes Google Play base-plan suffixes without discarding the product i
   );
 });
 
-test('maps every configured Pro product to its plan and grant', () => {
+test('maps every configured Pro product to its plan', () => {
   assert.equal(subscriptionPlanForProduct('orbitara_pro_weekly'), 'weekly');
   assert.equal(subscriptionPlanForProduct('orbitara_pro_monthly'), 'monthly');
   assert.equal(subscriptionPlanForProduct('orbitara_pro_annual'), 'annual');
+});
 
-  assert.equal(subscriptionCreditGrantFor('orbitara_pro_weekly'), 144);
-  assert.equal(subscriptionCreditGrantFor('orbitara_pro_monthly'), 504);
-  assert.equal(subscriptionCreditGrantFor('orbitara_pro_annual'), 6048);
+/**
+ * v2 monetization: subscribers are unmetered, so no plan tops up a credit wallet.
+ * This previously asserted grants of 144 / 504 / 6048 credits — the metered model,
+ * where Pro users were handed an allowance and then charged 30 per question.
+ */
+test('no Pro product carries a credit grant', () => {
+  assert.equal(subscriptionCreditGrantFor('orbitara_pro_weekly'), 0);
+  assert.equal(subscriptionCreditGrantFor('orbitara_pro_monthly'), 0);
+  assert.equal(subscriptionCreditGrantFor('orbitara_pro_annual'), 0);
+  assert.equal(subscriptionCreditGrantFor('legacy_week_subscription'), 0);
+  assert.equal(subscriptionCreditGrantFor('orbitara_pro_annual:annual-base'), 0);
 });
 
 test('keeps legacy plan identifiers working during migration', () => {

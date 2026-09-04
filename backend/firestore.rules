@@ -46,9 +46,12 @@ service cloud.firestore {
         allow write: if false; // Server-only
       }
 
-      // Local app data (e.g. cached Natal Charts)
-      match /userdata/{document=**} {
-        allow read, write: if isOwner(userId);
+      // Local app data (e.g. cached Natal Charts) - bounded to single-segment IDs and field limits
+      match /userdata/{docId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && docId in ['natalChart', 'chartPreferences']
+          && request.resource.data.size() <= 50;
       }
 
       // Local backup / restore payload

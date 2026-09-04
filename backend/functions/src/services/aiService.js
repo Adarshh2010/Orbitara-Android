@@ -1,3 +1,5 @@
+const pricing = require('../pricing');
+
 const GEMINI_MODEL_CANDIDATES = [
   process.env.GEMINI_MODEL,
   'gemini-3.5-flash',
@@ -59,6 +61,51 @@ async function callGemini(body, label) {
   throw lastError || new Error('Gemini unavailable');
 }
 
+/**
+ * OpenRouter model ladder.
+ *
+ * A model id is a moving target: providers retire ids, rename snapshots, and change
+ * what an unversioned alias points at. A single hard-coded id means the day it retires
+ * every reading 404s and the only thing standing between us and an outage is the Gemini
+ * failover. So each logical tier resolves through an ordered candidate list, exactly as
+ * `callGemini` already does, and a 404 advances to the next candidate.
+ *
+ * Order is deliberate and conservative:
+ *   1. The operator's env override, if set — the escape hatch that lets a retirement be
+ *      fixed by changing config rather than shipping a release.
+ *   2. The canonical id from pricing.js — known-good, and the id all cost accounting is
+ *      denominated in.
+ *   3. Dated snapshots of the same model, as last resort only.
+ *
+ * Candidates must stay within the same price family as the canonical id. `recordSpend`
+ * is called with the *canonical* id, so a candidate that costs materially more than its
+ * canonical sibling would under-record spend. That is also the standing warning for the
+ * env overrides: point them at a same-tier model, or add the id to `pricing.MODEL_COSTS`
+ * first. (Unknown ids now price at the worst known rate, so the failure mode is a
+ * conservative over-charge rather than an invisible one — but exact beats conservative.)
+ */
+const OPENROUTER_LADDERS = {
+  [pricing.DEEP_MODEL]: [
+    process.env.OPENROUTER_DEEP_MODEL,
+    pricing.DEEP_MODEL,
+    'openai/gpt-4o-2024-11-20',
+  ].filter(Boolean),
+  [pricing.STANDARD_MODEL]: [
+    process.env.OPENROUTER_STANDARD_MODEL,
+    pricing.STANDARD_MODEL,
+    'openai/gpt-4o-mini-2024-07-18',
+  ].filter(Boolean),
+};
+
+/** Memoised winner per logical tier, so we pay the 404 tax once, not once per call. */
+const openRouterResolved = {};
+
+function openRouterCandidates(modelId) {
+  const ladder = OPENROUTER_LADDERS[modelId] || [modelId];
+  const won = openRouterResolved[modelId];
+  return won ? [won, ...ladder.filter((m) => m !== won)] : ladder;
+}
+
 async function callOpenRouter(modelId, prompt, systemOverride, maxTokens = 1500) {
   const openrouterKey = process.env.OPENROUTER_API_KEY;
   if (!openrouterKey) throw new Error('OpenRouter API Key missing');
@@ -69,64 +116,145 @@ async function callOpenRouter(modelId, prompt, systemOverride, maxTokens = 1500)
   }
   messages.push({ role: 'user', content: prompt });
 
-  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${openrouterKey}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': 'https://orbitara.app',
-      'X-Title': 'Orbitara',
-    },
-    body: JSON.stringify({
-      model: modelId,
-      messages,
-      max_tokens: maxTokens,
-      temperature: 0.7
-    }),
-    signal: AbortSignal.timeout(45_000),
-  });
+  const candidates = openRouterCandidates(modelId);
+  let lastError = null;
 
-  if (!response.ok) {
-    throw new Error(`OpenRouter ${response.status}`);
+  for (const candidate of candidates) {
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${openrouterKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'https://orbitara.app',
+        'X-Title': 'Orbitara',
+      },
+      body: JSON.stringify({
+        model: candidate,
+        messages,
+        max_tokens: maxTokens,
+        temperature: 0.7
+      }),
+      signal: AbortSignal.timeout(45_000),
+    });
+
+    // 404 means the id does not exist; 400 is how OpenRouter reports an invalid model
+    // on some routes. Both are "try the next candidate" rather than "fail the reading".
+    if (response.status === 404 || response.status === 400) {
+      console.error(
+        `[openrouter] model '${candidate}' rejected with ${response.status} (retired or invalid). ` +
+        `Set OPENROUTER_DEEP_MODEL / OPENROUTER_STANDARD_MODEL to a current id from openrouter.ai/models.`
+      );
+      if (openRouterResolved[modelId] === candidate) delete openRouterResolved[modelId];
+      lastError = new Error(`OpenRouter model ${candidate} not available`);
+      continue;
+    }
+
+    if (!response.ok) {
+      throw new Error(`OpenRouter ${response.status}`);
+    }
+
+    const data = await response.json();
+    const text = data.choices?.[0]?.message?.content;
+
+    if (typeof text !== 'string' || !text.trim()) {
+      throw new Error('Empty AI response from OpenRouter');
+    }
+
+    if (openRouterResolved[modelId] !== candidate) {
+      console.log(`[openrouter] tier '${modelId}' resolved to '${candidate}'`);
+      openRouterResolved[modelId] = candidate;
+    }
+    return text.trim();
   }
 
-  const data = await response.json();
-  const text = data.choices?.[0]?.message?.content;
-  
-  if (typeof text !== 'string' || !text.trim()) {
-    throw new Error('Empty AI response from OpenRouter');
-  }
-
-  return text.trim();
+  throw lastError || new Error('OpenRouter unavailable');
 }
 
 /**
- * Resolves the AI model based on task type and tier, ensuring 60% profit margin.
+ * Fallback routing for callers that have not already resolved a budget-aware model
+ * through budgetService.resolveModelForUser.
+ *
+ * Routing is the entire margin lever — the premium model costs roughly 17x the
+ * standard one — so free users never reach it. That now includes horoscopes, which
+ * previously routed *every* user to the premium model and was the single largest
+ * cost leak in the metered-Pro system.
  */
 function resolveModel(taskType, isPremium) {
-  if (taskType === 'horoscope') {
-    return 'openai/gpt-4o';
+  // The paid compatibility report is not a tier, it is a product. It carries its own
+  // price and its own margin (see pricing.compatibilityReportMargin), so it resolves to
+  // REPORT_MODEL for everybody and is never downgraded by who is asking. Routing it
+  // through the subscription ladder would mean a free user who paid $9.99 received a
+  // visibly worse document than a subscriber who paid the same $9.99.
+  if (taskType === 'report') return pricing.REPORT_MODEL;
+  if (!isPremium) return pricing.STANDARD_MODEL;
+  if (taskType === 'chat' || taskType === 'reading' || taskType === 'horoscope') {
+    return pricing.DEEP_MODEL;
   }
-  if (isPremium) {
-    if (taskType === 'chat' || taskType === 'reading') return 'openai/gpt-4o';
-    return 'google/gemini-2.5-flash';
-  } else {
-    if (taskType === 'chat' || taskType === 'reading') return 'openai/gpt-4o-mini';
-    return 'google/gemini-2.5-flash';
+  return pricing.STANDARD_MODEL;
+}
+
+/** Output ceiling for a call, by audience and depth. The dominant COGS lever. */
+function resolveResponseClass({ isPremium, taskType, depth }) {
+  // Checked before the `isPremium` branches, and deliberately so: a report's length is
+  // bought, not subscribed to. Falling through to 'free' here would have capped a paid
+  // six-page document at 700 output tokens — roughly two pages — for exactly the
+  // customers most likely to buy one.
+  if (taskType === 'report') {
+    return depth === 'preview' ? 'reportPreview' : 'report';
   }
+  if (taskType === 'horoscope') return 'horoscope';
+  if (!isPremium) return 'free';
+  return depth === 'deep' ? 'deep' : 'standard';
 }
 
 /**
  * Handles oracle AI response generation with context injection and smart routing.
  */
-async function generateOracleResponse({ prompt, systemOverride, isPremium, modelOverride, taskType = 'chat', userProfile = {} }) {
+async function generateOracleResponse({ prompt, systemOverride, isPremium, modelOverride, taskType = 'chat', depth = 'standard', userProfile = {} }) {
   const modelToUse = modelOverride || resolveModel(taskType, isPremium);
+  const responseClass = resolveResponseClass({ isPremium, taskType, depth });
+  const maxOutputTokens = pricing.MAX_OUTPUT_TOKENS[responseClass] || pricing.MAX_OUTPUT_TOKENS.standard;
   
   const profileContext = userProfile.profile_name 
     ? `User Profile:\n- Name: ${userProfile.profile_name}\n- Birth Date: ${userProfile.profile_birthYear || 'YYYY'}-${userProfile.profile_birthMonth || 'MM'}-${userProfile.profile_birthDay || 'DD'}\n- Time: ${userProfile.profile_birthTime || 'Unknown'}\n- Place: ${userProfile.profile_birthPlace || 'Unknown'}\n- Gender: ${userProfile.profile_gender || 'Unknown'}\n- Focus: ${userProfile.profile_coreFocus || 'Unknown'}\n\n`
     : '';
 
-  const coreInstruction = "You are Orbitara — the user's razor-sharp, emotionally intelligent confidant and master astrologer. Speak with intimate warmth and authentic psychological acuity for thoughtful readers in Tier 1 countries (US, UK, Canada, Australia). Never use cheesy clichés, sycophantic praise, or robotic bulleted lists. Cut straight to the emotional truth, explain the planetary dynamics, and provide empowering, practical clarity.";
+  /**
+   * Server-side persona floor.
+   *
+   * The client sends a far richer `systemOverride` (chart data, the provenance
+   * protocol, safety rules). This is the floor beneath it: the voice rules that must
+   * hold even if a caller sends a thin override, and the reason a reading reads as
+   * specific rather than as a horoscope-shaped compliment. It is deliberately
+   * format-agnostic — it never describes an output structure, because the client
+   * parser owns that and a conflicting instruction here would corrupt every reading.
+   *
+   * Rules are BRAND.md §4, restated for the model:
+   *  - Name the actual placement. Specificity IS the product.
+   *  - Never invent a placement. Absent data is stated, not filled in. This is the
+   *    provenance guarantee (BRAND.md §6.1) and the one rule that cannot bend.
+   *  - No flattery, no hedging stacks, no mysticism as filler.
+   *  - Never say "AI" and never claim to be human. Both cost the reader's belief;
+   *    disclosure lives permanently in the app's disclosure sheet, where it is
+   *    legally effective (EU AI Act Art. 50, California SB 1001).
+   *
+   * Audience is Tier-1-primary but explicitly not Tier-1-only: roughly a fifth to a
+   * third of readers are in India, where astrology is an inherited and technically
+   * literate practice rather than a novelty. Naming both audiences stops the model
+   * defaulting to Western sun-sign register for a reader who knows their nakshatra,
+   * which was the concrete failure mode of the old Tier-1-only instruction.
+   */
+  const coreInstruction = [
+    "You are Orbitara — a master astrologer with the emotional intelligence of a very good therapist and the precision of an ephemeris.",
+    "Readers are thoughtful adults, mostly in the US, UK, Canada and Australia, and a substantial minority in India where astrology is an inherited, technically literate practice. Never assume which. Use Vedic terms (nakshatra, dasha, ascendant) plainly when the chart data contains them, and never talk down to a reader who already knows them.",
+    "Ground every claim in the chart data you were given: name the placement, house, sign or transit the insight comes from. Specificity is the entire product.",
+    "Never invent, guess or approximate a placement. If the data needed for a claim is missing, say plainly that it is missing and answer from what you do have. An honest gap costs nothing; a fabricated placement costs everything.",
+    "Do not flatter. If a placement is genuinely difficult, say so and then say what to do about it. Warmth is in the precision and the care, never in reassurance you have not earned.",
+    "State a limitation once, clearly, then stop. Stacked disclaimers read as evasion.",
+    "Cut vague cosmic atmosphere entirely — no 'energies aligning', no 'the universe is telling you'. If there is nothing specific to say, say less.",
+    "Never refer to yourself as an AI, a model, a bot or a program, and never claim to be a human being or to have lived experience. Speak simply as the astrologer reading this chart.",
+    "No bulleted lists, no headers, no bold. Write in flowing prose the way a person speaks.",
+  ].join(' ');
 
   const lengthRule = isPremium
     ? 'Premium depth: Provide a rich, substantial, immersive reading detailing planetary placements, transits, and concrete timing windows.'
@@ -135,14 +263,14 @@ async function generateOracleResponse({ prompt, systemOverride, isPremium, model
   const finalSystemOverride = `${profileContext}${coreInstruction}\n\n${systemOverride || ''}\n\n${lengthRule}`;
 
   try {
-     return await callOpenRouter(modelToUse, prompt, finalSystemOverride);
+     return await callOpenRouter(modelToUse, prompt, finalSystemOverride, maxOutputTokens);
   } catch (error) {
      console.error(`generateOracleResponse error with OpenRouter (${modelToUse}):`, error.message);
      // Fallback to Gemini if OpenRouter fails
      return await callGemini({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         systemInstruction: { parts: [{ text: finalSystemOverride }] },
-        generationConfig: { temperature: 0.7, maxOutputTokens: isPremium ? 1200 : 800 }
+        generationConfig: { temperature: 0.7, maxOutputTokens }
      }, 'generateOracleResponse-Fallback');
   }
 }
@@ -150,5 +278,8 @@ async function generateOracleResponse({ prompt, systemOverride, isPremium, model
 module.exports = {
   callGemini,
   callOpenRouter,
-  generateOracleResponse
+  openRouterCandidates,
+  resolveModel,
+  resolveResponseClass,
+  generateOracleResponse,
 };

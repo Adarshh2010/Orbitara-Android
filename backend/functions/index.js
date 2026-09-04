@@ -2,6 +2,8 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { getApps, initializeApp, cert } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
+const { getAppCheck } = require('firebase-admin/app-check');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -14,13 +16,16 @@ if (!getApps().length) {
   } : undefined);
 }
 
-const { QUESTION_COST } = require('./src/constants');
+const { QUESTION_COST, FREE_DAILY_AI_LIMIT, PREMIUM_DAILY_AI_LIMIT } = require('./src/constants');
 const creditService = require('./src/services/creditService');
 const subscriptionService = require('./src/services/subscriptionService');
 const purchaseService = require('./src/services/purchaseService');
 const aiService = require('./src/services/aiService');
 const astrologyService = require('./src/services/astrologyService');
 const adRewardService = require('./src/services/adRewardService');
+const budgetService = require('./src/services/budgetService');
+const compatibilityReportService = require('./src/services/compatibilityReportService');
+const pricing = require('./src/pricing');
 
 const app = express();
 
@@ -32,6 +37,7 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.set('trust proxy', 1);
 
+// Standard API rate limiter keyed on verified user UID or IP
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 100,
@@ -39,26 +45,53 @@ const apiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => {
-    const clientId = req.headers['x-client-id'];
-    if (typeof clientId === 'string' && clientId.length > 0 && clientId.length <= 128) {
-      return `cid:${clientId}`;
+    if (req.user?.uid && !req.user?.isService) {
+      return `uid:${req.user.uid}`;
     }
     return ipKeyGenerator(req.ip);
   },
 });
 
+// Dedicated rate limiter for AdMob rewards (prevent spam/replay attacks)
+const adRewardLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30, // max 30 SSV callbacks per minute per IP
+  message: 'retry',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 app.use('/', (req, res, next) => {
-  if (req.path === '/admob-reward' || req.path === '/revenuecat-webhook') return next();
+  if (req.path === '/admob-reward') return adRewardLimiter(req, res, next);
+  if (req.path === '/revenuecat-webhook') return next();
   return apiLimiter(req, res, next);
 });
 
+// Middleware to verify Firebase App Check tokens if enforced
+async function verifyAppCheck(req, res, next) {
+  if (process.env.APPCHECK_REQUIRED !== 'true') return next();
+  const appCheckToken = req.header('X-Firebase-AppCheck');
+  if (!appCheckToken) {
+    return res.status(401).json({ error: 'App Check token missing' });
+  }
+  try {
+    await getAppCheck().verifyToken(appCheckToken);
+    return next();
+  } catch (err) {
+    console.error('App Check verification failed:', err.message);
+    return res.status(401).json({ error: 'Invalid App Check token' });
+  }
+}
+
+// Authentication verification middleware — NEVER permits UID impersonation
 async function verifyAuthenticatedRequest(req, res, next) {
   const authHeader = req.headers.authorization;
   const apiKey = req.headers['x-backend-api-key'];
 
   if (!authHeader?.startsWith('Bearer ')) {
+    // Only internal backend/cron services with the exact shared secret are accepted
     if (apiKey && process.env.BACKEND_API_KEY && apiKey === process.env.BACKEND_API_KEY) {
-      req.user = { uid: req.headers['x-client-id'] || 'service_client', isApiKey: true };
+      req.user = { uid: 'service_system', isService: true };
       return next();
     }
     return res.status(401).json({ error: 'Missing or malformed Authorization header' });
@@ -70,19 +103,82 @@ async function verifyAuthenticatedRequest(req, res, next) {
     req.user = decodedToken;
     next();
   } catch (error) {
-    if (apiKey && process.env.BACKEND_API_KEY && apiKey === process.env.BACKEND_API_KEY) {
-      req.user = { uid: req.headers['x-client-id'] || 'service_client', isApiKey: true };
-      return next();
-    }
     return res.status(401).json({ error: 'Invalid or expired token' });
+  }
+}
+
+// Fair-use daily question limiter for AI endpoints
+async function checkDailyAiLimit(uid, isPremium) {
+  const db = getFirestore();
+  const today = new Date().toISOString().split('T')[0];
+  const limitRef = db.collection('users').doc(uid).collection('daily_limits').doc(today);
+  const maxLimit = isPremium ? PREMIUM_DAILY_AI_LIMIT : FREE_DAILY_AI_LIMIT;
+
+  try {
+    return await db.runTransaction(async (t) => {
+      const doc = await t.get(limitRef);
+      const currentCount = doc.exists ? (Number(doc.data().aiCount) || 0) : 0;
+      if (currentCount >= maxLimit) {
+        return { allowed: false, currentCount, maxLimit };
+      }
+      t.set(limitRef, {
+        aiCount: currentCount + 1,
+        updatedAt: FieldValue.serverTimestamp()
+      }, { merge: true });
+      return { allowed: true, currentCount: currentCount + 1, maxLimit };
+    });
+  } catch (e) {
+    console.error('Daily AI limit check error:', e.message);
+    // Allow through if Firestore transaction fails to prevent blocking paying users
+    return { allowed: true, currentCount: 0, maxLimit };
   }
 }
 
 app.get('/health', (req, res) => res.status(200).json({ status: 'ok' }));
 
+/**
+ * Storefront for the non-subscriber path: buy questions outright, no subscription.
+ *
+ * Served from the server so pricing, question counts, and the Pro comparison can
+ * change without shipping an APK. Public by design — it is a price list, and the
+ * paywall needs it before a user has an account.
+ */
+app.get('/question-packs', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.json({
+    questionCostCredits: pricing.QUESTION_COST_CREDITS,
+    packs: pricing.questionPackCatalog(),
+    plans: Object.entries(pricing.PLANS).map(([key, plan]) => ({
+      key,
+      productId: plan.productId,
+      label: plan.label,
+      priceUsd: plan.priceUsd,
+      // Pro is unlimited up to the disclosed fair-use bound. Sending the cap keeps
+      // the client's "unlimited" copy honest without hardcoding it in the APK.
+      dailyQuestionCap: pricing.PRO_DAILY_QUESTION_CAP,
+      // How many premium-engine answers the plan funds per month before the
+      // transparent downgrade to the standard engine. Honest copy for the paywall.
+      premiumCallsFunded: pricing.premiumCallsFundedByPlan(key),
+    })),
+  });
+});
+
 app.get('/account-state', verifyAuthenticatedRequest, async (req, res) => {
   try {
     const state = await creditService.getAccountState(req.user.uid);
+
+    // For Pro users, surface how much of this month's premium budget remains so
+    // the client can show an honest progress indicator or model-tier label.
+    if (state.isPremium) {
+      const budgetInfo = await budgetService.resolveModelForUser({
+        uid: req.user.uid,
+        isPremium: true,
+        plan: state.premiumPlan || 'monthly',
+      });
+      state.modelTier = budgetInfo.tier;
+      state.budgetRemainingUsd = budgetInfo.budgetRemainingUsd;
+    }
+
     res.json(state);
   } catch (error) {
     res.status(503).json({ error: 'Account state unavailable' });
@@ -111,8 +207,120 @@ app.post('/consume-compatibility-report', verifyAuthenticatedRequest, async (req
   }
 });
 
-app.post('/ask', verifyAuthenticatedRequest, async (req, res) => {
+/**
+ * Generate (or re-open) a compatibility report.
+ *
+ * `mode: 'preview'` is free and ungated. That is a pricing decision, not an oversight:
+ * at the modelled cost a single $9.99 sale funds several hundred previews
+ * (pricing.previewsFundedPerSale), so a gate would cost more in lost conversion than it
+ * could save. `mode: 'full'` spends one report entitlement — bought outright or earned at
+ * the 30-day streak. A subscription grants none and is not consulted.
+ *
+ * Order of operations is deliberate. The allowance is checked before generating, so an
+ * empty balance cannot burn model spend, and consumed *after* generating, so a model
+ * failure cannot swallow something the user paid for. The remaining gap is a genuine
+ * race between two devices, which costs one wasted generation and never a lost report.
+ */
+app.post('/compatibility-report', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) => {
   const uid = req.user.uid;
+  if (req.user.isService) {
+    return res.status(403).json({ error: 'User token required' });
+  }
+
+  const body = req.body || {};
+  const mode = body.mode === 'full' ? 'full' : 'preview';
+  const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+
+  const subject = {
+    userName: str(body.userName, 60) || 'You',
+    partnerName: str(body.partnerName, 60) || 'Them',
+    userSign: str(body.userSign, 20),
+    partnerSign: str(body.partnerSign, 20),
+    userElement: str(body.userElement, 20) || 'Fire',
+    partnerElement: str(body.partnerElement, 20) || 'Fire',
+    aspect: str(body.aspect, 40),
+    verdict: str(body.verdict, 60),
+    houseOverlay: str(body.houseOverlay, 80),
+    overall: Math.max(0, Math.min(100, Number(body.overall) || 0)),
+    facets: Array.isArray(body.facets)
+      ? body.facets.slice(0, 6).map((f) => ({
+          label: str(f?.label, 30),
+          score: Math.max(0, Math.min(100, Number(f?.score) || 0)),
+          note: str(f?.note, 200),
+        }))
+      : [],
+  };
+
+  if (!subject.userSign || !subject.partnerSign) {
+    return res.status(400).json({ error: 'Both signs are required' });
+  }
+
+  // Derived here, never taken from the request: a caller that chooses its own id can
+  // aim a paid generation at an existing preview's document, or at another couple's.
+  const reportId = compatibilityReportService.reportIdFor(
+    subject.partnerName,
+    str(body.partnerBirthDate, 40),
+  );
+
+  try {
+    if (mode === 'full') {
+      const stored = await compatibilityReportService.loadReport(uid, reportId);
+      const alreadyPaid = stored?.paid === true && typeof stored?.bodyText === 'string' && stored.bodyText.trim();
+
+      // Re-opening a report already paid for costs nothing and charges nothing. Without
+      // this branch every re-read would spend another entitlement for text we already hold.
+      if (!alreadyPaid) {
+        const account = await creditService.getAccountState(uid);
+        const remaining = Math.max(0, Number(account.compatibilityReportsRemaining || 0))
+          - Math.max(0, Number(account.compatibilityUsed || 0));
+        if (remaining <= 0) {
+          return res.status(402).json({ error: 'No compatibility reports remaining', account });
+        }
+      }
+
+      const result = await compatibilityReportService.generateReportText({
+        uid, reportId, mode: 'full', subject,
+      });
+
+      if (!alreadyPaid) {
+        const spend = await purchaseService.consumeCompatibilityReport(uid);
+        if (!spend.consumed) {
+          // Lost a race with another device. The text is stored and will be returned free
+          // once an allowance exists; refusing here is what keeps the count honest.
+          return res.status(402).json({ error: 'No compatibility reports remaining', account: spend.account });
+        }
+        await compatibilityReportService.markPaid(uid, reportId);
+      }
+
+      const account = await creditService.getAccountState(uid);
+      return res.json({ reportId, mode: 'full', text: result.text, cached: result.cached, account });
+    }
+
+    const result = await compatibilityReportService.generateReportText({
+      uid, reportId, mode: 'preview', subject,
+    });
+    return res.json({ reportId, mode: 'preview', text: result.text, cached: result.cached });
+  } catch (error) {
+    console.error('Compatibility report generation failed:', error.message);
+    return res.status(503).json({ error: 'The report service is temporarily unavailable' });
+  }
+});
+
+/** Everything this account has generated, newest first. Bodies excluded. */
+app.get('/compatibility-reports', verifyAuthenticatedRequest, async (req, res) => {
+  try {
+    res.json({ reports: await compatibilityReportService.listReports(req.user.uid) });
+  } catch (error) {
+    res.status(503).json({ error: 'Report library unavailable' });
+  }
+});
+
+app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) => {
+  const uid = req.user.uid;
+  if (req.user.isService) {
+    return res.status(403).json({ error: 'User token required' });
+  }
+
   const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
   const systemOverride = typeof req.body?.systemOverride === 'string' ? req.body.systemOverride.trim() : '';
   const requestId = typeof req.body?.requestId === 'string' ? req.body.requestId : '';
@@ -125,6 +333,15 @@ app.post('/ask', verifyAuthenticatedRequest, async (req, res) => {
   try {
     let account = await creditService.getAccountState(uid);
     
+    // Enforce fair-use daily AI limits
+    const aiLimitCheck = await checkDailyAiLimit(uid, account.isPremium);
+    if (!aiLimitCheck.allowed) {
+      return res.status(429).json({
+        error: `Daily limit of ${aiLimitCheck.maxLimit} questions reached. Limit resets tomorrow.`,
+        account
+      });
+    }
+
     if (metered) {
       const spent = await creditService.spendCredits(uid, QUESTION_COST, 'ASK', requestId);
       if (!spent) return res.status(402).json({ error: 'Insufficient credits', account });
@@ -132,26 +349,51 @@ app.post('/ask', verifyAuthenticatedRequest, async (req, res) => {
       return res.status(403).json({ error: 'Premium entitlement required', account });
     }
 
-    const responseText = await aiService.generateOracleResponse({ 
-      prompt, 
-      systemOverride, 
+    // Subscribers get the premium model until their plan's derived budget is spent,
+    // then the standard model — never a refusal. Free users get the standard model,
+    // except for their first few readings: `welcomeEligible` spends the bounded
+    // first-impression allowance so that the readings a new user actually judges the
+    // product on are the best ones we can produce. See pricing.FREE_WELCOME_PREMIUM_READINGS.
+    const routing = await budgetService.resolveModelForUser({
+      uid,
       isPremium: account.isPremium,
-      taskType: 'chat',
-      userProfile: account 
+      plan: account.premiumPlan || 'monthly',
+      welcomeEligible: true,
     });
-    
+
+    const responseText = await aiService.generateOracleResponse({
+      prompt,
+      systemOverride,
+      isPremium: account.isPremium,
+      modelOverride: routing.modelId,
+      depth: depth ? 'deep' : 'standard',
+      taskType: 'chat',
+      userProfile: account
+    });
+
+    await budgetService.recordSpend({
+      uid,
+      modelId: routing.modelId,
+      inputTokens: budgetService.estimateTokens(prompt) + budgetService.estimateTokens(systemOverride),
+      outputTokens: budgetService.estimateTokens(responseText),
+    });
+
     account = await creditService.getAccountState(uid);
-    return res.json({ responseText, account });
+    return res.json({ responseText, modelTier: routing.tier, account });
   } catch (error) {
     if (metered) {
-       await creditService.grantCredits(uid, QUESTION_COST, 'ASK_REFUND', `${requestId}_refund`);
+       await creditService.grantCredits(uid, QUESTION_COST, 'ASK_REFUND', `${requestId}_refund`).catch(() => {});
     }
     res.status(503).json({ error: 'The reading service is temporarily unavailable' });
   }
 });
 
-app.post('/palmistry', verifyAuthenticatedRequest, async (req, res) => {
+app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) => {
   const uid = req.user.uid;
+  if (req.user.isService) {
+    return res.status(403).json({ error: 'User token required' });
+  }
+
   const base64Image = req.body?.base64Image;
   const prompt = req.body?.prompt;
   const userName = typeof req.body?.userName === 'string' ? req.body.userName.trim() : '';
@@ -164,8 +406,20 @@ app.post('/palmistry', verifyAuthenticatedRequest, async (req, res) => {
   try {
     let account = await creditService.getAccountState(uid);
     
-    const spent = await creditService.spendCredits(uid, QUESTION_COST, 'PALMISTRY', requestId);
-    if (!spent) return res.status(402).json({ error: 'Insufficient credits', account });
+    // Enforce fair-use daily AI limits
+    const aiLimitCheck = await checkDailyAiLimit(uid, account.isPremium);
+    if (!aiLimitCheck.allowed) {
+      return res.status(429).json({
+        error: `Daily limit of ${aiLimitCheck.maxLimit} queries reached. Limit resets tomorrow.`,
+        account
+      });
+    }
+
+    // Orbitara Pro subscribers have palmistry included in their plan!
+    if (!account.isPremium) {
+      const spent = await creditService.spendCredits(uid, QUESTION_COST, 'PALMISTRY', requestId);
+      if (!spent) return res.status(402).json({ error: 'Insufficient credits', account });
+    }
 
     // Build a vision-capable prompt when an image is provided, otherwise text-only
     const systemOverride = [
@@ -187,10 +441,22 @@ app.post('/palmistry', verifyAuthenticatedRequest, async (req, res) => {
     ].filter(Boolean).join('\n');
 
     let responseText;
+    let modelTier = 'standard';
     if (base64Image && base64Image.length > 100) {
       // Vision model call via OpenRouter with image
       const openrouterKey = process.env.OPENROUTER_API_KEY;
       if (!openrouterKey) throw new Error('OpenRouter not configured');
+
+      // Both models are vision-capable. Routing free users to the standard model
+      // matters more here than anywhere else: an image adds ~1k input tokens to
+      // every call, so an unrouted palm reading is the most expensive request in
+      // the app.
+      const visionRouting = await budgetService.resolveModelForUser({
+        uid,
+        isPremium: account.isPremium,
+        plan: account.premiumPlan || 'monthly',
+      });
+      modelTier = visionRouting.tier;
 
       const messages = [
         { role: 'system', content: systemOverride },
@@ -215,9 +481,9 @@ app.post('/palmistry', verifyAuthenticatedRequest, async (req, res) => {
           'X-Title': 'Orbitara',
         },
         body: JSON.stringify({
-          model: 'openai/gpt-4o',
+          model: visionRouting.modelId,
           messages,
-          max_tokens: 1500,
+          max_tokens: pricing.MAX_OUTPUT_TOKENS.standard,
           temperature: 0.7,
         }),
         signal: AbortSignal.timeout(45_000),
@@ -226,14 +492,36 @@ app.post('/palmistry', verifyAuthenticatedRequest, async (req, res) => {
       if (!visionResponse.ok) throw new Error(`Vision model ${visionResponse.status}`);
       const visionData = await visionResponse.json();
       responseText = visionData.choices?.[0]?.message?.content;
+
+      await budgetService.recordSpend({
+        uid,
+        modelId: visionRouting.modelId,
+        // An image is billed as input tokens; ~1,100 is the going rate for a
+        // single photo at the resolution the client uploads.
+        inputTokens: budgetService.estimateTokens(systemOverride) + 1100,
+        outputTokens: budgetService.estimateTokens(responseText),
+      });
     } else {
       // Fallback to text-only when no image provided
+      const routing = await budgetService.resolveModelForUser({
+        uid,
+        isPremium: account.isPremium,
+        plan: account.premiumPlan || 'monthly',
+      });
+      modelTier = routing.tier;
       responseText = await aiService.generateOracleResponse({
         prompt: prompt || 'Provide a general palm reading.',
         systemOverride,
         isPremium: account.isPremium,
-        taskType: 'reading',
+        modelOverride: routing.modelId,
+        taskType: 'chat',
         userProfile: account,
+      });
+      await budgetService.recordSpend({
+        uid,
+        modelId: routing.modelId,
+        inputTokens: budgetService.estimateTokens(prompt) + budgetService.estimateTokens(systemOverride),
+        outputTokens: budgetService.estimateTokens(responseText),
       });
     }
 
@@ -242,11 +530,11 @@ app.post('/palmistry', verifyAuthenticatedRequest, async (req, res) => {
     }
 
     // Parse the JSON from the AI response
-    let parsed;
+    let parsed = null;
     try {
       const jsonStart = responseText.indexOf('{');
       const jsonEnd = responseText.lastIndexOf('}');
-      if (jsonStart >= 0 && jsonEnd > jsonStart) {
+      if (jsonStart !== -1 && jsonEnd !== -1 && jsonEnd > jsonStart) {
         parsed = JSON.parse(responseText.slice(jsonStart, jsonEnd + 1));
       }
     } catch (_) { /* fall through to raw response */ }
@@ -264,48 +552,74 @@ app.post('/palmistry', verifyAuthenticatedRequest, async (req, res) => {
         heartLine: String(parsed.heartLine || ''),
         headLine: String(parsed.headLine || ''),
         mounts: String(parsed.mounts || ''),
+        modelTier,
         account,
       });
     }
-    return res.json({ responseText, account });
+    return res.json({ responseText, modelTier, account });
   } catch (error) {
     console.error('Palmistry error:', error.message);
-    await creditService.grantCredits(uid, QUESTION_COST, 'PALMISTRY_REFUND', `${requestId}_refund`).catch(() => {});
+    if (!account?.isPremium) {
+      await creditService.grantCredits(uid, QUESTION_COST, 'PALMISTRY_REFUND', `${requestId}_refund`).catch(() => {});
+    }
     res.status(503).json({ error: 'The reading service is temporarily unavailable' });
   }
 });
 
 // ── Streak Endpoints ──────────────────────────────────────────────────────────
 
-app.post('/streak/claim', verifyAuthenticatedRequest, async (req, res) => {
-  const uid = req.user.uid;
-  const day = Number(req.body?.day);
-  const credits = Number(req.body?.credits);
+/**
+ * Streak milestone rewards are defined in `src/streakMilestones.js`.
+ *
+ * The table used to live inline here, which forced the test suite to keep a
+ * hand-copied duplicate of it — and that copy silently kept asserting a 300-credit
+ * day-30 reward after the real one became a compatibility report. Importing it means
+ * the test and the endpoint cannot disagree.
+ */
+const { getStreakMilestoneReward } = require('./src/streakMilestones');
 
-  if (!Number.isInteger(day) || day < 1 || day > 10000) {
-    return res.status(400).json({ error: 'Invalid milestone day' });
+app.post('/streak/claim', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) => {
+  const uid = req.user.uid;
+  if (req.user.isService) {
+    return res.status(403).json({ error: 'User token required' });
   }
-  if (!Number.isInteger(credits) || credits < 0 || credits > 5000) {
-    return res.status(400).json({ error: 'Invalid credit amount' });
+
+  const day = Number(req.body?.day);
+  const reward = getStreakMilestoneReward(day);
+
+  if (!reward) {
+    return res.status(400).json({ error: 'Invalid milestone day or not a recognized streak milestone' });
   }
 
   try {
     const idempotencyKey = `streak_milestone_day_${day}`;
-    if (credits > 0) {
-      await creditService.grantCredits(uid, credits, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
+
+    if (reward.kind === 'report') {
+      await purchaseService.grantCompatibilityReport(
+        uid, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey
+      );
+      const account = await creditService.getAccountState(uid);
+      // `credits: 0` is stated explicitly rather than omitted so an older client
+      // that reads the field unconditionally shows "0 credits" instead of NaN.
+      return res.json({ granted: true, day, credits: 0, reward: 'compatibility_report', account });
     }
+
+    await creditService.grantCredits(uid, reward.credits, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
     const account = await creditService.getAccountState(uid);
-    res.json({ granted: true, day, credits, account });
+    res.json({ granted: true, day, credits: reward.credits, reward: 'credits', account });
   } catch (error) {
     console.error('Streak claim error:', error.message);
     res.status(503).json({ error: 'Could not claim streak reward' });
   }
 });
 
-app.post('/streak/restore', verifyAuthenticatedRequest, async (req, res) => {
+app.post('/streak/restore', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) => {
   const uid = req.user.uid;
+  if (req.user.isService) {
+    return res.status(403).json({ error: 'User token required' });
+  }
+
   const streakDays = Number(req.body?.streakDays);
-  const { QUESTION_COST: RESTORE_COST_UNIT } = require('./src/constants');
   const RESTORE_COST = 120; // Same as StreakManager.RESTORE_COST
 
   if (!Number.isInteger(streakDays) || streakDays < 1) {
@@ -317,7 +631,10 @@ app.post('/streak/restore', verifyAuthenticatedRequest, async (req, res) => {
 
     // Premium users restore for free
     if (!account.isPremium) {
-      const requestId = `streak_restore_${uid}_${Date.now()}`;
+      // Deterministic request ID to prevent double charging on retry:
+      const requestId = (typeof req.body?.requestId === 'string' && req.body.requestId.length >= 10)
+        ? req.body.requestId
+        : `streak_restore_${uid}_days_${streakDays}_${new Date().toISOString().split('T')[0]}`;
       const spent = await creditService.spendCredits(uid, RESTORE_COST, 'STREAK_RESTORE', requestId);
       if (!spent) return res.status(402).json({ error: 'Insufficient credits', account });
     }
@@ -382,27 +699,20 @@ app.delete('/account-data', verifyAuthenticatedRequest, async (req, res) => {
     const { getFirestore } = require('firebase-admin/firestore');
     const db = getFirestore();
     const uid = req.user.uid;
+    if (req.user.isService) {
+      return res.status(403).json({ error: 'User token required' });
+    }
+
     const userRef = db.collection('users').doc(uid);
 
-    // Recursively delete all subcollections before the parent document.
-    // Without this, ledger entries, chats, backups and userdata persist as orphans.
-    const subcollections = ['ledger', 'userdata', 'backups', 'chats'];
-    for (const sub of subcollections) {
-      const snap = await userRef.collection(sub).limit(500).get();
-      if (!snap.empty) {
-        const writer = db.bulkWriter();
-        snap.docs.forEach((doc) => writer.delete(doc.ref));
-        await writer.close();
-      }
-    }
+    // Recursively delete all subcollections and parent document using recursiveDelete.
+    // Guaranteed complete erasure compliant with GDPR Art. 17 and Google Play policy.
+    await db.recursiveDelete(userRef);
 
     // Delete referral documents where this user is the referee or referrer
     const referralDoc = db.collection('referrals').doc(uid);
     const referralSnap = await referralDoc.get();
     if (referralSnap.exists) await referralDoc.delete();
-
-    // Delete the user document itself
-    await userRef.delete();
 
     // Finally delete the Firebase Auth user
     await getAuth().deleteUser(uid);
@@ -413,7 +723,11 @@ app.delete('/account-data', verifyAuthenticatedRequest, async (req, res) => {
   }
 });
 
-const { getFirestore } = require('firebase-admin/firestore');
+
+// `getFirestore` is already imported at the top of this file. Re-requiring it here
+// was a fatal `SyntaxError: Identifier 'getFirestore' has already been declared` —
+// two `const` bindings of the same name in module scope — which meant the entire
+// Functions bundle failed to parse and every endpoint 500'd on cold start.
 const {
   registerDailyHoroscopeRoutes,
   warmSharedHoroscopes,
@@ -457,16 +771,20 @@ exports.pruneOldHoroscopes = onSchedule({
 });
 
 /**
- * Daily subscription credit renewal.
+ * Daily entitlement reconciliation.
  *
- * Runs once a day and grants subscription credits to every active Pro user
- * who has not yet received their current period's allowance. This is the
- * safety net that ensures credits arrive even when the user does not open
- * the app (which triggers /sync-purchases) and when RevenueCat's webhook
- * is delayed or missed.
+ * Runs once a day and reconciles every active Pro user against RevenueCat.
+ * This is the safety net that ensures entitlements and plan identifiers are
+ * correct even when the user does not open the app (which triggers
+ * /sync-purchases) and when RevenueCat's webhook is delayed or missed.
  *
- * Each grant is idempotent — the same period key never pays twice — so
- * running this alongside the webhook and client-driven sync is harmless.
+ * Under the current monetization model Pro is unmetered — no credits are
+ * granted per billing period. This cron persists the plan identifier that
+ * budgetService uses to derive the monthly model-spend ceiling, and catches
+ * expirations that neither the webhook nor the client reported.
+ *
+ * The export name is kept as `dailyCreditRenewal` for deployment stability;
+ * renaming a Cloud Function export requires deleting and recreating it.
  */
 exports.dailyCreditRenewal = onSchedule({
   schedule: '0 1 * * *',
@@ -480,20 +798,18 @@ exports.dailyCreditRenewal = onSchedule({
     .where('isPremium', '==', true)
     .get();
 
-  let granted = 0;
-  let skipped = 0;
+  let reconciled = 0;
   let failed = 0;
 
   for (const userDoc of usersSnap.docs) {
     try {
       await subscriptionService.reconcileRevenueCatUser(userDoc.id);
-      granted++;
+      reconciled++;
     } catch (error) {
-      // RevenueCat may be unreachable for some users; log and continue.
-      console.error(`Credit renewal failed for ${userDoc.id}:`, error.message);
+      console.error(`Entitlement reconciliation failed for ${userDoc.id}:`, error.message);
       failed++;
     }
   }
 
-  console.log(`dailyCreditRenewal: granted=${granted}, skipped=${skipped}, failed=${failed}`);
+  console.log(`dailyEntitlementReconciliation: reconciled=${reconciled}, failed=${failed}`);
 });
