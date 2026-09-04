@@ -45,6 +45,14 @@ node_modules/
 
 # ── Local agent scratch ───────────────────────────────────────────────────────
 .claude/.cc-writes/
+# Per-machine tool permissions, not a project decision. `.agents/rules/` IS tracked,
+# because the invariants recorded there are the reason a second machine behaves the same.
+.claude/settings.local.json
+
+# Left behind when a file is deleted while another process still holds it open — a
+# stale byte-for-byte copy of the deleted file. One of these (an old aiService.js)
+# reached `git status` as an untracked file and would have been committed by `add -A`.
+.fuse_hidden*
 
 # CLI-only Gradle project cache, kept separate from the IDE's .gradle so
 # command-line builds and Android Studio sync cannot deadlock on the same lock files.
