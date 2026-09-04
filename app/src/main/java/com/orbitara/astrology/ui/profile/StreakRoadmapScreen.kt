@@ -1,7 +1,6 @@
 package com.orbitara.astrology.ui.profile
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -9,13 +8,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -38,7 +34,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import com.orbitara.astrology.ui.components.iosPressable
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,11 +47,11 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.ui.components.ShimmerTextBlock
+import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.deviceTiltParallax
 import com.orbitara.astrology.utils.ReviewPrompter
 import com.orbitara.astrology.utils.rememberHapticFeedback
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -199,7 +194,7 @@ fun StreakRoadmapScreen(
                         } else {
                             haptic.play(HapticFeedbackType.Error)
                             restoreError =
-                                "You need ${StreakManager.RESTORE_COST} credits to bring it back."
+                                "You need ${StreakManager.RESTORE_COST / SubscriptionManager.QUESTION_COST} questions to bring it back."
                         }
                     },
                     // Someone who just lost a long streak and cannot afford the buy-back is
@@ -516,7 +511,7 @@ private fun RecoveryCard(
                 text = if (isPremium) {
                     "Your subscription covers this. Restore it at no cost — today only."
                 } else {
-                    "Bring back your $lostStreak-day streak for ${StreakManager.RESTORE_COST} credits. Available today only."
+                    "Bring back your $lostStreak-day streak for ${StreakManager.RESTORE_COST / SubscriptionManager.QUESTION_COST} questions. Available today only."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = LabelSecondary,
@@ -524,7 +519,7 @@ private fun RecoveryCard(
             )
             Spacer(modifier = Modifier.height(14.dp))
             GoldenButton(
-                text = if (isPremium) "Restore Free" else "Restore for ${StreakManager.RESTORE_COST}",
+                text = if (isPremium) "Restore Free" else "Restore for ${StreakManager.RESTORE_COST / SubscriptionManager.QUESTION_COST} Questions",
                 onClick = onRestore,
                 modifier = Modifier.fillMaxWidth().height(44.dp),
             )
@@ -566,10 +561,10 @@ private fun StreakStatsRow(longestStreak: Int, credits: Int, daysThisMonth: Int)
             modifier = Modifier.weight(1f),
         )
         StatTile(
-            icon = Icons.Rounded.GeneratingTokens,
+            icon = Icons.Rounded.ChatBubbleOutline,
             tint = AccentPurple,
-            value = "$credits",
-            label = "CREDITS",
+            value = "${credits / SubscriptionManager.QUESTION_COST}",
+            label = "QUESTIONS",
             modifier = Modifier.weight(1f),
         )
         StatTile(
@@ -943,7 +938,7 @@ private fun PremiumPerkCard(isPremium: Boolean) {
                     text = if (isPremium) {
                         "Miss a day and you can restore your streak for free."
                     } else {
-                        "Subscribers restore a lost streak for free instead of ${StreakManager.RESTORE_COST} credits."
+                        "Subscribers restore a lost streak for free instead of ${StreakManager.RESTORE_COST / SubscriptionManager.QUESTION_COST} questions."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = LabelSecondary,
@@ -978,109 +973,107 @@ private fun MilestoneTimeline(
         val isUnlocked = unlockedMilestones.contains(milestone.day)
         val isClaimable = isReached && !isUnlocked
 
-        // Rows settle in top-down so the list assembles rather than snapping in.
-        val entrance = remember(milestone.day) { Animatable(0f) }
-        LaunchedEffect(milestone.day) {
-            delay(60L * index)
-            entrance.animateTo(1f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 300f))
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    alpha = entrance.value
-                    translationY = (1f - entrance.value) * 18f
-                },
-        ) {
-            // Rail: node plus the connector to the next milestone.
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.width(40.dp),
+        // Rows settle in top-down so the list assembles rather than snapping in. This was a
+        // local Animatable with its own delay and spring; it is now the shared primitive, which
+        // fixes two things beyond the duplication:
+        //
+        //   - `translationY = (1f - v) * 18f` was raw pixels, not dp. On a 3x-density phone that
+        //     is a 6dp rise, on a 1.5x tablet 12dp — the same code producing a different motion
+        //     on every device. StaggeredReveal converts through `.dp.toPx()`.
+        //   - Reduce-motion was ignored here entirely.
+        StaggeredReveal(index = index, modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isReached) AccentOrange.copy(alpha = 0.18f)
-                            else SystemDarkGrouped,
-                        )
-                        .border(
-                            width = if (isReached) 1.5.dp else 1.dp,
-                            color = if (isReached) AccentOrange else SeparatorColor,
-                            shape = CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
+                // Rail: node plus the connector to the next milestone.
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.width(40.dp),
                 ) {
-                    Icon(
-                        imageVector = when {
-                            isUnlocked -> Icons.Rounded.Check
-                            milestone.perk != null -> Icons.Rounded.CardGiftcard
-                            isReached -> Icons.Rounded.LocalFireDepartment
-                            else -> Icons.Rounded.Lock
-                        },
-                        contentDescription = null,
-                        tint = if (isReached) AccentOrange else LabelTertiary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-                if (index < milestones.lastIndex) {
                     Box(
                         modifier = Modifier
-                            .width(2.dp)
-                            .height(if (isClaimable) 96.dp else 62.dp)
-                            .background(if (isReached) AccentOrange.copy(alpha = 0.45f) else SeparatorColor),
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f).padding(bottom = 14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = milestone.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = if (isReached) LabelPrimary else LabelSecondary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Day ${milestone.day}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = LabelTertiary,
-                    )
-                }
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = milestone.rewardLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (isUnlocked) LabelTertiary else AccentGold,
-                )
-
-                if (isClaimable) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    GoldenButton(
-                        text = if (milestone.day == 30) "Open Treasury Box" else "Claim Reward",
-                        onClick = { onClaim(milestone) },
-                        modifier = Modifier.height(38.dp),
-                    )
-                } else if (milestone.day == 30 && isUnlocked) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = onViewTreasury,
-                        modifier = Modifier.height(38.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentPurple),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, AccentPurple),
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isReached) AccentOrange.copy(alpha = 0.18f)
+                                else SystemDarkGrouped,
+                            )
+                            .border(
+                                width = if (isReached) 1.5.dp else 1.dp,
+                                color = if (isReached) AccentOrange else SeparatorColor,
+                                shape = CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Rounded.CardGiftcard,
+                            imageVector = when {
+                                isUnlocked -> Icons.Rounded.Check
+                                milestone.perk != null -> Icons.Rounded.CardGiftcard
+                                isReached -> Icons.Rounded.LocalFireDepartment
+                                else -> Icons.Rounded.Lock
+                            },
                             contentDescription = null,
-                            modifier = Modifier.size(15.dp),
+                            tint = if (isReached) AccentOrange else LabelTertiary,
+                            modifier = Modifier.size(16.dp),
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("View Treasury Box", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (index < milestones.lastIndex) {
+                        Box(
+                            modifier = Modifier
+                                .width(2.dp)
+                                .height(if (isClaimable) 96.dp else 62.dp)
+                                .background(if (isReached) AccentOrange.copy(alpha = 0.45f) else SeparatorColor),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f).padding(bottom = 14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = milestone.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (isReached) LabelPrimary else LabelSecondary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Day ${milestone.day}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LabelTertiary,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = milestone.rewardLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isUnlocked) LabelTertiary else AccentGold,
+                    )
+
+                    if (isClaimable) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        GoldenButton(
+                            text = if (milestone.day == 30) "Open Treasury Box" else "Claim Reward",
+                            onClick = { onClaim(milestone) },
+                            modifier = Modifier.height(38.dp),
+                        )
+                    } else if (milestone.day == 30 && isUnlocked) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = onViewTreasury,
+                            modifier = Modifier.height(38.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentPurple),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, AccentPurple),
+                        ) {
+                            Icon(
+                                Icons.Rounded.CardGiftcard,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("View Treasury Box", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }

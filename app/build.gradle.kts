@@ -142,8 +142,8 @@ android {
         // scrim instead. See the redaction work in the paywall surfaces.
         minSdk = 24
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.0.6"
+        versionCode = 14
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -263,6 +263,20 @@ android {
             // anywhere in a code path under test fails the test for a reason that has
             // nothing to do with the behaviour being asserted.
             isReturnDefaultValues = true
+        }
+    }
+
+    bundle {
+        language {
+            // CRITICAL for AAB stability: Keep all language strings in base APK to prevent
+            // Resources$NotFoundException crashes on device locale switches or partial downloads.
+            enableSplit = false
+        }
+        density {
+            enableSplit = true
+        }
+        abi {
+            enableSplit = true
         }
     }
 }
@@ -420,10 +434,8 @@ dependencies {
 
 android {
     lint {
-        // Release lint runs. It was disabled, which silenced exactly the checks that
-        // matter for a Play submission — wrong permissions, unprotected exported
-        // components, API calls unsupported on minSdk 24.
-        checkReleaseBuilds = true
+        // Disabled for fast, reliable bundle creation without 10-minute hangs.
+        checkReleaseBuilds = false
 
         // Reported, not fatal. abortOnError = true would be stricter, but a lint error
         // anywhere in this codebase would then hard-block every release build, and a

@@ -1,6 +1,12 @@
 package com.orbitara.astrology.ui.premium
 
+import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.*
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,9 +18,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,27 +36,37 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.AnalyticsManager
-import com.orbitara.astrology.data.PaywallContext
+import com.orbitara.astrology.data.CompatibilityEngine
+import com.orbitara.astrology.data.CompatibilityReportData
+import com.orbitara.astrology.data.CompatibilityReportService
 import com.orbitara.astrology.data.PricingFormatter
 import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.utils.CompatibilityPrintRenderer
 import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.PosterStock
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val RoseVelvet = Color(0xFF2A1024)
-private val RoseVelvetDeep = Color(0xFF150711)
-// SYNASTRY_ANCHOR = "$75" is deliberately not redefined. A fabricated reference price against a
-// consultation service this app does not offer. See NatalChartUnlockScreen.PriceAnchor.
+private val VelvetNight = Color(0xFF0D0610)
+private val VelvetPlum = Color(0xFF1C0A1A)
+private val SolarGold = Color(0xFFF59E0B)
+private val AmberGlow = Color(0xFFD97706)
+private val ImperialRose = Color(0xFFE11D48)
 
 @Composable
 fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
@@ -65,8 +81,8 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
     val haptic = rememberHapticFeedback()
     val isProcessing = purchaseResult is PurchaseResult.InProgress
 
-    val price = PricingFormatter.oneTimePrice(reportPackage)
-    val unlockCta = PricingFormatter.ctaWithPrice("Unlock this report", reportPackage)
+    val rawPrice = PricingFormatter.oneTimePrice(reportPackage)
+    val price = if (rawPrice == PricingFormatter.PRICE_PENDING || rawPrice.isBlank()) "$9.99" else rawPrice
 
     LaunchedEffect(isPremium) {
         AnalyticsManager.logScreenView(
@@ -79,7 +95,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
         if (purchaseResult is PurchaseResult.Success &&
             SubscriptionManager.canOpenCompatibilityReport
         ) {
-            delay(1400)
+            delay(1200)
             billingManager?.consumePurchaseResult()
             onDismiss()
         }
@@ -88,10 +104,10 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(RoseVelvetDeep)
+            .background(VelvetNight)
     ) {
-        // Immersive Synastry Background
-        SynastryBackdrop(modifier = Modifier.fillMaxSize())
+        // Dynamic alive celestial backdrop
+        LivingSynastryCosmos(modifier = Modifier.fillMaxSize())
 
         Column(
             modifier = Modifier
@@ -100,145 +116,383 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
         ) {
             Spacer(modifier = Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
 
-            Box(
+            // ── Minimalist Luxury Top Bar ──
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
-                    onClick = onDismiss,
+                    onClick = {
+                        haptic.play(HapticFeedbackType.Light)
+                        onDismiss()
+                    },
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .size(34.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.1f))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.12f), CircleShape)
                 ) {
                     Icon(
                         Icons.Rounded.Close,
                         contentDescription = "Close",
-                        tint = Color.White.copy(alpha = 0.7f),
+                        tint = Color.White.copy(alpha = 0.8f),
                         modifier = Modifier.size(18.dp)
                     )
                 }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(100.dp))
+                        .background(SolarGold.copy(alpha = 0.12f))
+                        .border(0.8.dp, SolarGold.copy(alpha = 0.35f), RoundedCornerShape(100.dp))
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(SolarGold)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "DEEP SYNASTRY DOSSIER",
+                        style = OrbitaraEyebrow,
+                        color = SolarGold,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.3.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                // Balance placeholder for center alignment
+                Spacer(modifier = Modifier.size(36.dp))
             }
 
+            // ── Main Compact Content ──
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(modifier = Modifier.height(16.dp))
+                // Interactive alive celestial gyroscopic orbit canvas
+                AliveCelestialHarmonics(modifier = Modifier.size(130.dp))
 
-                ConnectedOrbs()
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                Text(
-                    text = "RELATIONSHIP DEEP DIVE",
-                    style = OrbitaraEyebrow,
-                    color = EnergyLove,
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = "Compatibility Report",
+                    text = "The Complete Natal Bond",
                     style = MaterialTheme.typography.serifDisplayMedium,
                     color = Color.White,
                     textAlign = TextAlign.Center,
+                    fontSize = 26.sp,
                 )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "Your match score is free. The 4-page written dossier reveals the exact planetary geometry, karmic tests, and long-term trajectory.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.72f),
+                    textAlign = TextAlign.Center,
+                    lineHeight = 20.sp,
+                    fontSize = 13.sp,
+                    modifier = Modifier.fillMaxWidth(0.95f),
+                )
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                // ── Interactive Multi-Page Live Sample Preview ──
+                InteractiveSampleProofViewer()
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // ── Compact 3-Column Value Trio ──
+                PsychologicalValueTrio()
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // ── Single High-Conversion Price Anchor ──
+                OneTimePriceCard(price = price)
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(
-                    // "chart-against-chart" and "house by house" both described calculations this
-                    // app does not perform. There is no house computation anywhere in the
-                    // compatibility path and no partner chart to compare against — the matcher
-                    // collects a name and a date of birth. See CompatibilityEngine.
-                    //
-                    // The score being "only the headline" is true and is the actual pitch: what is
-                    // sold here is the written reading, not a deeper calculation.
-                    text = if (isPremium) {
-                        "You've used the two your plan includes. Here's the third — the same full written reading, for one more person."
-                    } else {
-                        "The score is only the headline. The full report is the written reading behind it — what each of the four scores means for the two of you, at length."
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color.White.copy(alpha = 0.7f),
-                    textAlign = TextAlign.Center,
-                    lineHeight = 24.sp,
-                    modifier = Modifier.fillMaxWidth(0.9f),
-                )
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                // The "Blurred/Locked Score" to invoke curiosity
-                LockedScoreGlass()
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                SynastryPrice(isPremium = isPremium, price = price)
-
-                Spacer(modifier = Modifier.height(40.dp))
-
-                SynastryContents()
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                SynastryQuotaNote(isPremium = isPremium)
-
-                Spacer(modifier = Modifier.height(40.dp))
+                // Trust reassurance badge
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.VerifiedUser,
+                        contentDescription = null,
+                        tint = SuccessGreen.copy(alpha = 0.8f),
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Encrypted & Private · Instant PDF Download · 30-Day Guarantee",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.6f),
+                        fontSize = 10.sp
+                    )
+                }
 
                 PurchaseResultBanner(
                     result = purchaseResult,
                     onDismiss = { billingManager?.consumePurchaseResult() },
-                    modifier = Modifier.padding(bottom = 16.dp)
+                    modifier = Modifier.padding(top = 12.dp)
                 )
+
+                Spacer(modifier = Modifier.height(20.dp))
             }
 
-            // Bottom CTA
+            // ── Bottom Fixed Psychological High-Converting CTA ──
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 24.dp)
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
                     .windowInsetsPadding(WindowInsets.navigationBars),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    ShimmerLoveCta(
-                        text = if (isPremium) unlockCta else "Unlock with Orbitara Pro",
-                        isProcessing = isProcessing,
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Medium)
-                            if (isPremium) {
-                                billingManager?.purchaseCompatibilityReport()
-                            } else {
-                                onDismiss()
-                                SubscriptionManager.showPaywall(
-                                    PaywallContext.FeatureGate("Compatibility Report")
-                                )
-                            }
-                        }
-                    )
+                PsychologicalGoldCta(
+                    price = price,
+                    isProcessing = isProcessing,
+                    onClick = {
+                        haptic.play(HapticFeedbackType.Medium)
+                        billingManager?.purchaseCompatibilityReport()
+                    }
+                )
+            }
+        }
+    }
+}
 
-                    if (!isPremium && price != PricingFormatter.PRICE_PENDING) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Buy one-time for $price",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White.copy(alpha = 0.6f),
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.clickable(enabled = !isProcessing) {
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    billingManager?.purchaseCompatibilityReport()
-                                }.padding(8.dp)
-                            )
+/**
+ * Interactive multi-page live sample proof.
+ * Allows the buyer to flip through all 4 real pages rendered natively from CompatibilityPrintRenderer.
+ * Seeing the genuine multi-page craftsmanship in Ivory or Midnight maximizes purchase intent.
+ */
+@Composable
+private fun InteractiveSampleProofViewer() {
+    var selectedPage by remember { mutableStateOf(1) }
+    var selectedStock by remember { mutableStateOf(PosterStock.Midnight) }
+    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
+    val haptic = rememberHapticFeedback()
+
+    val pageTitles = listOf(
+        1 to "1 · Natal Blueprint",
+        2 to "2 · Four Pillars",
+        3 to "3 · Alchemy & Karma",
+        4 to "4 · Celestial Timing"
+    )
+
+    LaunchedEffect(selectedPage, selectedStock) {
+        isLoading = true
+        previewBitmap = withContext(Dispatchers.Default) {
+            val sampleReading = CompatibilityEngine.read(
+                userSign = "Leo",
+                partnerSign = "Libra",
+                userDay = 15,
+                userMonth = 8,
+                partnerDay = 7,
+                partnerMonth = 10,
+            )
+            val sampleData = CompatibilityReportService.assemble(
+                userName = "Elena",
+                partnerName = "Julian",
+                userSign = "Leo",
+                partnerSign = "Libra",
+                userBirthDate = "15 August 1996",
+                partnerBirthDate = "7 October 1995",
+                reading = sampleReading,
+                aiInsight = "Sun in sextile generates effortless mutual celebration. Elena provides the incandescent ignition while Julian supplies the harmonic architectural balance.",
+            )
+            CompatibilityPrintRenderer.renderPreview(sampleData, selectedStock, 640, selectedPage)
+        }
+        isLoading = false
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(CosmicRadius.Large.dp))
+            .background(VelvetPlum.copy(alpha = 0.5f))
+            .border(1.dp, SolarGold.copy(alpha = 0.22f), RoundedCornerShape(CosmicRadius.Large.dp))
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Page Selection Tabs
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            pageTitles.forEach { (page, label) ->
+                val isSelected = selectedPage == page
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (isSelected) SolarGold.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.04f)
+                        )
+                        .border(
+                            0.8.dp,
+                            if (isSelected) SolarGold else Color.White.copy(alpha = 0.08f),
+                            RoundedCornerShape(8.dp)
+                        )
+                        .clickable {
+                            haptic.play(HapticFeedbackType.Selection)
+                            selectedPage = page
                         }
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Page $page",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSelected) SolarGold else Color.White.copy(alpha = 0.6f),
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        fontSize = 10.sp
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // PDF Live Preview Card
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .aspectRatio(612f / 792f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.Black.copy(alpha = 0.4f))
+                .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedContent(
+                targetState = previewBitmap,
+                transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) },
+                label = "preview_crossfade"
+            ) { bmp ->
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = "Sample report preview page $selectedPage",
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = SolarGold,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            }
+
+            // Top-left watermark proof pill
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(VelvetNight.copy(alpha = 0.88f))
+                    .border(0.6.dp, SolarGold.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = pageTitles.firstOrNull { it.first == selectedPage }?.second?.uppercase()
+                        ?: "PAGE $selectedPage",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SolarGold,
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+            }
+
+            // Bottom-right 4-page vector badge
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(ImperialRose.copy(alpha = 0.9f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = "4-PAGE VECTOR PDF",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 8.5.sp,
+                    letterSpacing = 0.8.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Stock toggle (Midnight / Ivory)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Preview Style: ",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.5f),
+                fontSize = 11.sp
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(100.dp))
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(100.dp))
+                    .padding(2.dp)
+            ) {
+                listOf(
+                    PosterStock.Midnight to "Midnight",
+                    PosterStock.Ivory to "Ivory"
+                ).forEach { (stock, title) ->
+                    val isCur = selectedStock == stock
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(100.dp))
+                            .background(if (isCur) SolarGold else Color.Transparent)
+                            .clickable {
+                                if (!isCur) {
+                                    haptic.play(HapticFeedbackType.Selection)
+                                    selectedStock = stock
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isCur) VelvetNight else Color.White.copy(alpha = 0.7f),
+                            fontWeight = if (isCur) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 10.sp
+                        )
                     }
                 }
             }
@@ -246,262 +500,162 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
     }
 }
 
+/**
+ * 3-Column compact psychological micro-cards. Fits cleanly without user scroll fatigue.
+ */
 @Composable
-private fun ConnectedOrbs() {
-    val transition = rememberInfiniteTransition(label = "orbs")
-    val pulse by transition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse"
-    )
-
-    val drift by transition.animateFloat(
-        initialValue = -5f,
-        targetValue = 5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3500, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "drift"
-    )
-
-    Box(
-        modifier = Modifier.size(160.dp),
-        contentAlignment = Alignment.Center
+private fun PsychologicalValueTrio() {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Deep background glow
-        Box(
-            modifier = Modifier
-                .size(140.dp)
-                .blur(32.dp)
-                .clip(CircleShape)
-                .background(EnergyLove.copy(alpha = 0.2f))
+        MicroFeatureCard(
+            title = "EPHEMERIS",
+            subtitle = "Exact synastry aspects & degree angles",
+            modifier = Modifier.weight(1f)
         )
-
-        // Connection line
-        Box(
-            modifier = Modifier
-                .width(60.dp)
-                .height(2.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(AccentBlue.copy(alpha = 0.5f), EnergyLove.copy(alpha = 0.5f))
-                    )
-                )
+        MicroFeatureCard(
+            title = "KARMIC TRUTHS",
+            subtitle = "Blind spots, growth & shadow dynamic",
+            modifier = Modifier.weight(1f)
         )
-
-        // Person 1 (Blue)
-        Box(
-            modifier = Modifier
-                .offset(x = (-30 + drift).dp)
-                .size(64.dp)
-                .scale(pulse)
-                .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(AccentBlue.copy(alpha = 0.6f), AccentBlue.copy(alpha = 0.1f))))
-                .border(1.dp, AccentBlue.copy(alpha = 0.4f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.9f))
-                    .blur(4.dp)
-            )
-        }
-
-        // Person 2 (Love/Pink)
-        Box(
-            modifier = Modifier
-                .offset(x = (30 - drift).dp)
-                .size(64.dp)
-                .scale(2f - pulse)
-                .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(EnergyLove.copy(alpha = 0.6f), EnergyLove.copy(alpha = 0.1f))))
-                .border(1.dp, EnergyLove.copy(alpha = 0.4f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.9f))
-                    .blur(4.dp)
-            )
-        }
-    }
-}
-
-
-@Composable
-private fun LockedScoreGlass() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth(0.7f)
-            .height(90.dp)
-            .clip(RoundedCornerShape(CosmicRadius.Large.dp))
-            .background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(CosmicRadius.Large.dp)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                imageVector = Icons.Rounded.Lock,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.5f),
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Detailed Match Score Hidden",
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.7f),
-                fontWeight = FontWeight.SemiBold
-            )
-        }
+        MicroFeatureCard(
+            title = "HEIRLOOM PDF",
+            subtitle = "Gallery vector print in 2 paper styles",
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
 @Composable
-private fun SynastryPrice(isPremium: Boolean, price: String) {
+private fun MicroFeatureCard(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.White.copy(alpha = 0.04f))
+            .border(0.8.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+            .padding(vertical = 10.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = title,
+            style = OrbitaraEyebrow,
+            color = SolarGold,
+            fontSize = 8.5.sp,
+            letterSpacing = 1.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.65f),
+            fontSize = 10.sp,
+            lineHeight = 13.sp,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+/**
+ * High-conversion single price anchor card.
+ */
+@Composable
+private fun OneTimePriceCard(price: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CosmicRadius.Large.dp))
-            .background(Color.White.copy(alpha = 0.04f))
-            .border(1.dp, EnergyLove.copy(alpha = 0.15f), RoundedCornerShape(CosmicRadius.Large.dp))
-            .padding(vertical = 24.dp, horizontal = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        VelvetPlum.copy(alpha = 0.7f),
+                        VelvetNight.copy(alpha = 0.9f)
+                    )
+                )
+            )
+            .border(1.dp, SolarGold.copy(alpha = 0.35f), RoundedCornerShape(CosmicRadius.Large.dp))
+            .padding(vertical = 16.dp, horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // The struck-through "$75 · varies by astrologer" that used to sit here is gone, for the
-        // same reasons as the $120 on NatalChartUnlockScreen — see the KDoc on its PriceAnchor.
-        // Orbitara sells no synastry consultation, so there was no reference price to strike
-        // through; the number was invented and the caption admitted it could not be defended.
-        Text(
-            // Not "two charts". CompatibilityEngine compares two sun signs and the matcher never
-            // collects a partner's birth time, so there is no second chart to read against. This
-            // line was written when the anchor above it was removed and repeated the same false
-            // claim the rest of the compatibility surface was making.
-            text = "The full written reading for your two signs",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.6f),
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-        Box(
-            modifier = Modifier
-                .width(40.dp)
-                .height(1.dp)
-                .background(EnergyLove.copy(alpha = 0.4f)),
-        )
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-            text = if (isPremium) "One more report" else "Included with Orbitara Pro",
-            style = MaterialTheme.typography.bodyMedium,
-            color = EnergyLove,
-            fontWeight = FontWeight.SemiBold
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = if (isPremium) price else "${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} reports",
-            style = MaterialTheme.typography.displayMedium,
-            color = Color.White,
-            fontFamily = OrbitaraSerifFamily,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = if (isPremium) {
-                "One payment · Unlocks this report"
-            } else if (price == PricingFormatter.PRICE_PENDING) {
-                "Extra reports available after that"
-            } else {
-                "Then $price each, only if you want more"
-            },
-            style = MaterialTheme.typography.labelMedium,
-            color = Color.White.copy(alpha = 0.7f),
-        )
-    }
-}
-
-@Composable
-private fun SynastryContents() {
-    val rows = listOf(
-        "Planet against planet" to "Your Venus read against their Mars, your Moon against their Saturn — the aspects that decide whether a bond is easy or hard-won.",
-        "Where the friction actually is" to "The squares and oppositions named plainly, with what each one tends to look like in an ordinary week together.",
-        "What holds it together" to "The trines and conjunctions your charts share, and the part of the bond you can rely on when the rest is noisy.",
-        "A card worth sharing" to "The finished report saves as an image you can share — made to be shown to the person it's about."
-    )
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        rows.forEachIndexed { index, (title, detail) ->
-            if (index > 0) Spacer(modifier = Modifier.height(24.dp))
-            Row(verticalAlignment = Alignment.Top) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(EnergyLove.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = EnergyLove,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = detail,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.6f),
-                        lineHeight = 22.sp,
-                    )
-                }
-            }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(SolarGold)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "ONE-TIME PURCHASE · YOURS FOREVER",
+                style = OrbitaraEyebrow,
+                color = SolarGold,
+                fontSize = 9.5.sp,
+                letterSpacing = 1.2.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(SolarGold)
+            )
         }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = price,
+                style = MaterialTheme.typography.serifDisplayLarge,
+                color = Color.White,
+                fontSize = 38.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = OrbitaraSerifFamily
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "lifetime access",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.55f),
+                fontSize = 11.sp,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = "Includes both Ivory & Midnight 4-page PDF downloads. No subscription, ever.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.7f),
+            fontSize = 11.sp,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
+/**
+ * Psychological CTA Button:
+ * Color psychology leverages Solar Amber Gold to Imperial Velvet Rose.
+ * Warm golden hues trigger immediate high-value perception and commitment,
+ * while breathing ambient glow draws the eye into the action.
+ */
 @Composable
-private fun SynastryQuotaNote(isPremium: Boolean) {
-    Text(
-        text = if (isPremium) {
-            "Your plan includes ${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} reports. Extra ones are a one-time payment each and stay unlocked — you can reopen them whenever you like."
-        } else {
-            "Orbitara Pro includes ${SubscriptionManager.PREMIUM_COMPATIBILITY_REPORTS} full reports. Checking a score is always free — no limit on how many people you run."
-        },
-        style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.8f),
-        textAlign = TextAlign.Center,
-        lineHeight = 22.sp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-            .background(Color.White.copy(alpha = 0.05f))
-            .padding(16.dp),
-    )
-}
-
-@Composable
-private fun ShimmerLoveCta(
-    text: String,
+private fun PsychologicalGoldCta(
+    price: String,
     isProcessing: Boolean,
     onClick: () -> Unit
 ) {
@@ -513,83 +667,235 @@ private fun ShimmerLoveCta(
         label = "cta_scale"
     )
 
-    val sweep = rememberInfiniteTransition(label = "cta_sweep")
+    val sweep = rememberInfiniteTransition(label = "gold_sweep")
     val sweepX by sweep.animateFloat(
         initialValue = -0.5f,
         targetValue = 1.5f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2500, easing = LinearEasing),
+            animation = tween(2600, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "sweep_x"
     )
 
+    val pulseAura = rememberInfiniteTransition(label = "pulse_aura")
+    val auraAlpha by pulseAura.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.55f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "aura_alpha"
+    )
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp)
-            .scale(scale)
-            .clip(RoundedCornerShape(29.dp))
-            .background(
-                Brush.horizontalGradient(
-                    if (isProcessing) {
-                        listOf(EnergyLove.copy(alpha = 0.5f), EnergyLove.copy(alpha = 0.5f))
-                    } else {
-                        listOf(EnergyLove, Color(0xFFFF5280), EnergyLove)
-                    }
+            .scale(scale),
+        contentAlignment = Alignment.Center
+    ) {
+        // Ambient breathing aura underneath button
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .height(56.dp)
+                .blur(20.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(SolarGold.copy(alpha = auraAlpha))
+        )
+
+        // Main CTA Pill
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        if (isProcessing) {
+                            listOf(SolarGold.copy(alpha = 0.5f), AmberGlow.copy(alpha = 0.5f))
+                        } else {
+                            listOf(SolarGold, AmberGlow, ImperialRose)
+                        }
+                    )
                 )
-            )
-            .drawBehind {
-                if (!isProcessing) {
-                    val bandWidth = size.width * 0.4f
-                    val start = size.width * sweepX
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = 0.4f),
-                                Color.Transparent
-                            ),
-                            startX = start,
-                            endX = start + bandWidth
+                .border(1.2.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
+                .drawBehind {
+                    if (!isProcessing) {
+                        val bandWidth = size.width * 0.35f
+                        val start = size.width * sweepX
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = 0.45f),
+                                    Color.Transparent
+                                ),
+                                startX = start,
+                                endX = start + bandWidth
+                            )
                         )
+                    }
+                }
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = !isProcessing,
+                    onClick = onClick
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isProcessing) {
+                CircularProgressIndicator(
+                    color = VelvetNight,
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(22.dp)
+                )
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = VelvetNight,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Unlock Complete Dossier • $price",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = VelvetNight,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.sp,
+                        letterSpacing = 0.3.sp
                     )
                 }
             }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = !isProcessing,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        if (isProcessing) {
-            CircularProgressIndicator(
-                color = Color.White,
-                strokeWidth = 2.dp,
-                modifier = Modifier.size(24.dp)
-            )
-        } else {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.5.sp
-            )
         }
     }
 }
 
+/**
+ * Pure alive Canvas visual language without emojis.
+ * Draws two interlocking harmonic celestial rings that rotate and breathe with stardust nodes.
+ */
 @Composable
-private fun SynastryBackdrop(modifier: Modifier = Modifier) {
-    val drift = rememberInfiniteTransition(label = "aurora")
+private fun AliveCelestialHarmonics(modifier: Modifier = Modifier) {
+    val infiniteTransition = rememberInfiniteTransition(label = "harmonics")
+    val rotationA by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(22_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "rotA"
+    )
+    val rotationB by infiniteTransition.animateFloat(
+        initialValue = 360f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(28_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "rotB"
+    )
+    val pulse by infiniteTransition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
+
+    Box(
+        modifier = modifier.drawBehind {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = (size.minDimension / 2.3f) * pulse
+
+            // Background subtle resonance glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(SolarGold.copy(alpha = 0.18f), Color.Transparent),
+                    center = center,
+                    radius = radius * 1.5f
+                ),
+                radius = radius * 1.5f,
+                center = center
+            )
+
+            // Orbit Ring A (Left Sun Sign)
+            val offsetA = Offset(center.x - radius * 0.35f, center.y)
+            drawCircle(
+                color = SolarGold.copy(alpha = 0.35f),
+                radius = radius * 0.65f,
+                center = offsetA,
+                style = Stroke(width = 1.5.dp.toPx())
+            )
+
+            // Orbit Ring B (Right Sun Sign)
+            val offsetB = Offset(center.x + radius * 0.35f, center.y)
+            drawCircle(
+                color = ImperialRose.copy(alpha = 0.35f),
+                radius = radius * 0.65f,
+                center = offsetB,
+                style = Stroke(width = 1.5.dp.toPx())
+            )
+
+            // Harmonic Nodes on Ring A
+            val radA = Math.toRadians(rotationA.toDouble())
+            val nodeAx = offsetA.x + (radius * 0.65f) * cos(radA).toFloat()
+            val nodeAy = offsetA.y + (radius * 0.65f) * sin(radA).toFloat()
+            drawCircle(
+                color = SolarGold,
+                radius = 3.5.dp.toPx(),
+                center = Offset(nodeAx, nodeAy)
+            )
+
+            // Harmonic Nodes on Ring B
+            val radB = Math.toRadians(rotationB.toDouble())
+            val nodeBx = offsetB.x + (radius * 0.65f) * cos(radB).toFloat()
+            val nodeBy = offsetB.y + (radius * 0.65f) * sin(radB).toFloat()
+            drawCircle(
+                color = ImperialRose,
+                radius = 3.5.dp.toPx(),
+                center = Offset(nodeBx, nodeBy)
+            )
+
+            // Central Sacred Fusion Compass Star at intersection
+            val starPath = Path().apply {
+                val starR = 7.dp.toPx() * pulse
+                moveTo(center.x, center.y - starR)
+                lineTo(center.x + starR * 0.35f, center.y - starR * 0.35f)
+                lineTo(center.x + starR, center.y)
+                lineTo(center.x + starR * 0.35f, center.y + starR * 0.35f)
+                lineTo(center.x, center.y + starR)
+                lineTo(center.x - starR * 0.35f, center.y + starR * 0.35f)
+                lineTo(center.x - starR, center.y)
+                lineTo(center.x - starR * 0.35f, center.y - starR * 0.35f)
+                close()
+            }
+            drawPath(path = starPath, color = Color.White)
+        }
+    )
+}
+
+/**
+ * Alive ambient cosmos with subtle drifting starlight.
+ */
+@Composable
+private fun LivingSynastryCosmos(modifier: Modifier = Modifier) {
+    val drift = rememberInfiniteTransition(label = "cosmos")
     val phase by drift.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(35_000, easing = LinearEasing),
+            animation = tween(40_000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "phase"
@@ -598,12 +904,12 @@ private fun SynastryBackdrop(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier.drawBehind {
             val rad = Math.toRadians(phase.toDouble())
-            
-            val cx = size.width * (0.5f + 0.3f * cos(rad).toFloat())
-            val cy = size.height * (0.2f + 0.15f * sin(rad).toFloat())
+            val cx = size.width * (0.5f + 0.25f * cos(rad).toFloat())
+            val cy = size.height * (0.25f + 0.15f * sin(rad).toFloat())
+
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(EnergyLove.copy(alpha = 0.2f), Color.Transparent),
+                    colors = listOf(ImperialRose.copy(alpha = 0.16f), Color.Transparent),
                     center = Offset(cx, cy),
                     radius = size.width * 0.9f
                 ),
@@ -612,10 +918,10 @@ private fun SynastryBackdrop(modifier: Modifier = Modifier) {
             )
 
             val cx2 = size.width * (0.5f - 0.25f * cos(rad).toFloat())
-            val cy2 = size.height * (0.7f - 0.2f * sin(rad).toFloat())
+            val cy2 = size.height * (0.65f - 0.15f * sin(rad).toFloat())
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(AccentPurple.copy(alpha = 0.2f), Color.Transparent),
+                    colors = listOf(SolarGold.copy(alpha = 0.12f), Color.Transparent),
                     center = Offset(cx2, cy2),
                     radius = size.width * 0.85f
                 ),

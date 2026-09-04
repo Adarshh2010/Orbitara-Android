@@ -1,18 +1,29 @@
+# Proguard rules for Orbitara Release Builds
+
 # ============================================================================
-# Crash reporting
+# Crash reporting & Debugging
 # ============================================================================
-# Without these, every Crashlytics stack trace from a release build arrives with
-# no file and no line number — the crashes you actually ship with become the ones
-# you cannot read. `-renamesourcefileattribute` keeps that from leaking original
-# file names into the binary: the attribute is emitted as the literal "SourceFile"
-# and the real name is recovered from the uploaded mapping file.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
-# Generic signatures and annotations. kotlinx.serialization resolves element types
-# reflectively at runtime, and a stripped Signature attribute turns List<Planet>
-# into a raw List — which fails at parse time, in release only.
+# Generic signatures and annotations.
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions
+
+# ============================================================================
+# Orbitara Application Core (CRITICAL for Stability, Reflection & Navigation)
+# ============================================================================
+# Preserves all app classes, navigation routes, models, serializers, and entry points.
+-keep class com.orbitara.astrology.** { *; }
+-keepclassmembers class com.orbitara.astrology.** { *; }
+-dontwarn com.orbitara.astrology.**
+
+# ============================================================================
+# AndroidX Navigation 3 & NavigationKeys (CRITICAL for App Launch)
+# ============================================================================
+-keep interface androidx.navigation3.runtime.NavKey { *; }
+-keep class * implements androidx.navigation3.runtime.NavKey { *; }
+-keep class androidx.navigation3.** { *; }
+-keepclassmembers class androidx.navigation3.** { *; }
 
 # ============================================================================
 # kotlinx.serialization
@@ -20,74 +31,133 @@
 -keepclassmembers class * {
     @kotlinx.serialization.SerialName <fields>;
 }
--keep,allowobfuscation,allowshrinking @kotlinx.serialization.Serializable class *
+-keep @kotlinx.serialization.Serializable class * { *; }
+-keep class * implements kotlinx.serialization.KSerializer { *; }
 -keepclassmembers class * {
     *** Companion;
 }
 -keepclassmembers class * {
     *** serializer(...);
 }
+-keepclassmembers class * {
+    kotlinx.serialization.KSerializer serializer(...);
+}
 
 # ============================================================================
-# App data layer
-# ============================================================================
-# Deliberately broad. This package mixes @Serializable API models (KundliData,
-# ZodiacData, PlanetTransitStory) with plain logic objects (SubscriptionManager,
-# BillingManager) in one namespace, so a narrower rule risks stripping a model
-# field and breaking JSON parsing in release only — the exact failure a debug
-# build cannot reveal.
-#
-# The cost is that the monetization classes ship with readable names, which makes
-# static tampering easier to attempt. It does not make it succeed: entitlement is
-# decided by RevenueCat receipt verification and re-reconciled on every launch, so
-# patching a local boolean grants nothing that survives the next handleCustomerInfo.
-#
-# Narrowing this to only the @Serializable models is worth doing, but it must be
-# validated against a real release build with live API responses before it lands.
--keep class com.orbitara.astrology.data.** { *; }
-
-# ============================================================================
-# WorkManager — intentionally absent
-# ============================================================================
-# The app no longer depends on androidx.work (see the note in app/build.gradle.kts).
-# If it is ever reintroduced, restore:
-#
-#   -keep class * extends androidx.work.ListenableWorker { public <init>(...); }
-#
-# Workers are instantiated reflectively — WorkManager persists the worker's class NAME
-# as a string in its own database and calls Class.forName on it at execution time. R8 is
-# free to pick a different obfuscated name on the next release, at which point periodic
-# work already scheduled on a user's device fails to instantiate: the feature stops
-# silently for everyone who upgrades, while a fresh install works perfectly.
-
-# ============================================================================
-# Third-party SDKs
+# RevenueCat SDK
 # ============================================================================
 -keep class com.revenuecat.purchases.** { *; }
--keep class com.google.firebase.** { *; }
--keep class com.google.android.libraries.identity.googleid.** { *; }
+-keepclassmembers class com.revenuecat.purchases.** { *; }
+-dontwarn com.revenuecat.purchases.**
 
 # ============================================================================
-# Reflective entry points
+# Firebase & Google Play Services
 # ============================================================================
-# Enum valueOf() is called reflectively by kotlinx.serialization when deserialising an
-# enum-typed field.
+-keep class com.google.firebase.** { *; }
+-keepclassmembers class com.google.firebase.** { *; }
+-dontwarn com.google.firebase.**
+
+-keep class com.google.android.gms.** { *; }
+-keepclassmembers class com.google.android.gms.** { *; }
+-dontwarn com.google.android.gms.**
+
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-keepclassmembers class com.google.android.libraries.identity.googleid.** { *; }
+-dontwarn com.google.android.libraries.identity.googleid.**
+
+# ============================================================================
+# RootBeer (Native Root Detection)
+# ============================================================================
+-keep class com.scottyab.rootbeer.** { *; }
+-keepclassmembers class com.scottyab.rootbeer.** { *; }
+-dontwarn com.scottyab.rootbeer.**
+
+# ============================================================================
+# Play Integrity & App Check
+# ============================================================================
+-keep class com.google.firebase.appcheck.playintegrity.** { *; }
+-keepclassmembers class com.google.firebase.appcheck.playintegrity.** { *; }
+
+# ============================================================================
+# Reflective entry points & Enums
+# ============================================================================
 -keepclassmembers enum * {
     public static **[] values();
     public static ** valueOf(java.lang.String);
+    public static **[] entries;
+    public static ** getEntries();
 }
+-keep enum * { *; }
 
 -keepclassmembers class * implements android.os.Parcelable {
     public static final ** CREATOR;
 }
 
+-keep class * implements java.io.Serializable { *; }
+
+# ============================================================================
+# Media3 / ExoPlayer (CRITICAL - prevents reflection crash on startup audio/video)
+# ============================================================================
+-keep class androidx.media3.exoplayer.** { *; }
+-keep class androidx.media3.common.** { *; }
+-keep class androidx.media3.ui.** { *; }
+-keep class androidx.media3.extractor.** { *; }
+-keep class androidx.media3.datasource.** { *; }
+-keep class androidx.media3.decoder.** { *; }
+-dontwarn androidx.media3.**
+
+# ============================================================================
+# Lottie Animations (CRITICAL - JSON reflection deserialization)
+# ============================================================================
+-keep class com.airbnb.lottie.** { *; }
+-dontwarn com.airbnb.lottie.**
+
+# ============================================================================
+# Glance AppWidget (CRITICAL - RemoteViews workers & receivers)
+# ============================================================================
+-keep class androidx.glance.** { *; }
+-keepclassmembers class androidx.glance.** { *; }
+-dontwarn androidx.glance.**
+
+# ============================================================================
+# Play In-App Review & Install Referrer
+# ============================================================================
+-keep class com.google.android.play.core.review.** { *; }
+-keep class com.google.android.play.core.common.** { *; }
+-dontwarn com.google.android.play.core.review.**
+-keep class com.android.installreferrer.** { *; }
+-dontwarn com.android.installreferrer.**
+
+# ============================================================================
+# Security Crypto & Google Tink (EncryptedSharedPreferences)
+# ============================================================================
+-keep class androidx.security.crypto.** { *; }
+-keep class com.google.crypto.tink.** { *; }
+-dontwarn androidx.security.crypto.**
+-dontwarn com.google.crypto.tink.**
+
+# ============================================================================
+# Google Mobile Ads (AdMob) & UMP
+# ============================================================================
+-keep class com.google.android.gms.ads.** { *; }
+-keep class com.google.android.ump.** { *; }
+-dontwarn com.google.android.gms.ads.**
+-dontwarn com.google.android.ump.**
+
+# ============================================================================
+# CameraX
+# ============================================================================
+-keep class androidx.camera.core.** { *; }
+-keep class androidx.camera.camera2.** { *; }
+-keep class androidx.camera.lifecycle.** { *; }
+-keep class androidx.camera.view.** { *; }
+-dontwarn androidx.camera.**
+
 # ============================================================================
 # Warning suppression
 # ============================================================================
-# OkHttp compiles against optional BouncyCastle/Conscrypt/OpenJSSE providers and
-# Animal Sniffer annotations that are absent on Android. These are OkHttp's own
-# documented warnings, not unresolved references in this app.
 -dontwarn org.bouncycastle.**
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
 -dontwarn org.codehaus.mojo.animal_sniffer.**
+

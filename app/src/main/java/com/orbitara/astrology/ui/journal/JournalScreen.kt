@@ -426,22 +426,16 @@ private fun JournalStarterPrompts(
         Spacer(modifier = Modifier.height(20.dp))
 
         prompts.forEachIndexed { index, prompt ->
-            // Staggered entrance: each line arrives 60 ms after the one above it, so the list
-            // resolves as a sequence rather than appearing all at once. Short enough that a fast
-            // reader never waits for it.
-            var visible by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) {
-                kotlinx.coroutines.delay(index * 60L)
-                visible = true
-            }
-            androidx.compose.animation.AnimatedVisibility(
-                visible = visible,
-                enter = androidx.compose.animation.fadeIn(
-                    androidx.compose.animation.core.tween(CosmicMotion.Standard)
-                ) + androidx.compose.animation.slideInVertically(
-                    androidx.compose.animation.core.tween(CosmicMotion.Standard)
-                ) { it / 4 },
-            ) {
+            // Was a local `var visible` + LaunchedEffect + AnimatedVisibility, hand-rolled here
+            // and again in StreakRoadmapScreen with a different curve. Two things came out of
+            // consolidating them into the shared primitive:
+            //
+            // 1. Reduce-motion is now honoured. The local version animated regardless, so a user
+            //    who had turned animations off in Android settings still watched the list assemble.
+            // 2. AnimatedVisibility animates *layout*, which reflows the Column on every frame of
+            //    the entrance and makes the text below shift as each row lands. StaggeredReveal
+            //    animates alpha and translation only, so the layout is settled from frame one.
+            StaggeredReveal(index = index) {
                 Column {
                     Row(
                         modifier = Modifier

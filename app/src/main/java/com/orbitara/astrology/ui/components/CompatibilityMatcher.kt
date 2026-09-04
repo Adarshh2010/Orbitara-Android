@@ -49,11 +49,22 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import com.orbitara.astrology.data.CompatibilityReportData
+import com.orbitara.astrology.data.CompatibilityReportService
+import com.orbitara.astrology.data.SavedReport
 import com.orbitara.astrology.data.UserManager
+import com.orbitara.astrology.utils.CompatibilityPrintRenderer
+import com.orbitara.astrology.utils.DownloadSaver
+import com.orbitara.astrology.utils.PosterStock
+import com.orbitara.astrology.utils.SaveResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -180,6 +191,64 @@ fun CompatibilityMatcher(
 
     val statusLines = remember(userProfile.name, partnerName, reading) {
         analysisLines(userProfile.name, partnerName, reading)
+    }
+
+    var savedReports by remember {
+        mutableStateOf(CompatibilityReportService.loadReports(context))
+    }
+
+    val userBirthDate = remember(userProfile.birthDay, userProfile.birthMonth, userProfile.birthYear) {
+        val m = monthsList.getOrNull(userProfile.birthMonth - 1) ?: ""
+        "${userProfile.birthDay} $m ${userProfile.birthYear}".trim()
+    }
+    val partnerBirthDate = remember(partnerDayValue, partnerMonth, partnerYear) {
+        val m = monthsList.getOrNull(partnerMonth - 1) ?: ""
+        "$partnerDayValue $m $partnerYear".trim()
+    }
+
+    val reportData = remember(
+        userProfile.name, partnerName, userSign, partnerSign,
+        userBirthDate, partnerBirthDate, reading, insightText
+    ) {
+        CompatibilityReportService.assemble(
+            userName = userProfile.name,
+            partnerName = partnerName,
+            userSign = userSign,
+            partnerSign = partnerSign,
+            userBirthDate = userBirthDate,
+            partnerBirthDate = partnerBirthDate,
+            reading = reading,
+            aiInsight = insightText,
+        )
+    }
+
+    // Auto-save to library whenever the report is viewed
+    LaunchedEffect(stage, reportData) {
+        if (stage == CompatibilityStage.REPORT) {
+            CompatibilityReportService.saveReport(context, reportData)
+            savedReports = CompatibilityReportService.loadReports(context)
+        }
+    }
+
+    fun openSavedReport(saved: SavedReport) {
+        haptic.play(HapticFeedbackType.Medium)
+        partnerName = saved.partnerName
+        val parts = saved.partnerBirthDate.split(" ")
+        val pDay = parts.firstOrNull()?.toIntOrNull()
+        if (pDay != null) {
+            partnerDay = pDay.toString()
+        }
+        val pMonthName = parts.getOrNull(1)
+        if (pMonthName != null) {
+            val idx = monthsList.indexOf(pMonthName)
+            if (idx >= 0) partnerMonthIndex = idx
+        }
+        val pYear = parts.getOrNull(2)
+        if (!pYear.isNullOrBlank()) {
+            partnerYear = pYear
+        }
+        insightText = saved.aiInsight
+        stage = CompatibilityStage.REPORT
     }
 
     // Keyed on the stage alone, so a process reclaimed mid-analysis resumes the reading by
@@ -354,6 +423,8 @@ fun CompatibilityMatcher(
                         onYearPick = { partnerYear = it },
                         reportsUsed = SubscriptionManager.compatibilityReportsUsed.intValue,
                         reportsTotal = SubscriptionManager.compatibilityReportsTotal,
+                        savedReports = savedReports,
+                        onOpenSavedReport = { openSavedReport(it) },
                         onCheck = {
                             haptic.play(HapticFeedbackType.Medium)
 
@@ -418,14 +489,9 @@ fun CompatibilityMatcher(
                     )
 
                     CompatibilityStage.REPORT -> ReportPane(
-                        userName = userProfile.name,
-                        partnerName = partnerName,
-                        userSign = userSign,
-                        partnerSign = partnerSign,
-                        reading = reading,
-                        bodyText = insightText.ifBlank { compatibilityTextUnavailable },
+                        reportData = reportData,
                         captureModifier = capture.modifier,
-                        onShare = {
+                        onShareImage = {
                             haptic.play(HapticFeedbackType.Success)
                             coroutineScope.launch {
                                 val bitmap = capture.capture()
@@ -528,6 +594,8 @@ private fun MatcherInput(
     onYearPick: (String) -> Unit,
     reportsUsed: Int,
     reportsTotal: Int,
+    savedReports: List<SavedReport> = emptyList(),
+    onOpenSavedReport: (SavedReport) -> Unit = {},
     onCheck: () -> Unit,
 ) {
     Column {
@@ -714,6 +782,48 @@ private fun MatcherInput(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
+
+        if (savedReports.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(24.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(SeparatorOpaque),
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "SAVED COMPATIBILITY REPORTS",
+                    style = OrbitaraEyebrow,
+                    color = EnergyLove,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.4.sp,
+                )
+                Text(
+                    text = "${savedReports.size} saved",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelTertiary,
+                    fontSize = 10.sp,
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                savedReports.forEach { saved ->
+                    SavedReportCard(
+                        report = saved,
+                        onClick = { onOpenSavedReport(saved) },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -935,30 +1045,50 @@ private fun ReadyPane(
 
         Spacer(modifier = Modifier.height(20.dp))
 
+        val hasAllowance = reportsRemaining > 0
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
                 .clip(RoundedCornerShape(100.dp))
-                .background(Brush.horizontalGradient(listOf(EnergyLove, AccentPurple)))
+                .background(
+                    if (hasAllowance) {
+                        Brush.horizontalGradient(listOf(EnergyLove, AccentPurple))
+                    } else {
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFFF59E0B), Color(0xFFD97706), Color(0xFFE11D48))
+                        )
+                    }
+                )
                 .iosPressable(hapticType = HapticFeedbackType.Medium) { onShowReport() },
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = "Show Report",
-                style = MaterialTheme.typography.titleSmall,
-                color = LabelPrimary,
-                fontWeight = FontWeight.Bold,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!hasAllowance) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+                Text(
+                    text = if (hasAllowance) "Show Full Report" else "Unlock 4-Page Dossier • $9.99",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
             text = when {
-                reportsRemaining > 0 -> "Opens the full reading · $reportsUsed / $reportsTotal used"
+                reportsRemaining > 0 -> "Opens your written dossier · $reportsUsed / $reportsTotal used"
                 reportsTotal > 0 -> "All $reportsTotal used · one more is a one-time purchase"
-                else -> "The full written reading · a one-time purchase"
+                else -> "Your match percentage is free · The complete 4-page dossier is $9.99"
             },
             style = MaterialTheme.typography.labelSmall,
             color = LabelTertiary,
@@ -1099,38 +1229,206 @@ private fun PersonColumn(name: String, sign: String, modifier: Modifier = Modifi
 private val facetColours = listOf(EnergyLove, StardustGold, AccentBlue, SuccessGreen)
 
 /**
- * The paid report, plus what to do with it.
+ * The paid report, plus download and share capabilities.
  *
- * Only the card carries [captureModifier] — the buttons underneath are not part of the
- * image, so what gets shared is a clean keepsake rather than a screenshot of an app with
+ * Only the card carries [captureModifier] — the buttons and stock pickers underneath are not part of the
+ * image, so what gets shared as an image is a clean keepsake rather than a screenshot of an app with
  * its controls in frame.
  */
 @Composable
 private fun ReportPane(
-    userName: String,
-    partnerName: String,
-    userSign: String,
-    partnerSign: String,
-    reading: CompatibilityReading,
-    bodyText: String,
+    reportData: CompatibilityReportData,
     captureModifier: Modifier,
-    onShare: () -> Unit,
+    onShareImage: () -> Unit,
     onAsk: () -> Unit,
     onStartOver: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val haptic = rememberHapticFeedback()
+    val coroutineScope = rememberCoroutineScope()
+    var selectedStock by remember { mutableStateOf(PosterStock.Midnight) }
+    var downloadState by remember { mutableStateOf<SaveResult?>(null) }
+    var isDownloading by remember { mutableStateOf(false) }
+
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         ReportCanvas(
-            userName = userName,
-            partnerName = partnerName,
-            userSign = userSign,
-            partnerSign = partnerSign,
-            reading = reading,
-            bodyText = bodyText,
+            userName = reportData.userName,
+            partnerName = reportData.partnerName,
+            userSign = reportData.userSign,
+            partnerSign = reportData.partnerSign,
+            reading = reportData.reading,
+            bodyText = reportData.aiInsight,
             modifier = captureModifier,
         )
 
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // ── Print Edition Stock Selector ──
+        Text(
+            text = "PRINT EDITION STOCK",
+            style = OrbitaraEyebrow,
+            color = LabelTertiary,
+            fontSize = 9.sp,
+            letterSpacing = 1.4.sp,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Start,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CompatStockOption(
+                title = "Midnight",
+                subtitle = "Velvet cosmic dark",
+                selected = selectedStock == PosterStock.Midnight,
+                onClick = { selectedStock = PosterStock.Midnight },
+                modifier = Modifier.weight(1f),
+            )
+            CompatStockOption(
+                title = "Ivory",
+                subtitle = "Gallery matte",
+                selected = selectedStock == PosterStock.Ivory,
+                onClick = { selectedStock = PosterStock.Ivory },
+                modifier = Modifier.weight(1f),
+            )
+        }
+
         Spacer(modifier = Modifier.height(14.dp))
 
+        // ── Download 4-Page PDF CTA ──
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(100.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(EnergyLove, Color(0xFFC0365F))
+                    )
+                )
+                .iosPressable(hapticType = HapticFeedbackType.Medium) {
+                    if (!isDownloading) {
+                        isDownloading = true
+                        downloadState = null
+                        coroutineScope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                CompatibilityPrintRenderer.downloadPdf(context, reportData, selectedStock)
+                            }
+                            downloadState = res
+                            isDownloading = false
+                            if (res is SaveResult.Saved) {
+                                com.orbitara.astrology.utils.SoundEffectEngine.playChime()
+                                haptic.play(HapticFeedbackType.Success)
+                            } else if (res is SaveResult.NeedsShareFallback) {
+                                DownloadSaver.share(
+                                    context = context,
+                                    file = res.file,
+                                    title = "Compatibility Report: ${reportData.userName} & ${reportData.partnerName}"
+                                )
+                            }
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isDownloading) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Preparing 4-page PDF…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.PictureAsPdf,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Download 4-Page PDF",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        downloadState?.let { state ->
+            Spacer(modifier = Modifier.height(10.dp))
+            when (state) {
+                is SaveResult.Saved -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(SuccessGreen.copy(alpha = 0.12f))
+                            .border(0.8.dp, SuccessGreen.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Saved to Downloads",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SuccessGreen,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = state.displayName,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = LabelSecondary,
+                                fontSize = 10.sp,
+                            )
+                        }
+                        Row {
+                            Text(
+                                text = "Open",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SuccessGreen,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clickable { DownloadSaver.open(context, state.uri) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+                is SaveResult.NeedsShareFallback -> {
+                    Text(
+                        text = "Saved · Ready to share elsewhere",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AccentOrange,
+                        fontSize = 11.sp,
+                    )
+                }
+                is SaveResult.Failed -> {
+                    Text(
+                        text = state.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = EnergyLove,
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Secondary action: Share PDF directly
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1138,7 +1436,20 @@ private fun ReportPane(
                 .clip(RoundedCornerShape(100.dp))
                 .background(SystemDarkElevated)
                 .border(1.dp, SeparatorOpaque, RoundedCornerShape(100.dp))
-                .iosPressable(hapticType = HapticFeedbackType.Selection) { onShare() },
+                .iosPressable(hapticType = HapticFeedbackType.Selection) {
+                    coroutineScope.launch {
+                        val file = withContext(Dispatchers.IO) {
+                            CompatibilityPrintRenderer.exportPdf(context, reportData, selectedStock)
+                        }
+                        if (file != null) {
+                            DownloadSaver.share(
+                                context = context,
+                                file = file,
+                                title = "Compatibility Report: ${reportData.userName} & ${reportData.partnerName}",
+                            )
+                        }
+                    }
+                },
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1150,7 +1461,7 @@ private fun ReportPane(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Send it to them",
+                text = "Share PDF with partner",
                 style = MaterialTheme.typography.bodyMedium,
                 color = EnergyLove,
                 fontWeight = FontWeight.Bold,
@@ -1159,6 +1470,27 @@ private fun ReportPane(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        // Tertiary action: Quick share image card
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .clip(RoundedCornerShape(100.dp))
+                .background(Color.White.copy(alpha = 0.05f))
+                .iosPressable(hapticType = HapticFeedbackType.Selection) { onShareImage() },
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Share quick score card",
+                style = MaterialTheme.typography.bodySmall,
+                color = LabelSecondary,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Ask about your bond
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1187,15 +1519,15 @@ private fun ReportPane(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        val viralQuestions = remember(partnerName) {
-            PartnerQuestionsPool.getShuffledQuestions(partnerName, count = 3)
+        val viralQuestions = remember(reportData.partnerName) {
+            PartnerQuestionsPool.getShuffledQuestions(reportData.partnerName, count = 3)
         }
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "BURNING QUESTIONS FOR YOU & $partnerName",
+                text = "BURNING QUESTIONS FOR YOU & ${reportData.partnerName.uppercase()}",
                 style = OrbitaraEyebrow,
                 color = EnergyLove,
                 fontSize = 10.sp,
@@ -1247,6 +1579,120 @@ private fun ReportPane(
                 .iosPressable(hapticType = HapticFeedbackType.Selection) { onStartOver() }
                 .padding(8.dp),
         )
+    }
+}
+
+@Composable
+private fun CompatStockOption(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(if (selected) EnergyLove.copy(alpha = 0.12f) else SystemDarkElevated)
+            .border(1.dp, if (selected) EnergyLove else SeparatorOpaque, shape)
+            .iosPressable(hapticType = HapticFeedbackType.Selection) { onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Column {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodySmall,
+                color = LabelPrimary,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) EnergyLove else LabelTertiary,
+                fontSize = 10.sp,
+            )
+        }
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = EnergyLove,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SavedReportCard(
+    report: SavedReport,
+    onClick: () -> Unit,
+) {
+    val dateStr = remember(report.generatedAt) {
+        if (report.generatedAt > 0) {
+            java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.getDefault())
+                .format(java.util.Date(report.generatedAt))
+        } else ""
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(SystemDarkElevated)
+            .border(1.dp, SeparatorOpaque, RoundedCornerShape(14.dp))
+            .iosPressable(hapticType = HapticFeedbackType.Light) { onClick() }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${report.userName.ifBlank { "You" }} & ${report.partnerName.ifBlank { "Partner" }}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LabelPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${report.userSign} + ${report.partnerSign} · ${report.aspect}" +
+                        if (dateStr.isNotBlank()) " · $dateStr" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LabelSecondary,
+                    fontSize = 11.sp,
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(100.dp))
+                    .background(EnergyLove.copy(alpha = 0.15f))
+                    .border(0.5.dp, EnergyLove.copy(alpha = 0.4f), RoundedCornerShape(100.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "${report.overall}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = EnergyLove,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = "Open report",
+                tint = LabelTertiary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 

@@ -3,10 +3,35 @@ package com.orbitara.astrology.data
 import androidx.compose.ui.graphics.Color
 
 /**
- * The Orbitara Comparative Standard & Brand Story Model.
+ * The comparison screen: what Orbitara does differently, stated so a sceptic can check it.
  *
- * Articulates the mathematical, philosophical, and architectural truth of Orbitara as the
- * definitive cosmic super-app and the seeker's final astrology destination.
+ * ## The rule this file follows
+ *
+ * A comparison screen is the highest-risk copy in the app. It is the one place where we
+ * describe competitors by name, and the one place where the temptation to round a claim up
+ * is strongest — because the whole page exists to win an argument.
+ *
+ * So every `orbitaraAdvantage` and `technicalCitation` here has to survive the same test as
+ * [CalculationProvenance]: a reader who goes and checks must find it true. That rules out a
+ * specific family of sentences that used to live in this file and read persuasively:
+ *
+ *  - **Fake precision.** "Arc-second accuracy" was 36x better than the Sun actually resolves
+ *    to here and about 3600x better than the Moon. The real figures are in
+ *    [CalculationProvenance] and they are good; inflating them converted a defensible
+ *    strength into a catchable lie.
+ *  - **False absolutes.** "Zero-Hallucination Architecture", "100% private", "completely
+ *    encrypted" — each is disprovable by one counterexample, and a page arguing for our
+ *    honesty cannot afford to hand over three.
+ *  - **Invented scale.** "1 in 8.2 billion" is arithmetically wrong: two people born the same
+ *    minute in the same city share a chart. The true claim — birth *minute* and *place*, not
+ *    birth month — is both accurate and more impressive than the fake one.
+ *  - **Words that mean nothing.** "Cosmic operating system", "All Celestial Modalities in One
+ *    Compass". Every competitor listing is full of these, which is precisely why they carry
+ *    no information.
+ *
+ * The competitor limitations are stated as *structural* facts — what their architecture
+ * cannot do — rather than as insults, because a structural claim is defensible and an insult
+ * invites a reply.
  */
 object OrbitaraComparisonData {
 
@@ -20,10 +45,10 @@ object OrbitaraComparisonData {
         val keyLimitation: String,
     ) {
         ChatGPT(
-            displayName = "Generic AI (ChatGPT)",
+            displayName = "Chatbots (ChatGPT)",
             subtitle = "Text predictor with no celestial engine",
             badgeColor = Color(0xFF10A37F),
-            keyLimitation = "Hallucinates planetary degrees and houses; no astronomical ephemeris",
+            keyLimitation = "Invents planetary degrees and houses; no astronomical ephemeris",
         ),
         CoStar(
             displayName = "Co-Star",
@@ -63,7 +88,7 @@ object OrbitaraComparisonData {
         ComparisonDimension(
             title = "Astronomical Ephemeris Precision",
             description = "How planetary longitudes and houses are actually computed.",
-            orbitaraAdvantage = "Arc-second accuracy solved from NASA JPL Keplerian orbital elements + Lahiri Chitrapaksha sidereal frame.",
+            orbitaraAdvantage = "Every planet solved individually from NASA JPL orbital elements, in the Lahiri Chitrapaksha sidereal frame. No averaged tables, no sun-sign shortcut.",
             chatGptFlaw = "Hallucinates celestial coordinates; predicts words, not astronomical physics.",
             coStarFlaw = "Approximate tropical positions; cannot compute Vedic whole-sign houses or Nakshatras.",
             astrotalkFlaw = "Manual chart generation with inconsistent ayanamsa and house calculation software.",
@@ -93,22 +118,22 @@ object OrbitaraComparisonData {
         ComparisonDimension(
             title = "Personalized Contextual Intelligence",
             description = "Conversational depth and guidance grounded in your birth chart.",
-            orbitaraAdvantage = "Orba Cosmic Oracle: 24/7 personalized sanctuary reasoning strictly from your verified planetary placements.",
+            orbitaraAdvantage = "The Orbitara astrologer, at any hour, reasoning only from placements computed in your own chart — and naming which ones it used.",
             chatGptFlaw = "Gives boilerplate horoscope advice unrelated to your rising sign or planetary houses.",
             coStarFlaw = "No conversational ability; one-way cryptic notifications that often provoke anxiety.",
             astrotalkFlaw = "Subjective human practitioner moods, upsells for expensive gems and rituals.",
             genericAppFlaw = "No dialogue or personalized questions supported whatsoever.",
-            technicalCitation = "Grounded Ephemeris Context Injection Engine (Zero-Hallucination Architecture)",
+            technicalCitation = "Your computed chart is supplied with every question, and each reading lists the placements it was drawn from",
         ),
         ComparisonDimension(
             title = "Sanctuary, Privacy & Comfort",
             description = "How your intimate questions and life moments are guarded.",
-            orbitaraAdvantage = "100% private, client-side encrypted sanctuary. Ask any question without fear, shame, or judgment.",
+            orbitaraAdvantage = "Ask anything without an audience. Your questions are never sold, never used to train public models, and your whole chart deletes from one screen.",
             chatGptFlaw = "Conversations stored on cloud servers and used to train future public foundation models.",
             coStarFlaw = "Social-first design that broadcasts aspects of your profile to connected contacts.",
             astrotalkFlaw = "Requires revealing deep vulnerabilities, heartbreak, or financial anxieties to unfamiliar strangers.",
             genericAppFlaw = "Ad-supported tracking and intrusive behavioral profiling.",
-            technicalCitation = "Encrypted Local Storage & Privacy-First Zero-Data-Brokering Policy",
+            technicalCitation = "Encrypted in transit, deletable from one screen, and never passed to a data broker",
         ),
         ComparisonDimension(
             title = "The All-in-One Celestial Super-App",
@@ -118,41 +143,71 @@ object OrbitaraComparisonData {
             coStarFlaw = "Minimalist black-and-white feed with no Tarot, no Kundali, no Moon void tracker.",
             astrotalkFlaw = "Fragmented marketplace with per-minute fees for every distinct service.",
             genericAppFlaw = "Disjointed single-feature apps littered with banner advertisements.",
-            technicalCitation = "Integrated Orbitara Cosmic Operating System (All Celestial Modalities in One Compass)",
+            technicalCitation = "One chart in one sidereal frame, shared by every feature — the kundali and the natal wheel never disagree",
         ),
     )
 
     /**
-     * The Definitive Brand Story of Orbitara.
+     * The brand story, per `BRAND.md` §3.
+     *
+     * This replaces a version that opened "Your Final Cosmic Destiny" and described the app as
+     * a "precision-calculated cosmic operating system" for souls "unique to 1 in 8.2 billion".
+     * Three things were wrong with it, and they are worth naming so it does not come back.
+     *
+     * It made *us* the subject. Every sentence was about how impressive the engine is, which
+     * is the one thing a new user has no reason to care about yet and no way to verify.
+     *
+     * It was written in the register the reading prompt was rewritten to remove — "sacred
+     * craft", "subtle tides of human fate". Copy that sounds like the apps we are arguing
+     * against cannot carry an argument against them.
+     *
+     * And it was superlative rather than specific. "The last astrology guide you will ever
+     * need" is a sentence any of the eleven competitors could print, so it distinguishes
+     * nothing. The story below is one only this app can tell, because it turns on a mechanism
+     * we actually built.
+     *
+     * The structure is deliberately a grievance, not a boast: it starts with the reading the
+     * founder was disappointed by, because that is an experience the reader has also had, and
+     * a story the reader is already inside is more persuasive than one they are being told.
      */
     object BrandStory {
-        const val HEADLINE = "Your Final Cosmic Destiny"
-        const val SUBHEADLINE = "Why Orbitara is the last astrology guide you will ever need."
+        const val HEADLINE = "Astrology that shows its work"
+        const val SUBHEADLINE = "Why we built Orbitara the harder way."
 
-        const val THE_ORIGIN =
-            "For centuries, astrology was an exacting science of celestial mechanics and profound human observation. " +
-            "Ancient astronomers tracked the exact degrees of planets against the fixed stars to understand the subtle tides of human fate. " +
-            "In the modern era, that sacred craft was degraded: fragmented into 12 generic sun-sign newspaper horoscopes, " +
-            "hallucinatory generic chatbots that guess planetary placements, or call networks charging hundreds of dollars to talk to strangers."
+        const val THE_PROBLEM =
+            "Orbitara began with a bad reading. Not an unkind one — a vague one. " +
+            "Every line of it was true, and not one of it was about anybody in particular. " +
+            "That is the trick most of this industry runs on: say something broad enough and " +
+            "the reader does the personalising for you, then credits the app for the insight."
 
-        const val THE_ORBITARA_BREAKTHROUGH =
-            "We built Orbitara to restore astrology to its rightful place: a precision-calculated cosmic operating system. " +
-            "By solving Keplerian orbital elements published by NASA's Jet Propulsion Laboratory and harmonizing them with the Indian national " +
-            "Lahiri Chitrapaksha ayanamsa, Orbitara calculates your celestial blueprint down to the exact arc-minute. " +
-            "Your chart is not a generic template. It is a mathematical signature unique to 1 in 8.2 billion souls."
+        const val THE_METHOD =
+            "So we built the arithmetic first and the writing second. Your chart is cast for " +
+            "the exact minute and coordinates of your birth, with the time zone that was in " +
+            "force that day rather than today's, in the Lahiri sidereal frame used by the " +
+            "official Indian panchang. Positions are solved planet by planet from orbital " +
+            "elements published by NASA's Jet Propulsion Laboratory. Every method, and every " +
+            "limit, is named in the app — you can go and check them."
 
-        const val THE_SUPER_APP_PROMISE =
-            "Orbitara is the ultimate super-app of the stars. In one elegant, meditative sanctuary, you have access to real-time astronomical transits, " +
-            "both Western Natal and Vedic Kundali wheels, sacred Tarot archetypes, lunar void-of-course monitoring, and Orba—an intelligence " +
-            "grounded strictly in the mathematical reality of your sky. No hallucinations. No generic fluff. No judgment."
+        const val THE_RECEIPT =
+            "Then every reading tells you where it came from. Not a disclaimer at the bottom: " +
+            "the actual placements it was drawn from, attached to the reading itself. And when " +
+            "your chart does not support an answer, it says so instead of guessing. " +
+            "That part matters most. A receipt that only ever confirms is an advertisement. " +
+            "A receipt that sometimes admits it could not personalise this is evidence."
 
-        const val THE_DESTINY_CREED =
-            "The universe does not write in vague generalities. It speaks in exact geometry, celestial harmony, and quiet timing. " +
-            "Orbitara is the lens that brings your destiny into sharp, luminous focus."
+        const val THE_PROMISE =
+            "Astrology already asks you to take something on faith. " +
+            "The arithmetic underneath it shouldn't have to."
     }
 
     /**
-     * Fast statistical proof points for high-impact visual trust chips.
+     * Four checkable facts for the trust chips.
+     *
+     * The previous set led with "0.01°" as a blanket precision figure and "100%" for privacy.
+     * The first is true of the Sun and wrong by about two orders of magnitude for the Moon;
+     * the second is not a number, it is a dare. Each chip below is scoped to the thing it is
+     * actually true of, which is the only version worth printing on a screen that invites the
+     * reader to verify it.
      */
     data class TrustMetric(
         val value: String,
@@ -163,23 +218,23 @@ object OrbitaraComparisonData {
     val TRUST_METRICS: List<TrustMetric> = listOf(
         TrustMetric(
             value = "0.01°",
-            label = "Planetary Precision",
-            detail = "Solved via NASA JPL Keplerian orbital elements",
+            label = "Solar Precision",
+            detail = "The Sun to about a hundredth of a degree, the Moon to about one — stated, not rounded",
         ),
         TrustMetric(
-            value = "1 in 8.2B",
-            label = "Unique Blueprint",
-            detail = "Calculated from exact birth minute & historical coordinates",
+            value = "1 minute",
+            label = "Birth Resolution",
+            detail = "Cast for your exact birth minute and coordinates, on that day's time zone",
         ),
         TrustMetric(
-            value = "24/7",
-            label = "Live Transit Engine",
-            detail = "Continuous on-device planetary motion & station monitoring",
+            value = "Offline",
+            label = "Live Transits",
+            detail = "Planetary motion and retrograde stations computed on your device, no network needed",
         ),
         TrustMetric(
-            value = "100%",
-            label = "Private Sanctuary",
-            detail = "Zero data harvesting, zero judgment, completely encrypted",
+            value = "1 screen",
+            label = "Delete Everything",
+            detail = "Your chart and history go from one screen, without emailing anyone",
         ),
     )
 }

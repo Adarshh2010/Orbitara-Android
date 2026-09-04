@@ -178,7 +178,7 @@ fun CelestialVoiceButton(
         } else {
             Icon(
                 imageVector = Icons.Rounded.VolumeUp,
-                contentDescription = "Listen to Oracle",
+                contentDescription = "Listen to this reading",
                 tint = AccentGold.copy(alpha = 0.85f),
                 modifier = Modifier.size(size * 0.55f)
             )

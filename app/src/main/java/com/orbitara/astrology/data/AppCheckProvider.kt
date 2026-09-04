@@ -46,7 +46,7 @@ object AppCheckProvider {
         try {
             AppCheckInstaller.install(application)
             installed = true
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             // Left uninstalled; token() will return null and the caller proceeds without.
         }
     }

@@ -112,9 +112,8 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
     return when (error) {
         is InsufficientCreditsException -> AskFailureNotice(
             kind = SystemNoticeKind.OUT_OF_CREDITS,
-            text = "A question costs ${SubscriptionManager.QUESTION_COST} credits and your " +
-                "balance is ${error.balance}.",
-            balance = error.balance,
+            text = "You've used all your questions.",
+            balance = error.balance / SubscriptionManager.QUESTION_COST,
         )
         is PremiumRequiredException -> AskFailureNotice(
             kind = SystemNoticeKind.PREMIUM_REQUIRED,
@@ -126,7 +125,7 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
             // Names the screen, because the Ask tab has no sign-in control of its own and a
             // notice that only says "sign in" leaves the user hunting for where.
             text = "Sign in from the Profile tab to ask Orbitara a question. Your readings and " +
-                "credits are tied to your account.",
+                "questions are tied to your account.",
             balance = walletBalance,
         )
         is AskAuthConfigurationException -> AskFailureNotice(
@@ -229,7 +228,23 @@ class AskViewModel : ViewModel() {
     private var cooldownJob: Job? = null
     private var releaseJob: Job? = null
 
+    /**
+     * How many consecutive questions have been answered with deep mode ON in this session.
+     *
+     * After [MAX_CONSECUTIVE_DEEP] the toggle is silently switched off. The server's monthly
+     * budget is the real safety net; this counter is a UX lever that keeps the premium model
+     * feeling special rather than routine, and saves cost on sessions where the user is just
+     * chatting casually with the toggle left on.
+     *
+     * Resets to 0 when deep mode is toggled off (manually or automatically), when the user
+     * switches categories, or when the ViewModel is cleared (screen exit).
+     */
+    private var consecutiveDeepCount = 0
+
     companion object {
+        /** Deep questions before silent auto-downgrade within a single session. */
+        const val MAX_CONSECUTIVE_DEEP = 4
+
         /** Max words allowed per message for free users. */
         const val FREE_WORD_LIMIT = 300
         /** Seconds between questions for free users. */
@@ -662,7 +677,15 @@ class AskViewModel : ViewModel() {
         // Entitlement decides whether the user is metered; the Deep Analysis switch
         // decides how much the answer costs to produce. Reading them separately is the
         // point of the feature — a subscriber with the switch off is cheap to serve.
+        // If deep mode is on but the session limit has been reached, silently switch it off
+        // before reading the flag. The user sees the toggle turn off; they never see a message
+        // about limits, budgets, or resets — Pro is marketed as unlimited.
+        if (SubscriptionManager.isDeepAnalysisActive && consecutiveDeepCount >= MAX_CONSECUTIVE_DEEP) {
+            SubscriptionManager.setDeepAnalysisEnabled(false)
+            consecutiveDeepCount = 0
+        }
         val deepAnalysis = SubscriptionManager.isDeepAnalysisActive
+        if (deepAnalysis) consecutiveDeepCount++ else consecutiveDeepCount = 0
         if (!isPremium) startCooldownTimer()
 
         viewModelScope.launch {
@@ -712,7 +735,7 @@ class AskViewModel : ViewModel() {
                     // Nothing to show. Falling through would leave the state machine in
                     // RESPONDING with no message whose typewriter could ever release it,
                     // which locks the composer permanently.
-                    throw IllegalStateException("Empty answer from oracle")
+                    throw IllegalStateException("Empty answer from astrologer")
                 }
 
                 // Hold the analysing state until the floor is met, so the first word never

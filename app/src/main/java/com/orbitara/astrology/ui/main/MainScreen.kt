@@ -45,7 +45,7 @@ fun MainScreen(
     // — which reads as "the app restarted". Restoring the tab is what lets the screen they
     // left, and its own saved state, come back exactly as it was.
     var selectedDestinationName by rememberSaveable { mutableStateOf(MainDestination.Home.name) }
-    val selectedDestination = MainDestination.valueOf(selectedDestinationName)
+    val selectedDestination = MainDestination.fromSavedName(selectedDestinationName)
 
     /**
      * Tabs visited, oldest first, so back retraces the route the user actually took.
@@ -156,13 +156,13 @@ fun MainScreen(
             // Content area — directional slide based on tab index for iOS-grade feel
             // Content area — HorizontalPager for swipe navigation
             val pagerState = androidx.compose.foundation.pager.rememberPagerState(
-                initialPage = MainDestination.valueOf(selectedDestinationName).ordinal,
+                initialPage = MainDestination.fromSavedName(selectedDestinationName).ordinal,
                 pageCount = { MainDestination.entries.size }
             )
 
             // Sync external navigation changes (like BottomNavBar clicks) to the pager
             LaunchedEffect(selectedDestinationName) {
-                val targetPage = MainDestination.valueOf(selectedDestinationName).ordinal
+                val targetPage = MainDestination.fromSavedName(selectedDestinationName).ordinal
                 if (pagerState.currentPage != targetPage) {
                     if (motionPolicy.reduceMotion) {
                         pagerState.scrollToPage(targetPage)

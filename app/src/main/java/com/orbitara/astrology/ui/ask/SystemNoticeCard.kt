@@ -94,7 +94,7 @@ fun SystemNoticeCard(
 ) {
     val (icon, title, tint) = when (kind) {
         SystemNoticeKind.OUT_OF_CREDITS -> Triple(
-            Icons.Rounded.AccountBalanceWallet, "You're out of credits", StardustGold
+            Icons.Rounded.AccountBalanceWallet, "You're out of questions", StardustGold
         )
         SystemNoticeKind.PREMIUM_REQUIRED -> Triple(
             Icons.Rounded.Lock, "Part of Orbitara Pro", StardustGold
@@ -174,8 +174,8 @@ fun SystemNoticeCard(
         if (kind == SystemNoticeKind.OUT_OF_CREDITS) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                // Stated so the reader can do the arithmetic. See the KDoc.
-                text = "Balance $balance \u00B7 ${SubscriptionManager.QUESTION_COST} per question",
+                // Show questions remaining, not raw credits.
+                text = "$balance questions remaining",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelTertiary,
             )
@@ -197,7 +197,7 @@ fun SystemNoticeCard(
                     modifier = Modifier.weight(1f),
                 )
                 NoticeAction(
-                    label = "Top up",
+                    label = "Add Questions",
                     filled = false,
                     onClick = onTopUp,
                     modifier = Modifier.weight(1f),

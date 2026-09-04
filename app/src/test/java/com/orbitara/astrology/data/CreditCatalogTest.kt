@@ -14,13 +14,44 @@ class CreditCatalogTest {
         }
     }
 
+    /**
+     * Every pack must divide evenly into questions.
+     *
+     * This replaces a pair of bounds that only checked the displayed count was not an
+     * over-promise. That allowed a pack granting 610 credits at 30 a question: it displays as
+     * "20 questions", passes, and quietly keeps 10 the buyer can never spend. Now that the card
+     * leads with the question count rather than the credit figure, the exchange has to be exact.
+     *
+     * The backend pins the same property over the same product ids in
+     * `backend/functions/src/services/monetization.test.js`.
+     */
     @Test
-    fun `question count never promises more complete questions than pack funds`() {
+    fun `packs leave no stranded credits`() {
         CreditCatalog.packs.forEach { pack ->
-            val cost = SubscriptionManager.QUESTION_COST
+            assertEquals(
+                "${pack.productId} strands credits the user cannot spend",
+                0,
+                pack.total % SubscriptionManager.QUESTION_COST,
+            )
+            assertEquals(
+                "${pack.productId} question count disagrees with its grant",
+                pack.total / SubscriptionManager.QUESTION_COST,
+                pack.questions,
+            )
+        }
+    }
 
-            assertTrue(pack.approxQuestions * cost <= pack.total)
-            assertTrue((pack.approxQuestions + 1) * cost > pack.total)
+    /**
+     * The ladder has to climb, or a pack further down the page offers fewer questions than one
+     * above it and the screen argues against itself.
+     */
+    @Test
+    fun `question counts increase monotonically across the ladder`() {
+        CreditCatalog.packs.zipWithNext().forEach { (smaller, larger) ->
+            assertTrue(
+                "${larger.productId} does not offer more questions than ${smaller.productId}",
+                larger.questions > smaller.questions,
+            )
         }
     }
 
@@ -28,11 +59,17 @@ class CreditCatalogTest {
     fun `recommendation chooses the smallest sufficient pack`() {
         val recommended = CreditCatalog.recommendedFor(10)
 
-        assertTrue(recommended.approxQuestions >= 10)
+        assertTrue(recommended.questions >= 10)
         assertTrue(
             CreditCatalog.packs
                 .takeWhile { it != recommended }
-                .all { it.approxQuestions < 10 }
+                .all { it.questions < 10 }
         )
+    }
+
+    /** Exactly one pack may carry the badge, or "most popular" says nothing. */
+    @Test
+    fun `one pack is marked popular`() {
+        assertEquals(1, CreditCatalog.packs.count { it.isPopular })
     }
 }

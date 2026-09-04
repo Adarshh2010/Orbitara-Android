@@ -539,18 +539,17 @@ class BillingManager(context: Context) {
         )
     }
 
-    // monthlyCreditAllowanceFor(entitlement) is gone.
+    // monthlyCreditAllowanceFor(entitlement) is gone, and so is the allowance it selected.
     //
-    // It chose between two allowances by substring-matching the RevenueCat product identifier
-    // for "annual" / "yearly" / "year". The allowance is now a single figure —
-    // SubscriptionManager.PREMIUM_MONTHLY_CREDITS — so there is nothing to infer, and the
-    // failure mode it carried is gone with it: a Play base-plan id of `p1y`, or any dashboard
-    // rename, matched none of those substrings and silently paid an annual subscriber the lower
-    // monthly amount, against a paywall that advertised the higher one. See the KDoc on
-    // PREMIUM_MONTHLY_CREDITS for why one number is also the honest shape of the offer.
+    // It chose between two figures by substring-matching the RevenueCat product identifier for
+    // "annual" / "yearly" / "year", which carried a silent failure: a Play base-plan id of
+    // `p1y`, or any dashboard rename, matched none of those substrings and paid an annual
+    // subscriber the lower monthly amount, against a paywall advertising the higher one.
     //
-    // The grant itself no longer happens on this side of the wire at all. See
-    // SubscriptionManager.grantMonthlyPremiumCredits.
+    // Under the v2 model there is no subscription credit grant to select. Pro is unmetered, so
+    // a subscription tops up no wallet — see the KDoc above
+    // SubscriptionManager.PRO_WEEKLY_PRODUCT_ID, and
+    // SubscriptionManager.grantMonthlyPremiumCredits for the grant history.
 
     fun handleCustomerInfo(customerInfo: CustomerInfo) {
         // The per-account ledgers (granted period, credited transactions, reports used)
@@ -730,17 +729,12 @@ class BillingManager(context: Context) {
             callback = object : PurchaseCallback {
                 override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
                     handleCustomerInfo(customerInfo)
-                    val isAnnual = pkg.packageType == com.revenuecat.purchases.PackageType.ANNUAL ||
-                        pkg.product.id.contains("annual", ignoreCase = true) ||
-                        pkg.product.id.contains("year", ignoreCase = true)
-                    val isWeekly = pkg.packageType == com.revenuecat.purchases.PackageType.WEEKLY ||
-                        pkg.product.id.contains("weekly", ignoreCase = true) ||
-                        pkg.product.id.contains("week", ignoreCase = true)
 
-                    val credits = if (isAnnual) SubscriptionManager.PREMIUM_ANNUAL_CREDITS
-                        else if (isWeekly) SubscriptionManager.PREMIUM_WEEKLY_CREDITS
-                        else SubscriptionManager.PREMIUM_MONTHLY_CREDITS
-
+                    // creditsGranted stays 0 for every subscription purchase. This block used to
+                    // infer an allowance from the package type and the product id — that
+                    // allowance no longer exists, because a subscription does not top up a
+                    // wallet. What the purchase delivers is the removal of the meter, which the
+                    // celebration screen states directly instead of quoting a credit figure.
                     val entitlementActive = SubscriptionManager.isPremiumUser.value
                     _purchaseState.value = _purchaseState.value.copy(
                         result = PurchaseResult.Success(
@@ -749,7 +743,7 @@ class BillingManager(context: Context) {
                             } else {
                                 "Payment confirmed. Your Pro access is still being verified."
                             },
-                            creditsGranted = if (entitlementActive) credits else 0,
+                            creditsGranted = 0,
                             deliveryPending = !entitlementActive,
                         )
                     )

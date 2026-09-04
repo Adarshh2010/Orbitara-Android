@@ -137,7 +137,6 @@ fun PremiumScreen(
             if (isThisPurchase) {
                 SubscriptionManager.showCelebration(
                     planTitle = "Orbitara Pro ${selectedPlan.title}",
-                    credits = selectedPlan.renewalCredits(),
                 )
             }
             billing?.consumePurchaseResult()
@@ -362,7 +361,7 @@ fun PremiumScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PaywallTextAction("Terms & Privacy", onClick = { showTerms = true })
-                    PaywallTextAction("Buy credits instead", onClick = onNavigateToCredits)
+                    PaywallTextAction("Buy questions instead", onClick = onNavigateToCredits)
                 }
             }
         }
@@ -501,7 +500,7 @@ private fun ProValueCard(story: PaywallStory) {
         ProHairline()
         ProBenefitRow(
             Icons.Rounded.Psychology,
-            "Guidance without credit deductions",
+            "Unlimited questions",
             "Ask freely as your reading develops, subject to fair use.",
         )
         ProHairline()
@@ -574,12 +573,6 @@ private fun ProReveal(progress: Float, index: Int, content: @Composable () -> Un
             translationY = (1f - local) * 18.dp.toPx()
         }
     ) { content() }
-}
-
-private fun ProPlan.renewalCredits(): Int = when (this) {
-    ProPlan.Annual -> SubscriptionManager.PREMIUM_ANNUAL_CREDITS
-    ProPlan.Monthly -> SubscriptionManager.PREMIUM_MONTHLY_CREDITS
-    ProPlan.Weekly -> SubscriptionManager.PREMIUM_WEEKLY_CREDITS
 }
 
 private fun storyFor(context: PaywallContext): PaywallStory = when (context) {

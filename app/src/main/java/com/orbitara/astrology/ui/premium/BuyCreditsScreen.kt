@@ -12,7 +12,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +33,8 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.BillingManager
 import com.orbitara.astrology.data.CreditCatalog
+import com.orbitara.astrology.data.CreditPack
+import com.orbitara.astrology.data.PricingFormatter
 import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.ui.components.iosPressable
@@ -49,8 +52,23 @@ private val PopularBadgeBg = Color(0xFF7182FB)
 private val TextSecondaryColor = Color(0xFF9E9EA7)
 private val TextFootnoteColor = Color(0xFF787882)
 
+/**
+ * The question-buying page: one-time packs for people who want more than the free tier allows
+ * but will not take a subscription.
+ *
+ * ## Why it argues for Pro
+ *
+ * [onSeePro] is not a courtesy link. Packs are deliberately worse value per question than Pro at
+ * any realistic usage — the largest is 40 questions, while a month of Pro allows 30 a day — so
+ * the honest thing and the commercially useful thing are the same thing here: state the
+ * comparison and give the reader one tap to act on it. Hiding it would sell some packs to people
+ * who would have been better served by the subscription, which is how refund rates go up.
+ *
+ * Everything user-facing on this screen is denominated in questions. Credits appear once, in
+ * fine print, as the mechanism; see the KDoc on [CreditPack].
+ */
 @Composable
-fun BuyCreditsScreen(onDismiss: () -> Unit) {
+fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
     val billing = SubscriptionManager.billingManager
     val haptic = rememberHapticFeedback()
 
@@ -146,7 +164,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Buy Credits",
+                    text = "Add Questions",
                     style = MaterialTheme.typography.titleLarge,
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
@@ -165,7 +183,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
 
                 // Headline
                 Text(
-                    text = "Unlock Instant Guidance",
+                    text = "Ask as much as you like",
                     style = MaterialTheme.typography.headlineMedium,
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
@@ -174,9 +192,12 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Subtitle
+                // Subtitle. Names what a question is for, and says plainly that these are
+                // one-time — the page exists for people who do not want a subscription, so
+                // "no subscription" is the reason they are here, not a caveat.
                 Text(
-                    text = "Use credits to ask specific questions about your daily chart, relationships, and career.",
+                    text = "One-time packs, no subscription. Each question is answered against " +
+                        "your own chart — career, relationships, timing, whatever you bring.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondaryColor,
                     fontSize = 15.sp,
@@ -231,20 +252,27 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             // Left Details
+                            //
+                            // Question count is the headline and the credit figure is fine
+                            // print. It used to be the other way round: "100 Credits" in 19sp
+                            // bold, "+ 20 Bonus Credits" under it, and "≈ 4 questions" last in
+                            // grey. That asked the reader to know the exchange rate and divide
+                            // before they could compare two cards, and the one number they
+                            // actually wanted was the smallest text in the row.
                             Column(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        imageVector = Icons.Rounded.AccountBalanceWallet,
+                                        imageVector = Icons.Rounded.ChatBubbleOutline,
                                         contentDescription = null,
                                         tint = StarColor,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "${pack.amount} Credits",
+                                        text = "${pack.questions} questions",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = Color.White,
                                         fontWeight = FontWeight.Bold,
@@ -252,10 +280,13 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
                                     )
                                 }
 
-                                if (pack.bonus > 0) {
+                                // Per-question price, from the live package so regional pricing
+                                // is respected. Absent until offerings resolve rather than
+                                // filled with a plausible-looking dollar figure.
+                                PricingFormatter.perUnitPriceLabel(pkg, pack.questions)?.let { each ->
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "+ ${pack.bonus} Bonus Credits",
+                                        text = "$each each",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = BonusGreen,
                                         fontWeight = FontWeight.SemiBold,
@@ -263,13 +294,15 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
                                     )
                                 }
 
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "≈ ${pack.approxQuestions} questions",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = TextFootnoteColor,
-                                    fontSize = 13.sp
-                                )
+                                if (pack.bonus > 0) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Includes bonus questions",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextFootnoteColor,
+                                        fontSize = 12.5.sp
+                                    )
+                                }
                             }
 
                             // Right Price & Badge
@@ -317,11 +350,75 @@ fun BuyCreditsScreen(onDismiss: () -> Unit) {
                     }
                 }
 
-                Spacer(modifier = Modifier.height(36.dp))
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // ── The Pro comparison ──
+                //
+                // Placed after the ladder, not before it: someone who arrived here has already
+                // declined the subscription once, and leading with it again reads as a refusal
+                // to sell what they asked for. Shown only to non-subscribers, since a member
+                // already has this and a pack buys them nothing.
+                if (!SubscriptionManager.isPremiumUser.value) {
+                    val proShape = RoundedCornerShape(18.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(proShape)
+                            .background(CardSelectedBg)
+                            .border(BorderStroke(1.dp, CardBorderSelected.copy(alpha = 0.55f)), proShape)
+                            .semantics { role = Role.Button }
+                            .iosPressable(
+                                enabled = !processing,
+                                pressedScale = 0.98f,
+                                hapticType = HapticFeedbackType.Light,
+                            ) {
+                                AnalyticsManager.logPaywallCtaTapped(
+                                    surface = AnalyticsManager.PaywallSurface.CreditPack,
+                                    plan = "cross_sell_pro",
+                                    packageAvailable = true,
+                                )
+                                onSeePro()
+                            }
+                            .padding(horizontal = 18.dp, vertical = 16.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Or stop counting altogether",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.5.sp
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Orbitara Pro answers without a balance — fair use is " +
+                                        "${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} " +
+                                        "questions a day, more than the largest pack here.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondaryColor,
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = CardBorderSelected,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
 
                 // Regional Pricing Disclaimer Footnote
                 Text(
-                    text = "Regional pricing is calculated securely in your local currency before completing any purchase.",
+                    text = "One-time purchase, not a subscription. Questions never expire. " +
+                        "Regional pricing is calculated securely in your local currency before " +
+                        "completing any purchase.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextFootnoteColor,
                     fontSize = 13.sp,

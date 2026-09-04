@@ -56,13 +56,36 @@ class AskSignInRequiredException : AskBackendException(
     statusCode = 401,
 )
 
+/**
+ * A snapshot of the server's view of this account.
+ *
+ * [compatibilityReportsGranted] and [compatibilityReportsUsed] are both carried because
+ * the server stores both and the difference is the only correct source of "how many
+ * reports can this person open". The field the endpoint spells
+ * `compatibilityReportsRemaining` is in fact the *granted* running total — it is only
+ * ever incremented, by a purchase or by the 30-day streak milestone — and
+ * `compatibilityUsed` is the matching consumed total.
+ *
+ * The used count used to be dropped on the floor here and re-derived on the client by
+ * comparing the granted total against the number of reports a subscription included.
+ * That inference happened to work only while subscriptions included a fixed two; with
+ * the Pro grant removed it collapses to "used is always zero", which would hand every
+ * spent report back on the next sync. Carry the server's number instead of guessing it.
+ */
 data class AccountState(
     val credits: Int,
     val isPremium: Boolean,
     val natalChartUnlocked: Boolean,
-    val compatibilityReportsRemaining: Int,
+    /** Reports ever granted to this account, by purchase or streak. Monotonic. */
+    val compatibilityReportsGranted: Int,
+    /** Reports this account has already opened. Monotonic. */
+    val compatibilityReportsUsed: Int,
     val adsRemainingToday: Int
-)
+) {
+    /** Reports the user may still open. The only figure a gate should read. */
+    val compatibilityReportsRemaining: Int
+        get() = (compatibilityReportsGranted - compatibilityReportsUsed).coerceAtLeast(0)
+}
 
 data class CompatibilityConsumeResult(
     val consumed: Boolean,
@@ -145,6 +168,8 @@ object BackendApiClient {
         AppCheckProvider.token()?.let { addHeader("X-Firebase-AppCheck", it) }
         FirebaseAuthTokenProvider.token()?.let { addHeader("Authorization", "Bearer $it") }
         ClientIdProvider.current()?.let { addHeader("x-client-id", it) }
+        val offsetMinutes = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / (60 * 1000)
+        addHeader("x-timezone-offset", offsetMinutes.toString())
         return this
     }
     
@@ -451,7 +476,12 @@ object BackendApiClient {
             credits = json.optInt("credits", 0).coerceAtLeast(0),
             isPremium = json.optBoolean("isPremium", false),
             natalChartUnlocked = json.optBoolean("natalChartUnlocked", false),
-            compatibilityReportsRemaining = json.optInt("compatibilityReportsRemaining", 0).coerceAtLeast(0),
+            // The wire name is historical: the server only ever increments this field, so
+            // it is the granted running total rather than a remaining balance. Renaming it
+            // server-side would break older installs mid-rollout, so the correction lives
+            // in the local field name and in AccountState's doc comment.
+            compatibilityReportsGranted = json.optInt("compatibilityReportsRemaining", 0).coerceAtLeast(0),
+            compatibilityReportsUsed = json.optInt("compatibilityUsed", 0).coerceAtLeast(0),
             adsRemainingToday = json.optInt("adsRemainingToday", 0).coerceAtLeast(0)
         )
         SubscriptionManager.applyAuthoritativeState(state)
@@ -572,7 +602,7 @@ object BackendApiClient {
                     throw java.io.IOException("Palm reading needs a signed-in session")
                 }
                 if (response.isSuccessful) {
-                    val responseBody = response.body?.string()
+                    val responseBody = response.body?.let(::readBounded)
                     if (responseBody != null) {
                         val json = JSONObject(responseBody)
                         val isValidPalm = json.optBoolean("isValidPalm", false)
@@ -685,6 +715,112 @@ object BackendApiClient {
             }
         } catch (e: Exception) {
             null
+        }
+    }
+
+    /**
+     * The outcome of a report request, distinguished so the caller can react correctly.
+     *
+     * A blank string cannot carry this: the three failures need three different screens.
+     * [NoAllowance] must open the paywall, [Unavailable] must offer a retry and keep the
+     * user's place, and only [Success] may be persisted to the library.
+     */
+    sealed interface ReportResult {
+        data class Success(val reportId: String, val text: String, val cached: Boolean) : ReportResult
+        /** Paid path attempted with nothing to spend. The paywall, not an error toast. */
+        data object NoAllowance : ReportResult
+        data object Unavailable : ReportResult
+    }
+
+    /**
+     * Generate or re-open a compatibility report.
+     *
+     * `full = false` asks for the free opening chapter used as the sample; `full = true`
+     * spends one report entitlement. Re-requesting a report already paid for returns the
+     * stored text and spends nothing, so this is safe to call every time the document is
+     * opened — the server keys on the couple, not on the request.
+     *
+     * Deliberately NOT routed through the ordinary question path. `/ask` refuses an
+     * unsubscribed caller outright, which is the buyer this product is for, and caps output
+     * at the asker's tier — so a purchased six-page reading came back either empty or two
+     * pages long. See `compatibilityReportService.js` for the full account.
+     */
+    suspend fun generateCompatibilityReport(
+        userName: String,
+        partnerName: String,
+        userSign: String,
+        partnerSign: String,
+        userElement: String,
+        partnerElement: String,
+        partnerBirthDate: String,
+        reading: CompatibilityReading,
+        houseOverlay: String,
+        full: Boolean,
+    ): ReportResult = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext ReportResult.Unavailable
+        try {
+            val jsonBody = JSONObject().apply {
+                put("mode", if (full) "full" else "preview")
+                put("userName", userName)
+                put("partnerName", partnerName)
+                put("userSign", userSign)
+                put("partnerSign", partnerSign)
+                put("userElement", userElement)
+                put("partnerElement", partnerElement)
+                put("partnerBirthDate", partnerBirthDate)
+                put("aspect", reading.aspect)
+                put("verdict", reading.verdict)
+                put("overall", reading.overall)
+                put("houseOverlay", houseOverlay)
+                put("facets", JSONArray().apply {
+                    reading.facets.forEach { facet ->
+                        put(JSONObject().apply {
+                            put("label", facet.label)
+                            put("score", facet.score)
+                            // `note`, not `tone`. The tone is a one-word label derived from
+                            // the facet's own name, so sending it tells the model nothing;
+                            // the note is the engine's actual sentence about these two.
+                            put("note", facet.note)
+                        })
+                    }
+                })
+            }
+
+            val request = Request.Builder()
+                .url("$BACKEND_URL/compatibility-report")
+                .withStandardHeaders()
+                .addHeader("content-type", "application/json")
+                .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                // 402 is the paid path with an empty balance. It is a normal outcome, not a
+                // fault, and the account state that rides along with it is authoritative —
+                // applying it is what corrects a client that thought it held an allowance.
+                if (response.code == 402) {
+                    response.body?.let(::readBounded)
+                        ?.let { runCatching { JSONObject(it) }.getOrNull() }
+                        ?.optJSONObject("account")
+                        ?.let { applyAccountState(it) }
+                    return@use ReportResult.NoAllowance
+                }
+                if (!response.isSuccessful) return@use ReportResult.Unavailable
+
+                val json = response.body?.let(::readBounded)
+                    ?.let { runCatching { JSONObject(it) }.getOrNull() }
+                    ?: return@use ReportResult.Unavailable
+                val text = json.optString("text").trim()
+                if (text.isEmpty()) return@use ReportResult.Unavailable
+
+                json.optJSONObject("account")?.let { applyAccountState(it) }
+                ReportResult.Success(
+                    reportId = json.optString("reportId"),
+                    text = text,
+                    cached = json.optBoolean("cached", false),
+                )
+            }
+        } catch (e: Exception) {
+            ReportResult.Unavailable
         }
     }
 

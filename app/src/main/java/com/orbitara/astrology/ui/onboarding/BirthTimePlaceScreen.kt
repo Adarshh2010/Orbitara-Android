@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -87,11 +88,11 @@ fun BirthTimePlaceScreen(
     val haptic = rememberHapticFeedback()
     val scrollState = rememberScrollState()
 
-    var selectedHour by remember { mutableIntStateOf(0) }
-    var selectedMinute by remember { mutableIntStateOf(0) }
-    var selectedAmPm by remember { mutableIntStateOf(0) }
-    var birthPlace by remember { mutableStateOf("") }
-    var isTimeKnown by remember { mutableStateOf(true) }
+    var selectedHour by rememberSaveable { mutableIntStateOf(0) }
+    var selectedMinute by rememberSaveable { mutableIntStateOf(0) }
+    var selectedAmPm by rememberSaveable { mutableIntStateOf(0) }
+    var birthPlace by rememberSaveable { mutableStateOf("") }
+    var isTimeKnown by rememberSaveable { mutableStateOf(true) }
 
     // Instant local matches with 0ms delay as soon as 2 letters are typed
     val localMatches = remember(birthPlace) {

@@ -47,8 +47,22 @@ object JournalManager {
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
-        } catch (e: Exception) {
-            context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        } catch (e: Throwable) {
+            try {
+                context.deleteSharedPreferences(PREF_NAME)
+                val masterKey = MasterKey.Builder(context)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                    .build()
+                EncryptedSharedPreferences.create(
+                    context,
+                    PREF_NAME,
+                    masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                )
+            } catch (e2: Throwable) {
+                context.getSharedPreferences("${PREF_NAME}_fallback", Context.MODE_PRIVATE)
+            }
         }
     }
 
@@ -75,7 +89,7 @@ object JournalManager {
                     id = s.id,
                     date = LocalDateTime.parse(s.dateIso, DateTimeFormatter.ISO_DATE_TIME),
                     content = s.content,
-                    mood = CosmicMood.valueOf(s.moodName),
+                    mood = CosmicMood.entries.firstOrNull { it.name == s.moodName } ?: CosmicMood.CALM,
                     astrologicalContext = s.astrologicalContext
                 )
             }

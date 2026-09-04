@@ -357,14 +357,26 @@ PLAIN LANGUAGE (this rule outranks every other style rule):
     )
 
     /**
-     * Phrases that mean the voice slipped, for a debug assertion and for tests.
+     * Phrases that mean the voice slipped.
      *
      * Checked rather than merely forbidden because a prompt rule is a request, not a
      * guarantee: fallback providers never saw the chat contract, and a long answer drifts.
-     * Cheap to scan, and it turns "the tone feels off sometimes" into something a test
-     * can fail on.
+     *
+     * This list previously described itself as being "for a debug assertion and for tests",
+     * and was read by neither — [hasVoiceViolation] had no callers at all, so the file
+     * asserted an enforcement mechanism it did not have. It is now checked on every model
+     * response at the single boundary in `CosmicOracleManager.generateGeminiResponseRaw`,
+     * which reports the slip through Crashlytics. That turns "the tone feels off sometimes"
+     * into a rate, which is the only form in which it can be argued about.
      */
     val VOICE_VIOLATIONS = listOf(
+        // "oracle" is deliberately NOT in this list, even though it is banned everywhere a
+        // reader can see it. It is handled by [repairBannedNouns], which fixes it in place and
+        // logs its own breadcrumb. Listing it here as well would double-report every slip, and
+        // worse, would fire on "oracle cards" — the one phrase the repair spares on purpose,
+        // because an oracle deck is a real object a user can ask about. A check that flags the
+        // exception to its own rule teaches the next reader to ignore it.
+        //
         // Machine jargon. The acronym and its long forms are barred from generated text
         // outright: the honest disclosure is delivered by the app's own copy and by
         // DIRECT_IDENTITY_RULE's plain "written by software", so there is no remaining reason
@@ -400,5 +412,44 @@ PLAIN LANGUAGE (this rule outranks every other style rule):
     fun hasVoiceViolation(text: String): Boolean {
         val lower = text.lowercase()
         return VOICE_VIOLATIONS.any { lower.contains(it) }
+    }
+
+    /**
+     * "oracle", with its plural, but not when it names a physical deck.
+     *
+     * The negative lookahead is the whole reason this is a regex rather than a string
+     * replace. Oracle cards are a real object that a user can reasonably ask about, and
+     * rewriting "oracle cards" to "astrologer cards" would put visible nonsense on screen —
+     * in the worst case echoing the user's own words back to them mangled. A guard that
+     * introduces a glitch to prevent a word is not worth having.
+     */
+    private val ORACLE_NOUN = Regex(
+        """\boracle(s?)\b(?!\s+(?:card|deck|reading))""",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * Repairs the banned nouns in generated text, preserving capitalisation.
+     *
+     * ## Why this rewrites rather than regenerates
+     *
+     * A regeneration costs a second model call, doubles latency on the one screen where
+     * latency is most visible, and can fail the same way twice. A noun-for-noun substitution
+     * cannot change what the reading *says* — "astrologer" and "oracle" occupy the same slot
+     * in a sentence — so the cheap fix is also the conservative one.
+     *
+     * ## Why only this noun
+     *
+     * The "as an AI" family is deliberately left alone. Those phrases appear mid-clause and
+     * any automatic excision risks producing broken grammar in a reading somebody paid for,
+     * which is a worse outcome than the rare slip it would prevent. That family is already
+     * barred at three prompt sites, and [hasVoiceViolation] now makes the residual rate
+     * something we can watch rather than guess at. Rewriting prose is a bigger intervention
+     * than swapping a noun, and it needs evidence that the problem is real before it is worth
+     * the risk of mangling paid output.
+     */
+    fun repairBannedNouns(text: String): String = ORACLE_NOUN.replace(text) { match ->
+        val base = if (match.groupValues[1].isNotEmpty()) "astrologers" else "astrologer"
+        if (match.value.first().isUpperCase()) base.replaceFirstChar { it.uppercaseChar() } else base
     }
 }

@@ -254,12 +254,19 @@ object ShareUtils {
     /**
      * Renders a reading (daily horoscope, oracle answer, insight) as a story card.
      * Long bodies are word-wrapped and truncated so the card never overflows.
+     *
+     * @param provenance the placements the reading was drawn from, already flattened to
+     *   short display strings. When non-empty the card prints them as a receipt beneath
+     *   the body — see the note on [drawProvenanceBlock] for why this matters more than
+     *   it looks. Passed as plain strings rather than a `ReadingBasis` so this file stays
+     *   free of a dependency on the viewmodel layer.
      */
     fun shareReading(
         context: Context,
         title: String,
         body: String,
         userName: String = "",
+        provenance: List<String> = emptyList(),
     ) {
         val bitmap = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -306,13 +313,19 @@ object ShareUtils {
             textAlign = Paint.Align.CENTER
             isAntiAlias = true
         }
-        val maxLines = ((1620f - y) / 68f).toInt().coerceAtLeast(1)
+        // The receipt claims the bottom band of the card when there is one, so the body
+        // has to yield the space rather than be overdrawn.
+        val receipt = provenance.filter { it.isNotBlank() }.take(PROVENANCE_MAX_LINES)
+        val bodyFloor = if (receipt.isEmpty()) 1620f else PROVENANCE_RULE_Y - 40f
+        val maxLines = ((bodyFloor - y) / 68f).toInt().coerceAtLeast(1)
         val lines = wrapText(body.trim(), bodyPaint, CARD_W - 140f)
         lines.take(maxLines).forEachIndexed { index, line ->
             val text = if (index == maxLines - 1 && lines.size > maxLines) "$line…" else line
             canvas.drawText(text, CARD_W / 2f, y, bodyPaint)
             y += 68f
         }
+
+        if (receipt.isNotEmpty()) drawProvenanceBlock(canvas, receipt)
 
         drawCardFooter(canvas, cardInvitation(CARD_READING))
         shareBitmap(context, bitmap, CARD_READING, title, "Share Reading")
@@ -919,6 +932,65 @@ object ShareUtils {
                 )
             }
         }
+    }
+
+    // Vertical budget for the receipt band, between the body text and the brand footer
+    // at y=1760. Fixed rather than computed so the body's line allowance can be derived
+    // from it without a two-pass layout.
+    private const val PROVENANCE_MAX_LINES = 3
+    private const val PROVENANCE_RULE_Y = 1450f
+
+    /**
+     * Prints the placements a reading was drawn from, beneath the reading.
+     *
+     * This is the whole reason the reading card is worth sharing. Every other astrology
+     * app's share is a quotation — pretty, and completely unverifiable, so a skeptical
+     * recipient has no reason to treat it as anything but a horoscope. A card that names
+     * the placement behind the words is the only share in this category that carries its
+     * own evidence, which makes it an argument for the product rather than a decoration.
+     * It is also the cheapest possible distribution of the position (see BRAND.md §8).
+     *
+     * Lines are truncated rather than wrapped: the band has a fixed height, and a wrapped
+     * receipt would either overflow into the footer or silently drop the last placement.
+     */
+    private fun drawProvenanceBlock(canvas: Canvas, lines: List<String>) {
+        val rulePaint = Paint().apply {
+            color = Color.parseColor(GOLD)
+            strokeWidth = 2f
+            alpha = 120
+            isAntiAlias = true
+        }
+        canvas.drawLine(140f, PROVENANCE_RULE_Y, CARD_W - 140f, PROVENANCE_RULE_Y, rulePaint)
+
+        val eyebrowPaint = Paint().apply {
+            color = Color.parseColor(GOLD)
+            textSize = 34f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            isAntiAlias = true
+            letterSpacing = 0.24f
+        }
+        canvas.drawText("WHY THIS READING", CARD_W / 2f, PROVENANCE_RULE_Y + 62f, eyebrowPaint)
+
+        val linePaint = Paint().apply {
+            color = Color.parseColor(MUTED)
+            textSize = 38f
+            textAlign = Paint.Align.CENTER
+            isAntiAlias = true
+        }
+        var y = PROVENANCE_RULE_Y + 130f
+        lines.take(PROVENANCE_MAX_LINES).forEach { line ->
+            canvas.drawText(ellipsize(line, linePaint, CARD_W - 160f), CARD_W / 2f, y, linePaint)
+            y += 52f
+        }
+    }
+
+    /** Trims to fit a measured width, appending an ellipsis only when text was dropped. */
+    private fun ellipsize(text: String, paint: Paint, maxWidth: Float): String {
+        if (paint.measureText(text) <= maxWidth) return text
+        var end = text.length
+        while (end > 1 && paint.measureText(text.substring(0, end) + "…") > maxWidth) end--
+        return text.substring(0, end).trimEnd() + "…"
     }
 
     private fun drawCardBackground(canvas: Canvas) {

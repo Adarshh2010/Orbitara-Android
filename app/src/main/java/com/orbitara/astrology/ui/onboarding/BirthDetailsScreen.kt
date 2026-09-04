@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,11 +40,11 @@ fun BirthDetailsScreen(
     onDetailsCollected: (name: String, day: Int, month: Int, year: String, time: String, place: String) -> Unit = { _, _, _, _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
-    var firstName by remember { mutableStateOf("") }
-    var lastName by remember { mutableStateOf("") }
-    var selectedDay by remember { mutableIntStateOf(0) }
-    var selectedMonth by remember { mutableIntStateOf(0) }
-    var selectedYear by remember { mutableStateOf("") }
+    var firstName by rememberSaveable { mutableStateOf("") }
+    var lastName by rememberSaveable { mutableStateOf("") }
+    var selectedDay by rememberSaveable { mutableIntStateOf(0) }
+    var selectedMonth by rememberSaveable { mutableIntStateOf(0) }
+    var selectedYear by rememberSaveable { mutableStateOf("") }
     
     var showZodiacReveal by remember { mutableStateOf(false) }
     var showPercentages by remember { mutableStateOf(false) }

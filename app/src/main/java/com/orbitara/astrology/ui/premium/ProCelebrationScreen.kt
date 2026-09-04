@@ -47,7 +47,6 @@ fun ProCelebrationScreen(
 ) {
     val haptic = rememberHapticFeedback()
     val planTitle = SubscriptionManager.celebrationPlanTitle.value
-    val creditsGranted = SubscriptionManager.celebrationCreditsGranted.intValue
 
     LaunchedEffect(Unit) {
         haptic.play(HapticFeedbackType.Success)
@@ -237,7 +236,12 @@ fun ProCelebrationScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // ── Credit Grant Card ──
+                // ── The Meter Is Off Card ──
+                //
+                // This card used to read "+$creditsGranted CREDITS ADDED TO WALLET". A
+                // subscription grants no credits, so that sentence was false the moment Pro
+                // became unmetered. What the purchase actually bought is the removal of the
+                // balance the user had been watching, and that is a better thing to say anyway.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -259,7 +263,7 @@ fun ProCelebrationScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.AccountBalanceWallet,
+                                imageVector = Icons.Rounded.AllInclusive,
                                 contentDescription = null,
                                 tint = StardustGold,
                                 modifier = Modifier.size(24.dp)
@@ -268,14 +272,15 @@ fun ProCelebrationScreen(
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "+$creditsGranted CREDITS ADDED TO WALLET",
+                                text = "NO MORE COUNTING QUESTIONS",
                                 style = OrbitaraEyebrow,
                                 color = StardustGold,
                                 fontSize = 11.sp
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Credited directly to your wallet for exclusive oracle readings & deep tools.",
+                                text = "Your balance is gone because you no longer need one. " +
+                                    "Ask freely — fair use is ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = AccentIvory,
                                 fontSize = 12.sp,
@@ -294,8 +299,8 @@ fun ProCelebrationScreen(
                 ) {
                     UnlockedFeatureRow(
                         icon = Icons.Rounded.Psychology,
-                        title = "Unmetered AI Oracle",
-                        subtitle = "Ask unlimited life questions with zero cooldowns."
+                        title = "Unmetered Readings",
+                        subtitle = "Ask without a balance to watch, at reader-grade depth."
                     )
                     UnlockedFeatureRow(
                         icon = Icons.Rounded.Explore,

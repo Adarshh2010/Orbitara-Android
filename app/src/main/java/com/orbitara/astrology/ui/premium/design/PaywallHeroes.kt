@@ -805,7 +805,7 @@ fun CreditBalanceHero(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .semantics { contentDescription = "You have $balance credits" },
+            .semantics { contentDescription = "You have $balance questions" },
         contentAlignment = Alignment.Center,
     ) {
         OrbitalRings(

@@ -55,7 +55,10 @@ data class StreakMilestone(
 ) {
     /** The text shown on the roadmap card. Derived, so it can never contradict [credits]. */
     val rewardLabel: String
-        get() = perk ?: if (credits > 0) "+$credits Credits" else "Milestone reached"
+        get() = perk ?: if (credits > 0) {
+            val q = credits / SubscriptionManager.QUESTION_COST
+            if (q <= 1) "+1 Question" else "+$q Questions"
+        } else "Milestone reached"
 }
 
 object StreakManager {
@@ -153,17 +156,33 @@ object StreakManager {
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
-        } catch (e: Exception) {
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        } catch (e: Throwable) {
+            try {
+                context.deleteSharedPreferences(PREFS_NAME)
+                val masterKey = MasterKey.Builder(context)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                    .build()
+                EncryptedSharedPreferences.create(
+                    context,
+                    PREFS_NAME,
+                    masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                )
+            } catch (e2: Throwable) {
+                context.getSharedPreferences("${PREFS_NAME}_fallback", Context.MODE_PRIVATE)
+            }
         }
     }
 
     fun initialize(context: Context) {
         val prefs = getPrefs(context)
-        val lastActiveStr = prefs.getString(KEY_LAST_ACTIVE_DATE, null)
-        var currentStreak = prefs.getInt(KEY_CURRENT_STREAK, 0)
-        var longestStreak = prefs.getInt(KEY_LONGEST_STREAK, 0)
-        val unlocked = prefs.getStringSet(KEY_UNLOCKED_MILESTONES, emptySet())?.mapNotNull { it.toIntOrNull() }?.toSet() ?: emptySet()
+        val lastActiveStr = runCatching { prefs.getString(KEY_LAST_ACTIVE_DATE, null) }.getOrNull()
+        var currentStreak = runCatching { prefs.getInt(KEY_CURRENT_STREAK, 0) }.getOrDefault(0)
+        var longestStreak = runCatching { prefs.getInt(KEY_LONGEST_STREAK, 0) }.getOrDefault(0)
+        val unlocked = runCatching {
+            prefs.getStringSet(KEY_UNLOCKED_MILESTONES, emptySet())?.mapNotNull { it.toIntOrNull() }?.toSet()
+        }.getOrNull() ?: emptySet()
 
         val today = LocalDate.now()
         var isAppOpenedToday = false
@@ -535,13 +554,28 @@ object StreakManager {
      * reading tier (SubscriptionManager.isDeepAnalysisActive), and the hidden-mystery reading
      * (PreGeneratedContent.hiddenMystery, surfaced by StreakRoadmapScreen). Inventing a perk here
      * would be a promise the roadmap makes and the app cannot keep.
+     *
+     * Day 30 is the one milestone that pays a purchasable product: a full compatibility report,
+     * the $9.99 SKU, granted outright. It replaces the 300 credits that used to sit there rather
+     * than being added to them — paying both would make the milestone worth more than the thing
+     * it substitutes for, and the report is one of only two ways to obtain one (the other being
+     * to buy it). Thirty consecutive days is a scarce enough thing to spend that this reads as
+     * earning the report rather than being given it.
+     *
+     * The grant is enforced server-side in `src/streakMilestones.js`; the entry here is the
+     * roadmap's advertisement of it, and `claimMilestone` is what redeems it.
      */
     fun milestonesFor(currentStreak: Int): List<StreakMilestone> {
         val list = mutableListOf(
             StreakMilestone(3, "3-Day Ignition", credits = 50),
             StreakMilestone(7, "7-Day Orbit", credits = 100),
             StreakMilestone(14, "14-Day Constellation", credits = 150),
-            StreakMilestone(30, "30-Day Master", credits = 300)
+            StreakMilestone(
+                day = 30,
+                title = "30-Day Master",
+                credits = 0,
+                perk = "Full Compatibility Report"
+            )
         )
 
         var nextDay = 50
@@ -549,7 +583,7 @@ object StreakManager {
         while (nextDay <= targetDayLimit) {
             val title = when (nextDay) {
                 50 -> "50-Day Sovereign"
-                75 -> "75-Day Oracle"
+                75 -> "75-Day Luminary"
                 100 -> "100-Day Legend"
                 365 -> "365-Day Solar Pioneer"
                 else -> "Day $nextDay Ascension"
@@ -595,7 +629,8 @@ object StreakManager {
         val currentUnlocked = _streakState.value.unlockedMilestones.toMutableSet()
         if (!currentUnlocked.add(day)) return 0
 
-        val reward = milestoneFor(day)?.credits ?: 0
+        val milestone = milestoneFor(day)
+        val reward = milestone?.credits ?: 0
         if (reward > 0) SubscriptionManager.addTokens(reward) // Optimistic local update
 
         prefs.edit()
@@ -606,10 +641,17 @@ object StreakManager {
         // this counts people who genuinely reached day N rather than screen impressions.
         AnalyticsManager.logStreakMilestone(day)
 
-        // Grant credits server-side so the authoritative balance includes them.
-        // The local addTokens above gives instant UI feedback; the backend call makes
-        // it survive the next account-state sync.
-        if (reward > 0) {
+        // Redeem server-side so the authoritative account includes the reward. The local
+        // addTokens above is only instant UI feedback; this call is what survives the next
+        // account-state sync.
+        //
+        // The guard is `milestone != null`, NOT `reward > 0`. Day 30 pays a compatibility
+        // report and carries zero credits, so a credit-only guard would have skipped the
+        // one milestone whose entire reward lives server-side — the roadmap would show
+        // "Full Compatibility Report", mark the day claimed, and grant nothing, with the
+        // unlocked-set write above making it unrecoverable. The server decides what a day
+        // pays (see `src/streakMilestones.js`); the client's job is only to ask.
+        if (milestone != null) {
             streakScope.launch {
                 try {
                     BackendApiClient.claimStreakMilestone(day, reward)
