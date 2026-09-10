@@ -114,11 +114,11 @@ class StreakManagerTest {
         StreakManager.initialize(mockContext)
 
         SubscriptionManager.setPremium(false)
-        SubscriptionManager.setWalletTokens(50) // Less than 120 cost
+        SubscriptionManager.setQuestionsRemaining(2) // Less than RESTORE_COST (4)
 
         val restored = StreakManager.restoreStreak(mockContext)
         assertFalse(restored)
-        assertEquals(50, SubscriptionManager.walletTokens.intValue) // Not debited
+        assertEquals(2, SubscriptionManager.questionsRemaining.intValue) // Not debited
         assertEquals(1, StreakManager.streakState.value.currentStreak)
         assertEquals(40, StreakManager.streakState.value.recoverableStreak)
     }
@@ -130,11 +130,11 @@ class StreakManagerTest {
         StreakManager.initialize(mockContext)
 
         SubscriptionManager.setPremium(false)
-        SubscriptionManager.setWalletTokens(0) // Insufficient balance
+        SubscriptionManager.setQuestionsRemaining(0) // Insufficient balance
 
         val restored = StreakManager.restoreStreak(mockContext)
         assertFalse(restored)
-        assertEquals(0, SubscriptionManager.walletTokens.intValue)
+        assertEquals(0, SubscriptionManager.questionsRemaining.intValue)
         assertEquals(1, StreakManager.streakState.value.currentStreak)
         assertEquals(40, StreakManager.streakState.value.recoverableStreak)
     }
@@ -146,11 +146,11 @@ class StreakManagerTest {
         StreakManager.initialize(mockContext)
 
         SubscriptionManager.setPremium(true)
-        SubscriptionManager.setWalletTokens(0)
+        SubscriptionManager.setQuestionsRemaining(0)
 
         val restored = StreakManager.restoreStreak(mockContext)
         assertTrue(restored)
-        assertEquals(0, SubscriptionManager.walletTokens.intValue) // Unchanged
+        assertEquals(0, SubscriptionManager.questionsRemaining.intValue) // Unchanged
         assertEquals(40, StreakManager.streakState.value.currentStreak)
         assertEquals(0, StreakManager.streakState.value.recoverableStreak)
     }
@@ -174,13 +174,13 @@ class StreakManagerTest {
     fun `later streak milestones unlock content without minting local credits`() {
         val milestone = StreakManager.milestoneFor(100)
         assertNotNull(milestone)
-        assertEquals(1000, milestone!!.credits)
+        assertEquals(35, milestone!!.questions)
 
-        SubscriptionManager.setWalletTokens(200)
+        SubscriptionManager.setQuestionsRemaining(5)
         StreakManager.overrideStreak(mockContext, 100)
 
-        assertEquals(1000, StreakManager.claimMilestone(mockContext, 100))
-        assertEquals(1200, SubscriptionManager.walletTokens.intValue)
+        assertTrue(StreakManager.claimMilestone(mockContext, 100))
+        assertEquals(40, SubscriptionManager.questionsRemaining.intValue)
     }
 
     // ── Streak protection: earned freezes ─────────────────────────────────────

@@ -119,25 +119,25 @@ class EntitlementLifecycleTest {
 
     @Test
     fun `a successful purchase grants premium and does not mint credits locally`() {
-        SubscriptionManager.setWalletTokens(40)
+        SubscriptionManager.setQuestionsRemaining(4)
 
         storeReportsActiveSubscription()
 
         assertTrue(SubscriptionManager.isPremiumUser.value)
         // The server owns the balance. A local grant here is what produced the duplicate credits.
-        assertEquals(40, SubscriptionManager.walletTokens.intValue)
+        assertEquals(4, SubscriptionManager.questionsRemaining.intValue)
     }
 
     @Test
     fun `a cancelled or failed purchase leaves the account untouched`() {
-        SubscriptionManager.setWalletTokens(40)
+        SubscriptionManager.setQuestionsRemaining(4)
 
         // Neither cancellation nor failure produces an entitlement, so the reconciliation that
         // runs afterwards is the no-subscription one.
         storeReportsNoSubscription()
 
         assertFalse(SubscriptionManager.isPremiumUser.value)
-        assertEquals(40, SubscriptionManager.walletTokens.intValue)
+        assertEquals(4, SubscriptionManager.questionsRemaining.intValue)
     }
 
     // --- Relaunch and renewal -------------------------------------------------
@@ -148,12 +148,12 @@ class EntitlementLifecycleTest {
      */
     @Test
     fun `replaying the store callback many times changes nothing`() {
-        SubscriptionManager.setWalletTokens(100)
+        SubscriptionManager.setQuestionsRemaining(10)
 
         repeat(25) { storeReportsActiveSubscription() }
 
         assertTrue(SubscriptionManager.isPremiumUser.value)
-        assertEquals(100, SubscriptionManager.walletTokens.intValue)
+        assertEquals(10, SubscriptionManager.questionsRemaining.intValue)
     }
 
     /**
@@ -163,13 +163,13 @@ class EntitlementLifecycleTest {
      */
     @Test
     fun `a renewal into a new calendar month grants nothing locally`() {
-        SubscriptionManager.setWalletTokens(100)
+        SubscriptionManager.setQuestionsRemaining(10)
         storeReportsActiveSubscription()
 
         SubscriptionManager.grantMonthlyPremiumCredits("2026-09")
         SubscriptionManager.grantMonthlyPremiumCredits("2026-10")
 
-        assertEquals(100, SubscriptionManager.walletTokens.intValue)
+        assertEquals(10, SubscriptionManager.questionsRemaining.intValue)
         assertEquals("2026-10", SubscriptionManager.lastGrantedPeriod())
     }
 
@@ -179,15 +179,15 @@ class EntitlementLifecycleTest {
     fun `expiry revokes premium but never the wallet or the chart`() {
         storeReportsActiveSubscription()
         SubscriptionManager.activateNatalChart()
-        SubscriptionManager.setWalletTokens(260)
+        SubscriptionManager.setQuestionsRemaining(15)
 
         // The next launch after the subscription lapses.
         storeReportsNoSubscription()
 
         assertFalse(SubscriptionManager.isPremiumUser.value)
-        // Credits do not expire — this is the claim the paywall makes about the 420 allowance, so
+        // Credits do not expire — this is the claim the paywall makes about the allowance, so
         // it is worth a test rather than a comment.
-        assertEquals(260, SubscriptionManager.walletTokens.intValue)
+        assertEquals(15, SubscriptionManager.questionsRemaining.intValue)
         // A one-time purchase cannot lapse with a subscription.
         assertTrue(SubscriptionManager.hasNatalChartAccess)
     }

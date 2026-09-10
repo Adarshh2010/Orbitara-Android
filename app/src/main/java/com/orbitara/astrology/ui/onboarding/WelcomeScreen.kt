@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.Color
 import com.orbitara.astrology.R
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
@@ -65,36 +68,75 @@ fun WelcomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
-                .statusBarsPadding(),
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(modifier = Modifier.weight(0.25f))
+            Spacer(modifier = Modifier.height(36.dp))
 
-            // Premium iOS style Logo Block
+            // Premium Editorial Logo Block
             AnimatedVisibility(
                 visible = showLogo,
                 enter = fadeIn(tween(800)) + slideInVertically(
-                    initialOffsetY = { 40 },
+                    initialOffsetY = { 30 },
                     animationSpec = tween(800, easing = FastOutSlowInEasing),
                 ),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    com.orbitara.astrology.ui.components.OrbitaraAstrolabeMark(size = 96.dp)
-                    Spacer(modifier = Modifier.height(20.dp))
                     Text(
-                        text = "ORBITARA",
-                        style = OrbitaraWordmark,
-                        color = AccentIvory,
+                        text = "Orbitara",
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontFamily = OrbitaraSerifFamily,
+                            fontSize = 38.sp,
+                            fontWeight = FontWeight.Normal,
+                            letterSpacing = 1.2.sp,
+                            color = AccentIvory
+                        ),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.semantics {
                             contentDescription = "Orbitara"
                         },
                     )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(64.dp)
+                                .height(1.2.dp)
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            AccentGold,
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(36.dp)
+                                .height(0.9.dp)
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            AccentGold.copy(alpha = 0.7f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(48.dp))
+            Spacer(modifier = Modifier.height(36.dp))
 
             // Authentic Typography Headers
             AnimatedVisibility(
@@ -105,7 +147,7 @@ fun WelcomeScreen(
                 ),
             ) {
                 Text(
-                    text = "The sky\nknows you",
+                    text = "The sky knows\nall your secrets",
                     style = MaterialTheme.typography.serifDisplayMedium,
                     color = LabelPrimary,
                     textAlign = TextAlign.Center,
@@ -120,16 +162,16 @@ fun WelcomeScreen(
                 enter = fadeIn(tween(800)),
             ) {
                 Text(
-                    text = "Personal readings calculated from your birth date, time, and place.",
+                    text = "Your birth chart, daily horoscope, and planetary transits — all in one place.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = LabelSecondary,
                     textAlign = TextAlign.Center,
                     lineHeight = 22.sp,
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    modifier = Modifier.padding(horizontal = 20.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.weight(0.4f))
+            Spacer(modifier = Modifier.height(48.dp))
 
             // CTA Block
             AnimatedVisibility(
@@ -141,12 +183,12 @@ fun WelcomeScreen(
                     modifier = Modifier.fillMaxWidth(0.92f)
                 ) {
                     GoldenButton(
-                        text = "Create My Birth Chart",
+                        text = "I'm ready — show me",
                         onClick = onNext,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "About one minute · You can edit details later",
+                        text = "Takes 60 seconds · We promise your secrets stay safe",
                         style = MaterialTheme.typography.labelSmall,
                         color = LabelTertiary,
                         textAlign = TextAlign.Center,

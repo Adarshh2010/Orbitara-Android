@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.DimensionalAstrolabe
+import com.orbitara.astrology.ui.components.NorthIndianKundaliChart
 import com.orbitara.astrology.ui.components.IosGroupedCard
 import com.orbitara.astrology.ui.components.IosRowDivider
 import com.orbitara.astrology.ui.components.CelestialNode
@@ -48,18 +50,23 @@ fun NatalWheelScreen(
 ) {
     val haptic = rememberHapticFeedback()
     val motion = LocalMotionPolicy.current
-    var chartResult by remember { mutableStateOf<NatalChartResult?>(null) }
+    val initialChartResult = remember(userProfile) {
+        NatalChartCache.get(userProfile)?.let { NatalChartResult.Success(it) }
+    }
+    var chartResult by remember(userProfile) { mutableStateOf<NatalChartResult?>(initialChartResult) }
     var selectedPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
     var selectedHouse by remember { mutableStateOf<Int?>(null) }
+    var chartPerspective by remember { mutableStateOf("cosmic") }
 
     LaunchedEffect(userProfile) {
-        val result = getNatalChart(userProfile)
-        if (result is NatalChartResult.Success) {
-            chartResult = result
-        } else {
-            // High-precision offline local ephemeris fallback
-            val fallbackChart = LocalNatalChart.castForProfile(userProfile)
-            chartResult = NatalChartResult.Success(fallbackChart)
+        if (chartResult !is NatalChartResult.Success) {
+            val result = getNatalChart(userProfile)
+            if (result is NatalChartResult.Success) {
+                chartResult = result
+            } else {
+                val fallbackChart = LocalNatalChart.castForProfile(userProfile)
+                chartResult = NatalChartResult.Success(fallbackChart)
+            }
         }
     }
 
@@ -72,7 +79,7 @@ fun NatalWheelScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF08080D), SystemDarkBackground, Color(0xFF050507))
+                    colors = listOf(OrbitaraTheme.colors.canvas, OrbitaraTheme.colors.card)
                 )
             )
             .systemBarsPadding()
@@ -136,96 +143,94 @@ fun NatalWheelScreen(
                         scaleIn(tween(motion.duration(520)), initialScale = 0.96f),
                 ) {
                     Column {
+                        // ── Astrolabe Wheel vs Vedic Kundali Toggle (Zero-Emoji Scientific Control) ──
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(OrbitaraTheme.colors.cardElevated.copy(alpha = 0.7f))
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf("cosmic" to "ASTROLABE WHEEL", "vedic" to "VEDIC KUNDALI").forEach { (style, label) ->
+                                val selected = chartPerspective == style
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(if (selected) OrbitaraTheme.colors.accentGold.copy(alpha = 0.16f) else Color.Transparent)
+                                        .border(
+                                            if (selected) 0.8.dp else 0.dp,
+                                            if (selected) OrbitaraTheme.colors.accentGold.copy(alpha = 0.5f) else Color.Transparent,
+                                            RoundedCornerShape(9.dp)
+                                        )
+                                        .clickable {
+                                            haptic.play(HapticFeedbackType.Selection)
+                                            chartPerspective = style
+                                        }
+                                        .padding(vertical = 7.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = OrbitaraEyebrow.copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            letterSpacing = 1.1.sp,
+                                            color = if (selected) OrbitaraTheme.colors.accentGold else OrbitaraTheme.colors.textSecondary
+                                        )
+                                    )
+                                }
+                            }
+                        }
+
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                                .clip(RoundedCornerShape(28.dp))
-                                .background(Color(0xB30B0B11))
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(OrbitaraTheme.colors.card)
                                 .border(
-                                    1.dp,
+                                    0.8.dp,
                                     Brush.linearGradient(
                                         listOf(
-                                            Color.White.copy(alpha = 0.14f),
-                                            StardustGold.copy(alpha = 0.12f),
+                                            Color.White.copy(alpha = 0.12f),
+                                            AccentGold.copy(alpha = 0.25f),
                                             Color.White.copy(alpha = 0.05f),
                                         )
                                     ),
-                                    RoundedCornerShape(28.dp)
+                                    RoundedCornerShape(24.dp)
                                 )
-                                .padding(top = 14.dp, bottom = 16.dp)
+                                .padding(vertical = 10.dp)
                         ) {
-                            DimensionalAstrolabe(
-                                natalChart = chartData,
-                                selectedPlanet = selectedPlanet,
-                                onSelectPlanet = {
-                                    selectedPlanet = it
-                                    if (it != null) selectedHouse = null
-                                },
-                                selectedHouse = selectedHouse,
-                                onSelectHouse = {
-                                    selectedHouse = it
-                                    if (it != null) selectedPlanet = null
-                                },
-                            )
-                        }
-
-                        Text(
-                            text = "Tap a planet or house to inspect its exact placement.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LabelSecondary,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // ── Selected Planet, House Details, or Overview ──
-                AnimatedContent(
-                    targetState = when {
-                        selectedPlanet != null -> "planet"
-                        selectedHouse != null -> "house"
-                        else -> "overview"
-                    },
-                    transitionSpec = {
-                        fadeIn(tween(motion.duration(220))) + expandVertically(
-                            animationSpec = tween(motion.duration(300))
-                        ) togetherWith fadeOut(tween(motion.duration(160))) + shrinkVertically(
-                            animationSpec = tween(motion.duration(220))
-                        )
-                    },
-                    label = "selection_anim"
-                ) { target ->
-                    when (target) {
-                        "planet" -> {
-                            selectedPlanet?.let { planet ->
-                                PlanetPlacementSheet(
-                                    planet = planet,
-                                    onAskOracle = onAskOracle,
-                                    onDismiss = { selectedPlanet = null },
-                                    modifier = Modifier.padding(horizontal = 16.dp)
+                            if (chartPerspective == "vedic") {
+                                NorthIndianKundaliChart(
+                                    chartData = chartData,
+                                    ascendantIsApproximate = userProfile.hasUnknownBirthTime()
                                 )
-                            }
-                        }
-                        "house" -> {
-                            selectedHouse?.let { houseNum ->
-                                val residentPlanets = plottedPlanets.filter { it.house == houseNum }
-                                HousePlacementSheet(
-                                    house = houseNum,
-                                    planetsInHouse = residentPlanets,
+                            } else {
+                                DimensionalAstrolabe(
+                                    natalChart = chartData,
+                                    selectedPlanet = selectedPlanet,
                                     onSelectPlanet = {
                                         selectedPlanet = it
-                                        selectedHouse = null
+                                        if (it != null) selectedHouse = null
+                                    },
+                                    selectedHouse = selectedHouse,
+                                    onSelectHouse = {
+                                        selectedHouse = it
+                                        if (it != null) selectedPlanet = null
                                     },
                                     onAskOracle = onAskOracle,
-                                    onDismiss = { selectedHouse = null },
-                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                    showInlineDetail = true
                                 )
                             }
                         }
-                        else -> {
-                        // ── Overview: Big 3 & Aspect Matrix ──
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // ── Overview: Major Celestial Aspects ──
                         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                             Text(
                                 text = "THE BIG THREE",
@@ -340,7 +345,6 @@ fun NatalWheelScreen(
         }
     }
 }
-}
 
 @Composable
 private fun NatalChartBackdrop(modifier: Modifier = Modifier) {
@@ -402,7 +406,7 @@ private fun BigThreeCard(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(SystemDarkElevated)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            .border(0.8.dp, OrbitaraTheme.colors.separator, RoundedCornerShape(16.dp))
             .cosmicPressable {
                 onClick()
             }

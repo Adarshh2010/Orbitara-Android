@@ -7,5 +7,11 @@
 -->
 <full-backup-content>
    <exclude domain="sharedpref" path="cosmic_prefs.xml"/>
+   <exclude domain="sharedpref" path="cosmic_prefs_fallback.xml"/>
+   <exclude domain="sharedpref" path="cosmic_subscription_prefs.xml"/>
+   <exclude domain="sharedpref" path="cosmic_subscription_prefs_fallback.xml"/>
    <exclude domain="sharedpref" path="chart_cache_prefs.xml"/>
+   <exclude domain="sharedpref" path="chart_cache_prefs_fallback.xml"/>
+   <exclude domain="sharedpref" path="orbitara_client_identity.xml"/>
+   <exclude domain="sharedpref" path="orbitara_referral_prefs.xml"/>
 </full-backup-content>

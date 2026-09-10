@@ -323,15 +323,15 @@ function buildPrompt(sign, dateId, planets, prokeralaText) {
     // share sheet, which both read it alone, still get a complete short reading.
     'Reply with strictly this JSON object and nothing else:',
     '{',
-    '  "headline": "A bold, punchy, poetic daily headline (3 to 6 words maximum, e.g. Silence is your weapon)",',
-    '  "text": "A full-sized, in-depth daily horoscope covering 6 aspects of life: Love, Mind, Career, Money, Family, and Health. At least 150 words and 10 sentences.",',
-    '  "embrace": ["3 or 4 things to do / lean into today, each 2-4 everyday words, e.g. Warm beverages, Cold water, Direct boundaries, Long walk"],',
-    '  "release": ["3 or 4 things to avoid / let go of today, each 2-4 everyday words, e.g. Overthinking texts, Explaining twice, Late scrolling, Lurking"],',
+    '  "headline": "A bold, punchy, poetic daily headline (3 to 6 words)",',
+    '  "text": "Detailed, authentic daily horoscope narrative covering career, personal connections, finances, and energy.",',
+    '  "embrace": ["Positive habit 1", "Positive habit 2", "Positive habit 3"],',
+    '  "release": ["Shadow habit 1", "Shadow habit 2", "Shadow habit 3"],',
     '  "why": "The one planet or house behind it, and what that means in plain words. 1 sentence, 20 words maximum.",',
     '  "todo": "One thing to actually do today. 1 sentence, 15 words maximum. Start with a verb.",',
     '  "mood": "one or two everyday words",',
     '  "luckyColor": "a common colour",',
-    '  "luckyNumber": a number from 1 to 99,',
+    '  "luckyNumber": 7,',
     '  "focus": "three to five everyday words naming today\'s theme"',
     '}',
   ].filter(Boolean).join('\n');
@@ -356,6 +356,17 @@ function parseGenerated(raw) {
   }
   const text = typeof parsed.text === 'string' ? parsed.text.trim() : '';
   if (!text) return null;
+  const lower = text.toLowerCase();
+  if (
+    lower.includes('6 aspects') ||
+    lower.includes('150 words') ||
+    lower.includes('10 sentences') ||
+    lower.includes('short sentences (~') ||
+    lower.includes('covering 6 aspects') ||
+    lower.includes('reply with strictly')
+  ) {
+    return null;
+  }
   const luckyNumber = Number.parseInt(parsed.luckyNumber, 10);
   const clip = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
   const parseList = (arr) => Array.isArray(arr) ? arr.filter(x => typeof x === 'string').map(x => clip(x, 40)).slice(0, 4) : [];

@@ -12,6 +12,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import com.orbitara.astrology.theme.CosmicPathTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
 
 class MainActivity : ComponentActivity() {
     private val notificationPermissionLauncher =
@@ -39,7 +46,12 @@ class MainActivity : ComponentActivity() {
         // old theme and the change has no effect on the background.
         setTheme(R.style.Theme_CosmicPath)
 
-        super.onCreate(savedInstanceState)
+        try {
+            super.onCreate(savedInstanceState)
+        } catch (e: Throwable) {
+            android.util.Log.e("MainActivity", "State restoration failed during super.onCreate, falling back to clean start", e)
+            super.onCreate(null)
+        }
 
         // Initialize Analytics and Crashlytics
         try {
@@ -48,10 +60,10 @@ class MainActivity : ComponentActivity() {
             android.util.Log.e("MainActivity", "AnalyticsManager init failed", e)
         }
         
-        // Root detection, off the launch path.
+        // Safe root detection, off the launch path (100% pure Kotlin, zero native .so crashes)
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching {
-                if (com.scottyab.rootbeer.RootBeer(this@MainActivity).isRooted) {
+                if (isRootedPureKotlin()) {
                     android.util.Log.w(
                         "CosmicSecurity",
                         "Rooted device detected. App features may be limited or monitored."
@@ -125,8 +137,17 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             CosmicPathTheme {
-                com.orbitara.astrology.utils.CosmicAudioEnvironment()
-                MainNavigation()
+                var showLaunchScreen by remember { mutableStateOf(true) }
+                
+                androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+                    MainNavigation()
+
+                    if (showLaunchScreen) {
+                        com.orbitara.astrology.ui.onboarding.CinematicLaunchScreen(
+                            onIntroComplete = { showLaunchScreen = false }
+                        )
+                    }
+                }
             }
         }
     }
@@ -235,5 +256,26 @@ class MainActivity : ComponentActivity() {
         // It should be requested contextually (e.g., from Profile settings or onboarding).
         com.orbitara.astrology.notifications.DailyNotificationManager.scheduleAllNotifications(this)
         com.orbitara.astrology.notifications.CosmicEventNotificationScheduler.scheduleAllEventNotifications(this)
+    }
+
+    private fun isRootedPureKotlin(): Boolean {
+        val paths = arrayOf(
+            "/system/app/Superuser.apk",
+            "/sbin/su",
+            "/system/bin/su",
+            "/system/xbin/su",
+            "/data/local/xbin/su",
+            "/data/local/bin/su",
+            "/system/sd/xbin/su",
+            "/system/bin/failsafe/su",
+            "/data/local/su"
+        )
+        for (path in paths) {
+            try {
+                if (java.io.File(path).exists()) return true
+            } catch (_: Throwable) {}
+        }
+        val buildTags = android.os.Build.TAGS
+        return buildTags != null && buildTags.contains("test-keys")
     }
 }

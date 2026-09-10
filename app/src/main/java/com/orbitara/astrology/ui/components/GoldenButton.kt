@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -26,8 +29,21 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
+// ═══════════════════════════════════════════════════════════════
+//  Revolut-Style Premium Rounded Button System
+//
+//  Design language:
+//  - Full pill shape (CircleShape / large corner radius)
+//  - Solid, confident fill — no noisy gradients
+//  - Theme-aware: dark button on light canvas, light button on dark canvas
+//  - Subtle press-scale spring animation (0.97)
+//  - Clean, medium-weight sans-serif label
+//  - Generous 54dp height with balanced horizontal padding
+// ═══════════════════════════════════════════════════════════════
+
 /**
- * iOS Prominent Primary Filled Button
+ * Primary CTA — Revolut-style solid rounded pill.
+ * Dark fill on light backgrounds, near-white on dark backgrounds.
  */
 @Composable
 fun GoldenButton(
@@ -36,50 +52,42 @@ fun GoldenButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val palette = OrbitaraTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = rememberHapticFeedback()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+        targetValue = if (isPressed) 0.97f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
+            stiffness = Spring.StiffnessHigh,
         ),
-        label = "ios_button_scale",
+        label = "revolut_btn_scale",
     )
 
-    val shape = androidx.compose.foundation.shape.CircleShape
+    val shape = CircleShape
 
-    // Natural iOS Premium Velvet Gold Gradient (Soft, warm luxury — never harsh)
-    val buttonBrush = if (enabled) {
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFE5CE9F), // Soft warm champagne highlight
-                Color(0xFFC8A96E)  // Natural antique stardust gold
-            )
-        )
+    // Revolut aesthetic: solid fill that contrasts with the canvas
+    val fillColor = if (enabled) {
+        if (palette.isDark) Color(0xFFF5EFE6) else Color(0xFF1C1917)
     } else {
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            colors = listOf(
-                Color(0x33C8A96E),
-                Color(0x22C8A96E)
-            )
-        )
+        if (palette.isDark) Color(0xFF2A2A34) else Color(0xFFD5D0C8)
+    }
+
+    val labelColor = if (enabled) {
+        if (palette.isDark) Color(0xFF0F0F14) else Color(0xFFF8F5EE)
+    } else {
+        if (palette.isDark) Color(0xFF5A5A64) else Color(0xFF9A9590)
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(54.dp)
             .scale(scale)
             .clip(shape)
-            .background(brush = buttonBrush)
-            .border(
-                width = 0.5.dp,
-                color = if (enabled) Color(0x66FFFFFF) else Color.Transparent,
-                shape = shape
-            )
+            .background(fillColor)
             .semantics { role = Role.Button }
             .clickable(
                 enabled = enabled,
@@ -95,16 +103,17 @@ fun GoldenButton(
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
-            color = Color(0xFF0F1014),
+            color = labelColor,
             fontWeight = FontWeight.SemiBold,
             fontSize = 16.sp,
-            letterSpacing = 0.3.sp
+            letterSpacing = 0.15.sp
         )
     }
 }
 
 /**
- * iOS Tinted / Secondary Button
+ * Secondary / Outlined — Revolut-style ghost pill.
+ * Transparent fill with a subtle border, blending into the canvas.
  */
 @Composable
 fun SecondaryButton(
@@ -113,35 +122,42 @@ fun SecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val palette = OrbitaraTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = rememberHapticFeedback()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+        targetValue = if (isPressed) 0.97f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
+            stiffness = Spring.StiffnessHigh,
         ),
-        label = "ios_sec_button_scale",
+        label = "revolut_sec_scale",
     )
 
-    val shape = androidx.compose.foundation.shape.CircleShape
+    val shape = CircleShape
+
+    val borderColor = if (enabled) {
+        if (palette.isDark) Color(0xFF3A3A46) else Color(0xFFD5D0C8)
+    } else {
+        if (palette.isDark) Color(0xFF22222E) else Color(0xFFE6E0D6)
+    }
+
+    val labelColor = if (enabled) palette.textPrimary else palette.textMuted
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(54.dp)
             .scale(scale)
             .clip(shape)
-            .background(
-                if (enabled) Color(0x14FFFFFF) else Color(0x08FFFFFF)
-            )
+            .background(Color.Transparent)
             .border(
-                width = 0.5.dp,
-                color = if (enabled) StardustGold.copy(alpha = 0.35f) else SeparatorColor,
+                width = 1.dp,
+                color = borderColor,
                 shape = shape
             )
-            // See GoldenButton above for why the role is set here.
             .semantics { role = Role.Button }
             .clickable(
                 enabled = enabled,
@@ -157,7 +173,7 @@ fun SecondaryButton(
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
-            color = AccentIvory,
+            color = labelColor,
             fontWeight = FontWeight.Medium,
             fontSize = 16.sp,
         )
@@ -165,7 +181,8 @@ fun SecondaryButton(
 }
 
 /**
- * iOS Plain Text Action Button
+ * Plain text action — Revolut-style inline link button.
+ * No background, just a tappable label with press-dim feedback.
  */
 @Composable
 fun PlainIosButton(
@@ -187,16 +204,6 @@ fun PlainIosButton(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
-            // 48dp minimum, which this was under.
-            //
-            // 8dp vertical padding around a 16sp line comes out around 36dp tall. That is
-            // below the 48dp minimum touch target in both the Material and WCAG 2.5.5
-            // guidance, and this component is used for the low-emphasis text actions that sit
-            // *next to* other controls — "Maybe Later" beside a purchase CTA, "Skip" beside
-            // Continue. A target that is too small next to a target you did not want is how a
-            // mis-tap becomes a purchase.
-            //
-            // sizeIn rather than height, so a caller can still make it bigger.
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .semantics { role = Role.Button }
             .clickable(
@@ -231,26 +238,23 @@ fun GoogleSignInButton(
     val haptic = rememberHapticFeedback()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+        targetValue = if (isPressed) 0.97f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
+            stiffness = Spring.StiffnessHigh,
         ),
-        label = "ios_button_scale",
+        label = "google_btn_scale",
     )
 
-    val shape = androidx.compose.foundation.shape.CircleShape
+    val shape = CircleShape
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(54.dp)
             .scale(scale)
             .clip(shape)
             .background(Color.White)
-            // Merged, because the label is assembled from two Text nodes — a styled "G" and
-            // the wording beside it. Unmerged, TalkBack reads them as separate elements and
-            // the first one announces as the single letter "G".
             .semantics(mergeDescendants = true) { role = Role.Button }
             .clickable(
                 enabled = enabled,
@@ -284,5 +288,69 @@ fun GoogleSignInButton(
                 fontSize = 17.sp,
             )
         }
+    }
+}
+
+/**
+ * Accent CTA — Revolut-style accent-tinted rounded pill.
+ * Uses the app's gold/accent tone as background with dark text.
+ * For premium upsells, special actions, and moments that need to stand out.
+ */
+@Composable
+fun AccentButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    accentColor: Color = Color.Unspecified,
+) {
+    val palette = OrbitaraTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val haptic = rememberHapticFeedback()
+
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.97f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessHigh,
+        ),
+        label = "accent_btn_scale",
+    )
+
+    val shape = CircleShape
+
+    val resolvedAccent = if (accentColor == Color.Unspecified) palette.accentGold else accentColor
+
+    val fillColor = if (enabled) resolvedAccent else resolvedAccent.copy(alpha = 0.3f)
+    val labelColor = if (enabled) Color(0xFF0F0F14) else Color(0xFF0F0F14).copy(alpha = 0.5f)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .scale(scale)
+            .clip(shape)
+            .background(fillColor)
+            .semantics { role = Role.Button }
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = {
+                    haptic.play(HapticFeedbackType.Selection)
+                    onClick()
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = labelColor,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 16.sp,
+            letterSpacing = 0.15.sp
+        )
     }
 }

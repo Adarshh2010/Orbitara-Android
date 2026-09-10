@@ -19,6 +19,24 @@ class CosmicApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
+        // Global safety net: ensure non-fatal background thread crashes do not terminate the process,
+        // and record any fatal exceptions to logcat and disk for post-mortem diagnostics.
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            android.util.Log.e("CosmicApplication", "FATAL CRASH on thread ${thread.name}", throwable)
+            try {
+                val crashFile = java.io.File(filesDir, "last_crash.log")
+                crashFile.writeText("Thread: ${thread.name}\n${android.util.Log.getStackTraceString(throwable)}")
+            } catch (_: Throwable) {}
+            // If the crash occurred on an asynchronous background thread (e.g. coroutines, OkHttp, WorkManager),
+            // prevent taking down the entire UI process unless it's on the main thread.
+            if (thread.name != "main" && !thread.name.contains("main", ignoreCase = true)) {
+                android.util.Log.w("CosmicApplication", "Recovered from background thread crash on ${thread.name}")
+                return@setDefaultUncaughtExceptionHandler
+            }
+            defaultHandler?.uncaughtException(thread, throwable)
+        }
+
         // Explicitly initialize Firebase if not already initialized
         try {
             com.google.firebase.FirebaseApp.initializeApp(this)
@@ -29,6 +47,12 @@ class CosmicApplication : Application() {
         // Must run before any backend call so requests carry x-client-id and are
         // throttled per user rather than per shared carrier IP. Cheap and synchronous:
         // it only stores the application context.
+        try {
+            com.orbitara.astrology.theme.ThemePreferences.init(this)
+        } catch (e: Throwable) {
+            android.util.Log.e("CosmicApplication", "ThemePreferences initialize failed", e)
+        }
+
         try {
             ClientIdProvider.initialize(this)
         } catch (e: Throwable) {
@@ -43,6 +67,13 @@ class CosmicApplication : Application() {
             AppCheckProvider.initialize(this)
         } catch (e: Throwable) {
             android.util.Log.e("CosmicApplication", "AppCheckProvider initialize failed", e)
+        }
+
+        // Initialize UI sound pool for interactive micro-haptics (without background music)
+        try {
+            com.orbitara.astrology.utils.SoundEffectEngine.init(this)
+        } catch (e: Throwable) {
+            android.util.Log.e("CosmicApplication", "SoundEffectEngine initialize failed", e)
         }
 
         // Housekeeping first, and before the RevenueCat early-return below — a missing

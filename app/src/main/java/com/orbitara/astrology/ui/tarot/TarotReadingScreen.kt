@@ -129,7 +129,7 @@ fun TarotReadingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0A0612))
+            .background(SystemDarkBackground)
     ) {
         VideoBackground(
             rawResId = CosmicVideo.COSMIC_DEEP,
@@ -220,6 +220,32 @@ fun TarotReadingScreen(
                         letterSpacing = 0.3.sp
                     )
                 } else if (readingText != null) {
+                    if (spreadType == "daily" && drawnCards.isNotEmpty()) {
+                        val seekerName = remember(userProfile.name) {
+                            userProfile.name.split(" ").firstOrNull()?.trim()?.ifBlank { "Seeker" } ?: "Seeker"
+                        }
+                        Text(
+                            text = "${drawnCards[0].name} chose you,\n$seekerName",
+                            fontFamily = OrbitaraSerifFamily,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = AccentIvory,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 36.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "\"${drawnCards[0].shortMeaning}\"",
+                            fontFamily = OrbitaraSerifFamily,
+                            fontSize = 16.sp,
+                            color = LabelSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 24.dp)
+                        )
+                        Spacer(modifier = Modifier.height(20.dp))
+                    }
+
                     // Divider line
                     Box(
                         modifier = Modifier

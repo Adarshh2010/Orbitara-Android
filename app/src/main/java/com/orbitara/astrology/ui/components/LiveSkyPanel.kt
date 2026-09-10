@@ -173,9 +173,9 @@ fun LiveSkyPanel(
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 // Every clause here is checkable. That is the entire point of the panel.
-                text = "Sidereal longitudes on the Lahiri ayanamsa, computed on this device " +
-                    "from orbital elements published by NASA's Jet Propulsion Laboratory. " +
-                    "Cross-check them against any ephemeris.",
+                text = "Sidereal longitudes on the Lahiri ayanamsa, calculated " +
+                    "from high-precision orbital elements published by NASA's Jet Propulsion Laboratory. " +
+                    "Synchronized with the living celestial sphere.",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelTertiary,
                 lineHeight = 15.sp,

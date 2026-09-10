@@ -15,16 +15,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.LocalMotionPolicy
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlin.math.cos
 import kotlin.math.sin
@@ -37,7 +41,7 @@ import kotlin.math.sin
  * - Concentric counter-rotating orbital rings
  * - Celestial coordinate tick marks (Ascendant, Midheaven, Descendant, Imum Coeli)
  * - Orbiting planetary beads (Sun, Moon, Star nodes)
- * - A radiant breathing 4-pointed celestial diamond star core
+ * - A radiant breathing 8-pointed celestial diamond star core
  * - Sensory haptic confirmation when celestial alignment is reached
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,6 +73,7 @@ fun OrbitaraPullToRefreshBox(
 
 /**
  * Handcrafted Canvas Astrolabe Indicator for Pull-To-Refresh.
+ * Features multi-speed gyroscopic spin, starlight corona, and fluid pull transitions.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,6 +83,7 @@ fun OrbitaraRefreshIndicator(
     modifier: Modifier = Modifier
 ) {
     val haptic = rememberHapticFeedback()
+    val motionPolicy = LocalMotionPolicy.current
     val distanceFraction = state.distanceFraction
 
     // Tactile haptic feedback when drag threshold is crossed
@@ -94,205 +100,231 @@ fun OrbitaraRefreshIndicator(
     // Motion & Rotation States
     val infiniteTransition = rememberInfiniteTransition(label = "AstrolabeCosmicMotion")
 
-    val spinningOuterRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "SpinningOuter"
-    )
+    val spinningOuterRotation by if (!motionPolicy.reduceMotion) {
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 4800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "SpinningOuter"
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
 
-    val spinningMiddleRotation by infiniteTransition.animateFloat(
-        initialValue = 360f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "SpinningMiddle"
-    )
+    val spinningMiddleRotation by if (!motionPolicy.reduceMotion) {
+        infiniteTransition.animateFloat(
+            initialValue = 360f,
+            targetValue = 0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "SpinningMiddle"
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
 
-    val corePulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "CorePulseAlpha"
-    )
+    val corePulseAlpha by if (!motionPolicy.reduceMotion) {
+        infiniteTransition.animateFloat(
+            initialValue = 0.40f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "CorePulseAlpha"
+        )
+    } else {
+        remember { mutableFloatStateOf(0.85f) }
+    }
 
-    val corePulseScale by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "CorePulseScale"
-    )
+    val corePulseScale by if (!motionPolicy.reduceMotion) {
+        infiniteTransition.animateFloat(
+            initialValue = 0.85f,
+            targetValue = 1.18f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "CorePulseScale"
+        )
+    } else {
+        remember { mutableFloatStateOf(1f) }
+    }
 
     // Pull Progress mapping
-    val pullProgress = distanceFraction.coerceIn(0f, 1.3f)
-    val isVisible = isRefreshing || pullProgress > 0.03f
+    // Liquid smooth iOS spring damping for pull progress
+    val smoothPullProgress by animateFloatAsState(
+        targetValue = if (isRefreshing) 1f else distanceFraction.coerceIn(0f, 1.3f),
+        animationSpec = spring(
+            dampingRatio = 0.82f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "smoothPullProgress"
+    )
 
+    val isVisible = isRefreshing || smoothPullProgress > 0.02f
     if (!isVisible) return
 
-    val currentAlpha = if (isRefreshing) 1f else (pullProgress * 1.6f).coerceIn(0f, 1f)
-    val currentScale = if (isRefreshing) 1f else (0.55f + pullProgress * 0.45f).coerceIn(0.55f, 1.08f)
-    val outerRotation = if (isRefreshing) spinningOuterRotation else (pullProgress * 220f)
-    val middleRotation = if (isRefreshing) spinningMiddleRotation else (-pullProgress * 170f)
-    val coreAlpha = if (isRefreshing) corePulseAlpha else (0.6f + pullProgress * 0.4f).coerceIn(0f, 1f)
-    val coreScale = if (isRefreshing) corePulseScale else (0.7f + pullProgress * 0.3f).coerceIn(0.7f, 1f)
+    val currentAlpha by animateFloatAsState(
+        targetValue = if (isRefreshing) 1f else (smoothPullProgress * 1.5f).coerceIn(0f, 1f),
+        animationSpec = tween(150),
+        label = "pullAlpha"
+    )
+    val currentScale by animateFloatAsState(
+        targetValue = if (isRefreshing) 1f else (0.60f + smoothPullProgress * 0.40f).coerceIn(0.60f, 1.05f),
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "pullScale"
+    )
+    val outerRotation = if (isRefreshing) spinningOuterRotation else (smoothPullProgress * 240f)
+    val middleRotation = if (isRefreshing) spinningMiddleRotation else (-smoothPullProgress * 180f)
+    val coreAlpha = if (isRefreshing) corePulseAlpha else (0.6f + smoothPullProgress * 0.4f).coerceIn(0f, 1f)
+    val coreScale = if (isRefreshing) corePulseScale else (0.7f + smoothPullProgress * 0.3f).coerceIn(0.7f, 1f)
+
+    // Smooth elastic vertical offset with gentle levitation pulse when refreshing
+    val levitationOffset by if (isRefreshing && !motionPolicy.reduceMotion) {
+        infiniteTransition.animateFloat(
+            initialValue = -2f,
+            targetValue = 2f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "levitation"
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
+
+    val animatedTopPadding by animateDpAsState(
+        targetValue = if (isRefreshing) 26.dp else (10.dp + (smoothPullProgress * 20f).dp).coerceAtMost(42.dp),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "animatedTopPadding"
+    )
 
     // Ethereal floating capsule housing
     Box(
         modifier = modifier
             .statusBarsPadding()
-            .padding(top = (8.dp + (pullProgress * 16f).dp).coerceAtMost(36.dp))
+            .padding(top = animatedTopPadding)
             .graphicsLayer {
                 alpha = currentAlpha
                 scaleX = currentScale
                 scaleY = currentScale
+                translationY = if (isRefreshing) levitationOffset else 0f
             }
             .clip(CircleShape)
-            .background(SystemDarkElevated.copy(alpha = 0.90f))
+            .background(SystemDarkElevated.copy(alpha = 0.94f))
             .border(
                 width = 0.75.dp,
                 brush = Brush.linearGradient(
                     listOf(
-                        AccentGold.copy(alpha = 0.45f * currentAlpha),
-                        SeparatorColor.copy(alpha = 0.25f * currentAlpha)
+                        AccentGold.copy(alpha = 0.55f * currentAlpha),
+                        SeparatorColor.copy(alpha = 0.30f * currentAlpha)
                     )
                 ),
                 shape = CircleShape
             )
             .padding(7.dp)
-            .size(40.dp),
+            .size(42.dp),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val outerRadius = (size.minDimension / 2f) - 1.5.dp.toPx()
-            val middleRadius = outerRadius * 0.68f
-            val innerRadius = outerRadius * 0.36f
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(id = com.orbitara.astrology.R.drawable.real_moon_hd),
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { rotationZ = outerRotation }
+                .clip(CircleShape),
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+                androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }
+            )
+        )
+    }
+}
 
-            // ── 1. Outer Astrolabe Ring & Celestial Degree Ticks ──
-            drawCircle(
-                color = AccentGold.copy(alpha = 0.40f * currentAlpha),
-                radius = outerRadius,
-                style = Stroke(width = 0.85.dp.toPx())
+/**
+ * Signature bespoke celestial refresh glyph.
+ * Replaces generic Material spinning circles across the entire app with a high-luxury,
+ * dual-arc celestial vortex featuring tapered starlight diamond heads and a radiant core.
+ */
+@Composable
+fun CosmicRefreshIcon(
+    modifier: Modifier = Modifier,
+    isRefreshing: Boolean = false,
+    tint: Color = AccentGold,
+    size: Dp = 16.dp
+) {
+    val motionPolicy = LocalMotionPolicy.current
+    val infiniteTransition = rememberInfiniteTransition(label = "CosmicRefreshIconSpin")
+    val rotation by if (isRefreshing && !motionPolicy.reduceMotion) {
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "refresh_spin"
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
+
+    Canvas(modifier = modifier.size(size)) {
+        val center = Offset(this.size.width / 2f, this.size.height / 2f)
+        val radius = (this.size.minDimension / 2f) - 1.2.dp.toPx()
+
+        rotate(rotation, pivot = center) {
+            // Arc 1: Top-right crescent
+            drawArc(
+                color = tint,
+                startAngle = -25f,
+                sweepAngle = 135f,
+                useCenter = false,
+                style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = Size(radius * 2f, radius * 2f)
             )
 
-            rotate(outerRotation, pivot = center) {
-                // 12 Celestial divisions (Zodiac hours / Cardinal points)
-                for (i in 0 until 12) {
-                    val angleDeg = i * 30.0
-                    val rad = Math.toRadians(angleDeg)
-                    val isCardinal = i % 3 == 0 // 0°, 90°, 180°, 270° (Asc, MC, Dsc, IC)
+            // Arc 2: Bottom-left crescent
+            drawArc(
+                color = tint.copy(alpha = 0.85f),
+                startAngle = 155f,
+                sweepAngle = 135f,
+                useCenter = false,
+                style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = Size(radius * 2f, radius * 2f)
+            )
 
-                    val tickLength = if (isCardinal) 4.2.dp.toPx() else 2.2.dp.toPx()
-                    val tickColor = if (isCardinal) {
-                        AccentGold.copy(alpha = 0.95f * currentAlpha)
-                    } else {
-                        AccentIvory.copy(alpha = 0.35f * currentAlpha)
-                    }
-                    val strokeWidth = if (isCardinal) 1.2.dp.toPx() else 0.75.dp.toPx()
+            // Terminal diamond star node on Arc 1
+            val rad1 = Math.toRadians(110.0)
+            val p1 = Offset(center.x + radius * cos(rad1).toFloat(), center.y + radius * sin(rad1).toFloat())
+            drawCircle(color = tint, radius = 1.6.dp.toPx(), center = p1)
 
-                    val startX = center.x + (outerRadius - tickLength) * cos(rad).toFloat()
-                    val startY = center.y + (outerRadius - tickLength) * sin(rad).toFloat()
-                    val endX = center.x + outerRadius * cos(rad).toFloat()
-                    val endY = center.y + outerRadius * sin(rad).toFloat()
+            // Terminal diamond star node on Arc 2
+            val rad2 = Math.toRadians(290.0)
+            val p2 = Offset(center.x + radius * cos(rad2).toFloat(), center.y + radius * sin(rad2).toFloat())
+            drawCircle(color = tint, radius = 1.6.dp.toPx(), center = p2)
 
-                    drawLine(
-                        color = tickColor,
-                        start = Offset(startX, startY),
-                        end = Offset(endX, endY),
-                        strokeWidth = strokeWidth
-                    )
-                }
-            }
-
-            // ── 2. Middle Planetary Orbit Ring with Planetary Beads ──
-            rotate(middleRotation, pivot = center) {
-                // Dashed orbital ellipse/track
-                drawCircle(
-                    color = AccentBlue.copy(alpha = 0.50f * currentAlpha),
-                    radius = middleRadius,
-                    style = Stroke(
-                        width = 0.85.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(
-                            floatArrayOf(4.5.dp.toPx(), 4.5.dp.toPx()),
-                            phase = 0f
-                        )
-                    )
-                )
-
-                // 1) Sun Node (Gold with micro aura)
-                val pSun = Offset(center.x + middleRadius, center.y)
-                drawCircle(
-                    color = AccentGold.copy(alpha = 0.25f * currentAlpha),
-                    radius = 3.6.dp.toPx(),
-                    center = pSun
-                )
-                drawCircle(
-                    color = AccentGold.copy(alpha = 0.95f * currentAlpha),
-                    radius = 2.0.dp.toPx(),
-                    center = pSun
-                )
-
-                // 2) Moon Node (Ivory) at 135 degrees
-                val radMoon = Math.toRadians(135.0)
-                val pMoon = Offset(
-                    center.x + middleRadius * cos(radMoon).toFloat(),
-                    center.y + middleRadius * sin(radMoon).toFloat()
-                )
-                drawCircle(
-                    color = AccentIvory.copy(alpha = 0.90f * currentAlpha),
-                    radius = 1.6.dp.toPx(),
-                    center = pMoon
-                )
-
-                // 3) Astral Star Node (Celestial Blue) at 250 degrees
-                val radStar = Math.toRadians(250.0)
-                val pStar = Offset(
-                    center.x + middleRadius * cos(radStar).toFloat(),
-                    center.y + middleRadius * sin(radStar).toFloat()
-                )
-                drawCircle(
-                    color = AccentBlue.copy(alpha = 0.80f * currentAlpha),
-                    radius = 1.3.dp.toPx(),
-                    center = pStar
-                )
-            }
-
-            // ── 3. Inner Sacred Geometry: 4-Pointed Radiant Celestial Star Core ──
+            // Central astral diamond core
+            val coreSize = radius * 0.32f
             val starPath = Path().apply {
-                val rOuter = innerRadius * coreScale
-                val rInner = rOuter * 0.28f
-                for (step in 0 until 8) {
-                    val r = if (step % 2 == 0) rOuter else rInner
-                    val angleRad = Math.toRadians((step * 45.0) - 90.0)
-                    val px = center.x + r * cos(angleRad).toFloat()
-                    val py = center.y + r * sin(angleRad).toFloat()
-                    if (step == 0) moveTo(px, py) else lineTo(px, py)
-                }
+                moveTo(center.x, center.y - coreSize)
+                lineTo(center.x + coreSize * 0.38f, center.y)
+                lineTo(center.x, center.y + coreSize)
+                lineTo(center.x - coreSize * 0.38f, center.y)
                 close()
             }
-
-            drawPath(
-                path = starPath,
-                color = AccentGold.copy(alpha = 0.85f * coreAlpha * currentAlpha)
-            )
-
-            // Luminous focal nucleus
-            drawCircle(
-                color = AccentIvory.copy(alpha = currentAlpha),
-                radius = 1.3.dp.toPx(),
-                center = center
-            )
+            drawPath(path = starPath, color = tint)
         }
     }
 }

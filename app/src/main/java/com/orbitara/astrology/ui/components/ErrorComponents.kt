@@ -3,6 +3,7 @@ package com.orbitara.astrology.ui.components
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -10,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -47,11 +49,13 @@ fun ErrorDialog(
     onRetry: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val palette = OrbitaraTheme.colors
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = SystemDarkBackground,
-            tonalElevation = 8.dp
+            shape = RoundedCornerShape(28.dp),
+            color = palette.card,
+            tonalElevation = 6.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardElevated)
         ) {
             Column(
                 modifier = Modifier
@@ -70,12 +74,19 @@ fun ErrorDialog(
                     else -> Icons.Rounded.Error
                 }
                 
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(56.dp),
-                    tint = AccentOrange
-                )
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .background(AccentOrange.copy(alpha = 0.12f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(28.dp),
+                        tint = AccentOrange
+                    )
+                }
                 
                 Spacer(modifier = Modifier.height(16.dp))
                 
@@ -83,7 +94,7 @@ fun ErrorDialog(
                 Text(
                     text = error.title,
                     style = MaterialTheme.typography.titleLarge,
-                    color = AccentIvory,
+                    color = palette.textPrimary,
                     textAlign = TextAlign.Center
                 )
                 
@@ -93,44 +104,37 @@ fun ErrorDialog(
                 Text(
                     text = error.message,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = LabelSecondary,
+                    color = palette.textSecondary,
                     textAlign = TextAlign.Center
                 )
                 
                 Spacer(modifier = Modifier.height(24.dp))
                 
-                // Actions
+                // Actions with Revolut-style pills
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // Dismiss button
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = AccentIvory
+                    Box(modifier = Modifier.weight(1f)) {
+                        SecondaryButton(
+                            text = "Dismiss",
+                            onClick = onDismiss
                         )
-                    ) {
-                        Text("Dismiss")
                     }
                     
                     // Action button
                     if (error.actionText != null) {
-                        Button(
-                            onClick = {
-                                onDismiss()
-                                if (error.isRetryable) {
-                                    onRetry()
+                        Box(modifier = Modifier.weight(1f)) {
+                            GoldenButton(
+                                text = error.actionText,
+                                onClick = {
+                                    onDismiss()
+                                    if (error.isRetryable) {
+                                        onRetry()
+                                    }
                                 }
-                            },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AccentOrange,
-                                contentColor = SystemDarkBackground
                             )
-                        ) {
-                            Text(error.actionText)
                         }
                     }
                 }
@@ -152,7 +156,7 @@ fun InlineErrorMessage(
             .fillMaxWidth()
             .background(
                 color = AccentOrange.copy(alpha = 0.1f),
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(12.dp)
             )
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -173,7 +177,7 @@ fun InlineErrorMessage(
 }
 
 /**
- * Toast-style snackbar notification
+ * Toast-style floating notification capsule
  */
 @Composable
 fun ErrorSnackbar(
@@ -184,35 +188,31 @@ fun ErrorSnackbar(
 ) {
     AnimatedVisibility(
         visible = isVisible,
-        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+        enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
+        exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(),
         modifier = modifier
     ) {
-        Snackbar(
-            modifier = Modifier.padding(16.dp),
-            containerColor = SystemDarkBackground,
-            contentColor = AccentIvory,
-            action = {
-                TextButton(onClick = onDismiss) {
-                    Text("Dismiss", color = AccentOrange)
-                }
-            }
-        ) {
-            Text(message)
-        }
+        OrbitaraToastCard(
+            data = OrbitaraToastData(
+                title = message,
+                type = OrbitaraToastType.Warning
+            ),
+            onDismiss = onDismiss,
+            modifier = Modifier.padding(16.dp)
+        )
     }
     
-    // Auto-dismiss after 5 seconds
+    // Auto-dismiss after 4.5 seconds
     LaunchedEffect(isVisible) {
         if (isVisible) {
-            delay(5000)
+            delay(4500)
             onDismiss()
         }
     }
 }
 
 /**
- * Empty state with error illustration
+ * Empty state with celestial error illustration and Revolut pill button
  */
 @Composable
 fun EmptyStateError(
@@ -223,6 +223,8 @@ fun EmptyStateError(
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val palette = OrbitaraTheme.colors
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -230,19 +232,17 @@ fun EmptyStateError(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(80.dp),
-            tint = LabelSecondary.copy(alpha = 0.5f)
+        EmptyStateCelestialIllustration(
+            modifier = Modifier.size(120.dp),
+            isDark = palette.isDark
         )
         
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
         
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
-            color = AccentIvory,
+            color = palette.textPrimary,
             textAlign = TextAlign.Center
         )
         
@@ -251,21 +251,18 @@ fun EmptyStateError(
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
-            color = LabelSecondary,
+            color = palette.textSecondary,
             textAlign = TextAlign.Center
         )
         
         if (actionText != null && onAction != null) {
             Spacer(modifier = Modifier.height(24.dp))
             
-            Button(
-                onClick = onAction,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentOrange,
-                    contentColor = SystemDarkBackground
+            Box(modifier = Modifier.widthIn(max = 240.dp)) {
+                GoldenButton(
+                    text = actionText,
+                    onClick = onAction
                 )
-            ) {
-                Text(actionText)
             }
         }
     }
@@ -283,7 +280,7 @@ fun <T> LoadingState(
     modifier: Modifier = Modifier,
     loadingContent: @Composable () -> Unit = {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = AccentOrange)
+            CosmicPulse(size = 36.dp, color = AccentGold)
         }
     },
     content: @Composable (T) -> Unit

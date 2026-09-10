@@ -49,19 +49,20 @@ private fun onboardingStepName(page: Int): String = when (page) {
     1 -> "Onboarding_01_BirthDetails"
     2 -> "Onboarding_02_BirthTimePlace"
     3 -> "Onboarding_03_CosmicFocus"
-    4 -> "Onboarding_04_CommunityTrust"
-    5 -> "Onboarding_05_ChartBuilding"
-    6 -> "Onboarding_06_DestinyBlueprintPaywall"
-    7 -> "Onboarding_07_Signup"
+    4 -> "Onboarding_04_SelfRating"
+    5 -> "Onboarding_05_CommunityTrust"
+    6 -> "Onboarding_06_ChartBuilding"
+    7 -> "Onboarding_07_DestinyBlueprintPaywall"
+    8 -> "Onboarding_08_Signup"
     else -> "Onboarding_Unknown_$page"
 }
 
-private const val PROFILE_INPUT_STEP_COUNT = 3
+private const val PROFILE_INPUT_STEP_COUNT = 4
 
-private const val PAGE_DESTINY_PAYWALL = 6
+private const val PAGE_DESTINY_PAYWALL = 7
 
 /** The signup page index, referenced by the auto-skip and the back handler. */
-private const val PAGE_SIGNUP = 7
+private const val PAGE_SIGNUP = 8
 
 @Composable
 fun OnboardingScreen(
@@ -69,31 +70,12 @@ fun OnboardingScreen(
     onLoginClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val totalPages = 8
+    val totalPages = 9
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // Any progress from a previous, abandoned run of this funnel.
-    //
-    // Read once. Every state holder below seeds from it, so a user who left at the paywall —
-    // or whose process was reclaimed while they were deciding — resumes where they stopped
-    // with their answers intact, instead of retyping a birth time they entered ten screens
-    // ago. See UserManager.loadOnboardingDraft for why this is a draft rather than an early
-    // profile write.
     val draft = remember { UserManager.loadOnboardingDraft(context) }
 
-    // Clamped into the range this build actually has screens for.
-    //
-    // The draft's `step` is an index persisted by a *previous* build, and this flow has since
-    // been renumbered — HistoryScreen, PastLivesScreen, SurveyProofScreen and PassionScreen used
-    // to occupy steps 1-4 and are gone, so every later step shifted down. A draft written before
-    // that change restores an index past the end of the `when (page)` below, which matches no
-    // branch: the user lands on a blank screen with a progress bar and a back button, and
-    // `goToNext` refuses to advance because it is already at the last page. Unrecoverable
-    // without clearing app data, and it hits precisely the users who had got furthest.
-    //
-    // Clamping is the right repair rather than discarding the draft: their answers are still
-    // valid, only the cursor is stale, so putting them on the last real step keeps the data and
-    // loses nothing but the position.
     var currentPage by rememberSaveable {
         mutableIntStateOf(
             (draft?.step ?: if (AuthManager.isLoggedIn()) UserManager.MIN_RESUMABLE_STEP else 0)
@@ -110,6 +92,7 @@ fun OnboardingScreen(
     var birthPlace by rememberSaveable { mutableStateOf(draft?.birthPlace ?: "") }
     var professionalStatus by rememberSaveable { mutableStateOf(draft?.professionalStatus ?: "") }
     var coreFocus by rememberSaveable { mutableStateOf(draft?.coreFocus ?: "") }
+    var selfRating by rememberSaveable { mutableIntStateOf(7) }
 
     // Added gender
     var gender by rememberSaveable { mutableStateOf(draft?.gender ?: "") }
@@ -232,6 +215,8 @@ fun OnboardingScreen(
                 )
                 2 -> BirthTimePlaceScreen(
                     onNext = goToNext,
+                    initialPlace = birthPlace,
+                    initialTime = birthTime,
                     onTimePlaceCollected = { time, place ->
                         birthTime = time
                         birthPlace = place
@@ -241,11 +226,16 @@ fun OnboardingScreen(
                     onNext = goToNext,
                     onFocusSelected = { coreFocus = it }
                 )
-                4 -> TestimonialsScreen(
+                4 -> SelfRatingScreen(
+                    onNext = goToNext,
+                    onRatingSelected = { selfRating = it },
+                    initialScore = selfRating
+                )
+                5 -> TestimonialsScreen(
                     onNavigateBack = goToPrevious,
                     onContinue = goToNext,
                 )
-                5 -> CosmicProfileBuildingScreen(
+                6 -> CosmicProfileBuildingScreen(
                     onNext = goToNext,
                     userName = userName,
                     birthDay = birthDay,
@@ -271,12 +261,13 @@ fun OnboardingScreen(
                         )
                     }
                 }
+                else -> WelcomeScreen(onNext = goToNext, onLoginClick = onLoginClick)
             }
         }
 
         // Progress indicator and Back button.
         AnimatedVisibility(
-            visible = currentPage in 1..PROFILE_INPUT_STEP_COUNT,
+            visible = currentPage in 1..5,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -299,11 +290,11 @@ fun OnboardingScreen(
                     )
                 }
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    val stepNumber = currentPage.coerceIn(1, PROFILE_INPUT_STEP_COUNT)
                     CosmicProgressBar(
-                        currentPage = stepNumber - 1,
-                        totalPages = PROFILE_INPUT_STEP_COUNT,
-                        statusText = "Step $stepNumber of $PROFILE_INPUT_STEP_COUNT",
+                        currentPage = (currentPage - 1).coerceIn(0, 4),
+                        totalPages = 5,
+                        statusText = null,
+                        modifier = Modifier.width(180.dp)
                     )
                 }
                 Spacer(modifier = Modifier.size(36.dp))

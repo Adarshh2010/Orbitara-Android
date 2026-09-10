@@ -497,11 +497,17 @@ object CosmicOracleManager {
                 if (throwExceptions) throw e
                 SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Ask access"))
                 fallbackResponse
-            } catch (e: InsufficientCreditsException) {
-                AnalyticsManager.logBreadcrumb("askCosmos 402: out of credits for '$category'")
-                if (throwExceptions) throw e
-                SubscriptionManager.showPaywall(PaywallContext.AskLimit)
-                fallbackResponse
+            } catch (e: AskClientRequestException) {
+                if (e.statusCode == 402) {
+                    AnalyticsManager.logBreadcrumb("askCosmos 402: out of questions for '$category'")
+                    if (throwExceptions) throw e
+                    SubscriptionManager.showPaywall(PaywallContext.AskLimit)
+                    fallbackResponse
+                } else {
+                    AnalyticsManager.recordException(e, "askCosmos '$category' HTTP ${e.statusCode}")
+                    if (throwExceptions) throw e
+                    fallbackResponse
+                }
             } catch (e: Exception) {
                 // Network failures, timeouts, malformed bodies. Already the intended behaviour
                 // for a null response; the difference is that a thrown IOException used to

@@ -17,44 +17,40 @@
  */
 
 /**
- * @typedef {{kind: 'credits', credits: number}} CreditReward
+ * @typedef {{kind: 'questions', questions: number, credits: number}} QuestionReward
  * @typedef {{kind: 'report'}} ReportReward
  */
 
 /**
  * The reward for reaching `day`, or null if `day` is not a milestone.
  *
- * Returns a reward *shape* rather than a credit count because day 30 does not pay in
- * credits. It grants one compatibility report — one of exactly two ways to obtain one,
- * the other being a $9.99 one-time purchase. Thirty consecutive days is genuinely
- * scarce, which is what makes it a fair second price rather than a giveaway, and it
- * gives the free tier a real destination that is not "buy something".
+ * Returns a reward *shape* rather than a raw count because day 30 does not pay in
+ * questions. It grants one compatibility report — one of exactly two ways to obtain one,
+ * the other being a $9.99 one-time purchase.
  *
- * Day 30 pays the report INSTEAD OF the 300 credits it used to pay, not in addition.
- * Paying both would make the milestone worth strictly more than the SKU it substitutes
- * for — the same mistake that bundling reports into Pro made, and the reason that
- * bundle was removed (see the note in `constants.js`).
+ * Day 30 pays the report INSTEAD OF questions, not in addition.
  *
  * @param {number} day
- * @returns {CreditReward | ReportReward | null}
+ * @returns {QuestionReward | ReportReward | null}
  */
 function getStreakMilestoneReward(day) {
   if (!Number.isInteger(day) || day < 1) return null;
-  if (day === 3) return { kind: 'credits', credits: 50 };
-  if (day === 7) return { kind: 'credits', credits: 100 };
-  if (day === 14) return { kind: 'credits', credits: 150 };
+  if (day === 3) return { kind: 'questions', questions: 1, credits: 1 };
+  if (day === 7) return { kind: 'questions', questions: 3, credits: 3 };
+  if (day === 14) return { kind: 'questions', questions: 5, credits: 5 };
   if (day === 30) return { kind: 'report' };
-  if (day === 50) return { kind: 'credits', credits: 500 };
-  if (day === 75) return { kind: 'credits', credits: 750 };
-  if (day === 100) return { kind: 'credits', credits: 1000 };
-  if (day === 365) return { kind: 'credits', credits: 3000 };
+  if (day === 50) return { kind: 'questions', questions: 15, credits: 15 };
+  if (day === 75) return { kind: 'questions', questions: 25, credits: 25 };
+  if (day === 100) return { kind: 'questions', questions: 35, credits: 35 };
+  if (day === 365) return { kind: 'questions', questions: 100, credits: 100 };
 
   // Recurring milestones past day 50: every 25 days below 100, every 50 above it,
-  // with the century marks paying the larger amount.
+  // with the century marks paying the larger amount (matching StreakManager.kt).
   if (day > 50) {
-    if (day < 100 && day % 25 === 0) return { kind: 'credits', credits: 250 };
+    if (day < 100 && day % 25 === 0) return { kind: 'questions', questions: 8, credits: 8 };
     if (day >= 100 && day % 50 === 0) {
-      return { kind: 'credits', credits: (day % 100 === 0) ? 1000 : 250 };
+      const q = (day % 100 === 0) ? 35 : 8;
+      return { kind: 'questions', questions: q, credits: q };
     }
   }
   return null;

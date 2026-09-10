@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orbitara.astrology.theme.AccentGold
@@ -22,6 +23,37 @@ import com.orbitara.astrology.theme.AccentIvory
  * Replaces system-dependent Unicode characters (♈, ♉, etc.) with custom-crafted,
  * resolution-independent vector paths inspired by luxury horology and esoteric manuscripts.
  */
+fun DrawScope.drawZodiacGlyph(
+    signName: String,
+    center: Offset,
+    size: Float,
+    color: Color,
+    strokeWidth: Float
+) {
+    val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val left = center.x - size / 2f
+    val top = center.y - size / 2f
+
+    withTransform({
+        translate(left, top)
+    }) {
+        when (signName.lowercase().trim()) {
+            "aries" -> drawAries(size, size, color, stroke)
+            "taurus" -> drawTaurus(size, size, color, stroke)
+            "gemini" -> drawGemini(size, size, color, stroke)
+            "cancer" -> drawCancer(size, size, color, stroke)
+            "leo" -> drawLeo(size, size, color, stroke)
+            "virgo" -> drawVirgo(size, size, color, stroke)
+            "libra" -> drawLibra(size, size, color, stroke)
+            "scorpio" -> drawScorpio(size, size, color, stroke)
+            "sagittarius" -> drawSagittarius(size, size, color, stroke)
+            "capricorn" -> drawCapricorn(size, size, color, stroke)
+            "aquarius" -> drawAquarius(size, size, color, stroke)
+            "pisces" -> drawPisces(size, size, color, stroke)
+            else -> drawAries(size, size, color, stroke)
+        }
+    }
+}
 @Composable
 fun ZodiacVectorGlyph(
     signName: String,

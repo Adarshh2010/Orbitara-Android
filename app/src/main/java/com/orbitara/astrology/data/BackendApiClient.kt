@@ -14,7 +14,6 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.UUID
 
-class InsufficientCreditsException(val balance: Int) : Exception("Insufficient credits")
 class PremiumRequiredException : Exception("Premium entitlement required")
 open class AskBackendException(
     message: String,
@@ -73,7 +72,7 @@ class AskSignInRequiredException : AskBackendException(
  * spent report back on the next sync. Carry the server's number instead of guessing it.
  */
 data class AccountState(
-    val credits: Int,
+    val questions: Int,
     val isPremium: Boolean,
     val natalChartUnlocked: Boolean,
     /** Reports ever granted to this account, by purchase or streak. Monotonic. */
@@ -263,10 +262,6 @@ object BackendApiClient {
                 val backendError = json?.optString("error")?.takeIf { it.isNotBlank() }
 
                 when (response.code) {
-                    402 -> throw InsufficientCreditsException(
-                        json?.optInt("creditsBalance", SubscriptionManager.walletTokens.intValue)
-                            ?: SubscriptionManager.walletTokens.intValue
-                    )
                     403 -> throw PremiumRequiredException()
                     401 -> {
                         AnalyticsManager.logBreadcrumb("ask /ask http=401")
@@ -293,8 +288,6 @@ object BackendApiClient {
                 if (surfaceErrors) throw AskUpstreamException(502, "Empty response from /ask")
                 return@withContext null
             }
-        } catch (e: InsufficientCreditsException) {
-            throw e
         } catch (e: PremiumRequiredException) {
             throw e
         } catch (e: AskBackendException) {
@@ -471,9 +464,31 @@ object BackendApiClient {
             }
         }
 
+    suspend fun claimReferral(code: String): JSONObject? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext null
+        try {
+            val json = JSONObject().apply { put("code", code) }
+            val body = json.toString().toRequestBody("application/json".toMediaType())
+            val request = Request.Builder()
+                .url("$BACKEND_URL/referral/claim")
+                .withStandardHeaders()
+                .post(body)
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val respStr = response.body?.let { readBounded(it) } ?: return@withContext null
+                val obj = JSONObject(respStr)
+                obj.optJSONObject("account")?.let { applyAccountState(it) }
+                obj
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun applyAccountState(json: JSONObject): AccountState {
         val state = AccountState(
-            credits = json.optInt("credits", 0).coerceAtLeast(0),
+            questions = if (json.has("questions")) json.optInt("questions", 0).coerceAtLeast(0) else json.optInt("credits", 0).coerceAtLeast(0),
             isPremium = json.optBoolean("isPremium", false),
             natalChartUnlocked = json.optBoolean("natalChartUnlocked", false),
             // The wire name is historical: the server only ever increments this field, so
@@ -485,7 +500,6 @@ object BackendApiClient {
             adsRemainingToday = json.optInt("adsRemainingToday", 0).coerceAtLeast(0)
         )
         SubscriptionManager.applyAuthoritativeState(state)
-        AdManager.applyAuthoritativeState(state.adsRemainingToday)
         return state
     }
 
@@ -657,12 +671,11 @@ object BackendApiClient {
      * Idempotent: the backend keys on the milestone day number, so calling this
      * multiple times for the same day is a no-op after the first.
      */
-    suspend fun claimStreakMilestone(day: Int, credits: Int): AccountState? = withContext(Dispatchers.IO) {
+    suspend fun claimStreakMilestone(day: Int): AccountState? = withContext(Dispatchers.IO) {
         if (!isBackendAvailable()) return@withContext null
         try {
             val jsonBody = JSONObject().apply {
                 put("day", day)
-                put("credits", credits)
             }
             val request = Request.Builder()
                 .url("$BACKEND_URL/streak/claim")
@@ -688,8 +701,7 @@ object BackendApiClient {
     /**
      * Restore a broken streak server-side.
      *
-     * For Pro users, this is free. For free users, the backend deducts
-     * RESTORE_COST (120) credits.
+     * For Pro users, this is free. For free users, it might use other logic now.
      */
     suspend fun restoreStreak(streakDays: Int): AccountState? = withContext(Dispatchers.IO) {
         if (!isBackendAvailable()) return@withContext null

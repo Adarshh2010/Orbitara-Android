@@ -49,11 +49,6 @@ class VoidAudioManager(private val context: Context) {
     fun start(@RawRes audioRes: Int = R.raw.celestial_ambient) {
         if (player != null) return
 
-        // Respect the user's system volume settings
-        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        val ringerMode = audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
-        if (ringerMode != AudioManager.RINGER_MODE_NORMAL) return
-
         try {
             player = MediaPlayer.create(context, audioRes)?.apply {
                 isLooping = true

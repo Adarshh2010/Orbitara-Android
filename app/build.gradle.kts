@@ -142,8 +142,12 @@ android {
         // scrim instead. See the redaction work in the paywall surfaces.
         minSdk = 24
         targetSdk = 36
-        versionCode = 14
-        versionName = "1.1.0"
+        versionCode = findProperty("versionCode")?.toString()?.toIntOrNull()
+            ?: localProperties.getProperty("VERSION_CODE")?.toIntOrNull()
+            ?: 41
+        versionName = findProperty("versionName")?.toString()
+            ?: localProperties.getProperty("VERSION_NAME")
+            ?: "1.4.0"
     }
 
     signingConfigs {
@@ -159,9 +163,6 @@ android {
 
     buildTypes {
         debug {
-            // Google's official test IDs: real ads must never serve on dev builds (AdMob invalid-traffic policy).
-            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
-            buildConfigField("String", "REWARDED_AD_UNIT_ID", quoteBuildConfig("ca-app-pub-3940256099942544/5224354917"))
             buildConfigField("String", "GEMINI_API_KEY", quoteBuildConfig(geminiApiKey))
             buildConfigField("String", "ASTROLOGY_CLIENT_ID", quoteBuildConfig(astrologyClientId))
             buildConfigField("String", "ASTROLOGY_CLIENT_SECRET", quoteBuildConfig(astrologyClientSecret))
@@ -175,11 +176,8 @@ android {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            isMinifyEnabled = true
-            isShrinkResources = true
-            // Live AdMob IDs (CosmicPath account 6103577864474852).
-            manifestPlaceholders["admobAppId"] = "ca-app-pub-6103577864474852~2237661382"
-            buildConfigField("String", "REWARDED_AD_UNIT_ID", quoteBuildConfig("ca-app-pub-6103577864474852/3133488817"))
+            isMinifyEnabled = false
+            isShrinkResources = false
             // Do not ship private AI/astrology credentials in the Play Store APK.
             // Production calls go through the backend proxy; client fallback content keeps the app usable offline.
             buildConfigField("String", "GEMINI_API_KEY", quoteBuildConfig("NO_API_KEY"))
@@ -352,8 +350,7 @@ dependencies {
   implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 
   // Security
-  implementation("com.scottyab:rootbeer-lib:0.1.1")
-
+  
   // Networking & Serialization
   implementation(libs.okhttp)
   implementation(libs.kotlinx.serialization.json)
@@ -413,10 +410,6 @@ dependencies {
   // where Credential Manager throws NoCredentialException despite an account
   // being present (common on older Play Services and some OEM ROMs).
   implementation("com.google.android.gms:play-services-auth:21.2.0")
-
-  // Google AdMob SDK
-  implementation("com.google.android.gms:play-services-ads:23.6.0")
-  implementation("com.google.android.ump:user-messaging-platform:3.0.0")
 
   // Play Install Referrer. The only mechanism that carries a referral code across an
   // install: the link is opened before the app exists, so nothing in the app can observe

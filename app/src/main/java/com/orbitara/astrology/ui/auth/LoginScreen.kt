@@ -63,7 +63,9 @@ fun LoginScreen(
         } else if (CloudBackupManager.isUploadBlocked(context)) {
             errorMessage = "You're signed in, but your saved chart couldn't be loaded. Check your connection and try again."
         } else {
-            noticeMessage = "You're signed in, but this account has no saved birth profile yet. Go back to complete the short setup once."
+            // The user authenticated successfully but has no cloud or local profile.
+            // Pop the login screen so they fall back to the onboarding flow to create one.
+            onBack()
         }
     }
 

@@ -460,7 +460,7 @@ object ShareableDailyStoryCard {
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.15f
         }
-        canvas.drawText("CELESTIAL SYNASTRY & RELATIONSHIP BOND", width / 2f, 195f, subBrandPaint)
+        canvas.drawText("HOW OUR TWO HEARTS CONNECT", width / 2f, 195f, subBrandPaint)
 
         // 4. Partner Names
         val pairPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -528,7 +528,7 @@ object ShareableDailyStoryCard {
             typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
             textAlign = Paint.Align.CENTER
         }
-        val synastryDesc = "Your charts form an electric cosmic bridge. The planetary interplay reveals a rare gravitational pull—balancing karmic lessons with sovereign creative passion."
+        val synastryDesc = "Your charts form an electric bond. How you two connect reveals a rare pull—balancing lessons you learn together with a deep, effortless understanding."
         drawMultilineText(canvas, synastryDesc, 140f, 1200f, width - 280, 54f, summaryPaint, maxLines = 5)
 
         // 8. Footer
@@ -537,7 +537,7 @@ object ShareableDailyStoryCard {
             textSize = 22f
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("Cast with verified synastry ephemeris • orbitara.app", width / 2f, 1820f, footerPaint)
+        canvas.drawText("Cast with verified planetary ephemeris • orbitara.app", width / 2f, 1820f, footerPaint)
 
         return bitmap
     }

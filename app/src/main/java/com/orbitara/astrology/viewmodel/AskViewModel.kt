@@ -20,7 +20,6 @@ import com.orbitara.astrology.data.PreGeneratedContent
 import com.orbitara.astrology.data.AnswerShape
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.SubscriptionManager
-import com.orbitara.astrology.data.InsufficientCreditsException
 import com.orbitara.astrology.data.PremiumRequiredException
 import androidx.compose.runtime.Immutable
 import java.io.IOException
@@ -109,12 +108,15 @@ internal data class AskFailureNotice(
 internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFailureNotice {
     // This mapping is the fix for "chat is broken": previously every non-billing failure hit
     // one generic REQUEST_FAILED card, so 401 auth misconfiguration looked identical to a timeout.
-    return when (error) {
-        is InsufficientCreditsException -> AskFailureNotice(
+    if (error is AskClientRequestException && error.statusCode == 402) {
+        return AskFailureNotice(
             kind = SystemNoticeKind.OUT_OF_CREDITS,
             text = "You've used all your questions.",
-            balance = error.balance / SubscriptionManager.QUESTION_COST,
+            balance = 0,
         )
+    }
+
+    return when (error) {
         is PremiumRequiredException -> AskFailureNotice(
             kind = SystemNoticeKind.PREMIUM_REQUIRED,
             text = "This reading is part of Orbitara Pro.",
@@ -798,7 +800,7 @@ class AskViewModel : ViewModel() {
                 // like part of the reading. See MessageType.SYSTEM_NOTICE.
                 val notice = mapAskFailureToNotice(
                     error = e,
-                    walletBalance = SubscriptionManager.walletTokens.intValue,
+                    walletBalance = SubscriptionManager.questionsRemaining.intValue,
                 )
                 appendMessage(
                     categorySnapshot,

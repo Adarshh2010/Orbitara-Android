@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -22,6 +23,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.cos
+import kotlin.math.sin
 import com.orbitara.astrology.utils.SemanticLabels
 import com.orbitara.astrology.theme.CosmicMotion
 import com.orbitara.astrology.theme.EnergyCareer
@@ -98,36 +101,81 @@ fun CosmicActivityRings(
             drawCircle(color = bgEnergyMind, radius = radiusMind, center = center, style = trackStroke)
             drawCircle(color = bgEnergyCareer, radius = radiusCareer, center = center, style = trackStroke)
 
-            // Draw Active Rings
+            // Draw Active Rings with Ambient Glow & Luminous Head Caps
             val startAngle = -90f
-            drawArc(
-                color = EnergyLove,
-                startAngle = startAngle,
-                sweepAngle = 360f * animatedLove.value,
-                useCenter = false,
-                topLeft = Offset(center.x - radiusLove, center.y - radiusLove),
-                size = Size(radiusLove * 2, radiusLove * 2),
-                style = activeStroke
+
+            fun drawCosmicRing(
+                radius: Float,
+                animatedProgress: Float,
+                baseColor: Color,
+                highlightColor: Color
+            ) {
+                if (animatedProgress <= 0.005f) return
+                val sweep = (360f * animatedProgress).coerceIn(0f, 360f)
+                val rectTopLeft = Offset(center.x - radius, center.y - radius)
+                val arcSize = Size(radius * 2, radius * 2)
+
+                // 1. Ambient photon glow under-pass
+                drawArc(
+                    color = highlightColor.copy(alpha = 0.22f),
+                    startAngle = startAngle,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    topLeft = rectTopLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeW * 1.7f, cap = StrokeCap.Round)
+                )
+
+                // 2. Radiant directional gradient across trajectory
+                val headAngleRad = Math.toRadians((startAngle + sweep).toDouble())
+                val headX = center.x + radius * cos(headAngleRad).toFloat()
+                val headY = center.y + radius * sin(headAngleRad).toFloat()
+
+                val gradient = Brush.linearGradient(
+                    colors = listOf(baseColor, highlightColor),
+                    start = Offset(center.x, center.y - radius),
+                    end = Offset(headX, headY)
+                )
+
+                drawArc(
+                    brush = gradient,
+                    startAngle = startAngle,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    topLeft = rectTopLeft,
+                    size = arcSize,
+                    style = activeStroke
+                )
+
+                // 3. Illuminated Leading Head Cap
+                if (animatedProgress > 0.02f) {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.90f),
+                        radius = strokeW * 0.28f,
+                        center = Offset(headX, headY)
+                    )
+                }
+            }
+
+            drawCosmicRing(
+                radius = radiusLove,
+                animatedProgress = animatedLove.value,
+                baseColor = EnergyLove,
+                highlightColor = Color(0xFFFF7597)
             )
 
-            drawArc(
-                color = EnergyMind,
-                startAngle = startAngle,
-                sweepAngle = 360f * animatedMind.value,
-                useCenter = false,
-                topLeft = Offset(center.x - radiusMind, center.y - radiusMind),
-                size = Size(radiusMind * 2, radiusMind * 2),
-                style = activeStroke
+            drawCosmicRing(
+                radius = radiusMind,
+                animatedProgress = animatedMind.value,
+                baseColor = EnergyMind,
+                highlightColor = Color(0xFF80D8FF)
             )
 
-            drawArc(
-                color = EnergyCareer,
-                startAngle = startAngle,
-                sweepAngle = 360f * animatedCareer.value,
-                useCenter = false,
-                topLeft = Offset(center.x - radiusCareer, center.y - radiusCareer),
-                size = Size(radiusCareer * 2, radiusCareer * 2),
-                style = activeStroke
+            drawCosmicRing(
+                radius = radiusCareer,
+                animatedProgress = animatedCareer.value,
+                baseColor = EnergyCareer,
+                highlightColor = Color(0xFFFFE57F)
             )
         }
     }

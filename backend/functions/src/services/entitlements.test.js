@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { installFirestoreFake, freshRequire } = require('./testFirestore');
-const { STARTING_CREDITS, COMPATIBILITY_PRODUCT, NATAL_CHART_PRODUCT } = require('../constants');
+const { STARTING_QUESTIONS, STARTING_CREDITS, COMPATIBILITY_PRODUCT, NATAL_CHART_PRODUCT } = require('../constants');
 
 /**
  * The paths that decide whether a person receives what they paid for.
@@ -43,13 +43,14 @@ function harness(seed) {
 function existingAccount(extra = {}) {
   return {
     [USER]: {
+      questions: STARTING_QUESTIONS,
       credits: STARTING_CREDITS,
       isPremium: false,
       compatibilityReportsRemaining: 0,
       compatibilityUsed: 0,
       ...extra,
     },
-    [`${LEDGER}/initial_grant`]: { type: 'grant', amount: STARTING_CREDITS, reason: 'WELCOME' },
+    [`${LEDGER}/initial_grant`]: { type: 'grant', amount: STARTING_QUESTIONS, reason: 'WELCOME' },
   };
 }
 /**
@@ -331,7 +332,7 @@ test('two separate report purchases are two reports', async () => {
   assert.equal(fake.read(USER).compatibilityReportsRemaining, 2);
 });
 
-test('a credit pack pays out with its bonus, once per transaction', async () => {
+test('a credit pack pays out with its questions, once per transaction', async () => {
   const { fake, subscriptions } = harness(existingAccount());
 
   await withRevenueCat(
@@ -342,8 +343,9 @@ test('a credit pack pays out with its bonus, once per transaction', async () => 
     },
   );
 
-  assert.equal(fake.read(USER).credits, STARTING_CREDITS + 120,
-    'the 100-credit pack pays 120 — the advertised 20% bonus, granted exactly once');
+  assert.equal(fake.read(USER).questions, STARTING_QUESTIONS + 4,
+    'the 100-credit pack pays 4 questions, granted exactly once');
+  assert.equal(fake.read(USER).credits, STARTING_CREDITS + 4);
 });
 test('a purchase entry with no usable transaction id is skipped, not granted blind', async () => {
   // Without an id there is nothing to build an idempotency key from, so granting would

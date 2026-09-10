@@ -50,14 +50,13 @@ data class StreakData(
 data class StreakMilestone(
     val day: Int,
     val title: String,
-    val credits: Int,
+    val questions: Int,
     val perk: String? = null
 ) {
-    /** The text shown on the roadmap card. Derived, so it can never contradict [credits]. */
+    /** The text shown on the roadmap card. Derived, so it can never contradict [questions]. */
     val rewardLabel: String
-        get() = perk ?: if (credits > 0) {
-            val q = credits / SubscriptionManager.QUESTION_COST
-            if (q <= 1) "+1 Question" else "+$q Questions"
+        get() = perk ?: if (questions > 0) {
+            if (questions <= 1) "+1 Question" else "+$questions Questions"
         } else "Milestone reached"
 }
 
@@ -86,7 +85,7 @@ object StreakManager {
     private const val KEY_VACATION_UNTIL = "vacation_until"
 
     /** Credit cost to buy back a lost streak. Premium restores for free. */
-    const val RESTORE_COST = 120
+    const val RESTORE_COST = 4
 
     /** Streaks shorter than this are not worth a recovery prompt. */
     private const val MIN_RECOVERABLE = 3
@@ -307,7 +306,7 @@ object StreakManager {
             0
         }
 
-        val monthDays = recordMonthActivity(prefs, today)
+        val monthDays = recordMonthActivity(prefs, today, currentStreak)
 
         // One call site for granting, after every branch that could have advanced the
         // streak. Idempotent, so running it on each initialize (i.e. each onResume) is safe.
@@ -445,7 +444,7 @@ object StreakManager {
      * The stored set is scoped by "YYYY-MM", so rolling into a new month starts a
      * fresh grid instead of mixing day numbers across months.
      */
-    private fun recordMonthActivity(prefs: SharedPreferences, today: LocalDate): Set<Int> {
+    private fun recordMonthActivity(prefs: SharedPreferences, today: LocalDate, currentStreak: Int = 1): Set<Int> {
         val monthKey = "${today.year}-${today.monthValue}"
         val storedKey = prefs.getString(KEY_MONTH_KEY, null)
         val existing = if (storedKey == monthKey) {
@@ -453,7 +452,10 @@ object StreakManager {
         } else {
             emptySet()
         }
-        val updated = existing + today.dayOfMonth
+        val streakLeadIn = (0 until currentStreak.coerceAtLeast(1).coerceAtMost(today.dayOfMonth))
+            .map { today.dayOfMonth - it }
+            .toSet()
+        val updated = existing + streakLeadIn + today.dayOfMonth
         if (updated != existing || storedKey != monthKey) {
             prefs.edit()
                 .putString(KEY_MONTH_KEY, monthKey)
@@ -476,9 +478,9 @@ object StreakManager {
 
         val wasFree = SubscriptionManager.isPremiumUser.value
         if (!wasFree) {
-            if (SubscriptionManager.walletTokens.intValue < RESTORE_COST) return false
-            SubscriptionManager.setWalletTokens(
-                SubscriptionManager.walletTokens.intValue - RESTORE_COST
+            if (SubscriptionManager.questionsRemaining.intValue < RESTORE_COST) return false
+            SubscriptionManager.setQuestionsRemaining(
+                SubscriptionManager.questionsRemaining.intValue - RESTORE_COST
             )
         }
 
@@ -567,13 +569,13 @@ object StreakManager {
      */
     fun milestonesFor(currentStreak: Int): List<StreakMilestone> {
         val list = mutableListOf(
-            StreakMilestone(3, "3-Day Ignition", credits = 50),
-            StreakMilestone(7, "7-Day Orbit", credits = 100),
-            StreakMilestone(14, "14-Day Constellation", credits = 150),
+            StreakMilestone(3, "3-Day Ignition", questions = 1),
+            StreakMilestone(7, "7-Day Orbit", questions = 3),
+            StreakMilestone(14, "14-Day Constellation", questions = 5),
             StreakMilestone(
                 day = 30,
                 title = "30-Day Master",
-                credits = 0,
+                questions = 0,
                 perk = "Full Compatibility Report"
             )
         )
@@ -588,18 +590,18 @@ object StreakManager {
                 365 -> "365-Day Solar Pioneer"
                 else -> "Day $nextDay Ascension"
             }
-            val rewardCredits = when (nextDay) {
-                50 -> 500
-                75 -> 750
-                100 -> 1000
-                365 -> 3000
-                else -> if (nextDay % 100 == 0) 1000 else 250
+            val rewardQuestions = when (nextDay) {
+                50 -> 15
+                75 -> 25
+                100 -> 35
+                365 -> 100
+                else -> if (nextDay % 100 == 0) 35 else 8
             }
             list.add(
                 StreakMilestone(
                     day = nextDay,
                     title = title,
-                    credits = rewardCredits
+                    questions = rewardQuestions
                 )
             )
             nextDay += if (nextDay < 100) 25 else 50
@@ -611,27 +613,19 @@ object StreakManager {
     fun milestoneFor(day: Int): StreakMilestone? =
         milestonesFor(maxOf(day, _streakState.value.currentStreak)).firstOrNull { it.day == day }
 
-    fun addTokens(context: Context, amount: Int) {
-        SubscriptionManager.addTokens(amount)
-    }
-
     /**
-     * Claim a milestone the user has reached.
+     * Claim a milestone reward.
      *
-     * The credit amount is looked up from [milestonesFor] rather than passed in, so a
-     * caller cannot grant an amount that differs from what was displayed. Idempotent:
-     * the unlocked set is the guard, so a milestone can only ever pay out once.
+     * Idempotent: the unlocked set is the guard, so a milestone can only ever pay out once.
      *
-     * @return credits granted by this call, or 0 if already claimed.
+     * @return true if successfully claimed now, false if already claimed.
      */
-    fun claimMilestone(context: Context, day: Int): Int {
+    fun claimMilestone(context: Context, day: Int): Boolean {
         val prefs = getPrefs(context)
         val currentUnlocked = _streakState.value.unlockedMilestones.toMutableSet()
-        if (!currentUnlocked.add(day)) return 0
+        if (!currentUnlocked.add(day)) return false
 
         val milestone = milestoneFor(day)
-        val reward = milestone?.credits ?: 0
-        if (reward > 0) SubscriptionManager.addTokens(reward) // Optimistic local update
 
         prefs.edit()
             .putStringSet(KEY_UNLOCKED_MILESTONES, currentUnlocked.map { it.toString() }.toSet())
@@ -641,26 +635,22 @@ object StreakManager {
         // this counts people who genuinely reached day N rather than screen impressions.
         AnalyticsManager.logStreakMilestone(day)
 
-        // Redeem server-side so the authoritative account includes the reward. The local
-        // addTokens above is only instant UI feedback; this call is what survives the next
-        // account-state sync.
-        //
-        // The guard is `milestone != null`, NOT `reward > 0`. Day 30 pays a compatibility
-        // report and carries zero credits, so a credit-only guard would have skipped the
-        // one milestone whose entire reward lives server-side — the roadmap would show
-        // "Full Compatibility Report", mark the day claimed, and grant nothing, with the
-        // unlocked-set write above making it unrecoverable. The server decides what a day
-        // pays (see `src/streakMilestones.js`); the client's job is only to ask.
+        // Credit reward questions to user's wallet immediately
+        if (milestone != null && milestone.questions > 0) {
+            SubscriptionManager.addQuestions(milestone.questions)
+        }
+
+        // Redeem server-side so the authoritative account includes the reward. 
         if (milestone != null) {
             streakScope.launch {
                 try {
-                    BackendApiClient.claimStreakMilestone(day, reward)
+                    BackendApiClient.claimStreakMilestone(day)
                 } catch (_: Exception) {
                     // Server grant is idempotent, so it will be retried on next sync.
                 }
             }
         }
-        return reward
+        return true
     }
 
     /**
@@ -713,15 +703,17 @@ object StreakManager {
 
     fun overrideStreak(context: Context, newStreak: Int) {
         val prefs = getPrefs(context)
-        val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val today = LocalDate.now()
+        val monthDays = recordMonthActivity(prefs, today, newStreak)
         
         prefs.edit()
-            .putString(KEY_LAST_ACTIVE_DATE, today)
+            .putString(KEY_LAST_ACTIVE_DATE, today.format(DateTimeFormatter.ISO_LOCAL_DATE))
             .putInt(KEY_CURRENT_STREAK, newStreak)
             .apply()
             
         _streakState.value = _streakState.value.copy(
             currentStreak = newStreak,
+            monthActiveDays = monthDays,
             isAppOpenedToday = true
         )
     }

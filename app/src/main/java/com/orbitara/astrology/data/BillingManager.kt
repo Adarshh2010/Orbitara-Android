@@ -792,7 +792,7 @@ class BillingManager(context: Context) {
         // context, which is unsupported and can observe a torn value. It is also the baseline
         // the granted amount is computed against, so a wrong read here silently reports the
         // wrong number of credits to somebody who just paid.
-        val balanceBefore = SubscriptionManager.walletTokens.intValue
+        val balanceBefore = SubscriptionManager.questionsRemaining.intValue
 
         beginPurchase(surface)
         AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
@@ -813,7 +813,7 @@ class BillingManager(context: Context) {
                         // rather than added locally. `reconcilePurchases` is the call that
                         // makes the server aware of the receipt in the first place.
                         val state = BackendApiClient.refreshAccountState(reconcilePurchases = true)
-                        val granted = state?.let { (it.credits - balanceBefore).coerceAtLeast(0) }
+                        val granted = state?.let { (it.questions - balanceBefore).coerceAtLeast(0) }
                         val result = when {
                             // A verified receipt with an unreachable backend is a success
                             // whose effect has not landed yet, not a failure. It used to be

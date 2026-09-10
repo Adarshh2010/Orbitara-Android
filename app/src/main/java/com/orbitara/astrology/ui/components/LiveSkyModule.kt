@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.LiveSkyState
 import com.orbitara.astrology.data.PlanetPosition
 import com.orbitara.astrology.data.withinSignDegreeLabel
+import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.AccentTeal
 import com.orbitara.astrology.theme.CosmicRadius
 import com.orbitara.astrology.theme.CosmicSpacing
@@ -208,17 +209,15 @@ private fun RetryPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Refresh,
-            contentDescription = null,
-            tint = AccentTeal,
+        CosmicRefreshIcon(
+            tint = AccentGold,
             modifier = Modifier.size(14.dp),
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = "Try again",
             style = MaterialTheme.typography.labelLarge,
-            color = AccentTeal,
+            color = AccentGold,
             fontWeight = FontWeight.Medium,
         )
     }
@@ -252,9 +251,9 @@ fun LiveSkyPlanetRow(
         Text(
             text = when (sky.source) {
                 LiveSkyState.Source.ON_DEVICE ->
-                    "Live \u00B7 computed on this device \u00B7 sidereal, Lahiri"
+                    "Live sky \u00B7 Real-time celestial alignment \u00B7 Sidereal Lahiri"
                 LiveSkyState.Source.EPHEMERIS_SERVICE ->
-                    "Live \u00B7 ephemeris \u00B7 sidereal, Lahiri"
+                    "Live sky \u00B7 Ephemeris \u00B7 Sidereal Lahiri"
             },
             style = MaterialTheme.typography.labelSmall,
             color = LabelTertiary,

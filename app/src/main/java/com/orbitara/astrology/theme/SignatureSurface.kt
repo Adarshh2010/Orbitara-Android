@@ -81,19 +81,24 @@ private val grainTile: ImageBitmap by lazy {
  * @param vignette how much the edges fall off. Zero disables it.
  */
 fun Modifier.orbitaraGround(
-    base: Color = DeepSpace,
+    base: Color? = null,
     grainAlpha: Float = 0f,
     vignette: Float = 0.38f,
 ): Modifier = composed {
+    val currentCanvas = OrbitaraTheme.colors.canvas
+    val isDark = OrbitaraTheme.colors.isDark
+    val effectiveBase = base ?: currentCanvas
+
     drawWithCache {
+        val vignetteColor = if (isDark) Color.Black else Color(0xFF8C857B)
         val edge = Brush.radialGradient(
-            colors = listOf(Color.Transparent, Color.Black.copy(alpha = vignette)),
+            colors = listOf(Color.Transparent, vignetteColor.copy(alpha = if (isDark) vignette else vignette * 0.35f)),
             center = Offset(size.width / 2f, size.height / 2f),
             radius = max(size.width, size.height) * 0.72f,
         )
 
         onDrawBehind {
-            drawRect(color = base)
+            drawRect(color = effectiveBase)
             if (vignette > 0f) drawRect(brush = edge)
         }
     }

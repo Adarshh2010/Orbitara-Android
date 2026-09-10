@@ -94,7 +94,7 @@ object ReferralManager {
 
     /** Reward expressed the way the invite screen says it out loud. */
     val rewardQuestions: Int
-        get() = REWARD_CREDITS / SubscriptionManager.QUESTION_COST
+        get() = REWARD_CREDITS / 30
 
     /**
      * Codes read aloud and retyped, so the alphabet drops the characters that get confused
@@ -353,6 +353,14 @@ object ReferralManager {
         val uid = auth.currentUser?.uid ?: return // Try again once they sign in.
 
         try {
+            // First attempt authoritative server-side redemption
+            val backendResult = BackendApiClient.claimReferral(code)
+            if (backendResult != null) {
+                store.edit().remove(KEY_PENDING_CODE).putBoolean(KEY_REDEEMED, true).apply()
+                AnalyticsManager.logFeatureUsed("referral_redeemed")
+                return
+            }
+
             val codeDoc = firestore.collection(COLLECTION_CODES).document(code).get().await()
             val referrerUid = codeDoc.getString(FIELD_UID)
 
@@ -374,7 +382,7 @@ object ReferralManager {
             ).await()
 
             store.edit().remove(KEY_PENDING_CODE).putBoolean(KEY_REDEEMED, true).apply()
-            SubscriptionManager.addTokens(REWARD_CREDITS)
+            SubscriptionManager.addQuestions(rewardQuestions)
             AnalyticsManager.logFeatureUsed("referral_redeemed")
         } catch (e: Exception) {
             // Left pending on purpose: a failed write here is usually no connection, and
@@ -415,7 +423,7 @@ object ReferralManager {
                 paid.add(doc.id)
                 store.edit().putStringSet(KEY_PAID_DOC_IDS, paid.toSet()).apply()
 
-                SubscriptionManager.addTokens(REWARD_CREDITS)
+                SubscriptionManager.addQuestions(rewardQuestions)
                 AnalyticsManager.logFeatureUsed("referral_reward_paid")
             }
         } catch (e: Exception) {

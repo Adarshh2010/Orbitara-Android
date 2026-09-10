@@ -16,25 +16,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.rememberLottieComposition
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import com.orbitara.astrology.R
 import com.orbitara.astrology.theme.LabelSecondary
 import kotlinx.coroutines.delay
 
 private val thinkingPhrases = listOf(
-    "Reading your chart",
-    "Consulting the stars",
-    "Analyzing planetary positions",
-    "Channeling cosmic wisdom",
+    "Looking into your chart with soft eyes...",
+    "Consulting the stars...",
+    "Noticing the patterns you keep repeating...",
+    "Ah... there's a whole story here...",
+    "Gathering the stars you were born under...",
+    "Connecting the dots of who you are...",
 )
 
 /**
  * A highly-premium compressed vector loading animation (Lottie).
  * Delivers hyper-complex After Effects quality in a tiny JSON format.
- * Cycles through multiple cosmic phrases every 800ms for a dynamic feel.
+ * Cycles through multiple cosmic phrases every 1200ms for a calm, considered rhythm.
  */
 @Composable
 fun CosmicThinkingIndicator(modifier: Modifier = Modifier) {
@@ -42,7 +47,7 @@ fun CosmicThinkingIndicator(modifier: Modifier = Modifier) {
 
     LaunchedEffect(Unit) {
         while (true) {
-            delay(800)
+            delay(1200)
             phraseIndex = (phraseIndex + 1) % thinkingPhrases.size
         }
     }
@@ -68,7 +73,7 @@ fun CosmicThinkingIndicator(modifier: Modifier = Modifier) {
         }
         Spacer(modifier = Modifier.width(10.dp))
 
-        CosmicPortalMandala(size = 20.dp)
+        AuthenticMoonLoader(size = 20.dp)
     }
 }
 
@@ -85,7 +90,7 @@ fun CosmicEarthLoader(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        CosmicPortalMandala(size = 88.dp)
+        AuthenticMoonLoader(size = 88.dp)
         Spacer(modifier = Modifier.height(18.dp))
         Text(
             text = label,
@@ -94,4 +99,28 @@ fun CosmicEarthLoader(
             letterSpacing = 0.5.sp
         )
     }
+}
+
+@Composable
+fun AuthenticMoonLoader(size: androidx.compose.ui.unit.Dp = 40.dp) {
+    val infiniteTransition = rememberInfiniteTransition(label = "moonRotation")
+    val rotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(18000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "moonRotationAnim"
+    )
+
+    Image(
+        painter = painterResource(id = R.drawable.real_moon_hd),
+        contentDescription = "Loading...",
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .rotate(rotation),
+        colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+    )
 }

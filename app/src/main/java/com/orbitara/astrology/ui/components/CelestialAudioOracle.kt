@@ -51,18 +51,25 @@ object CelestialAudioOracle {
                     engine.language = Locale.ENGLISH
                     engine.setPitch(0.92f) // Meditative, warm resonance
                     engine.setSpeechRate(0.86f) // Serene, unhurried cadence
+                    val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {
-                            isSpeaking.value = true
+                            mainHandler.post {
+                                isSpeaking.value = true
+                            }
                         }
                         override fun onDone(utteranceId: String?) {
-                            isSpeaking.value = false
-                            currentUtteranceId.value = null
+                            mainHandler.post {
+                                isSpeaking.value = false
+                                currentUtteranceId.value = null
+                            }
                         }
                         @Deprecated("Deprecated in Java")
                         override fun onError(utteranceId: String?) {
-                            isSpeaking.value = false
-                            currentUtteranceId.value = null
+                            mainHandler.post {
+                                isSpeaking.value = false
+                                currentUtteranceId.value = null
+                            }
                         }
                     })
                     isInitialized = true
@@ -79,8 +86,9 @@ object CelestialAudioOracle {
         }
         stop()
         currentUtteranceId.value = id
-        // Clean markdown artifacts for fluid spoken audio
-        val spokenText = text
+        // Sanitize LLM meta-prompts and clean markdown artifacts for fluid spoken audio
+        val sanitized = com.orbitara.astrology.data.DailyHoroscopeRepository.sanitizeText(text)
+        val spokenText = sanitized
             .replace(Regex("[#*_`\\[\\]()]"), "")
             .replace("✦", "")
             .replace("—", ", ")

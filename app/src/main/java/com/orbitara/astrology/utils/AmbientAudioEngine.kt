@@ -29,8 +29,8 @@ object AmbientAudioEngine {
     private var fadeJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.Main)
 
-    var isEnabled = true
-    var isSuppressed = false
+    var isEnabled = false
+    var isSuppressed = true
 
     fun pauseImmediately() {
         fadeJob?.cancel()
