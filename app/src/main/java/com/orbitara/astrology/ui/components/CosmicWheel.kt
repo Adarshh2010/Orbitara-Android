@@ -126,6 +126,7 @@ fun CosmicWheel(
     modifier: Modifier = Modifier
 ) {
     var selectedPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
+    val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()
 
     // The outer glow ring used to rotate once every 60 seconds on an infinite transition.
     //
@@ -238,7 +239,15 @@ fun CosmicWheel(
                                 }
                             }
 
-                            selectedPlanet = if (closestPlanet == selectedPlanet) null else closestPlanet
+                            val next = if (closestPlanet == selectedPlanet) null else closestPlanet
+                            if (next != selectedPlanet) {
+                                if (next != null) {
+                                    haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Light)
+                                } else {
+                                    haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
+                                }
+                            }
+                            selectedPlanet = next
                         }
                     }
             ) {

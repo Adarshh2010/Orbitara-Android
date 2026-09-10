@@ -137,14 +137,6 @@
 -dontwarn com.google.crypto.tink.**
 
 # ============================================================================
-# Google Mobile Ads (AdMob) & UMP
-# ============================================================================
--keep class com.google.android.gms.ads.** { *; }
--keep class com.google.android.ump.** { *; }
--dontwarn com.google.android.gms.ads.**
--dontwarn com.google.android.ump.**
-
-# ============================================================================
 # CameraX
 # ============================================================================
 -keep class androidx.camera.core.** { *; }

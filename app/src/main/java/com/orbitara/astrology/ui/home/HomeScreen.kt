@@ -18,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -29,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.R
@@ -89,7 +91,9 @@ fun HomeScreen(
 
     var isRefreshing by remember { mutableStateOf(false) }
 
-    var liveSky by remember { mutableStateOf<LiveSkyState>(LiveSkyState.Loading) }
+    var liveSky by remember {
+        mutableStateOf<LiveSkyState>(LiveSkyRepository.getCachedSkyState() ?: LiveSkyState.Loading)
+    }
     var skyReloadToken by remember { mutableIntStateOf(0) }
     val livePlanets = liveSky.planetsOrEmpty
 
@@ -97,15 +101,15 @@ fun HomeScreen(
     val stableDateKey = com.orbitara.astrology.utils.rememberTodayKey()
 
     val initialHoroscope = remember(sign.name, stableDateKey) {
-        UserManager.getDailyHoroscope(context, sign.name, stableDateKey)
-            ?: PreGeneratedContent.dailyHoroscope(userProfile, java.time.LocalDate.now())
+        DailyHoroscopeRepository.cached(context, sign.name, stableDateKey)
+            ?: DailyHoroscopeRepository.getLatestOrCached(context, userProfile)
     }
 
     var dailyHoroscopeResult by remember(sign.name, stableDateKey) {
         mutableStateOf<CosmicOracleManager.DailyHoroscopeResult?>(initialHoroscope)
     }
     var isHoroscopeRevealed by remember { mutableStateOf(true) }
-    var isFetchingHoroscope by remember { mutableStateOf(false) }
+    var isFetchingHoroscope by remember { mutableStateOf(dailyHoroscopeResult == null) }
     var horoscopeError by remember { mutableStateOf("") }
 
     val loveScore = dailyHoroscopeResult?.loveScore ?: 0.5f
@@ -131,10 +135,14 @@ fun HomeScreen(
 
     LaunchedEffect(stableDateKey, skyReloadToken, isRefreshing) {
         try {
-            liveSky = LiveSkyState.Loading
-            if (isRefreshing) delay(1000)
-            liveSky = withContext(Dispatchers.Default) {
-                LiveSkyRepository.currentSky(userProfile)
+            if (isRefreshing || liveSky !is LiveSkyState.Live) {
+                if (isRefreshing) {
+                    liveSky = LiveSkyState.Loading
+                    delay(800)
+                }
+                liveSky = withContext(Dispatchers.Default) {
+                    LiveSkyRepository.currentSky(userProfile)
+                }
             }
         } catch (e: Exception) {
             // handle error state
@@ -148,11 +156,14 @@ fun HomeScreen(
         todayDateString = now.format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy"))
         cacheDateKey = stableDateKey
         
-        val cachedHoroscope = UserManager.getDailyHoroscope(context, sign.name, cacheDateKey)
+        val cachedHoroscope = DailyHoroscopeRepository.cached(context, sign.name, cacheDateKey)
         if (cachedHoroscope != null) {
             dailyHoroscopeResult = cachedHoroscope
+            isFetchingHoroscope = false
         } else {
-            isFetchingHoroscope = true
+            if (dailyHoroscopeResult == null) {
+                isFetchingHoroscope = true
+            }
             val profileSnapshot = userProfile
             scope.launch {
                 val result = DailyHoroscopeRepository.reading(context, profileSnapshot)
@@ -194,8 +205,8 @@ fun HomeScreen(
         when {
             hour in 5..11 -> "Good morning"
             hour in 12..16 -> "Good afternoon"
-            hour in 17..22 -> "Good evening"
-            else -> "Late night overthinking?"
+            hour in 17..21 -> "Good evening"
+            else -> "Late night"
         }
     }
 
@@ -231,10 +242,24 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = CosmicSpacing.Medium.dp, vertical = CosmicSpacing.Small.dp),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Pro Member Badge (Shows when user is subscribed)
+                        // Left: Compact Celestial Day/Night Theme Switch
+                        val isDarkTheme = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
+                        CompactCelestialSwitch(
+                            isDark = isDarkTheme,
+                            onToggle = { newIsDark ->
+                                val targetMode = if (newIsDark) ThemeMode.CELESTIAL_OBSIDIAN else ThemeMode.SOLAR_PARCHMENT
+                                ThemePreferences.setThemeMode(context, targetMode)
+                            },
+                            width = 96.dp,
+                            height = 36.dp
+                        )
+
+                        // Right: Pro, Streak, Bell, Avatar
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Pro Member Badge (Shows when user is subscribed)
                         if (isPremium) {
                             Row(
                                 modifier = Modifier
@@ -396,14 +421,7 @@ fun HomeScreen(
                     // sky is still loading or could not be read — never to an invented transit.
                     // See transitSubtitle.
                     val wittySubtitle = remember(sign.name) {
-                        val pool = listOf(
-                            "The stars were gossiping about you...",
-                            "Mercury is taking notes on your mood today.",
-                            "Your cosmic forecast: 100% chance of drama & luck.",
-                            "Venus is rooting for you today, don't mess it up!",
-                            "${sign.name} season or not, you're the main character."
-                        )
-                        pool.random()
+                        "${sign.symbol} ${sign.name} Sun"
                     }
                     AppleLargeTitle(
                         title = "$greeting,\n$firstName",
@@ -415,8 +433,9 @@ fun HomeScreen(
                             .padding(horizontal = CosmicSpacing.Medium.dp)
                     )
                 }
+                }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // ── All content below ──
                 Column(modifier = Modifier.padding(bottom = 100.dp).entrance(1, entrance)) {
@@ -424,15 +443,34 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
                     
-                    // ── YOUR DAY AT A GLANCE (Hero Headline + Embrace/Release) ──
-                    //
-                    // Inspired by Co-Star's full-bleed reading but in Orbitara's warm
-                    // voice. No card, no border, no chrome — just text on background.
-                    // The hero headline fills the screen. Embrace/Release sits below.
-                    Column(
+                    // ── CELESTIAL TRANSIT SHRINE (Orbitara Signature Daily Sanctuary) ──
+                    val isDarkTransit = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
+                    val transitGradient = if (isDarkTransit) {
+                        listOf(
+                            Color(0xFF1E1B29),
+                            SystemDarkElevated,
+                            Color(0xFF0D0C13)
+                        )
+                    } else {
+                        listOf(
+                            Color(0xFFFCFAF7),
+                            Color(0xFFF6F0E4),
+                            Color(0xFFEDE5D6)
+                        )
+                    }
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
+                            .padding(horizontal = CosmicSpacing.Medium.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(
+                                Brush.radialGradient(
+                                    colors = transitGradient,
+                                    center = Offset(200f, 0f),
+                                    radius = 700f
+                                )
+                            )
+                            .border(0.75.dp, AccentGold.copy(alpha = 0.32f), RoundedCornerShape(22.dp))
                             .clickable(
                                 indication = null,
                                 interactionSource = remember { MutableInteractionSource() }
@@ -442,6 +480,7 @@ fun HomeScreen(
                                     showCosmicInsightSheet = true
                                 }
                             }
+                            .padding(20.dp)
                     ) {
                         if (isFetchingHoroscope) {
                             Box(
@@ -449,14 +488,14 @@ fun HomeScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    CircularProgressIndicator(
-                                        color = AccentBlue,
-                                        modifier = Modifier.size(24.dp),
-                                        strokeWidth = 2.dp
+                                    com.orbitara.astrology.ui.components.CosmicPulse(
+                                        size = 36.dp,
+                                        color = AccentGold,
+                                        label = "Loading horoscope"
                                     )
-                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Spacer(modifier = Modifier.height(14.dp))
                                     Text(
-                                        text = "Reading the stars...",
+                                        text = "Loading your daily horoscope...",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = LabelSecondary
                                     )
@@ -501,153 +540,222 @@ fun HomeScreen(
                                 }
                             }
                         } else {
-                            // ── Revealed: Hero Headline Layout ──
-                            // Eyebrow label
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = com.orbitara.astrology.theme.EmotionalCopy.DAILY_READING_EYEBROW,
-                                    style = OrbitaraEyebrow,
-                                    color = LabelSecondary,
-                                    letterSpacing = 2.sp
-                                )
-                                Text(
-                                    text = todayDateString,
-                                    style = OrbitaraTechnical,
-                                    color = LabelTertiary,
-                                    fontSize = 11.sp
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(20.dp))
-
-                            // Hero headline — fills the screen in large serif
-                            val heroHeadline = remember(dailyHoroscopeResult) {
-                                val h = dailyHoroscopeResult?.headline.orEmpty()
-                                if (h.isNotBlank()) h
-                                else {
-                                    // Fallback: use first sentence of the reading
-                                    val raw = dailyHoroscopeResult?.text.orEmpty()
-                                    val endIdx = raw.indexOfFirst { it == '.' || it == '!' || it == '?' }
-                                    if (endIdx > 0) raw.take(endIdx + 1) else raw.take(100)
-                                }
-                            }
-                            Text(
-                                text = heroHeadline,
-                                style = OrbitaraHeroHeadline,
-                                color = LabelPrimary,
-                            )
-
-                            Spacer(modifier = Modifier.height(20.dp))
-
-                            // Supportive paragraph — first 2-3 sentences of the full reading
-                            val supportParagraph = remember(dailyHoroscopeResult?.text) {
-                                val raw = dailyHoroscopeResult?.text.orEmpty()
-                                // Show full text up to ~280 chars or 3 sentences
-                                val sentences = raw.split(Regex("(?<=[.!?])\\s+"))
-                                val threeSentences = sentences.take(3).joinToString(" ")
-                                if (threeSentences.length > 280) threeSentences.take(280).trimEnd() + "..."
-                                else threeSentences.ifBlank { "Today's reading is loading..." }
-                            }
-                            Text(
-                                text = supportParagraph,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = LabelSecondary,
-                                lineHeight = 24.sp
-                            )
-
-                            Spacer(modifier = Modifier.height(28.dp))
-
-                            // ── Embrace / Release ──
-                            val dayOfYear = remember { java.time.LocalDate.now().dayOfYear }
-                            val embraceRelease = remember(dailyHoroscopeResult, dayOfYear) {
-                                val serverEmbrace = dailyHoroscopeResult?.embrace ?: emptyList()
-                                val serverRelease = dailyHoroscopeResult?.release ?: emptyList()
-                                if (serverEmbrace.isNotEmpty() && serverRelease.isNotEmpty()) {
-                                    com.orbitara.astrology.data.EmbraceReleaseCatalog.EmbraceReleaseSet(
-                                        embrace = serverEmbrace,
-                                        release = serverRelease
-                                    )
-                                } else {
-                                    com.orbitara.astrology.data.EmbraceReleaseCatalog.forDay(
-                                        dayOfYear = dayOfYear,
-                                        elementHint = sign.element
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                // Embrace column
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = com.orbitara.astrology.theme.EmotionalCopy.EMBRACE_LABEL,
-                                        style = OrbitaraEmbraceLabel,
-                                        color = LabelTertiary,
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    embraceRelease.embrace.forEach { item ->
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                // ── 1. Sacred Header: Transit Pill + Date ──
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        color = Color(0x33E5C378),
+                                        shape = RoundedCornerShape(100.dp),
+                                        border = BorderStroke(0.5.dp, AccentGold.copy(alpha = 0.45f))
+                                    ) {
                                         Text(
-                                            text = item,
-                                            style = OrbitaraEmbraceStyle,
-                                            color = LabelPrimary,
+                                            text = com.orbitara.astrology.theme.EmotionalCopy.DAILY_READING_EYEBROW,
+                                            style = OrbitaraEyebrow,
+                                            color = AccentGold,
+                                            letterSpacing = 1.5.sp,
+                                            fontSize = 9.sp,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
-                                        Spacer(modifier = Modifier.height(8.dp))
                                     }
-                                }
-                                Spacer(modifier = Modifier.width(24.dp))
-                                // Release column
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = com.orbitara.astrology.theme.EmotionalCopy.RELEASE_LABEL,
-                                        style = OrbitaraEmbraceLabel,
-                                        color = LabelTertiary,
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    embraceRelease.release.forEach { item ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        val speechText = dailyHoroscopeResult?.text?.ifBlank { dailyHoroscopeResult?.headline }.orEmpty()
+                                        if (speechText.isNotBlank()) {
+                                            com.orbitara.astrology.ui.components.CelestialVoiceButton(
+                                                textToSpeak = speechText,
+                                                utteranceId = "daily_horoscope_card_${todayDateString}",
+                                                size = 28.dp
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                        }
                                         Text(
-                                            text = item,
-                                            style = OrbitaraEmbraceStyle,
-                                            color = LabelPrimary,
+                                            text = todayDateString,
+                                            style = OrbitaraTechnical,
+                                            color = LabelTertiary,
+                                            fontSize = 11.sp
                                         )
-                                        Spacer(modifier = Modifier.height(8.dp))
                                     }
                                 }
-                            }
 
-                            Spacer(modifier = Modifier.height(28.dp))
+                                Spacer(modifier = Modifier.height(18.dp))
 
-                            // "Dive deeper →" CTA
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-                                    .background(LabelPrimary)
-                                    .cosmicPressable {
-                                        haptic.play(HapticFeedbackType.Medium)
-                                        showCosmicInsightSheet = true
+                                // ── 2. Hero Headline ──
+                                val heroHeadline = remember(dailyHoroscopeResult, sign.name) {
+                                    val rawH = dailyHoroscopeResult?.headline.orEmpty()
+                                    val h = DailyHoroscopeRepository.sanitizeText(rawH)
+                                    if (h.isNotBlank() && !DailyHoroscopeRepository.isCorruptedOrPromptLeak(h)) {
+                                        h
+                                    } else {
+                                        val raw = DailyHoroscopeRepository.sanitizeText(dailyHoroscopeResult?.text.orEmpty())
+                                        if (raw.isNotBlank() && !DailyHoroscopeRepository.isCorruptedOrPromptLeak(raw)) {
+                                            val endIdx = raw.indexOfFirst { it == '.' || it == '!' || it == '?' }
+                                            if (endIdx in 1..85) raw.take(endIdx + 1)
+                                            else raw.take(70).trimEnd() + "..."
+                                        } else {
+                                            PreGeneratedContent.defaultHeadlineForSign(sign.name)
+                                        }
                                     }
-                                    .padding(horizontal = 20.dp, vertical = 12.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = com.orbitara.astrology.theme.EmotionalCopy.DAILY_READING_CTA.uppercase(),
-                                        style = OrbitaraEyebrow,
-                                        color = SystemDarkBackground,
-                                        letterSpacing = 2.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "→",
-                                        color = SystemDarkBackground,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                }
+                                Text(
+                                    text = heroHeadline,
+                                    style = OrbitaraHeroHeadline,
+                                    color = LabelPrimary,
+                                )
+
+                                Spacer(modifier = Modifier.height(14.dp))
+
+                                // ── 3. Supportive Ephemeris Interpretation ──
+                                val supportParagraph = remember(dailyHoroscopeResult?.text, sign.name) {
+                                    val raw = DailyHoroscopeRepository.sanitizeText(dailyHoroscopeResult?.text.orEmpty())
+                                    val cleanText = if (raw.isNotBlank() && !DailyHoroscopeRepository.isCorruptedOrPromptLeak(raw)) {
+                                        raw
+                                    } else {
+                                        PreGeneratedContent.dailyHoroscopeForSign(sign.name).text
+                                    }
+                                    val sentences = cleanText.split(Regex("(?<=[.!?])\\s+"))
+                                    val threeSentences = sentences.take(3).joinToString(" ")
+                                    if (threeSentences.length > 280) threeSentences.take(280).trimEnd() + "..."
+                                    else threeSentences.ifBlank { "Checking in on your day..." }
+                                }
+                                Text(
+                                    text = supportParagraph,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = OrbitaraTheme.colors.textSecondary,
+                                    lineHeight = 24.sp
+                                )
+
+                                Spacer(modifier = Modifier.height(20.dp))
+
+                                // ── 4. Cosmic Currents: Harmonic Flows vs Shadow Tensions ──
+                                val dayOfYear = remember { java.time.LocalDate.now().dayOfYear }
+                                val embraceRelease = remember(dailyHoroscopeResult, dayOfYear) {
+                                    val serverEmbrace = dailyHoroscopeResult?.embrace ?: emptyList()
+                                    val serverRelease = dailyHoroscopeResult?.release ?: emptyList()
+                                    if (serverEmbrace.isNotEmpty() && serverRelease.isNotEmpty()) {
+                                        com.orbitara.astrology.data.EmbraceReleaseCatalog.EmbraceReleaseSet(
+                                            embrace = serverEmbrace,
+                                            release = serverRelease
+                                        )
+                                    } else {
+                                        com.orbitara.astrology.data.EmbraceReleaseCatalog.forDay(
+                                            dayOfYear = dayOfYear,
+                                            elementHint = sign.element
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    // Co-Star Inspired DO Card
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(CardBackgroundSubtle)
+                                            .border(0.5.dp, SeparatorOpaque, RoundedCornerShape(14.dp))
+                                            .padding(14.dp)
+                                    ) {
+                                        Column {
+                                            Text(
+                                                text = com.orbitara.astrology.theme.EmotionalCopy.DO_LABEL.uppercase(),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = LabelPrimary,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 2.sp,
+                                                fontSize = 11.sp
+                                            )
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            embraceRelease.embrace.forEach { item ->
+                                                Text(
+                                                    text = item,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = LabelSecondary,
+                                                    fontSize = 12.sp,
+                                                    lineHeight = 17.sp,
+                                                    modifier = Modifier.padding(bottom = 8.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    // Co-Star Inspired DON'T Card
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(CardBackgroundSubtle)
+                                            .border(0.5.dp, SeparatorOpaque, RoundedCornerShape(14.dp))
+                                            .padding(14.dp)
+                                    ) {
+                                        Column {
+                                            Text(
+                                                text = com.orbitara.astrology.theme.EmotionalCopy.DONT_LABEL.uppercase(),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = LabelPrimary,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 2.sp,
+                                                fontSize = 11.sp
+                                            )
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            embraceRelease.release.forEach { item ->
+                                                Text(
+                                                    text = item,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = LabelSecondary,
+                                                    fontSize = 12.sp,
+                                                    lineHeight = 17.sp,
+                                                    modifier = Modifier.padding(bottom = 8.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(20.dp))
+
+                                // ── 5. Signature Celestial Action Button ──
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    Color(0xFFE5C378),
+                                                    Color(0xFFD4AF37),
+                                                    Color(0xFFC59B27)
+                                                )
+                                            )
+                                        )
+                                        .cosmicPressable {
+                                            haptic.play(HapticFeedbackType.Medium)
+                                            showCosmicInsightSheet = true
+                                        }
+                                        .padding(vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = com.orbitara.astrology.theme.EmotionalCopy.DAILY_READING_CTA.uppercase(),
+                                            style = OrbitaraEyebrow,
+                                            color = Color(0xFF0E0D14),
+                                            letterSpacing = 1.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "✦ →",
+                                            color = Color(0xFF0E0D14),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -710,81 +818,59 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(36.dp))
 
-                    // ── QUICK ORACLE ASK BAR ──
-                    var quickAskQuery by remember { mutableStateOf("") }
-                    SectionHeader("ASK THE COSMOS")
+                    // ── WHAT TO ASK TODAY (Cosmic Whisper Banner) ──
+                    SectionHeader(com.orbitara.astrology.theme.EmotionalCopy.QUESTIONS_HEADLINE)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = CosmicSpacing.Medium.dp)
                     ) {
-                        val shape = RoundedCornerShape(CosmicRadius.Full.dp)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(shape)
-                                .background(SystemDarkGrouped)
-                                .border(1.dp, SeparatorColor, shape)
-                                .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            TextField(
-                                value = quickAskQuery,
-                                onValueChange = { quickAskQuery = it },
-                                placeholder = {
-                                    Text(
-                                        text = "What's on your mind...",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = LabelTertiary
-                                    )
-                                },
-                                modifier = Modifier.weight(1f),
-                                colors = TextFieldDefaults.colors(
-                                    focusedTextColor = LabelPrimary,
-                                    unfocusedTextColor = LabelPrimary,
-                                    cursorColor = LabelPrimary,
-                                    focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent
-                                ),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+                        Column {
+                            CosmicInsightBanner(
+                                userProfile = userProfile,
+                                onAskQuestion = onAskQuestion
                             )
-                            
-                            val canSend = quickAskQuery.trim().isNotEmpty()
-                            val sendScale by animateFloatAsState(
-                                targetValue = if (canSend) 1f else 0.84f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessMedium
-                                ),
-                                label = "quick_ask_send_scale"
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            // Everyday conversational prompt pills
+                            val quickPrompts = listOf(
+                                "How will today go?" to "How is my day looking, and what should I focus on?",
+                                "Love & relationships" to "What's on the horizon for my love life right now?",
+                                "Work & career" to "Is today a good day for work decisions and career moves?",
+                                "What to be careful with" to "What should I watch out for or avoid today?"
                             )
-                            Box(
+                            Row(
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .scale(sendScale)
-                                    .clip(CircleShape)
-                                    .background(if (canSend) StardustGold else Color(0xFF1E1E24))
-                                    .cosmicPressable(enabled = canSend) { 
-                                        SubscriptionManager.autoSubmitQuestion.value = quickAskQuery
-                                        quickAskQuery = ""
-                                        onAskQuestion()
-                                    },
-                                contentAlignment = Alignment.Center
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ArrowUpward,
-                                    contentDescription = "Send message",
-                                    tint = if (canSend) Color(0xFF0F1014) else LabelTertiary,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                quickPrompts.forEach { (label, query) ->
+                                    Surface(
+                                        color = CardBackgroundElevated,
+                                        shape = RoundedCornerShape(100.dp),
+                                        border = BorderStroke(0.5.dp, SeparatorColor),
+                                        modifier = Modifier.clickable {
+                                            haptic.play(HapticFeedbackType.Selection)
+                                            SubscriptionManager.autoSubmitQuestion.value = query
+                                            onAskQuestion()
+                                        }
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = LabelSecondary,
+                                            fontSize = 11.sp,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
 
-                    // ── WHAT TO ASK TODAY (Category Questions) ──
+                    // ── WHAT TO ASK TODAY (Category Topics) ──
                     val isPremium = SubscriptionManager.isPremiumUser.value
                     val visibleCategories = remember(isPremium) {
                         com.orbitara.astrology.data.RecommendedQuestions.visibleCategories(isPremium)
@@ -801,8 +887,15 @@ fun HomeScreen(
                     }
 
                     Column(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                        SectionHeader(com.orbitara.astrology.theme.EmotionalCopy.QUESTIONS_HEADLINE)
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = "EXPLORE BY TOPIC",
+                            style = OrbitaraEyebrow,
+                            color = LabelTertiary,
+                            letterSpacing = 1.5.sp,
+                            fontSize = 10.sp,
+                            modifier = Modifier.padding(bottom = 10.dp)
+                        )
 
                         // Category tabs — horizontal scroll with symbols
                         Row(
@@ -937,14 +1030,11 @@ fun HomeScreen(
                         .padding(horizontal = 24.dp)
                         .padding(bottom = 32.dp, top = 8.dp)
                 ) {
-                    Text(
-                        text = "DAILY COSMIC GUIDANCE",
-                        style = OrbitaraEyebrow,
-                        color = AccentGold,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
                     val activeHoroscope = dailyHoroscopeResult ?: remember(sign.name, stableDateKey) {
                         PreGeneratedContent.dailyHoroscope(userProfile, java.time.LocalDate.now())
+                    }
+                    val cleanActiveText = remember(activeHoroscope.text) {
+                        DailyHoroscopeRepository.sanitizeText(activeHoroscope.text)
                     }
 
                     Row(
@@ -966,9 +1056,9 @@ fun HomeScreen(
                                 color = LabelSecondary,
                             )
                         }
-                        if (activeHoroscope.text.isNotBlank()) {
+                        if (cleanActiveText.isNotBlank()) {
                             com.orbitara.astrology.ui.components.CelestialVoiceButton(
-                                textToSpeak = activeHoroscope.text,
+                                textToSpeak = cleanActiveText,
                                 utteranceId = "daily_horoscope_${todayDateString}",
                                 size = 36.dp
                             )
@@ -989,12 +1079,12 @@ fun HomeScreen(
                                         context = context,
                                         bitmap = storyBitmap,
                                         cardType = "daily_story",
-                                        shareText = "My celestial forecast for today, from Orbitara.",
-                                        chooserTitle = "Share Your Daily Forecast"
+                                        shareText = "My daily horoscope from Orbitara.",
+                                        chooserTitle = "Share Your Horoscope"
                                     )
                                 }
                             },
-                            enabled = activeHoroscope.text.isNotBlank(),
+                            enabled = cleanActiveText.isNotBlank(),
                             modifier = Modifier.size(36.dp)
                         ) {
                             Icon(Icons.Rounded.IosShare, contentDescription = "Share horoscope story", tint = AccentGold)
@@ -1010,7 +1100,7 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                     }
                     Text(
-                        text = activeHoroscope.text,
+                        text = cleanActiveText,
                         style = androidx.compose.ui.text.TextStyle(
                             fontFamily = OrbitaraSerifFamily,
                             fontSize = 20.sp,
@@ -1042,25 +1132,26 @@ fun HomeScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
-                                        .size(26.dp)
+                                        .size(24.dp)
                                         .clip(CircleShape)
-                                        .background(LabelPrimary.copy(alpha = 0.1f)),
+                                        .background(AccentGold.copy(alpha = 0.15f))
+                                        .border(0.8.dp, AccentGold.copy(alpha = 0.4f), CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Lightbulb,
-                                        contentDescription = null,
-                                        tint = LabelPrimary,
-                                        modifier = Modifier.size(14.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(AccentGold)
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = "TIPS FOR YOUR DAY",
+                                    text = "DAILY CELESTIAL ALIGNMENT",
                                     style = OrbitaraEyebrow,
-                                    color = LabelPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.2.sp
+                                    color = AccentGold,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 1.3.sp
                                 )
                             }
                             
@@ -1080,34 +1171,38 @@ fun HomeScreen(
                             val doAdvice = dailyHoroscopeResult?.todo?.takeIf { it.isNotBlank() } 
                                 ?: "Stay centered in deliberate action and protect your mental focus throughout the day."
                             
-                            Row(verticalAlignment = Alignment.Top) {
-                                Column {
-                                    Text(text = "Tip of the day:", style = MaterialTheme.typography.labelSmall, color = SuccessGreen, fontWeight = FontWeight.Bold)
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(text = doAdvice, style = MaterialTheme.typography.bodySmall, color = LabelPrimary, lineHeight = 18.sp)
-                                }
-                            }
+                            Text(
+                                text = doAdvice,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LabelPrimary,
+                                lineHeight = 18.sp
+                            )
                             
                             Spacer(modifier = Modifier.height(12.dp))
                             HorizontalDivider(color = SeparatorColor)
                             Spacer(modifier = Modifier.height(10.dp))
                             
-                            // 4. Alignments Row: Lucky Color, Lucky Number, Peak Window
+                            // 4. Alignments Row: Peak Window, Lucky Color, Lucky Number
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Column {
-                                    Text(text = "PEAK FOCUS", style = OrbitaraEyebrow, color = LabelTertiary)
-                                    Text(text = "10:30 AM – 1:00 PM", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = "PEAK FOCUS", style = OrbitaraEyebrow, color = LabelTertiary, maxLines = 1)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(text = "10:30 AM – 1:00 PM", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Column {
-                                    Text(text = "LUCKY COLOR", style = OrbitaraEyebrow, color = LabelTertiary)
-                                    Text(text = dailyHoroscopeResult?.luckyColor?.ifBlank { "Deep Gold" } ?: "Deep Gold", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold)
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(text = "LUCKY COLOR", style = OrbitaraEyebrow, color = LabelTertiary, maxLines = 1)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(text = dailyHoroscopeResult?.luckyColor?.ifBlank { "Deep Gold" } ?: "Deep Gold", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Column {
-                                    Text(text = "LUCKY NO.", style = OrbitaraEyebrow, color = LabelTertiary)
-                                    Text(text = "${(dailyHoroscopeResult?.luckyNumber ?: (userProfile.birthDay % 9 + 1)).coerceAtLeast(1)}", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold)
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(text = "LUCKY NO.", style = OrbitaraEyebrow, color = LabelTertiary, maxLines = 1)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(text = "${(dailyHoroscopeResult?.luckyNumber ?: (userProfile.birthDay % 9 + 1)).coerceAtLeast(1)}", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 }
                             }
                         }
@@ -1123,13 +1218,7 @@ fun HomeScreen(
                         fontWeight = FontWeight.Bold,
                         color = LabelPrimary,
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Traditional category indexes for your Sun sign, informed by today's sky:",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LabelSecondary,
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     
                     val moneyScore = dailyHoroscopeResult?.categoryScores?.get("finances") ?: 0.5f
 
@@ -1554,12 +1643,25 @@ fun HomeScreen(
 
 @Composable
 private fun SectionHeader(title: String) {
-    Text(
-        text = title.uppercase(),
-        style = OrbitaraEyebrow,
-        color = LabelSecondary,
+    val palette = OrbitaraTheme.colors
+    Row(
         modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp, vertical = 6.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(5.dp)
+                .clip(CircleShape)
+                .background(palette.accentGold)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = title.uppercase(),
+            style = OrbitaraEyebrow,
+            color = palette.textSecondary,
+            letterSpacing = 1.2.sp
+        )
+    }
     Spacer(modifier = Modifier.height(2.dp))
 }
 

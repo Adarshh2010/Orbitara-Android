@@ -66,6 +66,8 @@ import com.orbitara.astrology.ui.components.AppleLargeTitle
 import com.orbitara.astrology.ui.components.CosmicThinkingIndicator
 import com.orbitara.astrology.ui.components.TypewriterText
 import com.orbitara.astrology.ui.components.VideoBackground
+import com.orbitara.astrology.utils.rememberEntranceProgress
+import com.orbitara.astrology.utils.entrance
 import com.orbitara.astrology.ui.components.glassmorphicBackground
 import com.orbitara.astrology.ui.components.AnimatedCosmicAura
 import com.orbitara.astrology.ui.components.ConnectingCosmicDust
@@ -97,6 +99,7 @@ fun AskScreen(
 ) {
     val sign = userProfile.zodiacSign ?: zodiacSigns.first()
     val isPremium = SubscriptionManager.isPremiumUser.value
+    val entrance = rememberEntranceProgress()
     var teaserCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var showConsultationWizard by rememberSaveable { mutableStateOf(false) }
 
@@ -109,8 +112,7 @@ fun AskScreen(
     var showAstrologerDisclosure by rememberSaveable { mutableStateOf(false) }
     var showSuggestedSheet by rememberSaveable { mutableStateOf(false) }
     
-    val walletTokens = SubscriptionManager.walletTokens.intValue
-    val questionsRemaining = walletTokens / SubscriptionManager.QUESTION_COST
+    val questionsRemaining = SubscriptionManager.questionsRemaining.intValue
     val streakDays = StreakManager.streakState.collectAsState().value.currentStreak
 
     // Deep Reading toggle defaults to OFF on every screen entry. The subscriber has to
@@ -232,9 +234,9 @@ fun AskScreen(
         if (chatMessages.isEmpty()) {
             if ((selectedCategory.equals("Love", ignoreCase = true) || selectedCategory.equals("Partner", ignoreCase = true)) && partnerProfile == null) {
                 listOf(
-                    "Add partner to unlock love compatibility",
-                    "Add partner to calculate synastry",
-                    "Add partner to see 7th house connection"
+                    "Lock in your person to explore your connection",
+                    "Who holds your heart? Connect your charts",
+                    "See how your two souls align and grow together"
                 )
             } else {
                 val catEnum = QuickQuestionsPool.QuestionCategory.fromString(selectedCategory)
@@ -301,16 +303,16 @@ fun AskScreen(
                           isLoveOrPartnerQuestion(questionText)
         if (isLoveQuery && partnerProfile == null) {
             haptic.play(HapticFeedbackType.Medium)
-            snackbarMessage = "Add your partner first in Profile to unlock Love & Compatibility insights."
+            snackbarMessage = "Connect your person first in Profile to unlock Love & Bond insights."
             showSetPartnerScreen = true
             return
         }
 
         // All categories are free to browse; tokens are checked on send
-        if (!isPremium && walletTokens < SubscriptionManager.QUESTION_COST) {
+        if (!isPremium && questionsRemaining < 1) {
             AnalyticsManager.logInsufficientTokens(
-                required = SubscriptionManager.QUESTION_COST,
-                available = walletTokens,
+                required = 1,
+                available = questionsRemaining,
             )
             val ctx = if (streakDays >= 3)
                 com.orbitara.astrology.data.PaywallContext.StreakRisk(streakDays)
@@ -484,6 +486,7 @@ fun AskScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .entrance(0, entrance)
                     .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -624,24 +627,29 @@ fun AskScreen(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // ── Large Title ──
-            AppleLargeTitle(
-                title = "Ask",
-                subtitle = "Synthesized against your 12 houses & active planetary transits",
-                serifTitle = true,
-                modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
-            )
-
-            // ── Category Tabs (5 Core Pillars) ──
-            val categories = listOf("Love", "Career", "Money", "Future", "Health")
-            
-            Row(
+            // ── Large Title & Category Tabs ──
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    .entrance(1, entrance)
             ) {
+                AppleLargeTitle(
+                    title = "Ask",
+                    subtitle = null,
+                    serifTitle = true,
+                    modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
+                )
+
+                // ── Category Tabs (5 Core Pillars) ──
+                val categories = listOf("Love", "Career", "Money", "Future", "Health")
+                
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                 categories.forEach { category ->
                     val isSelected = category == selectedCategory
                     val animatedBgColor by animateColorAsState(if (isSelected) AccentGold.copy(alpha = 0.16f) else SystemDarkElevated)
@@ -659,7 +667,7 @@ fun AskScreen(
                             .cosmicPressable {
                                 if (category == "Love" && partnerProfile == null) {
                                     haptic.play(HapticFeedbackType.Medium)
-                                    snackbarMessage = "Add your partner first to unlock Love & Compatibility."
+                                    snackbarMessage = "Lock in your person first to ask about your love & bond."
                                     showSetPartnerScreen = true
                                     return@cosmicPressable
                                 }
@@ -692,7 +700,7 @@ fun AskScreen(
                             )
                             .cosmicPressable {
                                 haptic.play(HapticFeedbackType.Light)
-                                snackbarMessage = "${partnerProfile!!.name}'s chart is connected."
+                                snackbarMessage = "Connected with ${partnerProfile!!.name} · Your Person"
                             }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
@@ -721,6 +729,7 @@ fun AskScreen(
                         }
                     }
                 }
+            }
             }
 
             Box(
@@ -777,7 +786,16 @@ fun AskScreen(
                                 }
                                 Spacer(modifier = Modifier.height(14.dp))
                                 Text(
-                                    text = "Add Your Person",
+                                    text = "WHO HOLDS YOUR HEART?",
+                                    style = OrbitaraEyebrow,
+                                    color = Color(0xFFFF2D55),
+                                    fontSize = 12.sp,
+                                    letterSpacing = 2.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = "Your Person",
                                     style = androidx.compose.ui.text.TextStyle(
                                         fontFamily = OrbitaraSerifFamily,
                                         fontWeight = FontWeight.Medium,
@@ -788,7 +806,7 @@ fun AskScreen(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Love & synastry readings require your partner's birth details to calculate dual-chart compatibility.",
+                                    text = "To explore how your two hearts connect, add your person's details to reveal where you click effortlessly and how your bond deepens.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = LabelSecondary,
                                     textAlign = TextAlign.Center,
@@ -814,7 +832,7 @@ fun AskScreen(
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = "Set Up Partner Profile",
+                                            text = "Lock In My Person",
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White
@@ -824,9 +842,9 @@ fun AskScreen(
                             } else {
                                 val firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty()
                                 val greeting = if (firstName.isNotEmpty())
-                                    "Spill the tea, $firstName."
+                                    "What is calling for clarity tonight, $firstName?"
                                 else
-                                    "Spill the tea to the stars."
+                                    "Speak your question into the quiet."
                                 Text(
                                     text = greeting,
                                     style = androidx.compose.ui.text.TextStyle(
@@ -840,7 +858,7 @@ fun AskScreen(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Ask anything — your career, your finances, life direction, or what the universe has prepared for you.",
+                                    text = "Ask about your chart, transits, compatibility, or anything on your mind.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = LabelSecondary,
                                     textAlign = TextAlign.Center,
@@ -868,7 +886,7 @@ fun AskScreen(
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = "Let me guide the question",
+                                            text = "Help me find a question",
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White
@@ -981,22 +999,31 @@ fun AskScreen(
                                     scaleY = 0.9f + 0.1f * chipEntrance.value
                                 }
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(AccentGold.copy(alpha = 0.10f))
-                                .border(0.8.dp, AccentGold.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+                                .background(OrbitaraTheme.colors.cardElevated.copy(alpha = 0.65f))
+                                .border(0.7.dp, OrbitaraTheme.colors.accentGold.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
                                 .iosPressable(hapticType = HapticFeedbackType.Light) {
                                     submitQuestion(suggestion)
                                 }
                                 .padding(horizontal = 14.dp, vertical = 9.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = suggestion,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = AccentIvory,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(4.dp)
+                                        .clip(CircleShape)
+                                        .background(OrbitaraTheme.colors.accentGold)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = suggestion,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OrbitaraTheme.colors.textPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -1150,9 +1177,9 @@ fun AskScreen(
                             val firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty()
                             Text(
                                 text = if (firstName.isNotEmpty())
-                                    "Ask anything, $firstName... don't be shy"
+                                    "Ask what is on your mind, $firstName..."
                                 else
-                                    "Ask Orbitara anything... don't be shy",
+                                    "Ask what you are holding quietly...",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = LabelTertiary
                             )
@@ -1191,11 +1218,12 @@ fun AskScreen(
                         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f),
                         label = "sendScale"
                     )
+                    val isDarkInput = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
                     val sendColor by animateColorAsState(
                         targetValue = when {
                             isInCooldown -> StardustGold.copy(alpha = 0.2f)
                             canSend -> StardustGold
-                            else -> Color(0xFF1E1E24)
+                            else -> if (isDarkInput) Color(0xFF1E1E24) else Color(0xFFE2DDD2)
                         },
                         animationSpec = tween(220),
                         label = "sendColor"
@@ -1351,6 +1379,14 @@ private fun UserBubble(text: String) {
             .padding(vertical = 4.dp, horizontal = 8.dp),
         horizontalArrangement = Arrangement.End
     ) {
+        val isDarkUser = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
+        val userBubbleBrush = if (isDarkUser) {
+            Brush.linearGradient(listOf(Color(0xFF231C2E), Color(0xFF161220)))
+        } else {
+            Brush.linearGradient(listOf(Color(0xFFF1ECE1), Color(0xFFE8E2D5)))
+        }
+        val userBorderColor = if (isDarkUser) AccentGold.copy(alpha = 0.35f) else Color(0xFF9A7B38).copy(alpha = 0.35f)
+
         Box(
             modifier = Modifier
                 .graphicsLayer {
@@ -1361,13 +1397,18 @@ private fun UserBubble(text: String) {
                     transformOrigin = TransformOrigin(1f, 1f)
                 }
                 .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp))
-                .background(Color(0xFF0A84FF))
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .background(userBubbleBrush)
+                .border(
+                    0.5.dp,
+                    userBorderColor,
+                    RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp)
+                )
+                .padding(horizontal = 16.dp, vertical = 11.dp)
         ) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyLarge,
-                color = Color.White,
+                color = LabelPrimary,
                 textAlign = TextAlign.Start
             )
         }
@@ -1506,13 +1547,14 @@ private fun ReadingBasisCard(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val haptic = rememberHapticFeedback()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(SystemDarkGrouped)
-            .border(0.5.dp, SeparatorColor, RoundedCornerShape(14.dp)),
+            .background(OrbitaraTheme.colors.cardElevated.copy(alpha = 0.85f))
+            .border(0.6.dp, OrbitaraTheme.colors.separator, RoundedCornerShape(14.dp)),
     ) {
         Row(
             modifier = Modifier
@@ -1526,27 +1568,29 @@ private fun ReadingBasisCard(
             Icon(
                 imageVector = Icons.Rounded.Verified,
                 contentDescription = null,
-                tint = if (basis.personalised) AccentTeal else AccentGold,
-                modifier = Modifier.size(15.dp),
+                tint = if (basis.personalised) AccentTeal else OrbitaraTheme.colors.accentGold,
+                modifier = Modifier.size(16.dp),
             )
-            Spacer(modifier = Modifier.width(7.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "WHY THIS READING",
-                    style = OrbitaraEyebrow,
-                    color = LabelSecondary,
+                    text = "ASTRONOMICAL PROVENANCE",
+                    style = OrbitaraEyebrow.copy(
+                        letterSpacing = 1.2.sp,
+                        color = OrbitaraTheme.colors.accentGold
+                    ),
                 )
                 Text(
                     text = basis.label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = LabelPrimary,
+                    color = OrbitaraTheme.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
             Icon(
                 imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                 contentDescription = if (expanded) "Hide reading evidence" else "Show reading evidence",
-                tint = LabelSecondary,
+                tint = OrbitaraTheme.colors.textSecondary,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -1566,19 +1610,19 @@ private fun ReadingBasisCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(0.5.dp)
-                        .background(SeparatorColor),
+                        .background(OrbitaraTheme.colors.separator),
                 )
                 basis.evidence.forEach { item ->
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = item.title.uppercase(),
                             style = OrbitaraEyebrow,
-                            color = LabelTertiary,
+                            color = OrbitaraTheme.colors.textSecondary.copy(alpha = 0.7f),
                         )
                         Text(
                             text = item.detail,
                             style = MaterialTheme.typography.bodySmall,
-                            color = LabelSecondary,
+                            color = OrbitaraTheme.colors.textSecondary,
                             lineHeight = 18.sp,
                         )
                     }
@@ -1587,8 +1631,56 @@ private fun ReadingBasisCard(
                     Text(
                         text = limitation,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (basis.personalised) LabelTertiary else AccentGold,
+                        color = if (basis.personalised) OrbitaraTheme.colors.textSecondary.copy(alpha = 0.6f) else OrbitaraTheme.colors.accentGold,
                         lineHeight = 16.sp,
+                    )
+                }
+
+                // ── Astronomical Verification & Share Provenance Action ──
+                Spacer(modifier = Modifier.height(2.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(OrbitaraTheme.colors.cardElevated)
+                        .border(0.6.dp, OrbitaraTheme.colors.accentGold.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                        .clickable {
+                            haptic.play(HapticFeedbackType.Light)
+                            val shareText = buildString {
+                                appendLine("ORBITARA OBSERVATORY · ASTRONOMICAL AUDIT RECORD")
+                                appendLine("Basis: ${basis.label}")
+                                basis.evidence.forEach { ev ->
+                                    appendLine("• ${ev.title}: ${ev.detail}")
+                                }
+                                basis.limitation?.let { appendLine("Limitation: $it") }
+                                appendLine("\nVerified via Swiss Ephemeris DE441 (Orbitara)")
+                            }
+                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_SUBJECT, "Orbitara Ephemeris Reading Provenance")
+                                putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                            }
+                            context.startActivity(android.content.Intent.createChooser(intent, "Share Astronomical Provenance"))
+                        }
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = "Share",
+                        tint = OrbitaraTheme.colors.accentGold,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "EXPORT VERIFIED PROVENANCE",
+                        style = OrbitaraEyebrow.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.1.sp,
+                            color = OrbitaraTheme.colors.accentGold
+                        )
                     )
                 }
             }

@@ -25,17 +25,19 @@ function withBonus(amount) {
 }
 
 module.exports = {
-  // Credits Configuration (free tier only)
-  STARTING_CREDITS: 150,
-  QUESTION_COST: pricing.QUESTION_COST_CREDITS,
+  // Questions Configuration (free tier only)
+  STARTING_QUESTIONS: 5,
+  STARTING_CREDITS: 5, // Alias for backward compatibility
+  QUESTION_COST: 1,
 
   // Bonus Configuration
   PURCHASE_BONUS_RATE,
   withBonus,
 
-  // Ad Configuration — 12 ads/day x 10 credits = 120 credits = 4 free questions/day
-  REWARDED_AD_CREDITS: 10,
-  MAX_REWARDED_ADS_PER_DAY: 12,
+  // Ad Configuration — 4 ads/day x 1 question = 4 free questions/day
+  REWARDED_AD_QUESTIONS: 1,
+  REWARDED_AD_CREDITS: 1,
+  MAX_REWARDED_ADS_PER_DAY: 4,
 
   // Fair-use daily ceilings. Enforced in index.js; disclosed in the paywall.
   FREE_DAILY_AI_LIMIT: pricing.FREE_DAILY_QUESTION_CAP,
@@ -78,6 +80,6 @@ module.exports = {
   // the `credits_*` naming is historical and the UI always speaks in questions.
   // Derived from pricing.QUESTION_PACKS so there is exactly one source of truth.
   CREDIT_PRODUCTS: new Map(
-    pricing.QUESTION_PACKS.map((pack) => [pack.productId, pack.credits])
+    pricing.QUESTION_PACKS.map((pack) => [pack.productId, pack.questions])
   ),
 };

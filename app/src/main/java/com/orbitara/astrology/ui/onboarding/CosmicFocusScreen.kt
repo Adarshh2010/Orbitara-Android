@@ -37,7 +37,7 @@ fun CosmicFocusScreen(
     // Selectable immediately. Same reason as ProfessionalStatusScreen: a list that is on
     // screen but not yet composed swallows the first tap.
     var showList by remember { mutableStateOf(true) }
-    var selectedOptions by remember { mutableStateOf(setOf("Romantic Relationships")) }
+    var selectedOptions by remember { mutableStateOf(setOf("Love & that one person")) }
 
     LaunchedEffect(Unit) {
         delay(200)
@@ -47,11 +47,11 @@ fun CosmicFocusScreen(
     }
 
     val options = listOf(
-        "Wealth & Money",
-        "Romantic Relationships",
-        "Career Path",
-        "Mental Peace",
-        "Academic Success"
+        "Love & that one person",
+        "Money, wealth & security",
+        "Figuring out my life path",
+        "Calming my overactive mind",
+        "Work, ambition & next steps"
     )
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -78,14 +78,14 @@ fun CosmicFocusScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "Your Life Focus",
+                        text = "What's on your mind lately?",
                         style = MaterialTheme.typography.displaySmall,
                         color = LabelPrimary,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "What area of your life needs the most clarity right now?",
+                        text = "Be honest — where does your brain drift when you should be sleeping?",
                         style = MaterialTheme.typography.bodyMedium,
                         color = LabelSecondary,
                         textAlign = TextAlign.Center,
@@ -162,7 +162,7 @@ fun CosmicFocusScreen(
             ) {
                 Column {
                     GoldenButton(
-                        text = "Continue",
+                        text = "Read my mind",
                         onClick = {
                             onFocusSelected(selectedOptions.joinToString(", "))
                             onNext()

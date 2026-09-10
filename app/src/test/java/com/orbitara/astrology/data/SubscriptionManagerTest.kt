@@ -88,55 +88,55 @@ class SubscriptionManagerTest {
 
     @Test
     fun `initialize sets default values`() {
-        assertEquals(150, SubscriptionManager.walletTokens.intValue)
+        assertEquals(5, SubscriptionManager.questionsRemaining.intValue)
         assertFalse(SubscriptionManager.isPremiumUser.value)
     }
 
     @Test
-    fun `setWalletTokens updates token count`() {
-        SubscriptionManager.setWalletTokens(150)
+    fun `setQuestionsRemaining updates question count`() {
+        SubscriptionManager.setQuestionsRemaining(5)
 
-        assertEquals(150, SubscriptionManager.walletTokens.intValue)
+        assertEquals(5, SubscriptionManager.questionsRemaining.intValue)
         // Namespaced by account, not device-global. The bare "wallet_tokens" this used to
         // expect is what let a second account on the same device read back the first
         // account's balance and entitlement. "anon" is the scope used when no Firebase user
         // is signed in, which is every unit test.
-        verify(mockEditor).putInt(eq("anon__wallet_tokens"), eq(150))
+        verify(mockEditor).putInt(eq("anon__wallet_tokens"), eq(5))
     }
 
     @Test
-    fun `setWalletTokens prevents negative values`() {
-        SubscriptionManager.setWalletTokens(-10)
+    fun `setQuestionsRemaining prevents negative values`() {
+        SubscriptionManager.setQuestionsRemaining(-10)
 
-        assertEquals(0, SubscriptionManager.walletTokens.intValue)
+        assertEquals(0, SubscriptionManager.questionsRemaining.intValue)
     }
 
     @Test
-    fun `decrementTokens returns true when sufficient tokens`() {
-        SubscriptionManager.setWalletTokens(50)
+    fun `decrementQuestions returns true when sufficient questions`() {
+        SubscriptionManager.setQuestionsRemaining(5)
 
-        val result = SubscriptionManager.decrementTokens(30)
+        val result = SubscriptionManager.decrementQuestions(1)
 
         assertTrue(result)
-        assertEquals(20, SubscriptionManager.walletTokens.intValue)
+        assertEquals(4, SubscriptionManager.questionsRemaining.intValue)
     }
 
     @Test
-    fun `decrementTokens returns false when insufficient tokens`() {
-        SubscriptionManager.setWalletTokens(20)
+    fun `decrementQuestions returns false when insufficient questions`() {
+        SubscriptionManager.setQuestionsRemaining(0)
 
-        val result = SubscriptionManager.decrementTokens(30)
+        val result = SubscriptionManager.decrementQuestions(1)
 
         assertFalse(result)
-        assertEquals(20, SubscriptionManager.walletTokens.intValue)
+        assertEquals(0, SubscriptionManager.questionsRemaining.intValue)
     }
 
     @Test
-    fun `addTokens increases token count`() {
-        SubscriptionManager.setWalletTokens(100)
-        SubscriptionManager.addTokens(50)
+    fun `addQuestions increases question count`() {
+        SubscriptionManager.setQuestionsRemaining(5)
+        SubscriptionManager.addQuestions(3)
 
-        assertEquals(150, SubscriptionManager.walletTokens.intValue)
+        assertEquals(8, SubscriptionManager.questionsRemaining.intValue)
     }
 
     // --- Premium entitlement -------------------------------------------------
@@ -152,36 +152,36 @@ class SubscriptionManagerTest {
      */
     @Test
     fun `activatePremium sets entitlement without granting credits`() {
-        SubscriptionManager.setWalletTokens(100)
+        SubscriptionManager.setQuestionsRemaining(10)
         SubscriptionManager.setPremium(false)
 
         SubscriptionManager.activatePremium()
 
         assertTrue(SubscriptionManager.isPremiumUser.value)
-        assertEquals(100, SubscriptionManager.walletTokens.intValue)
+        assertEquals(10, SubscriptionManager.questionsRemaining.intValue)
     }
 
     @Test
     fun `activatePremium is idempotent`() {
-        SubscriptionManager.setWalletTokens(100)
+        SubscriptionManager.setQuestionsRemaining(10)
         SubscriptionManager.setPremium(false)
 
         SubscriptionManager.activatePremium()
-        val firstTotal = SubscriptionManager.walletTokens.intValue
+        val firstTotal = SubscriptionManager.questionsRemaining.intValue
         SubscriptionManager.activatePremium()
 
-        assertEquals(firstTotal, SubscriptionManager.walletTokens.intValue)
+        assertEquals(firstTotal, SubscriptionManager.questionsRemaining.intValue)
         assertTrue(SubscriptionManager.isPremiumUser.value)
     }
 
     /** Premium is unmetered: a subscriber must never be drained or blocked. */
     @Test
-    fun `decrementTokens never spends a premium user's wallet`() {
+    fun `decrementQuestions never spends a premium user's wallet`() {
         SubscriptionManager.setPremium(true)
-        SubscriptionManager.setWalletTokens(0)
+        SubscriptionManager.setQuestionsRemaining(0)
 
-        assertTrue(SubscriptionManager.decrementTokens(30))
-        assertEquals(0, SubscriptionManager.walletTokens.intValue)
+        assertTrue(SubscriptionManager.decrementQuestions(1))
+        assertEquals(0, SubscriptionManager.questionsRemaining.intValue)
     }
 
     // --- Monthly credit grant ------------------------------------------------
@@ -207,18 +207,18 @@ class SubscriptionManagerTest {
     @Test
     fun `grantMonthlyPremiumCredits never moves the wallet - the server is the only grantor`() {
         SubscriptionManager.setPremium(true)
-        SubscriptionManager.setWalletTokens(0)
+        SubscriptionManager.setQuestionsRemaining(0)
 
         assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-08"))
-        assertEquals(0, SubscriptionManager.walletTokens.intValue)
+        assertEquals(0, SubscriptionManager.questionsRemaining.intValue)
 
         // Replayed on every launch, sign-in, purchase and restore. Still nothing.
         assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-08"))
-        assertEquals(0, SubscriptionManager.walletTokens.intValue)
+        assertEquals(0, SubscriptionManager.questionsRemaining.intValue)
 
         // A new calendar period is the case that used to pay out a second time.
         assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-09"))
-        assertEquals(0, SubscriptionManager.walletTokens.intValue)
+        assertEquals(0, SubscriptionManager.questionsRemaining.intValue)
     }
 
     /**
@@ -237,10 +237,10 @@ class SubscriptionManagerTest {
     @Test
     fun `grantMonthlyPremiumCredits refuses non-premium accounts`() {
         SubscriptionManager.setPremium(false)
-        SubscriptionManager.setWalletTokens(0)
+        SubscriptionManager.setQuestionsRemaining(0)
 
         assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-08"))
-        assertEquals(0, SubscriptionManager.walletTokens.intValue)
+        assertEquals(0, SubscriptionManager.questionsRemaining.intValue)
     }
 
     /**
@@ -389,14 +389,14 @@ class SubscriptionManagerTest {
 
     @Test
     fun `resetLocalState restores default values`() {
-        SubscriptionManager.setWalletTokens(500)
+        SubscriptionManager.setQuestionsRemaining(50)
         SubscriptionManager.setPremium(true)
         SubscriptionManager.activateNatalChart()
         SubscriptionManager.creditCompatibilityPurchases(listOf("txn_reset"))
 
         SubscriptionManager.resetLocalState()
 
-        assertEquals(150, SubscriptionManager.walletTokens.intValue)
+        assertEquals(5, SubscriptionManager.questionsRemaining.intValue)
         assertFalse(SubscriptionManager.isPremiumUser.value)
         assertFalse(SubscriptionManager.natalChartUnlocked.value)
         assertEquals(0, SubscriptionManager.compatibilityExtraCredits.intValue)
@@ -434,11 +434,11 @@ class SubscriptionManagerTest {
     @Test
     fun `signing out and back in grants nothing a second time`() {
         SubscriptionManager.setPremium(true)
-        SubscriptionManager.setWalletTokens(500)
+        SubscriptionManager.setQuestionsRemaining(50)
         SubscriptionManager.creditCompatibilityPurchases(listOf("txn_paid"))
         assertTrue(SubscriptionManager.consumeCompatibilityReport())
 
-        val walletBefore = SubscriptionManager.walletTokens.intValue
+        val walletBefore = SubscriptionManager.questionsRemaining.intValue
 
         repeat(3) {
             // Sign out, then the store replays the verified purchase history on sign-in.
@@ -452,8 +452,8 @@ class SubscriptionManagerTest {
         // The wallet resets to the free-tier starting balance on sign-out, and no cycle may add
         // anything on top of it — activatePremium no longer pays a welcome bonus and
         // grantMonthlyPremiumCredits no longer pays at all.
-        assertEquals(150, SubscriptionManager.walletTokens.intValue)
-        assertEquals(500, walletBefore)
+        assertEquals(5, SubscriptionManager.questionsRemaining.intValue)
+        assertEquals(50, walletBefore)
 
         // One purchase, still one report — and the report spent before signing out stays
         // spent, so the included allowance is not refreshed by cycling either.

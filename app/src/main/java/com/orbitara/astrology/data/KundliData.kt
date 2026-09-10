@@ -277,6 +277,31 @@ sealed interface NatalChartResult {
  * The birth date is required rather than defaulted. Substituting 1 January 1990 for a
  * missing date does not degrade a chart, it replaces it: every planet, house and
  * ascendant is derived from that instant.
+ */
+object NatalChartCache {
+    @Volatile
+    var cachedChart: NatalChartData? = null
+    @Volatile
+    var cachedFingerprint: String? = null
+
+    fun get(userProfile: UserProfile): NatalChartData? {
+        val birthYear = userProfile.birthYear.toIntOrNull() ?: return null
+        val birthDate = runCatching {
+            java.time.LocalDate.of(birthYear, userProfile.birthMonth, userProfile.birthDay)
+        }.getOrNull() ?: return null
+        val birthTime = parseBirthTimeTo24Hour(userProfile.birthTime) ?: UNKNOWN_BIRTH_TIME_NOON
+        val fp = birthFingerprintOf(birthDate, birthTime, userProfile.birthPlace.trim())
+        return if (cachedFingerprint == fp && cachedChart != null) cachedChart else null
+    }
+
+    fun put(chart: NatalChartData) {
+        cachedChart = chart
+        cachedFingerprint = chart.birthFingerprint
+    }
+}
+
+/**
+ * Casts a natal chart for [userProfile].
  *
  * The one deliberate default is the birth time. An unknown-time chart cast for noon is a
  * standard, named astrological convention, and the sign placements it produces are right
@@ -288,6 +313,11 @@ suspend fun getNatalChart(
     userProfile: UserProfile,
     onPhase: (NatalChartPhase) -> Unit = {},
 ): NatalChartResult {
+    val inMemory = NatalChartCache.get(userProfile)
+    if (inMemory != null) {
+        return NatalChartResult.Success(inMemory)
+    }
+
     val birthPlace = userProfile.birthPlace.trim()
     if (birthPlace.isEmpty()) return NatalChartResult.IncompleteBirthData
 
@@ -326,6 +356,7 @@ suspend fun getNatalChart(
                     cachedChart.planets.isNotEmpty() &&
                     cachedChart.birthFingerprint == fingerprint
                 ) {
+                    NatalChartCache.put(cachedChart)
                     return NatalChartResult.Success(cachedChart)
                 }
             }
@@ -363,6 +394,7 @@ suspend fun getNatalChart(
     // chart. Passing it on would render a wheel with nothing on it.
     return if (chart != null && chart.planets.isNotEmpty()) {
         chart.birthFingerprint = fingerprint
+        NatalChartCache.put(chart)
         if (docRef != null) {
             try {
                 docRef.set(chart)
@@ -372,28 +404,6 @@ suspend fun getNatalChart(
         }
         NatalChartResult.Success(chart)
     } else {
-        // The ephemeris service could not be reached. Cast the chart here instead.
-        //
-        // What this replaces was a hardcoded chart — Sun in Leo, Moon in Cancer, Leo rising,
-        // for everybody — returned as a Success. It was not a placeholder in any meaningful
-        // sense: a user whose own profile header read "Pisces Sun" was shown a wheel asserting
-        // Leo, and since every placement in it was built without a longitude, all seven bodies
-        // defaulted to 0.0, plotted at one angle, and the wheel's conjunction-stacking spread
-        // them inward as a diagonal line. It was wrong in the way that is hardest to notice
-        // from the code and impossible to miss on screen.
-        //
-        // It was also gated on BuildConfig.DEBUG, which inverted the intent: the lie was shown
-        // exactly where it would be believed longest — to the developer — while release users
-        // got ServiceUnavailable for a chart the device was always capable of computing.
-        //
-        // A natal chart needs no server. It is a function of one instant and one place, both
-        // of which are already resolved above: `geo` carries the coordinates and the offset in
-        // force at the birth moment, and PlanetaryTransitEngine holds the same series whose
-        // ingress dates check out against a published Lahiri ephemeris. So this path now
-        // produces the real chart rather than an apology or a fiction.
-        //
-        // Not cached to Firestore. The API result is the canonical one, and writing a locally
-        // cast chart under the same fingerprint would stop the app ever retrying the service.
         val localChart = LocalNatalChart.cast(
             birthDate = birthDate,
             birthTime24 = birthTime,
@@ -405,6 +415,7 @@ suspend fun getNatalChart(
 
         if (localChart != null && localChart.planets.isNotEmpty()) {
             localChart.birthFingerprint = fingerprint
+            NatalChartCache.put(localChart)
             Log.i("KundliData", "Ephemeris unavailable; cast chart locally.")
             NatalChartResult.Success(localChart)
         } else {

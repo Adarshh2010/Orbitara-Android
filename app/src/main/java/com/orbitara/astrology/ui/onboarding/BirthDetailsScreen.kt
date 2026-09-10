@@ -13,15 +13,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.getZodiacByMonth
@@ -96,7 +99,7 @@ fun BirthDetailsScreen(
                 .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Spacer(modifier = Modifier.height(72.dp))
+            Spacer(modifier = Modifier.height(68.dp))
 
             // Header
             AnimatedVisibility(
@@ -111,15 +114,18 @@ fun BirthDetailsScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "Tell Us Your Origin Story",
-                        style = MaterialTheme.typography.serifDisplayMedium,
+                        text = "When did you arrive?",
+                        fontFamily = OrbitaraSerifFamily,
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Normal,
                         color = LabelPrimary,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "The exact moment Earth was blessed (and slightly stressed) by your arrival",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "Your chart is drawn from the sky above your first breath.",
+                        fontFamily = OrbitaraSerifFamily,
+                        fontSize = 16.sp,
                         color = LabelSecondary,
                         textAlign = TextAlign.Center,
                     )
@@ -161,7 +167,7 @@ fun BirthDetailsScreen(
                     // Month & Day selectors
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(28.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         CosmicDropdown(
                             selectedIndex = selectedMonth,
@@ -170,29 +176,35 @@ fun BirthDetailsScreen(
                             modifier = Modifier.weight(1.1f),
                         )
 
-                        val yearsList = (2013 downTo 1950).map { it.toString() }
-
                         CosmicDropdown(
                             selectedIndex = selectedDay,
                             items = listOf("Day") + days.map { it.toString() },
                             onSelect = { selectedDay = it },
                             modifier = Modifier.weight(0.7f),
                         )
-
-                        CosmicDropdown(
-                            selectedIndex = if (selectedYear.isNotEmpty()) yearsList.indexOf(selectedYear) + 1 else 0,
-                            items = listOf("Year") + yearsList,
-                            onSelect = { 
-                                if (it > 0) selectedYear = yearsList[it - 1]
-                                else selectedYear = ""
-                            },
-                            modifier = Modifier.weight(0.9f),
-                        )
                     }
 
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    // Zodiac reveal
+                    // Year selector
+                    val yearsList = (2013 downTo 1950).map { it.toString() }
+                    val currentYearIndex = remember(selectedYear) {
+                        val idx = yearsList.indexOf(selectedYear)
+                        if (idx >= 0) idx + 1 else 0
+                    }
+
+                    CosmicDropdown(
+                        selectedIndex = currentYearIndex,
+                        items = listOf("Year of arrival") + yearsList,
+                        onSelect = { index ->
+                            selectedYear = if (index > 0) yearsList[index - 1] else ""
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    // ── Dynamic Psychological Archetype Reveal ──
                     AnimatedVisibility(
                         visible = showZodiacReveal && zodiacSign != null,
                         enter = fadeIn(tween(600)) + scaleIn(
@@ -214,13 +226,16 @@ fun BirthDetailsScreen(
                                         tint = AccentGold,
                                         showGlow = true
                                     )
-                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Spacer(modifier = Modifier.height(8.dp))
                                     Text(
-                                        text = "Ah, a ${sign.name}!",
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        color = LabelPrimary,
-                                        fontWeight = FontWeight.Bold,
+                                        text = "${sign.name} Sun · ${getArchetypeForSign(sign.name)}",
+                                        fontFamily = OrbitaraSerifFamily,
+                                        fontSize = 19.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = AccentGold,
                                         textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     Spacer(modifier = Modifier.height(14.dp))
                                     // Living Astrological Constellation Map
@@ -231,20 +246,22 @@ fun BirthDetailsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(14.dp))
                                     Text(
-                                        text = "${sign.name} energy reveals your unique cosmic blueprint... let's see what the stars hold.",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        text = zodiacTease(sign.name),
+                                        style = MaterialTheme.typography.bodyMedium,
                                         color = LabelSecondary,
                                         textAlign = TextAlign.Center,
+                                        lineHeight = 20.sp,
+                                        modifier = Modifier.padding(horizontal = 8.dp),
                                     )
                                 }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(48.dp)) // Added proper space after zodiac
+                    Spacer(modifier = Modifier.height(36.dp))
 
                     GoldenButton(
-                        text = "Unlock My Cosmic Blueprint",
+                        text = "Continue",
                         onClick = {
                             val fullName = "$firstName $lastName".trim()
                             onDetailsCollected(fullName, selectedDay, selectedMonth, selectedYear, "", "")
@@ -253,7 +270,7 @@ fun BirthDetailsScreen(
                         enabled = zodiacSign != null && firstName.isNotBlank() && lastName.isNotBlank() && selectedYear.isNotBlank(),
                     )
 
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(28.dp))
                 }
             }
         }
@@ -337,6 +354,7 @@ private fun CosmicDropdown(
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (safeIndex > 0) LabelPrimary else LabelTertiary,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             Icon(
@@ -367,18 +385,17 @@ private fun CosmicDropdown(
                     items(items.size - 1) { idx ->
                         val index = idx + 1
                         val item = items[index]
-                        androidx.compose.foundation.text.ClickableText(
-                            text = androidx.compose.ui.text.AnnotatedString(item),
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                color = if (selectedIndex == index) AccentGold else LabelPrimary,
-                                textAlign = TextAlign.Center
-                            ),
-                            onClick = {
-                                onSelect(index)
-                                showSheet = false
-                            },
+                        Text(
+                            text = item,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (selectedIndex == index) AccentGold else LabelPrimary,
+                            textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clickable {
+                                    onSelect(index)
+                                    showSheet = false
+                                }
                                 .padding(vertical = 16.dp)
                         )
                     }
@@ -387,3 +404,37 @@ private fun CosmicDropdown(
         }
     }
 }
+
+private fun zodiacTease(signName: String): String = when (signName.lowercase()) {
+    "aries" -> "Bold, fiercely loyal, and completely incapable of waiting for a reply."
+    "taurus" -> "Warm-hearted, deeply loyal, refuses to move when cozy, and secretly right about everything."
+    "gemini" -> "Quick-witted, charming, knows a little about everything, and has 47 tabs open in your head right now."
+    "cancer" -> "Deeply intuitive, fiercely protective of your people, and remembers exactly how someone looked at you in 2019."
+    "leo" -> "Generous heart, magnetic presence, loves being adored (even when you pretend to be humble)."
+    "virgo" -> "Thoughtful, notices every detail others miss, and chronically stressed about things out of your control."
+    "libra" -> "Effortlessly charming, obsessed with aesthetics, but takes 20 minutes to pick what to eat."
+    "scorpio" -> "Intense, deeply perceptive, senses fake vibes in seconds, and protects your soft heart fiercely."
+    "sagittarius" -> "Free-spirited, painfully honest, hilarious storyteller, and allergic to being told what to do."
+    "capricorn" -> "Incredibly capable, secretly sentimental, carries everyone's weight, and needs to unclench your jaw."
+    "aquarius" -> "Original thinker, delightfully eccentric, cares deeply about humanity, but takes 3 days to text back."
+    "pisces" -> "Poetic soul, dangerously empathetic, lives half in this world and half in your dreams."
+    else -> "A rare, captivating cosmic soul... let's see what the stars hold."
+}
+
+private fun getArchetypeForSign(signName: String): String = when (signName.lowercase()) {
+    "aries" -> "the fiery pioneer"
+    "taurus" -> "the grounded anchor"
+    "gemini" -> "the curious heart"
+    "cancer" -> "the tender sanctuary"
+    "leo" -> "the radiant sovereign"
+    "virgo" -> "the devoted alchemist"
+    "libra" -> "the harmonic seeker"
+    "scorpio" -> "the intense mystic"
+    "sagittarius" -> "the boundless wanderer"
+    "capricorn" -> "the timeless architect"
+    "aquarius" -> "the visionary rebel"
+    "pisces" -> "the poetic dreamer"
+    else -> "the celestial seeker"
+}
+
+

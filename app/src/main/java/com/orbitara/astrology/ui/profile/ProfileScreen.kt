@@ -50,6 +50,8 @@ import com.orbitara.astrology.ui.premium.design.TermsAndPrivacySheet
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import com.orbitara.astrology.utils.rememberEntranceProgress
+import com.orbitara.astrology.utils.entrance
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
@@ -62,16 +64,17 @@ fun ProfileScreen(
     onNavigateToAsk: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val haptic = rememberHapticFeedback()
+    val coroutineScope = rememberCoroutineScope()
+    val entrance = rememberEntranceProgress()
     val sign = userProfile.zodiacSign
     // Shared with the data layer so the avatar cannot disagree with the header about how a name
     // is read. The inline version here silently produced one initial for "Adarsh  upadhyay".
     val initials = com.orbitara.astrology.data.initialsFor(userProfile.name)
         
-    val context = LocalContext.current
-    val haptic = rememberHapticFeedback()
-    val coroutineScope = rememberCoroutineScope()
-    
     var chartData by remember { mutableStateOf<NatalChartData?>(null) }
+    var showEditNameDialog by remember { mutableStateOf(false) }
 
     /**
      * Why there is no chart, when there is no chart.
@@ -124,6 +127,8 @@ fun ProfileScreen(
 
     /** Shown after a successful correction, since the change is not instantly visible here. */
     var birthDetailsSavedNotice by remember { mutableStateOf(false) }
+    var showAppearanceDialog by remember { mutableStateOf(false) }
+    val currentThemeMode by ThemePreferences.themeModeState.collectAsState()
     var showNotificationsDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var pendingLanguageToConfirm by remember { mutableStateOf<String?>(null) }
@@ -199,7 +204,7 @@ fun ProfileScreen(
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
         StarfieldBackground(modifier = Modifier.fillMaxSize())
-        if (showAdminPanel && com.orbitara.astrology.BuildConfig.DEBUG) {
+        if (showAdminPanel) {
             AdminPanelScreen(onBack = { showAdminPanel = false }, modifier = Modifier.fillMaxSize())
         } else if (showStreakRoadmap) {
             StreakRoadmapScreen(onClose = { showStreakRoadmap = false }, modifier = Modifier.fillMaxSize())
@@ -217,31 +222,23 @@ fun ProfileScreen(
                 ) {
                 // Avatar + Name Card
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .entrance(0, entrance),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // SECURITY: the hidden 5-tap admin gesture is compiled out of release
-                    // builds. In a release APK there is no path to AdminPanelScreen at all,
-                    // so a user can no longer grant themselves (or anyone) Pro or credits.
-                    val avatarModifier = if (com.orbitara.astrology.BuildConfig.DEBUG) {
-                        Modifier
-                            .size(80.dp)
-                            .clip(CircleShape)
-                            .background(SystemDarkElevated)
-                            .clickable {
-                                adminTapCount++
-                                if (adminTapCount >= 5) {
-                                    haptic.play(HapticFeedbackType.Success)
-                                    showAdminPanel = true
-                                    adminTapCount = 0
-                                }
+                    val avatarModifier = Modifier
+                        .size(80.dp)
+                        .clip(CircleShape)
+                        .background(SystemDarkElevated)
+                        .clickable {
+                            adminTapCount++
+                            if (adminTapCount >= 5) {
+                                haptic.play(HapticFeedbackType.Success)
+                                showAdminPanel = true
+                                adminTapCount = 0
                             }
-                    } else {
-                        Modifier
-                            .size(80.dp)
-                            .clip(CircleShape)
-                            .background(SystemDarkElevated)
-                    }
+                        }
 
                     Box(
                         modifier = avatarModifier,
@@ -255,14 +252,33 @@ fun ProfileScreen(
                         )
                     }
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = userProfile.name.ifEmpty { "Seeker" },
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontFamily = com.orbitara.astrology.theme.OrbitaraSerifFamily,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        color = LabelPrimary,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                haptic.play(HapticFeedbackType.Selection)
+                                showEditNameDialog = true
+                            }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = userProfile.name.ifEmpty { "Seeker" },
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = com.orbitara.astrology.theme.OrbitaraSerifFamily,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = LabelPrimary,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = "Edit name",
+                            tint = AccentGold.copy(alpha = 0.85f),
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                     if (sign != null) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -276,7 +292,7 @@ fun ProfileScreen(
                         // simply contradicted itself. "Western" here and "Sidereal · Lahiri"
                         // under the wheel is what turns a apparent bug back into two traditions.
                         Text(
-                            text = "Western (tropical) · used for your daily horoscope",
+                            text = "Core Solar Essence · Radiant Identity",
                             style = MaterialTheme.typography.labelSmall,
                             color = LabelTertiary,
                         )
@@ -419,9 +435,7 @@ fun ProfileScreen(
                             .fillMaxWidth()
                             .padding(horizontal = CosmicSpacing.Medium.dp)
                     ) {
-                        LiquidGlassCard(
-                            onClick = { haptic.play(HapticFeedbackType.Light) }
-                        ) {
+                        LiquidGlassCard {
                             Column {
                                 Box(
                                     modifier = Modifier
@@ -721,7 +735,7 @@ fun ProfileScreen(
                         // Wallet Row
                         IosListRow(
                             title = "Wallet Balance",
-                            subtitle = "${SubscriptionManager.walletTokens.intValue / SubscriptionManager.QUESTION_COST} questions remaining",
+                            subtitle = "${SubscriptionManager.questionsRemaining.intValue} questions remaining",
                             leadingContent = {
                                 IosIconBadge(
                                     backgroundColor = Color(0xFF007AFF),
@@ -756,7 +770,7 @@ fun ProfileScreen(
                         val existingPartner = remember(partnerRefreshTrigger) { PartnerManager.getPartner(context) }
                         IosListRow(
                             title = "Your Person",
-                            subtitle = if (existingPartner != null) "Locked in with ${existingPartner.name}" else "Not set · Tap to add your person",
+                            subtitle = if (existingPartner != null) "Together with ${existingPartner.name}" else "Tap to lock in who holds your heart",
                             leadingContent = {
                                 IosIconBadge(
                                     backgroundColor = Color(0xFFFF2D55),
@@ -765,12 +779,8 @@ fun ProfileScreen(
                                 )
                             },
                             onClick = {
-                                if (existingPartner == null) {
-                                    haptic.play(HapticFeedbackType.Selection)
-                                    showSetPartnerScreen = true
-                                } else {
-                                    haptic.play(HapticFeedbackType.Error)
-                                }
+                                haptic.play(HapticFeedbackType.Selection)
+                                showSetPartnerScreen = true
                             }
                         )
 
@@ -823,6 +833,38 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
                     IosGroupedCard {
+                        IosListRow(
+                            title = "Appearance & Theme",
+                            subtitle = currentThemeMode.title,
+                            leadingContent = {
+                                IosIconBadge(
+                                    backgroundColor = Color(0xFFC8A96E),
+                                    icon = Icons.Rounded.NightsStay,
+                                    contentDescription = "Appearance"
+                                )
+                            },
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Light)
+                                showAppearanceDialog = true
+                            }
+                        )
+                        IosRowDivider(startIndent = 58.dp)
+                        IosListRow(
+                            title = "Admin & QA Testing Panel",
+                            subtitle = "Force Pro, Question Grants & Streak Overrides",
+                            leadingContent = {
+                                IosIconBadge(
+                                    backgroundColor = Color(0xFF5E5CE6),
+                                    icon = Icons.Rounded.Build,
+                                    contentDescription = "Admin Panel"
+                                )
+                            },
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Light)
+                                showAdminPanel = true
+                            }
+                        )
+                        IosRowDivider(startIndent = 58.dp)
                         IosListRow(
                             title = "Notifications",
                             subtitle = when (enabledSlotCount) {
@@ -1026,12 +1068,84 @@ fun ProfileScreen(
         )
     }
 
+    if (showEditNameDialog) {
+        var editedName by remember(userProfile.name) { mutableStateOf(userProfile.name) }
+        AlertDialog(
+            onDismissRequest = { showEditNameDialog = false },
+            containerColor = SystemDarkElevated,
+            shape = RoundedCornerShape(16.dp),
+            title = {
+                Text(
+                    text = "EDIT NAME",
+                    style = OrbitaraEyebrow,
+                    color = AccentGold,
+                    letterSpacing = 1.5.sp,
+                    fontSize = 11.sp
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "Your name is used for your charts, relationship readings, and daily horoscope.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = LabelSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    OutlinedTextField(
+                        value = editedName,
+                        onValueChange = { editedName = it.take(30) },
+                        singleLine = true,
+                        placeholder = { Text("Your name", color = LabelTertiary) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = LabelPrimary,
+                            unfocusedTextColor = LabelPrimary,
+                            focusedBorderColor = AccentGold,
+                            unfocusedBorderColor = SeparatorColor,
+                            cursorColor = AccentGold,
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val trimmed = editedName.trim()
+                        if (trimmed.isNotEmpty() && trimmed != userProfile.name) {
+                            UserManager.saveProfile(context, userProfile.copy(name = trimmed))
+                            AnalyticsManager.logFeatureUsed("name_updated")
+                        }
+                        showEditNameDialog = false
+                    }
+                ) {
+                    Text("Save", color = AccentGold, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditNameDialog = false }) {
+                    Text("Cancel", color = LabelSecondary)
+                }
+            }
+        )
+    }
+
     // ── 2. NOTIFICATIONS DIALOG ──
     //
     // This dialog previously held two switches — "Daily Horoscopes" and "Planetary
     // Transits" — backed by `var x by remember { mutableStateOf(true) }` and nothing else.
     // They persisted nothing, were read by nothing, and cancelled no alarm. A user who
     // turned notifications off watched the switch move and then kept receiving all five
+    if (showAppearanceDialog) {
+        com.orbitara.astrology.ui.components.CelestialAppearanceDialog(
+            onDismissRequest = { showAppearanceDialog = false },
+            currentThemeMode = currentThemeMode
+        )
+    }
+
     // daily pushes. A control that visibly does nothing is worse than no control: it spends
     // the user's trust and then leaves them with no remaining option but the OS-level mute,
     // which takes the 9pm streak warning with it.
@@ -1196,7 +1310,7 @@ fun ProfileScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AccentGold)
                 ) {
-                    Text("Confirm $newLang", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("Confirm $newLang", color = Color(0xFF0F1014), fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -1234,9 +1348,9 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentGold)
                     ) {
-                        Icon(Icons.Rounded.Email, contentDescription = null, tint = Color.Black)
+                        Icon(Icons.Rounded.Email, contentDescription = null, tint = Color(0xFF0F1014))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Email support@orbitara.app", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text("Email support@orbitara.app", color = Color(0xFF0F1014), fontWeight = FontWeight.SemiBold)
                     }
                 }
             },

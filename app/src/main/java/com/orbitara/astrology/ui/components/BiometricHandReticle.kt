@@ -63,6 +63,24 @@ fun BiometricHandReticle(
 
             val laserY = laserScanProgress?.let { it * h }
 
+            // ── 0. Concentric Palm Center Sonar Rings ──
+            val palmCenter = Offset(w * 0.52f, h * 0.58f)
+            val sonarR1 = (w * 0.16f) * (0.8f + 0.2f * pulseAlpha)
+            val sonarR2 = (w * 0.28f) * (0.85f + 0.15f * pulseAlpha)
+
+            drawCircle(
+                color = AccentGold.copy(alpha = 0.14f * pulseAlpha),
+                radius = sonarR1,
+                center = palmCenter,
+                style = Stroke(width = 0.8.dp.toPx())
+            )
+            drawCircle(
+                color = AccentBlue.copy(alpha = 0.10f * pulseAlpha),
+                radius = sonarR2,
+                center = palmCenter,
+                style = Stroke(width = 0.8.dp.toPx())
+            )
+
             // ── 1. Sacred Palm Contour Wireframe ──
             val handContour = Path().apply {
                 // Wrist base
@@ -155,6 +173,22 @@ fun BiometricHandReticle(
             mounts.forEachIndexed { i, mount ->
                 val isLitByLaser = laserY != null && kotlin.math.abs(laserY - mount.y) < 25.dp.toPx()
                 val nodeColor = if (isLitByLaser) Color.White else AccentGold
+
+                // Resonant bloom halo when laser intersects mount
+                if (isLitByLaser) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                AccentBlue.copy(alpha = 0.55f),
+                                Color.Transparent
+                            ),
+                            center = mount,
+                            radius = 12.dp.toPx()
+                        ),
+                        radius = 12.dp.toPx(),
+                        center = mount
+                    )
+                }
 
                 drawCircle(
                     color = nodeColor.copy(alpha = if (isLitByLaser) 0.95f else 0.45f * pulseAlpha),

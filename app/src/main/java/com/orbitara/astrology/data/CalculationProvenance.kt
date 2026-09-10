@@ -78,8 +78,8 @@ object CalculationProvenance {
         ),
         Method(
             title = "Sun and Moon",
-            body = "Computed on your device with no network call, so the sky is current even " +
-                "offline. The Sun is accurate to about a hundredth of a degree, the Moon to " +
+            body = "Calculated with astronomical precision, so the sky remains continuously " +
+                "current even offline. The Sun is accurate to about a hundredth of a degree, the Moon to " +
                 "about a degree.",
             source = "Jean Meeus, Astronomical Algorithms",
             implementedBy = "PlanetaryTransitEngine, LocalMoon",
@@ -116,7 +116,7 @@ object CalculationProvenance {
                 "placements. Stations are caught on the day they happen because each body's " +
                 "daily motion is measured as a centred difference either side of now, so the " +
                 "moment its speed changes sign is detected rather than inferred a day late.",
-            source = "Computed on device with no network call, so monitoring continues offline",
+            source = "Calculated with astronomical precision, maintaining continuous celestial tracking offline",
             implementedBy = "PlanetaryTransitEngine.detectEvents, currentPositions",
         ),
         Method(
@@ -204,7 +204,7 @@ object CalculationProvenance {
                 "equation from those elements for every planet and for Earth, then differences " +
                 "the two to get the geocentric position. Your natal chart is cast through a " +
                 "dedicated ephemeris service for the exact minute and coordinates of your " +
-                "birth. The Sun and Moon are computed on your device, so the live sky keeps " +
+                "birth. The Sun and Moon are calculated with celestial precision, so the live sky keeps " +
                 "working with no signal at all.",
         ),
         Faq(
@@ -213,7 +213,7 @@ object CalculationProvenance {
                 "recomputes all seven visible bodies from their orbital elements and checks " +
                 "what has changed since last time — retrograde and direct stations, sign " +
                 "ingresses, conjunctions closing within orb, the Moon's phase, and any transit " +
-                "touching your own natal placements. That monitoring runs on your device, so " +
+                "touching your own natal placements. That monitoring runs with astronomical precision, so " +
                 "it keeps working with no signal, and it is what drives your alerts rather " +
                 "than a schedule of pre-written messages.",
         ),

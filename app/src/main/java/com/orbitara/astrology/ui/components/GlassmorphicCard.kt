@@ -184,26 +184,28 @@ fun IosListRow(
     leadingContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
+    onInfoClick: (() -> Unit)? = null,
     /** Overridden only by destructive rows, which must not read as ordinary settings. */
     titleColor: Color = LabelPrimary,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val backgroundAlpha by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null) 0.15f else 0f,
+    val palette = OrbitaraTheme.colors
+    val pressAlpha by animateFloatAsState(
+        targetValue = if (isPressed && onClick != null) 0.06f else 0f,
         label = "ios_row_pressed"
     )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(SystemBlack.copy(alpha = backgroundAlpha))
+            .background(palette.textPrimary.copy(alpha = pressAlpha))
             .then(
                 if (onClick != null) {
                     Modifier
                         .semantics(mergeDescendants = true) { role = Role.Button }
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 52.dp)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
@@ -223,11 +225,37 @@ fun IosListRow(
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = titleColor
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = titleColor
+                    )
+                    if (onInfoClick != null) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(OrbitaraTheme.colors.cardElevated)
+                                .border(0.6.dp, OrbitaraTheme.colors.accentGold.copy(alpha = 0.4f), androidx.compose.foundation.shape.CircleShape)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = onInfoClick
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "?",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OrbitaraTheme.colors.accentGold,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+                }
                 if (subtitle != null) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(

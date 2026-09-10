@@ -8,8 +8,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import java.time.LocalDate
 import com.orbitara.astrology.data.SubscriptionManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -265,7 +268,7 @@ fun MoonPhaseComponent(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "${moonData.illuminationPercent}% ILLUMINATED",
+                            text = "Moon Illumination: ${moonData.illuminationPercent}%",
                             style = MaterialTheme.typography.labelSmall,
                             color = LabelPrimary,
                             fontWeight = FontWeight.Bold,
@@ -293,12 +296,8 @@ fun MoonPhaseComponent(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // ☽ stays: it is the astronomical sign for the Moon, not decoration.
-                    //
-                    // The row is omitted entirely when the sign is unknown. Everything else in
-                    // this column — phase, illumination, age, direction — is computed from the
-                    // Sun-Earth-Moon geometry and is always available, so dropping one row
-                    // leaves a coherent card rather than an obviously broken one.
+                    LunarMetricRow(label = "Moon Illumination", value = "${moonData.illuminationPercent}% lit")
+                    HorizontalDivider(color = GlassThin, thickness = 0.5.dp)
                     if (moonSign != null) {
                         LunarMetricRow(label = "Moon Sign", value = "$moonSign ☽")
                         HorizontalDivider(color = GlassThin, thickness = 0.5.dp)
@@ -336,7 +335,96 @@ fun MoonPhaseComponent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // 7-Day Moon Trajectory Preview (Directly visible on Home)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "7-DAY LUNAR TRAJECTORY",
+                        style = OrbitaraEyebrow,
+                        color = LabelSecondary,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.2.sp
+                    )
+                    Text(
+                        text = "Calendar ›",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AccentGold,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                showLunarCalendar = true
+                            }
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                val today = remember { LocalDate.now() }
+                val weekTrajectory = remember(today) { getWeekLunarTrajectory(today) }
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = 1.dp)
+                ) {
+                    items(weekTrajectory) { item ->
+                        val isToday = item.dayOfWeek == "Today"
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isToday) SystemDarkGrouped else CardBackgroundSubtle)
+                                .border(
+                                    width = if (isToday) 1.dp else 0.5.dp,
+                                    color = if (isToday) AccentGold.copy(alpha = 0.6f) else GlassThin,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    showLunarCalendar = true
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = item.dayOfWeek,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isToday) AccentGold else LabelSecondary,
+                                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 11.sp
+                                )
+                                Text(
+                                    text = item.phaseSymbol,
+                                    fontSize = 15.sp,
+                                    color = LabelPrimary
+                                )
+                                Text(
+                                    text = "${item.illuminationPercent}% lit",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = LabelPrimary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 9.sp
+                                )
+                                Text(
+                                    text = item.moonSign.take(3),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = LabelTertiary,
+                                    fontSize = 9.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Action Row: "Know Moon's Impact Today" -> Redirects to Ask with ready prompt
             Row(
@@ -345,10 +433,6 @@ fun MoonPhaseComponent(
                     .clip(RoundedCornerShape(10.dp))
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        // The sign is stated to the model only when it is known. Interpolating
-                        // a default here was worse than the visible row: the model treats the
-                        // prompt as fact and writes a confident reading about a placement that
-                        // was never computed, which is a fabrication laundered through the AI.
                         val signClause = moonSign?.let { " in $it" }.orEmpty()
                         val questionPrompt = "How does today's ${moonData.phaseName} " +
                             "(${moonData.illuminationPercent}% illuminated$signClause) " +
@@ -390,101 +474,6 @@ fun MoonPhaseComponent(
                         modifier = Modifier.size(14.dp)
                     )
                 }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Daily Manifestation Guidance Card (iOS Glass Banner)
-            val isPremium = SubscriptionManager.isPremiumUser.value
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(SystemDarkGrouped)
-                    .border(0.5.dp, GlassThin, RoundedCornerShape(16.dp))
-                    .clickable {
-                        if (!isPremium) {
-                            SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Moon Insights"))
-                        }
-                    }
-                    .padding(16.dp)
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "LUNAR MANIFESTATION",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AccentIvory,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp
-                        )
-                        if (!isPremium) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "Unlock Full Ritual",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = AccentBlue,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.ChevronRight,
-                                    contentDescription = null,
-                                    tint = AccentBlue,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = moonData.manifestationTip,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LabelSecondary,
-                        lineHeight = 19.sp
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Tap target for 30-Day Lunar Horizon Calendar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        showLunarCalendar = true
-                    }
-                    .padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Explore,
-                        contentDescription = null,
-                        tint = AccentGold,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Explore 30-Day Lunar Horizon & Void Moon",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AccentGold,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = AccentGold,
-                    modifier = Modifier.size(14.dp)
-                )
             }
         }
     }

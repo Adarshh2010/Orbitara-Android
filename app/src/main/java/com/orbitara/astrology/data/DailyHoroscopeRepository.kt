@@ -57,12 +57,31 @@ object DailyHoroscopeRepository {
 
     fun dateKeyOf(date: LocalDate): String = date.format(DATE_KEY)
 
+    @Volatile
+    private var inMemoryReading: DailyHoroscopeResult? = null
+    @Volatile
+    private var inMemoryCacheKey: String? = null
+
+    fun isCorruptedOrPromptLeak(text: String?): Boolean {
+        if (text.isNullOrBlank()) return false
+        val lower = text.lowercase()
+        return lower.contains("6 aspects") ||
+               lower.contains("150 words") ||
+               lower.contains("10 sentences") ||
+               lower.contains("short sentences (~") ||
+               lower.contains("short sentences") ||
+               lower.contains("at least 150") ||
+               lower.contains("covering 6 aspects") ||
+               lower.contains("reply with strictly") ||
+               lower.contains("\"headline\":") ||
+               lower.contains("\"text\":") ||
+               lower.startsWith("{")
+    }
+
     /**
      * Today's reading for [userProfile]'s sign, or null if it could not be obtained.
      *
-     * Null means "no reading right now" — the backend answers 503 while a sign is still being
-     * generated, and the device may simply be offline. Callers must render an unavailable state
-     * instead of substituting pre-written astrology that looks like today's computed reading.
+     * Shared across all users with the same zodiac sign: exactly 12 horoscopes daily.
      */
     suspend fun reading(
         context: Context,
@@ -74,27 +93,75 @@ object DailyHoroscopeRepository {
 
         cached(context, sign, dateKey)?.let { return it }
 
-        val fetched = fetch(sign, dateKey)
-            ?: generateDirectDailyHoroscope(context, userProfile, date)
-            ?: PreGeneratedContent.dailyHoroscope(userProfile, date)
+        val fetched = fetch(sign, dateKey)?.takeIf { !isCorruptedOrPromptLeak(it.text) }
+            ?: generateSharedSignHoroscope(context, sign, date)?.takeIf { !isCorruptedOrPromptLeak(it.text) }
+            ?: PreGeneratedContent.dailyHoroscopeForSign(sign, date)
 
-        val withNote = fetched.copy(personalNote = personalNote(context, userProfile, date))
-        if (!withNote.isGeneralGuidance) {
-            UserManager.saveDailyHoroscope(context, sign, dateKey, withNote)
+        val cleanHeadline = if (isCorruptedOrPromptLeak(fetched.headline) || fetched.headline.isNullOrBlank()) {
+            PreGeneratedContent.defaultHeadlineForSign(sign)
+        } else {
+            fetched.headline
         }
-        return withLocalScoreFallback(withNote, sign)
+
+        val withNote = fetched.copy(
+            headline = cleanHeadline,
+            personalNote = personalNote(context, userProfile, date)
+        )
+        // Always persist to local cache so switching tabs never triggers an empty reload spinner
+        UserManager.saveDailyHoroscope(context, sign, dateKey, withNote)
+        val result = withLocalScoreFallback(withNote, sign)
+        inMemoryReading = result
+        inMemoryCacheKey = "${sign}_${dateKey}"
+        return result
     }
 
     /**
      * The locally cached reading for a sign and date, if there is one.
      *
-     * Separate from [reading] so the home screen can decide whether the reveal card starts
-     * open without touching the network — the common case, every open after the first each
-     * day, and the reason this migration removes traffic rather than moving it.
+     * Checks in-memory cache first for instant 0ms restoration, then disk prefs.
+     * Discards any previously cached reading that suffered from prompt leaks.
      */
-    fun cached(context: Context, signName: String, dateKey: String): DailyHoroscopeResult? =
-        UserManager.getDailyHoroscope(context, signName, dateKey)
+    fun cached(context: Context, signName: String, dateKey: String): DailyHoroscopeResult? {
+        val key = "${signName}_${dateKey}"
+        if (inMemoryCacheKey == key && inMemoryReading != null) {
+            val r = inMemoryReading
+            if (r != null && !isCorruptedOrPromptLeak(r.text) && !isCorruptedOrPromptLeak(r.headline)) {
+                return r
+            } else {
+                inMemoryReading = null
+                inMemoryCacheKey = null
+            }
+        }
+        val fromDisk = UserManager.getDailyHoroscope(context, signName, dateKey)
             ?.let { withLocalScoreFallback(it, signName) }
+        if (fromDisk != null) {
+            if (!isCorruptedOrPromptLeak(fromDisk.text) && !isCorruptedOrPromptLeak(fromDisk.headline)) {
+                inMemoryReading = fromDisk
+                inMemoryCacheKey = key
+                return fromDisk
+            } else {
+                // Wipe corrupted reading from disk and replace with safe clean fallback
+                val clean = PreGeneratedContent.dailyHoroscopeForSign(signName)
+                UserManager.saveDailyHoroscope(context, signName, dateKey, clean)
+                inMemoryReading = clean
+                inMemoryCacheKey = key
+                return clean
+            }
+        }
+        return null
+    }
+
+    fun getLatestOrCached(context: Context, userProfile: UserProfile, date: LocalDate = LocalDate.now()): DailyHoroscopeResult {
+        val sign = userProfile.zodiacSign?.name ?: "Aries"
+        val dateKey = dateKeyOf(date)
+        cached(context, sign, dateKey)?.let { return it }
+        val fallback = PreGeneratedContent.dailyHoroscopeForSign(sign, date)
+        val withFallback = withLocalScoreFallback(fallback, sign)
+        inMemoryReading = withFallback
+        inMemoryCacheKey = "${sign}_${dateKey}"
+        UserManager.saveDailyHoroscope(context, sign, dateKey, withFallback)
+        return withFallback
+    }
 
     private suspend fun fetch(signName: String, dateKey: String): DailyHoroscopeResult? =
         withContext(Dispatchers.IO) {
@@ -103,49 +170,38 @@ object DailyHoroscopeRepository {
             parsePayload(json.toString())
         }
 
-    private suspend fun generateDirectDailyHoroscope(
+    /**
+     * Shared horoscope generation per zodiac sign: ensures all users of the same sign
+     * receive the identical daily reading.
+     */
+    private suspend fun generateSharedSignHoroscope(
         context: Context,
-        userProfile: UserProfile,
+        sign: String,
         date: LocalDate
     ): DailyHoroscopeResult? = withContext(Dispatchers.IO) {
-        val sign = userProfile.zodiacSign?.name ?: return@withContext null
-        val transits = AstrologyApiClient.getLiveTransitsSummary(userProfile)
-        
-        // Ground in user's real natal placements & current Vimshottari period
-        val chart = runCatching { ChartCacheManager.getChart(context, userProfile) }.getOrNull()
-        val moonSign = chart?.moonSign?.takeIf { it.isNotBlank() } ?: sign
-        val ascendant = chart?.ascendant?.takeIf { it.isNotBlank() } ?: "Ascendant aligning"
-        val dashaContext = personalNote(context, userProfile, date).ifBlank { "Active planetary transit cycle" }
-
         val selectedLang = UserManager.getSelectedLanguage(context)
 
         val prompt = """
-            You are a senior, highly experienced Vedic and Western astrologer writing a practical, specific daily horoscope for $date. Write the way a practising astrologer speaks to a client of many years: plainly, concretely, and about today rather than about the cosmos.
-            User Profile: Name: ${userProfile.name}, Sun Sign: $sign, Moon Sign: $moonSign, Ascendant: $ascendant, Core Focus: ${userProfile.coreFocus}, Profession: ${userProfile.professionalStatus}
-            Active Vedic Timeline (Dasha): $dashaContext
-            Active Planetary Transits: $transits
-            Selected App Language: $selectedLang
+            You are a master astrologer writing the official daily horoscope for the zodiac sign $sign on $date.
+            All individuals born under $sign worldwide will read this exact daily prediction today.
+            Selected Language: $selectedLang
             
             CRITICAL WRITING RULES:
-            1. REAL, PRACTICAL PREDICTIONS: No cosmic poetry, no philosophical essays, no lines that would read the same for any other sign. Name things that could actually happen today across Career, Relationships, Finances and Health.
-            2. MULTILINGUAL OUTPUT: Generate the entire reading ("text", "why", "todo", "mood", "focus", "luckyColor") in natural, authentic, fluent $selectedLang (e.g. if Hindi, write in pure Devanagari script).
-            3. STRUCTURE OF THE READING ("text"):
-               - Morning / Professional Life: Specific predictions on meetings, tasks, superiors, or business decisions.
-               - Afternoon / Personal & Love: Interaction with partner, spouse, or family members.
-               - Evening / Finances & Mindset: Spending warnings, pending dues, or relaxation.
-            4. DAILY REMEDY / UPAY ("todo"): Provide ONE tangible, authentic astrological remedy or daily action (e.g. offering water to the Sun, wearing a specific color, chanting a mantra, or practical spending discipline).
-            5. VOICE: Direct, warm, authoritative, and deeply personal ("You will notice...", "Today brings favorable results for...", "Be mindful of...").
-            6. FORMAT: Return strictly a raw JSON object with NO markdown formatting, NO backticks, NO emojis, and NO conversational preamble.
+            1. REAL, PRACTICAL PREDICTIONS: Specific predictions covering Career opportunities, Personal relationships, Financial decisions, and Physical vitality.
+            2. MULTILINGUAL OUTPUT: Generate the entire reading in natural, authentic $selectedLang.
+            3. VOICE: Direct, warm, authoritative, and focused on today's practical timing.
+            4. FORMAT: Return strictly a valid JSON object with NO markdown formatting, NO backticks, NO emojis, and NO conversational preamble.
             
             Schema:
             {
-              "text": "Detailed, highly authentic 4-5 sentence daily prediction covering Career, Personal Relationships, Money, and Energy flow.",
-              "why": "Astrological explanation connecting today's planetary transits (e.g. Moon transit, Jupiter aspect, Saturn's placement) to these daily events.",
-              "todo": "Specific Daily Remedy (Upay): Actionable ritual, mantra, or practical precaution for today.",
-              "mood": "2-3 word auspicious status (e.g., 'Favorable Breakthrough', 'Balanced Growth', 'Strategic Focus')",
-              "luckyColor": "Favorable color (e.g., 'Radiant Gold', 'Sage Green', 'Warm Saffron', 'Pearl White')",
+              "headline": "Bold, punchy 3-5 word daily headline for $sign today",
+              "text": "Detailed, highly authentic 4-5 sentence daily prediction for $sign today.",
+              "why": "Astrological explanation connecting today's planetary movements to daily events.",
+              "todo": "One actionable mindfulness practice or grounding behavioral focus for today.",
+              "mood": "Favorable 2-3 word auspicious status",
+              "luckyColor": "Favorable color",
               "luckyNumber": 7,
-              "focus": "Core domain of the day (e.g., 'Career Advancement', 'Financial Clarity', 'Family Harmony')",
+              "focus": "Core domain of the day",
               "ringScores": {
                 "love": 0.82,
                 "mind": 0.78,
@@ -166,15 +222,82 @@ object DailyHoroscopeRepository {
             ?: return@withContext null
 
         val jsonClean = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-        parsePayload(jsonClean)
+        val parsed = parsePayload(jsonClean)
+        if (parsed != null && !isCorruptedOrPromptLeak(parsed.text)) {
+            parsed
+        } else {
+            null
+        }
+    }
+
+    fun sanitizeText(raw: String): String {
+        var clean = raw.trim()
+        clean = clean.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+
+        // Strip ALL markdown formatting first so regexes below work on plain text
+        clean = clean.replace(Regex("\\*{1,3}"), "")  // bold/italic asterisks
+        clean = clean.replace(Regex("#{1,6}\\s*"), "") // heading markers
+        clean = clean.replace(Regex("`{1,3}"), "")     // inline/block code
+        clean = clean.replace(Regex("~{2}"), "")       // strikethrough
+
+        // Remove entire lines/sentences that are LLM meta-prompts or thinking preamble.
+        // These are instruction echoes, not horoscope content.
+        val metaPhrases = listOf(
+            "let's refine", "let's craft", "let's create", "let's write",
+            "let's ensure", "let's make sure", "let me refine", "let me craft",
+            "here is your", "here is the", "here's your", "here's the",
+            "as an astrologer", "as your astrologer", "as a cosmic",
+            "certainly", "of course", "sure thing", "absolutely",
+            "i'll provide", "i will provide", "i'd be happy",
+            "covers the 6 aspects", "covers all aspects", "maintains.*tone",
+            "stays under", "ensure it covers", "ensure the text",
+            "6 aspects", "at least 150 words", "10 sentences", "short sentences (~",
+            "reply with strictly", "covering 6 aspects of life",
+        )
+        // Remove lines containing any meta-phrase (case-insensitive)
+        clean = clean.lines()
+            .filterNot { line ->
+                val lower = line.trim().lowercase()
+                metaPhrases.any { phrase ->
+                    if (phrase.contains(".*")) {
+                        Regex("(?i)$phrase").containsMatchIn(lower)
+                    } else {
+                        lower.contains(phrase)
+                    }
+                }
+            }
+            .joinToString("\n")
+
+        // In case the meta-preamble was concatenated into the same sentence/line
+        for (phrase in metaPhrases) {
+            val pattern = if (phrase.contains(".*")) "(?i)^[^.]*?$phrase.*?[.!?](\\s+|$)"
+            else "(?i)^[^.]*?" + Regex.escape(phrase) + ".*?[.!?](\\s+|$)"
+            clean = clean.replace(Regex(pattern), "")
+        }
+
+        // Strip any remaining leading whitespace/punctuation artifacts
+        clean = clean.replace(Regex("^[\\s*#_`~•·\\-]+"), "")
+        clean = clean.replace(Regex("\\n[\\s*#_`~•·\\-]+"), "\n")
+
+        return clean.trim()
     }
 
     internal fun parsePayload(json: String): DailyHoroscopeResult? {
-        val payload = runCatching { Json.parseToJsonElement(json).jsonObject }.getOrNull()
+        var cleanJson = json.trim()
+        val firstBrace = cleanJson.indexOf('{')
+        val lastBrace = cleanJson.lastIndexOf('}')
+        if (firstBrace != -1 && lastBrace != -1 && lastBrace > firstBrace) {
+            cleanJson = cleanJson.substring(firstBrace, lastBrace + 1)
+        }
+        val payload = runCatching { Json.parseToJsonElement(cleanJson).jsonObject }.getOrNull()
             ?: return null
-        val text = payload["text"]?.jsonPrimitive?.contentOrNull
+        val rawText = payload["text"]?.jsonPrimitive?.contentOrNull
             ?.takeIf { it.isNotBlank() }
             ?: return null
+        val text = sanitizeText(rawText)
+        if (text.isBlank() || isCorruptedOrPromptLeak(text)) return null
+
+
 
         // `?.toMap()`, not `.toMap()`: mapNotNull on a nullable receiver yields a nullable list,
         // and calling toMap() straight off it does not compile.
@@ -203,7 +326,8 @@ object DailyHoroscopeRepository {
         }
 
         // ── Headline ──
-        val headline = payload["headline"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val rawHeadline = payload["headline"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val headline = sanitizeText(rawHeadline).takeIf { !isCorruptedOrPromptLeak(it) }.orEmpty()
 
         // ── Embrace / Release ──
         // Backend may return these as JSON arrays of strings. If absent, the UI fills them

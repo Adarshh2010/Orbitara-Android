@@ -64,6 +64,7 @@ fun DailyCardPull(
                 cameraDistance = 16f * density
             }
             .cosmicPressable(enabled = !isFlipped && !isLoading) {
+                haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Medium)
                 onCardClick()
             },
         contentAlignment = Alignment.Center

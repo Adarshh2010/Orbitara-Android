@@ -279,24 +279,15 @@ private fun LockedReadingCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = LabelSecondary,
             )
-            Spacer(modifier = Modifier.height(12.dp))
-            Button(
-                onClick = onUnlock,
-                colors = ButtonDefaults.buttonColors(containerColor = AccentGold),
-                shape = RoundedCornerShape(CosmicRadius.Medium.dp),
+            Spacer(modifier = Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Lock,
-                    contentDescription = null,
-                    tint = SystemBlack,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Read the full reading",
-                    color = SystemBlack,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                GoldenButton(
+                    text = "Unlock Full Reading",
+                    onClick = onUnlock
                 )
             }
         }

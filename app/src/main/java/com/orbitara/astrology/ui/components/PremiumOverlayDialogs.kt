@@ -21,7 +21,6 @@ fun PremiumOverlayDialogs() {
     val showCompatibility by SubscriptionManager.showCompatibilityPaywall
 
     var showCreditsScreen by remember { mutableStateOf(false) }
-    var showWatchAdsDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(showWallet) {
         if (showWallet) {
@@ -35,33 +34,6 @@ fun PremiumOverlayDialogs() {
         if (!showPaywall) {
             showCreditsScreen = false
         }
-    }
-
-    // Back is handled by each purchase surface itself now.
-    //
-    // Every paywall is built on PremiumPaywall, which registers its own BackHandler and routes
-    // it through the same `onClose` as the close button — so a system-back exit emits the
-    // `paywall_dismissed` event that a back press previously swallowed. That was a real hole in
-    // the funnel: back is how a large share of users leave a full-screen sheet, and this host's
-    // handler set the flag directly, bypassing the tracking wrapper entirely.
-    //
-    // Composed handlers take priority innermost-first, so a paywall's handler wins over anything
-    // registered here regardless. Keeping a duplicate would mean the winner depended on
-    // composition order — which is exactly the kind of thing that silently changes.
-    //
-    // Only the rewarded-ad prompt still needs handling here, and it is an AlertDialog whose
-    // `onDismissRequest` the platform already fires on back.
-    Unit
-
-    if (showWatchAdsDialog) {
-        WatchAdsPaywallDialog(
-            onDismiss = { showWatchAdsDialog = false },
-            onNavigateToBuyCredits = {
-                showWatchAdsDialog = false
-                showCreditsScreen = true
-                SubscriptionManager.showPaywallDialog.value = true
-            }
-        )
     }
 
     AnimatedVisibility(

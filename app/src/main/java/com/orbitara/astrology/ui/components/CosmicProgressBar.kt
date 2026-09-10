@@ -1,16 +1,28 @@
 package com.orbitara.astrology.ui.components
 
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
-import com.orbitara.astrology.theme.LabelPrimary
-import com.orbitara.astrology.theme.SystemDarkGrouped
+import com.orbitara.astrology.theme.AccentGold
+import com.orbitara.astrology.theme.LabelSecondary
 
+/**
+ * Amora-grade Linked Celestial Diamond Step Indicator.
+ *
+ * Replaces generic linear progress bars with an antique astrolabe constellation track:
+ * 5 diamond starlight nodes horizontally joined by a delicate hairline stroke (0.8dp).
+ * - Completed & active steps: Solid Champagne Gold diamond (`✦`) with subtle starlight aura.
+ * - Upcoming steps: Fine hairline outline diamond (`✧`).
+ */
 @Composable
 fun CosmicProgressBar(
     currentPage: Int,
@@ -18,50 +30,116 @@ fun CosmicProgressBar(
     modifier: Modifier = Modifier,
     statusText: String? = null,
 ) {
-    // True fraction, with no head start.
-    //
-    // This read `0.20f + rawProgress * 0.80f` — the "goal gradient effect", which shows a bar
-    // already one fifth full on the first step to make the remaining work feel shorter. The
-    // problem is not the tactic, it is that the caller renders a percentage in the label right
-    // beneath it: the text said 55% while the bar drew 48.6%, and the two never agreed on any
-    // step. One of them had to be wrong, and the honest one is cheaper to keep correct.
-    //
-    // The caller now shows "Step 3 of 7", so the bar and the label are two views of the same
-    // arithmetic and cannot drift.
-    val progress by animateFloatAsState(
-        targetValue = ((currentPage + 1).toFloat() / totalPages.toFloat()).coerceIn(0f, 1f),
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessLow,
+    LinkedDiamondStepIndicator(
+        currentPage = currentPage,
+        totalPages = totalPages,
+        modifier = modifier,
+        statusText = statusText,
+    )
+}
+
+@Composable
+fun LinkedDiamondStepIndicator(
+    currentPage: Int,
+    totalPages: Int,
+    modifier: Modifier = Modifier,
+    activeColor: Color = AccentGold,
+    inactiveColor: Color = AccentGold.copy(alpha = 0.35f),
+    lineColor: Color = AccentGold.copy(alpha = 0.28f),
+    statusText: String? = null,
+) {
+    val count = totalPages.coerceAtLeast(2)
+    val safeCurrent = currentPage.coerceIn(0, count - 1)
+
+    // Breathing starlight pulse on the active diamond star
+    val infiniteTransition = rememberInfiniteTransition(label = "diamond_glow")
+    val glowPulse by infiniteTransition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
         ),
-        label = "progress",
+        label = "glow_pulse"
     )
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(SystemDarkGrouped),
+                .width(180.dp)
+                .height(20.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(fraction = progress)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(com.orbitara.astrology.theme.AccentBlue),
-            )
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val centerY = size.height / 2f
+                val startX = 12.dp.toPx()
+                val endX = size.width - 12.dp.toPx()
+                val span = endX - startX
+                val stepSpacing = span / (count - 1)
+
+                // ── Continuous Golden Hairline Connector ──
+                drawLine(
+                    color = lineColor,
+                    start = Offset(startX, centerY),
+                    end = Offset(endX, centerY),
+                    strokeWidth = 0.8.dp.toPx()
+                )
+
+                // ── Celestial Diamond Nodes ──
+                for (i in 0 until count) {
+                    val cx = startX + i * stepSpacing
+                    val isCompletedOrActive = i <= safeCurrent
+                    val isActive = i == safeCurrent
+
+                    val baseRadius = if (isActive) 5.dp.toPx() else 4.dp.toPx()
+
+                    // Starlight aura on active node
+                    if (isActive) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    activeColor.copy(alpha = 0.40f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(cx, centerY),
+                                radius = baseRadius * 2.4f * glowPulse
+                            )
+                        )
+                    }
+
+                    // 4-point celestial diamond star
+                    val path = Path().apply {
+                        moveTo(cx, centerY - baseRadius)
+                        lineTo(cx + baseRadius * 0.72f, centerY)
+                        lineTo(cx, centerY + baseRadius)
+                        lineTo(cx - baseRadius * 0.72f, centerY)
+                        close()
+                    }
+
+                    if (isCompletedOrActive) {
+                        drawPath(path, color = activeColor)
+                    } else {
+                        drawPath(
+                            path = path,
+                            color = inactiveColor,
+                            style = Stroke(width = 0.85.dp.toPx())
+                        )
+                    }
+                }
+            }
         }
+
         if (!statusText.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             androidx.compose.material3.Text(
                 text = statusText,
                 style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                color = com.orbitara.astrology.theme.LabelSecondary,
-                modifier = Modifier.padding(horizontal = 20.dp)
+                color = LabelSecondary,
             )
         }
     }
 }
+

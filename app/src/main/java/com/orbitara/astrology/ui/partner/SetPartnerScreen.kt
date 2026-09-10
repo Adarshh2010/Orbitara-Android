@@ -55,7 +55,7 @@ fun SetPartnerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0D0C14))
+            .background(SystemDarkBackground)
     ) {
         // Local atmospheric field: instant, private and reliable offline.
         Box(
@@ -114,7 +114,7 @@ fun SetPartnerScreen(
             Spacer(modifier = Modifier.height(60.dp)) // Extra push down
 
             Text(
-                text = if (existingPartner != null) "UPDATE SACRED BOND" else "WHO HOLDS YOUR HEART?",
+                text = "WHO HOLDS YOUR HEART?",
                 style = OrbitaraEyebrow,
                 color = Color(0xFFFF2D55),
                 fontSize = 12.sp,
@@ -125,9 +125,9 @@ fun SetPartnerScreen(
 
             Text(
                 text = if (existingPartner != null)
-                    "Refine your partner's celestial details to recalibrate your relationship compatibility and bond insights."
+                    "Update details for ${existingPartner.name} to see how your two souls connect."
                 else
-                    "Add their details to unlock relationship truths and celestial compatibility.",
+                    "Add their details to see how your two souls connect, where you click effortlessly, and what your bond is meant to teach you.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = LabelSecondary,
                 textAlign = TextAlign.Center,
@@ -150,7 +150,7 @@ fun SetPartnerScreen(
                         name = it
                         errorMessage = ""
                     },
-                    label = { Text("Partner's Name") },
+                    label = { Text("Their name") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     modifier = Modifier.fillMaxWidth(),
@@ -256,11 +256,11 @@ fun SetPartnerScreen(
                     text = "Lock In My Person",
                     onClick = {
                         if (name.isBlank()) {
-                            errorMessage = "Please enter their name."
+                            errorMessage = "Tell us their name first :)"
                             return@GoldenButton
                         }
                         if (day !in 1..31 || month !in 1..12 || yearText.length != 4) {
-                            errorMessage = "Please enter a valid date of birth."
+                            errorMessage = "Double-check their birthday so the stars get it right"
                             return@GoldenButton
                         }
                         val profile = PartnerProfile(
@@ -280,7 +280,7 @@ fun SetPartnerScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 
                 Text(
-                    text = "Compatibility calculated from your signs, elements, and bond facets.",
+                    text = "Where you two align, what you teach each other, and why your hearts chose this path.",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelTertiary,
                     modifier = Modifier.fillMaxWidth(),

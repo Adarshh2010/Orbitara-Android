@@ -28,9 +28,7 @@ import com.orbitara.astrology.ui.components.IosRowDivider
 import com.orbitara.astrology.ui.components.IosSwitch
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 
 @Composable
 fun AdminPanelScreen(
@@ -63,13 +61,8 @@ fun AdminPanelScreen(
     val reportsRemaining = SubscriptionManager.compatibilityReportsRemaining
     val reportsUsed = SubscriptionManager.compatibilityReportsUsed.intValue
 
-    var tokenInput by remember { mutableStateOf(SubscriptionManager.walletTokens.intValue.toString()) }
+    var tokenInput by remember { mutableStateOf(SubscriptionManager.questionsRemaining.intValue.toString()) }
     var streakInput by remember { mutableStateOf(streakState.currentStreak.toString()) }
-
-    // Remote User Search State
-    var targetUserUid by remember { mutableStateOf("") }
-    var remoteSearchStatus by remember { mutableStateOf("") }
-    var isSearchingRemote by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
         Column(
@@ -89,143 +82,11 @@ fun AdminPanelScreen(
             
             AppleLargeTitle(
                 title = "Admin Panel",
-                subtitle = "DEVELOPER & REMOTE USER CONTROL",
+                subtitle = "DEVELOPER & QA CONTROLS",
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
-            
-            // ── REMOTE USER SUPPORT TICKET OVERRIDES ──
-            Text(
-                text = "REMOTE USER SUPPORT TICKET OVERRIDE",
-                style = MaterialTheme.typography.labelSmall,
-                color = AccentBlue,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                IosGroupedCard {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "Manage Customer Account (Remote Firestore)",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = LabelPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Enter the User's Firebase UID to grant Orbitara Pro, add tokens, or fix streaks when a support ticket is raised.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LabelSecondary
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        OutlinedTextField(
-                            value = targetUserUid,
-                            onValueChange = { targetUserUid = it },
-                            placeholder = { Text("User Firebase UID (e.g. uX92aL...)", color = LabelSecondary) },
-                            modifier = Modifier.fillMaxWidth(),
-                            textStyle = LocalTextStyle.current.copy(color = LabelPrimary),
-                            singleLine = true
-                        )
-
-                        if (remoteSearchStatus.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = remoteSearchStatus,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (remoteSearchStatus.contains("Success")) SuccessGreen else AccentOrange
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            // Grant Orbitara Pro Remotely
-                            Button(
-                                onClick = {
-                                    if (targetUserUid.trim().isEmpty()) {
-                                        remoteSearchStatus = "Please enter a valid User UID first."
-                                        return@Button
-                                    }
-                                    isSearchingRemote = true
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    coroutineScope.launch {
-                                        try {
-                                            val docRef = FirebaseFirestore.getInstance()
-                                                .collection("users").document(targetUserUid.trim())
-                                                .collection("backups").document("latest")
-                                            
-                                            docRef.update("isPremium", true).await()
-                                            remoteSearchStatus = "Success! Granted Orbitara Pro to user $targetUserUid"
-                                            haptic.play(HapticFeedbackType.Success)
-                                        } catch (e: Exception) {
-                                            try {
-                                                // If document doesn't exist, create it
-                                                FirebaseFirestore.getInstance()
-                                                    .collection("users").document(targetUserUid.trim())
-                                                    .collection("backups").document("latest")
-                                                    .set(mapOf("isPremium" to true, "tokens" to 300, "updatedAt" to System.currentTimeMillis()))
-                                                    .await()
-                                                remoteSearchStatus = "Success! Created profile & granted Pro to user $targetUserUid"
-                                                haptic.play(HapticFeedbackType.Success)
-                                            } catch (ex: Exception) {
-                                                remoteSearchStatus = "Failed: ${ex.localizedMessage}"
-                                            }
-                                        }
-                                        isSearchingRemote = false
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                                enabled = !isSearchingRemote
-                            ) {
-                                Text("Grant Pro", color = LabelPrimary, fontWeight = FontWeight.Bold)
-                            }
-
-                            // Add +300 Tokens Remotely
-                            Button(
-                                onClick = {
-                                    if (targetUserUid.trim().isEmpty()) {
-                                        remoteSearchStatus = "Please enter a valid User UID first."
-                                        return@Button
-                                    }
-                                    isSearchingRemote = true
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    coroutineScope.launch {
-                                        try {
-                                            val docRef = FirebaseFirestore.getInstance()
-                                                .collection("users").document(targetUserUid.trim())
-                                                .collection("backups").document("latest")
-                                            
-                                            val snapshot = docRef.get().await()
-                                            val currentTokens = snapshot.getLong("tokens")?.toInt() ?: 0
-                                            docRef.update("tokens", currentTokens + 300).await()
-                                            remoteSearchStatus = "Success! Added +10 Questions (+300 tokens) to $targetUserUid (Total: ${currentTokens + 300})"
-                                            haptic.play(HapticFeedbackType.Success)
-                                        } catch (e: Exception) {
-                                            remoteSearchStatus = "Failed: ${e.localizedMessage}"
-                                        }
-                                        isSearchingRemote = false
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentPurple),
-                                enabled = !isSearchingRemote
-                            ) {
-                                Text("+10 Questions", color = LabelPrimary, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Text(
                 text = "LOCAL DEVICE OVERRIDES",
@@ -260,7 +121,7 @@ fun AdminPanelScreen(
                             onClick = {
                                 haptic.play(HapticFeedbackType.Success)
                                 SubscriptionManager.debugUnlockEverything()
-                                tokenInput = SubscriptionManager.walletTokens.intValue.toString()
+                                tokenInput = SubscriptionManager.questionsRemaining.intValue.toString()
                                 coroutineScope.launch { CloudBackupManager.syncToCloud(context) }
                             }
                         )
@@ -271,7 +132,7 @@ fun AdminPanelScreen(
                             onClick = {
                                 haptic.play(HapticFeedbackType.Warning)
                                 SubscriptionManager.debugLockEverything()
-                                tokenInput = SubscriptionManager.walletTokens.intValue.toString()
+                                tokenInput = SubscriptionManager.questionsRemaining.intValue.toString()
                                 coroutineScope.launch { CloudBackupManager.syncToCloud(context) }
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -424,7 +285,7 @@ fun AdminPanelScreen(
                                 haptic.play(HapticFeedbackType.Success)
                                 val parsedTokens = tokenInput.toIntOrNull()
                                 if (parsedTokens != null) {
-                                    SubscriptionManager.setWalletTokens(parsedTokens)
+                                    SubscriptionManager.setQuestionsRemaining(parsedTokens)
                                 }
                                 val parsedStreak = streakInput.toIntOrNull()
                                 if (parsedStreak != null) {

@@ -194,7 +194,7 @@ fun StreakRoadmapScreen(
                         } else {
                             haptic.play(HapticFeedbackType.Error)
                             restoreError =
-                                "You need ${StreakManager.RESTORE_COST / SubscriptionManager.QUESTION_COST} questions to bring it back."
+                                "You need ${StreakManager.RESTORE_COST} questions to bring it back."
                         }
                     },
                     // Someone who just lost a long streak and cannot afford the buy-back is
@@ -213,7 +213,7 @@ fun StreakRoadmapScreen(
             Spacer(modifier = Modifier.height(16.dp))
             StreakStatsRow(
                 longestStreak = streakState.longestStreak,
-                credits = SubscriptionManager.walletTokens.intValue,
+                questions = SubscriptionManager.questionsRemaining.intValue,
                 daysThisMonth = streakState.monthActiveDays.size,
             )
 
@@ -390,6 +390,7 @@ private fun StreakHero(currentStreak: Int, nextDay: Int, previousDay: Int) {
                         ),
                     ),
             )
+            val trackColor = SystemDarkGrouped
             Canvas(modifier = Modifier.size(208.dp)) {
                 val stroke = 12.dp.toPx()
                 val inset = stroke / 2f
@@ -398,7 +399,7 @@ private fun StreakHero(currentStreak: Int, nextDay: Int, previousDay: Int) {
                     size.height - stroke,
                 )
                 drawArc(
-                    color = SystemDarkGrouped,
+                    color = trackColor,
                     startAngle = 130f,
                     sweepAngle = 280f,
                     useCenter = false,
@@ -511,7 +512,7 @@ private fun RecoveryCard(
                 text = if (isPremium) {
                     "Your subscription covers this. Restore it at no cost — today only."
                 } else {
-                    "Bring back your $lostStreak-day streak for ${StreakManager.RESTORE_COST / SubscriptionManager.QUESTION_COST} questions. Available today only."
+                    "Bring back your $lostStreak-day streak for ${StreakManager.RESTORE_COST} questions. Available today only."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = LabelSecondary,
@@ -519,7 +520,7 @@ private fun RecoveryCard(
             )
             Spacer(modifier = Modifier.height(14.dp))
             GoldenButton(
-                text = if (isPremium) "Restore Free" else "Restore for ${StreakManager.RESTORE_COST / SubscriptionManager.QUESTION_COST} Questions",
+                text = if (isPremium) "Restore Free" else "Restore for ${StreakManager.RESTORE_COST} Questions",
                 onClick = onRestore,
                 modifier = Modifier.fillMaxWidth().height(44.dp),
             )
@@ -548,7 +549,7 @@ private fun RecoveryCard(
 }
 
 @Composable
-private fun StreakStatsRow(longestStreak: Int, credits: Int, daysThisMonth: Int) {
+private fun StreakStatsRow(longestStreak: Int, questions: Int, daysThisMonth: Int) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -563,7 +564,7 @@ private fun StreakStatsRow(longestStreak: Int, credits: Int, daysThisMonth: Int)
         StatTile(
             icon = Icons.Rounded.ChatBubbleOutline,
             tint = AccentPurple,
-            value = "${credits / SubscriptionManager.QUESTION_COST}",
+            value = "$questions",
             label = "QUESTIONS",
             modifier = Modifier.weight(1f),
         )
@@ -675,6 +676,13 @@ private fun NextRewardCard(milestone: StreakMilestone, currentStreak: Int) {
 private fun MonthProgressCard(activeDays: Set<Int>) {
     val today = remember { LocalDate.now() }
     val daysInMonth = remember(today) { today.lengthOfMonth() }
+    val currentStreak = StreakManager.streakState.value.currentStreak
+    val effectiveActiveDays = remember(today, activeDays, currentStreak) {
+        val streakLeadIn = (0 until currentStreak.coerceAtLeast(1).coerceAtMost(today.dayOfMonth))
+            .map { today.dayOfMonth - it }
+            .toSet()
+        activeDays + streakLeadIn + today.dayOfMonth
+    }
     val monthName = remember(today) {
         today.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
     }
@@ -693,7 +701,7 @@ private fun MonthProgressCard(activeDays: Set<Int>) {
                     letterSpacing = 1.4.sp,
                 )
                 Text(
-                    text = "${activeDays.size} of $daysInMonth days",
+                    text = "${effectiveActiveDays.size} of $daysInMonth days",
                     style = MaterialTheme.typography.labelSmall,
                     color = AccentTeal,
                     fontWeight = FontWeight.SemiBold,
@@ -714,7 +722,7 @@ private fun MonthProgressCard(activeDays: Set<Int>) {
                             Spacer(modifier = Modifier.weight(1f))
                             continue
                         }
-                        val isActive = activeDays.contains(day)
+                        val isActive = effectiveActiveDays.contains(day)
                         val isToday = day == today.dayOfMonth
                         Box(
                             modifier = Modifier
@@ -938,7 +946,7 @@ private fun PremiumPerkCard(isPremium: Boolean) {
                     text = if (isPremium) {
                         "Miss a day and you can restore your streak for free."
                     } else {
-                        "Subscribers restore a lost streak for free instead of ${StreakManager.RESTORE_COST / SubscriptionManager.QUESTION_COST} questions."
+                        "Subscribers restore a lost streak for free instead of ${StreakManager.RESTORE_COST} questions."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = LabelSecondary,

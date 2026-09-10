@@ -127,7 +127,7 @@ object CompatibilityPrintRenderer {
         )
     }
 
-    // ── Page 1: Title ────────────────────────────────────────────────────────
+    // ── Page 1: Title & Sacred Union Mandala ────────────────────────────────
 
     private fun drawPage1(canvas: Canvas, data: CompatibilityReportData, stock: PosterStock, w: Float, h: Float) {
         canvas.drawRect(0f, 0f, w, h, Paint().apply { color = stock.paper })
@@ -146,213 +146,325 @@ object CompatibilityPrintRenderer {
         }
         canvas.drawText("ORBITARA", w * 0.10f + h * 0.024f, h * 0.060f, wordmark)
 
-        // "COMPATIBILITY" eyebrow top-right
+        // "SYNASTRY REPORT" eyebrow top-right
         val eyebrow = Paint().apply {
             color = stock.accent
-            textSize = h * 0.010f
+            textSize = h * 0.0095f
             textAlign = Paint.Align.RIGHT
             typeface = DisplayBold
             letterSpacing = 0.42f
             isAntiAlias = true
         }
-        canvas.drawText("COMPATIBILITY", w * 0.90f, h * 0.060f, eyebrow)
+        canvas.drawText("RELATIONSHIP BOND REPORT", w * 0.90f, h * 0.060f, eyebrow)
 
-        // ── Connected orbs (decorative) ──
-        val orbY = h * 0.22f
-        val orbRadius = h * 0.045f
-        val orbGap = w * 0.18f
-        val orbPaint = Paint().apply {
+        // ── Vesica Piscis Sacred Union Mandala ──
+        val orbY = h * 0.205f
+        val sphereR = h * 0.056f
+        val orbGap = w * 0.11f
+        val leftCx = w / 2f - orbGap / 2f
+        val rightCx = w / 2f + orbGap / 2f
+
+        val ringStroke = Paint().apply {
             color = stock.accent
             style = Paint.Style.STROKE
-            strokeWidth = h * 0.002f
+            strokeWidth = h * 0.0014f
+            alpha = 180
             isAntiAlias = true
         }
-        val orbFill = Paint().apply {
+        val haloFill = Paint().apply {
             color = if (stock == PosterStock.Midnight) ROSE else stock.accent
             style = Paint.Style.FILL
-            alpha = 60
+            alpha = 45
             isAntiAlias = true
         }
-        // Left orb
-        canvas.drawCircle(w / 2f - orbGap / 2f, orbY, orbRadius, orbPaint)
-        canvas.drawCircle(w / 2f - orbGap / 2f, orbY, orbRadius * 0.6f, orbFill)
-        // Right orb
-        canvas.drawCircle(w / 2f + orbGap / 2f, orbY, orbRadius, orbPaint)
-        canvas.drawCircle(w / 2f + orbGap / 2f, orbY, orbRadius * 0.6f, orbFill)
-        // Connection line
-        val linePaint = Paint().apply {
+
+        // Left sphere (Seeker) & Right sphere (Partner)
+        canvas.drawCircle(leftCx, orbY, sphereR, ringStroke)
+        canvas.drawCircle(leftCx, orbY, sphereR * 0.65f, haloFill)
+        canvas.drawCircle(rightCx, orbY, sphereR, ringStroke)
+        canvas.drawCircle(rightCx, orbY, sphereR * 0.65f, haloFill)
+
+        // Overlapping Vesica Piscis Lens
+        val lensPath = Path().apply {
+            addCircle(leftCx, orbY, sphereR, Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(lensPath)
+        val lensFill = Paint().apply {
+            color = if (stock == PosterStock.Midnight) ROSE else stock.accent
+            style = Paint.Style.FILL
+            alpha = 75
+            isAntiAlias = true
+        }
+        canvas.drawCircle(rightCx, orbY, sphereR, lensFill)
+        canvas.restore()
+
+        // Astronomical 30-degree tick marks on the spheres
+        val tickPaint = Paint().apply {
             color = stock.accent
-            strokeWidth = h * 0.001f
-            alpha = 100
+            strokeWidth = h * 0.0008f
+            alpha = 140
             isAntiAlias = true
         }
-        canvas.drawLine(
-            w / 2f - orbGap / 2f + orbRadius, orbY,
-            w / 2f + orbGap / 2f - orbRadius, orbY,
-            linePaint
-        )
-        // Centre heart node
-        val heartPaint = Paint().apply {
+        for (i in 0 until 12) {
+            val rad = Math.toRadians((i * 30.0))
+            val cosR = kotlin.math.cos(rad).toFloat()
+            val sinR = kotlin.math.sin(rad).toFloat()
+            canvas.drawLine(
+                leftCx + cosR * sphereR * 0.92f, orbY + sinR * sphereR * 0.92f,
+                leftCx + cosR * sphereR * 1.06f, orbY + sinR * sphereR * 1.06f,
+                tickPaint
+            )
+            canvas.drawLine(
+                rightCx + cosR * sphereR * 0.92f, orbY + sinR * sphereR * 0.92f,
+                rightCx + cosR * sphereR * 1.06f, orbY + sinR * sphereR * 1.06f,
+                tickPaint
+            )
+        }
+
+        // Central vertical harmonic chord of the Vesica Piscis
+        val chordPaint = Paint().apply {
+            color = stock.accent
+            strokeWidth = h * 0.0012f
+            alpha = 200
+            isAntiAlias = true
+        }
+        val lensHalfH = sphereR * 0.85f
+        canvas.drawLine(w / 2f, orbY - lensHalfH, w / 2f, orbY + lensHalfH, chordPaint)
+
+        // Center sacred diamond node
+        val diamondR = h * 0.007f
+        val diamond = Path().apply {
+            moveTo(w / 2f, orbY - diamondR)
+            lineTo(w / 2f + diamondR * 0.75f, orbY)
+            lineTo(w / 2f, orbY + diamondR)
+            lineTo(w / 2f - diamondR * 0.75f, orbY)
+            close()
+        }
+        val nodePaint = Paint().apply {
             color = if (stock == PosterStock.Midnight) ROSE else stock.accent
             style = Paint.Style.FILL
             isAntiAlias = true
         }
-        canvas.drawCircle(w / 2f, orbY, h * 0.008f, heartPaint)
+        canvas.drawPath(diamond, nodePaint)
 
         // ── Names ──
         val namePaint = Paint().apply {
             color = stock.ink
-            textSize = h * 0.036f
+            textSize = h * 0.034f
             textAlign = Paint.Align.CENTER
             typeface = Display
+            letterSpacing = 0.04f
             isAntiAlias = true
         }
         val fullNames = "${data.userName}  &  ${data.partnerName}"
         while (namePaint.measureText(fullNames) > w * 0.80f && namePaint.textSize > h * 0.018f) {
             namePaint.textSize -= h * 0.001f
         }
-        canvas.drawText(fullNames, w / 2f, h * 0.35f, namePaint)
+        canvas.drawText(fullNames, w / 2f, h * 0.335f, namePaint)
 
         // Signs
         val signPaint = Paint().apply {
-            color = stock.subtle
-            textSize = h * 0.014f
+            color = stock.accent
+            textSize = h * 0.0125f
             textAlign = Paint.Align.CENTER
             typeface = DisplayBold
-            letterSpacing = 0.30f
+            letterSpacing = 0.35f
             isAntiAlias = true
         }
         canvas.drawText(
-            "${data.userSign.uppercase()}  ✦  ${data.partnerSign.uppercase()}",
-            w / 2f, h * 0.385f, signPaint
+            "${data.userSign.uppercase()}   ✦   ${data.partnerSign.uppercase()}",
+            w / 2f, h * 0.370f, signPaint
         )
 
-        // Hairline
+        // Ornamental gold divider with center diamond
         val rule = Paint().apply {
             color = stock.accent
-            strokeWidth = h * 0.0008f
-            alpha = 150
+            strokeWidth = h * 0.0006f
+            alpha = 140
             isAntiAlias = true
         }
-        canvas.drawLine(w / 2f - w * 0.06f, h * 0.42f, w / 2f + w * 0.06f, h * 0.42f, rule)
+        canvas.drawLine(w / 2f - w * 0.12f, h * 0.400f, w / 2f - w * 0.015f, h * 0.400f, rule)
+        canvas.drawLine(w / 2f + w * 0.015f, h * 0.400f, w / 2f + w * 0.12f, h * 0.400f, rule)
+        val centerRosette = Paint().apply {
+            color = stock.accent
+            textSize = h * 0.008f
+            textAlign = Paint.Align.CENTER
+            typeface = DisplayBold
+            isAntiAlias = true
+        }
+        canvas.drawText("✦", w / 2f, h * 0.403f, centerRosette)
 
-        // ── Score ring ──
-        val ringCy = h * 0.56f
-        val ringRadius = h * 0.10f
-        val ringStroke = h * 0.008f
+        // ── Precision Astrolabe Resonance Dial (Score Rings) ──
+        val ringCy = h * 0.545f
+        val ringRadius = h * 0.098f
+        val ringStrokeVal = h * 0.0075f
+
+        // Outer astronomical dial ring with 12 zodiac ticks
+        val outerDialPaint = Paint().apply {
+            color = stock.accent
+            style = Paint.Style.STROKE
+            strokeWidth = h * 0.0005f
+            alpha = 90
+            isAntiAlias = true
+        }
+        val dialR = ringRadius + h * 0.016f
+        canvas.drawCircle(w / 2f, ringCy, dialR, outerDialPaint)
+        for (i in 0 until 12) {
+            val rad = Math.toRadians(i * 30.0)
+            val cosR = kotlin.math.cos(rad).toFloat()
+            val sinR = kotlin.math.sin(rad).toFloat()
+            canvas.drawLine(
+                w / 2f + cosR * (dialR - h * 0.004f), ringCy + sinR * (dialR - h * 0.004f),
+                w / 2f + cosR * (dialR + h * 0.004f), ringCy + sinR * (dialR + h * 0.004f),
+                outerDialPaint
+            )
+        }
+
+        // Concentric facet arcs
         data.reading.facets.forEachIndexed { index, facet ->
-            val inset = index * (ringStroke + h * 0.004f)
+            val inset = index * (ringStrokeVal + h * 0.0035f)
             val r = ringRadius - inset
-            if (r <= ringStroke) return@forEachIndexed
+            if (r <= ringStrokeVal) return@forEachIndexed
             val colour = FACET_COLOURS[index % FACET_COLOURS.size]
-            // Background arc
+
             val bgArc = Paint().apply {
                 color = colour
-                alpha = 33
+                alpha = 35
                 style = Paint.Style.STROKE
-                strokeWidth = ringStroke
+                strokeWidth = ringStrokeVal
                 strokeCap = Paint.Cap.ROUND
                 isAntiAlias = true
             }
             val rect = RectF(w / 2f - r, ringCy - r, w / 2f + r, ringCy + r)
             canvas.drawArc(rect, 135f, 270f, false, bgArc)
-            // Score arc
+
             val fraction = ((facet.score - 50) / 48f).coerceIn(0f, 1f)
             val fgArc = Paint().apply {
                 color = colour
                 style = Paint.Style.STROKE
-                strokeWidth = ringStroke
+                strokeWidth = ringStrokeVal
                 strokeCap = Paint.Cap.ROUND
                 isAntiAlias = true
             }
             canvas.drawArc(rect, 135f, 270f * fraction, false, fgArc)
         }
 
-        // Score number in the middle
+        // Score number in center
         val scorePaint = Paint().apply {
             color = stock.ink
-            textSize = h * 0.050f
+            textSize = h * 0.048f
             textAlign = Paint.Align.CENTER
             typeface = Display
             isAntiAlias = true
         }
-        canvas.drawText("${data.reading.overall}%", w / 2f, ringCy + h * 0.018f, scorePaint)
+        canvas.drawText("${data.reading.overall}%", w / 2f, ringCy + h * 0.016f, scorePaint)
 
-        // Verdict
-        val verdictPaint = Paint().apply {
-            color = if (stock == PosterStock.Midnight) ROSE else stock.accent
-            textSize = h * 0.010f
+        // Stardust floret under score
+        val floretPaint = Paint().apply {
+            color = stock.accent
+            textSize = h * 0.009f
             textAlign = Paint.Align.CENTER
             typeface = DisplayBold
-            letterSpacing = 0.40f
             isAntiAlias = true
         }
-        canvas.drawText(data.reading.verdict.uppercase(), w / 2f, ringCy + h * 0.045f, verdictPaint)
+        canvas.drawText("✦", w / 2f, ringCy + h * 0.034f, floretPaint)
 
-        // ── Aspect ──
+        // Verdict banner in tracked bold serif
+        val verdictPaint = Paint().apply {
+            color = if (stock == PosterStock.Midnight) ROSE else stock.accent
+            textSize = h * 0.0105f
+            textAlign = Paint.Align.CENTER
+            typeface = DisplayBold
+            letterSpacing = 0.45f
+            isAntiAlias = true
+        }
+        canvas.drawText(data.reading.verdict.uppercase(), w / 2f, ringCy + h * 0.052f, verdictPaint)
+
+        // ── Aspect Badge ──
+        val aspectY = h * 0.725f
+        val aspectPillW = w * 0.44f
+        val aspectPillH = h * 0.032f
+        val aspectRect = RectF(w / 2f - aspectPillW / 2f, aspectY, w / 2f + aspectPillW / 2f, aspectY + aspectPillH)
+        val pillBg = Paint().apply {
+            color = stock.accent
+            style = Paint.Style.FILL
+            alpha = 24
+            isAntiAlias = true
+        }
+        val pillBorder = Paint().apply {
+            color = stock.accent
+            style = Paint.Style.STROKE
+            strokeWidth = h * 0.0006f
+            alpha = 110
+            isAntiAlias = true
+        }
+        canvas.drawRoundRect(aspectRect, aspectPillH / 2f, aspectPillH / 2f, pillBg)
+        canvas.drawRoundRect(aspectRect, aspectPillH / 2f, aspectPillH / 2f, pillBorder)
+
         val aspectLabel = Paint().apply {
             color = stock.accent
-            textSize = h * 0.011f
+            textSize = h * 0.0105f
             textAlign = Paint.Align.CENTER
             typeface = DisplayBold
             letterSpacing = 0.35f
             isAntiAlias = true
         }
-        canvas.drawText(data.reading.aspect.uppercase(), w / 2f, h * 0.74f, aspectLabel)
+        canvas.drawText(data.reading.aspect.uppercase(), w / 2f, aspectY + aspectPillH * 0.65f, aspectLabel)
 
+        // Aspect note in italic serif
         val aspectNote = Paint().apply {
             color = stock.subtle
-            textSize = h * 0.013f
+            textSize = h * 0.0125f
             textAlign = Paint.Align.CENTER
             typeface = DisplayItalic
             isAntiAlias = true
         }
-        drawWrappedText(canvas, data.reading.aspectNote, w / 2f, h * 0.77f, w * 0.72f, aspectNote)
+        drawWrappedText(canvas, data.reading.aspectNote, w / 2f, h * 0.775f, w * 0.72f, aspectNote)
 
-        // Title line
+        // Title line in Roman serif
         val titlePaint = Paint().apply {
             color = stock.ink
-            textSize = h * 0.018f
+            textSize = h * 0.017f
             textAlign = Paint.Align.CENTER
             typeface = DisplayItalic
             isAntiAlias = true
         }
-        canvas.drawText(data.titleLine, w / 2f, h * 0.88f, titlePaint)
+        canvas.drawText(data.titleLine, w / 2f, h * 0.880f, titlePaint)
 
         // Birth dates
         val datePaint = Paint().apply {
             color = stock.subtle
-            textSize = h * 0.010f
+            textSize = h * 0.0095f
             textAlign = Paint.Align.CENTER
             typeface = Display
-            letterSpacing = 0.10f
+            letterSpacing = 0.12f
             isAntiAlias = true
         }
         val dates = listOf(data.userBirthDate, data.partnerBirthDate)
             .filter { it.isNotBlank() }
-            .joinToString("  ·  ")
+            .joinToString("   ✦   ")
         if (dates.isNotBlank()) {
-            canvas.drawText(dates, w / 2f, h * 0.92f, datePaint)
+            canvas.drawText(dates, w / 2f, h * 0.915f, datePaint)
         }
 
-        // Page number
         drawPageNumber(canvas, 1, 4, stock, w, h)
     }
 
-    // ── Page 2: The Bond ─────────────────────────────────────────────────────
+    // ── Page 2: The Bond, Measured ───────────────────────────────────────────
 
     private fun drawPage2(canvas: Canvas, data: CompatibilityReportData, stock: PosterStock, w: Float, h: Float) {
         canvas.drawRect(0f, 0f, w, h, Paint().apply { color = stock.paper })
         if (stock == PosterStock.Midnight) drawStarfield(canvas, w, h, seed = 88L)
         drawFrame(canvas, stock, w, h)
 
-        // Section heading
+        // Section heading with ornamental wing lines
         val heading = Paint().apply {
             color = stock.accent
-            textSize = h * 0.013f
+            textSize = h * 0.0135f
             textAlign = Paint.Align.CENTER
             typeface = DisplayBold
-            letterSpacing = 0.42f
+            letterSpacing = 0.45f
             isAntiAlias = true
         }
         canvas.drawText("THE BOND, MEASURED", w / 2f, h * 0.075f, heading)
@@ -360,30 +472,61 @@ object CompatibilityPrintRenderer {
         val rule = Paint().apply {
             color = stock.accent
             strokeWidth = h * 0.0006f
-            alpha = 120
+            alpha = 140
             isAntiAlias = true
         }
-        canvas.drawLine(w / 2f - w * 0.04f, h * 0.095f, w / 2f + w * 0.04f, h * 0.095f, rule)
+        canvas.drawLine(w / 2f - w * 0.14f, h * 0.092f, w / 2f - w * 0.02f, h * 0.092f, rule)
+        canvas.drawLine(w / 2f + w * 0.02f, h * 0.092f, w / 2f + w * 0.14f, h * 0.092f, rule)
+        val centerRosette = Paint().apply {
+            color = stock.accent
+            textSize = h * 0.008f
+            textAlign = Paint.Align.CENTER
+            typeface = DisplayBold
+            isAntiAlias = true
+        }
+        canvas.drawText("✦", w / 2f, h * 0.095f, centerRosette)
 
-        // Four facets
+        // Four luxury facet cards
         val facetLabels = listOf("Passion", "Trust", "Communication", "Longevity")
         val facetHeadings = CompatibilityPoetry.allFacets.map { it.heading }
-        val startY = h * 0.14f
-        val facetHeight = h * 0.195f
+        val startY = h * 0.125f
+        val facetHeight = h * 0.200f
+        val cardMarginX = w * 0.08f
+        val cardW = w - cardMarginX * 2f
+        val cardH = facetHeight - h * 0.015f
+        val cardRadius = h * 0.008f
 
         data.reading.facets.forEachIndexed { index, facet ->
             val y = startY + index * facetHeight
             val colour = FACET_COLOURS[index % FACET_COLOURS.size]
 
-            // Mini arc gauge
+            // Luxury containment card
+            val cardRect = RectF(cardMarginX, y, cardMarginX + cardW, y + cardH)
+            val cardFill = Paint().apply {
+                color = stock.accent
+                style = Paint.Style.FILL
+                alpha = if (stock == PosterStock.Midnight) 18 else 12
+                isAntiAlias = true
+            }
+            val cardBorder = Paint().apply {
+                color = stock.accent
+                style = Paint.Style.STROKE
+                strokeWidth = h * 0.0005f
+                alpha = 60
+                isAntiAlias = true
+            }
+            canvas.drawRoundRect(cardRect, cardRadius, cardRadius, cardFill)
+            canvas.drawRoundRect(cardRect, cardRadius, cardRadius, cardBorder)
+
+            // Mini circular gauge on the left
             val arcRadius = h * 0.022f
-            val arcStroke = h * 0.004f
-            val arcCx = w * 0.12f
-            val arcCy = y + h * 0.020f
+            val arcStroke = h * 0.0035f
+            val arcCx = cardMarginX + w * 0.065f
+            val arcCy = y + cardH * 0.35f
 
             val bgArc = Paint().apply {
                 color = colour
-                alpha = 40
+                alpha = 35
                 style = Paint.Style.STROKE
                 strokeWidth = arcStroke
                 strokeCap = Paint.Cap.ROUND
@@ -402,7 +545,7 @@ object CompatibilityPrintRenderer {
             }
             canvas.drawArc(arcRect, -90f, 360f * fraction, false, fgArc)
 
-            // Score inside arc
+            // Score inside mini arc
             val arcScore = Paint().apply {
                 color = colour
                 textSize = h * 0.012f
@@ -415,17 +558,17 @@ object CompatibilityPrintRenderer {
             // Facet heading
             val fHeading = Paint().apply {
                 color = stock.ink
-                textSize = h * 0.014f
+                textSize = h * 0.0135f
                 textAlign = Paint.Align.LEFT
                 typeface = DisplayBold
                 isAntiAlias = true
             }
             canvas.drawText(
                 facetHeadings.getOrElse(index) { facetLabels[index] },
-                w * 0.20f, y + h * 0.008f, fHeading
+                cardMarginX + w * 0.13f, y + h * 0.028f, fHeading
             )
 
-            // Score percentage to the right
+            // Score percentage badge on top-right of card
             val pctPaint = Paint().apply {
                 color = colour
                 textSize = h * 0.012f
@@ -433,22 +576,22 @@ object CompatibilityPrintRenderer {
                 typeface = DisplayBold
                 isAntiAlias = true
             }
-            canvas.drawText("${facet.score}%", w * 0.88f, y + h * 0.008f, pctPaint)
+            canvas.drawText("${facet.score}%", cardMarginX + cardW - w * 0.035f, y + h * 0.028f, pctPaint)
 
             // Engine note
             val notePaint = Paint().apply {
                 color = stock.subtle
-                textSize = h * 0.011f
+                textSize = h * 0.0105f
                 textAlign = Paint.Align.LEFT
                 typeface = DisplayItalic
                 isAntiAlias = true
             }
-            canvas.drawText(facet.note, w * 0.20f, y + h * 0.032f, notePaint)
+            canvas.drawText(facet.note, cardMarginX + w * 0.13f, y + h * 0.048f, notePaint)
 
-            // Deep-dive prose
+            // Deep-dive prose inside card
             val prose = Paint().apply {
                 color = stock.ink
-                textSize = h * 0.012f
+                textSize = h * 0.0115f
                 textAlign = Paint.Align.LEFT
                 typeface = Display
                 isAntiAlias = true
@@ -456,26 +599,15 @@ object CompatibilityPrintRenderer {
             drawWrappedText(
                 canvas,
                 data.facetProse.getOrElse(index) { "" },
-                w * 0.12f, y + h * 0.060f, w * 0.76f, prose,
-                lineSpacing = h * 0.018f
+                cardMarginX + w * 0.035f, y + h * 0.078f, cardW - w * 0.07f, prose,
+                lineSpacing = h * 0.017f
             )
-
-            // Separator between facets
-            if (index < data.reading.facets.lastIndex) {
-                val sepPaint = Paint().apply {
-                    color = stock.accent
-                    alpha = 60
-                    strokeWidth = h * 0.0004f
-                    isAntiAlias = true
-                }
-                canvas.drawLine(w * 0.12f, y + facetHeight - h * 0.015f, w * 0.88f, y + facetHeight - h * 0.015f, sepPaint)
-            }
         }
 
         drawPageNumber(canvas, 2, 4, stock, w, h)
     }
 
-    // ── Page 3: Highlights & Insight ─────────────────────────────────────────
+    // ── Page 3: Highlights & Elemental Synergy ───────────────────────────────
 
     private fun drawPage3(canvas: Canvas, data: CompatibilityReportData, stock: PosterStock, w: Float, h: Float) {
         canvas.drawRect(0f, 0f, w, h, Paint().apply { color = stock.paper })
@@ -484,10 +616,10 @@ object CompatibilityPrintRenderer {
 
         val heading = Paint().apply {
             color = stock.accent
-            textSize = h * 0.013f
+            textSize = h * 0.0135f
             textAlign = Paint.Align.CENTER
             typeface = DisplayBold
-            letterSpacing = 0.42f
+            letterSpacing = 0.45f
             isAntiAlias = true
         }
         canvas.drawText("THE DEEPER STORY", w / 2f, h * 0.075f, heading)
@@ -495,168 +627,284 @@ object CompatibilityPrintRenderer {
         val rule = Paint().apply {
             color = stock.accent
             strokeWidth = h * 0.0006f
-            alpha = 120
+            alpha = 140
             isAntiAlias = true
         }
-        canvas.drawLine(w / 2f - w * 0.04f, h * 0.095f, w / 2f + w * 0.04f, h * 0.095f, rule)
+        canvas.drawLine(w / 2f - w * 0.14f, h * 0.092f, w / 2f - w * 0.02f, h * 0.092f, rule)
+        canvas.drawLine(w / 2f + w * 0.02f, h * 0.092f, w / 2f + w * 0.14f, h * 0.092f, rule)
+        val centerRosette = Paint().apply {
+            color = stock.accent
+            textSize = h * 0.008f
+            textAlign = Paint.Align.CENTER
+            typeface = DisplayBold
+            isAntiAlias = true
+        }
+        canvas.drawText("✦", w / 2f, h * 0.095f, centerRosette)
 
-        var cursorY = h * 0.14f
+        var cursorY = h * 0.130f
 
         // ── Aspect narrative ──
         val sectionLabel = Paint().apply {
             color = stock.accent
-            textSize = h * 0.010f
+            textSize = h * 0.0105f
             textAlign = Paint.Align.LEFT
             typeface = DisplayBold
-            letterSpacing = 0.30f
+            letterSpacing = 0.32f
             isAntiAlias = true
         }
-        canvas.drawText("THE ${data.reading.aspect.uppercase()}", w * 0.12f, cursorY, sectionLabel)
-        cursorY += h * 0.025f
+        canvas.drawText("✦  THE ${data.reading.aspect.uppercase()}", w * 0.10f, cursorY, sectionLabel)
+        cursorY += h * 0.022f
 
         val bodyPaint = Paint().apply {
             color = stock.ink
-            textSize = h * 0.012f
+            textSize = h * 0.0118f
             textAlign = Paint.Align.LEFT
             typeface = Display
             isAntiAlias = true
         }
-        cursorY = drawWrappedText(canvas, data.aspectNarrative, w * 0.12f, cursorY, w * 0.76f, bodyPaint, lineSpacing = h * 0.018f)
-        cursorY += h * 0.025f
+        cursorY = drawWrappedText(canvas, data.aspectNarrative, w * 0.10f, cursorY, w * 0.80f, bodyPaint, lineSpacing = h * 0.0175f)
+        cursorY += h * 0.024f
 
         // ── Element story ──
-        canvas.drawText("ELEMENTAL BALANCE", w * 0.12f, cursorY, sectionLabel)
-        cursorY += h * 0.025f
-        cursorY = drawWrappedText(canvas, data.elementStory, w * 0.12f, cursorY, w * 0.76f, bodyPaint, lineSpacing = h * 0.018f)
-        cursorY += h * 0.025f
+        canvas.drawText("✦  ELEMENTAL HARMONY", w * 0.10f, cursorY, sectionLabel)
+        cursorY += h * 0.022f
+
+        // Visual Elemental Harmony Bar Matrix
+        val elements = listOf(
+            "Fire" to Color.parseColor("#E57373"),
+            "Earth" to Color.parseColor("#81C784"),
+            "Air" to Color.parseColor("#FFD54F"),
+            "Water" to Color.parseColor("#64B5F6")
+        )
+        val barW = (w * 0.80f - 30f) / 4f
+        val barH = h * 0.008f
+        elements.forEachIndexed { i, (elem, colorInt) ->
+            val bx = w * 0.10f + i * (barW + 10f)
+            val barRect = RectF(bx, cursorY, bx + barW, cursorY + barH)
+            val elemPaint = Paint().apply {
+                this.color = colorInt
+                alpha = 200
+                style = Paint.Style.FILL
+                isAntiAlias = true
+            }
+            canvas.drawRoundRect(barRect, barH / 2f, barH / 2f, elemPaint)
+            val elemLabel = Paint().apply {
+                this.color = stock.subtle
+                textSize = h * 0.0085f
+                textAlign = Paint.Align.CENTER
+                typeface = DisplayBold
+                letterSpacing = 0.15f
+                isAntiAlias = true
+            }
+            canvas.drawText(elem.uppercase(), bx + barW / 2f, cursorY + barH + h * 0.012f, elemLabel)
+        }
+        cursorY += barH + h * 0.022f
+
+        cursorY = drawWrappedText(canvas, data.elementStory, w * 0.10f, cursorY, w * 0.80f, bodyPaint, lineSpacing = h * 0.0175f)
+        cursorY += h * 0.024f
 
         // ── AI Insight ──
         if (data.aiInsight.isNotBlank() && data.aiInsight != data.aspectNarrative) {
-            canvas.drawText("YOUR READING", w * 0.12f, cursorY, sectionLabel)
-            cursorY += h * 0.025f
+            canvas.drawText("✦  CELESTIAL INSIGHT", w * 0.10f, cursorY, sectionLabel)
+            cursorY += h * 0.022f
             val insightPaint = Paint().apply {
                 color = stock.ink
-                textSize = h * 0.012f
+                textSize = h * 0.0118f
                 textAlign = Paint.Align.LEFT
                 typeface = DisplayItalic
                 isAntiAlias = true
             }
-            cursorY = drawWrappedText(canvas, data.aiInsight, w * 0.12f, cursorY, w * 0.76f, insightPaint, lineSpacing = h * 0.018f)
-            cursorY += h * 0.025f
+            cursorY = drawWrappedText(canvas, data.aiInsight, w * 0.10f, cursorY, w * 0.80f, insightPaint, lineSpacing = h * 0.0175f)
+            cursorY += h * 0.024f
         }
 
         // ── Hold / Watch boxes ──
-        val boxTop = cursorY.coerceAtMost(h * 0.72f)
-        val boxWidth = w * 0.37f
-        val boxHeight = h * 0.16f
-        val boxRadius = h * 0.010f
+        val boxTop = cursorY.coerceAtMost(h * 0.73f)
+        val boxWidth = w * 0.385f
+        val boxHeight = h * 0.165f
+        val boxRadius = h * 0.009f
 
         // "What to hold onto" box
         val boxPaint = Paint().apply {
             color = stock.accent
-            alpha = 25
+            alpha = if (stock == PosterStock.Midnight) 22 else 14
             style = Paint.Style.FILL
             isAntiAlias = true
         }
         val boxBorder = Paint().apply {
             color = stock.accent
-            alpha = 80
+            alpha = 75
             style = Paint.Style.STROKE
             strokeWidth = h * 0.0006f
             isAntiAlias = true
         }
-        val holdRect = RectF(w * 0.08f, boxTop, w * 0.08f + boxWidth, boxTop + boxHeight)
+        val holdRect = RectF(w * 0.09f, boxTop, w * 0.09f + boxWidth, boxTop + boxHeight)
         canvas.drawRoundRect(holdRect, boxRadius, boxRadius, boxPaint)
         canvas.drawRoundRect(holdRect, boxRadius, boxRadius, boxBorder)
 
         val boxLabel = Paint().apply {
             color = stock.accent
-            textSize = h * 0.009f
+            textSize = h * 0.0095f
             textAlign = Paint.Align.LEFT
             typeface = DisplayBold
-            letterSpacing = 0.25f
+            letterSpacing = 0.28f
             isAntiAlias = true
         }
-        canvas.drawText("WHAT TO HOLD ONTO", w * 0.10f, boxTop + h * 0.020f, boxLabel)
+        canvas.drawText("WHAT TO HOLD ONTO", w * 0.11f, boxTop + h * 0.022f, boxLabel)
         val boxBody = Paint().apply {
             color = stock.ink
-            textSize = h * 0.010f
+            textSize = h * 0.0105f
             textAlign = Paint.Align.LEFT
             typeface = Display
             isAntiAlias = true
         }
-        drawWrappedText(canvas, data.holdOnto, w * 0.10f, boxTop + h * 0.040f, boxWidth - w * 0.04f, boxBody, lineSpacing = h * 0.015f)
+        drawWrappedText(canvas, data.holdOnto, w * 0.11f, boxTop + h * 0.044f, boxWidth - w * 0.04f, boxBody, lineSpacing = h * 0.0155f)
 
         // "What to watch for" box
-        val watchRect = RectF(w * 0.08f + boxWidth + w * 0.04f, boxTop, w * 0.92f, boxTop + boxHeight)
+        val watchRect = RectF(w * 0.09f + boxWidth + w * 0.05f, boxTop, w * 0.91f, boxTop + boxHeight)
         canvas.drawRoundRect(watchRect, boxRadius, boxRadius, boxPaint)
         canvas.drawRoundRect(watchRect, boxRadius, boxRadius, boxBorder)
-        canvas.drawText("WHAT TO WATCH FOR", w * 0.08f + boxWidth + w * 0.06f, boxTop + h * 0.020f, boxLabel)
-        drawWrappedText(canvas, data.watchFor, w * 0.08f + boxWidth + w * 0.06f, boxTop + h * 0.040f, boxWidth - w * 0.04f, boxBody, lineSpacing = h * 0.015f)
+        canvas.drawText("WHAT TO WATCH FOR", w * 0.09f + boxWidth + w * 0.07f, boxTop + h * 0.022f, boxLabel)
+        drawWrappedText(canvas, data.watchFor, w * 0.09f + boxWidth + w * 0.07f, boxTop + h * 0.044f, boxWidth - w * 0.04f, boxBody, lineSpacing = h * 0.0155f)
 
         drawPageNumber(canvas, 3, 4, stock, w, h)
     }
 
-    // ── Page 4: Closing ──────────────────────────────────────────────────────
+    // ── Page 4: Closing & Archival Certification ─────────────────────────────
 
     private fun drawPage4(canvas: Canvas, data: CompatibilityReportData, stock: PosterStock, w: Float, h: Float) {
         canvas.drawRect(0f, 0f, w, h, Paint().apply { color = stock.paper })
         if (stock == PosterStock.Midnight) drawStarfield(canvas, w, h, seed = 111L)
         drawFrame(canvas, stock, w, h)
 
-        // Decorative orb cluster
-        val orbY = h * 0.22f
-        val orbPaint = Paint().apply {
+        // The Orbitara Celestial Seal of Union
+        val sealCy = h * 0.20f
+        val sealR = h * 0.055f
+
+        // Concentric astronomical rings
+        val sealRing = Paint().apply {
+            color = stock.accent
+            style = Paint.Style.STROKE
+            strokeWidth = h * 0.0008f
+            alpha = 140
+            isAntiAlias = true
+        }
+        canvas.drawCircle(w / 2f, sealCy, sealR, sealRing)
+        sealRing.alpha = 80
+        canvas.drawCircle(w / 2f, sealCy, sealR * 0.68f, sealRing)
+        sealRing.alpha = 40
+        canvas.drawCircle(w / 2f, sealCy, sealR * 1.35f, sealRing)
+
+        // 8-directional star rays
+        val rayPaint = Paint().apply {
+            color = stock.accent
+            strokeWidth = h * 0.0006f
+            alpha = 100
+            isAntiAlias = true
+        }
+        for (i in 0 until 8) {
+            val rad = Math.toRadians(i * 45.0)
+            val cosR = kotlin.math.cos(rad).toFloat()
+            val sinR = kotlin.math.sin(rad).toFloat()
+            canvas.drawLine(
+                w / 2f + cosR * sealR * 0.68f, sealCy + sinR * sealR * 0.68f,
+                w / 2f + cosR * sealR * 1.35f, sealCy + sinR * sealR * 1.35f,
+                rayPaint
+            )
+        }
+
+        // Central diamond seal
+        val nodePaint = Paint().apply {
             color = if (stock == PosterStock.Midnight) ROSE else stock.accent
-            alpha = 35
             style = Paint.Style.FILL
             isAntiAlias = true
         }
-        canvas.drawCircle(w / 2f, orbY, h * 0.06f, orbPaint)
-        orbPaint.alpha = 20
-        canvas.drawCircle(w / 2f, orbY, h * 0.10f, orbPaint)
-        orbPaint.alpha = 10
-        canvas.drawCircle(w / 2f, orbY, h * 0.14f, orbPaint)
-        val orbRing = Paint().apply {
-            color = stock.accent
-            alpha = 60
-            style = Paint.Style.STROKE
-            strokeWidth = h * 0.001f
-            isAntiAlias = true
+        val diamondR = h * 0.008f
+        val diamond = Path().apply {
+            moveTo(w / 2f, sealCy - diamondR)
+            lineTo(w / 2f + diamondR * 0.75f, sealCy)
+            lineTo(w / 2f, sealCy + diamondR)
+            lineTo(w / 2f - diamondR * 0.75f, sealCy)
+            close()
         }
-        canvas.drawCircle(w / 2f, orbY, h * 0.06f, orbRing)
+        canvas.drawPath(diamond, nodePaint)
 
         // Closing blessing
         val blessingPaint = Paint().apply {
             color = stock.ink
-            textSize = h * 0.014f
+            textSize = h * 0.015f
             textAlign = Paint.Align.CENTER
-            typeface = Display
+            typeface = DisplayItalic
             isAntiAlias = true
         }
-        drawWrappedText(canvas, data.closingBlessing, w / 2f, h * 0.42f, w * 0.68f, blessingPaint, lineSpacing = h * 0.022f, centered = true)
+        drawWrappedText(canvas, data.closingBlessing, w / 2f, h * 0.38f, w * 0.68f, blessingPaint, lineSpacing = h * 0.024f, centered = true)
 
-        // Hairline
+        // Ornamental gold divider
         val rule = Paint().apply {
             color = stock.accent
             strokeWidth = h * 0.0006f
-            alpha = 120
+            alpha = 140
             isAntiAlias = true
         }
-        canvas.drawLine(w / 2f - w * 0.05f, h * 0.68f, w / 2f + w * 0.05f, h * 0.68f, rule)
+        canvas.drawLine(w / 2f - w * 0.10f, h * 0.62f, w / 2f - w * 0.02f, h * 0.62f, rule)
+        canvas.drawLine(w / 2f + w * 0.02f, h * 0.62f, w / 2f + w * 0.10f, h * 0.62f, rule)
+        val centerRosette = Paint().apply {
+            color = stock.accent
+            textSize = h * 0.008f
+            textAlign = Paint.Align.CENTER
+            typeface = DisplayBold
+            isAntiAlias = true
+        }
+        canvas.drawText("✦", w / 2f, h * 0.623f, centerRosette)
 
         // Methodology
         val methPaint = Paint().apply {
             color = stock.subtle
-            textSize = h * 0.009f
+            textSize = h * 0.0092f
             textAlign = Paint.Align.CENTER
             typeface = Display
             letterSpacing = 0.05f
             isAntiAlias = true
         }
-        drawWrappedText(canvas, data.methodology, w / 2f, h * 0.72f, w * 0.72f, methPaint, lineSpacing = h * 0.014f, centered = true)
+        drawWrappedText(canvas, data.methodology, w / 2f, h * 0.66f, w * 0.72f, methPaint, lineSpacing = h * 0.0145f, centered = true)
 
-        // ── Orbitara lockup ──
+        // ── Archival Folio Verification Stamp ──
+        val stampW = w * 0.52f
+        val stampH = h * 0.048f
+        val stampTop = h * 0.78f
+        val stampRect = RectF(w / 2f - stampW / 2f, stampTop, w / 2f + stampW / 2f, stampTop + stampH)
+        val stampBorder = Paint().apply {
+            color = stock.accent
+            style = Paint.Style.STROKE
+            strokeWidth = h * 0.0006f
+            alpha = 100
+            isAntiAlias = true
+        }
+        canvas.drawRoundRect(stampRect, h * 0.004f, h * 0.004f, stampBorder)
+
+        val stampTitle = Paint().apply {
+            color = stock.accent
+            textSize = h * 0.0075f
+            textAlign = Paint.Align.CENTER
+            typeface = DisplayBold
+            letterSpacing = 0.32f
+            isAntiAlias = true
+        }
+        canvas.drawText("ORBITARA ARCHIVAL BOND VERIFICATION", w / 2f, stampTop + h * 0.018f, stampTitle)
+
+        val stampHash = Paint().apply {
+            color = stock.subtle
+            textSize = h * 0.007f
+            textAlign = Paint.Align.CENTER
+            typeface = Display
+            letterSpacing = 0.22f
+            isAntiAlias = true
+        }
+        val userHash = (data.userName.hashCode() and 0xFFFF).toString(16).uppercase().padStart(4, '0')
+        val partnerHash = (data.partnerName.hashCode() and 0xFFFF).toString(16).uppercase().padStart(4, '0')
+        canvas.drawText("REF: ORB-BOND-$userHash-$partnerHash · CLASS I ALIGNMENT", w / 2f, stampTop + h * 0.034f, stampHash)
+
+        // Orbitara lockup
         val lockupWord = Paint().apply {
             color = stock.accent
             textSize = h * 0.0125f
@@ -670,7 +918,7 @@ object CompatibilityPrintRenderer {
         val markGap = h * 0.009f
         val lockupWidth = markDiam + markGap + wordmarkWidth
         val lockupLeft = w / 2f - lockupWidth / 2f
-        val baselineY = h * 0.90f
+        val baselineY = h * 0.89f
 
         drawOrbitaraMark(canvas, lockupLeft + markDiam / 2f, baselineY - lockupWord.textSize * 0.35f, markDiam, stock.accent)
         canvas.drawText("ORBITARA", lockupLeft + markDiam + markGap, baselineY, lockupWord)
@@ -685,9 +933,61 @@ object CompatibilityPrintRenderer {
             alpha = 180
             isAntiAlias = true
         }
-        canvas.drawText("orbitara.app", w / 2f, h * 0.935f, urlPaint)
+        canvas.drawText("orbitara.app", w / 2f, h * 0.925f, urlPaint)
 
         drawPageNumber(canvas, 4, 4, stock, w, h)
+    }
+
+    private fun drawFrame(canvas: Canvas, stock: PosterStock, w: Float, h: Float) {
+        val outerInset = w * 0.045f
+        val innerInset = w * 0.052f
+
+        val outerPaint = Paint().apply {
+            color = stock.accent
+            style = Paint.Style.STROKE
+            strokeWidth = h * 0.0009f
+            alpha = 140
+            isAntiAlias = true
+        }
+        val innerPaint = Paint().apply {
+            color = stock.accent
+            style = Paint.Style.STROKE
+            strokeWidth = h * 0.0004f
+            alpha = 80
+            isAntiAlias = true
+        }
+        // Outer hairline
+        canvas.drawRect(outerInset, outerInset, w - outerInset, h - outerInset, outerPaint)
+        // Inner fine hairline
+        canvas.drawRect(innerInset, innerInset, w - innerInset, h - innerInset, innerPaint)
+
+        // Corner rosette diamonds (✦)
+        val rosettePaint = Paint().apply {
+            color = stock.accent
+            textSize = h * 0.009f
+            textAlign = Paint.Align.CENTER
+            typeface = DisplayBold
+            alpha = 180
+            isAntiAlias = true
+        }
+        canvas.drawText("✦", outerInset, outerInset - h * 0.004f, rosettePaint)
+        canvas.drawText("✦", w - outerInset, outerInset - h * 0.004f, rosettePaint)
+        canvas.drawText("✦", outerInset, h - outerInset + h * 0.012f, rosettePaint)
+        canvas.drawText("✦", w - outerInset, h - outerInset + h * 0.012f, rosettePaint)
+
+        // Subtle archival technical legend in margins
+        val legendPaint = Paint().apply {
+            color = stock.subtle
+            textSize = h * 0.0065f
+            textAlign = Paint.Align.LEFT
+            typeface = Display
+            letterSpacing = 0.35f
+            alpha = 120
+            isAntiAlias = true
+        }
+        canvas.drawText("ORBITARA · RELATIONSHIP ARCHIVE", outerInset + h * 0.012f, outerInset - h * 0.004f, legendPaint)
+        legendPaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText("CELESTIAL HARMONICS FOLIO", w - outerInset - h * 0.012f, outerInset - h * 0.004f, legendPaint)
     }
 
     // ── Shared Utilities ─────────────────────────────────────────────────────
@@ -742,18 +1042,6 @@ object CompatibilityPrintRenderer {
             isAntiAlias = true
         }
         canvas.drawText("$current / $total", w / 2f, h * 0.97f, paint)
-    }
-
-    private fun drawFrame(canvas: Canvas, stock: PosterStock, w: Float, h: Float) {
-        val inset = w * 0.055f
-        val paint = Paint().apply {
-            color = stock.accent
-            style = Paint.Style.STROKE
-            strokeWidth = h * 0.0007f
-            alpha = 100
-            isAntiAlias = true
-        }
-        canvas.drawRect(inset, inset, w - inset, h - inset, paint)
     }
 
     private fun drawStarfield(canvas: Canvas, w: Float, h: Float, seed: Long) {

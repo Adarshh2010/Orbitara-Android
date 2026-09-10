@@ -42,14 +42,87 @@ async function getProkeralaToken() {
 /**
  * Validates coordinate and datetime parameters securely.
  */
-const COORD_RE = /^-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?$/;
 const DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}([+-]\d{2}:\d{2}|Z)?$/;
 
+function isValidCoordinate(str) {
+  if (typeof str !== 'string') return false;
+  const parts = str.split(',');
+  if (parts.length !== 2) return false;
+  const lat = Number(parts[0]);
+  const lon = Number(parts[1]);
+  return !isNaN(lat) && !isNaN(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+}
+
+function isValidDateTime(str) {
+  if (typeof str !== 'string') return false;
+  return DATETIME_RE.test(str);
+}
+
 function validateProkeralaParams(params) {
-  if (params.coordinates && !COORD_RE.test(params.coordinates)) return false;
-  if (params.datetime && !DATETIME_RE.test(params.datetime)) return false;
-  if (params.ayanamsa && !/^\d$/.test(params.ayanamsa)) return false;
+  if (!params || typeof params !== 'object') return false;
+  if (params.coordinates && !isValidCoordinate(params.coordinates)) return false;
+  if (params.datetime && !isValidDateTime(params.datetime)) return false;
+  if (params.ayanamsa && !/^\d+$/.test(String(params.ayanamsa))) return false;
   return true;
+}
+
+const ALLOWED_PROXY_PATHS = new Set(['/planet-position', '/kundli-matching']);
+
+function validateProkeralaProxyRequest(rawPath, params) {
+  if (!rawPath || typeof rawPath !== 'string') {
+    return { valid: false, error: 'Path required' };
+  }
+  // Disallow path traversal sequences
+  if (rawPath.includes('..') || rawPath.includes('%2e') || rawPath.includes('%2E')) {
+    return { valid: false, error: 'Path traversal disallowed' };
+  }
+
+  const normalizedPath = '/' + rawPath.replace(/^\/+/, '').trim();
+  if (!ALLOWED_PROXY_PATHS.has(normalizedPath)) {
+    return { valid: false, error: 'Endpoint not supported' };
+  }
+
+  if (!params || typeof params !== 'object') {
+    return { valid: false, error: 'Missing request parameters' };
+  }
+
+  const sanitizedParams = {};
+
+  if (normalizedPath === '/planet-position') {
+    if (!isValidCoordinate(params.coordinates)) {
+      return { valid: false, error: 'Invalid coordinates (must be lat,lon within bounds)' };
+    }
+    if (!isValidDateTime(params.datetime)) {
+      return { valid: false, error: 'Invalid datetime format (must be ISO-8601)' };
+    }
+    sanitizedParams.coordinates = params.coordinates;
+    sanitizedParams.datetime = params.datetime;
+    if (params.ayanamsa) {
+      if (!/^\d+$/.test(String(params.ayanamsa))) {
+        return { valid: false, error: 'Invalid ayanamsa' };
+      }
+      sanitizedParams.ayanamsa = String(params.ayanamsa);
+    }
+  } else if (normalizedPath === '/kundli-matching') {
+    if (!isValidCoordinate(params.girlCoordinates) || !isValidCoordinate(params.boyCoordinates)) {
+      return { valid: false, error: 'Invalid girl or boy coordinates' };
+    }
+    if (!isValidDateTime(params.girlDob) || !isValidDateTime(params.boyDob)) {
+      return { valid: false, error: 'Invalid girl or boy datetime format' };
+    }
+    sanitizedParams.girlCoordinates = params.girlCoordinates;
+    sanitizedParams.girlDob = params.girlDob;
+    sanitizedParams.boyCoordinates = params.boyCoordinates;
+    sanitizedParams.boyDob = params.boyDob;
+    if (params.ayanamsa) {
+      if (!/^\d+$/.test(String(params.ayanamsa))) {
+        return { valid: false, error: 'Invalid ayanamsa' };
+      }
+      sanitizedParams.ayanamsa = String(params.ayanamsa);
+    }
+  }
+
+  return { valid: true, normalizedPath, sanitizedParams };
 }
 
 /**
@@ -101,8 +174,9 @@ async function fetchProkeralaJson(path, params) {
 }
 
 async function proxyProkerala(res, path, params) {
-  if (!validateProkeralaParams(params)) {
-    return res.status(400).json({ error: 'Malformed coordinates or datetime' });
+  const validation = validateProkeralaProxyRequest(path, params);
+  if (!validation.valid) {
+    return res.status(400).json({ error: validation.error });
   }
 
   const token = await getProkeralaToken();
@@ -110,7 +184,7 @@ async function proxyProkerala(res, path, params) {
     return res.status(503).json({ error: 'Astrology provider not configured' });
   }
 
-  const url = `${PROKERALA_BASE}${path}?${new URLSearchParams(params).toString()}`;
+  const url = `${PROKERALA_BASE}${validation.normalizedPath}?${new URLSearchParams(validation.sanitizedParams).toString()}`;
   const upstream = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   const text = await upstream.text();
 
@@ -130,5 +204,8 @@ module.exports = {
   fetchProkeralaJson,
   fetchProkeralaJsonWithCache,
   proxyProkerala,
-  validateProkeralaParams
+  validateProkeralaParams,
+  validateProkeralaProxyRequest,
+  isValidCoordinate,
+  isValidDateTime
 };

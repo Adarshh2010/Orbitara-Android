@@ -234,19 +234,29 @@ fun WeeklyForecastGraph(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(
-                                text = "$dayName · $selectedRuler ($selectedDeity)",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = LabelPrimary,
-                                fontWeight = FontWeight.Bold
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f, fill = false)
+                        ) {
+                            com.orbitara.astrology.ui.components.CelestialPlanetCanvas(
+                                planetName = selectedRuler,
+                                size = 36.dp
                             )
-                            if (matchedPlanet != null) {
+                            Column {
                                 Text(
-                                    text = "In House ${matchedPlanet.house} (${matchedPlanet.rasiName})${if (matchedPlanet.isRetrograde) " · Retrograde" else ""}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = AccentBlue
+                                    text = "$dayName · $selectedRuler ($selectedDeity)",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = LabelPrimary,
+                                    fontWeight = FontWeight.Bold
                                 )
+                                if (matchedPlanet != null) {
+                                    Text(
+                                        text = "In House ${matchedPlanet.house} (${matchedPlanet.rasiName})${if (matchedPlanet.isRetrograde) " · Retrograde" else ""}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = AccentBlue
+                                    )
+                                }
                             }
                         }
                         Text(

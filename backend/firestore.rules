@@ -11,7 +11,7 @@ service cloud.firestore {
     // Fields only the server (Admin SDK via Cloud Functions) may ever set or change.
     function protectedKeys() {
       return [
-        'credits', 'isPremium', 'premiumExpiresAtMs', 'premiumProductId',
+        'questions', 'credits', 'isPremium', 'premiumExpiresAtMs', 'premiumProductId',
         'natalChartUnlocked', 'compatibilityReportsRemaining', 'compatibilityUsed',
         'adRewardDate', 'adRewardCount'
       ];
@@ -38,7 +38,9 @@ service cloud.firestore {
       allow read: if isOwner(userId);
       // Client can ONLY write non-protected fields (like preferences or old backup shape fields)
       allow create, update: if isOwner(userId) && noProtectedWrite();
-      allow delete: if isOwner(userId);
+      // Account deletion must be processed authoritatively through DELETE /account-data
+      // to recursively clean up subcollections, ledger, and Auth without credit reset loops.
+      allow delete: if false;
 
       // New Immutable Ledger 
       match /ledger/{transactionId} {

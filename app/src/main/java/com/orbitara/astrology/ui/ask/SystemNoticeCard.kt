@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.R
 import com.orbitara.astrology.data.SubscriptionManager
+import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.AccentTeal
 import com.orbitara.astrology.theme.CosmicRadius
 import com.orbitara.astrology.theme.LabelPrimary
@@ -43,6 +44,7 @@ import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.LabelTertiary
 import com.orbitara.astrology.theme.SeparatorColor
 import com.orbitara.astrology.theme.StardustGold
+import com.orbitara.astrology.ui.components.CosmicRefreshIcon
 import com.orbitara.astrology.theme.SystemDarkElevated
 import com.orbitara.astrology.theme.SystemDarkGrouped
 import com.orbitara.astrology.theme.pressable
@@ -265,18 +267,25 @@ private fun NoticeAction(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (filled) Color.Black else AccentTeal,
-                modifier = Modifier.size(15.dp),
-            )
+            if (icon == Icons.Rounded.Refresh) {
+                CosmicRefreshIcon(
+                    tint = if (filled) Color.Black else AccentGold,
+                    modifier = Modifier.size(15.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (filled) Color.Black else AccentGold,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
             Spacer(modifier = Modifier.width(6.dp))
         }
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (filled) Color.Black else AccentTeal,
+            color = if (filled) Color.Black else AccentGold,
             fontWeight = FontWeight.SemiBold,
         )
     }

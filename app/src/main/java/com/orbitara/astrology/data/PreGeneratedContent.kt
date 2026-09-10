@@ -5,18 +5,18 @@ import com.orbitara.astrology.R
 object PreGeneratedContent {
 
     private val dailyGuidanceBySign = mapOf(
-        "Aries" to "Today brings positive momentum in your professional life. An important task or discussion with superiors will lean in your favor by afternoon. In business, double-check contracts before signing. Personal life remains harmonious, but avoid impulsive arguments over small domestic matters in the evening. Finances are steady, though unexpected expenses regarding travel or gadgets may arise. Favorable Color: Warm Red / Saffron. Daily Remedy: Offer fresh water to the Sun in the morning for enhanced vitality and focus.",
-        "Taurus" to "A productive and reassuring day for career and financial planning. Steady effort will be recognized at work, and pending payments or dues are likely to clear. In love and family life, your partner will offer strong emotional support—plan a quiet dinner together. Health is sound, but watch your diet and avoid heavy street food today. Favorable Color: Soft Cream Ivory. Daily Remedy: Keep a white fragrant flower or natural sandalwood near your workspace for Venusian harmony.",
-        "Gemini" to "Favorable day for communications, networking, and creative presentations. A new contact or email received before noon may open doors to a fresh opportunity. Be mindful of multitasking—finishing one priority yields immediate financial relief. In relationships, honest and clear dialogue will resolve a lingering misunderstanding. Health remains energetic. Favorable Color: Emerald Green. Daily Remedy: Feed green grass to cows or water a sacred Tulsi plant for Mercury's sharp intellect.",
-        "Cancer" to "A day of intuitive clarity and domestic comfort. At work, your calm and composed nature will help resolve a workplace tension. Financial matters require conservative planning—avoid high-risk speculative investments today. Family support will be your greatest strength this evening. Take time to relax and stay hydrated. Favorable Color: Pearl Silver / White. Daily Remedy: Drink water from a silver cup or offer raw milk to Shiva Lingam for peace of mind.",
-        "Leo" to "Your leadership and creative authority shine brightly today. Seniors and colleagues will look to you for direction on a critical project. If dealing with government or administrative tasks, success is indicated. On the personal front, spend quality time with loved ones and avoid dominating family conversations. Health is vigorous. Favorable Color: Radiant Gold. Daily Remedy: Chant Aditya Hridaya Stotram or offer red vermilion water to the rising Sun.",
-        "Virgo" to "A highly organized and detail-oriented day. You will successfully clear pending backlogs and bring order to your finances. Those seeking new job opportunities or promotions will receive encouraging news. In relationships, avoid over-analyzing your partner's words—warmth matters more than precision. Maintain good posture during work. Favorable Color: Sage Green. Daily Remedy: Donate green lentils (moong dal) or feed grains to birds in the morning.",
-        "Libra" to "Balance, diplomacy, and profitable partnerships define your day. A business collaboration or joint venture will make promising progress. Financial gains through creative work or secondary sources are indicated. In love, romance is highlighted—an honest gesture of affection will strengthen your bond. Health is stable. Favorable Color: Pastel Blue / Rose. Daily Remedy: Wear clean white or pastel clothes and apply natural rose fragrance.",
-        "Scorpio" to "A powerful day for breakthroughs and overcoming obstacles. Your focus is sharp, allowing you to solve complex technical or strategic problems that others struggled with. Keep business plans confidential until executed. In relationships, deep emotional bonding is favored—speak from the heart. Avoid spicy foods today. Favorable Color: Deep Terracotta / Maroon. Daily Remedy: Recite Hanuman Chalisa or chant 'Om Namah Shivaya' for courage and invulnerability.",
-        "Sagittarius" to "An optimistic, expansive day filled with good fortune and learning. Opportunities regarding higher education, travel, or long-term investments will present themselves. Your guidance will be sought by friends or younger colleagues. Domestic atmosphere remains joyful and supportive. Moderate exercise will keep energy high. Favorable Color: Warm Yellow / Saffron. Daily Remedy: Apply a small saffron (kesar) tilak on your forehead and seek blessings from elders.",
-        "Capricorn" to "A rewarding day for career ambitions and long-term milestones. Hard work done in the past will yield tangible recognition or financial stability. A senior authority figure will support your vision. In family life, fulfill your domestic commitments on time to avoid friction. Stay active to prevent stiffness. Favorable Color: Slate Blue / Charcoal. Daily Remedy: Light a mustard oil lamp under a Peepal tree or feed black dogs for Saturn's blessings.",
-        "Aquarius" to "An inventive and socially rewarding day. Innovative solutions will earn you appreciation from peers and clients. Teamwork and group discussions will be especially fruitful. Financial inflows look promising, but avoid impulsive online shopping. An old friend may reach out with exciting news. Favorable Color: Celestial Azure / Electric Blue. Daily Remedy: Help someone in need or feed birds in the morning for mental peace.",
-        "Pisces" to "Intuition and creative imagination are at their peak today. You will find clarity regarding an important personal or artistic decision. At work, follow your instincts—they will guide you through complex interpersonal dynamics. Financial situation improves steadily. In romance, warmth and compassion create deep harmony. Favorable Color: Sea Green / Aquamarine. Daily Remedy: Feed soaked chickpeas or bananas to cows or water a yellow flowering plant."
+        "Aries" to "Today brings positive momentum in your professional life. An important task or discussion with superiors will lean in your favor by afternoon. In business, double-check contracts before signing. Personal life remains harmonious, but avoid impulsive arguments over small domestic matters in the evening. Finances are steady, though unexpected expenses regarding travel or gadgets may arise. Favorable Color: Warm Terracotta. Focus Practice: Take 5 minutes of quiet breathwork before major conversations to balance bold initiative with thoughtful composure.",
+        "Taurus" to "A productive and reassuring day for career and financial planning. Steady effort will be recognized at work, and pending payments or dues are likely to clear. In love and family life, your partner will offer strong emotional support—plan a quiet dinner together. Health is sound, but watch your diet and prioritize clean nutrition today. Favorable Color: Soft Cream Ivory. Focus Practice: Take a grounding walk in nature or declutter your workspace to invite calm, steady focus.",
+        "Gemini" to "Favorable day for communications, networking, and creative presentations. A new contact or email received before noon may open doors to a fresh opportunity. Be mindful of multitasking—finishing one priority yields immediate financial relief. In relationships, honest and clear dialogue will resolve a lingering misunderstanding. Health remains energetic. Favorable Color: Emerald Green. Focus Practice: Journal your morning thoughts for 5 minutes to channel scattered curiosity into sharp, singular focus.",
+        "Cancer" to "A day of intuitive clarity and domestic comfort. At work, your calm and composed nature will help resolve a workplace tension. Financial matters require conservative planning—avoid high-risk speculative investments today. Family support will be your greatest strength this evening. Take time to relax and stay hydrated. Favorable Color: Pearl Silver / White. Focus Practice: Set clear boundaries around your evening time with a relaxing, screen-free wind-down ritual.",
+        "Leo" to "Your leadership and creative authority shine brightly today. Seniors and colleagues will look to you for direction on a critical project. If dealing with government or administrative tasks, success is indicated. On the personal front, spend quality time with loved ones and avoid dominating family conversations. Health is vigorous. Favorable Color: Radiant Gold. Focus Practice: Pause before group discussions; let your natural warmth and presence inspire others effortlessly.",
+        "Virgo" to "A highly organized and detail-oriented day. You will successfully clear pending backlogs and bring order to your finances. Those seeking new job opportunities or promotions will receive encouraging news. In relationships, avoid over-analyzing your partner's words—warmth matters more than precision. Maintain good posture during work. Favorable Color: Sage Green. Focus Practice: Embrace intentional stillness for 10 minutes, releasing the impulse to critique small details.",
+        "Libra" to "Balance, diplomacy, and profitable partnerships define your day. A business collaboration or joint venture will make promising progress. Financial gains through creative work or secondary sources are indicated. In love, romance is highlighted—an honest gesture of affection will strengthen your bond. Health is stable. Favorable Color: Rose Quartz / Pastel Blue. Focus Practice: Practice diaphragmatic breathwork before social commitments to anchor your internal equilibrium.",
+        "Scorpio" to "A powerful day for breakthroughs and overcoming obstacles. Your focus is sharp, allowing you to solve complex technical or strategic problems that others struggled with. Keep business plans confidential until executed. In relationships, deep emotional bonding is favored—speak from the heart. Favorable Color: Deep Plum / Obsidian. Focus Practice: Engage in physical stretching or mindfulness to release tension held in the lower back and shoulders.",
+        "Sagittarius" to "An optimistic, expansive day filled with good fortune and learning. Opportunities regarding higher education, travel, or long-term investments will present themselves. Your guidance will be sought by friends or younger colleagues. Domestic atmosphere remains joyful and supportive. Moderate exercise will keep energy high. Favorable Color: Warm Amber / Gold. Focus Practice: Spend 15 minutes immersed in a book or insightful longform article outside your usual domain.",
+        "Capricorn" to "A rewarding day for career ambitions and long-term milestones. Hard work done in the past will yield tangible recognition or financial stability. A senior authority figure will support your vision. In family life, fulfill your domestic commitments on time to avoid friction. Stay active to prevent stiffness. Favorable Color: Slate Charcoal. Focus Practice: Acknowledge three tangible milestones you achieved recently before setting your next goals.",
+        "Aquarius" to "An inventive and socially rewarding day. Innovative solutions will earn you appreciation from peers and clients. Teamwork and group discussions will be especially fruitful. Financial inflows look promising, but avoid impulsive online shopping. An old friend may reach out with exciting news. Favorable Color: Celestial Cobalt. Focus Practice: Step away from screens during midday to give your mind spacious, uninterrupted contemplation.",
+        "Pisces" to "Intuition and creative imagination are at their peak today. You will find clarity regarding an important personal or artistic decision. At work, follow your instincts—they will guide you through complex interpersonal dynamics. Financial situation improves steadily. In romance, warmth and compassion create deep harmony. Favorable Color: Sea Green / Aquamarine. Focus Practice: Hydrate deeply and spend 10 minutes in quiet visualization, channeling your intuition into grounded action."
     )
 
     private val cosmicWhisperBySign = mapOf(
@@ -81,29 +81,64 @@ object PreGeneratedContent {
 
     private val luckyColors = listOf("Radiant Gold", "Sage Green", "Warm Saffron", "Pearl White", "Indigo Blue", "Rose Quartz", "Sunset Amber")
 
+    private val defaultHeadlines = mapOf(
+        "Aries" to "Courageous Initiative & Strategic Momentum",
+        "Taurus" to "Grounded Abundance & Enduring Clarity",
+        "Gemini" to "Fresh Perspectives & Creative Connections",
+        "Cancer" to "Intuitive Flow & Emotional Harmony",
+        "Leo" to "Radiant Leadership & Creative Authority",
+        "Virgo" to "Organized Purpose & Mindful Precision",
+        "Libra" to "Harmonious Partnerships & Graceful Balance",
+        "Scorpio" to "Deep Breakthroughs & Unwavering Focus",
+        "Sagittarius" to "Expansive Horizons & Purposeful Optimism",
+        "Capricorn" to "Disciplined Mastery & Concrete Milestones",
+        "Aquarius" to "Innovative Vision & Collaborative Insight",
+        "Pisces" to "Intuitive Clarity & Creative Inspiration"
+    )
+
+    fun defaultHeadlineForSign(sign: String?): String =
+        defaultHeadlines[sign] ?: "Cosmic Alignment & Clarity"
+
     fun dailyHoroscope(
         userProfile: UserProfile,
         date: java.time.LocalDate = java.time.LocalDate.now()
     ): CosmicOracleManager.DailyHoroscopeResult {
-        val sign = userProfile.zodiacSign?.name
+        val sign = userProfile.zodiacSign?.name ?: "Aries"
+        return dailyHoroscopeForSign(sign, date)
+    }
+
+    fun dailyHoroscopeForSign(
+        sign: String,
+        date: java.time.LocalDate = java.time.LocalDate.now()
+    ): CosmicOracleManager.DailyHoroscopeResult {
         val baseGuidance = dailyGuidanceBySign[sign]
             ?: "Keep the day simple. Notice what strengthens your focus, what interrupts it, and choose one useful action you can complete."
-        val dayIndex = (date.dayOfYear + (sign?.hashCode() ?: 0)) % 7
+        val dayIndex = (date.dayOfYear + sign.hashCode()) % 7
         val color = luckyColors[kotlin.math.abs(dayIndex % luckyColors.size)]
-        val dailyNumber = ((userProfile.birthDay + date.dayOfYear) % 9) + 1
+        val signHash = kotlin.math.abs(sign.hashCode())
+        val dailyNumber = ((signHash + date.dayOfYear) % 9) + 1
+        val headline = defaultHeadlineForSign(sign)
+
+        // Deterministic scores strictly per sign and date so all users of the same sign see identical numbers
+        fun signScore(salt: Int): Float {
+            val raw = "${sign}|${date.year}|${date.dayOfYear}|${salt}"
+            val value = kotlin.math.abs(raw.hashCode() % 32)
+            return (0.60f + value / 100f).coerceIn(0.60f, 0.92f)
+        }
 
         return CosmicOracleManager.DailyHoroscopeResult(
+            headline = headline,
             text = baseGuidance,
-            loveScore = scoreFromProfile(userProfile, 11, date),
-            mindScore = scoreFromProfile(userProfile, 23, date),
-            careerScore = scoreFromProfile(userProfile, 37, date),
+            loveScore = signScore(11),
+            mindScore = signScore(23),
+            careerScore = signScore(37),
             categoryScores = mapOf(
-                "relationship" to scoreFromProfile(userProfile, 11, date),
-                "mind" to scoreFromProfile(userProfile, 23, date),
-                "career" to scoreFromProfile(userProfile, 37, date),
-                "finances" to scoreFromProfile(userProfile, 41, date),
-                "health" to scoreFromProfile(userProfile, 53, date),
-                "family" to scoreFromProfile(userProfile, 67, date)
+                "relationship" to signScore(11),
+                "mind" to signScore(23),
+                "career" to signScore(37),
+                "finances" to signScore(41),
+                "health" to signScore(53),
+                "family" to signScore(67)
             ),
             luckyColor = color,
             luckyNumber = dailyNumber,

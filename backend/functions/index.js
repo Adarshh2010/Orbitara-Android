@@ -322,12 +322,13 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) =>
   }
 
   const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
-  const systemOverride = typeof req.body?.systemOverride === 'string' ? req.body.systemOverride.trim() : '';
+  const rawSystemOverride = typeof req.body?.systemOverride === 'string' ? req.body.systemOverride.trim() : '';
+  const systemOverride = rawSystemOverride.substring(0, 8000).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
   const requestId = typeof req.body?.requestId === 'string' ? req.body.requestId : '';
   const metered = req.body?.metered === true;
   const depth = req.body?.depth === 'deep';
   
-  if (!prompt || prompt.length > 6000 || systemOverride.length > 12000) return res.status(400).json({ error: 'Invalid prompt' });
+  if (!prompt || prompt.length > 6000 || rawSystemOverride.length > 8000) return res.status(400).json({ error: 'Invalid prompt' });
   if (metered && !/^[0-9a-f-]{36}$/i.test(requestId)) return res.status(400).json({ error: 'Invalid request id' });
 
   try {
@@ -394,7 +395,21 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, async (req, r
     return res.status(403).json({ error: 'User token required' });
   }
 
-  const base64Image = req.body?.base64Image;
+  let base64Image = typeof req.body?.base64Image === 'string' ? req.body.base64Image.trim() : '';
+  if (base64Image) {
+    if (base64Image.startsWith('data:image/')) {
+      const commaIdx = base64Image.indexOf(',');
+      if (commaIdx !== -1) {
+        base64Image = base64Image.substring(commaIdx + 1).trim();
+      }
+    }
+    if (base64Image.length > 3_000_000) {
+      return res.status(400).json({ error: 'Image payload exceeds 2MB limit' });
+    }
+    if (!/^[A-Za-z0-9+/=\s]+$/.test(base64Image)) {
+      return res.status(400).json({ error: 'Invalid image data encoding' });
+    }
+  }
   const prompt = req.body?.prompt;
   const userName = typeof req.body?.userName === 'string' ? req.body.userName.trim() : '';
   const requestId = typeof req.body?.requestId === 'string' ? req.body.requestId : '';
@@ -599,14 +614,13 @@ app.post('/streak/claim', verifyAuthenticatedRequest, verifyAppCheck, async (req
         uid, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey
       );
       const account = await creditService.getAccountState(uid);
-      // `credits: 0` is stated explicitly rather than omitted so an older client
-      // that reads the field unconditionally shows "0 credits" instead of NaN.
-      return res.json({ granted: true, day, credits: 0, reward: 'compatibility_report', account });
+      return res.json({ granted: true, day, questions: 0, credits: 0, reward: 'compatibility_report', account });
     }
 
-    await creditService.grantCredits(uid, reward.credits, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
+    const count = reward.questions || reward.credits;
+    await creditService.grantCredits(uid, count, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
     const account = await creditService.getAccountState(uid);
-    res.json({ granted: true, day, credits: reward.credits, reward: 'credits', account });
+    res.json({ granted: true, day, questions: count, credits: count, reward: 'questions', account });
   } catch (error) {
     console.error('Streak claim error:', error.message);
     res.status(503).json({ error: 'Could not claim streak reward' });
@@ -620,7 +634,7 @@ app.post('/streak/restore', verifyAuthenticatedRequest, verifyAppCheck, async (r
   }
 
   const streakDays = Number(req.body?.streakDays);
-  const RESTORE_COST = 120; // Same as StreakManager.RESTORE_COST
+  const RESTORE_COST = 4; // Matches StreakManager.RESTORE_COST (4 questions)
 
   if (!Number.isInteger(streakDays) || streakDays < 1) {
     return res.status(400).json({ error: 'Invalid streak' });
@@ -636,7 +650,7 @@ app.post('/streak/restore', verifyAuthenticatedRequest, verifyAppCheck, async (r
         ? req.body.requestId
         : `streak_restore_${uid}_days_${streakDays}_${new Date().toISOString().split('T')[0]}`;
       const spent = await creditService.spendCredits(uid, RESTORE_COST, 'STREAK_RESTORE', requestId);
-      if (!spent) return res.status(402).json({ error: 'Insufficient credits', account });
+      if (!spent) return res.status(402).json({ error: 'Insufficient questions', account });
     }
 
     account = await creditService.getAccountState(uid);
@@ -644,6 +658,97 @@ app.post('/streak/restore', verifyAuthenticatedRequest, verifyAppCheck, async (r
   } catch (error) {
     console.error('Streak restore error:', error.message);
     res.status(503).json({ error: 'Could not restore streak' });
+  }
+});
+
+app.post('/referral/claim', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) => {
+  const uid = req.user.uid;
+  if (req.user.isService) {
+    return res.status(403).json({ error: 'User token required' });
+  }
+
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim().toUpperCase() : '';
+  if (!code || !/^[A-Z0-9]{4,12}$/.test(code)) {
+    return res.status(400).json({ error: 'Invalid referral code format' });
+  }
+
+  const db = getFirestore();
+  try {
+    const codeDoc = await db.collection('referralCodes').doc(code).get();
+    if (!codeDoc.exists) {
+      return res.status(404).json({ error: 'Referral code not found' });
+    }
+
+    const referrerUid = codeDoc.data()?.uid;
+    if (!referrerUid) {
+      return res.status(404).json({ error: 'Invalid referral code owner' });
+    }
+    if (referrerUid === uid) {
+      return res.status(400).json({ error: 'Self-referral is not permitted' });
+    }
+
+    const refereeDocRef = db.collection('referrals').doc(uid);
+    const REFERRAL_REWARD_QUESTIONS = 3;
+    const MAX_REFERRER_PAYOUTS = 25;
+
+    const result = await db.runTransaction(async (transaction) => {
+      const existingRefereeDoc = await transaction.get(refereeDocRef);
+      if (existingRefereeDoc.exists) {
+        return { alreadyRedeemed: true };
+      }
+
+      const referrerQuery = await db.collection('referrals')
+        .where('referrerUid', '==', referrerUid)
+        .where('referrerPaid', '==', true)
+        .limit(MAX_REFERRER_PAYOUTS)
+        .get();
+
+      const canPayReferrer = referrerQuery.docs.length < MAX_REFERRER_PAYOUTS;
+
+      transaction.set(refereeDocRef, {
+        code,
+        referrerUid,
+        refereeUid: uid,
+        referrerPaid: canPayReferrer,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+
+      return { alreadyRedeemed: false, canPayReferrer };
+    });
+
+    if (result.alreadyRedeemed) {
+      const account = await creditService.getAccountState(uid);
+      return res.status(409).json({ error: 'Referral code already redeemed', account });
+    }
+
+    // Authoritative grant to referee
+    await creditService.grantCredits(
+      uid,
+      REFERRAL_REWARD_QUESTIONS,
+      'REFERRAL_REFEREE_REWARD',
+      `referral_referee_${uid}`
+    );
+
+    // Authoritative grant to referrer if eligible
+    if (result.canPayReferrer) {
+      await creditService.grantCredits(
+        referrerUid,
+        REFERRAL_REWARD_QUESTIONS,
+        'REFERRAL_REFERRER_BONUS',
+        `referral_referrer_${uid}`
+      ).catch((err) => console.error('Error granting referrer bonus:', err.message));
+    }
+
+    const account = await creditService.getAccountState(uid);
+    return res.json({
+      success: true,
+      rewardQuestions: REFERRAL_REWARD_QUESTIONS,
+      rewardCredits: REFERRAL_REWARD_QUESTIONS,
+      account
+    });
+  } catch (err) {
+    console.error('Referral claim error:', err.message);
+    return res.status(503).json({ error: 'Could not process referral claim' });
   }
 });
 

@@ -4,6 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +24,10 @@ import com.orbitara.astrology.ui.explore.ExploreScreen
 import com.orbitara.astrology.ui.profile.ProfileScreen
 import com.orbitara.astrology.ui.journal.JournalScreen
 import com.orbitara.astrology.utils.LocalMotionPolicy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import kotlinx.coroutines.launch
 
 import com.orbitara.astrology.ui.components.PremiumOverlayDialogs
 
@@ -94,22 +99,59 @@ fun MainScreen(
      * directly would leave a gap in the history, and the gap only shows up as a back press
      * that goes somewhere unexpected, which is not a bug anyone reproduces on purpose.
      */
+    val destinations = remember { MainDestination.entries }
+    val pagerState = rememberPagerState(
+        initialPage = selectedDestination.ordinal,
+        pageCount = { destinations.size }
+    )
+    val coroutineScope = rememberCoroutineScope()
+
+    // Sync pager page changes with selectedDestinationName and destinationHistory
+    LaunchedEffect(pagerState.currentPage) {
+        val target = destinations[pagerState.currentPage]
+        if (target.name != selectedDestinationName) {
+            destinationHistory = destinationHistory
+                .filterNot { it == target.name }
+                .plus(selectedDestination.name)
+            selectedDestinationName = target.name
+        }
+    }
+
+    /**
+     * Switch tabs, recording where we came from so back can return there.
+     */
     fun goToDestination(target: MainDestination) {
         if (target == selectedDestination) return
         destinationHistory = destinationHistory
             .filterNot { it == target.name }
             .plus(selectedDestination.name)
         selectedDestinationName = target.name
+        coroutineScope.launch {
+            pagerState.animateScrollToPage(
+                page = target.ordinal,
+                animationSpec = spring(
+                    dampingRatio = 0.85f,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+        }
     }
 
     // Back retraces the tab route, then falls through to the system on the last one.
-    //
-    // Disabled once the history is empty rather than hardcoded to "not Home", so back from
-    // the final tab in the route exits the app the way the platform expects instead of
-    // bouncing to Home first.
     BackHandler(enabled = destinationHistory.isNotEmpty()) {
-        selectedDestinationName = destinationHistory.last()
+        val last = destinationHistory.last()
         destinationHistory = destinationHistory.dropLast(1)
+        selectedDestinationName = last
+        val targetDest = MainDestination.fromSavedName(last)
+        coroutineScope.launch {
+            pagerState.animateScrollToPage(
+                page = targetDest.ordinal,
+                animationSpec = spring(
+                    dampingRatio = 0.85f,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+        }
     }
 
     LaunchedEffect(com.orbitara.astrology.data.SubscriptionManager.autoCategory.value) {
@@ -126,10 +168,6 @@ fun MainScreen(
         }
     }
 
-    // A deep link leaves a destination in DeepLinkRouter; this is where it becomes a tab.
-    // Keyed on the value rather than run once on entry, because a link can arrive at any
-    // moment — on a warm app it comes through onNewIntent, long after this composable was
-    // first composed.
     LaunchedEffect(DeepLinkRouter.pendingTab.value) {
         val target = DeepLinkRouter.pendingTab.value ?: return@LaunchedEffect
         goToDestination(
@@ -146,50 +184,19 @@ fun MainScreen(
                 }
             }
         )
-        // Cleared the moment it is acted on. Left in place it would re-navigate every time
-        // this effect restarts — pulling the user back out of whatever they opened next.
         DeepLinkRouter.pendingTab.value = null
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize().background(com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas)) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Content area — directional slide based on tab index for iOS-grade feel
-            // Content area — HorizontalPager for swipe navigation
-            val pagerState = androidx.compose.foundation.pager.rememberPagerState(
-                initialPage = MainDestination.fromSavedName(selectedDestinationName).ordinal,
-                pageCount = { MainDestination.entries.size }
-            )
-
-            // Sync external navigation changes (like BottomNavBar clicks) to the pager
-            LaunchedEffect(selectedDestinationName) {
-                val targetPage = MainDestination.fromSavedName(selectedDestinationName).ordinal
-                if (pagerState.currentPage != targetPage) {
-                    if (motionPolicy.reduceMotion) {
-                        pagerState.scrollToPage(targetPage)
-                    } else {
-                        pagerState.animateScrollToPage(targetPage)
-                    }
-                }
-            }
-
-            // Sync swipe gestures from the pager to the navigation state
-            LaunchedEffect(pagerState.currentPage, pagerState.isScrollInProgress) {
-                if (!pagerState.isScrollInProgress) {
-                    val visibleDestination = MainDestination.entries[pagerState.currentPage]
-                    if (selectedDestinationName != visibleDestination.name) {
-                        goToDestination(visibleDestination)
-                    }
-                }
-            }
-
-            androidx.compose.foundation.pager.HorizontalPager(
+            // Horizontal swipe pager with 1:1 fluid tracking
+            HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
-                userScrollEnabled = true
+                beyondViewportPageCount = 1,
+                userScrollEnabled = true,
             ) { pageIndex ->
-                val destination = MainDestination.entries[pageIndex]
-                
-                // Each tab keeps its own saved state across switches.
+                val destination = destinations[pageIndex]
                 tabStateHolder.SaveableStateProvider(key = destination.name) {
                     when (destination) {
                         MainDestination.Home -> HomeScreen(
@@ -225,8 +232,10 @@ fun MainScreen(
             // Bottom navigation overlaid on top of content (hidden when keyboard is open)
             val isKeyboardOpen = WindowInsets.isImeVisible
             if (!isKeyboardOpen) {
+                val realTimeFraction = pagerState.currentPage + pagerState.currentPageOffsetFraction
                 BottomNavBar(
                     selectedDestination = selectedDestination,
+                    currentFraction = realTimeFraction,
                     onItemSelected = ::goToDestination,
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
@@ -235,5 +244,10 @@ fun MainScreen(
 
         // Dialog overlays
         PremiumOverlayDialogs()
+
+        // Global Floating Toast Notification Host
+        com.orbitara.astrology.ui.components.OrbitaraToastHost(
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
     }
 }

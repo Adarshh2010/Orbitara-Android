@@ -1,66 +1,107 @@
 package com.orbitara.astrology.ui.premium
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.R
-import com.orbitara.astrology.data.*
-import com.orbitara.astrology.ui.premium.design.*
-import com.orbitara.astrology.ui.premium.design.ProSystemHero
-import com.orbitara.astrology.ui.premium.design.rememberCachedNatalChart
+import com.orbitara.astrology.data.AnalyticsManager
+import com.orbitara.astrology.data.BillingManager
+import com.orbitara.astrology.data.PaywallContext
+import com.orbitara.astrology.data.PricingFormatter
+import com.orbitara.astrology.data.PurchaseResult
+import com.orbitara.astrology.data.SubscriptionManager
+import com.orbitara.astrology.theme.LabelPrimary
+import com.orbitara.astrology.theme.LabelSecondary
+import com.orbitara.astrology.theme.LabelTertiary
+import com.orbitara.astrology.theme.OrbitaraSerifFamily
+import com.orbitara.astrology.theme.OrbitaraTheme
+import com.orbitara.astrology.ui.premium.design.TermsAndPrivacySheet
 import com.orbitara.astrology.utils.HapticFeedbackType
-import com.orbitara.astrology.utils.LocalMotionPolicy
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
 private enum class ProPlan(val productId: String, val title: String, val periodLabel: String) {
     Annual(SubscriptionManager.PRO_ANNUAL_PRODUCT_ID, "Yearly", "year"),
     Monthly(SubscriptionManager.PRO_MONTHLY_PRODUCT_ID, "Monthly", "month"),
-    Weekly(SubscriptionManager.PRO_WEEKLY_PRODUCT_ID, "Weekly", "week"),
 }
 
-private data class PaywallStory(
-    val eyebrow: String,
-    val headline: String,
-    val subheadline: String,
-    val leadIcon: ImageVector,
-    val leadLabel: String,
-    val leadDetail: String,
-)
-
-/** Native Pro membership screen. All prices come from RevenueCat's Google Play offering. */
+/**
+ * Clean, Minimalist Celestial Sanctuary Paywall.
+ *
+ * Inspired by the warm, friendly, clutter-free Headspace design:
+ * - Floating close button (X) at top right.
+ * - Serene astronomical illustration: smiling celestial sun in day mode, tranquil crescent moon in night mode.
+ * - Clean title & subtitle.
+ * - Minimal pagination dots.
+ * - Modern dual plan selector cards: Annual (with Best Value badge & 14 days free) and Monthly (with 7 days free).
+ * - Big, bold rounded CTA button: "Start your free trial".
+ * - Clean "Terms & Privacy" legal link (strictly no restore purchase or clutter).
+ * - 100% theme adaptive between Solar Parchment (Light) and Celestial Obsidian (Dark).
+ */
 @Composable
 fun PremiumScreen(
     onDismiss: () -> Unit,
@@ -69,18 +110,12 @@ fun PremiumScreen(
     modifier: Modifier = Modifier,
 ) {
     val billing = SubscriptionManager.billingManager
-    val context = paywallContext ?: SubscriptionManager.paywallContext.value
-    val story = remember(context) { storyFor(context) }
-    val trigger = remember(context) { paywallTrigger(context) }
-    val motion = LocalMotionPolicy.current
+    val isDark = OrbitaraTheme.colors.isDark
     val haptic = rememberHapticFeedback()
-    val cachedChart by rememberCachedNatalChart()
 
     val annualPackage by billing?.yearlyProductDetails?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
     val monthlyPackage by billing?.premiumProductDetails?.collectAsState(initial = null)
-        ?: remember { mutableStateOf(null) }
-    val weeklyPackage by billing?.weeklyProductDetails?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
     val offeringsLoaded by billing?.offeringsLoaded?.collectAsState(initial = false)
         ?: remember { mutableStateOf(false) }
@@ -88,24 +123,21 @@ fun PremiumScreen(
         initial = BillingManager.PurchaseState(),
     ) ?: remember { mutableStateOf(BillingManager.PurchaseState()) }
 
-    var selectedPlanName by rememberSaveable { mutableStateOf(ProPlan.Annual.name) }
+    var selectedPlan by rememberSaveable { mutableStateOf(ProPlan.Annual) }
     var localError by remember { mutableStateOf<String?>(null) }
-    var restoreRequested by remember { mutableStateOf(false) }
     var completed by remember { mutableStateOf(false) }
     var showTerms by remember { mutableStateOf(false) }
 
-    val selectedPlan = runCatching { ProPlan.valueOf(selectedPlanName) }.getOrDefault(ProPlan.Annual)
-    val packages = remember(annualPackage, monthlyPackage, weeklyPackage) {
+    val packages = remember(annualPackage, monthlyPackage) {
         mapOf(
             ProPlan.Annual to annualPackage,
             ProPlan.Monthly to monthlyPackage,
-            ProPlan.Weekly to weeklyPackage,
         )
     }
 
-    LaunchedEffect(offeringsLoaded, annualPackage, monthlyPackage, weeklyPackage) {
+    LaunchedEffect(offeringsLoaded, annualPackage, monthlyPackage) {
         if (offeringsLoaded && packages[selectedPlan] == null) {
-            packages.entries.firstOrNull { it.value != null }?.let { selectedPlanName = it.key.name }
+            packages.entries.firstOrNull { it.value != null }?.let { selectedPlan = it.key }
         }
         if (packages.values.any { it != null }) localError = null
     }
@@ -115,7 +147,7 @@ fun PremiumScreen(
         billing?.refreshOfferings()
         AnalyticsManager.logPaywallViewed(
             surface = AnalyticsManager.PaywallSurface.Subscription,
-            trigger = trigger,
+            trigger = "headspace_clean_paywall",
             isEntitled = SubscriptionManager.isPremiumUser.value,
         )
     }
@@ -123,22 +155,18 @@ fun PremiumScreen(
     val purchaseResult = purchaseState.result
     val isProcessing = purchaseResult is PurchaseResult.InProgress
     val entitlementActive = SubscriptionManager.isPremiumUser.value
+
     LaunchedEffect(purchaseResult, entitlementActive) {
         val isThisPurchase = purchaseState.surface == AnalyticsManager.PaywallSurface.Subscription
-        val isThisRestore = purchaseState.surface == null && restoreRequested
-        if (purchaseResult is PurchaseResult.Success && entitlementActive &&
-            (isThisPurchase || isThisRestore)
-        ) {
+        if (purchaseResult is PurchaseResult.Success && entitlementActive && isThisPurchase) {
             completed = true
             AnalyticsManager.logUnlockConfirmed(
                 surface = AnalyticsManager.PaywallSurface.Subscription,
-                plan = if (isThisRestore) "restore" else selectedPlan.productId,
+                plan = selectedPlan.productId,
             )
-            if (isThisPurchase) {
-                SubscriptionManager.showCelebration(
-                    planTitle = "Orbitara Pro ${selectedPlan.title}",
-                )
-            }
+            SubscriptionManager.showCelebration(
+                planTitle = "Orbitara Pro ${selectedPlan.title}",
+            )
             billing?.consumePurchaseResult()
             onDismiss()
         }
@@ -149,7 +177,7 @@ fun PremiumScreen(
         if (!completed) {
             AnalyticsManager.logPaywallDismissed(
                 surface = AnalyticsManager.PaywallSurface.Subscription,
-                trigger = trigger,
+                trigger = "headspace_clean_paywall",
                 selectedPlan = selectedPlan.productId,
                 secondsOnScreen = (System.currentTimeMillis() - openedAtMs) / 1_000L,
             )
@@ -158,467 +186,399 @@ fun PremiumScreen(
     }
     BackHandler(enabled = !isProcessing, onBack = dismissWithTracking)
 
-    val annualSavings = PricingFormatter.savingPercent(annualPackage, monthlyPackage)
-    val plans = listOf(
-        PaywallPlan(
-            id = ProPlan.Annual.productId,
-            title = "Yearly",
-            price = PricingFormatter.priceLabel(annualPackage, " / year"),
-            effectivePrice = PricingFormatter.perUnitPriceLabel(annualPackage, 12),
-            savingsLabel = annualSavings?.let { "SAVE $it%" },
-            footnote = "Best value · billed yearly",
-            recommended = true,
-            available = !offeringsLoaded || annualPackage != null,
+    // Gentle breathing scale for the celestial hero artwork
+    val infiniteTransition = rememberInfiniteTransition(label = "hero_breath")
+    val heroScale by infiniteTransition.animateFloat(
+        initialValue = 0.98f,
+        targetValue = 1.02f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
         ),
-        PaywallPlan(
-            id = ProPlan.Monthly.productId,
-            title = "Monthly",
-            price = PricingFormatter.priceLabel(monthlyPackage, " / month"),
-            footnote = "Pay month to month",
-            available = !offeringsLoaded || monthlyPackage != null,
-        ),
-        PaywallPlan(
-            id = ProPlan.Weekly.productId,
-            title = "Weekly",
-            price = PricingFormatter.priceLabel(weeklyPackage, " / week"),
-            footnote = "Short-term access",
-            available = !offeringsLoaded || weeklyPackage != null,
-        ),
+        label = "heroScale"
     )
+
+    // Dynamic background gradient based on Day / Night theme
+    val backgroundBrush = if (isDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xFF0F1221),
+                Color(0xFF0B0D18),
+                Color(0xFF07080F)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xFFFFFDF5),
+                Color(0xFFFBF4E4),
+                Color(0xFFF5ECE0)
+            )
+        )
+    }
+
     val selectedPackage = packages[selectedPlan]
     val selectedPrice = selectedPackage?.product?.price?.formatted
-    val ctaLabel = when {
-        selectedPackage != null -> "Continue · $selectedPrice"
-        offeringsLoaded -> "Refresh prices"
-        else -> "Connecting to Google Play…"
-    }
-    val renewalDisclosure = selectedPrice?.let {
-        "$it billed every ${selectedPlan.periodLabel}. Renews automatically until cancelled in Google Play."
-    } ?: "Your local price and renewal terms will be shown before checkout."
-    val displayedResult = localError?.let { PurchaseResult.Error(it) } ?: purchaseResult
-    val displayedSurface = if (localError != null) {
-        AnalyticsManager.PaywallSurface.Subscription
-    } else purchaseState.surface
+    val annualPriceStr = annualPackage?.product?.price?.formatted ?: "$69.99"
+    val annualPerMonth = PricingFormatter.perUnitPriceLabel(annualPackage, 12) ?: "$5.84/month"
+    val monthlyPriceStr = monthlyPackage?.product?.price?.formatted ?: "$12.99"
 
-    val reveal = remember { Animatable(if (motion.reduceMotion) 1f else 0f) }
-    LaunchedEffect(motion.reduceMotion) {
-        if (motion.reduceMotion) reveal.snapTo(1f)
-        else reveal.animateTo(1f, tween(620, easing = PaywallTokens.EnterEasing))
-    }
-
-    Box(modifier = modifier.fillMaxSize().background(Color(0xFF050506))) {
-        ProBackdrop(Modifier.fillMaxSize())
-        Column(Modifier.fillMaxSize()) {
-            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-            ProHeader(
-                processing = isProcessing,
-                onClose = dismissWithTracking,
-                onRestore = {
-                    localError = null
-                    restoreRequested = true
-                    billing?.restorePurchases()
-                },
-            )
-
-            Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(backgroundBrush)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+        ) {
+            // ── Top Header Row: Floating Clean Close Button (X) ──
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Spacer(Modifier.height(4.dp))
-                ProReveal(reveal.value, 0) {
-                    PremiumCosmosHero(
-                        chart = cachedChart,
-                        progress = reveal.value,
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-                ProReveal(reveal.value, 1) {
-                    Text(
-                        story.eyebrow.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = PaywallPalette.Pro.accent,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.5.sp,
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                ProReveal(reveal.value, 2) {
-                    Text(
-                        story.headline,
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = Color(0xFFF7F5F2),
-                        textAlign = TextAlign.Center,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 39.sp,
-                        letterSpacing = (-0.6).sp,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                ProReveal(reveal.value, 3) {
-                    Text(
-                        story.subheadline,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Color(0xFFA8A6AE),
-                        textAlign = TextAlign.Center,
-                        lineHeight = 23.sp,
-                    )
-                }
-                Spacer(Modifier.height(22.dp))
-                ProReveal(reveal.value, 4) { ProValueCard(story) }
-                Spacer(Modifier.height(28.dp))
-                ProReveal(reveal.value, 5) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Text(
-                            "Choose your membership",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color(0xFFF7F5F2),
-                            fontWeight = FontWeight.SemiBold,
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isDark) Color.White.copy(alpha = 0.12f)
+                            else Color.Black.copy(alpha = 0.06f)
                         )
-                        Spacer(Modifier.height(12.dp))
-                        PlanSelector(
-                            plans = plans,
-                            selectedId = selectedPlan.productId,
-                            palette = PaywallPalette.Pro,
-                            onSelect = { row ->
-                                ProPlan.entries.firstOrNull { it.productId == row.id }?.let { plan ->
-                                    selectedPlanName = plan.name
-                                    localError = null
-                                    AnalyticsManager.logPaywallPlanSelected(plan.productId, trigger)
-                                }
-                            },
+                        .clickable(enabled = !isProcessing) {
+                            haptic.play(HapticFeedbackType.Light)
+                            dismissWithTracking()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = LabelPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            // ── Scrollable Body ──
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // ── 1. The Headspace-Style Astronomical Hero ──
+                Box(
+                    modifier = Modifier
+                        .size(210.dp)
+                        .scale(heroScale)
+                        .clip(RoundedCornerShape(32.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(
+                            if (isDark) R.drawable.paywall_moon_hero
+                            else R.drawable.paywall_sun_hero
+                        ),
+                        contentDescription = "Orbitara Sanctuary",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                // ── 2. Clean, Minimalist Title & Subtitle ──
+                Text(
+                    text = "Try Orbitara Sanctuary",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontFamily = OrbitaraSerifFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 28.sp
+                    ),
+                    color = LabelPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() }
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "Unlock the complete cosmic sanctuary with daily astrological readings, natal charts & sacred oracle wisdom.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LabelSecondary,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 22.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                // ── 3. Minimalist Pagination Dots ──
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(LabelPrimary)
+                    )
+                    repeat(3) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(LabelSecondary.copy(alpha = 0.35f))
                         )
                     }
                 }
-                Spacer(Modifier.height(22.dp))
-                ProTrustStrip()
-                Spacer(Modifier.height(24.dp))
+
+                Spacer(modifier = Modifier.height(26.dp))
+
+                // ── 4. Plan Selector Cards (Annual & Monthly) ──
+                val isAnnualSelected = selectedPlan == ProPlan.Annual
+                val isMonthlySelected = selectedPlan == ProPlan.Monthly
+
+                // Annual Card (Featured / Best Value)
+                val annualCardBg = if (isAnnualSelected) {
+                    if (isDark) Color(0xFFD97706).copy(alpha = 0.88f)
+                    else Color(0xFFE58235)
+                } else {
+                    if (isDark) Color(0xFF161826)
+                    else Color(0xFFFFFFFF)
+                }
+
+                val annualBorderColor = if (isAnnualSelected) {
+                    Color.Transparent
+                } else {
+                    if (isDark) Color.White.copy(alpha = 0.12f)
+                    else Color.Black.copy(alpha = 0.08f)
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(annualCardBg)
+                        .border(1.dp, annualBorderColor, RoundedCornerShape(18.dp))
+                        .clickable {
+                            haptic.play(HapticFeedbackType.Selection)
+                            selectedPlan = ProPlan.Annual
+                            localError = null
+                        }
+                        .padding(horizontal = 18.dp, vertical = 16.dp)
+                        .semantics {
+                            role = Role.RadioButton
+                            selected = isAnnualSelected
+                        }
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "$annualPriceStr Annual ($annualPerMonth)",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (isAnnualSelected) Color.White else LabelPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                            // "Best value" pill badge
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF2563EB))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "Best value",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Text(
+                            text = "First 14 days free",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isAnnualSelected) Color.White.copy(alpha = 0.90f) else LabelSecondary,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Monthly Card
+                val monthlyCardBg = if (isMonthlySelected) {
+                    if (isDark) Color(0xFF22263A)
+                    else Color(0xFFF3ECE0)
+                } else {
+                    if (isDark) Color(0xFF141622)
+                    else Color(0xFFFFFFFF)
+                }
+
+                val monthlyBorderColor = if (isMonthlySelected) {
+                    Color(0xFF2563EB)
+                } else {
+                    if (isDark) Color.White.copy(alpha = 0.12f)
+                    else Color.Black.copy(alpha = 0.08f)
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(monthlyCardBg)
+                        .border(1.dp, monthlyBorderColor, RoundedCornerShape(18.dp))
+                        .clickable {
+                            haptic.play(HapticFeedbackType.Selection)
+                            selectedPlan = ProPlan.Monthly
+                            localError = null
+                        }
+                        .padding(horizontal = 18.dp, vertical = 16.dp)
+                        .semantics {
+                            role = Role.RadioButton
+                            selected = isMonthlySelected
+                        }
+                ) {
+                    Column {
+                        Text(
+                            text = "$monthlyPriceStr Monthly",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = LabelPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "First 7 days free",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LabelSecondary,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // ── 5. Visual Feature Comparison Table (Duolingo / Revolut inspired) ──
+                PaywallComparisonTable(isDark = isDark)
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Error notice if any
+                if (localError != null) {
+                    Text(
+                        text = localError!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+                }
             }
 
+            // ── Fixed Bottom Footer: Clean Terms & Big CTA ──
             Column(
-                modifier = Modifier.fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color(0xF2050506), Color(0xFF050506))))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.08f))
+                modifier = Modifier
+                    .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                PurchaseStatus(
-                    result = displayedResult,
-                    resultSurface = displayedSurface,
-                    surface = AnalyticsManager.PaywallSurface.Subscription,
-                    onDismiss = {
-                        localError = null
-                        billing?.consumePurchaseResult()
-                    },
-                    onRetry = if (displayedResult is PurchaseResult.Error) {
-                        {
-                            localError = null
-                            billing?.consumePurchaseResult()
-                            billing?.refreshOfferings()
-                        }
-                    } else null,
-                )
-                if (displayedResult is PurchaseResult.Error) Spacer(Modifier.height(8.dp))
-                PremiumCTA(
-                    label = ctaLabel,
-                    palette = PaywallPalette.Pro,
-                    processing = isProcessing,
-                    enabled = billing != null && !isProcessing,
-                    onClick = {
-                        localError = null
-                        restoreRequested = false
-                        AnalyticsManager.logPaywallCtaTapped(
-                            surface = AnalyticsManager.PaywallSurface.Subscription,
-                            plan = selectedPlan.productId,
-                            packageAvailable = selectedPackage != null,
-                        )
-                        if (selectedPackage == null) {
-                            localError = if (offeringsLoaded) {
-                                "Prices are unavailable right now. Check your connection and try again."
-                            } else {
-                                "Still connecting to Google Play. Please try again in a moment."
-                            }
-                            billing?.refreshOfferings()
-                        } else {
-                            haptic.play(HapticFeedbackType.Medium)
-                            billing?.purchaseSubscription(selectedPackage)
-                        }
-                    },
-                )
-                Spacer(Modifier.height(8.dp))
+                // Clean Minimal Legal Link (Strictly no restore purchase or clutter)
                 Text(
-                    renewalDisclosure,
+                    text = "Terms & Conditions",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF8A8891),
-                    textAlign = TextAlign.Center,
-                    lineHeight = 16.sp,
+                    color = Color(0xFF2563EB),
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clickable { showTerms = true }
+                        .padding(bottom = 14.dp)
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
+
+                // Big Bold Rounded CTA Button
+                val ctaInteraction = remember { MutableInteractionSource() }
+                val isCtaPressed by ctaInteraction.collectIsPressedAsState()
+                val ctaScale by animateFloatAsState(
+                    targetValue = if (isCtaPressed) 0.96f else 1.0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = 600f
+                    ),
+                    label = "ctaScale"
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .scale(ctaScale)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Color(0xFF2563EB))
+                        .clickable(
+                            interactionSource = ctaInteraction,
+                            indication = null,
+                            enabled = !isProcessing
+                        ) {
+                            localError = null
+                            AnalyticsManager.logPaywallCtaTapped(
+                                surface = AnalyticsManager.PaywallSurface.Subscription,
+                                plan = selectedPlan.productId,
+                                packageAvailable = selectedPackage != null,
+                            )
+                            if (selectedPackage == null) {
+                                localError = if (offeringsLoaded) {
+                                    "Prices are unavailable right now. Check connection and retry."
+                                } else {
+                                    "Connecting to Google Play. Please try again in a moment."
+                                }
+                                billing?.refreshOfferings()
+                            } else {
+                                haptic.play(HapticFeedbackType.Medium)
+                                billing?.purchaseSubscription(selectedPackage)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    PaywallTextAction("Terms & Privacy", onClick = { showTerms = true })
-                    PaywallTextAction("Buy questions instead", onClick = onNavigateToCredits)
+                    if (isProcessing) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            modifier = Modifier.size(24.dp),
+                            strokeWidth = 2.5.dp
+                        )
+                    } else {
+                        Text(
+                            text = "Start your free trial",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp
+                        )
+                    }
                 }
             }
         }
-        if (showTerms) {
-            TermsAndPrivacySheet(PaywallPalette.Pro, onDismiss = { showTerms = false })
-        }
     }
-}
 
-@Composable
-private fun ProHeader(processing: Boolean, onClose: () -> Unit, onRestore: () -> Unit) {
-    val haptic = rememberHapticFeedback()
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(
-            onClick = {
-                haptic.play(HapticFeedbackType.Light)
-                onClose()
-            },
-            enabled = !processing,
-            modifier = Modifier.size(48.dp),
-        ) { Icon(Icons.Rounded.Close, "Close", tint = Color(0xFFEAE8E4)) }
-        Spacer(Modifier.weight(1f))
-        PaywallTextAction(
-            label = "Restore",
-            enabled = !processing,
-            color = Color(0xFFD1CFD5),
-            onClick = onRestore,
+    if (showTerms) {
+        TermsAndPrivacySheet(
+            palette = com.orbitara.astrology.ui.premium.design.PaywallPalette.Pro,
+            onDismiss = { showTerms = false }
         )
     }
-}
-
-@Composable
-private fun PremiumCosmosHero(chart: NatalChartData?, progress: Float) {
-    val motion = LocalMotionPolicy.current
-    val imageScale = if (motion.allowExpressiveMotion) {
-        val transition = rememberInfiniteTransition(label = "pro_cosmos")
-        transition.animateFloat(
-            1f,
-            1.045f,
-            infiniteRepeatable(tween(9_000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "pro_cosmos_scale",
-        ).value
-    } else 1f
-
-    Box(
-        Modifier.fillMaxWidth().height(198.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(Color(0xFF111116))
-            .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp)),
-    ) {
-        Image(
-            painter = painterResource(R.drawable.orbitara_pro_webb),
-            contentDescription = "James Webb view of a star-forming region in the Carina Nebula",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                scaleX = imageScale
-                scaleY = imageScale
-            },
-        )
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    0.52f to Color(0x18050506),
-                    1f to Color(0xE8050506),
-                )
-            )
-        )
-        Surface(
-            color = Color.Black.copy(alpha = 0.42f),
-            shape = RoundedCornerShape(50),
-            border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(alpha = 0.2f)),
-            modifier = Modifier.align(Alignment.TopStart).padding(14.dp),
-        ) {
-            Text(
-                "ORBITARA PRO",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp,
-                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-            )
-        }
-        Box(
-            Modifier.align(Alignment.TopEnd).padding(12.dp).size(86.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.34f))
-                .border(0.5.dp, Color.White.copy(alpha = 0.2f), CircleShape)
-                .padding(8.dp),
-        ) {
-            ProSystemHero(
-                chart = chart,
-                palette = PaywallPalette.Pro,
-                progress = progress,
-            )
-        }
-        Column(
-            Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp, vertical = 14.dp)
-        ) {
-            Text(
-                "THE OBSERVED UNIVERSE",
-                style = MaterialTheme.typography.labelSmall,
-                color = PaywallPalette.Pro.accent,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.1.sp,
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                "Carina Nebula · James Webb Space Telescope",
-                style = MaterialTheme.typography.titleSmall,
-                color = Color(0xFFF7F5F2),
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                "Image: ESA/Webb, NASA & CSA · M. Reiter",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.68f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun ProValueCard(story: PaywallStory) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-            .background(Color.White.copy(alpha = 0.055f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
-            .padding(horizontal = 18.dp, vertical = 8.dp)
-    ) {
-        ProBenefitRow(story.leadIcon, story.leadLabel, story.leadDetail)
-        ProHairline()
-        ProBenefitRow(
-            Icons.Rounded.Psychology,
-            "Unlimited questions",
-            "Ask freely as your reading develops, subject to fair use.",
-        )
-        ProHairline()
-        ProBenefitRow(
-            Icons.Rounded.Explore,
-            "One connected timing system",
-            "Transits, dashas and forecasts interpreted with your birth chart.",
-        )
-    }
-}
-
-@Composable
-private fun ProBenefitRow(icon: ImageVector, title: String, detail: String) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-                .background(PaywallPalette.Pro.accent.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = PaywallPalette.Pro.accent, modifier = Modifier.size(20.dp)) }
-        Spacer(Modifier.size(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = Color(0xFFF4F2EF), fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(2.dp))
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = Color(0xFF9C9AA2), lineHeight = 18.sp)
-        }
-        Icon(Icons.Rounded.Check, null, tint = Color(0xFF72C9A2), modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
-private fun ProHairline() {
-    Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.09f)))
-}
-
-@Composable
-private fun ProTrustStrip() {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Rounded.Lock, null, tint = Color(0xFF85838B), modifier = Modifier.size(15.dp))
-        Spacer(Modifier.size(6.dp))
-        Text("Private by design  ·  Cancel in Google Play", style = MaterialTheme.typography.labelMedium, color = Color(0xFF85838B))
-    }
-}
-
-@Composable
-private fun ProBackdrop(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val radius = size.maxDimension * 0.65f
-        val first = Offset(size.width * 0.78f, size.height * 0.08f)
-        drawCircle(
-            Brush.radialGradient(listOf(Color(0xFF6D5E9D).copy(alpha = 0.09f), Color.Transparent), first, radius),
-            radius,
-            first,
-        )
-    }
-}
-
-@Composable
-private fun ProReveal(progress: Float, index: Int, content: @Composable () -> Unit) {
-    val local = ((progress - index * 0.07f) / 0.58f).coerceIn(0f, 1f)
-    Box(
-        Modifier.graphicsLayer {
-            alpha = local
-            translationY = (1f - local) * 18.dp.toPx()
-        }
-    ) { content() }
-}
-
-private fun storyFor(context: PaywallContext): PaywallStory = when (context) {
-    PaywallContext.AskLimit -> PaywallStory(
-        "Continue your reading", "Stay with the question that brought you here",
-        "Keep the context of this reading and explore what your chart says next.",
-        Icons.Rounded.AutoAwesome, "Keep the full context", "Continue without restarting or losing the thread.",
-    )
-    is PaywallContext.FeatureGate -> PaywallStory(
-        "Made for your chart", "Open ${context.feature}",
-        "See the complete interpretation behind the placement you chose.",
-        Icons.Rounded.AutoAwesome, context.feature, "Unlock the complete chart-based experience.",
-    )
-    is PaywallContext.StreakRisk -> PaywallStory(
-        "Your daily practice", "Keep your momentum meaningful",
-        "Turn each check-in into part of one continuous personal story.",
-        Icons.Rounded.History, "${context.streakDays}-day rhythm", "Continue your daily practice without ads.",
-    )
-    is PaywallContext.Tarot -> PaywallStory(
-        "The complete spread", "See what the cards are connecting",
-        "Read the full ${context.spread} as one story alongside your current sky.",
-        Icons.Rounded.AutoAwesome, "Complete tarot synthesis", "Move beyond isolated cards to one connected interpretation.",
-    )
-    PaywallContext.Relationship -> PaywallStory(
-        "Two charts, one pattern", "Understand what moves between you",
-        "See where your charts support, challenge and change each other.",
-        Icons.Rounded.Favorite, "Relationship depth", "Synastry interpreted across both complete charts.",
-    )
-    is PaywallContext.DestinyBlueprint -> PaywallStory(
-        "Your blueprint is ready", "See the pattern only your chart can show",
-        "Open the complete reading built from your birth time, place and planetary pattern.",
-        Icons.Rounded.AutoAwesome, "Your complete blueprint", "Themes, timing and practical guidance in one place.",
-    )
-    PaywallContext.Generic -> PaywallStory(
-        "Orbitara Pro", "A deeper relationship with your sky",
-        "One membership for personal guidance, relationship insight and better timing.",
-        Icons.Rounded.AutoAwesome, "One connected reading", "Every insight begins with the same personal chart.",
-    )
-}
-
-private fun paywallTrigger(context: PaywallContext): String = when (context) {
-    PaywallContext.Generic -> "generic"
-    PaywallContext.AskLimit -> "ask_limit"
-    is PaywallContext.FeatureGate -> "feature_${context.feature.lowercase().replace(' ', '_')}"
-    is PaywallContext.StreakRisk -> "streak_risk"
-    is PaywallContext.Tarot -> "tarot"
-    PaywallContext.Relationship -> "relationship"
-    is PaywallContext.DestinyBlueprint -> "destiny_blueprint"
 }

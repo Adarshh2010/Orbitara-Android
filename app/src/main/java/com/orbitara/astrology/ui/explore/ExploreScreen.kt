@@ -43,6 +43,8 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.*
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import com.orbitara.astrology.utils.rememberEntranceProgress
+import com.orbitara.astrology.utils.entrance
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -57,6 +59,7 @@ fun ExploreScreen(
     modifier: Modifier = Modifier,
 ) {
     val sign = userProfile.zodiacSign
+    val entrance = rememberEntranceProgress()
     var selectedZodiacIndex by remember { mutableIntStateOf(-1) }
     val selectedZodiac = if (selectedZodiacIndex >= 0) zodiacSigns[selectedZodiacIndex] else null
     var activeStoryIndex by remember { mutableStateOf<Int?>(null) }
@@ -75,6 +78,8 @@ fun ExploreScreen(
     var selectedCelestialEvent by remember {
         mutableStateOf<CosmicEventsRepository.CelestialEvent?>(null)
     }
+
+    var activeFeatureDetail by remember { mutableStateOf<ExploreFeatureDetail?>(null) }
 
     var isWhisperRevealed by remember { mutableStateOf(false) }
     var isFetchingWhisper by remember { mutableStateOf(false) }
@@ -281,7 +286,9 @@ fun ExploreScreen(
             AppleLargeTitle(
                 title = "Explore",
                 serifTitle = true,
-                modifier = Modifier.padding(start = CosmicSpacing.Medium.dp, top = CosmicSpacing.Medium.dp, bottom = 4.dp, end = CosmicSpacing.Medium.dp)
+                modifier = Modifier
+                    .entrance(0, entrance)
+                    .padding(start = CosmicSpacing.Medium.dp, top = CosmicSpacing.Medium.dp, bottom = 4.dp, end = CosmicSpacing.Medium.dp)
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -294,11 +301,15 @@ fun ExploreScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "TODAY'S CELESTIAL CARD",
-                    style = OrbitaraEyebrow,
-                    color = LabelSecondary,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "TODAY'S CELESTIAL CARD",
+                        style = OrbitaraEyebrow,
+                        color = LabelSecondary,
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    FeatureInfoBadge(onClick = { activeFeatureDetail = ExploreFeatureCatalog.DAILY_CARD })
+                }
                 Text(
                     text = todayDateString,
                     style = OrbitaraTechnical,
@@ -359,6 +370,8 @@ fun ExploreScreen(
                             style = OrbitaraEyebrow,
                             color = LabelSecondary,
                         )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        FeatureInfoBadge(onClick = { activeFeatureDetail = ExploreFeatureCatalog.CELESTIAL_EVENTS })
                         // Red dot if any active/imminent events are unread
                         if (UserManager.hasUnreadCelestialEvents(context)) {
                             Spacer(modifier = Modifier.width(6.dp))
@@ -587,8 +600,7 @@ fun ExploreScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
             ExploreSectionHeading(
-                title = "Your blueprint",
-                subtitle = "The sky the moment you arrived.",
+                title = "Your Blueprint",
             )
 
             // ── Natal Chart Access Card ──
@@ -598,22 +610,16 @@ fun ExploreScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(CosmicRadius.Large.dp))
                         .background(
-                            Brush.horizontalGradient(
+                            Brush.linearGradient(
                                 colors = listOf(
-                                    Color(0xFF1A1C3D),
-                                    Color(0xFF0F1128),
-                                    Color(0xFF1A1C3D)
+                                    OrbitaraTheme.colors.cardElevated,
+                                    OrbitaraTheme.colors.cardInset
                                 )
                             )
                         )
                         .border(
-                            width = 1.dp,
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(
-                                    AccentBlue.copy(alpha = 0.3f),
-                                    AccentPurple.copy(alpha = 0.2f)
-                                )
-                            ),
+                            width = 0.8.dp,
+                            color = OrbitaraTheme.colors.accentGold.copy(alpha = 0.35f),
                             shape = RoundedCornerShape(CosmicRadius.Large.dp)
                         )
                         .pressable(haptic = HapticFeedbackType.Selection) {
@@ -626,32 +632,44 @@ fun ExploreScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "NATAL CHART • SIDEREAL LAHIRI",
-                                style = OrbitaraEyebrow,
-                                color = AccentGold,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "NATAL CHART • SIDEREAL LAHIRI",
+                                    style = OrbitaraEyebrow,
+                                    color = OrbitaraTheme.colors.accentGold,
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                FeatureInfoBadge(onClick = { activeFeatureDetail = ExploreFeatureCatalog.NATAL_CHART })
+                            }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "View Your 360° Birth Chart",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = AccentIvory,
+                                color = OrbitaraTheme.colors.textPrimary,
                                 fontWeight = FontWeight.Bold
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Exact degrees, house cusps, and geometric aspect rays.",
+                                text = "Explore planets, signs, houses & aspects",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = LabelSecondary
+                                color = OrbitaraTheme.colors.textSecondary
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = null,
-                            tint = AccentGold.copy(alpha = 0.85f),
-                            modifier = Modifier.size(24.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(OrbitaraTheme.colors.accentGold.copy(alpha = 0.14f))
+                                .border(0.6.dp, OrbitaraTheme.colors.accentGold.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = OrbitaraTheme.colors.accentGold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -659,19 +677,17 @@ fun ExploreScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ── Palmistry Reading Scanner ──
-            Column(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+            Row(
+                modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = "PALMISTRY • 4-AXIS RIDGE GEOMETRY",
+                    text = "PALMISTRY • WRITTEN IN YOUR HANDS",
                     style = OrbitaraEyebrow,
                     color = LabelSecondary,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Biometric analysis of Heart, Head, Life & Fate line vectors.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LabelTertiary,
-                    fontSize = 11.sp
-                )
+                Spacer(modifier = Modifier.width(6.dp))
+                FeatureInfoBadge(onClick = { activeFeatureDetail = ExploreFeatureCatalog.PALMISTRY })
             }
             Spacer(modifier = Modifier.height(10.dp))
             PalmistryScanner(
@@ -682,8 +698,7 @@ fun ExploreScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
             ExploreSectionHeading(
-                title = "Go deeper",
-                subtitle = "Tarot. Numerology. The rest of what the chart holds.",
+                title = "Go Deeper",
             )
 
             // ── Hero Tarot Feature Banner ──
@@ -735,6 +750,8 @@ fun ExploreScreen(
                                         letterSpacing = 1.sp
                                     )
                                 }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                FeatureInfoBadge(onClick = { activeFeatureDetail = ExploreFeatureCatalog.TAROT })
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
@@ -749,6 +766,29 @@ fun ExploreScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = LabelSecondary
                             )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(OrbitaraTheme.colors.accentPurple.copy(alpha = 0.16f))
+                                    .border(0.6.dp, OrbitaraTheme.colors.accentPurple.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = "Draw Cards",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = OrbitaraTheme.colors.accentPurple,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = null,
+                                    tint = OrbitaraTheme.colors.accentPurple,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.width(16.dp))
@@ -804,7 +844,7 @@ fun ExploreScreen(
                 IosGroupedCard {
                     IosListRow(
                         title = "Numerology",
-                        subtitle = "Life path and soul number",
+                        subtitle = "Your Life Path number & secret vibration",
                         leadingContent = {
                             IosIconBadge(
                                 backgroundColor = AccentTeal,
@@ -813,6 +853,7 @@ fun ExploreScreen(
                             )
                         },
                         trailingContent = { ProBadge() },
+                        onInfoClick = { activeFeatureDetail = ExploreFeatureCatalog.NUMEROLOGY },
                         onClick = {
                             if (isPremium) showSoulMetrics = true else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology"))
                         }
@@ -820,7 +861,7 @@ fun ExploreScreen(
                     IosRowDivider(startIndent = 58.dp)
                     IosListRow(
                         title = "Intimacy Inquiry",
-                        subtitle = "Vulnerability, desire, and shadow in connections",
+                        subtitle = "The real truth about how you love and connect",
                         leadingContent = {
                             IosIconBadge(
                                 backgroundColor = AccentPurple,
@@ -829,6 +870,7 @@ fun ExploreScreen(
                             )
                         },
                         trailingContent = { ProBadge() },
+                        onInfoClick = { activeFeatureDetail = ExploreFeatureCatalog.INTIMACY },
                         onClick = {
                             haptic.play(HapticFeedbackType.Medium)
                             if (isPremium) {
@@ -843,7 +885,7 @@ fun ExploreScreen(
                     IosRowDivider(startIndent = 58.dp)
                     IosListRow(
                         title = "Orba",
-                        subtitle = "Star dissolution meditation for stillness",
+                        subtitle = "Cosmic breathing & stilling your mind",
                         leadingContent = {
                             IosIconBadge(
                                 backgroundColor = StardustGold,
@@ -851,6 +893,7 @@ fun ExploreScreen(
                                 contentDescription = "Orba"
                             )
                         },
+                        onInfoClick = { activeFeatureDetail = ExploreFeatureCatalog.ORBA },
                         onClick = {
                             haptic.play(HapticFeedbackType.Selection)
                             onNavigateToOrba()
@@ -859,7 +902,7 @@ fun ExploreScreen(
                     IosRowDivider(startIndent = 58.dp)
                     IosListRow(
                         title = "Sound Sanctuary",
-                        subtitle = "Solfeggio frequency bath & box breathing",
+                        subtitle = "Healing sound frequencies for calm & heart bond",
                         leadingContent = {
                             IosIconBadge(
                                 backgroundColor = AccentGold,
@@ -867,6 +910,7 @@ fun ExploreScreen(
                                 contentDescription = "Sound Sanctuary"
                             )
                         },
+                        onInfoClick = { activeFeatureDetail = ExploreFeatureCatalog.SOUND_SANCTUARY },
                         onClick = {
                             haptic.play(HapticFeedbackType.Selection)
                             showSoundSanctuary = true
@@ -1005,12 +1049,36 @@ fun ExploreScreen(
             )
         }
 
+        // Minimalist Feature Information Bottom Sheet overlay
+        activeFeatureDetail?.let { detail ->
+            FeatureInfoSheet(
+                detail = detail,
+                onDismiss = { activeFeatureDetail = null },
+                onAction = when (detail.id) {
+                    "natal_chart" -> { { onNavigateToNatalWheel() } }
+                    "tarot" -> { { onNavigateToTarot() } }
+                    "numerology" -> { { if (isPremium) showSoulMetrics = true else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology")) } }
+                    "orba" -> { { onNavigateToOrba() } }
+                    "sound_sanctuary" -> { { showSoundSanctuary = true } }
+                    "intimacy" -> {
+                        {
+                            SubscriptionManager.autoSubmitQuestion.value = "What is my biggest vulnerability in intimacy?"
+                            SubscriptionManager.autoCategory.value = "Love"
+                            onNavigateToAsk()
+                        }
+                    }
+                    else -> null
+                }
+            )
+        }
+
         androidx.activity.compose.BackHandler(
-            enabled = showSoulMetrics || showSoundSanctuary ||
+            enabled = activeFeatureDetail != null || showSoulMetrics || showSoundSanctuary ||
                 selectedZodiacIndex >= 0 || activeStoryIndex != null ||
                 selectedCelestialEvent != null
         ) {
             when {
+                activeFeatureDetail != null -> activeFeatureDetail = null
                 selectedCelestialEvent != null -> selectedCelestialEvent = null
                 showSoundSanctuary -> showSoundSanctuary = false
                 showSoulMetrics -> showSoulMetrics = false
@@ -1101,27 +1169,29 @@ private fun ProBadge() {
 @Composable
 private fun ExploreSectionHeading(
     title: String,
-    subtitle: String,
+    subtitle: String = "",
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = CosmicSpacing.Medium.dp)
-            .padding(bottom = 14.dp),
+            .padding(bottom = 12.dp),
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             color = LabelPrimary,
             fontWeight = FontWeight.Bold,
         )
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = LabelSecondary,
-            lineHeight = 18.sp,
-        )
+        if (subtitle.isNotBlank()) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = LabelSecondary,
+                lineHeight = 18.sp,
+            )
+        }
     }
 }

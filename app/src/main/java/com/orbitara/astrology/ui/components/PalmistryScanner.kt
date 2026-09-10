@@ -74,6 +74,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -728,33 +729,86 @@ private fun LivePalmCameraViewfinder(
                 val w = size.width
                 val h = size.height
                 
-                // Corner Brackets
-                val bracketLen = 28.dp.toPx()
-                val bracketStroke = 3.dp.toPx()
-                val pad = 20.dp.toPx()
-                
-                // Top-Left
-                drawLine(StardustGold, Offset(pad, pad), Offset(pad + bracketLen, pad), bracketStroke)
-                drawLine(StardustGold, Offset(pad, pad), Offset(pad, pad + bracketLen), bracketStroke)
-                // Top-Right
-                drawLine(StardustGold, Offset(w - pad, pad), Offset(w - pad - bracketLen, pad), bracketStroke)
-                drawLine(StardustGold, Offset(w - pad, pad), Offset(w - pad, pad + bracketLen), bracketStroke)
-                // Bottom-Left
-                drawLine(StardustGold, Offset(pad, h - pad), Offset(pad + bracketLen, h - pad), bracketStroke)
-                drawLine(StardustGold, Offset(pad, h - pad), Offset(pad, h - pad - bracketLen), bracketStroke)
-                // Bottom-Right
-                drawLine(StardustGold, Offset(w - pad, h - pad), Offset(w - pad - bracketLen, h - pad), bracketStroke)
-                drawLine(StardustGold, Offset(w - pad, h - pad), Offset(w - pad, h - pad - bracketLen), bracketStroke)
-                
-                // Moving Laser Scan Line
+                // ── 1. Corner Precision Reticle Brackets with Glowing Accents ──
+                val bracketLen = 32.dp.toPx()
+                val bracketStroke = 2.5.dp.toPx()
+                val pad = 18.dp.toPx()
+                val bracketGlow = StardustGold.copy(alpha = 0.35f)
+                val bracketCore = StardustGold.copy(alpha = 0.90f)
+
+                // Outer glow pass
+                listOf(
+                    Pair(Offset(pad, pad), Offset(pad + bracketLen, pad)),
+                    Pair(Offset(pad, pad), Offset(pad, pad + bracketLen)),
+                    Pair(Offset(w - pad, pad), Offset(w - pad - bracketLen, pad)),
+                    Pair(Offset(w - pad, pad), Offset(w - pad, pad + bracketLen)),
+                    Pair(Offset(pad, h - pad), Offset(pad + bracketLen, h - pad)),
+                    Pair(Offset(pad, h - pad), Offset(pad, h - pad - bracketLen)),
+                    Pair(Offset(w - pad, h - pad), Offset(w - pad - bracketLen, h - pad)),
+                    Pair(Offset(w - pad, h - pad), Offset(w - pad, h - pad - bracketLen))
+                ).forEach { (start, end) ->
+                    drawLine(bracketGlow, start, end, bracketStroke * 2.2f, cap = StrokeCap.Round)
+                    drawLine(bracketCore, start, end, bracketStroke, cap = StrokeCap.Square)
+                }
+
+                // Precision corner crosshair dots
+                drawCircle(Color.White.copy(alpha = 0.85f), radius = 2.dp.toPx(), center = Offset(pad, pad))
+                drawCircle(Color.White.copy(alpha = 0.85f), radius = 2.dp.toPx(), center = Offset(w - pad, pad))
+                drawCircle(Color.White.copy(alpha = 0.85f), radius = 2.dp.toPx(), center = Offset(pad, h - pad))
+                drawCircle(Color.White.copy(alpha = 0.85f), radius = 2.dp.toPx(), center = Offset(w - pad, h - pad))
+
+                // ── 2. Holographic Laser Curtain Fan (Vertical Fallout) ──
                 val laserY = pad + (h - 2 * pad) * laserProgress
+                val curtainHeight = 44.dp.toPx()
+                val curtainTop = (laserY - curtainHeight).coerceAtLeast(pad)
+
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            AccentBlue.copy(alpha = 0.08f),
+                            AccentBlue.copy(alpha = 0.22f),
+                            Color.White.copy(alpha = 0.35f)
+                        ),
+                        startY = curtainTop,
+                        endY = laserY
+                    ),
+                    topLeft = Offset(pad, curtainTop),
+                    size = Size(w - 2 * pad, laserY - curtainTop)
+                )
+
+                // ── 3. High-Intensity Sci-Fi Laser Beam ──
+                // Outer Cyan/Blue Aura
                 drawLine(
                     brush = Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, AccentBlue, Color.White, AccentBlue, Color.Transparent)
+                        colors = listOf(
+                            Color.Transparent,
+                            AccentBlue.copy(alpha = 0.55f),
+                            AccentBlue.copy(alpha = 0.85f),
+                            AccentBlue.copy(alpha = 0.55f),
+                            Color.Transparent
+                        )
                     ),
                     start = Offset(pad, laserY),
                     end = Offset(w - pad, laserY),
-                    strokeWidth = 2.5.dp.toPx()
+                    strokeWidth = 6.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                // White-hot Laser Core
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            AccentBlue.copy(alpha = 0.8f),
+                            Color.White,
+                            AccentBlue.copy(alpha = 0.8f),
+                            Color.Transparent
+                        )
+                    ),
+                    start = Offset(pad, laserY),
+                    end = Offset(w - pad, laserY),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round
                 )
             }
             
@@ -915,9 +969,21 @@ private fun IdleContent(errorMessage: String?, onScan: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
-                .clip(RoundedCornerShape(100.dp))
-                .background(AccentPurple)
+                .height(52.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            AccentPurple,
+                            AccentBlue
+                        )
+                    )
+                )
+                .border(
+                    width = 0.8.dp,
+                    color = StardustGold.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(14.dp)
+                )
                 .iosPressable(hapticType = HapticFeedbackType.Medium) { onScan() },
             contentAlignment = Alignment.Center,
         ) {
@@ -925,11 +991,11 @@ private fun IdleContent(errorMessage: String?, onScan: () -> Unit) {
                 Icon(
                     Icons.Rounded.PhotoCamera,
                     contentDescription = null,
-                    tint = LabelPrimary,
+                    tint = Color.White,
                     modifier = Modifier.size(20.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Scan Hand", color = LabelPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Scan Hand with Camera", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         }
 

@@ -1,6 +1,6 @@
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const crypto = require('crypto');
-const { MAX_REWARDED_ADS_PER_DAY, REWARDED_AD_CREDITS } = require('../constants');
+const { MAX_REWARDED_ADS_PER_DAY, REWARDED_AD_CREDITS, REWARDED_AD_QUESTIONS } = require('../constants');
 const { initializeUserDocSafe } = require('./creditService');
 
 /**
@@ -49,9 +49,11 @@ async function grantVerifiedAdReward(reward) {
       return { dailyLimit: true };
     }
 
-    // Atomically grant credits and update counters
+    // Atomically grant questions and update counters
+    const rewardAmount = REWARDED_AD_QUESTIONS || REWARDED_AD_CREDITS || 1;
     transaction.update(userRef, {
-      credits: FieldValue.increment(REWARDED_AD_CREDITS),
+      questions: FieldValue.increment(rewardAmount),
+      credits: FieldValue.increment(rewardAmount),
       adRewardDate: today,
       adRewardCount: rewardsToday + 1,
       updatedAt: FieldValue.serverTimestamp(),
@@ -59,7 +61,7 @@ async function grantVerifiedAdReward(reward) {
 
     transaction.set(ledgerRef, {
       type: 'grant',
-      amount: REWARDED_AD_CREDITS,
+      amount: rewardAmount,
       reason: 'AD_REWARD',
       callbackTimestamp: reward.timestamp,
       createdAt: FieldValue.serverTimestamp(),
@@ -102,6 +104,12 @@ async function verifyAdMobSsvRequest(req) {
   }
 
   if (!valid) return { signatureValid: false, reason: 'bad-signature' };
+  
+  const configuredAdUnit = process.env.ADMOB_REWARDED_AD_UNIT_ID;
+  const callbackAdUnit = url.searchParams.get('ad_unit');
+  if (configuredAdUnit && callbackAdUnit && callbackAdUnit !== configuredAdUnit) {
+     return { signatureValid: false, reason: 'ad-unit-mismatch' };
+  }
   
   const customData = url.searchParams.get('custom_data');
   if (customData) {

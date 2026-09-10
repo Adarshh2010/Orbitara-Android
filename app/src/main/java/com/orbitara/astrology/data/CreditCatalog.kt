@@ -37,7 +37,7 @@ data class CreditPack(
      * their respective languages, because it is the kind of thing a price change breaks
      * silently — a pack that grants 610 credits reads as "20 questions" and quietly keeps 10.
      */
-    val questions: Int get() = total / SubscriptionManager.QUESTION_COST
+    val questions: Int get() = total / 30
 }
 
 /**

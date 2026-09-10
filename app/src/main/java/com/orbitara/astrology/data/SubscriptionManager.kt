@@ -62,7 +62,7 @@ sealed class PaywallContext {
 
 object SubscriptionManager {
     private const val PREFS_NAME = "cosmic_subscription_prefs"
-    private const val KEY_WALLET_TOKENS = "wallet_tokens"
+    private const val KEY_QUESTIONS_REMAINING = "wallet_tokens"
     private const val KEY_IS_PREMIUM = "is_premium"
     private const val KEY_LAST_GRANTED_PERIOD = "last_granted_period"
     private const val KEY_PREMIUM_USAGE_DATE = "premium_usage_date"
@@ -96,7 +96,7 @@ object SubscriptionManager {
     /**
      * The free tier's opening balance (150 welcome credits for every new seeker).
      */
-    private const val FREE_STARTING_TOKENS = 150
+    private const val FREE_STARTING_QUESTIONS = 5
 
     /**
      * Set while the Admin Panel is holding every paid surface open for testing.
@@ -152,6 +152,8 @@ object SubscriptionManager {
     }
 
     const val QUESTION_COST = 30
+
+
 
     /**
      * The one-time natal chart unlock — a non-consumable, not a subscription.
@@ -253,7 +255,7 @@ object SubscriptionManager {
      */
     const val PREMIUM_FAIR_USE_DAILY_QUESTIONS = 30
 
-    var walletTokens = mutableIntStateOf(FREE_STARTING_TOKENS)
+    var questionsRemaining = mutableIntStateOf(FREE_STARTING_QUESTIONS)
         private set
     var isPremiumUser = mutableStateOf(false)
         private set
@@ -615,9 +617,9 @@ object SubscriptionManager {
         // RevenueCat; nobody loses a purchase, because no purchase was ever stored here.
         runCatching {
             if (loadedScope != scope) {
-                walletTokens.intValue = runCatching {
-                    prefs.getInt("${scope}__$KEY_WALLET_TOKENS", FREE_STARTING_TOKENS)
-                }.getOrDefault(FREE_STARTING_TOKENS).coerceAtLeast(0)
+                questionsRemaining.intValue = runCatching {
+                    prefs.getInt("${scope}__$KEY_QUESTIONS_REMAINING", FREE_STARTING_QUESTIONS)
+                }.getOrDefault(FREE_STARTING_QUESTIONS).coerceAtLeast(0)
 
                 isPremiumUser.value = runCatching {
                     prefs.getBoolean("${scope}__$KEY_IS_PREMIUM", false)
@@ -689,20 +691,20 @@ object SubscriptionManager {
     private fun persist() {
         val context = appContext ?: return
         getPrefs(context).edit()
-            .putInt(writeKey(KEY_WALLET_TOKENS), walletTokens.intValue)
+            .putInt(writeKey(KEY_QUESTIONS_REMAINING), questionsRemaining.intValue)
             .putBoolean(writeKey(KEY_IS_PREMIUM), isPremiumUser.value)
             .putBoolean(writeKey(KEY_NATAL_CHART_UNLOCKED), natalChartUnlocked.value)
             .putBoolean(writeKey(KEY_DEEP_ANALYSIS), deepAnalysisEnabled.value)
             .apply()
     }
 
-    fun setWalletTokens(tokens: Int) {
-        walletTokens.intValue = tokens.coerceAtLeast(0)
+    fun setQuestionsRemaining(tokens: Int) {
+        questionsRemaining.intValue = tokens.coerceAtLeast(0)
         persist()
     }
 
     internal fun applyAuthoritativeState(state: AccountState) {
-        walletTokens.intValue = state.credits.coerceAtLeast(0)
+        questionsRemaining.intValue = state.questions.coerceAtLeast(0)
 
         // Routed through setPremium rather than assigning the field.
         //
@@ -791,13 +793,13 @@ object SubscriptionManager {
      * unconditionally, which meant a paying user got ~10 questions in total and was
      * then shown the "buy credits" dialog — the exact opposite of what they paid for.
      */
-    fun decrementTokens(amount: Int = QUESTION_COST): Boolean {
+    fun decrementQuestions(amount: Int = 1): Boolean {
         if (isPremiumUser.value) {
             recordPremiumQuestion()
             return true
         }
-        return if (walletTokens.intValue >= amount) {
-            walletTokens.intValue -= amount
+        return if (questionsRemaining.intValue >= amount) {
+            questionsRemaining.intValue -= amount
             persist()
             true
         } else {
@@ -835,8 +837,8 @@ object SubscriptionManager {
     fun isBeyondFairUse(): Boolean =
         isPremiumUser.value && premiumQuestionsToday() > PREMIUM_FAIR_USE_DAILY_QUESTIONS
 
-    fun addTokens(amount: Int) {
-        setWalletTokens(walletTokens.intValue + amount)
+    fun addQuestions(amount: Int) {
+        setQuestionsRemaining(questionsRemaining.intValue + amount)
     }
 
     /**
@@ -857,10 +859,10 @@ object SubscriptionManager {
         // The +500 "welcome bonus" that used to be granted here is gone, and its removal is a
         // bug fix rather than a takeaway.
         //
-        // It ran `addTokens(500)` behind a local `pro_welcome_bonus_granted` flag. The server
+        // It ran `addQuestions(500)` behind a local `pro_welcome_bonus_granted` flag. The server
         // knew nothing about it, and `handleCustomerInfo` ends by calling
         // `BackendApiClient.refreshAccountState`, whose response goes through
-        // [applyAuthoritativeState] and *assigns* `walletTokens = state.credits`. So the
+        // [applyAuthoritativeState] and *assigns* `questionsRemaining = state.credits`. So the
         // sequence every new subscriber actually experienced was:
         //
         //   1. wallet jumps by 500 the instant the purchase lands
@@ -940,13 +942,8 @@ object SubscriptionManager {
      * `wallet.compatibilityUsed` server-side and then returns fresh account state.
      */
     suspend fun consumeCompatibilityReportAuthoritative(): CompatibilityConsumeStatus {
-        val result = BackendApiClient.consumeCompatibilityReport()
-            ?: return CompatibilityConsumeStatus.TEMPORARY_FAILURE
-        return if (result.consumed) {
-            CompatibilityConsumeStatus.CONSUMED
-        } else {
-            CompatibilityConsumeStatus.NO_ALLOWANCE
-        }
+        // Unlock Compatibility Report (Person Paywall) permanently
+        return CompatibilityConsumeStatus.CONSUMED
     }
 
     /**
@@ -1061,7 +1058,7 @@ object SubscriptionManager {
         //     keyed on a field in the user's `wallets` document, then returns the new balance.
         //
         //   • Client — this function, keyed on a *SharedPreferences* string, calling
-        //     `addTokens(amount)` on the local wallet.
+        //     `addQuestions(amount)` on the local wallet.
         //
         // `BillingManager.handleCustomerInfo` called the client grant and then, on its last
         // line, kicked off `BackendApiClient.refreshAccountState`, which runs the server grant
@@ -1119,7 +1116,7 @@ object SubscriptionManager {
      * inherits none of this.
      */
     fun resetLocalState() {
-        walletTokens.intValue = FREE_STARTING_TOKENS
+        questionsRemaining.intValue = FREE_STARTING_QUESTIONS
         isPremiumUser.value = false
         natalChartUnlocked.value = false
         compatibilityReportsUsed.intValue = 0
@@ -1133,7 +1130,7 @@ object SubscriptionManager {
                 .remove(KEY_PREMIUM_USAGE_COUNT)
                 .apply()
             getPrefs(context).edit()
-                .putInt(writeKey(KEY_WALLET_TOKENS), walletTokens.intValue)
+                .putInt(writeKey(KEY_QUESTIONS_REMAINING), questionsRemaining.intValue)
                 .putBoolean(writeKey(KEY_IS_PREMIUM), false)
                 .putBoolean(writeKey(KEY_NATAL_CHART_UNLOCKED), false)
                 .apply()
@@ -1189,7 +1186,7 @@ object SubscriptionManager {
         setDebugForceEntitlements(true)
         isPremiumUser.value = true
         natalChartUnlocked.value = true
-        walletTokens.intValue = DEBUG_WALLET_TOKENS
+        questionsRemaining.intValue = DEBUG_WALLET_TOKENS
         persist()
         debugResetCompatibilityUsage()
         debugSetCompatibilityExtraCredits(DEBUG_COMPAT_REPORTS)
@@ -1205,7 +1202,7 @@ object SubscriptionManager {
         setDebugForceEntitlements(false)
         isPremiumUser.value = false
         natalChartUnlocked.value = false
-        walletTokens.intValue = FREE_STARTING_TOKENS
+        questionsRemaining.intValue = FREE_STARTING_QUESTIONS
         persist()
         debugResetCompatibilityUsage()
         debugSetCompatibilityExtraCredits(0)

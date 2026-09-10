@@ -2,12 +2,14 @@ package com.orbitara.astrology.ui.main
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,99 +18,219 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.orbitara.astrology.ui.components.glassmorphicBackground
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Book
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.annotation.StringRes
-import androidx.compose.ui.res.stringResource
-import com.orbitara.astrology.R
 
-
+/**
+ * Luxury Floating Navigation Bar with Spotlight Projection & Smooth Gliding Animation.
+ *
+ * Implements:
+ * - Floating pill capsule dock with dark obsidian glass.
+ * - Illuminated glowing indicator line/bar at the top edge of the active tab.
+ * - Conical downward spotlight projection (light beam) radiating over the active icon.
+ * - Physics-based fluid horizontal gliding animation when switching or swiping tabs.
+ */
 @Composable
 fun BottomNavBar(
     selectedDestination: MainDestination,
     onItemSelected: (MainDestination) -> Unit,
     modifier: Modifier = Modifier,
+    currentFraction: Float? = null,
 ) {
     val haptic = rememberHapticFeedback()
+    val entries = remember { MainDestination.entries }
+    val tabCount = entries.size
+
+    // Smooth gliding position: tracks real-time pager swipe fraction or animates to selected tab
+    val targetPosition = currentFraction ?: selectedDestination.ordinal.toFloat()
+    val animatedPosition by animateFloatAsState(
+        targetValue = targetPosition,
+        animationSpec = spring(
+            dampingRatio = 0.82f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "nav_spotlight_position"
+    )
+
+    val isDark = OrbitaraTheme.colors.isDark
+    val spotlightColor = OrbitaraTheme.colors.accentGold
+    val navBg = if (isDark) Color(0xF2101015) else Color(0xF8FAF7F0)
+    val dissolveBg = OrbitaraTheme.colors.canvas
+    val rimBrush = if (isDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color(0x35FFFFFF),
+                Color(0x10FFFFFF)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                Color(0x45B5A58D),
+                Color(0x15B5A58D)
+            )
+        )
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Dissolve edge. Prevents scrolling content from colliding abruptly with the bottom bar
+        // Seamless dissolve edge above nav bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(24.dp)
+                .height(18.dp)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color.Transparent, SystemDarkElevated),
-                    ),
-                ),
+                        listOf(Color.Transparent, dissolveBg.copy(alpha = 0.75f)),
+                    )
+                )
         )
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .glassmorphicBackground(tint = SystemDarkElevated.copy(alpha = 0.85f), grainAlpha = 0.05f)
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center
         ) {
-            // iOS hairline top border
+            // Floating pill container with subtle luxury rim
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(0.5.dp)
-                    .background(SeparatorColor)
-                    .align(Alignment.TopCenter),
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
                     .widthIn(max = 640.dp)
-                    .padding(top = 4.dp, bottom = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                MainDestination.entries.forEach { item ->
-                    BottomNavItemView(
-                        item = item,
-                        isSelected = selectedDestination == item,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (selectedDestination != item) {
-                                haptic.play(HapticFeedbackType.Selection)
-                                onItemSelected(item)
-                            }
-                        },
+                    .height(64.dp)
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(navBg)
+                    .border(
+                        width = 0.8.dp,
+                        brush = rimBrush,
+                        shape = RoundedCornerShape(32.dp)
                     )
+            ) {
+                // ── 1. The Dynamic Top Spotlight & Downward Conical Light Beam ──
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val totalWidth = size.width
+                    val totalHeight = size.height
+                    if (totalWidth <= 0f || totalHeight <= 0f) return@Canvas
+
+                    val tabWidth = totalWidth / tabCount
+                    val clampedPosition = animatedPosition.coerceIn(0f, (tabCount - 1).toFloat())
+                    val centerX = (clampedPosition + 0.5f) * tabWidth
+
+                    val topBeamWidth = 36.dp.toPx()
+                    val bottomBeamWidth = 74.dp.toPx()
+                    val beamHeight = totalHeight
+
+                    // Trapezoidal downward spotlight cone path
+                    val beamPath = Path().apply {
+                        moveTo(centerX - topBeamWidth / 2f, 0f)
+                        lineTo(centerX + topBeamWidth / 2f, 0f)
+                        lineTo(centerX + bottomBeamWidth / 2f, beamHeight)
+                        lineTo(centerX - bottomBeamWidth / 2f, beamHeight)
+                        close()
+                    }
+
+                    // Draw the conical downward light beam with smooth luxury vertical fade
+                    drawPath(
+                        path = beamPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                spotlightColor.copy(alpha = 0.38f),
+                                spotlightColor.copy(alpha = 0.16f),
+                                spotlightColor.copy(alpha = 0.03f),
+                                Color.Transparent
+                            ),
+                            startY = 0f,
+                            endY = beamHeight
+                        )
+                    )
+
+                    // Soft radiant glow emission at the top indicator root
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                spotlightColor.copy(alpha = 0.55f),
+                                spotlightColor.copy(alpha = 0.16f),
+                                Color.Transparent
+                            ),
+                            center = Offset(centerX, 0f),
+                            radius = 36.dp.toPx()
+                        ),
+                        radius = 36.dp.toPx(),
+                        center = Offset(centerX, 0f)
+                    )
+
+                    // ── 2. The Glowing Top Light Bar (Indicator Line / Pill) ──
+                    val indicatorWidth = 34.dp.toPx()
+                    val indicatorHeight = 3.5.dp.toPx()
+
+                    // Outer illuminated indicator body
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                spotlightColor.copy(alpha = 0.40f),
+                                Color.White.copy(alpha = 0.95f),
+                                spotlightColor.copy(alpha = 0.40f)
+                            ),
+                            startX = centerX - indicatorWidth / 2f,
+                            endX = centerX + indicatorWidth / 2f
+                        ),
+                        topLeft = Offset(centerX - indicatorWidth / 2f, 0f),
+                        size = Size(indicatorWidth, indicatorHeight),
+                        cornerRadius = CornerRadius(indicatorHeight / 2f, indicatorHeight / 2f)
+                    )
+
+                    // Intense incandescent white-hot core
+                    val coreWidth = 16.dp.toPx()
+                    val coreHeight = 2.0.dp.toPx()
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.95f),
+                        topLeft = Offset(centerX - coreWidth / 2f, 0f),
+                        size = Size(coreWidth, coreHeight),
+                        cornerRadius = CornerRadius(coreHeight / 2f, coreHeight / 2f)
+                    )
+                }
+
+                // ── 3. Tab Items Row ──
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    entries.forEach { item ->
+                        val isSelected = selectedDestination == item
+                        BottomNavItemView(
+                            item = item,
+                            isSelected = isSelected,
+                            selectedColor = spotlightColor,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                if (selectedDestination != item) {
+                                    haptic.play(HapticFeedbackType.Selection)
+                                    onItemSelected(item)
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -119,6 +241,7 @@ fun BottomNavBar(
 private fun BottomNavItemView(
     item: MainDestination,
     isSelected: Boolean,
+    selectedColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -127,40 +250,41 @@ private fun BottomNavItemView(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
+        targetValue = if (isPressed) 0.90f else if (isSelected) 1.06f else 1.0f,
         animationSpec = spring(
-            dampingRatio = 0.7f,
+            dampingRatio = 0.72f,
             stiffness = Spring.StiffnessMedium,
         ),
-        label = "ios_nav_scale",
+        label = "nav_scale",
     )
 
+    val unselectedColor = OrbitaraTheme.colors.textMuted
     val iconTint by animateColorAsState(
-        targetValue = if (isSelected) AccentGold else LabelSecondary,
-        animationSpec = tween(180),
+        targetValue = if (isSelected) selectedColor else unselectedColor,
+        animationSpec = tween(200),
         label = "nav_icon_tint"
     )
     val labelColor by animateColorAsState(
-        targetValue = if (isSelected) AccentGold else LabelSecondary,
-        animationSpec = tween(180),
+        targetValue = if (isSelected) selectedColor else unselectedColor,
+        animationSpec = tween(200),
         label = "nav_label_color"
     )
 
     Column(
         modifier = modifier
+            .fillMaxHeight()
             .scale(scale)
             .semantics(mergeDescendants = true) {
                 role = Role.Tab
                 selected = isSelected
                 contentDescription = label
             }
-            .sizeIn(minHeight = 48.dp)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 2.dp, vertical = 2.dp),
+            .padding(top = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -186,14 +310,6 @@ private fun BottomNavItemView(
             color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-        )
-        // Subtle active gold indicator dot
-        Spacer(modifier = Modifier.height(2.dp))
-        Box(
-            modifier = Modifier
-                .size(width = if (isSelected) 12.dp else 0.dp, height = 2.dp)
-                .clip(RoundedCornerShape(1.dp))
-                .background(if (isSelected) AccentGold else Color.Transparent)
         )
     }
 }

@@ -107,29 +107,95 @@ fun MainNavigation() {
         // screen into a crash. At the root we let the system handle back (exit).
         onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
         transitionSpec = {
-            androidx.compose.animation.slideInHorizontally(
+            (androidx.compose.animation.slideInHorizontally(
                 initialOffsetX = { it },
-                animationSpec = androidx.compose.animation.core.tween(300)
-            ).togetherWith(
+                animationSpec = androidx.compose.animation.core.spring(
+                    dampingRatio = 0.86f,
+                    stiffness = 380f
+                )
+            ) + androidx.compose.animation.fadeIn(
+                animationSpec = androidx.compose.animation.core.tween(240)
+            )).togetherWith(
                 androidx.compose.animation.slideOutHorizontally(
-                    targetOffsetX = { -it / 3 },
-                    animationSpec = androidx.compose.animation.core.tween(300)
+                    targetOffsetX = { -it / 4 },
+                    animationSpec = androidx.compose.animation.core.spring(
+                        dampingRatio = 0.86f,
+                        stiffness = 380f
+                    )
+                ) + androidx.compose.animation.fadeOut(
+                    animationSpec = androidx.compose.animation.core.tween(200)
                 )
             )
         },
         popTransitionSpec = {
-            androidx.compose.animation.slideInHorizontally(
-                initialOffsetX = { -it / 3 },
-                animationSpec = androidx.compose.animation.core.tween(300)
-            ).togetherWith(
+            (androidx.compose.animation.slideInHorizontally(
+                initialOffsetX = { -it / 4 },
+                animationSpec = androidx.compose.animation.core.spring(
+                    dampingRatio = 0.86f,
+                    stiffness = 380f
+                )
+            ) + androidx.compose.animation.fadeIn(
+                animationSpec = androidx.compose.animation.core.tween(240)
+            )).togetherWith(
                 androidx.compose.animation.slideOutHorizontally(
                     targetOffsetX = { it },
-                    animationSpec = androidx.compose.animation.core.tween(300)
+                    animationSpec = androidx.compose.animation.core.spring(
+                        dampingRatio = 0.86f,
+                        stiffness = 380f
+                    )
+                ) + androidx.compose.animation.fadeOut(
+                    animationSpec = androidx.compose.animation.core.tween(200)
                 )
             )
         },
         entryProvider =
-            entryProvider {
+            entryProvider(
+                fallback = { unknownKey ->
+                    androidx.navigation3.runtime.NavEntry(unknownKey) {
+                        val profile = com.orbitara.astrology.data.UserManager.loadProfile(LocalContext.current)
+                        if (profile != null) {
+                            MainScreen(
+                                userProfile = profile,
+                                onLogout = {
+                                    backStack.clear()
+                                    backStack.add(Onboarding)
+                                },
+                                onNavigateToTarot = { backStack.add(Tarot) },
+                                onNavigateToVoid = { backStack.add(Void) },
+                                onNavigateToNatalWheel = { backStack.add(NatalWheel) }
+                            )
+                        } else {
+                            OnboardingScreen(
+                                onLoginClick = {
+                                    backStack.add(Login)
+                                },
+                                onOnboardingComplete = { name, day, month, year, time, place, gender, profStatus, focus ->
+                                    val zodiac = if (month in 1..12 && day in 1..31) {
+                                        getZodiacByMonth(month, day)
+                                    } else null
+                                    
+                                    val userProfile = UserProfile(
+                                        name = name,
+                                        birthDay = day,
+                                        birthMonth = month,
+                                        birthYear = year,
+                                        birthTime = time,
+                                        birthPlace = place,
+                                        zodiacSign = zodiac,
+                                        gender = gender,
+                                        professionalStatus = profStatus,
+                                        coreFocus = focus,
+                                    )
+                                    UserManager.saveProfile(context, userProfile)
+                                    
+                                    backStack.clear()
+                                    backStack.add(userProfile.toMainApp())
+                                },
+                            )
+                        }
+                    }
+                }
+            ) {
                 entry<Onboarding> {
                     OnboardingScreen(
                         onLoginClick = {

@@ -475,43 +475,6 @@ object AnalyticsManager {
         analytics.logEvent("subscription_lapsed") {}
     }
 
-    // ── Rewarded ads ──────────────────────────────────────────────────────────
-    //
-    // AdManager logged nothing at all. Rewarded ads are both a revenue channel and, because
-    // they mint credits, an abuse surface — so this was a blind spot on income and on fraud
-    // simultaneously.
-
-    /** The watch-an-ad offer was shown. */
-    fun logAdOffered(creditsOnOffer: Int, adsRemainingToday: Int) {
-        if (!isInitialized) return
-        analytics.logEvent("ad_offered") {
-            param("credits_on_offer", creditsOnOffer.toLong())
-            param("ads_remaining_today", adsRemainingToday.toLong())
-        }
-    }
-
-    /** An ad finished and the server confirmed, or did not, the reward. */
-    fun logAdCompleted(verified: Boolean, creditsGranted: Int) {
-        if (!isInitialized) return
-        analytics.logEvent("ad_completed") {
-            param("verified", if (verified) 1L else 0L)
-            param("credits_granted", creditsGranted.toLong())
-        }
-    }
-
-    /**
-     * An ad could not be offered or its reward could not be confirmed.
-     *
-     * [reason] distinguishes the daily cap (working as designed) from a failed server
-     * verification (either a bug or an attack). Those must never be one number.
-     */
-    fun logAdBlocked(reason: String) {
-        if (!isInitialized) return
-        analytics.logEvent("ad_blocked") {
-            param("reason", reason)
-        }
-    }
-
     // ── Notifications ─────────────────────────────────────────────────────────
 
     /** A scheduled notification was delivered. [aiCopy] flags the generated-copy path. */

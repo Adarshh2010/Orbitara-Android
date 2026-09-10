@@ -249,24 +249,24 @@ function worstCaseCallCost(modelId, responseClass = 'standard') {
  * COGS is negligible here (free tier runs on STANDARD_MODEL at well under a cent a
  * call), so these are effectively pure margin.
  */
-const QUESTION_COST_CREDITS = 30;
+const QUESTION_COST_CREDITS = 1;
 
 const QUESTION_PACKS = [
-  { productId: 'credits_100', credits: 120, priceUsd: 2.99, label: 'Starter' },
-  { productId: 'credits_300', credits: 360, priceUsd: 6.99, label: 'Seeker' },
-  { productId: 'credits_500', credits: 600, priceUsd: 9.99, label: 'Devoted', popular: true },
-  { productId: 'credits_1000', credits: 1200, priceUsd: 16.99, label: 'Luminary' },
+  { productId: 'credits_100', questions: 4, credits: 4, priceUsd: 2.99, label: 'Starter' },
+  { productId: 'credits_300', questions: 12, credits: 12, priceUsd: 6.99, label: 'Seeker' },
+  { productId: 'credits_500', questions: 20, credits: 20, priceUsd: 9.99, label: 'Devoted', popular: true },
+  { productId: 'credits_1000', questions: 40, credits: 40, priceUsd: 16.99, label: 'Luminary' },
 ];
 
 /** Public shape for the question-pack page: questions, not credits. */
 function questionPackCatalog() {
   return QUESTION_PACKS.map((pack) => {
-    const questions = Math.floor(pack.credits / QUESTION_COST_CREDITS);
+    const questions = pack.questions;
     return {
       productId: pack.productId,
       label: pack.label,
       questions,
-      credits: pack.credits,
+      credits: pack.questions,
       priceUsd: pack.priceUsd,
       pricePerQuestionUsd: Math.round((pack.priceUsd / questions) * 100) / 100,
       popular: Boolean(pack.popular),

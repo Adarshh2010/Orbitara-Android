@@ -119,16 +119,37 @@ object GeoLocationProvider {
 
     /**
      * Resolves a birth place to coordinates and a UTC offset, or null when it cannot be resolved.
+     * Checks the local database first for instant 0ms response, then falls back to live APIs.
      */
     suspend fun getCoordinates(
         query: String,
         at: java.time.LocalDateTime? = null,
     ): GeoCoordinates? = withContext(Dispatchers.IO) {
-        if (query.isBlank()) return@withContext null
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) return@withContext null
 
-        val encodedQuery = URLEncoder.encode(query.trim(), "UTF-8")
+        // 1. Instant match against Pre-encoded Offline Cities Database
+        val localExact = OFFLINE_CITIES_BACKUP.firstOrNull {
+            it.name.equals(trimmed, ignoreCase = true)
+        } ?: OFFLINE_CITIES_BACKUP.firstOrNull {
+            val qCity = trimmed.split(",").firstOrNull()?.trim().orEmpty()
+            val backupCity = it.name.split(",").firstOrNull()?.trim().orEmpty()
+            qCity.isNotBlank() && qCity.equals(backupCity, ignoreCase = true)
+        } ?: OFFLINE_CITIES_BACKUP.firstOrNull {
+            trimmed.contains(it.name, ignoreCase = true) || it.name.contains(trimmed, ignoreCase = true)
+        }
 
-        // 1. Try Geoapify Geocoding
+        if (localExact != null) {
+            return@withContext GeoCoordinates(
+                latitude = localExact.latitude,
+                longitude = localExact.longitude,
+                timezoneOffset = localExact.timezoneOffset
+            )
+        }
+
+        val encodedQuery = URLEncoder.encode(trimmed, "UTF-8")
+
+        // 2. Try Geoapify Geocoding
         val geoapifyResult = try {
             val url = "https://api.geoapify.com/v1/geocode/search?text=$encodedQuery&type=city&format=json&limit=1&apiKey=$GEOAPIFY_API_KEY"
             val request = Request.Builder().url(url).get().build()
@@ -152,7 +173,7 @@ object GeoLocationProvider {
             )
         }
 
-        // 2. Fallback to Open-Meteo Geocoding
+        // 3. Fallback to Open-Meteo Geocoding
         val url = "https://geocoding-api.open-meteo.com/v1/search?name=$encodedQuery&count=1&language=en&format=json"
         val request = Request.Builder().url(url).get().build()
 
@@ -174,18 +195,6 @@ object GeoLocationProvider {
                 ?.let { zoneOffsetFor(it, at) }
                 ?: approximateOffsetFromLongitude(openMeteoResult.longitude)
             return@withContext GeoCoordinates(openMeteoResult.latitude, openMeteoResult.longitude, offset)
-        }
-
-        // 3. Fallback to Pre-encoded Offline Cities Database
-        val localMatch = OFFLINE_CITIES_BACKUP.firstOrNull {
-            query.contains(it.name, ignoreCase = true) || it.name.contains(query, ignoreCase = true)
-        }
-        if (localMatch != null) {
-            return@withContext GeoCoordinates(
-                latitude = localMatch.latitude,
-                longitude = localMatch.longitude,
-                timezoneOffset = localMatch.timezoneOffset
-            )
         }
 
         return@withContext null
@@ -309,7 +318,7 @@ data class OfflineCity(
     val timezoneOffset: String
 )
 
-private val OFFLINE_CITIES_BACKUP = listOf(
+internal val OFFLINE_CITIES_BACKUP = listOf(
     // India Major Metros & Cities
     OfflineCity("Mumbai, Maharashtra, India", 19.0760, 72.8777, "+05:30"),
     OfflineCity("Delhi, NCR, India", 28.6139, 77.2090, "+05:30"),

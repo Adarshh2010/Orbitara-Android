@@ -23,7 +23,7 @@
 
     <item
         android:gravity="center"
-        android:width="155dp"
-        android:height="155dp"
-        android:drawable="@drawable/ic_splash_mark" />
+        android:width="200dp"
+        android:height="86dp"
+        android:drawable="@drawable/ic_splash_wordmark" />
 </layer-list>

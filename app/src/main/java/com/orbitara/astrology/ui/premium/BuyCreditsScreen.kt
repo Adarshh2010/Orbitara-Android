@@ -111,7 +111,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
             )
             unlocked = UnlockedProduct.Credits(
                 granted = result.creditsGranted,
-                balance = SubscriptionManager.walletTokens.intValue,
+                balance = SubscriptionManager.questionsRemaining.intValue,
                 deliveryPending = result.deliveryPending,
             )
         }

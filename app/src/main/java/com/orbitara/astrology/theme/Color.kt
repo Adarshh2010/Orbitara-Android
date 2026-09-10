@@ -1,114 +1,177 @@
 package com.orbitara.astrology.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 
 // ═══════════════════════════════════════════════════════════
-//  Orbitara Colour System
+//  Orbitara Quiet Luxury Observatory Colour System
 // ═══════════════════════════════════════════════════════════
 //
-//  ## What this palette used to be, and why it read as generated
+//  ## Dual-Aura Architectural Design
 //
-//  Nine accent colours: ivory, blue, indigo, teal, mint, orange, purple, gold, plus three
-//  saturated Apple Fitness ring colours. Every one of them was lifted from Apple's system
-//  palette, which is the correct source for an OS and the wrong source for a brand — those
-//  values exist to be maximally distinguishable in a settings list, not to belong to each
-//  other. Nine mutually-unrelated hues on one dark ground is the single most reliable tell
-//  that nobody chose the colours, because a person choosing them would have got tired and
-//  stopped at three.
+//  1. Solar Parchment Codex (Day Mode)
+//     - Warm Alabaster Linen ground (#F8F5EE) absorbs harsh light, eliminating blue-light glare.
+//     - Obsidian Mineral Ink (#1C1917) provides razor-sharp readability without astigmatic halation.
+//     - Antique Champagne Bronze (#9A7B38) and Celestial Twilight Slate (#38567A).
+//     - Evokes Renaissance astronomical treatises (Galileo, Kepler) and artisanal luxury.
 //
-//  The ground was #0C0C0E: a neutral grey-black. Neutral is the other tell. Real dark
-//  surfaces — ink, film, night sky — always carry a cast, and the eye reads a perfectly
-//  neutral dark as *absence of colour* rather than as a colour, which is why the old screens
-//  looked like an unstyled default no matter what was placed on them.
-//
-//  ## What it is now: three hues, one ground
-//
-//  - **Warm ivory** ([AccentIvory]) — the voice of the product. Primary CTAs, the text the
-//    reader is meant to act on, the brand.
-//  - **Celestial blue** ([AccentBlue]) — interaction. Links, controls, anything tappable that
-//    is not a primary action.
-//  - **Amethyst** ([AccentPurple]) — reserved. Premium surfaces and the emotional peaks of a
-//    reading, and nowhere else. Its scarcity is the whole reason it means anything.
-//
-//  Everything else is a step on the neutral ramp. Depth comes from the ramp, hairlines and
-//  whitespace, not from a fourth hue.
-//
-//  ## Why the retired accents still exist
-//
-//  [AccentTeal], [AccentMint], [AccentOrange] and [AccentIndigo] have ~68 call sites between
-//  them across screens this pass does not otherwise touch. Deleting the names would mean
-//  editing all of them under time pressure, which is how a colour pass introduces a compile
-//  error in a file nobody reopened. Instead each one is **re-pointed into the three-hue
-//  system**, so those call sites stop being garish without being rewritten: teal becomes the
-//  celestial blue, mint becomes a sage that agrees with the growth ring, orange and indigo
-//  fold into gold and amethyst respectively.
-//
-//  They are deprecated rather than deleted so the compiler pushes new code toward the three
-//  real accents while the old sites keep working. A name that resolves to a colour it is not
-//  named after is a real cost — it is paid here deliberately, once, in exchange for not
-//  touching 68 call sites in a pass that is already large.
+//  2. Celestial Obsidian Sanctuary (Night Mode)
+//     - Deep space ground with violet-indigo warmth (#0B0B10) rather than cold pitch black.
+//     - Candlelight Warm Ivory (#F5EFE6) replaces blinding white for intimate bedtime reading.
+//     - Stardust Champagne Gold (#C8A96E) and Celestial Slate Blue (#6888B0).
+//     - Glare-free, OLED battery-efficient, preserving circadian melatonin cycles.
 
-// ── Ground ──
-//
-// Two facts about these values. They are warmer and *darker* than what they replace, and the
-// steps between them are smaller.
-//
-// Darker, because the ambient orbital layer now draws behind content on Home and Ask: a
-// moving point of light needs somewhere dark to be legible against, and #0C0C0E was already
-// bright enough that a 20%-alpha body read as grey rather than as light.
-//
-// Warmer, because the accent is a warm ivory. A warm accent on a neutral-cool ground reads as
-// two unrelated decisions; the hint of blue-violet here (#0A0A0F is 4 points of blue above
-// neutral) is what makes the ivory read as candlelight rather than as beige.
-//
-// Smaller steps, because iOS's elevation ramp (#1C → #2C → #3A) is tuned for a light-mode-first
-// system where dark mode surfaces must stay distinguishable under bright ambient light. Used
-// on an all-dark product it makes every card look like a grey box sitting on top of the page
-// instead of part of it.
+/**
+ * Dynamic Observatory Color Palette.
+ * Adapts between Solar Parchment (Day / Anti-Glare) and Celestial Obsidian (Night / Starlight).
+ */
+data class OrbitaraColorPalette(
+    val canvas: Color,
+    val card: Color,
+    val cardElevated: Color,
+    val cardInset: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val textMuted: Color,
+    val textQuaternary: Color,
+    val accentGold: Color,
+    val accentBlue: Color,
+    val accentPurple: Color,
+    val accentIvory: Color,
+    val separator: Color,
+    val separatorOpaque: Color,
+    val glassThin: Color,
+    val glassRegular: Color,
+    val glassThick: Color,
+    val isDark: Boolean,
+) {
+    val surfaceElevated: Color get() = card
+    val surfaceGrouped: Color get() = cardElevated
+    val surfaceTertiary: Color get() = cardInset
+}
+
+// ── The Solar Parchment Codex (Daytime / Anti-Glare / Quiet Luxury) ──
+val SolarParchmentPalette = OrbitaraColorPalette(
+    canvas = Color(0xFFF8F5EE),             // Warm Alabaster Linen (Zero glare)
+    card = Color(0xFFFFFFFF),               // Crisp Archival Vellum Card
+    cardElevated = Color(0xFFFCFAF7),       // Subtle lift
+    cardInset = Color(0xFFF1ECE1),          // Aged Papyrus / Reading receipt basis box
+    textPrimary = Color(0xFF1C1917),        // Obsidian Mineral Ink (14.5:1 AAA Pass, zero halation)
+    textSecondary = Color(0xFF57534E),      // Warm Umber Slate (5.9:1 AA Pass)
+    textMuted = Color(0xFF8C857B),          // Muted Parchment Slate
+    textQuaternary = Color(0xFFB5ADA0),     // Subtle divider annotation
+    accentGold = Color(0xFF9A7B38),         // Antique Champagne Bronze
+    accentBlue = Color(0xFF38567A),         // Celestial Twilight Slate (6.4:1 AA Pass)
+    accentPurple = Color(0xFF6D5276),       // Imperial Mineral Amethyst
+    accentIvory = Color(0xFF1C1917),        // Obsidian Ink in parchment mode
+    separator = Color(0xFFE6DFD3),          // Delicate 0.5dp rule
+    separatorOpaque = Color(0xFFDDD4C5),
+    glassThin = Color(0x0D000000),
+    glassRegular = Color(0x14000000),
+    glassThick = Color(0x22000000),
+    isDark = false,
+)
+
+// ── The Celestial Obsidian Sanctuary (Nighttime / Glare-Free Starlight) ──
+val CelestialObsidianPalette = OrbitaraColorPalette(
+    canvas = Color(0xFF0B0B10),             // Deep Astral Obsidian (warm violet cast)
+    card = Color(0xFF14141C),               // Elevated Night Slate
+    cardElevated = Color(0xFF1A1A24),       // Prominent dark card
+    cardInset = Color(0xFF101017),          // Inset coordinate box
+    textPrimary = Color(0xFFF5EFE6),        // Candlelight Warm Ivory (16.1:1 AAA Pass, zero glare)
+    textSecondary = Color(0xFF9E9EA8),      // Muted Celestial Starlight Slate
+    textMuted = Color(0xFF686872),          // Deep Space Muted
+    textQuaternary = Color(0xFF424248),
+    accentGold = Color(0xFFC8A96E),         // Stardust Champagne Gold (8.4:1 AAA Pass)
+    accentBlue = Color(0xFF6888B0),         // Twilight Slate Blue
+    accentPurple = Color(0xFF7B6894),       // Muted Antique Amethyst
+    accentIvory = Color(0xFFF5EFE6),        // Warm Candlelight Ivory
+    separator = Color(0xFF22222E),          // Midnight divider
+    separatorOpaque = Color(0xFF2C2C38),
+    glassThin = Color(0x14FFFFFF),
+    glassRegular = Color(0x26FFFFFF),
+    glassThick = Color(0x40FFFFFF),
+    isDark = true,
+)
+
+val LocalOrbitaraColors = staticCompositionLocalOf { CelestialObsidianPalette }
+
+// ── Orbitara Design System Accessor ──
+object OrbitaraTheme {
+    val colors: OrbitaraColorPalette
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalOrbitaraColors.current
+}
+
+// ── Static Dark Tokens for non-composable initializations (Theme.kt, etc.) ──
+object StaticDarkColors {
+    val SystemBlack = Color(0xFF000000)
+    val SystemDarkBackground = Color(0xFF0B0B10)
+    val SystemDarkElevated = Color(0xFF14141C)
+    val SystemDarkGrouped = Color(0xFF1A1A24)
+    val SystemDarkTertiary = Color(0xFF2C2C2E)
+    val LabelPrimary = Color(0xFFF5EFE6)
+    val LabelSecondary = Color(0xFF9E9EA8)
+    val LabelTertiary = Color(0xFF686872)
+    val AccentIvory = Color(0xFFF5EFE6)
+    val AccentIvoryMuted = Color(0xFFA8A095)
+    val AccentBlue = Color(0xFF6888B0)
+    val AccentBlueMuted = Color(0xFF4A6584)
+    val AccentGold = Color(0xFFC8A96E)
+    val AccentPurple = Color(0xFF7B6894)
+    val SeparatorColor = Color(0xFF22222E)
+    val SeparatorOpaque = Color(0xFF2C2C38)
+}
+
+val currentPalette: OrbitaraColorPalette
+    get() = if (ThemePreferences.isCurrentDark()) CelestialObsidianPalette else SolarParchmentPalette
+
+// ── Top-Level Standard Color Constants (Dynamic to Active Theme across Composables & DrawScope) ──
 val SystemBlack = Color(0xFF000000)
-val SystemDarkBackground = Color(0xFF000000)
-val SystemDarkElevated = Color(0xFF141414)
-val SystemDarkGrouped = Color(0xFF1C1C1E)
-val SystemDarkTertiary = Color(0xFF2C2C2E)
+
+val SystemDarkBackground: Color get() = currentPalette.canvas
+val SystemDarkElevated: Color get() = currentPalette.card
+val SystemDarkGrouped: Color get() = currentPalette.cardElevated
+val SystemDarkTertiary: Color get() = currentPalette.cardInset
 
 // ── Glass Materials ──
-val GlassThin = Color(0x14FFFFFF)       // Ultra-thin frosted overlay
-val GlassRegular = Color(0x26FFFFFF)    // Standard frosted panel
-val GlassThick = Color(0x40FFFFFF)      // Prominent frosted card
-val GlassUltraThin = Color(0x0AFFFFFF)  // Subtle hint of glass
+val GlassThin = Color(0x14FFFFFF)
+val GlassRegular = Color(0x26FFFFFF)
+val GlassThick = Color(0x40FFFFFF)
+val GlassUltraThin = Color(0x0AFFFFFF)
 
-// ═══════════════════════════════════════════════════════════
-//  Natural Premium Cosmic Palette (Warm Luxury & Natural Charm)
-//  Quiet luxury candlelight gold, celestial twilight slate,
-//  terracotta rose, natural sage, and antique amethyst.
-// ═══════════════════════════════════════════════════════════
-
-val AccentIvory = Color(0xFFF5EFE6)         // Warm candlelight ivory
-val AccentIvoryMuted = Color(0xFFA8A095)    // Muted warm linen
-val AccentBlue = Color(0xFF6888B0)          // Refined celestial slate blue
+// ── Brand Accents (Natural Premium Cosmic & Quiet Luxury - Dynamic to Active Theme) ──
+val AccentIvory: Color get() = currentPalette.accentIvory         // Candlelight ivory in dark mode, Obsidian Ink in solar parchment
+val AccentIvoryMuted: Color get() = currentPalette.textMuted
+val AccentBlue: Color get() = currentPalette.accentBlue          // Refined celestial slate blue
 val AccentBlueMuted = Color(0xFF4A6584)     // Deep twilight slate
-val AccentPurple = Color(0xFF7B6894)        // Muted antique amethyst
+val AccentPurple: Color get() = currentPalette.accentPurple        // Muted antique amethyst
 val AccentIndigo = Color(0xFF5A688C)        // Refined astral indigo
 val AccentTeal = Color(0xFF528A94)          // Muted deep oceanic slate
 val AccentMint = Color(0xFF5E8E78)          // Natural muted sage
 val AccentOrange = Color(0xFFC87A3E)        // Warm natural ochre
 
-// ── Text Colors (High Legibility & Natural Contrast) ──
-val LabelPrimary = Color(0xFFFFFFFF)
-val LabelSecondary = Color(0xFF9E9EA8)
-val LabelTertiary = Color(0xFF686872)
-val LabelQuaternary = Color(0xFF424248)
+// ── Text Colors (Dynamic Hierarchy based on active theme) ──
+val LabelPrimary: Color get() = currentPalette.textPrimary
+val LabelSecondary: Color get() = currentPalette.textSecondary
+val LabelTertiary: Color get() = currentPalette.textMuted
+val LabelQuaternary: Color get() = currentPalette.textQuaternary
 
-// ── Surface/Card Colors ──
-val CardBackground = Color(0xFF101014)
-val CardBackgroundElevated = Color(0xFF16161C)
-val CardBackgroundSubtle = Color(0xFF0A0A0E)
-val CardWashTop = Color(0xFF1A1A22)
-val CardWashBottom = Color(0xFF101014)
+// ── Surface/Card Colors (Dynamic to active theme) ──
+val CardBackground: Color get() = currentPalette.card
+val CardBackgroundElevated: Color get() = currentPalette.cardElevated
+val CardBackgroundSubtle: Color get() = currentPalette.cardInset
+
+val CardWashTop: Color get() = currentPalette.cardElevated
+val CardWashBottom: Color get() = currentPalette.cardInset
 
 // ── Separator & Fill ──
-val SeparatorColor = Color(0xFF26262E)
-val SeparatorOpaque = Color(0xFF34343E)
+val SeparatorColor: Color get() = currentPalette.separator
+val SeparatorOpaque: Color get() = currentPalette.separatorOpaque
+
 val SystemFill = Color(0x29787880)
 val TertiaryFill = Color(0x1E767680)
 
@@ -125,15 +188,18 @@ val EnergyMind = Color(0xFF5A8466)          // Natural Muted Sage
 val EnergyCareer = Color(0xFF5C82A6)        // Celestial Twilight Blue
 
 // ── Gradient Tones ──
-val GradientDarkTop = Color(0xFF000000)
-val GradientDarkBottom = Color(0xFF0A0B10)
+val GradientDarkTop: Color get() = currentPalette.canvas
+val GradientDarkBottom: Color get() = currentPalette.card
 
-// ── Stardust Gold Accents (Warm Candlelight Luxury) ──
-val StardustGold = Color(0xFFC8A96E)        // Warm antique champagne gold
-val AccentGold = Color(0xFFC8A96E)          // Warm antique champagne gold
-val SystemDarkSecondary = Color(0xFF16161C)
-val DeepSpace = Color(0xFF000000)
-val BackgroundDark = Color(0xFF000000)
+// ── Stardust Gold Accents (Warm Candlelight Luxury - Dynamic) ──
+val StardustGold: Color get() = currentPalette.accentGold
+val AccentGold: Color get() = currentPalette.accentGold
+
+val SystemDarkSecondary: Color get() = currentPalette.cardElevated
+val DeepSpace: Color get() = currentPalette.canvas
+val BackgroundDark: Color get() = currentPalette.canvas
+
+
 
 // ═══════════════════════════════════════════════════════════
 //  iOS Light Mode

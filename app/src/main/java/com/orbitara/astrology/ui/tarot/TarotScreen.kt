@@ -66,7 +66,7 @@ fun TarotScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0A0612))
+            .background(SystemDarkBackground)
     ) {
         VideoBackground(
             rawResId = CosmicVideo.COSMIC_DEEP,
@@ -111,13 +111,19 @@ fun TarotScreen(
             Spacer(modifier = Modifier.height(48.dp))
 
             // ── Daily Whisper Card ──
+            val isDarkTarot = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
+            val tarotCardGradient = if (isDarkTarot) {
+                listOf(Color(0xFF1E1535), Color(0xFF130E22))
+            } else {
+                listOf(Color(0xFFFCFAF7), Color(0xFFF3ECE0))
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color(0xFF1E1535), Color(0xFF130E22))
+                            colors = tarotCardGradient
                         )
                     )
                     .border(
@@ -188,7 +194,7 @@ fun TarotScreen(
                     .clip(RoundedCornerShape(16.dp))
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color(0xFF1E1535), Color(0xFF130E22))
+                            colors = tarotCardGradient
                         )
                     )
                     .border(

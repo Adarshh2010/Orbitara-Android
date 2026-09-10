@@ -112,25 +112,17 @@ fun Modifier.celestialBreathingBorder(
         label = "border_sweep"
     )
 
-    this
-        .clip(shape)
-        .drawWithContent {
-            drawContent()
-            val strokePx = 0.8.dp.toPx()
-            val brush = Brush.linearGradient(
-                colors = listOf(
-                    baseColor,
-                    highlightColor.copy(alpha = 0.28f),
-                    baseColor
-                ),
-                start = Offset(size.width * (sweepProgress - 0.35f), 0f),
-                end = Offset(size.width * (sweepProgress + 0.35f), size.height)
-            )
-            drawRect(
-                brush = brush,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokePx)
-            )
-        }
+    val brush = Brush.linearGradient(
+        colors = listOf(
+            baseColor,
+            highlightColor.copy(alpha = 0.35f),
+            baseColor
+        ),
+        start = Offset(100f * (sweepProgress - 0.35f), 0f),
+        end = Offset(100f * (sweepProgress + 0.35f), 200f)
+    )
+
+    this.border(0.75.dp, brush, shape)
 }
 
 /**

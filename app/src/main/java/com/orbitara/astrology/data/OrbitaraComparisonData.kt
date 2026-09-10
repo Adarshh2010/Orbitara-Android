@@ -229,7 +229,7 @@ object OrbitaraComparisonData {
         TrustMetric(
             value = "Offline",
             label = "Live Transits",
-            detail = "Planetary motion and retrograde stations computed on your device, no network needed",
+            detail = "Planetary motion and retrograde stations calculated with real-time celestial precision",
         ),
         TrustMetric(
             value = "1 screen",

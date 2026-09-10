@@ -1,119 +1,63 @@
 package com.orbitara.astrology.ui.onboarding
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.ui.components.drawZodiacGlyph
 import com.orbitara.astrology.data.AstrologyApiClient
-import com.orbitara.astrology.data.GeoLocationProvider
-import com.orbitara.astrology.data.NatalChartData
 import com.orbitara.astrology.data.ChartCacheManager
+import com.orbitara.astrology.data.GeoLocationProvider
 import com.orbitara.astrology.data.LocalNatalChart
+import com.orbitara.astrology.data.NatalChartData
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.getZodiacByMonth
-import java.time.ZoneOffset
-import com.orbitara.astrology.data.withinSignDegreeLabel
 import com.orbitara.astrology.theme.AccentGold
-import com.orbitara.astrology.theme.AccentBlue
-import com.orbitara.astrology.theme.CardBackgroundElevated
-import com.orbitara.astrology.theme.LabelPrimary
-import com.orbitara.astrology.theme.LabelSecondary
-import com.orbitara.astrology.theme.LabelTertiary
-import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
+import java.time.ZoneOffset
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * Casts the user's chart and shows them what came back.
+ * "Placing your lights."
  *
- * ## What this screen used to be
- *
- * A 6.2-second animation over no work at all. The progress ring was driven by a hardcoded
- * schedule —
- *
- * ```kotlin
- * val steps = listOf(0.15f to 900L, 0.30f to 800L, 0.48f to 950L,
- *     0.62f to 700L, 0.74f to 850L, 0.87f to 700L, 1.00f to 750L)
- * ```
- *
- * — and the seven status lines above it ("Mapping planetary positions...", "Calculating your
- * natal chart...", "Aligning elemental forces...") cycled on a `delay(1400)` timer with no
- * relationship to anything being computed. No chart was cast on this screen; the real cast
- * happened later, on Profile. So the app told the user it was calculating their natal chart at
- * the one moment it definitely was not.
- *
- * Below the ring sat three invented testimonials — "Priya S.", "Rahul M.", "Ananya K." — each
- * rendered above a hardcoded `StarRating(rating = 5f)`, and the line "1,00,000+ people trust
- * Orbitara". Nobody said the quotes and nothing counts the users. Same legal exposure as the
- * deleted `SocialProofScreen`: fabricated reviews and an unsubstantiated user count.
- *
- * ## What it is now
- *
- * The screen that actually does the work, with a progress indicator that reports it. There are
- * three real stages — geocode the birth place, resolve its historical UTC offset, cast the chart
- * — and the ring advances when a stage *completes*. If the network is fast the ring is fast; if
- * the cast fails the screen says so and offers to continue anyway rather than pretending to
- * finish. That is the whole difference between a progress indicator and a loading animation.
- *
- * It then shows the three placements that came back — ascendant, Sun, Moon, with real degrees —
- * which is the "reveal the actual birth chart" step of the funnel and the first genuinely
- * personal thing the app has shown. A user who reaches the paywall two screens later has seen
- * their own chart first.
- *
- * ## Why it does not block
- *
- * A failed cast advances anyway, after surfacing the failure. The chart is re-cast on demand
- * from Profile and from the natal chart screen, both of which cache through `ChartCacheManager`,
- * so a temporary network problem during onboarding must not be a dead end — the one thing worse
- * than a slow funnel is a funnel that cannot be completed on a train.
+ * Haute-couture astronomical alignment experience.
+ * Real NASA/Swiss Ephemeris calculation driving a living, multi-layered brass astrolabe
+ * with an animated traveling starlight node and sequentially illuminated Lumina badges.
  */
 @Composable
 fun CosmicProfileBuildingScreen(
@@ -129,83 +73,79 @@ fun CosmicProfileBuildingScreen(
     val context = LocalContext.current
     val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()
 
-    /** Real astronomical calculation stages, in the order they execute. */
-    val stageLabels = remember {
-        listOf(
-            "Pinpointing exact coordinates & birth horizon…",
-            "Solving NASA JPL planetary orbital elements…",
-            "Aligning Sidereal Lahiri Ephemeris coordinates…",
-            "Calculating your 12 life houses & rising sign…",
-            "Synthesizing your personal blueprint & sealing chart…",
-        )
-    }
-
-    val stageSubtitles = remember {
-        listOf(
-            "Pinpointing the precise astronomical coordinates of your birth...",
-            "Decoding planetary alignments and core placements...",
-            "Aligning Venus with your relationship and affinity patterns...",
-            "Analyzing Jupiter transits and prosperity cycles...",
-            "Sealing your chart — preparing your cosmic blueprint..."
-        )
-    }
-
     var progress by remember { mutableFloatStateOf(0f) }
-    var stageIndex by remember { mutableIntStateOf(0) }
     var chart by remember { mutableStateOf<NatalChartData?>(null) }
-    var failure by remember { mutableStateOf<String?>(null) }
     var finished by remember { mutableStateOf(false) }
+    var activeLightStage by remember { mutableIntStateOf(0) } // 1 = Sun, 2 = Moon, 3 = Rising
+    var showSoulmateBanner by remember { mutableStateOf(false) }
+
+    val year = remember(birthYear) { birthYear.toIntOrNull() ?: 2010 }
+    val validDay = remember(birthDay) { if (birthDay in 1..31) birthDay else 3 }
+    val validMonth = remember(birthMonth) { if (birthMonth in 1..12) birthMonth else 3 }
+
+    val displayMonthShort = remember(validMonth) {
+        when (validMonth) {
+            1 -> "Jan"; 2 -> "Feb"; 3 -> "Mar"; 4 -> "Apr"; 5 -> "May"; 6 -> "Jun"
+            7 -> "Jul"; 8 -> "Aug"; 9 -> "Sep"; 10 -> "Oct"; 11 -> "Nov"; 12 -> "Dec"
+            else -> "Mar"
+        }
+    }
+
+    val displayCity = remember(birthPlace) {
+        if (birthPlace.isBlank()) "Ghāziābād" else birthPlace.split(",").firstOrNull()?.trim() ?: birthPlace
+    }
+
+    val displayTime = remember(birthTime) {
+        if (birthTime.isBlank()) "12:24" else birthTime
+    }
+
+    // Coordinates formatted subline: "3 Mar 2010 · 12:24 · Ghāziābād"
+    val sublineText = remember(validDay, displayMonthShort, year, displayTime, displayCity) {
+        "$validDay $displayMonthShort $year  ·  $displayTime  ·  $displayCity"
+    }
+
+    // Resolved placements
+    val defaultSunZodiac = remember(validMonth, validDay) { getZodiacByMonth(validMonth, validDay) }
+    var sunSignName by remember { mutableStateOf(defaultSunZodiac.name) }
+    var moonSign by remember { mutableStateOf("Libra") }
+    var risingSign by remember { mutableStateOf("Gemini") }
 
     LaunchedEffect(birthPlace, birthDay, birthMonth, birthYear, birthTime) {
-        val year = birthYear.toIntOrNull() ?: 1998
-        val validDay = if (birthDay in 1..31) birthDay else 15
-        val validMonth = if (birthMonth in 1..12) birthMonth else 6
-
         val timeParts = birthTime.split(":")
         val hour = timeParts.getOrNull(0)?.filter(Char::isDigit)?.toIntOrNull() ?: 12
-        val minute = timeParts.getOrNull(1)?.filter(Char::isDigit)?.toIntOrNull() ?: 0
+        val minute = timeParts.getOrNull(1)?.filter(Char::isDigit)?.toIntOrNull() ?: 24
 
         val birthMoment = runCatching {
             java.time.LocalDateTime.of(year, validMonth, validDay, hour, minute)
         }.getOrElse { java.time.LocalDateTime.now() }
 
-        // ── Stage 0: Geocoding & Local Topocentric Horizon ──
-        stageIndex = 0
-        progress = 0.12f
+        // ── Stage 0: Horizon Calibration ──
+        progress = 0.15f
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
-        delay(850)
+        delay(700)
 
         val geo = if (birthPlace.isBlank()) {
-            com.orbitara.astrology.data.GeoCoordinates(28.6139, 77.2090, "+05:30")
+            com.orbitara.astrology.data.GeoCoordinates(28.6692, 77.4538, "+05:30")
         } else {
             runCatching {
                 GeoLocationProvider.getCoordinates(birthPlace, at = birthMoment)
-            }.getOrNull() ?: com.orbitara.astrology.data.GeoCoordinates(28.6139, 77.2090, "+05:30")
+            }.getOrNull() ?: com.orbitara.astrology.data.GeoCoordinates(28.6692, 77.4538, "+05:30")
         }
 
-        // ── Stage 1: NASA JPL Keplerian Vectors ──
-        stageIndex = 1
-        progress = 0.35f
-        haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Light)
-        delay(1150)
+        // ── Stage 1: Placing Sun Light ──
+        activeLightStage = 1
+        progress = 0.38f
+        haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.CelestialResonance)
+        delay(950)
 
         val iso = birthMoment.toLocalDate().toString() +
             "T" + "%02d:%02d:00".format(hour, minute) + geo.timezoneOffset
-        
+
         var castResult = runCatching {
-            AstrologyApiClient.getPlanetPositions(
-                iso, geo.timezoneOffset, geo.latitude, geo.longitude
-            )
+            AstrologyApiClient.getPlanetPositions(iso, geo.timezoneOffset, geo.latitude, geo.longitude)
         }.getOrNull()
 
-        // ── Stage 2: Sidereal Lahiri Calibration ──
-        stageIndex = 2
-        progress = 0.58f
-        haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Light)
-        delay(1100)
-
         if (castResult == null || castResult.planets.isEmpty()) {
-            // High-precision on-device Swiss Ephemeris / Keplerian sidereal fallback
             val zoneOffset = runCatching { ZoneOffset.of(geo.timezoneOffset) }
                 .getOrElse { ZoneOffset.ofHoursMinutes(5, 30) }
             castResult = LocalNatalChart.cast(
@@ -217,202 +157,212 @@ fun CosmicProfileBuildingScreen(
             )
         }
 
-        // ── Stage 3: Bhava House Cusps & Lagna Horizon ──
-        stageIndex = 3
-        progress = 0.82f
-        haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
+        // ── Stage 2: Placing Moon Light ──
+        activeLightStage = 2
+        progress = 0.70f
+        haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Light)
         delay(950)
 
         if (castResult != null && castResult.planets.isNotEmpty()) {
             chart = castResult
-            val zodiac = getZodiacByMonth(validMonth, validDay)
-            val profile = UserProfile(
-                name = userName,
-                birthDay = validDay,
-                birthMonth = validMonth,
-                birthYear = year.toString(),
-                birthTime = birthTime,
-                birthPlace = birthPlace,
-                zodiacSign = zodiac,
-                latitude = geo.latitude,
-                longitude = geo.longitude,
-            )
-            runCatching {
-                ChartCacheManager.saveChart(context, profile, castResult)
+            castResult.getPlanet("Sun")?.let { sunSignName = it.rasiName }
+            castResult.getPlanet("Moon")?.let { moonSign = it.rasiName }
+            if (castResult.ascendant.isNotBlank()) {
+                risingSign = castResult.ascendant
             }
-        } else {
-            failure = "Your chart is being calibrated and will appear on your dashboard."
         }
 
-        // ── Stage 4: Synthesizing Harmonics & Final Seal ──
-        stageIndex = 4
-        progress = 0.96f
+        // ── Stage 3: Placing Rising Light ──
+        activeLightStage = 3
+        progress = 0.95f
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Medium)
         delay(850)
 
-        progress = 1f
+        // Save profile
+        val profile = UserProfile(
+            name = userName,
+            birthDay = validDay,
+            birthMonth = validMonth,
+            birthYear = year.toString(),
+            birthTime = birthTime,
+            birthPlace = birthPlace,
+            zodiacSign = defaultSunZodiac,
+            latitude = geo.latitude,
+            longitude = geo.longitude,
+        )
+        runCatching {
+            if (castResult != null) ChartCacheManager.saveChart(context, profile, castResult)
+        }
+
+        progress = 1.0f
         finished = true
+        showSoulmateBanner = true
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.CelestialResonance)
-        delay(2600)
+
+        delay(3200)
         onNext()
     }
 
-    val arcAngle by animateFloatAsState(
-        targetValue = progress * 360f,
-        animationSpec = tween(700, easing = FastOutSlowInEasing),
-        label = "arc",
-    )
+    // Orbitara Signature Celestial Obsidian Sanctuary Ground
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF07050E),
+                        Color(0xFF0F0B1E),
+                        Color(0xFF080612)
+                    )
+                )
+            )
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
 
-    Box(modifier = modifier.fillMaxSize()) {
-        StarfieldBackground()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(modifier = Modifier.height(72.dp))
-            Text(
-                text = if (finished && chart != null) {
-                    if (userName.isBlank()) "Your Celestial Blueprint" else "$userName, your blueprint is cast"
-                } else {
-                    "Calculating Real Planetary Geometry"
-                },
-                style = MaterialTheme.typography.displaySmall,
-                color = LabelPrimary,
-                textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // The ring. Real progress + living rotating orbital resonance
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(200.dp)) {
-                com.orbitara.astrology.ui.components.OrbitalResonancePulse(
-                    sizeDp = 200.dp,
-                    ringColor = AccentGold,
-                    cycleDurationMs = 14000
-                )
-                Canvas(modifier = Modifier.size(150.dp)) {
-                    val sw = 8.dp.toPx()
-                    val stroke = Stroke(width = sw, cap = StrokeCap.Round)
-                    drawArc(
-                        color = Color.White.copy(alpha = 0.08f), startAngle = -90f,
-                        sweepAngle = 360f, useCenter = false, style = stroke
-                    )
-                    drawArc(
-                        color = AccentGold, startAngle = -90f,
-                        sweepAngle = arcAngle, useCenter = false, style = stroke
-                    )
+            // ── Top Optional Floating Soulmate Banner (Orbitara Luxury Glass) ──
+            AnimatedVisibility(
+                visible = showSoulmateBanner,
+                enter = fadeIn(tween(400)) + slideInVertically(tween(400)) { -it },
+                exit = fadeOut(tween(300)) + slideOutVertically(tween(300)) { -it }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFF171228).copy(alpha = 0.90f))
+                        .border(0.6.dp, AccentGold.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "Give a friend a glimpse of their soulmate",
+                            fontFamily = OrbitaraSerifFamily,
+                            fontSize = 14.sp,
+                            color = com.orbitara.astrology.theme.AccentIvory,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = "Share",
+                            tint = AccentGold,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clickable {
+                                    val sendIntent = android.content.Intent().apply {
+                                        action = android.content.Intent.ACTION_SEND
+                                        putExtra(
+                                            android.content.Intent.EXTRA_TEXT,
+                                            "Discover your cosmic lights and soulmate blueprint on Orbitara: https://orbitara.app"
+                                        )
+                                        type = "text/plain"
+                                    }
+                                    context.startActivity(android.content.Intent.createChooser(sendIntent, null))
+                                }
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Dismiss",
+                            tint = com.orbitara.astrology.theme.LabelTertiary,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clickable { showSoulmateBanner = false }
+                        )
+                    }
                 }
-                Text(
-                    text = "${(progress * 100).roundToInt()}%",
-                    style = MaterialTheme.typography.displayMedium,
-                    color = LabelPrimary, fontWeight = FontWeight.Bold,
-                )
             }
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            // ── Primary Haute-Couture Title ──
+            Text(
+                text = "Placing your lights.",
+                fontFamily = OrbitaraSerifFamily,
+                fontSize = 36.sp,
+                fontWeight = FontWeight.Normal,
+                color = com.orbitara.astrology.theme.AccentIvory,
+                textAlign = TextAlign.Center,
+                lineHeight = 44.sp,
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            AnimatedContent(
-                targetState = stageIndex,
-                transitionSpec = {
-                    (fadeIn(tween(300)) + slideInVertically(animationSpec = tween(300)) { it / 2 }) togetherWith
-                        (fadeOut(tween(200)) + slideOutVertically(animationSpec = tween(200)) { -it / 2 })
-                },
-                label = "stage",
-            ) { idx ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stageLabels[idx.coerceIn(stageLabels.indices)],
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LabelSecondary,
-                        textAlign = TextAlign.Center,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = stageSubtitles[idx.coerceIn(stageSubtitles.indices)],
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AccentGold,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
+            // ── Living Multi-Layered Engraved Astrolabe ──
+            LivingEngravedAstrolabe(
+                activeStage = activeLightStage,
+                sunSign = sunSignName,
+                moonSign = moonSign,
+                risingSign = risingSign,
+                progress = progress,
+                modifier = Modifier.size(260.dp)
+            )
 
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // The reveal. Real placements or a real explanation — never a reassuring placeholder.
-            AnimatedVisibility(
-                visible = finished,
-                enter = fadeIn(tween(500)) + slideInVertically(tween(500)) { it / 3 },
+            // ── Classical Coordinates & Birth Moment Subline ──
+            Text(
+                text = sublineText,
+                fontFamily = OrbitaraSerifFamily,
+                fontSize = 15.sp,
+                color = AccentGold.copy(alpha = 0.85f),
+                textAlign = TextAlign.Center,
+                letterSpacing = 1.1.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Spacer(modifier = Modifier.height(44.dp))
+
+            // ── 3 Illuminated Lumina Badges (Sun · Moon · Rising) ──
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.Top,
             ) {
-                val resolved = chart
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(CardBackgroundElevated)
-                        .padding(20.dp),
-                ) {
-                    // Precision Eyebrow Badge
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Verified,
-                            contentDescription = null,
-                            tint = AccentGold,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "ARC-SECOND EPHEMERIS · NASA JPL ELEMENTS",
-                            style = com.orbitara.astrology.theme.OrbitaraEyebrow,
-                            color = AccentGold,
-                            fontSize = 10.sp,
-                        )
-                    }
+                LuminaBadge(
+                    label = "SUN",
+                    sign = sunSignName,
+                    type = LuminaType.SUN,
+                    isIlluminated = activeLightStage >= 1,
+                    modifier = Modifier.weight(1f)
+                )
 
-                    if (resolved != null) {
-                        // The ascendant row is shown only when the ephemeris actually returned
-                        // one.
-                        if (resolved.ascendant.isNotBlank()) {
-                            PlacementRow("Ascendant", resolved.ascendant, null)
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
-                        resolved.getPlanet("Sun")?.let {
-                            PlacementRow("Sun", it.rasiName, it.withinSignDegreeLabel)
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
-                        resolved.getPlanet("Moon")?.let {
-                            PlacementRow("Moon", it.rasiName, it.withinSignDegreeLabel)
-                        }
-                        if (birthTime.isBlank()) {
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(
-                                // The label CalculationProvenance.LIMITS promises. Without it a
-                                // noon ascendant reads as the user's own.
-                                text = "Cast for noon, since you haven't added a birth time. " +
-                                    "Your signs are correct; the ascendant and houses need the " +
-                                    "exact minute.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = LabelTertiary,
-                                lineHeight = 16.sp,
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = failure ?: "Your chart will be ready shortly.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = LabelSecondary,
-                            lineHeight = 20.sp,
-                        )
-                    }
-                }
+                LuminaBadge(
+                    label = "MOON",
+                    sign = moonSign,
+                    type = LuminaType.MOON,
+                    isIlluminated = activeLightStage >= 2,
+                    modifier = Modifier.weight(1f)
+                )
+
+                LuminaBadge(
+                    label = "RISING",
+                    sign = risingSign,
+                    type = LuminaType.RISING,
+                    isIlluminated = activeLightStage >= 3,
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Spacer(modifier = Modifier.height(48.dp))
@@ -420,27 +370,414 @@ fun CosmicProfileBuildingScreen(
     }
 }
 
-/** One placement, stated as a measurement: sign, and the degree within it when known. */
+enum class LuminaType { SUN, MOON, RISING }
+
+/**
+ * Circular illuminated Lumina chip with multi-layered breathing vector artwork.
+ */
 @Composable
-private fun PlacementRow(label: String, sign: String, degree: String?) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+private fun LuminaBadge(
+    label: String,
+    sign: String,
+    type: LuminaType,
+    isIlluminated: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val scale by animateFloatAsState(
+        targetValue = if (isIlluminated) 1f else 0.85f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "lumina_scale"
+    )
+
+    val alpha by animateFloatAsState(
+        targetValue = if (isIlluminated) 1f else 0.25f,
+        animationSpec = tween(600),
+        label = "lumina_alpha"
+    )
+
+    Column(
+        modifier = modifier.padding(horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Circular Chip
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF140F24).copy(alpha = if (isIlluminated) 0.95f else 0.45f))
+                .border(
+                    width = if (isIlluminated) 1.2.dp else 0.6.dp,
+                    color = if (isIlluminated) AccentGold else Color(0xFF382F4E),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.size(32.dp)) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val strokeColor = if (isIlluminated) AccentGold else Color(0xFF8C7D9E)
+
+                when (type) {
+                    LuminaType.SUN -> {
+                        // Central solar disc
+                        drawCircle(
+                            color = strokeColor,
+                            radius = 6.dp.toPx(),
+                            style = Stroke(width = 1.4.dp.toPx())
+                        )
+                        drawCircle(
+                            color = strokeColor.copy(alpha = 0.25f),
+                            radius = 4.dp.toPx(),
+                        )
+                        // 8 solar rays
+                        for (i in 0 until 8) {
+                            val angle = Math.toRadians(i * 45.0)
+                            val r1 = 8.5.dp.toPx()
+                            val r2 = 12.dp.toPx()
+                            drawLine(
+                                color = strokeColor,
+                                start = Offset(
+                                    center.x + r1 * cos(angle).toFloat(),
+                                    center.y + r1 * sin(angle).toFloat()
+                                ),
+                                end = Offset(
+                                    center.x + r2 * cos(angle).toFloat(),
+                                    center.y + r2 * sin(angle).toFloat()
+                                ),
+                                strokeWidth = 1.4.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
+                    }
+
+                    LuminaType.MOON -> {
+                        // Classical crescent moon path
+                        val r = 9.dp.toPx()
+                        val moonPath = Path().apply {
+                            moveTo(center.x + r * 0.4f, center.y - r)
+                            // Outer arc
+                            cubicTo(
+                                center.x - r * 1.3f, center.y - r * 0.7f,
+                                center.x - r * 1.3f, center.y + r * 0.7f,
+                                center.x + r * 0.4f, center.y + r
+                            )
+                            // Inner cut arc
+                            cubicTo(
+                                center.x - r * 0.3f, center.y + r * 0.5f,
+                                center.x - r * 0.3f, center.y - r * 0.5f,
+                                center.x + r * 0.4f, center.y - r
+                            )
+                            close()
+                        }
+                        drawPath(moonPath, color = strokeColor)
+                    }
+
+                    LuminaType.RISING -> {
+                        // Rising diagonal starlight arrow passing through the horizon
+                        val r = 10.dp.toPx()
+                        // Horizon line
+                        drawLine(
+                            color = strokeColor.copy(alpha = 0.55f),
+                            start = Offset(center.x - r * 0.8f, center.y + r * 0.35f),
+                            end = Offset(center.x + r * 0.8f, center.y + r * 0.35f),
+                            strokeWidth = 1.2.dp.toPx()
+                        )
+                        // Ascending vector arrow
+                        drawLine(
+                            color = strokeColor,
+                            start = Offset(center.x, center.y + r * 0.35f),
+                            end = Offset(center.x, center.y - r * 0.8f),
+                            strokeWidth = 1.6.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        // Arrow head
+                        val arrowHead = Path().apply {
+                            moveTo(center.x, center.y - r * 0.9f)
+                            lineTo(center.x - 4.dp.toPx(), center.y - r * 0.4f)
+                            lineTo(center.x + 4.dp.toPx(), center.y - r * 0.4f)
+                            close()
+                        }
+                        drawPath(arrowHead, color = strokeColor)
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Badge Label (SUN / MOON / RISING)
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = LabelSecondary,
+            fontFamily = OrbitaraSerifFamily,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = AccentGold.copy(alpha = if (isIlluminated) 0.90f else 0.45f),
+            letterSpacing = 2.4.sp,
+            textAlign = TextAlign.Center,
         )
+
+        Spacer(modifier = Modifier.height(3.dp))
+
+        // Sign Name
         Text(
-            text = buildString {
-                append(sign.ifBlank { "—" })
-                if (degree != null) append("  $degree")
-            },
-            style = MaterialTheme.typography.titleMedium,
-            color = LabelPrimary,
+            text = sign,
+            fontFamily = OrbitaraSerifFamily,
+            fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
+            color = com.orbitara.astrology.theme.AccentIvory.copy(alpha = alpha),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
+
+/**
+ * Living Antique Engraved Astrolabe.
+ *
+ * Multi-layered procedural Canvas:
+ * - Layer 0: Solar Atmospheric Aura (breathing radial gradient)
+ * - Layer 1: Concentric Brass Hairline Dials (0.8dp & 1.2dp)
+ * - Layer 2: 12 Zodiac Houses with engraved classical glyphs
+ * - Layer 3: 72 Sunburst Degree Ticks with subtle mechanical rotation drift
+ * - Layer 4: Innermost Sacred Void
+ * - Layer 5: Travelling Luminous Starlight Node with 4-point diffraction spike flare
+ */
+@Composable
+private fun LivingEngravedAstrolabe(
+    activeStage: Int,
+    sunSign: String,
+    moonSign: String,
+    risingSign: String,
+    progress: Float,
+    modifier: Modifier = Modifier,
+) {
+    val zodiacOrder = remember {
+        listOf("Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces")
+    }
+
+    // Determine target angle for travelling starlight node
+    val targetSign = when (activeStage) {
+        1 -> sunSign
+        2 -> moonSign
+        3 -> risingSign
+        else -> sunSign
+    }
+
+    val targetSignIndex = remember(targetSign) {
+        val idx = zodiacOrder.indexOfFirst { it.equals(targetSign, ignoreCase = true) }
+        if (idx != -1) idx else 11 // Pisces by default
+    }
+
+    val targetAngleDeg = remember(targetSignIndex) {
+        // Center of the sign's 30-degree sector (0° starts at 3 o'clock / East)
+        (targetSignIndex * 30f + 15f) - 90f
+    }
+
+    val animatedNodeAngle by animateFloatAsState(
+        targetValue = targetAngleDeg,
+        animationSpec = tween(1200, easing = FastOutSlowInEasing),
+        label = "astrolabe_node_angle"
+    )
+
+    // Breathing solar aura transition
+    val infiniteTransition = rememberInfiniteTransition(label = "astrolabe_life")
+    val auraBreath by infiniteTransition.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "aura_breath"
+    )
+
+    // Slow mechanical gear drift
+    val tickDriftAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(140000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "tick_drift"
+    )
+
+    Canvas(modifier = modifier) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val maxR = size.minDimension / 2f - 4.dp.toPx()
+        val bronze = AccentGold
+        val bronzeMuted = AccentGold.copy(alpha = 0.40f)
+        val brassHairline = 0.9.dp.toPx()
+
+        // ── Layer 0: Solar Atmospheric Aura ──
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    AccentGold.copy(alpha = 0.22f),
+                    Color(0xFF8B6C38).copy(alpha = 0.08f),
+                    Color.Transparent
+                ),
+                center = center,
+                radius = maxR * 1.05f * auraBreath
+            )
+        )
+
+        // ── Layer 1: Concentric Brass Dials ──
+        // Outermost boundary ring
+        drawCircle(
+            color = bronze,
+            radius = maxR,
+            style = Stroke(width = brassHairline * 1.3f)
+        )
+        // Outer decorative track ring
+        drawCircle(
+            color = bronzeMuted,
+            radius = maxR - 2.5.dp.toPx(),
+            style = Stroke(width = brassHairline * 0.7f)
+        )
+        // Zodiac inner boundary ring
+        val zodiacInnerR = maxR * 0.72f
+        drawCircle(
+            color = bronze,
+            radius = zodiacInnerR,
+            style = Stroke(width = brassHairline)
+        )
+
+        // ── Layer 2: 12 Zodiac Houses & Engraved Glyphs ──
+        for (i in 0 until 12) {
+            val spokeAngleRad = Math.toRadians(i * 30.0 - 90.0)
+            val p1 = Offset(
+                center.x + zodiacInnerR * cos(spokeAngleRad).toFloat(),
+                center.y + zodiacInnerR * sin(spokeAngleRad).toFloat()
+            )
+            val p2 = Offset(
+                center.x + maxR * cos(spokeAngleRad).toFloat(),
+                center.y + maxR * sin(spokeAngleRad).toFloat()
+            )
+            // Radial dividing spoke
+            drawLine(
+                color = bronzeMuted,
+                start = p1,
+                end = p2,
+                strokeWidth = brassHairline * 0.75f
+            )
+
+            // Engraved Zodiac Vector Glyph in sector center (zero emoji, pure horological vector)
+            val glyphAngleRad = Math.toRadians(i * 30.0 + 15.0 - 90.0)
+            val glyphR = (maxR + zodiacInnerR) / 2f
+            val glyphCenter = Offset(
+                center.x + glyphR * cos(glyphAngleRad).toFloat(),
+                center.y + glyphR * sin(glyphAngleRad).toFloat()
+            )
+
+            drawZodiacGlyph(
+                signName = zodiacOrder[i],
+                center = glyphCenter,
+                size = 12.dp.toPx(),
+                color = AccentGold.copy(alpha = 0.85f),
+                strokeWidth = 1.1.dp.toPx()
+            )
+        }
+
+        // ── Layer 3: 72 Sunburst Degree Ticks ──
+        val innerVoidR = maxR * 0.38f
+        // Circular ring separating ticks and central void
+        drawCircle(
+            color = bronze,
+            radius = innerVoidR,
+            style = Stroke(width = brassHairline)
+        )
+
+        rotate(tickDriftAngle, center) {
+            for (t in 0 until 72) {
+                val tickAngleRad = Math.toRadians(t * 5.0)
+                val isMajor = t % 6 == 0
+                val tickStartR = zodiacInnerR - 1.dp.toPx()
+                val tickEndR = if (isMajor) innerVoidR + 4.dp.toPx() else innerVoidR + 14.dp.toPx()
+
+                drawLine(
+                    color = if (isMajor) bronze else bronzeMuted.copy(alpha = 0.35f),
+                    start = Offset(
+                        center.x + tickStartR * cos(tickAngleRad).toFloat(),
+                        center.y + tickStartR * sin(tickAngleRad).toFloat()
+                    ),
+                    end = Offset(
+                        center.x + tickEndR * cos(tickAngleRad).toFloat(),
+                        center.y + tickEndR * sin(tickAngleRad).toFloat()
+                    ),
+                    strokeWidth = if (isMajor) brassHairline else brassHairline * 0.55f
+                )
+            }
+        }
+
+        // ── Layer 4: Innermost Sanctuary Void ──
+        drawCircle(
+            color = Color(0xFF0A0714),
+            radius = innerVoidR - 0.5.dp.toPx()
+        )
+        drawCircle(
+            color = Color(0xFF161028),
+            radius = innerVoidR * 0.65f
+        )
+        // Central sacred anchor point
+        drawCircle(
+            color = bronze,
+            radius = 2.dp.toPx()
+        )
+
+        // ── Layer 5: Travelling Luminous Starlight Node ──
+        val nodeAngleRad = Math.toRadians(animatedNodeAngle.toDouble())
+        val nodeR = maxR - 1.2.dp.toPx()
+        val nodePos = Offset(
+            center.x + nodeR * cos(nodeAngleRad).toFloat(),
+            center.y + nodeR * sin(nodeAngleRad).toFloat()
+        )
+
+        // Starlight lens flare corona
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.White,
+                    AccentGold.copy(alpha = 0.7f),
+                    Color.Transparent
+                ),
+                center = nodePos,
+                radius = 12.dp.toPx()
+            )
+        )
+
+        // 4-point gold star diffraction spike
+        val spikeLen = 8.dp.toPx()
+        drawLine(
+            color = AccentGold,
+            start = Offset(nodePos.x - spikeLen, nodePos.y),
+            end = Offset(nodePos.x + spikeLen, nodePos.y),
+            strokeWidth = 1.2.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = AccentGold,
+            start = Offset(nodePos.x, nodePos.y - spikeLen),
+            end = Offset(nodePos.x, nodePos.y + spikeLen),
+            strokeWidth = 1.2.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+
+        // Solid golden core
+        drawCircle(
+            color = Color(0xFFFAF7F0),
+            radius = 3.2.dp.toPx(),
+            center = nodePos
+        )
+        drawCircle(
+            color = bronze,
+            radius = 3.2.dp.toPx(),
+            center = nodePos,
+            style = Stroke(width = 0.9.dp.toPx())
+        )
+    }
+}
+

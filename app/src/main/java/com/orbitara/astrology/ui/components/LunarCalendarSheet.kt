@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,6 +47,31 @@ data class DailyMoonTrajectory(
     val ritualAction: String
 )
 
+fun getWeekLunarTrajectory(today: LocalDate = LocalDate.now()): List<DailyMoonTrajectory> {
+    val signs = listOf("Capricorn", "Aquarius", "Pisces", "Aries", "Taurus", "Gemini", "Cancer")
+    val intentions = listOf(
+        "Ground practical goals",
+        "Broaden collective vision",
+        "Meditate & dream deeply",
+        "Ignite fresh initiative",
+        "Anchor sensual stability",
+        "Explore curious ideas",
+        "Nurture emotional bonds"
+    )
+    return (0 until 7).map { offset ->
+        val date = today.plusDays(offset.toLong())
+        val signIndex = (date.dayOfYear / 2.3).toInt() % signs.size
+        DailyMoonTrajectory(
+            date = date,
+            dayOfWeek = if (offset == 0) "Today" else date.dayOfWeek.name.take(3),
+            phaseSymbol = if (offset < 4) "☽" else if (offset == 4) "◯" else "☾",
+            moonSign = signs[signIndex],
+            illuminationPercent = (88 + offset * 3).coerceAtMost(100),
+            ritualAction = intentions[signIndex]
+        )
+    }
+}
+
 /**
  * High-Craft Lunar Horizon & Moon Calendar Inspector Sheet.
  *
@@ -71,30 +98,7 @@ fun LunarCalendarSheet(
     }
 
     // 7-Day Day-by-Day Moon Path
-    val weekTrajectory = remember(today) {
-        val signs = listOf("Capricorn", "Aquarius", "Pisces", "Aries", "Taurus", "Gemini", "Cancer")
-        val intentions = listOf(
-            "Ground practical goals",
-            "Broaden collective vision",
-            "Meditate & dream deeply",
-            "Ignite fresh initiative",
-            "Anchor sensual stability",
-            "Explore curious ideas",
-            "Nurture emotional bonds"
-        )
-        (0 until 7).map { offset ->
-            val date = today.plusDays(offset.toLong())
-            val signIndex = (date.dayOfYear / 2.3).toInt() % signs.size
-            DailyMoonTrajectory(
-                date = date,
-                dayOfWeek = if (offset == 0) "Today" else date.dayOfWeek.name.take(3),
-                phaseSymbol = if (offset < 4) "🌔" else if (offset == 4) "🌕" else "🌖",
-                moonSign = signs[signIndex],
-                illuminationPercent = (88 + offset * 3).coerceAtMost(100),
-                ritualAction = intentions[signIndex]
-            )
-        }
-    }
+    val weekTrajectory = remember(today) { getWeekLunarTrajectory(today) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -112,8 +116,9 @@ fun LunarCalendarSheet(
         Column(
             modifier = modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 36.dp)
+                .padding(bottom = 48.dp)
         ) {
             // Title Header
             Row(

@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -212,7 +213,24 @@ private fun KundaliSquare(
                 Offset(originX + point.x * side, originY + point.y * side)
 
             val ascendantRashi = chartData?.let { KundaliChartLayout.ascendantRashi(it) }
+            val centerOffset = Offset(originX + side * 0.5f, originY + side * 0.5f)
 
+            // ── 1. Sacred Central Brahma Sthana Amber Radiant Glow ──
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        AccentGold.copy(alpha = 0.16f),
+                        AccentGold.copy(alpha = 0.05f),
+                        Color.Transparent
+                    ),
+                    center = centerOffset,
+                    radius = side * 0.46f
+                ),
+                center = centerOffset,
+                radius = side * 0.46f
+            )
+
+            // ── 2. Lagna (House 1 / Ascendant) Royal Aura ──
             if (ascendantRashi != null) {
                 val lagna = Path().apply {
                     val vertices = KundaliChartLayout.housePolygons[0]
@@ -224,9 +242,27 @@ private fun KundaliSquare(
                     }
                     close()
                 }
-                drawPath(path = lagna, color = AccentBlue.copy(alpha = 0.10f))
+                // Ambient luminous fill radiating downward
+                drawPath(
+                    path = lagna,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            AccentBlue.copy(alpha = 0.24f),
+                            AccentBlue.copy(alpha = 0.08f)
+                        ),
+                        startY = originY,
+                        endY = originY + side * 0.5f
+                    )
+                )
+                // Luminous subtle Lagna contour
+                drawPath(
+                    path = lagna,
+                    color = AccentBlue.copy(alpha = 0.42f),
+                    style = Stroke(width = 1.dp.toPx())
+                )
             }
 
+            // ── 3. Selected House Dynamic Interactive Radiance ──
             if (selectedHouse != null && selectedHouse in 1..12) {
                 val selectedPoly = Path().apply {
                     val vertices = KundaliChartLayout.housePolygons[selectedHouse - 1]
@@ -238,14 +274,32 @@ private fun KundaliSquare(
                     }
                     close()
                 }
-                drawPath(path = selectedPoly, color = AccentGold.copy(alpha = 0.22f))
+                drawPath(
+                    path = selectedPoly,
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            AccentGold.copy(alpha = 0.35f),
+                            AccentGold.copy(alpha = 0.14f)
+                        ),
+                        center = centerOffset,
+                        radius = side * 0.5f
+                    )
+                )
+                drawPath(
+                    path = selectedPoly,
+                    color = AccentGold.copy(alpha = 0.85f),
+                    style = Stroke(width = 1.6.dp.toPx())
+                )
             }
 
-            val frameColor = AccentGold.copy(alpha = 0.70f)
-            val innerColor = AccentGold.copy(alpha = 0.40f)
-            val frameWidth = (side * 0.0055f).coerceAtLeast(1.4.dp.toPx())
+            val frameColor = AccentGold.copy(alpha = 0.78f)
+            val frameInnerGlow = AccentGold.copy(alpha = 0.20f)
+            val innerColor = AccentGold.copy(alpha = 0.55f)
+            val lineBloomColor = AccentGold.copy(alpha = 0.18f)
+            val frameWidth = (side * 0.0055f).coerceAtLeast(1.5.dp.toPx())
             val innerWidth = (side * 0.0035f).coerceAtLeast(1f)
 
+            // ── 4. Outer Sacred Vedic Dual Frame ──
             drawRect(
                 color = frameColor,
                 topLeft = Offset(originX, originY),
@@ -253,7 +307,52 @@ private fun KundaliSquare(
                 style = Stroke(width = frameWidth),
             )
 
-            // Both diagonals
+            // Delicate inner inset framing ring
+            val frameInset = side * 0.012f
+            drawRect(
+                color = frameInnerGlow,
+                topLeft = Offset(originX + frameInset, originY + frameInset),
+                size = Size(side - (frameInset * 2f), side - (frameInset * 2f)),
+                style = Stroke(width = 0.7.dp.toPx()),
+            )
+
+            // Sacred Diamond Corner Rosettes
+            val cornerSize = (side * 0.022f).coerceAtLeast(4.dp.toPx())
+            val corners = listOf(
+                Offset(originX, originY),
+                Offset(originX + side, originY),
+                Offset(originX + side, originY + side),
+                Offset(originX, originY + side)
+            )
+            corners.forEach { corner ->
+                val rosette = Path().apply {
+                    moveTo(corner.x, corner.y - cornerSize)
+                    lineTo(corner.x + cornerSize, corner.y)
+                    lineTo(corner.x, corner.y + cornerSize)
+                    lineTo(corner.x - cornerSize, corner.y)
+                    close()
+                }
+                drawPath(rosette, AccentGold.copy(alpha = 0.70f))
+            }
+
+            // ── 5. Sacred Geometric Lines (Dual-Pass Bloom + Hairline) ──
+            // Diagonals Bloom Pass
+            drawLine(
+                color = lineBloomColor,
+                start = Offset(originX, originY),
+                end = Offset(originX + side, originY + side),
+                strokeWidth = innerWidth * 2.8f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = lineBloomColor,
+                start = Offset(originX + side, originY),
+                end = Offset(originX, originY + side),
+                strokeWidth = innerWidth * 2.8f,
+                cap = StrokeCap.Round
+            )
+
+            // Diagonals Crisp Pass
             drawLine(
                 color = innerColor,
                 start = Offset(originX, originY),
@@ -275,6 +374,13 @@ private fun KundaliSquare(
             val midBottom = at(KundaliChartLayout.Pt(0.5f, 1f))
             val midLeft = at(KundaliChartLayout.Pt(0f, 0.5f))
 
+            // Inner diamond Bloom Pass
+            drawLine(color = lineBloomColor, start = midTop, end = midRight, strokeWidth = innerWidth * 2.8f, cap = StrokeCap.Round)
+            drawLine(color = lineBloomColor, start = midRight, end = midBottom, strokeWidth = innerWidth * 2.8f, cap = StrokeCap.Round)
+            drawLine(color = lineBloomColor, start = midBottom, end = midLeft, strokeWidth = innerWidth * 2.8f, cap = StrokeCap.Round)
+            drawLine(color = lineBloomColor, start = midLeft, end = midTop, strokeWidth = innerWidth * 2.8f, cap = StrokeCap.Round)
+
+            // Inner diamond Crisp Pass
             drawLine(color = innerColor, start = midTop, end = midRight, strokeWidth = innerWidth, cap = StrokeCap.Square)
             drawLine(color = innerColor, start = midRight, end = midBottom, strokeWidth = innerWidth, cap = StrokeCap.Square)
             drawLine(color = innerColor, start = midBottom, end = midLeft, strokeWidth = innerWidth, cap = StrokeCap.Square)
