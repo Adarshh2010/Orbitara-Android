@@ -68,6 +68,7 @@ object SubscriptionManager {
     private const val KEY_PREMIUM_USAGE_DATE = "premium_usage_date"
     private const val KEY_PREMIUM_USAGE_COUNT = "premium_usage_count"
     private const val KEY_NATAL_CHART_UNLOCKED = "natal_chart_unlocked"
+    private const val KEY_FORECAST_2027_UNLOCKED = "forecast_2027_unlocked"
     private const val KEY_COMPAT_REPORTS_USED = "compat_reports_used"
     private const val KEY_COMPAT_CREDITED_TXNS = "compat_credited_txns"
 
@@ -189,6 +190,7 @@ object SubscriptionManager {
      * permanent and re-opening or re-downloading it never spends anything.
      */
     const val COMPAT_REPORT_PRODUCT_ID = "orbitara_compatibility_report"
+    const val FORECAST_2027_PRODUCT_ID = "orbitara_forecast_2027"
 
     // ─────────────────────────────────────────────────────────────────────────────
     //  REMOVED: const val PREMIUM_COMPATIBILITY_REPORTS = 2
@@ -326,6 +328,21 @@ object SubscriptionManager {
         get() = natalChartUnlocked.value
 
     /**
+     * Whether the 2027 Celestial Year-Ahead Dossier ($14.99) has been unlocked.
+     * Stored locally so it opens instantly offline.
+     */
+    var forecast2027Unlocked = mutableStateOf(false)
+        private set
+
+    val hasForecast2027Access: Boolean
+        get() = forecast2027Unlocked.value
+
+    fun unlockForecast2027(context: Context) {
+        forecast2027Unlocked.value = true
+        getPrefs(context).edit().putBoolean(writeKey(KEY_FORECAST_2027_UNLOCKED), true).apply()
+    }
+
+    /**
      * Compatibility reports the user has revealed, and the ones they hold unspent.
      *
      * Reports are counted rather than gated by an entitlement because the allowance is a
@@ -418,6 +435,7 @@ object SubscriptionManager {
      * recurring plan to someone who asked for one document.
      */
     var showCompatibilityPaywall = mutableStateOf(false)
+    var showForecast2027Paywall = mutableStateOf(false)
 
     /** Which surface triggered the paywall. PremiumScreen reads this for personalized messaging. */
     var paywallContext = mutableStateOf<PaywallContext>(PaywallContext.Generic)
@@ -629,6 +647,10 @@ object SubscriptionManager {
                     prefs.getBoolean("${scope}__$KEY_NATAL_CHART_UNLOCKED", false)
                 }.getOrDefault(false)
 
+                forecast2027Unlocked.value = runCatching {
+                    prefs.getBoolean("${scope}__$KEY_FORECAST_2027_UNLOCKED", false)
+                }.getOrDefault(false)
+
                 deepAnalysisEnabled.value = runCatching {
                     prefs.getBoolean("${scope}__$KEY_DEEP_ANALYSIS", false)
                 }.getOrDefault(false)
@@ -694,6 +716,7 @@ object SubscriptionManager {
             .putInt(writeKey(KEY_QUESTIONS_REMAINING), questionsRemaining.intValue)
             .putBoolean(writeKey(KEY_IS_PREMIUM), isPremiumUser.value)
             .putBoolean(writeKey(KEY_NATAL_CHART_UNLOCKED), natalChartUnlocked.value)
+            .putBoolean(writeKey(KEY_FORECAST_2027_UNLOCKED), forecast2027Unlocked.value)
             .putBoolean(writeKey(KEY_DEEP_ANALYSIS), deepAnalysisEnabled.value)
             .apply()
     }
@@ -1134,6 +1157,7 @@ object SubscriptionManager {
         questionsRemaining.intValue = FREE_STARTING_QUESTIONS
         isPremiumUser.value = false
         natalChartUnlocked.value = false
+        forecast2027Unlocked.value = false
         compatibilityReportsUsed.intValue = 0
         compatibilityExtraCredits.intValue = 0
         val context = appContext
@@ -1148,6 +1172,7 @@ object SubscriptionManager {
                 .putInt(writeKey(KEY_QUESTIONS_REMAINING), questionsRemaining.intValue)
                 .putBoolean(writeKey(KEY_IS_PREMIUM), false)
                 .putBoolean(writeKey(KEY_NATAL_CHART_UNLOCKED), false)
+                .putBoolean(writeKey(KEY_FORECAST_2027_UNLOCKED), false)
                 .apply()
         }
 

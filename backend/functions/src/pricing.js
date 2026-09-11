@@ -337,6 +337,17 @@ function premiumCallsFundedByPlan(plan) {
 const COMPATIBILITY_REPORT_PRICE_USD = 9.99;
 
 /**
+ * The paid 2027 Celestial Year-Ahead Forecast Dossier — an 8-page standalone
+ * digital keepsake, priced at $14.99.
+ *
+ * Mapped from the user's exact natal chart and the 2027 ephemeris.
+ * Rendered on-device as an archival vector PDF. Like the compatibility report,
+ * it is a one-time purchase with its own margin (>95%) and is never billed
+ * against a subscriber's monthly chat budget.
+ */
+const FORECAST_2027_PRICE_USD = 14.99;
+
+/**
  * Prompt size for a report call.
  *
  * Larger than the 2,000-token figure `worstCaseCallCost` assumes for chat, because
@@ -406,6 +417,15 @@ function previewsFundedPerSale() {
   return Math.floor((netRevenue(COMPATIBILITY_REPORT_PRICE_USD) - reportCostUsd()) / perPreview);
 }
 
+/**
+ * Gross margin on one purchased 2027 Forecast Dossier.
+ */
+function forecast2027Margin() {
+  const net = netRevenue(FORECAST_2027_PRICE_USD);
+  if (net <= 0) return 0;
+  return (net - reportCostUsd()) / net;
+}
+
 module.exports = {
   STORE_FEE_RATE,
   TARGET_GROSS_MARGIN,
@@ -441,9 +461,11 @@ module.exports = {
   QUESTION_PACKS,
   questionPackCatalog,
   COMPATIBILITY_REPORT_PRICE_USD,
+  FORECAST_2027_PRICE_USD,
   REPORT_INPUT_TOKENS,
   reportCostUsd,
   reportPreviewCostUsd,
   compatibilityReportMargin,
+  forecast2027Margin,
   previewsFundedPerSale,
 };

@@ -12,6 +12,7 @@ import com.orbitara.astrology.ui.premium.BuyCreditsScreen
 import com.orbitara.astrology.ui.premium.CompatibilityReportPaywall
 import com.orbitara.astrology.ui.premium.NatalChartUnlockScreen
 import com.orbitara.astrology.ui.premium.PremiumScreen
+import com.orbitara.astrology.ui.premium.YearForecastPaywall
 
 @Composable
 fun PremiumOverlayDialogs() {
@@ -19,6 +20,7 @@ fun PremiumOverlayDialogs() {
     val showWallet by SubscriptionManager.showWalletDialog
     val showNatalUnlock by SubscriptionManager.showNatalChartUnlock
     val showCompatibility by SubscriptionManager.showCompatibilityPaywall
+    val showForecast2027 by SubscriptionManager.showForecast2027Paywall
 
     var showCreditsScreen by remember { mutableStateOf(false) }
 
@@ -89,6 +91,20 @@ fun PremiumOverlayDialogs() {
     ) {
         CompatibilityReportPaywall(
             onDismiss = { SubscriptionManager.showCompatibilityPaywall.value = false }
+        )
+    }
+
+    // Topmost Dossier Overlay (zIndex 103)
+    AnimatedVisibility(
+        visible = showForecast2027,
+        enter = slideInVertically(initialOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f)) + fadeIn(animationSpec = tween(200)),
+        exit = slideOutVertically(targetOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 400f)) + fadeOut(animationSpec = tween(200)),
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(103f)
+    ) {
+        YearForecastPaywall(
+            onDismiss = { SubscriptionManager.showForecast2027Paywall.value = false }
         )
     }
 

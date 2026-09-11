@@ -52,6 +52,7 @@ module.exports = {
   PRO_MONTHLY_PRODUCT: pricing.PLANS.monthly.productId,
   PRO_ANNUAL_PRODUCT: pricing.PLANS.annual.productId,
   COMPATIBILITY_PRODUCT: 'orbitara_compatibility_report',
+  FORECAST_2027_PRODUCT: 'orbitara_forecast_2027',
   NATAL_CHART_PRODUCT: 'orbitara_natal_chart_lifetime',
 
   // ───────────────────────────────────────────────────────────────────────────
