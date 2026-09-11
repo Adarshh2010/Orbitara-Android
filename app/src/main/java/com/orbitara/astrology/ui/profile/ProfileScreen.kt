@@ -603,6 +603,15 @@ fun ProfileScreen(
                             },
                         )
 
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        YearForecastCallout(
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Medium)
+                                SubscriptionManager.showForecast2027Paywall.value = true
+                            }
+                        )
+
                         if (showPrintStudio) {
                             ChartPrintStudioSheet(
                                 userProfile = userProfile,
@@ -1600,6 +1609,49 @@ private fun PrintStudioCallout(onClick: () -> Unit) {
             )
             Text(
                 text = "Print-ready, your exact birth data",
+                style = MaterialTheme.typography.bodySmall,
+                color = LabelSecondary,
+            )
+        }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = AccentGold,
+            modifier = Modifier.size(CosmicIconSize.Small.dp),
+        )
+    }
+}
+
+@Composable
+private fun YearForecastCallout(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(CosmicRadius.Large.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = CosmicSpacing.Medium.dp)
+            .clip(shape)
+            .background(AccentGold.copy(alpha = 0.08f))
+            .border(1.dp, AccentGold.copy(alpha = 0.40f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = CosmicSpacing.Medium.dp, vertical = CosmicSpacing.Small.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.AutoAwesome,
+            contentDescription = null,
+            tint = AccentGold,
+            modifier = Modifier.size(CosmicIconSize.Medium.dp),
+        )
+        Spacer(modifier = Modifier.width(CosmicSpacing.Small.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "2027 Celestial Year-Ahead Dossier",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LabelPrimary,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = "8-page archival forecast · Real ephemeris · $14.99",
                 style = MaterialTheme.typography.bodySmall,
                 color = LabelSecondary,
             )

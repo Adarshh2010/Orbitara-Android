@@ -180,3 +180,14 @@ test('the fair-use cap the client is told matches the one the server enforces', 
     'Pro must allow strictly more than free'
   );
 });
+
+test('2027 forecast dossier clears the gross margin floor with headroom', () => {
+  assert.strictEqual(pricing.FORECAST_2027_PRICE_USD, 14.99);
+  assert.strictEqual(constants.FORECAST_2027_PRODUCT, 'orbitara_forecast_2027');
+  const margin = pricing.forecast2027Margin();
+  assert.ok(
+    margin >= pricing.TARGET_GROSS_MARGIN,
+    `2027 forecast margin ${(margin * 100).toFixed(1)}% is below the ${(pricing.TARGET_GROSS_MARGIN * 100).toFixed(0)}% floor`
+  );
+  assert.ok(margin > 0.90, 'forecast dossier is high-margin vector PDF product');
+});

@@ -564,6 +564,128 @@ fun ExploreScreen(
                 Spacer(modifier = Modifier.height(28.dp))
             }
 
+            // ── Featured: 2027 Celestial Year-Ahead Dossier ──
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CosmicSpacing.Medium.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "2027 FORECAST",
+                        style = OrbitaraEyebrow,
+                        color = LabelSecondary,
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(AccentGold.copy(alpha = 0.2f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "NEW",
+                            style = OrbitaraTechnical,
+                            color = AccentGold,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                Text(
+                    text = "8-PAGE DOSSIER",
+                    style = OrbitaraTechnical,
+                    color = LabelTertiary,
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(CosmicRadius.Large.dp))
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    OrbitaraTheme.colors.cardElevated,
+                                    OrbitaraTheme.colors.cardInset
+                                )
+                            )
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = AccentGold.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(CosmicRadius.Large.dp)
+                        )
+                        .pressable(haptic = HapticFeedbackType.Selection) {
+                            SubscriptionManager.showForecast2027Paywall.value = true
+                        }
+                        .padding(20.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "2027 Celestial Year-Ahead",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = OrbitaraTheme.colors.textPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "8-page archival forecast · Solar return mandala · Real ephemeris",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OrbitaraTheme.colors.textSecondary
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(AccentGold.copy(alpha = 0.15f))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = if (SubscriptionManager.hasForecast2027Access) "Open Your Dossier" else "Preview Dossier · $14.99",
+                                    style = OrbitaraTechnical,
+                                    color = AccentGold,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = null,
+                                    tint = AccentGold,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(Brush.radialGradient(listOf(AccentGold, AccentGold.copy(alpha = 0.75f)))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "2027",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF14140F)
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+
             // ── LIVE SKY (Planetary Positions — Moved from Home) ──
             val liveSky: LiveSkyState = remember(hasLiveTransitData, rawPlanets, transitError) {
                 when {
