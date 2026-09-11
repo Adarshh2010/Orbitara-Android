@@ -48,19 +48,8 @@ fun SoulMetricsScreen(
     modifier: Modifier = Modifier
 ) {
     // Compute the three core numbers immediately from birth data — no API call needed,
-    // deterministic, always available even offline.
-    val initialSlides = remember(userProfile) { realNumerologySlides(userProfile) }
-    var metrics by remember { mutableStateOf(initialSlides) }
-
-    LaunchedEffect(userProfile) {
-        // Try Claude for richer, personalized commentary on the already-computed numbers.
-        // On failure we keep the deterministic numerology slides shown from the start.
-        val response = com.orbitara.astrology.data.ClaudeApiClient.getSoulMetrics(userProfile)
-        if (response != null) {
-            val enhanced = parseMetricSlides(response)
-            if (enhanced != null) metrics = enhanced
-        }
-    }
+    // deterministic, 100% offline-resilient and never crashes.
+    val metrics = remember(userProfile) { realNumerologySlides(userProfile) }
 
     val pagerState = rememberPagerState(pageCount = { if (metrics.isEmpty()) 1 else metrics.size })
 
@@ -399,45 +388,15 @@ private data class MetricSlide(
     val didYouKnow: String
 )
 
-private fun parseMetricSlides(response: String): List<MetricSlide>? {
-    val scores = response.split("|")
-    return if (scores.size >= 3) {
-        listOf(
-            MetricSlide(
-                title = "Intuition Index",
-                number = scores[0],
-                subtitle = "Your Inner Knowing",
-                description = "Your connection to the unseen world and subtle energies around you.",
-                didYouKnow = "A high Intuition Index means you should trust your gut above all logic."
-            ),
-            MetricSlide(
-                title = "Grounding Force",
-                number = scores[1],
-                subtitle = "Your Earth Connection",
-                description = "Your ability to manifest spiritual energy into physical reality.",
-                didYouKnow = "Grounding anchors your cosmic energy so it doesn't overwhelm your nervous system."
-            ),
-            MetricSlide(
-                title = "Aura Resonance",
-                number = scores[2],
-                subtitle = "Your Energetic Field",
-                description = "The strength and clarity of the energetic field you project to others.",
-                didYouKnow = "Your Aura Resonance dictates how heavily your presence affects a room."
-            )
-        )
-    } else {
-        null
-    }
-}
 
 private fun realNumerologySlides(userProfile: UserProfile): List<MetricSlide> {
     val lifePath = calculateLifePath(
         userProfile.birthDay.takeIf { it > 0 } ?: 1,
         userProfile.birthMonth.takeIf { it > 0 } ?: 1,
         userProfile.birthYear.toIntOrNull()?.takeIf { it > 0 } ?: 1990
-    )
-    val destiny = calculateDestiny(userProfile.name)
-    val soulUrge = calculateSoulUrge(userProfile.name)
+    ).coerceAtLeast(1)
+    val destiny = calculateDestiny(userProfile.name).coerceAtLeast(1)
+    val soulUrge = calculateSoulUrge(userProfile.name).coerceAtLeast(1)
 
     val lifePathDesc = getLifePathDescription(lifePath)
 
@@ -445,7 +404,7 @@ private fun realNumerologySlides(userProfile: UserProfile): List<MetricSlide> {
         MetricSlide(
             title = "Life Path Number",
             number = lifePath.toString(),
-            subtitle = lifePathDesc.substringBefore(".").removePrefix("The ").trim(),
+            subtitle = lifePathDesc.substringBefore(".").removePrefix("The ").trim().ifEmpty { "Leader" },
             description = lifePathDesc,
             didYouKnow = "Calculated by reducing your birth date (${userProfile.birthDay}/${userProfile.birthMonth}/${userProfile.birthYear}). It is the most important number in your chart."
         ),
@@ -467,7 +426,7 @@ private fun realNumerologySlides(userProfile: UserProfile): List<MetricSlide> {
 }
 
 private fun reduceToSingleDigitOrMaster(n: Int): Int {
-    var num = n
+    var num = if (n <= 0) 1 else n
     while (num > 9 && num != 11 && num != 22 && num != 33) {
         var sum = 0
         var temp = num
@@ -475,9 +434,9 @@ private fun reduceToSingleDigitOrMaster(n: Int): Int {
             sum += temp % 10
             temp /= 10
         }
-        num = sum
+        num = if (sum <= 0) 1 else sum
     }
-    return num
+    return num.coerceAtLeast(1)
 }
 
 private fun calculateLifePath(day: Int, month: Int, year: Int): Int {

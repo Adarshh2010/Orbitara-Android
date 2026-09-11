@@ -1,7 +1,5 @@
 package com.orbitara.astrology.data
 
-import androidx.annotation.DrawableRes
-import com.orbitara.astrology.R
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -21,24 +19,11 @@ import java.time.temporal.ChronoUnit
  * - **Zero latency.** The section renders on the first frame.
  * - **Zero API cost.** No key, no quota, no rate limit.
  * - **100% uptime.** Works offline, on first launch, behind firewalls.
- * - **Curated imagery.** Each event type has one fixed, locally bundled photograph
- *   sourced from Unsplash — no network required, instant display.
+ * - **Bespoke Canvas Illustrations.** Each event type has a tailored,
+ *   vector-sharp Compose Canvas illustration ([CelestialEventVisual])
+ *   with living ambient animations.
  *
  * The list covers Aug 2026 – Dec 2027. A yearly update (one commit) extends it.
- *
- * ## Image assets
- *
- * One high-quality photo per [EventType], stored as drawables:
- * - `event_solar_eclipse.jpg` — Solar Eclipse
- * - `event_lunar_eclipse.jpg` — Lunar Eclipse / Blood Moon
- * - `event_meteor_shower.jpg` — Meteor Showers
- * - `event_conjunction.jpg` — Planetary Conjunctions
- * - `event_opposition.jpg` — Oppositions
- * - `event_supermoon.jpg` — Supermoons
- * - `event_equinox.jpg` — Equinoxes / Solstices
- *
- * Originals sourced from Unsplash (free for commercial use, no attribution
- * required in software per the Unsplash License).
  */
 object CosmicEventsRepository {
 
@@ -65,8 +50,6 @@ object CosmicEventsRepository {
         val type: EventType,
         val description: String,
         val impact: String,
-        /** Local drawable — one per [EventType], resolved by [EventType.imageRes]. */
-        @DrawableRes val imageRes: Int = type.imageRes,
     ) {
         /** Formatted date for display: "Aug 28, 2026" or "Aug 10 – 14, 2026" for ranges. */
         val displayDate: String
@@ -114,14 +97,14 @@ object CosmicEventsRepository {
             }
     }
 
-    enum class EventType(val label: String, @DrawableRes val imageRes: Int) {
-        SOLAR_ECLIPSE("Solar Eclipse", R.drawable.event_solar_eclipse),
-        LUNAR_ECLIPSE("Lunar Eclipse", R.drawable.event_lunar_eclipse),
-        METEOR_SHOWER("Meteor Shower", R.drawable.event_meteor_shower),
-        CONJUNCTION("Planetary Conjunction", R.drawable.event_conjunction),
-        OPPOSITION("Opposition", R.drawable.event_opposition),
-        SUPERMOON("Supermoon", R.drawable.event_supermoon),
-        EQUINOX("Equinox / Solstice", R.drawable.event_equinox),
+    enum class EventType(val label: String) {
+        SOLAR_ECLIPSE("Solar Eclipse"),
+        LUNAR_ECLIPSE("Lunar Eclipse"),
+        METEOR_SHOWER("Meteor Shower"),
+        CONJUNCTION("Planetary Conjunction"),
+        OPPOSITION("Opposition"),
+        SUPERMOON("Supermoon"),
+        EQUINOX("Equinox / Solstice"),
     }
 
     /**

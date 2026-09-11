@@ -109,7 +109,7 @@ object JournalManager {
             )
         }
         val jsonStr = Json.encodeToString(serializableList)
-        getPrefs(context).edit().putString(KEY_ENTRIES, jsonStr).apply()
+        getPrefs(context).edit().putString(KEY_ENTRIES, jsonStr).commit()
     }
 
     /**

@@ -291,7 +291,7 @@ fun DailyTarotCardWidget(
                 }
             } else {
                 Text(
-                    text = "Your personalized archetype for today is waiting.",
+                    text = "Draw your sacred archetype for today.",
                     style = MaterialTheme.typography.bodySmall,
                     color = LabelSecondary,
                     textAlign = TextAlign.Center

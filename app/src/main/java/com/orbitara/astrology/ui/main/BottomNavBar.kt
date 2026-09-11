@@ -52,19 +52,17 @@ fun BottomNavBar(
     selectedDestination: MainDestination,
     onItemSelected: (MainDestination) -> Unit,
     modifier: Modifier = Modifier,
-    currentFraction: Float? = null,
+    currentFractionProvider: (() -> Float)? = null,
 ) {
     val haptic = rememberHapticFeedback()
     val entries = remember { MainDestination.entries }
     val tabCount = entries.size
 
-    // Smooth gliding position: tracks real-time pager swipe fraction or animates to selected tab
-    val targetPosition = currentFraction ?: selectedDestination.ordinal.toFloat()
-    val animatedPosition by animateFloatAsState(
-        targetValue = targetPosition,
+    val animatedTabPosition by animateFloatAsState(
+        targetValue = selectedDestination.ordinal.toFloat(),
         animationSpec = spring(
-            dampingRatio = 0.82f,
-            stiffness = Spring.StiffnessMediumLow
+            dampingRatio = 0.85f,
+            stiffness = Spring.StiffnessMedium
         ),
         label = "nav_spotlight_position"
     )
@@ -83,36 +81,22 @@ fun BottomNavBar(
     } else {
         Brush.verticalGradient(
             listOf(
-                Color(0x45B5A58D),
-                Color(0x15B5A58D)
+                Color(0xFFC4B8A2),
+                Color(0xFFDCD4C4)
             )
         )
     }
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // Seamless dissolve edge above nav bar
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(18.dp)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, dissolveBg.copy(alpha = 0.75f)),
-                    )
-                )
-        )
+    val cachedBeamPath = remember { Path() }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            // Floating pill container with subtle luxury rim
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        // Floating pill container with subtle luxury rim
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -133,25 +117,26 @@ fun BottomNavBar(
                     if (totalWidth <= 0f || totalHeight <= 0f) return@Canvas
 
                     val tabWidth = totalWidth / tabCount
-                    val clampedPosition = animatedPosition.coerceIn(0f, (tabCount - 1).toFloat())
+                    // Read fraction inside draw phase to completely avoid recomposition during swipes
+                    val currentPos = currentFractionProvider?.invoke() ?: animatedTabPosition
+                    val clampedPosition = currentPos.coerceIn(0f, (tabCount - 1).toFloat())
                     val centerX = (clampedPosition + 0.5f) * tabWidth
 
                     val topBeamWidth = 36.dp.toPx()
                     val bottomBeamWidth = 74.dp.toPx()
                     val beamHeight = totalHeight
 
-                    // Trapezoidal downward spotlight cone path
-                    val beamPath = Path().apply {
-                        moveTo(centerX - topBeamWidth / 2f, 0f)
-                        lineTo(centerX + topBeamWidth / 2f, 0f)
-                        lineTo(centerX + bottomBeamWidth / 2f, beamHeight)
-                        lineTo(centerX - bottomBeamWidth / 2f, beamHeight)
-                        close()
-                    }
+                    // Reusable trapezoidal downward spotlight cone path
+                    cachedBeamPath.reset()
+                    cachedBeamPath.moveTo(centerX - topBeamWidth / 2f, 0f)
+                    cachedBeamPath.lineTo(centerX + topBeamWidth / 2f, 0f)
+                    cachedBeamPath.lineTo(centerX + bottomBeamWidth / 2f, beamHeight)
+                    cachedBeamPath.lineTo(centerX - bottomBeamWidth / 2f, beamHeight)
+                    cachedBeamPath.close()
 
                     // Draw the conical downward light beam with smooth luxury vertical fade
                     drawPath(
-                        path = beamPath,
+                        path = cachedBeamPath,
                         brush = Brush.verticalGradient(
                             colors = listOf(
                                 spotlightColor.copy(alpha = 0.38f),
@@ -231,7 +216,6 @@ fun BottomNavBar(
                             }
                         )
                     }
-                }
             }
         }
     }

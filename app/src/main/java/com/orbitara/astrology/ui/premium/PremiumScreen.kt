@@ -5,12 +5,18 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -89,6 +95,14 @@ private enum class ProPlan(val productId: String, val title: String, val periodL
     Monthly(SubscriptionManager.PRO_MONTHLY_PRODUCT_ID, "Monthly", "month"),
 }
 
+private data class ProPaywallSlide(
+    val tag: String,
+    val title: String,
+    val subtitle: String,
+    val darkDrawable: Int,
+    val lightDrawable: Int,
+)
+
 /**
  * Clean, Minimalist Celestial Sanctuary Paywall.
  *
@@ -97,8 +111,8 @@ private enum class ProPlan(val productId: String, val title: String, val periodL
  * - Serene astronomical illustration: smiling celestial sun in day mode, tranquil crescent moon in night mode.
  * - Clean title & subtitle.
  * - Minimal pagination dots.
- * - Modern dual plan selector cards: Annual (with Best Value badge & 14 days free) and Monthly (with 7 days free).
- * - Big, bold rounded CTA button: "Start your free trial".
+ * - Modern dual plan selector cards: Annual (with Best Value badge) and Monthly.
+ * - Big, bold rounded CTA button: "Unlock Orbitara Pro".
  * - Clean "Terms & Privacy" legal link (strictly no restore purchase or clutter).
  * - 100% theme adaptive between Solar Parchment (Light) and Celestial Obsidian (Dark).
  */
@@ -219,9 +233,9 @@ fun PremiumScreen(
 
     val selectedPackage = packages[selectedPlan]
     val selectedPrice = selectedPackage?.product?.price?.formatted
-    val annualPriceStr = annualPackage?.product?.price?.formatted ?: "$69.99"
-    val annualPerMonth = PricingFormatter.perUnitPriceLabel(annualPackage, 12) ?: "$5.84/month"
-    val monthlyPriceStr = monthlyPackage?.product?.price?.formatted ?: "$12.99"
+    val annualPriceStr = annualPackage?.product?.price?.formatted
+    val annualPerMonth = PricingFormatter.perUnitPriceLabel(annualPackage, 12)
+    val monthlyPriceStr = monthlyPackage?.product?.price?.formatted
 
     Box(
         modifier = modifier
@@ -264,6 +278,87 @@ fun PremiumScreen(
                 }
             }
 
+            val paywallSlides = remember {
+                listOf(
+                    ProPaywallSlide(
+                        tag = "SACRED NATAL BLUEPRINT",
+                        title = "Your Cosmic Blueprint",
+                        subtitle = "Your full 12-house natal chart, planet aspects, and sacred ascendant matrix revealed with Swiss astronomical precision.",
+                        darkDrawable = R.drawable.paywall_moon_hero,
+                        lightDrawable = R.drawable.paywall_sun_hero,
+                    ),
+                    ProPaywallSlide(
+                        tag = "PERSONAL ASTROLOGER",
+                        title = "Ask Orbitara Anything",
+                        subtitle = "Your dedicated astrologer answers every question — each deep reading naming the exact planetary placement it came from.",
+                        darkDrawable = R.drawable.orbitara_pro_webb,
+                        lightDrawable = R.drawable.paywall_sun_hero,
+                    ),
+                    ProPaywallSlide(
+                        tag = "78-CARD SACRED TAROT",
+                        title = "Full Tarot Deck",
+                        subtitle = "Draw from all 78 Major and Minor Arcana with rich, multi-paragraph archetypal readings for daily draws and 3-card spreads.",
+                        darkDrawable = R.drawable.real_moon_hd,
+                        lightDrawable = R.drawable.paywall_sun_hero,
+                    ),
+                    ProPaywallSlide(
+                        tag = "SYNASTRY \u0026 BONDS",
+                        title = "Deep Compatibility",
+                        subtitle = "Unlock comprehensive love chemistry matrices, karmic bond dynamics, and romantic synastry for any two souls.",
+                        darkDrawable = R.drawable.premium_compatibility,
+                        lightDrawable = R.drawable.premium_compatibility,
+                    ),
+                    ProPaywallSlide(
+                        tag = "SOUND SANCTUARY",
+                        title = "9 Celestial Frequencies",
+                        subtitle = "High-fidelity solfeggio frequencies, binaural theta sleep journeys, and ambient planetary healing.",
+                        darkDrawable = R.drawable.real_moon_hd,
+                        lightDrawable = R.drawable.real_moon_hd,
+                    ),
+                    ProPaywallSlide(
+                        tag = "SACRED NUMEROLOGY",
+                        title = "Your Numbers Revealed",
+                        subtitle = "Complete Life Path, Destiny Number, Soul Urge, and Karmic Cycle readings derived from your exact birth data.",
+                        darkDrawable = R.drawable.paywall_moon_hero,
+                        lightDrawable = R.drawable.paywall_sun_hero,
+                    ),
+                    ProPaywallSlide(
+                        tag = "DAILY PLANETARY TRANSITS",
+                        title = "Real-Time Sky Alerts",
+                        subtitle = "Same-day ephemeris tracking, retrograde alerts, and planetary ingress notifications as they happen.",
+                        darkDrawable = R.drawable.orbitara_pro_webb,
+                        lightDrawable = R.drawable.paywall_sun_hero,
+                    ),
+                    ProPaywallSlide(
+                        tag = "AD-FREE SANCTUARY",
+                        title = "Pure Experience",
+                        subtitle = "A completely distraction-free, uninterrupted cosmic sanctuary — just you and the stars.",
+                        darkDrawable = R.drawable.paywall_moon_hero,
+                        lightDrawable = R.drawable.paywall_sun_hero,
+                    ),
+                )
+            }
+
+            val pagerState = rememberPagerState(pageCount = { paywallSlides.size })
+            val pagerScope = rememberCoroutineScope()
+
+            // Smooth auto-advancing carousel: gently slides every 4.5 seconds unless user is interacting
+            LaunchedEffect(pagerState.currentPage, pagerState.isScrollInProgress) {
+                if (!pagerState.isScrollInProgress) {
+                    delay(4500L)
+                    val nextPage = (pagerState.currentPage + 1) % paywallSlides.size
+                    pagerState.animateScrollToPage(
+                        page = nextPage,
+                        animationSpec = tween(550, easing = FastOutSlowInEasing)
+                    )
+                }
+            }
+
+            // Haptic feedback on page change for a crisp, tactile feel
+            LaunchedEffect(pagerState.currentPage) {
+                haptic.play(HapticFeedbackType.Selection)
+            }
+
             // ── Scrollable Body ──
             Column(
                 modifier = Modifier
@@ -273,75 +368,137 @@ fun PremiumScreen(
                     .padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // ── 1. The Headspace-Style Astronomical Hero ──
-                Box(
-                    modifier = Modifier
-                        .size(210.dp)
-                        .scale(heroScale)
-                        .clip(RoundedCornerShape(32.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(
-                            if (isDark) R.drawable.paywall_moon_hero
-                            else R.drawable.paywall_sun_hero
-                        ),
-                        contentDescription = "Orbitara Sanctuary",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // ── 2. Clean, Minimalist Title & Subtitle ──
-                Text(
-                    text = "Try Orbitara Sanctuary",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontFamily = OrbitaraSerifFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 28.sp
-                    ),
-                    color = LabelPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.semantics { heading() }
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "Unlock the complete cosmic sanctuary with daily astrological readings, natal charts & sacred oracle wisdom.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LabelSecondary,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 22.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp)
-                )
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // ── 3. Minimalist Pagination Dots ──
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(LabelPrimary)
-                    )
-                    repeat(3) {
+                // ── 1. The Headspace/Snap-Style Top Sliding Carousel ──
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth(),
+                    beyondViewportPageCount = 1,
+                ) { page ->
+                    val slide = paywallSlides[page]
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(LabelSecondary.copy(alpha = 0.35f))
+                                .size(210.dp)
+                                .scale(heroScale)
+                                .clip(RoundedCornerShape(32.dp))
+                                .background(
+                                    if (isDark) Color.White.copy(alpha = 0.04f)
+                                    else Color.Black.copy(alpha = 0.03f)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(
+                                    if (isDark) slide.darkDrawable else slide.lightDrawable
+                                ),
+                                contentDescription = slide.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Category Tag Badge (Revolut / Instagram style)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (isDark) Color(0xFF2563EB).copy(alpha = 0.22f)
+                                    else Color(0xFF2563EB).copy(alpha = 0.12f)
+                                )
+                                .border(
+                                    0.5.dp,
+                                    if (isDark) Color(0xFF3B82F6).copy(alpha = 0.45f)
+                                    else Color(0xFF2563EB).copy(alpha = 0.35f),
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .padding(horizontal = 10.dp, vertical = 3.5.dp)
+                        ) {
+                            Text(
+                                text = slide.tag,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.5.sp,
+                                letterSpacing = 0.6.sp
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Text(
+                            text = slide.title,
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = OrbitaraSerifFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 28.sp
+                            ),
+                            color = LabelPrimary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.semantics { heading() }
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = slide.subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = LabelSecondary,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 22.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(26.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // ── 2. Interactive Snap/Insta-Style Animated Pagination Pills ──
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    paywallSlides.indices.forEach { index ->
+                        val isSelected = pagerState.currentPage == index
+                        val dotWidth by animateDpAsState(
+                            targetValue = if (isSelected) 22.dp else 6.dp,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            ),
+                            label = "paywall_dot_w"
+                        )
+                        val dotColor by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
+                            } else {
+                                LabelSecondary.copy(alpha = 0.35f)
+                            },
+                            animationSpec = tween(280),
+                            label = "paywall_dot_c"
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .height(6.dp)
+                                .width(dotWidth)
+                                .clip(CircleShape)
+                                .background(dotColor)
+                                .clickable {
+                                    haptic.play(HapticFeedbackType.Selection)
+                                    pagerScope.launch {
+                                        pagerState.animateScrollToPage(index)
+                                    }
+                                }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
 
                 // ── 4. Plan Selector Cards (Annual & Monthly) ──
                 val isAnnualSelected = selectedPlan == ProPlan.Annual
@@ -386,8 +543,13 @@ fun PremiumScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val annualTitle = when {
+                                annualPriceStr != null && annualPerMonth != null -> "$annualPriceStr Annual ($annualPerMonth)"
+                                annualPriceStr != null -> "$annualPriceStr Annual"
+                                else -> "Annual Plan"
+                            }
                             Text(
-                                text = "$annualPriceStr Annual ($annualPerMonth)",
+                                text = annualTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (isAnnualSelected) Color.White else LabelPrimary,
                                 fontWeight = FontWeight.Bold,
@@ -412,7 +574,7 @@ fun PremiumScreen(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = "First 14 days free",
+                            text = "Billed annually · Full unmetered access",
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isAnnualSelected) Color.White.copy(alpha = 0.90f) else LabelSecondary,
                             fontSize = 13.sp
@@ -456,8 +618,9 @@ fun PremiumScreen(
                         }
                 ) {
                     Column {
+                        val monthlyTitle = if (monthlyPriceStr != null) "$monthlyPriceStr Monthly" else "Monthly Plan"
                         Text(
-                            text = "$monthlyPriceStr Monthly",
+                            text = monthlyTitle,
                             style = MaterialTheme.typography.titleMedium,
                             color = LabelPrimary,
                             fontWeight = FontWeight.Bold,
@@ -465,7 +628,7 @@ fun PremiumScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "First 7 days free",
+                            text = "Billed monthly · Cancel anytime",
                             style = MaterialTheme.typography.bodySmall,
                             color = LabelSecondary,
                             fontSize = 13.sp
@@ -529,7 +692,15 @@ fun PremiumScreen(
                         .height(56.dp)
                         .scale(ctaScale)
                         .clip(RoundedCornerShape(28.dp))
-                        .background(Color(0xFF2563EB))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFFD4AF37),
+                                    Color(0xFFE2C992),
+                                    Color(0xFFD4AF37)
+                                )
+                            )
+                        )
                         .clickable(
                             interactionSource = ctaInteraction,
                             indication = null,
@@ -557,15 +728,15 @@ fun PremiumScreen(
                 ) {
                     if (isProcessing) {
                         CircularProgressIndicator(
-                            color = Color.White,
+                            color = Color(0xFF1A1200),
                             modifier = Modifier.size(24.dp),
                             strokeWidth = 2.5.dp
                         )
                     } else {
                         Text(
-                            text = "Start your free trial",
+                            text = "Unlock Orbitara Pro",
                             style = MaterialTheme.typography.titleMedium,
-                            color = Color.White,
+                            color = Color(0xFF1A1200),
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp
                         )

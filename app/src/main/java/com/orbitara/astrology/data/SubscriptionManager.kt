@@ -942,8 +942,23 @@ object SubscriptionManager {
      * `wallet.compatibilityUsed` server-side and then returns fresh account state.
      */
     suspend fun consumeCompatibilityReportAuthoritative(): CompatibilityConsumeStatus {
-        // Unlock Compatibility Report (Person Paywall) permanently
-        return CompatibilityConsumeStatus.CONSUMED
+        if (!canOpenCompatibilityReport) {
+            return CompatibilityConsumeStatus.NO_ALLOWANCE
+        }
+        val result = BackendApiClient.consumeCompatibilityReport()
+        if (result != null) {
+            return if (result.consumed) {
+                CompatibilityConsumeStatus.CONSUMED
+            } else {
+                CompatibilityConsumeStatus.NO_ALLOWANCE
+            }
+        }
+        // Offline or test fallback if user holds local allowance
+        return if (consumeCompatibilityReport()) {
+            CompatibilityConsumeStatus.CONSUMED
+        } else {
+            CompatibilityConsumeStatus.NO_ALLOWANCE
+        }
     }
 
     /**

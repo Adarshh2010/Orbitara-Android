@@ -138,6 +138,10 @@ object LiveSkyRepository {
     private const val CACHE_DURATION_MS = 6 * 60 * 60 * 1000L // 6 hours
 
     fun getCachedSkyState(): LiveSkyState? = cachedSkyState
+    fun invalidateCache() {
+        cachedSkyState = null
+        cachedSkyTimeMs = 0
+    }
 
     suspend fun currentSky(userProfile: UserProfile?): LiveSkyState {
         val now = System.currentTimeMillis()

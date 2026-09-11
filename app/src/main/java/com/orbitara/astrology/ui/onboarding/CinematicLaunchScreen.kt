@@ -100,21 +100,18 @@ fun CinematicLaunchScreen(
             .graphicsLayer { alpha = (1f - exitAlpha).coerceIn(0f, 1f) }
             .background(bgCanvas)
     ) {
-        // Subtle ambient starlight warmth in the center
+        // Subtle ambient cosmic background with deep starlight gradient
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val radius = size.minDimension * 0.75f
-            drawCircle(
+            drawRect(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        goldAccent.copy(alpha = if (isDark) 0.08f else 0.05f),
+                        goldAccent.copy(alpha = if (isDark) 0.08f else 0.04f),
+                        goldAccent.copy(alpha = if (isDark) 0.02f else 0.01f),
                         Color.Transparent
                     ),
-                    center = center,
-                    radius = radius
-                ),
-                radius = radius,
-                center = center
+                    center = Offset(size.width / 2f, size.height * 0.45f),
+                    radius = size.maxDimension * 0.65f
+                )
             )
         }
 
@@ -126,20 +123,38 @@ fun CinematicLaunchScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // ── 0. Luminous Moon & Orbiting Planets Illustration ──
+            Box(
+                modifier = Modifier.graphicsLayer {
+                    alpha = titleProgress
+                    translationY = (1f - titleProgress) * 16.dp.toPx()
+                    scaleX = 0.94f + (0.06f * titleProgress)
+                    scaleY = 0.94f + (0.06f * titleProgress)
+                }
+            ) {
+                com.orbitara.astrology.ui.components.CelestialMoonPlanetsVisual(
+                    size = 140.dp,
+                    isDark = isDark,
+                    animated = true
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
             // ── 1. The Name: Comes in motionfully ──
             Text(
                 text = "Orbitara",
                 style = androidx.compose.ui.text.TextStyle(
                     fontFamily = OrbitaraSerifFamily,
-                    fontSize = 46.sp,
+                    fontSize = 44.sp,
                     fontWeight = FontWeight.Normal,
-                    letterSpacing = 1.5.sp,
+                    letterSpacing = 1.6.sp,
                     color = textColor
                 ),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.graphicsLayer {
                     alpha = titleProgress
-                    translationY = (1f - titleProgress) * 22.dp.toPx()
+                    translationY = (1f - titleProgress) * 16.dp.toPx()
                     scaleX = 0.96f + (0.04f * titleProgress)
                     scaleY = 0.96f + (0.04f * titleProgress)
                 }

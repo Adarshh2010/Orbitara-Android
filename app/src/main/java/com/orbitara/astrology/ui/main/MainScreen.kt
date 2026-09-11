@@ -10,9 +10,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.IntOffset
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.launch
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.DeepLinkRouter
 import com.orbitara.astrology.data.DeepLinkTab
@@ -23,11 +23,6 @@ import com.orbitara.astrology.ui.ask.AskScreen
 import com.orbitara.astrology.ui.explore.ExploreScreen
 import com.orbitara.astrology.ui.profile.ProfileScreen
 import com.orbitara.astrology.ui.journal.JournalScreen
-import com.orbitara.astrology.utils.LocalMotionPolicy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import kotlinx.coroutines.launch
 
 import com.orbitara.astrology.ui.components.PremiumOverlayDialogs
 
@@ -44,45 +39,39 @@ fun MainScreen(
     onNavigateToNatalWheel: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val motionPolicy = LocalMotionPolicy.current
     // Saveable, not remembered. If the process is reclaimed while the camera (or any other
     // activity) is in front, a plain remember drops the user back on Home when they return
     // — which reads as "the app restarted". Restoring the tab is what lets the screen they
     // left, and its own saved state, come back exactly as it was.
+    val destinations = remember { MainDestination.entries }
+    val coroutineScope = rememberCoroutineScope()
+
     var selectedDestinationName by rememberSaveable { mutableStateOf(MainDestination.Home.name) }
     val selectedDestination = MainDestination.fromSavedName(selectedDestinationName)
 
-    /**
-     * Tabs visited, oldest first, so back retraces the route the user actually took.
-     *
-     * Back previously jumped straight to Home from any tab, which meant Explore -> Ask ->
-     * back landed on Home rather than Explore. On Android that reads as the back button
-     * being broken, because every other app returns you to where you came from.
-     *
-     * A tab is removed from the history when it is re-entered, so the list holds each tab at
-     * most once and cannot grow without bound. Saveable, so the route survives the process
-     * being reclaimed behind the camera or a billing sheet.
-     */
     var destinationHistory by rememberSaveable { mutableStateOf(emptyList<String>()) }
 
-    /**
-     * Keeps each tab's saved state alive while another tab is on screen.
-     *
-     * Without this the AnimatedContent below disposes the outgoing tab's composition
-     * entirely, so every `remember` inside it is destroyed: scroll position, open sheets,
-     * a half-filled compatibility form, the Explore report you had open. Worse, Home's
-     * LaunchedEffect chain re-runs on every return — geocoding, an ephemeris fetch and a
-     * dashboard-question generation — so switching tabs twice costs two full sets of
-     * network calls and dumps the user back at the top of a 1,400-line scroll.
-     *
-     * SaveableStateHolder gives each tab its own saved-state registry, keyed by tab, and
-     * restores it when the tab comes back. This is the single cheapest change in the app
-     * for how much it affects perceived quality.
-     */
     val tabStateHolder = rememberSaveableStateHolder()
 
-    // One screen_view per tab, keyed on the tab itself. A tab re-entered later fires
-    // again — that repeat is the engagement signal — while a recomposition does not.
+    val initialIndex = remember {
+        destinations.indexOfFirst { it.name == selectedDestinationName }.coerceAtLeast(0)
+    }
+    val pagerState = androidx.compose.foundation.pager.rememberPagerState(
+        initialPage = initialIndex,
+        pageCount = { destinations.size }
+    )
+
+    // Synchronize pager swipe gestures to selected destination & analytics
+    LaunchedEffect(pagerState.currentPage) {
+        val pageDest = destinations[pagerState.currentPage]
+        if (pageDest.name != selectedDestinationName) {
+            destinationHistory = destinationHistory
+                .filterNot { it == pageDest.name }
+                .plus(selectedDestinationName)
+            selectedDestinationName = pageDest.name
+        }
+    }
+
     LaunchedEffect(selectedDestination) {
         AnalyticsManager.logScreenView(selectedDestination.analyticsName, "MainScreen")
     }
@@ -92,65 +81,33 @@ fun MainScreen(
     }
 
     /**
-     * Switch tabs, recording where we came from so back can return there.
-     *
-     * Every path that changes the tab goes through here — the nav bar, the cross-tab
-     * callbacks, deep links and the notification auto-ask. A caller that set `selectedTab`
-     * directly would leave a gap in the history, and the gap only shows up as a back press
-     * that goes somewhere unexpected, which is not a bug anyone reproduces on purpose.
-     */
-    val destinations = remember { MainDestination.entries }
-    val pagerState = rememberPagerState(
-        initialPage = selectedDestination.ordinal,
-        pageCount = { destinations.size }
-    )
-    val coroutineScope = rememberCoroutineScope()
-
-    // Sync pager page changes with selectedDestinationName and destinationHistory
-    LaunchedEffect(pagerState.currentPage) {
-        val target = destinations[pagerState.currentPage]
-        if (target.name != selectedDestinationName) {
-            destinationHistory = destinationHistory
-                .filterNot { it == target.name }
-                .plus(selectedDestination.name)
-            selectedDestinationName = target.name
-        }
-    }
-
-    /**
-     * Switch tabs, recording where we came from so back can return there.
+     * Switch tabs smoothly with 120fps animated scroll.
      */
     fun goToDestination(target: MainDestination) {
-        if (target == selectedDestination) return
+        if (target == selectedDestination && pagerState.currentPage == target.ordinal) return
         destinationHistory = destinationHistory
             .filterNot { it == target.name }
             .plus(selectedDestination.name)
         selectedDestinationName = target.name
         coroutineScope.launch {
-            pagerState.animateScrollToPage(
-                page = target.ordinal,
-                animationSpec = spring(
-                    dampingRatio = 0.85f,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            )
+            pagerState.animateScrollToPage(target.ordinal)
         }
     }
 
     // Back retraces the tab route, then falls through to the system on the last one.
-    BackHandler(enabled = destinationHistory.isNotEmpty()) {
-        val last = destinationHistory.last()
-        destinationHistory = destinationHistory.dropLast(1)
-        selectedDestinationName = last
-        val targetDest = MainDestination.fromSavedName(last)
-        coroutineScope.launch {
-            pagerState.animateScrollToPage(
-                page = targetDest.ordinal,
-                animationSpec = spring(
-                    dampingRatio = 0.85f,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            )
+    BackHandler(enabled = destinationHistory.isNotEmpty() || pagerState.currentPage != 0) {
+        if (destinationHistory.isNotEmpty()) {
+            val last = destinationHistory.last()
+            destinationHistory = destinationHistory.dropLast(1)
+            selectedDestinationName = last
+            val targetIndex = destinations.indexOfFirst { it.name == last }.coerceAtLeast(0)
+            coroutineScope.launch {
+                pagerState.animateScrollToPage(targetIndex)
+            }
+        } else if (pagerState.currentPage != 0) {
+            coroutineScope.launch {
+                pagerState.animateScrollToPage(0)
+            }
         }
     }
 
@@ -187,16 +144,23 @@ fun MainScreen(
         DeepLinkRouter.pendingTab.value = null
     }
 
+    val isDarkMain = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
     Box(modifier = modifier.fillMaxSize().background(com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas)) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // Horizontal swipe pager with 1:1 fluid tracking
-            HorizontalPager(
-                state = pagerState,
+        if (isDarkMain) {
+            com.orbitara.astrology.ui.components.VideoBackground(
+                rawResId = com.orbitara.astrology.theme.CosmicVideo.GALAXY_GOLD,
                 modifier = Modifier.fillMaxSize(),
+                overlayColor = com.orbitara.astrology.theme.CosmicVideo.GALAXY_GOLD_SCRIM
+            )
+        }
+        Box(modifier = Modifier.fillMaxSize()) {
+            // High-performance 120fps HorizontalPager with beyondViewportPageCount for zero-hitch swiping
+            androidx.compose.foundation.pager.HorizontalPager(
+                state = pagerState,
                 beyondViewportPageCount = 1,
-                userScrollEnabled = true,
-            ) { pageIndex ->
-                val destination = destinations[pageIndex]
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                val destination = destinations[page]
                 tabStateHolder.SaveableStateProvider(key = destination.name) {
                     when (destination) {
                         MainDestination.Home -> HomeScreen(
@@ -232,11 +196,12 @@ fun MainScreen(
             // Bottom navigation overlaid on top of content (hidden when keyboard is open)
             val isKeyboardOpen = WindowInsets.isImeVisible
             if (!isKeyboardOpen) {
-                val realTimeFraction = pagerState.currentPage + pagerState.currentPageOffsetFraction
                 BottomNavBar(
-                    selectedDestination = selectedDestination,
-                    currentFraction = realTimeFraction,
+                    selectedDestination = destinations[pagerState.currentPage],
                     onItemSelected = ::goToDestination,
+                    currentFractionProvider = {
+                        pagerState.currentPage + pagerState.currentPageOffsetFraction
+                    },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }
@@ -251,3 +216,4 @@ fun MainScreen(
         )
     }
 }
+

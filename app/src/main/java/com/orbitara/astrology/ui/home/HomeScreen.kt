@@ -73,7 +73,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
-@androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
 fun HomeScreen(
     userProfile: UserProfile,
@@ -140,6 +139,7 @@ fun HomeScreen(
                     liveSky = LiveSkyState.Loading
                     delay(800)
                 }
+                LiveSkyRepository.invalidateCache()
                 liveSky = withContext(Dispatchers.Default) {
                     LiveSkyRepository.currentSky(userProfile)
                 }
@@ -216,12 +216,8 @@ fun HomeScreen(
 
     val scrollState = rememberScrollState()
 
-    Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        VideoBackground(
-            rawResId = com.orbitara.astrology.theme.CosmicVideo.EARTH_DAWN,
-            modifier = Modifier.fillMaxSize(),
-            overlayColor = com.orbitara.astrology.theme.CosmicVideo.EARTH_DAWN_SCRIM
-        )
+    val isDarkHome = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
+    Box(modifier = modifier.fillMaxSize().background(if (!isDarkHome) OrbitaraTheme.colors.canvas else Color.Transparent)) {
         com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { isRefreshing = true },
@@ -281,10 +277,7 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                         }
 
-                        // Streak Pill. When a broken streak is still recoverable the pill
-                        // advertises it in gold rather than showing the reset count — the
-                        // offer expires tonight, and it lives two taps away on the roadmap,
-                        // so a silent "1" here is how a 40-day streak gets lost for good.
+                        // Streak Pill
                         val canRestore = streakState.recoverableStreak > 0
                         val streakTint = if (canRestore) AccentGold else StardustGold
                         StreakPulseBurst(trigger = streakPulseTrigger) {
@@ -294,6 +287,11 @@ fun HomeScreen(
                                     .clip(RoundedCornerShape(22.dp))
                                     .background(
                                         streakTint.copy(alpha = if (canRestore) 0.24f else 0.15f)
+                                    )
+                                    .border(
+                                        0.8.dp,
+                                        streakTint.copy(alpha = if (isDarkTheme) 0.35f else 0.5f),
+                                        RoundedCornerShape(22.dp)
                                     )
                                     .cosmicPressable {
                                         streakPulseTrigger = System.currentTimeMillis()
@@ -335,6 +333,11 @@ fun HomeScreen(
                                 .size(44.dp)
                                 .clip(CircleShape)
                                 .background(SystemDarkElevated)
+                                .border(
+                                    0.8.dp,
+                                    if (isDarkTheme) SeparatorColor else Color(0xFFD4C8B5),
+                                    CircleShape
+                                )
                                 .clickable {
                                     haptic.play(HapticFeedbackType.Medium)
                                     showNotificationCenterSheet = true
@@ -348,8 +351,6 @@ fun HomeScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             if (isCosmicWeatherUnread || !isHoroscopeRevealed || UserManager.hasUnreadCelestialEvents(context)) {
-                                // Slow pulse on the unread dot — enough motion to catch
-                                // the eye on the way past, not enough to be a distraction.
                                 val dotPulse = rememberInfiniteTransition(label = "unreadDot")
                                 val dotScale by dotPulse.animateFloat(
                                     initialValue = 1f,
@@ -377,26 +378,17 @@ fun HomeScreen(
                         
                         Spacer(modifier = Modifier.width(10.dp))
                         
-                        // User Avatar Initial.
-                        //
-                        // Not clickable. It was — `.clickable { haptic.play(...) }` — which is
-                        // the worst of both options: it reported a press with a vibration and
-                        // then did nothing, so it read as a broken button rather than as
-                        // decoration. An avatar in a header is universally understood as the
-                        // route to a profile, and this app's Profile is a bottom-tab
-                        // destination that MainScreen owns; wiring a Home-level composable up
-                        // to switch tabs would mean threading a callback through for a control
-                        // that duplicates the tab already on screen.
-                        //
-                        // So it is now honestly inert: no ripple, no haptic, no false promise.
-                        // It carries a semantic label instead, because it is the only place the
-                        // signed-in identity is shown and a screen-reader user should be told
-                        // whose account this is.
+                        // User Avatar Initial
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
                                 .background(SystemDarkElevated)
+                                .border(
+                                    0.8.dp,
+                                    if (isDarkTheme) SeparatorColor else Color(0xFFD4C8B5),
+                                    CircleShape
+                                )
                                 .semantics {
                                     contentDescription = "Signed in as $firstName"
                                 },
@@ -408,32 +400,24 @@ fun HomeScreen(
                                 color = AccentIvory
                             )
                         }
-                    }
+                    } // closes right actions cluster Row
+                } // closes top actions cluster Row
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                    // Apple Large Title Greeting (Full Width)
-                    //
-                    // The subtitle prefers a real transit over the reader's sign. "♈ Aries Sun"
-                    // was correct and identical every day, which trains people not to read the
-                    // header at all; "Mars is moving through your sign" is different most days
-                    // and checkable against any ephemeris. Falls back to the sign line when the
-                    // sky is still loading or could not be read — never to an invented transit.
-                    // See transitSubtitle.
-                    val wittySubtitle = remember(sign.name) {
-                        "${sign.symbol} ${sign.name} Sun"
-                    }
-                    AppleLargeTitle(
-                        title = "$greeting,\n$firstName",
-                        subtitle = transitSubtitle(liveSky, sign)
-                            ?: wittySubtitle,
-                        serifTitle = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = CosmicSpacing.Medium.dp)
-                    )
+                // Apple Large Title Greeting (Full Width in parent Column)
+                val wittySubtitle = remember(sign.name) {
+                    "${sign.symbol} ${sign.name} Sun"
                 }
-                }
+                AppleLargeTitle(
+                    title = "$greeting,\n$firstName",
+                    subtitle = transitSubtitle(liveSky, sign) ?: wittySubtitle,
+                    serifTitle = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CosmicSpacing.Medium.dp)
+                )
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -470,7 +454,11 @@ fun HomeScreen(
                                     radius = 700f
                                 )
                             )
-                            .border(0.75.dp, AccentGold.copy(alpha = 0.32f), RoundedCornerShape(22.dp))
+                            .border(
+                                0.8.dp,
+                                if (isDarkTransit) AccentGold.copy(alpha = 0.35f) else Color(0xFFC8AE78),
+                                RoundedCornerShape(22.dp)
+                            )
                             .clickable(
                                 indication = null,
                                 interactionSource = remember { MutableInteractionSource() }
@@ -764,7 +752,6 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(28.dp))
 
 
-
                     // ── ONE CONTEXTUAL FOLLOW-UP ──
                     //
                     // This was a horizontally scrolling row of five chips — Daily, Love,
@@ -1013,7 +1000,6 @@ fun HomeScreen(
                 }
         }
 
-        // ── Daily Insight Bottom Sheet ──
         // ── Daily Insight Bottom Sheet ──
         if (showCosmicInsightSheet) {
             ModalBottomSheet(

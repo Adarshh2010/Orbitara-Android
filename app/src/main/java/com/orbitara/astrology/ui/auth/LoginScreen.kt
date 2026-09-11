@@ -148,7 +148,24 @@ fun LoginScreen(
 
                 isLoading = true
                 errorMessage = null
-                startLegacyGoogleFallback()
+                scope.launch {
+                    when (val result = AuthManager.signInWithGoogle(context, isSignup = false)) {
+                        is AuthResult.Success -> {
+                            onGoogleSuccess()
+                            isLoading = false
+                        }
+                        is AuthResult.NeedsLegacyFallback -> {
+                            startLegacyGoogleFallback()
+                        }
+                        is AuthResult.Cancelled -> {
+                            isLoading = false
+                        }
+                        is AuthResult.Error -> {
+                            errorMessage = normalizedError(result.message)
+                            isLoading = false
+                        }
+                    }
+                }
             },
         ) {
             Column {

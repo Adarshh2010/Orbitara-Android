@@ -453,20 +453,23 @@ fun SoundSanctuaryScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
+                    if (size.minDimension <= 1f) return@Canvas
                     val center = Offset(size.width / 2f, size.height / 2f)
                     val maxRadius = (size.minDimension / 2f) * 0.88f
                     val baseRadius = maxRadius * breathScale
+                    if (baseRadius <= 1f) return@Canvas
 
                     // Concentric Wave Rings (Apple-grade precision hairline strokes)
                     for (i in 3 downTo 1) {
                         val ringRadius = (baseRadius * (0.45f + i * 0.18f)).coerceAtMost(maxRadius)
+                        if (ringRadius <= 1f) continue
                         val alpha = (0.16f / i) * if (isPlaying) 1f else 0.35f
 
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(selectedFreq.color.copy(alpha = alpha), Color.Transparent),
                                 center = center,
-                                radius = ringRadius
+                                radius = ringRadius.coerceAtLeast(1f)
                             ),
                             radius = ringRadius,
                             center = center
@@ -482,17 +485,19 @@ fun SoundSanctuaryScreen(
 
                     // Inner Core Ring
                     val coreRadius = baseRadius * 0.42f
-                    drawCircle(
-                        color = SystemDarkElevated.copy(alpha = 0.90f),
-                        radius = coreRadius,
-                        center = center
-                    )
-                    drawCircle(
-                        color = selectedFreq.color.copy(alpha = if (isPlaying) 0.85f else 0.4f),
-                        radius = coreRadius,
-                        center = center,
-                        style = Stroke(width = 1.2.dp.toPx())
-                    )
+                    if (coreRadius > 1f) {
+                        drawCircle(
+                            color = SystemDarkElevated.copy(alpha = 0.90f),
+                            radius = coreRadius,
+                            center = center
+                        )
+                        drawCircle(
+                            color = selectedFreq.color.copy(alpha = if (isPlaying) 0.85f else 0.4f),
+                            radius = coreRadius,
+                            center = center,
+                            style = Stroke(width = 1.2.dp.toPx())
+                        )
+                    }
                 }
 
                 // Core Guidance Label
@@ -710,7 +715,7 @@ fun SoundSanctuaryScreen(
                             .size(54.dp)
                             .clip(CircleShape)
                             .background(
-                                Brush.radialGradient(
+                                Brush.verticalGradient(
                                     colors = listOf(
                                         selectedFreq.color.copy(alpha = if (isPlaying) 0.35f else 0.15f),
                                         selectedFreq.color.copy(alpha = 0.05f)

@@ -58,7 +58,7 @@ fun SignupScreen(
         ActivityResultContracts.StartActivityForResult(),
     ) { activityResult ->
         scope.launch {
-            when (val result = AuthManager.handleLegacyGoogleResult(activityResult.data)) {
+            when (val result = AuthManager.handleLegacyGoogleResult(activityResult.data, isSignup = true)) {
                 is AuthResult.Success -> onGoogleSuccess()
                 is AuthResult.Cancelled -> {}
                 is AuthResult.NeedsLegacyFallback -> {
@@ -121,7 +121,24 @@ fun SignupScreen(
 
                 isLoading = true
                 errorMessage = null
-                startLegacyGoogleFallback()
+                scope.launch {
+                    when (val result = AuthManager.signInWithGoogle(context, isSignup = true)) {
+                        is AuthResult.Success -> {
+                            onGoogleSuccess()
+                            isLoading = false
+                        }
+                        is AuthResult.NeedsLegacyFallback -> {
+                            startLegacyGoogleFallback()
+                        }
+                        is AuthResult.Cancelled -> {
+                            isLoading = false
+                        }
+                        is AuthResult.Error -> {
+                            errorMessage = normalizedError(result.message)
+                            isLoading = false
+                        }
+                    }
+                }
             },
         ) {
             Column {

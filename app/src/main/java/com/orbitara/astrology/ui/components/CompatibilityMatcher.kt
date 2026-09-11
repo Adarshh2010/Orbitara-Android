@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.Image
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.R
@@ -928,6 +929,11 @@ private fun ReadyPane(
         label = "score_count",
     )
 
+    val billingManager = SubscriptionManager.billingManager
+    val reportPackage by billingManager?.compatibilityReportPackage?.collectAsState(initial = null)
+        ?: remember { mutableStateOf(null) }
+    val compatPrice = reportPackage?.product?.price?.formatted
+
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         PairHeader(
             userName = userName,
@@ -986,6 +992,14 @@ private fun ReadyPane(
         Spacer(modifier = Modifier.height(20.dp))
 
         val hasAllowance = reportsRemaining > 0
+        val ctaTitle = if (hasAllowance) {
+            "Show Full Report"
+        } else if (!compatPrice.isNullOrBlank()) {
+            "Unlock Our Full Story • $compatPrice"
+        } else {
+            "Unlock Our Full Story"
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1014,7 +1028,7 @@ private fun ReadyPane(
                     Spacer(modifier = Modifier.width(6.dp))
                 }
                 Text(
-                    text = if (hasAllowance) "Show Full Report" else "Unlock Our Full Story • $9.99",
+                    text = ctaTitle,
                     style = MaterialTheme.typography.titleSmall,
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
@@ -1028,7 +1042,8 @@ private fun ReadyPane(
             text = when {
                 reportsRemaining > 0 -> "Opens your written story · $reportsUsed / $reportsTotal used"
                 reportsTotal > 0 -> "All $reportsTotal used · one more is a one-time purchase"
-                else -> "Your match percentage is free · The complete story of you two is $9.99"
+                !compatPrice.isNullOrBlank() -> "Your match percentage is free · The complete story of you two is $compatPrice"
+                else -> "Your match percentage is free · Unlock the complete story of you two"
             },
             style = MaterialTheme.typography.labelSmall,
             color = LabelTertiary,
@@ -1114,45 +1129,71 @@ private fun PairHeader(
         PersonColumn(
             name = userName.ifBlank { "You" },
             sign = userSign,
+            accent = accent,
             modifier = Modifier.weight(1f),
         )
 
         Box(
             modifier = Modifier
-                .padding(horizontal = 8.dp)
-                .size(34.dp)
+                .padding(horizontal = 12.dp)
+                .size(38.dp)
                 .clip(CircleShape)
-                .background(accent.copy(alpha = 0.14f)),
+                .background(accent.copy(alpha = 0.16f))
+                .border(1.dp, accent.copy(alpha = 0.35f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Rounded.Favorite,
                 contentDescription = null,
                 tint = accent,
-                modifier = Modifier.size(15.dp),
+                modifier = Modifier.size(17.dp),
             )
         }
 
         PersonColumn(
             name = partnerName.ifBlank { "Them" },
             sign = partnerSign,
+            accent = accent,
             modifier = Modifier.weight(1f),
         )
     }
 }
 
 @Composable
-private fun PersonColumn(name: String, sign: String, modifier: Modifier = Modifier) {
+private fun PersonColumn(
+    name: String,
+    sign: String,
+    accent: Color = EnergyLove,
+    modifier: Modifier = Modifier,
+) {
+    val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "✦"
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.30f), SystemDarkElevated)))
+                .border(1.dp, accent.copy(alpha = 0.50f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = initial,
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = name,
             style = MaterialTheme.typography.titleSmall,
             color = LabelPrimary,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
         Text(
@@ -1174,7 +1215,7 @@ private fun ReportPane(
     reportData: CompatibilityReportData,
     onUnlock: () -> Unit,
 ) {
-    val isUnlocked = SubscriptionManager.canOpenCompatibilityReport || SubscriptionManager.isPremiumUser.value
+    val isUnlocked = SubscriptionManager.canOpenCompatibilityReport
     val pagerState = rememberPagerState(pageCount = { 4 })
     val haptic = rememberHapticFeedback()
 
@@ -1233,11 +1274,16 @@ private fun PdfPageRenderer(
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     val density = LocalDensity.current
     val widthPx = with(density) { screenWidth.toPx() }.toInt().coerceAtMost(1200)
+
+    val billingManager = SubscriptionManager.billingManager
+    val reportPackage by billingManager?.compatibilityReportPackage?.collectAsState(initial = null)
+        ?: remember { mutableStateOf(null) }
+    val compatPrice = reportPackage?.product?.price?.formatted
     
     var bitmap by remember(reportData, widthPx, pageNumber) { mutableStateOf<android.graphics.Bitmap?>(null) }
     
     LaunchedEffect(reportData, widthPx, pageNumber) {
-        if (bitmap == null && !isLocked) {
+        if (bitmap == null) {
             bitmap = withContext(Dispatchers.IO) {
                 CompatibilityPrintRenderer.renderPreview(reportData, PosterStock.Midnight, widthPx, pageNumber)
             }
@@ -1245,57 +1291,83 @@ private fun PdfPageRenderer(
     }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        if (isLocked) {
-            // Locked State
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Page $pageNumber",
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(SystemDarkElevated.copy(alpha = 0.8f))
+                    .then(if (isLocked) Modifier.blur(20.dp) else Modifier),
+                contentScale = ContentScale.FillWidth
+            )
+        } else {
+            CircularProgressIndicator(color = EnergyLove, modifier = Modifier.size(24.dp))
+        }
+
+        if (isLocked) {
+            // Frosted Glass Scrim & Lock Card
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Lock,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.5f),
-                    modifier = Modifier.size(32.dp)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "Page $pageNumber is locked",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Color.White.copy(alpha = 0.5f)
-                )
-                Spacer(modifier = Modifier.height(24.dp))
-                Box(
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                     modifier = Modifier
-                        .height(48.dp)
-                        .padding(horizontal = 32.dp)
-                        .clip(RoundedCornerShape(100.dp))
-                        .background(Brush.horizontalGradient(listOf(EnergyLove, AccentPurple)))
-                        .clickable { onUnlock() },
-                    contentAlignment = Alignment.Center,
+                        .padding(horizontal = 24.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(SystemDarkElevated.copy(alpha = 0.94f))
+                        .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 24.dp, vertical = 22.dp)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(EnergyLove.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = EnergyLove,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Unlock Full Report • $9.99",
-                        style = MaterialTheme.typography.titleSmall,
+                        text = "Page $pageNumber is locked",
+                        style = MaterialTheme.typography.titleMedium,
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 24.dp)
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = if (!compatPrice.isNullOrBlank()) "Unlock with 30-Day Streak or $compatPrice" else "Unlock with 30-Day Streak or Purchase",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.70f),
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Box(
+                        modifier = Modifier
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(100.dp))
+                            .background(Brush.horizontalGradient(listOf(EnergyLove, AccentPurple)))
+                            .clickable { onUnlock() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (!compatPrice.isNullOrBlank()) "Unlock Full Report • $compatPrice" else "Unlock Full Report",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 22.dp)
+                        )
+                    }
                 }
-            }
-        } else {
-            // Unlocked or Page 1
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap!!.asImageBitmap(),
-                    contentDescription = "Page $pageNumber",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.FillWidth
-                )
-            } else {
-                CircularProgressIndicator(color = EnergyLove, modifier = Modifier.size(24.dp))
             }
         }
     }
@@ -1378,6 +1450,8 @@ private fun SavedReportCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = LabelPrimary,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
@@ -1386,6 +1460,8 @@ private fun SavedReportCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = LabelSecondary,
                     fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))

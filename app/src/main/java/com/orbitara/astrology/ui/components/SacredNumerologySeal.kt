@@ -76,8 +76,10 @@ fun SacredNumerologySeal(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.size(size)) {
+            if (this.size.minDimension <= 1f) return@Canvas
             val center = Offset(this.size.width / 2f, this.size.height / 2f)
             val radius = (this.size.minDimension / 2f) * 0.92f
+            if (radius <= 1f) return@Canvas
 
             // 1. Ambient Glow Halo
             drawCircle(
@@ -88,7 +90,7 @@ fun SacredNumerologySeal(
                         Color.Transparent
                     ),
                     center = center,
-                    radius = radius * 1.3f
+                    radius = (radius * 1.3f).coerceAtLeast(1f)
                 ),
                 radius = radius * 1.25f,
                 center = center
@@ -157,7 +159,7 @@ fun SacredNumerologySeal(
             )
 
             // 4. Epicenter Core Dark Disc with Gold Hairline
-            val coreRadius = radius * 0.54f
+            val coreRadius = (radius * 0.54f).coerceAtLeast(1f)
             drawCircle(
                 color = Color(0xFF0D0F14),
                 radius = coreRadius,

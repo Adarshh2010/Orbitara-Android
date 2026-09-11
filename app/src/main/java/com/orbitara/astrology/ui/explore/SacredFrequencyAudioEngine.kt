@@ -74,12 +74,24 @@ class SacredFrequencyAudioEngine(private val context: Context) {
 
     private fun initAudioTrack() {
         try {
+            audioTrack?.let {
+                try {
+                    it.stop()
+                    it.release()
+                } catch (_: Throwable) {}
+            }
+            audioTrack = null
+
             val minBufferSize = AudioTrack.getMinBufferSize(
                 SAMPLE_RATE,
                 AudioFormat.CHANNEL_OUT_STEREO,
                 AudioFormat.ENCODING_PCM_16BIT
             )
-            val bufferSize = minBufferSize.coerceAtLeast(SAMPLE_RATE / 2) // ~500ms buffer
+            val frameSize = 4 // 2 channels * 2 bytes/sample
+            val safeMin = if (minBufferSize > 0) minBufferSize else (BUFFER_CHUNK_FRAMES * frameSize * 4)
+            val candidate = maxOf(safeMin, SAMPLE_RATE) // ~500ms
+            // Frame-align bufferSize strictly to multiple of 4 bytes
+            val bufferSize = candidate + ((frameSize - (candidate % frameSize)) % frameSize)
 
             val attributes = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -92,16 +104,22 @@ class SacredFrequencyAudioEngine(private val context: Context) {
                 .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                 .build()
 
-            audioTrack = AudioTrack.Builder()
+            val track = AudioTrack.Builder()
                 .setAudioAttributes(attributes)
                 .setAudioFormat(format)
                 .setBufferSizeInBytes(bufferSize)
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
 
-            audioTrack?.play()
-        } catch (e: Exception) {
+            if (track.state == AudioTrack.STATE_INITIALIZED) {
+                audioTrack = track
+            } else {
+                Log.e(TAG, "AudioTrack failed to initialize (state: ${track.state})")
+                track.release()
+            }
+        } catch (e: Throwable) {
             Log.e(TAG, "Failed to initialize AudioTrack", e)
+            audioTrack = null
         }
     }
 
@@ -111,7 +129,7 @@ class SacredFrequencyAudioEngine(private val context: Context) {
                 isLooping = true
                 setVolume(0.12f, 0.12f)
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.w(TAG, "Celestial ambient bed not available or failed to load", e)
             ambientPlayer = null
         }
@@ -137,7 +155,7 @@ class SacredFrequencyAudioEngine(private val context: Context) {
             if (isAmbientEnabled && ambientPlayer?.isPlaying != true) {
                 ambientPlayer?.start()
             }
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {}
 
         // Launch real-time PCM synthesis loop
         synthesisJob?.cancel()
@@ -161,9 +179,18 @@ class SacredFrequencyAudioEngine(private val context: Context) {
      */
     fun pause() {
         isPlaying = false
+        synthesisJob?.cancel()
+        synthesisJob = null
+        try {
+            audioTrack?.let {
+                if (it.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                    it.pause()
+                }
+            }
+        } catch (_: Throwable) {}
         try {
             ambientPlayer?.pause()
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {}
     }
 
     /**
@@ -173,7 +200,7 @@ class SacredFrequencyAudioEngine(private val context: Context) {
         masterVolume = volume.coerceIn(0.0f, 1.0f)
         try {
             ambientPlayer?.setVolume(masterVolume * 0.14f, masterVolume * 0.14f)
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {}
     }
 
     /**
@@ -185,18 +212,24 @@ class SacredFrequencyAudioEngine(private val context: Context) {
         synthesisJob = null
 
         try {
-            audioTrack?.stop()
-            audioTrack?.release()
-        } catch (_: Exception) {}
+            audioTrack?.let {
+                if (it.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                    it.pause()
+                    it.flush()
+                }
+                it.stop()
+                it.release()
+            }
+        } catch (_: Throwable) {}
         audioTrack = null
 
         try {
-            ambientPlayer?.stop()
-            ambientPlayer?.release()
-        } catch (_: Exception) {}
+            ambientPlayer?.let {
+                if (it.isPlaying) it.stop()
+                it.release()
+            }
+        } catch (_: Throwable) {}
         ambientPlayer = null
-
-        scope.cancel()
     }
 
     /**
@@ -211,6 +244,12 @@ class SacredFrequencyAudioEngine(private val context: Context) {
         val twoPi = 2.0 * PI
 
         while (isActive && isPlaying) {
+            val track = audioTrack
+            if (track == null || track.state != AudioTrack.STATE_INITIALIZED) {
+                delay(60)
+                continue
+            }
+
             for (i in 0 until BUFFER_CHUNK_FRAMES) {
                 // Smoothly glide current frequency toward target frequency (portamento)
                 if (currentFrequency != targetFrequency) {
@@ -266,9 +305,21 @@ class SacredFrequencyAudioEngine(private val context: Context) {
 
             // Write PCM buffer to AudioTrack
             try {
-                audioTrack?.write(pcmBuffer, 0, pcmBuffer.size)
-            } catch (e: Exception) {
+                val written = track.write(pcmBuffer, 0, pcmBuffer.size)
+                if (written > 0 && track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+                    try {
+                        track.play()
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "Failed to transition AudioTrack to PLAYSTATE_PLAYING", e)
+                    }
+                }
+                if (written < 0) {
+                    Log.w(TAG, "AudioTrack write error code: $written")
+                    delay(30)
+                }
+            } catch (e: Throwable) {
                 Log.w(TAG, "AudioTrack write error", e)
+                delay(30)
                 break
             }
         }

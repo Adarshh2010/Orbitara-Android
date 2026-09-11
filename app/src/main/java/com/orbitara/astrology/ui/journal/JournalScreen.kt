@@ -1,6 +1,8 @@
 package com.orbitara.astrology.ui.journal
 
 import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,9 +25,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.*
@@ -75,8 +82,8 @@ fun JournalScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        StarfieldBackground(modifier = Modifier.fillMaxSize())
+    val isDarkJournal = OrbitaraTheme.colors.isDark
+    Box(modifier = modifier.fillMaxSize().background(if (!isDarkJournal) OrbitaraTheme.colors.canvas else Color.Transparent)) {
         com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { isRefreshing = true },
@@ -131,10 +138,10 @@ fun JournalScreen(
             // first entry starts mid-thought instead of at nothing. That is the Apple Notes model:
             // reduce the cost of starting to a single tap.
             if (entries.isEmpty()) {
-                JournalStarterPrompts(
-                    onPromptSelected = { prompt ->
+                JournalEmptySanctuary(
+                    onStartWriting = {
                         haptic.play(HapticFeedbackType.Selection)
-                        newEntryText = prompt
+                        newEntryText = ""
                         editingEntryId = null
                         showNewEntrySheet = true
                     },
@@ -238,7 +245,8 @@ fun JournalScreen(
             }
         }
 
-        if (entryToDelete != null) {
+        val targetToDelete = entryToDelete
+        if (targetToDelete != null) {
             IosAlertDialog(
                 title = "Delete Entry?",
                 message = "Are you sure you want to delete this journal entry? This action cannot be undone.",
@@ -246,7 +254,7 @@ fun JournalScreen(
                 isDestructive = true,
                 onConfirm = {
                     haptic.play(HapticFeedbackType.Medium)
-                    com.orbitara.astrology.data.JournalManager.deleteEntry(context, entryToDelete!!.id)
+                    com.orbitara.astrology.data.JournalManager.deleteEntry(context, targetToDelete.id)
                     entries = com.orbitara.astrology.data.JournalManager.getEntries(context)
                     entryToDelete = null
                 },
@@ -254,7 +262,8 @@ fun JournalScreen(
             )
         }
 
-        if (entryActionTarget != null) {
+        val actionTarget = entryActionTarget
+        if (actionTarget != null) {
             IosActionSheet(
                 title = "Journal Entry Options",
                 actions = listOf(
@@ -262,8 +271,8 @@ fun JournalScreen(
                         title = "Edit Entry",
                         icon = Icons.Rounded.Edit,
                         onClick = {
-                            newEntryText = entryActionTarget!!.content
-                            editingEntryId = entryActionTarget!!.id
+                            newEntryText = actionTarget.content
+                            editingEntryId = actionTarget.id
                             showNewEntrySheet = true
                             entryActionTarget = null
                         }
@@ -273,7 +282,7 @@ fun JournalScreen(
                         icon = Icons.Rounded.Delete,
                         isDestructive = true,
                         onClick = {
-                            entryToDelete = entryActionTarget
+                            entryToDelete = actionTarget
                             entryActionTarget = null
                         }
                     )
@@ -310,12 +319,13 @@ private fun JournalCard(
                 )
                 IconButton(
                     onClick = { onLongClick() },
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
                         contentDescription = "Options",
-                        tint = LabelSecondary
+                        tint = LabelSecondary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -344,7 +354,7 @@ private fun JournalCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Ask Cosmic Guide About This Entry",
+                        text = "Ask Orbitara Astrologer About This Entry",
                         style = MaterialTheme.typography.labelMedium,
                         color = LabelPrimary,
                         fontWeight = FontWeight.Bold
@@ -363,106 +373,316 @@ private fun JournalCard(
 }
 
 /**
- * The first-run journal surface: six openings, each one tap from a written entry.
- *
- * ## Why prompts rather than an empty state
- *
- * The screen this replaces said "Your Cosmic Diary is Empty" over a paragraph explaining what a
- * journal is for. Both halves were wasted: the reader can see it is empty, and they know what a
- * journal is. What stops a first entry is not motivation or comprehension, it is the blank page —
- * so the useful thing to put on this screen is a sentence they can react to.
- *
- * ## Why these six
- *
- * Each is answerable in one sitting and none of them requires believing anything. "What did today
- * actually cost you?" is a real question for a sceptic and a believer alike, and that matters
- * because the journal is the one part of the app where the user supplies the content — a prompt
- * that presupposes astrology works would exclude half the audience from their own diary.
- *
- * Two of them ("Did today's reading land?", "What are you ready to release?") do connect to the
- * rest of the product, which is the point of having it here rather than in a notes app. The
- * remaining four stand alone. Deliberately no prompt asks the reader to record a prediction coming
- * true — that would be building a confirmation-bias engine and calling it journalling.
- *
- * The order runs from easiest to most reflective. A reader scanning left to right meets the low
- * commitment ones first, which is the opposite of how the paragraph this replaced worked.
+ * Clean, serene empty sanctuary for Journal.
+ * Replaces cluttered prompt lists with an artistic animated pencil illustration
+ * and an intimate, touching invitation.
  */
 @Composable
-private fun JournalStarterPrompts(
-    onPromptSelected: (String) -> Unit,
+private fun JournalEmptySanctuary(
+    onStartWriting: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val prompts = remember {
-        listOf(
-            "What is on your mind right now:",
-            "Today, in one completely honest sentence:",
-            "What did today actually cost my peace of mind?",
-            "Someone made me smile today, and here is why:",
-            "Something I keep circling back to in my head:",
-            "What I'm finally ready to let go of for good:",
-            "Dear universe, here is what I need right now:"
-        )
-    }
-
-    Column(
+    Box(
         modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = CosmicSpacing.Medium.dp)
-            .padding(bottom = 120.dp),
+            .fillMaxSize()
+            .padding(horizontal = CosmicSpacing.Large.dp)
+            .padding(bottom = 90.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = "Your private sanctuary",
-            style = MaterialTheme.typography.titleMedium,
-            color = LabelPrimary,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = "Tap a line to begin. No judgment, no filters — the cosmos keeps your secrets safe.",
-            style = MaterialTheme.typography.bodySmall,
-            color = LabelSecondary,
-            lineHeight = 19.sp,
-        )
-        Spacer(modifier = Modifier.height(20.dp))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            // Animated artistic pencil illustration
+            Box(
+                modifier = Modifier
+                    .size(160.dp)
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null
+                    ) { onStartWriting() },
+                contentAlignment = Alignment.Center
+            ) {
+                AnimatedPencilIllustration(modifier = Modifier.size(150.dp))
+            }
 
-        prompts.forEachIndexed { index, prompt ->
-            // Was a local `var visible` + LaunchedEffect + AnimatedVisibility, hand-rolled here
-            // and again in StreakRoadmapScreen with a different curve. Two things came out of
-            // consolidating them into the shared primitive:
-            //
-            // 1. Reduce-motion is now honoured. The local version animated regardless, so a user
-            //    who had turned animations off in Android settings still watched the list assemble.
-            // 2. AnimatedVisibility animates *layout*, which reflows the Column on every frame of
-            //    the entrance and makes the text below shift as each row lands. StaggeredReveal
-            //    animates alpha and translation only, so the layout is settled from frame one.
-            StaggeredReveal(index = index) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-                            .background(SystemDarkGrouped)
-                            .pressable { onPromptSelected(prompt) }
-                            .padding(horizontal = 16.dp, vertical = 15.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = prompt,
-                            style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 24.sp),
-                            color = LabelPrimary,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = null,
-                            tint = LabelSecondary,
-                            modifier = Modifier.size(15.dp),
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(28.dp))
+
+            // Touching emotional subheading
+            Text(
+                text = "Write here about your day, who made you feel special, or the quiet thoughts you hold inside.",
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontFamily = OrbitaraSerifFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 17.sp,
+                    lineHeight = 26.sp,
+                ),
+                color = LabelSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            // Minimalist luxury CTA
+            Button(
+                onClick = onStartWriting,
+                shape = RoundedCornerShape(24.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AccentBlue,
+                    contentColor = SystemBlack
+                ),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = null,
+                        tint = SystemBlack,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Begin Writing",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = SystemBlack
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun AnimatedPencilIllustration(
+    modifier: Modifier = Modifier
+) {
+    val infinite = rememberInfiniteTransition(label = "pencil_anim")
+
+    // Smooth vertical hover (float)
+    val floatY by infinite.animateFloat(
+        initialValue = -8f,
+        targetValue = 8f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pencil_float"
+    )
+
+    // Gentle writing tilt swing
+    val tiltAngle by infinite.animateFloat(
+        initialValue = -3f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pencil_tilt"
+    )
+
+    // Glowing aura breathing
+    val auraPulse by infinite.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.85f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "aura_pulse"
+    )
+
+    // Stardust twinkle alpha
+    val sparkleAlpha by infinite.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1700, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "sparkle_twinkle"
+    )
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w / 2f
+        val cy = h / 2f + floatY
+
+        // 1. Soft glowing background aura
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    AccentGold.copy(alpha = 0.18f * auraPulse),
+                    AccentBlue.copy(alpha = 0.08f * auraPulse),
+                    Color.Transparent
+                ),
+                center = Offset(cx, cy),
+                radius = w * 0.48f
+            ),
+            radius = w * 0.48f,
+            center = Offset(cx, cy)
+        )
+
+        // Subtle celestial orbital ring
+        drawCircle(
+            color = AccentGold.copy(alpha = 0.12f * auraPulse),
+            radius = w * 0.38f,
+            center = Offset(cx, cy),
+            style = Stroke(width = 1.dp.toPx())
+        )
+
+        // 2. Pencil drawing rotated at ~38 degrees + tiltAngle
+        rotate(degrees = 38f + tiltAngle, pivot = Offset(cx, cy)) {
+            val pencilLength = 90.dp.toPx()
+            val pencilWidth = 14.dp.toPx()
+            val halfWidth = pencilWidth / 2f
+
+            val startY = cy - pencilLength / 2f
+            val endY = cy + pencilLength / 2f
+
+            // Upper rounded eraser / crown
+            val eraserHeight = 14.dp.toPx()
+            val eraserPath = Path().apply {
+                moveTo(cx - halfWidth, startY + eraserHeight)
+                lineTo(cx - halfWidth, startY + 6.dp.toPx())
+                quadraticTo(cx - halfWidth, startY, cx, startY)
+                quadraticTo(cx + halfWidth, startY, cx + halfWidth, startY + 6.dp.toPx())
+                lineTo(cx + halfWidth, startY + eraserHeight)
+                close()
+            }
+            drawPath(
+                path = eraserPath,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFF2D1C9), Color(0xFFE4AEA3)),
+                    start = Offset(cx - halfWidth, startY),
+                    end = Offset(cx + halfWidth, startY)
+                )
+            )
+
+            // Gold ferrule / brass metal band
+            val ferruleStartY = startY + eraserHeight
+            val ferruleHeight = 16.dp.toPx()
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFFFDF79), AccentGold, Color(0xFFB8860B)),
+                    start = Offset(cx - halfWidth, ferruleStartY),
+                    end = Offset(cx + halfWidth, ferruleStartY)
+                ),
+                topLeft = Offset(cx - halfWidth, ferruleStartY),
+                size = androidx.compose.ui.geometry.Size(pencilWidth, ferruleHeight)
+            )
+            // Ferrule fine engraved ring lines
+            drawLine(
+                color = Color(0x66000000),
+                start = Offset(cx - halfWidth, ferruleStartY + ferruleHeight * 0.35f),
+                end = Offset(cx + halfWidth, ferruleStartY + ferruleHeight * 0.35f),
+                strokeWidth = 1.dp.toPx()
+            )
+            drawLine(
+                color = Color(0x66000000),
+                start = Offset(cx - halfWidth, ferruleStartY + ferruleHeight * 0.7f),
+                end = Offset(cx + halfWidth, ferruleStartY + ferruleHeight * 0.7f),
+                strokeWidth = 1.dp.toPx()
+            )
+
+            // Pencil Body (Luxury midnight obsidian / warm gold bevel)
+            val bodyStartY = ferruleStartY + ferruleHeight
+            val coneHeight = 22.dp.toPx()
+            val bodyHeight = endY - coneHeight - bodyStartY
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF2C2A3E), Color(0xFF1E1C2B), Color(0xFF151420)),
+                    start = Offset(cx - halfWidth, bodyStartY),
+                    end = Offset(cx + halfWidth, bodyStartY)
+                ),
+                topLeft = Offset(cx - halfWidth, bodyStartY),
+                size = androidx.compose.ui.geometry.Size(pencilWidth, bodyHeight)
+            )
+            // Fine golden longitudinal facet stripe
+            drawLine(
+                color = AccentGold.copy(alpha = 0.5f),
+                start = Offset(cx - halfWidth * 0.25f, bodyStartY),
+                end = Offset(cx - halfWidth * 0.25f, bodyStartY + bodyHeight),
+                strokeWidth = 1.dp.toPx()
+            )
+
+            // Sharpened Natural Wood Cone
+            val coneStartY = bodyStartY + bodyHeight
+            val woodConePath = Path().apply {
+                moveTo(cx - halfWidth, coneStartY)
+                lineTo(cx + halfWidth, coneStartY)
+                lineTo(cx, coneStartY + coneHeight)
+                close()
+            }
+            drawPath(
+                path = woodConePath,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFE2BC8C), Color(0xFFC99F68)),
+                    start = Offset(cx - halfWidth, coneStartY),
+                    end = Offset(cx + halfWidth, coneStartY)
+                )
+            )
+
+            // Graphite / Lead Tip
+            val leadTipHeight = 7.dp.toPx()
+            val leadTipPath = Path().apply {
+                val leadTopY = coneStartY + coneHeight - leadTipHeight
+                val leadHalfWidth = halfWidth * (leadTipHeight / coneHeight)
+                moveTo(cx - leadHalfWidth, leadTopY)
+                lineTo(cx + leadHalfWidth, leadTopY)
+                lineTo(cx, coneStartY + coneHeight)
+                close()
+            }
+            drawPath(
+                path = leadTipPath,
+                color = Color(0xFF1A1A1A)
+            )
+
+            // Subtle outer outline for crispness
+            drawRect(
+                color = Color(0x33FFFFFF),
+                topLeft = Offset(cx - halfWidth, ferruleStartY),
+                size = androidx.compose.ui.geometry.Size(pencilWidth, ferruleHeight + bodyHeight),
+                style = Stroke(width = 0.75.dp.toPx())
+            )
+        }
+
+        // 3. Stardust sparkles floating around the pencil tip
+        val tipDistance = 58.dp.toPx()
+        val tipAngleRad = Math.toRadians((38.0 + tiltAngle)).toFloat()
+        val tipX = cx + Math.sin(tipAngleRad.toDouble()).toFloat() * tipDistance
+        val tipY = cy + Math.cos(tipAngleRad.toDouble()).toFloat() * tipDistance
+
+        // Tip golden stardust burst
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(AccentGold.copy(alpha = 0.9f * sparkleAlpha), Color.Transparent),
+                center = Offset(tipX, tipY),
+                radius = 8.dp.toPx()
+            ),
+            radius = 8.dp.toPx(),
+            center = Offset(tipX, tipY)
+        )
+
+        // Celestial 4-pointed stars near the tip
+        drawSparkleStar(cx = tipX + 16.dp.toPx(), cy = tipY - 10.dp.toPx(), radius = 5.dp.toPx(), alpha = sparkleAlpha)
+        drawSparkleStar(cx = tipX - 18.dp.toPx(), cy = tipY + 6.dp.toPx(), radius = 4.dp.toPx(), alpha = 1f - sparkleAlpha * 0.6f)
+        drawSparkleStar(cx = tipX + 6.dp.toPx(), cy = tipY + 18.dp.toPx(), radius = 3.dp.toPx(), alpha = sparkleAlpha * 0.8f)
+    }
+}
+
+private fun DrawScope.drawSparkleStar(cx: Float, cy: Float, radius: Float, alpha: Float) {
+    val starColor = AccentGold.copy(alpha = alpha.coerceIn(0f, 1f))
+    val starPath = Path().apply {
+        moveTo(cx, cy - radius)
+        quadraticTo(cx, cy, cx + radius, cy)
+        quadraticTo(cx, cy, cx, cy + radius)
+        quadraticTo(cx, cy, cx - radius, cy)
+        quadraticTo(cx, cy, cx, cy - radius)
+        close()
+    }
+    drawPath(path = starPath, color = starColor)
 }

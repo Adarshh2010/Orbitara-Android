@@ -81,24 +81,9 @@ fun ExploreScreen(
 
     var activeFeatureDetail by remember { mutableStateOf<ExploreFeatureDetail?>(null) }
 
-    var isWhisperRevealed by remember { mutableStateOf(false) }
-    var isFetchingWhisper by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    // Daily Card State
-    var dailyCard by remember {
-        mutableStateOf(
-            CosmicCard(
-                id = 1,
-                title = "DAILY INTENTION",
-                message = "",
-                symbol = "",
-                category = "blessing"
-            )
-        )
-    }
-
-    // Rolls over at midnight so the daily whisper and date label do not stay pinned
+    // Rolls over at midnight so the date label does not stay pinned
     // to the day the screen was first composed.
     val todayKey = com.orbitara.astrology.utils.rememberTodayKey()
 
@@ -132,21 +117,6 @@ fun ExploreScreen(
         // was the current sky where they are. ObserverLocation resolves the device zone first and
         // only falls back to the birth place as a hint.
         val geo = ObserverLocation.current(fallbackPlace = userProfile.birthPlace)
-
-        // Check cached Daily Whisper
-        if (sign != null) {
-            val cachedWhisper = UserManager.getDailyWhisper(context, sign.name, todayKey)
-            if (cachedWhisper != null && cachedWhisper != PreGeneratedContent.cosmicWhisper(userProfile)) {
-                dailyCard = dailyCard.copy(
-                    title = "DAILY INTENTION",
-                    message = cachedWhisper
-                )
-                isWhisperRevealed = true
-            } else {
-                // New day: the previous day's whisper must not stay revealed.
-                isWhisperRevealed = false
-            }
-        }
 
         // Fetch real astronomical planetary transits & conjunctions.
         //
@@ -266,12 +236,8 @@ fun ExploreScreen(
 
     val scrollState = rememberScrollState()
 
-    Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        com.orbitara.astrology.ui.components.VideoBackground(
-            rawResId = com.orbitara.astrology.theme.CosmicVideo.EARTH_GLOBE,
-            modifier = Modifier.matchParentSize(),
-            overlayColor = com.orbitara.astrology.theme.CosmicVideo.EARTH_GLOBE_SCRIM
-        )
+    val isDarkExplore = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
+    Box(modifier = modifier.fillMaxSize().background(if (!isDarkExplore) OrbitaraTheme.colors.canvas else Color.Transparent)) {
         com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { isRefreshing = true },
@@ -293,7 +259,7 @@ fun ExploreScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // ── Featured: Daily Card Pull ──
+            // ── Featured: Tarot Reading Hero ──
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -303,12 +269,12 @@ fun ExploreScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "TODAY'S CELESTIAL CARD",
+                        text = "TAROT READING",
                         style = OrbitaraEyebrow,
                         color = LabelSecondary,
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    FeatureInfoBadge(onClick = { activeFeatureDetail = ExploreFeatureCatalog.DAILY_CARD })
+                    FeatureInfoBadge(onClick = { activeFeatureDetail = ExploreFeatureCatalog.TAROT })
                 }
                 Text(
                     text = todayDateString,
@@ -318,39 +284,83 @@ fun ExploreScreen(
             }
             Spacer(modifier = Modifier.height(12.dp))
             Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                DailyCardPull(
-                    card = dailyCard,
-                    isFlipped = isWhisperRevealed,
-                    isLoading = isFetchingWhisper,
-                    onCardClick = {
-                        if (!isFetchingWhisper && sign != null) {
-                            haptic.play(HapticFeedbackType.Medium)
-                            isFetchingWhisper = true
-                            scope.launch {
-                                val cacheKey = todayKey
-                                val transitsContext = if (hasLiveTransitData && rawPlanets.isNotEmpty()) {
-                                    rawPlanets.take(5)
-                                        .joinToString { "${it.name} in ${it.rasiName}" }
-                                } else {
-                                    val localChart = LocalNatalChart.castForProfile(userProfile)
-                                    localChart.planets.take(5).joinToString { "${it.name} in ${it.rasiName}" }
-                                }
-                                val whisper = CosmicOracleManager
-                                    .generateCosmicWhisper(userProfile, transitsContext)
-                                    .ifBlank { PreGeneratedContent.cosmicWhisper(userProfile) }
-
-                                UserManager.saveDailyWhisper(context, sign.name, cacheKey, whisper)
-                                dailyCard = dailyCard.copy(
-                                    title = "DAILY INTENTION",
-                                    message = whisper,
-                                    category = "blessing",
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(CosmicRadius.Large.dp))
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    OrbitaraTheme.colors.cardElevated,
+                                    OrbitaraTheme.colors.cardInset
                                 )
-                                isFetchingWhisper = false
-                                isWhisperRevealed = true
+                            )
+                        )
+                        .border(
+                            width = 0.8.dp,
+                            color = OrbitaraTheme.colors.accentGold.copy(alpha = 0.35f),
+                            shape = RoundedCornerShape(CosmicRadius.Large.dp)
+                        )
+                        .pressable(haptic = HapticFeedbackType.Selection) {
+                            onNavigateToTarot()
+                        }
+                        .padding(20.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Draw Your Sacred Archetype",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = OrbitaraTheme.colors.textPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "78 cards · Rich multi-paragraph readings · No delay",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OrbitaraTheme.colors.textSecondary
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                Color(0xFFD4AF37),
+                                                Color(0xFFE2C992)
+                                            )
+                                        )
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                            ) {
+                                Text(
+                                    text = "Draw Cards",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF1A1200),
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = null,
+                                    tint = Color(0xFF1A1200),
+                                    modifier = Modifier.size(14.dp)
+                                )
                             }
                         }
+
+                        Spacer(modifier = Modifier.width(16.dp))
+
+                        com.orbitara.astrology.ui.tarot.MiniTarotCardGraphic(
+                            modifier = Modifier.size(width = 44.dp, height = 64.dp)
+                        )
                     }
-                )
+                }
             }
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -435,16 +445,14 @@ fun ExploreScreen(
                                 }
                         ) {
                             Column {
-                                // Hero image — one fixed drawable per event type
+                                // Hero visual — bespoke high-art Canvas illustration per event type
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(90.dp)
                                 ) {
-                                    Image(
-                                        painter = painterResource(id = event.imageRes),
-                                        contentDescription = event.title,
-                                        contentScale = ContentScale.Crop,
+                                    com.orbitara.astrology.ui.components.CelestialEventVisual(
+                                        eventType = event.type,
                                         modifier = Modifier.fillMaxSize()
                                     )
 
@@ -553,7 +561,7 @@ fun ExploreScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(28.dp))
             }
 
             // ── LIVE SKY (Planetary Positions — Moved from Home) ──
@@ -697,113 +705,6 @@ fun ExploreScreen(
             )
 
             Spacer(modifier = Modifier.height(32.dp))
-            ExploreSectionHeading(
-                title = "Go Deeper",
-            )
-
-            // ── Hero Tarot Feature Banner ──
-            Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                val infiniteTransition = rememberInfiniteTransition(label = "tarot_banner_glow")
-                val glowAlpha by infiniteTransition.animateFloat(
-                    initialValue = 0.4f,
-                    targetValue = 0.9f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(2500, easing = LinearEasing),
-                        repeatMode = RepeatMode.Reverse
-                    ),
-                    label = "glow"
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(CosmicRadius.Large.dp))
-                        .background(CardBackgroundElevated)
-                        .celestialBreathingBorder(
-                            shape = RoundedCornerShape(CosmicRadius.Large.dp),
-                            baseColor = SeparatorColor,
-                            highlightColor = AccentPurple.copy(alpha = 0.85f)
-                        )
-                        .cosmicPressable {
-                            onNavigateToTarot()
-                        }
-                        .padding(20.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(AccentPurple.copy(alpha = 0.20f))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = "CELESTIAL SYNTHESIS",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = AccentPurple,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.sp
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                FeatureInfoBadge(onClick = { activeFeatureDetail = ExploreFeatureCatalog.TAROT })
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Deep Tarot Reading",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = AccentIvory,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "78 Cards read against your active chart positions & transits",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LabelSecondary
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(OrbitaraTheme.colors.accentPurple.copy(alpha = 0.16f))
-                                    .border(0.6.dp, OrbitaraTheme.colors.accentPurple.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                            ) {
-                                Text(
-                                    text = "Draw Cards",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = OrbitaraTheme.colors.accentPurple,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Icon(
-                                    imageVector = Icons.Rounded.ChevronRight,
-                                    contentDescription = null,
-                                    tint = OrbitaraTheme.colors.accentPurple,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(16.dp))
-
-                        // Canvas-drawn mini tarot card (no emoji)
-                        com.orbitara.astrology.ui.tarot.MiniTarotCardGraphic(
-                            modifier = Modifier.size(width = 40.dp, height = 58.dp)
-                        )
-                    }
-                }
-            }
-
-
-
-            Spacer(modifier = Modifier.height(24.dp))
 
             // ── Compatibility Matcher ──
             Column(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {

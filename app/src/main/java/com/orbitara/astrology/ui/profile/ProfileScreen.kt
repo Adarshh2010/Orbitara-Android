@@ -202,8 +202,8 @@ fun ProfileScreen(
     var showPlacements by rememberSaveable { mutableStateOf(false) }
     val profileScrollState = rememberScrollState()
 
-    Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        StarfieldBackground(modifier = Modifier.fillMaxSize())
+    val isDarkProfile = OrbitaraTheme.colors.isDark
+    Box(modifier = modifier.fillMaxSize().background(if (!isDarkProfile) OrbitaraTheme.colors.canvas else Color.Transparent)) {
         if (showAdminPanel) {
             AdminPanelScreen(onBack = { showAdminPanel = false }, modifier = Modifier.fillMaxSize())
         } else if (showStreakRoadmap) {
@@ -1248,7 +1248,7 @@ fun ProfileScreen(
             text = {
                 Column {
                     Text(
-                        text = "Note: Selecting a new language will instruct your Cosmic Guide to generate all your horoscopes, readings, chat responses, and follow-up questions in that language. System navigation remains in English.",
+                        text = "Note: Selecting a new language will instruct your Orbitara Astrologer to generate all your horoscopes, readings, chat responses, and follow-up questions in that language. System navigation remains in English.",
                         style = MaterialTheme.typography.bodySmall,
                         color = LabelSecondary,
                         fontSize = 11.sp,
@@ -1294,7 +1294,7 @@ fun ProfileScreen(
             title = { Text("Confirm Language Change", color = LabelPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    text = "Are you sure you want to switch your Cosmic Guide language to $newLang?\n\nAll chat answers, horoscopes, and predictions will now be generated in $newLang. App navigation titles will remain standard.",
+                    text = "Are you sure you want to switch your Orbitara Astrologer language to $newLang?\n\nAll chat answers, horoscopes, and predictions will now be generated in $newLang. App navigation titles will remain standard.",
                     color = LabelSecondary,
                     style = MaterialTheme.typography.bodyMedium,
                     lineHeight = 20.sp

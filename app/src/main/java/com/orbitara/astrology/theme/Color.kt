@@ -66,11 +66,11 @@ val SolarParchmentPalette = OrbitaraColorPalette(
     accentBlue = Color(0xFF38567A),         // Celestial Twilight Slate (6.4:1 AA Pass)
     accentPurple = Color(0xFF6D5276),       // Imperial Mineral Amethyst
     accentIvory = Color(0xFF1C1917),        // Obsidian Ink in parchment mode
-    separator = Color(0xFFE6DFD3),          // Delicate 0.5dp rule
-    separatorOpaque = Color(0xFFDDD4C5),
-    glassThin = Color(0x0D000000),
-    glassRegular = Color(0x14000000),
-    glassThick = Color(0x22000000),
+    separator = Color(0xFFD6CEBF),          // Soft, defined parchment border rule
+    separatorOpaque = Color(0xFFC8BEAD),    // Crisp archival vellum card edge
+    glassThin = Color(0x18000000),
+    glassRegular = Color(0x28000000),
+    glassThick = Color(0x3D000000),
     isDark = false,
 )
 

@@ -37,15 +37,15 @@ fun rememberTodayKey(): String {
     var today by remember { mutableStateOf(LocalDate.now()) }
 
     // Re-arms after each rollover: `today` is a key, so the effect restarts and
-    // schedules the following midnight.
+    // schedules the following midnight, paired with a periodic heartbeat.
     LaunchedEffect(today) {
         while (true) {
             val now = LocalDateTime.now()
             val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay()
-            // +1s so we land just past the boundary rather than exactly on it, where
-            // LocalDate.now() could still read as the previous day.
             val waitMillis = ChronoUnit.MILLIS.between(now, nextMidnight).coerceAtLeast(0) + 1_000L
-            delay(waitMillis)
+            // Wait until midnight or at most 15 seconds for responsive rollover
+            val sleepChunk = minOf(waitMillis, 15_000L)
+            delay(sleepChunk)
             val current = LocalDate.now()
             if (current != today) {
                 today = current

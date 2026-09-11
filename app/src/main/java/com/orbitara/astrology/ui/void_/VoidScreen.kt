@@ -114,21 +114,27 @@ fun VoidScreen(
     val focusManager = LocalFocusManager.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Audio manager
+    // Audio manager — wrapped in try/catch for devices that throw on MediaPlayer state issues
     val audioManager = remember { VoidAudioManager(context) }
 
     // Auto-reset when screen is dismissed or navigated away + isolate Orba audio
     DisposableEffect(Unit) {
-        com.orbitara.astrology.ui.components.CelestialAudioOracle.stop()
-        com.orbitara.astrology.utils.AmbientAudioEngine.isSuppressed = true
-        com.orbitara.astrology.utils.AmbientAudioEngine.pauseImmediately()
-        if (!vm.isAudioMuted) {
-            audioManager.start()
-        }
+        try {
+            com.orbitara.astrology.ui.components.CelestialAudioOracle.stop()
+            com.orbitara.astrology.utils.AmbientAudioEngine.isSuppressed = true
+            com.orbitara.astrology.utils.AmbientAudioEngine.pauseImmediately()
+        } catch (_: Exception) {}
+        try {
+            if (!vm.isAudioMuted) {
+                audioManager.start()
+            }
+        } catch (_: Exception) {}
         onDispose {
             vm.reset()
-            audioManager.release()
-            com.orbitara.astrology.utils.AmbientAudioEngine.pauseImmediately()
+            try { audioManager.release() } catch (_: Exception) {}
+            try {
+                com.orbitara.astrology.utils.AmbientAudioEngine.pauseImmediately()
+            } catch (_: Exception) {}
         }
     }
 
@@ -136,13 +142,19 @@ fun VoidScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_STOP -> audioManager.pause()
+                Lifecycle.Event.ON_STOP -> {
+                    try { audioManager.pause() } catch (_: Exception) {}
+                }
                 Lifecycle.Event.ON_START -> {
-                    com.orbitara.astrology.utils.AmbientAudioEngine.isSuppressed = true
-                    com.orbitara.astrology.utils.AmbientAudioEngine.pauseImmediately()
-                    if (!vm.isAudioMuted) {
-                        audioManager.resume()
-                    }
+                    try {
+                        com.orbitara.astrology.utils.AmbientAudioEngine.isSuppressed = true
+                        com.orbitara.astrology.utils.AmbientAudioEngine.pauseImmediately()
+                    } catch (_: Exception) {}
+                    try {
+                        if (!vm.isAudioMuted) {
+                            audioManager.resume()
+                        }
+                    } catch (_: Exception) {}
                 }
                 else -> {}
             }
@@ -155,7 +167,9 @@ fun VoidScreen(
 
     // React to mute toggle
     LaunchedEffect(vm.isAudioMuted) {
-        if (vm.isAudioMuted) audioManager.mute() else audioManager.unmute()
+        try {
+            if (vm.isAudioMuted) audioManager.mute() else audioManager.unmute()
+        } catch (_: Exception) {}
     }
 
     val motionPolicy = LocalMotionPolicy.current
@@ -199,7 +213,7 @@ fun VoidScreen(
                         focusManager.clearFocus()
                         haptic.play(HapticFeedbackType.Selection)
                         vm.beginExperience()
-                        audioManager.start()
+                        try { audioManager.start() } catch (_: Exception) {}
                     },
                     onBack = {
                         vm.reset()
@@ -211,10 +225,10 @@ fun VoidScreen(
                     onComplete = {
                         haptic.play(HapticFeedbackType.Selection)
                         vm.completeExperience()
-                        audioManager.fadeOutAndRelease()
+                        try { audioManager.fadeOutAndRelease() } catch (_: Exception) {}
                     },
                     onEarlyExit = {
-                        audioManager.fadeOutAndRelease()
+                        try { audioManager.fadeOutAndRelease() } catch (_: Exception) {}
                         vm.reset()
                         onDismiss()
                     },
