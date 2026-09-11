@@ -537,6 +537,26 @@ object AnalyticsManager {
         }
     }
 
+    /**
+     * The 0–10 answer a user committed to on the self-rating step.
+     *
+     * Logged on Continue rather than on every notch, because the slider reports each notch it
+     * passes through and a drag from 7 to 2 would otherwise post six events describing a
+     * gesture rather than one describing an answer.
+     *
+     * Worth its own event rather than a param on `onboarding_step_completed`: this is the only
+     * self-reported measure the app takes before it has said anything, so it is the natural
+     * axis to segment later retention and conversion against — whether people who arrive at 2
+     * subscribe at a different rate to people who arrive at 9 is a question the funnel event
+     * cannot answer.
+     */
+    fun logSelfRatingCommitted(score: Int) {
+        if (!isInitialized) return
+        analytics.logEvent("onboarding_self_rating") {
+            param("score", score.toLong())
+        }
+    }
+
     // ── Streak ────────────────────────────────────────────────────────────────
 
     /**

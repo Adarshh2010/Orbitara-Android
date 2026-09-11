@@ -38,6 +38,7 @@
             android:name=".MainActivity"
             android:launchMode="singleTask"
             android:alwaysRetainTaskState="true"
+            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize"
             android:exported="true">
             <intent-filter>

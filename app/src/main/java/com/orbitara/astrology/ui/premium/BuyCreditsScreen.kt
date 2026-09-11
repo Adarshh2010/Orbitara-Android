@@ -39,18 +39,16 @@ import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
-private val BackgroundColor = Color(0xFF0D0D11)
-private val CardNormalBg = Color(0xFF1E1E24)
-private val CardSelectedBg = Color(0xFF181A28)
-private val CardBorderNormal = Color(0xFF282830)
-private val CardBorderSelected = Color(0xFF5B6BFA)
+// Theme-adaptive colors — resolved at composition time so light and dark mode both look correct.
+// Previously these were hardcoded dark-only constants, which broke Solar Parchment entirely.
 private val StarColor = Color(0xFFFF9F0A)
 private val BonusGreen = Color(0xFF34C759)
 private val PopularBadgeBg = Color(0xFF7182FB)
-private val TextSecondaryColor = Color(0xFF9E9EA7)
-private val TextFootnoteColor = Color(0xFF787882)
+private val CardBorderSelected = Color(0xFF5B6BFA)
+
 
 /**
  * The question-buying page: one-time packs for people who want more than the free tier allows
@@ -71,6 +69,17 @@ private val TextFootnoteColor = Color(0xFF787882)
 fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
     val billing = SubscriptionManager.billingManager
     val haptic = rememberHapticFeedback()
+    val isDark = OrbitaraTheme.colors.isDark
+
+    // Theme-adaptive colors resolved at composition time
+    val backgroundColor = if (isDark) Color(0xFF0D0D11) else Color(0xFFFAF7F0)
+    val cardNormalBg = if (isDark) Color(0xFF1E1E24) else Color(0xFFFFFFFF)
+    val cardSelectedBg = if (isDark) Color(0xFF181A28) else Color(0xFFF0EDFF)
+    val cardBorderNormal = if (isDark) Color(0xFF282830) else Color(0xFFE0DDD6)
+    val textPrimaryColor = if (isDark) Color.White else Color(0xFF1A1A2E)
+    val textSecondaryColor = if (isDark) Color(0xFF9E9EA7) else Color(0xFF6B6B78)
+    val textFootnoteColor = if (isDark) Color(0xFF787882) else Color(0xFF8A8A96)
+    val backButtonBg = if (isDark) Color.Transparent else Color(0xFFF0ECE2)
 
     val creditPackages by billing?.creditPackages?.collectAsState(initial = emptyMap())
         ?: remember { mutableStateOf(emptyMap()) }
@@ -131,7 +140,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(BackgroundColor)
+            .background(backgroundColor)
     ) {
         Column(
             modifier = Modifier
@@ -158,7 +167,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        tint = Color.White,
+                        tint = textPrimaryColor,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -166,7 +175,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                 Text(
                     text = "Add Questions",
                     style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
+                    color = textPrimaryColor,
                     fontWeight = FontWeight.Bold,
                     fontSize = 20.sp
                 )
@@ -185,7 +194,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                 Text(
                     text = "Ask as much as you like",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White,
+                    color = textPrimaryColor,
                     fontWeight = FontWeight.Bold,
                     fontSize = 22.sp
                 )
@@ -199,7 +208,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                     text = "One-time packs, no subscription. Each question is answered against " +
                         "your own chart — career, relationships, timing, whatever you bring.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondaryColor,
+                    color = textSecondaryColor,
                     fontSize = 15.sp,
                     lineHeight = 22.sp
                 )
@@ -214,11 +223,11 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                     val shape = RoundedCornerShape(18.dp)
 
                     val isHighlighted = isSelected || pack.isPopular
-                    val cardBg = if (isHighlighted) CardSelectedBg else CardNormalBg
+                    val cardBg = if (isHighlighted) cardSelectedBg else cardNormalBg
                     val cardBorder = if (isHighlighted) {
                         BorderStroke(1.5.dp, CardBorderSelected)
                     } else {
-                        BorderStroke(0.5.dp, CardBorderNormal)
+                        BorderStroke(0.5.dp, cardBorderNormal)
                     }
 
                     Box(
@@ -274,7 +283,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                                     Text(
                                         text = "${pack.questions} questions",
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = Color.White,
+                                        color = textPrimaryColor,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 19.sp
                                     )
@@ -299,7 +308,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                                     Text(
                                         text = "Includes bonus questions",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = TextFootnoteColor,
+                                        color = textFootnoteColor,
                                         fontSize = 12.5.sp
                                     )
                                 }
@@ -333,14 +342,14 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                                 if (processing && isSelected) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(20.dp),
-                                        color = Color.White,
+                                        color = textPrimaryColor,
                                         strokeWidth = 2.dp
                                     )
                                 } else {
                                     Text(
                                         text = priceFormatted,
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = Color.White,
+                                        color = textPrimaryColor,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 17.5.sp
                                     )
@@ -364,7 +373,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(proShape)
-                            .background(CardSelectedBg)
+                            .background(cardSelectedBg)
                             .border(BorderStroke(1.dp, CardBorderSelected.copy(alpha = 0.55f)), proShape)
                             .semantics { role = Role.Button }
                             .iosPressable(
@@ -386,7 +395,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                                 Text(
                                     text = "Or stop counting altogether",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White,
+                                    color = textPrimaryColor,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.5.sp
                                 )
@@ -396,7 +405,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                                         "${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} " +
                                         "questions a day, more than the largest pack here.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondaryColor,
+                                    color = textSecondaryColor,
                                     fontSize = 13.sp,
                                     lineHeight = 18.sp
                                 )
@@ -420,7 +429,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                         "Regional pricing is calculated securely in your local currency before " +
                         "completing any purchase.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextFootnoteColor,
+                    color = textFootnoteColor,
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
                     textAlign = TextAlign.Center,

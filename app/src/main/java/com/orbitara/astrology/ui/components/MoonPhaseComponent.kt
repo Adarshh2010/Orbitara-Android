@@ -462,7 +462,7 @@ fun MoonPhaseComponent(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Ask Cosmic Guide",
+                        text = "Ask Orbitara Astrologer",
                         style = MaterialTheme.typography.labelSmall,
                         color = AccentBlue,
                         fontWeight = FontWeight.Bold

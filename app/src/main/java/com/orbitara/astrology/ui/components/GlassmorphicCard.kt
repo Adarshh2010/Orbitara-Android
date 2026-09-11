@@ -60,23 +60,36 @@ fun LiquidGlassCard(
 
     val shape = RoundedCornerShape(cornerRadius)
     
+    val isDark = OrbitaraTheme.colors.isDark
+    val borderBrush = if (isDark) {
+        Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = borderAlpha * 2),
+                Color.White.copy(alpha = 0f),
+                Color.White.copy(alpha = borderAlpha)
+            )
+        )
+    } else {
+        Brush.linearGradient(
+            colors = listOf(
+                Color(0xFFC8BDAE),
+                Color(0xFFDDD5C6),
+                Color(0xFFC8BDAE)
+            )
+        )
+    }
+
     val cardModifier = modifier
         .scale(scale)
         .fillMaxWidth()
         .clip(shape)
         .glassmorphicBackground(
-            tint = SystemDarkGrouped.copy(alpha = 0.5f),
+            tint = SystemDarkGrouped.copy(alpha = if (isDark) 0.5f else 0.85f),
             grainAlpha = 0.04f
         )
         .border(
-            width = 0.5.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = borderAlpha * 2),
-                    Color.White.copy(alpha = 0f),
-                    Color.White.copy(alpha = borderAlpha)
-                )
-            ),
+            width = 0.8.dp,
+            brush = borderBrush,
             shape = shape
         )
         .then(
@@ -140,17 +153,14 @@ fun IosGroupedCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
+    val isDark = OrbitaraTheme.colors.isDark
+    val borderColor = if (isDark) OrbitaraTheme.colors.separator else Color(0xFFD6CEBF)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .iosShadow(
-                color = Color.Black.copy(alpha = 0.3f),
-                borderRadius = cornerRadius,
-                blurRadius = 16.dp,
-                offsetY = 8.dp
-            )
             .clip(shape)
-            .background(SystemDarkGrouped),
+            .background(SystemDarkGrouped)
+            .border(0.8.dp, borderColor, shape),
         content = content,
     )
 }

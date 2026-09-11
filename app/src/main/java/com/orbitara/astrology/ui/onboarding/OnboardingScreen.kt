@@ -92,7 +92,12 @@ fun OnboardingScreen(
     var birthPlace by rememberSaveable { mutableStateOf(draft?.birthPlace ?: "") }
     var professionalStatus by rememberSaveable { mutableStateOf(draft?.professionalStatus ?: "") }
     var coreFocus by rememberSaveable { mutableStateOf(draft?.coreFocus ?: "") }
-    var selfRating by rememberSaveable { mutableIntStateOf(7) }
+
+    // -1 means unanswered. A resumed draft restores the number the user actually chose; a first
+    // run falls through to the screen's own default rather than pretending 7 was an answer.
+    var selfRating by rememberSaveable {
+        mutableIntStateOf(draft?.selfRating?.takeIf { it in 0..10 } ?: -1)
+    }
 
     // Added gender
     var gender by rememberSaveable { mutableStateOf(draft?.gender ?: "") }
@@ -153,7 +158,7 @@ fun OnboardingScreen(
         // is a pointless encrypted-prefs commit.
         LaunchedEffect(
             currentPage, userName, birthDay, birthMonth, birthYear,
-            birthTime, birthPlace, gender, professionalStatus, coreFocus
+            birthTime, birthPlace, gender, professionalStatus, coreFocus, selfRating
         ) {
             if (currentPage >= UserManager.MIN_RESUMABLE_STEP) {
                 UserManager.saveOnboardingDraft(
@@ -169,6 +174,7 @@ fun OnboardingScreen(
                         gender = gender,
                         professionalStatus = professionalStatus,
                         coreFocus = coreFocus,
+                        selfRating = selfRating,
                     )
                 )
             }
@@ -227,9 +233,11 @@ fun OnboardingScreen(
                     onFocusSelected = { coreFocus = it }
                 )
                 4 -> SelfRatingScreen(
+                    // The commit event is logged inside the screen, where the chosen score is a
+                    // local value rather than a state update scheduled for the next frame.
                     onNext = goToNext,
                     onRatingSelected = { selfRating = it },
-                    initialScore = selfRating
+                    initialScore = selfRating.takeIf { it in 0..10 } ?: 7,
                 )
                 5 -> TestimonialsScreen(
                     onNavigateBack = goToPrevious,

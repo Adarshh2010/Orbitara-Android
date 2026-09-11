@@ -23,85 +23,98 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.AccentMint
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.OrbitaraTheme
+import com.orbitara.astrology.theme.SuccessGreenLight
 import com.orbitara.astrology.ui.components.OrbitaraToastController
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
 /**
  * Feature entry for the Paywall Comparison Table.
+ *
+ * [freeTier] is the label shown in the Free column. When [isFreeSupported] is false the
+ * column renders a cross instead — the boolean is the source of truth, not the label text,
+ * so a copy edit can never silently change which tier a feature appears to belong to.
  */
 data class ComparisonFeature(
     val title: String,
     val description: String,
     val freeTier: String,
     val proTier: String,
-    val isFreeSupported: Boolean = false,
-    val isProHighlighted: Boolean = true
+    val isFreeSupported: Boolean,
 )
 
 val PAYWALL_COMPARISON_FEATURES = listOf(
     ComparisonFeature(
-        title = "AI Oracle Consultations",
-        description = "Ask deep questions about romance, career, and secret thoughts anytime.",
-        freeTier = "1 / day",
-        proTier = "Unlimited 24/7",
-        isFreeSupported = false
-    ),
-    ComparisonFeature(
-        title = "Complete 12-House Natal Chart",
-        description = "Precision planetary degrees, ascendant, houses, and karmic nodes.",
-        freeTier = "Sun sign only",
-        proTier = "Full Blueprint",
-        isFreeSupported = false
-    ),
-    ComparisonFeature(
-        title = "Biometric Hand & Palm Scanner",
-        description = "Computer vision scan of life, heart, and destiny lines.",
-        freeTier = "Locked",
-        proTier = "Full Analysis",
-        isFreeSupported = false
-    ),
-    ComparisonFeature(
-        title = "Live Transit & Planetary Push",
-        description = "Real-time alerts when planetary shifts enter your sign.",
-        freeTier = "Delayed",
-        proTier = "Real-Time",
-        isFreeSupported = false
-    ),
-    ComparisonFeature(
-        title = "Sacred Solfeggio Sanctuary",
-        description = "432Hz, 528Hz DNA repair, and celestial meditation frequencies.",
-        freeTier = "1 Frequency",
-        proTier = "All 9 Tracks",
-        isFreeSupported = false
-    ),
-    ComparisonFeature(
-        title = "Synastry & Partner Match",
-        description = "Composite relationship dynamics, soulmate chemistry, and karmic bonds.",
-        freeTier = "Locked",
-        proTier = "Full Report",
-        isFreeSupported = false
-    ),
-    ComparisonFeature(
-        title = "Daily Energy Multi-Cards",
-        description = "Love, career, and wellness transit breakdown each morning.",
-        freeTier = "1 Card",
-        proTier = "All Cards",
+        title = "Ask your astrologer",
+        description = "Questions about love, work and timing, answered from the placements in your own chart.",
+        freeTier = "1 a day",
+        proTier = "Unlimited",
         isFreeSupported = true
     ),
     ComparisonFeature(
-        title = "100% Ad-Free Pure Sanctuary",
-        description = "Zero banners, zero video ads. An undisturbed spiritual haven.",
-        freeTier = "Ad-Supported",
-        proTier = "Zero Ads",
+        title = "Full 12-house chart",
+        description = "Every planet to the arc-second, with houses, aspects and the lunar nodes.",
+        freeTier = "Sun sign",
+        proTier = "Complete",
+        isFreeSupported = true
+    ),
+    ComparisonFeature(
+        title = "78-card Tarot",
+        description = "Draw from the full classical Rider-Waite-Smith deck with rich archetypal readings.",
+        freeTier = "1 daily",
+        proTier = "Full spreads",
+        isFreeSupported = true
+    ),
+    ComparisonFeature(
+        title = "Compatibility",
+        description = "Two charts compared placement by placement, including the difficult angles.",
+        freeTier = "Overview",
+        proTier = "Full report",
+        isFreeSupported = true
+    ),
+    ComparisonFeature(
+        title = "Sound sanctuary",
+        description = "Nine tuned tracks for focus, sleep and winding down at the end of a day.",
+        freeTier = "1 track",
+        proTier = "All nine",
+        isFreeSupported = true
+    ),
+    ComparisonFeature(
+        title = "Sacred numerology",
+        description = "Life path, destiny, soul urge and karmic cycle numbers from your birth date.",
+        freeTier = "Life path",
+        proTier = "Complete",
+        isFreeSupported = true
+    ),
+    ComparisonFeature(
+        title = "Palm reading",
+        description = "Photograph your hand and read the major lines alongside your chart.",
+        freeTier = "Preview",
+        proTier = "Full analysis",
+        isFreeSupported = true
+    ),
+    ComparisonFeature(
+        title = "Transit alerts",
+        description = "Told the day a planet changes sign or turns retrograde, not a week later.",
+        freeTier = "Weekly",
+        proTier = "Same day",
+        isFreeSupported = true
+    ),
+    ComparisonFeature(
+        title = "No ads, ever",
+        description = "Nothing between you and the reading.",
+        freeTier = "Locked",
+        proTier = "Ad-free",
         isFreeSupported = false
     )
 )
@@ -119,9 +132,29 @@ fun PaywallComparisonTable(
     val palette = OrbitaraTheme.colors
 
     val tableShape = RoundedCornerShape(26.dp)
-    val containerBg = if (isDark) Color(0xFF131622) else Color(0xFFFAF7F0)
-    val borderColor = if (isDark) Color(0xFF292E44) else Color(0xFFE5DFC5)
-    val proColumnBg = if (isDark) Color(0xFF1E2337) else Color(0xFFF1EAE0)
+    val containerBg = palette.card
+    val borderColor = palette.separator
+    val proColumnBg = palette.cardInset
+
+    // The PRO pill inverts between themes, and it has to.
+    //
+    // Champagne gold sits at mid luminance (L≈0.42 dark, L≈0.21 light). Against the dark-mode
+    // gold a near-black label clears 8:1, but against the light-mode bronze *nothing* small
+    // passes 4.5:1 — dark text reaches 4.1, white reaches 3.7. A gold pill simply cannot carry
+    // 11sp text on parchment. So on parchment the pill goes obsidian with a gold label (7.3:1),
+    // which is the same "dark control on a light canvas" logic GoldenButton already uses and
+    // reads as more restrained, not less premium.
+    val proPillFill = if (isDark) {
+        listOf(palette.accentGold, Color(0xFFE5C07B))
+    } else {
+        listOf(palette.textPrimary, Color(0xFF2E2A26))
+    }
+    val proPillLabel = if (isDark) Color(0xFF12141A) else palette.accentGold
+
+    // Mint reads at 5.1:1 on the dark inset but only 3.2:1 on parchment, which is inside the
+    // 3:1 floor for a graphic by a margin too thin to trust across OEM screen calibration.
+    // The light-mode green is the darker system value and clears 3.7:1.
+    val checkTint = if (isDark) AccentMint else SuccessGreenLight
 
     Column(
         modifier = modifier
@@ -138,14 +171,14 @@ fun PaywallComparisonTable(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Experience Comparison",
+                text = "What changes with Pro",
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = OrbitaraSerifFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
+                    fontSize = 17.sp
                 ),
                 color = palette.textPrimary,
-                modifier = Modifier.weight(1.5f)
+                modifier = Modifier.weight(1.4f)
             )
 
             // Column Header: Free
@@ -155,23 +188,17 @@ fun PaywallComparisonTable(
                 fontWeight = FontWeight.Bold,
                 color = palette.textMuted,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(0.9f),
+                maxLines = 1,
+                modifier = Modifier.weight(0.8f),
                 letterSpacing = 1.sp
             )
 
             // Column Header: PRO (Highlighted Pill)
             Box(
                 modifier = Modifier
-                    .weight(1.2f)
+                    .weight(1.0f)
                     .clip(CircleShape)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                AccentGold,
-                                Color(0xFFE5C07B)
-                            )
-                        )
-                    )
+                    .background(Brush.horizontalGradient(proPillFill))
                     .padding(vertical = 5.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -179,7 +206,7 @@ fun PaywallComparisonTable(
                     Icon(
                         imageVector = Icons.Rounded.Star,
                         contentDescription = null,
-                        tint = Color(0xFF12141A),
+                        tint = proPillLabel,
                         modifier = Modifier.size(12.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -187,7 +214,8 @@ fun PaywallComparisonTable(
                         text = "PRO",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF12141A),
+                        color = proPillLabel,
+                        maxLines = 1,
                         letterSpacing = 1.sp
                     )
                 }
@@ -209,7 +237,7 @@ fun PaywallComparisonTable(
         // Feature Rows
         PAYWALL_COMPARISON_FEATURES.forEachIndexed { index, item ->
             val isEven = index % 2 == 0
-            val rowBg = if (isEven) Color.Transparent else if (isDark) Color(0xFF181C2C).copy(alpha = 0.4f) else Color(0xFFF4EEE3).copy(alpha = 0.5f)
+            val rowBg = if (isEven) Color.Transparent else palette.cardInset.copy(alpha = 0.45f)
 
             Row(
                 modifier = Modifier
@@ -227,12 +255,20 @@ fun PaywallComparisonTable(
                             )
                         }
                     )
-                    .padding(vertical = 9.dp, horizontal = 4.dp),
+                    // 48dp is the platform minimum for a tappable row. At 9dp padding the
+                    // content alone came to roughly 40dp, so the row was under target on
+                    // every device before this.
+                    .defaultMinSize(minHeight = 48.dp)
+                    .padding(vertical = 9.dp, horizontal = 4.dp)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "${item.title}. Free: ${item.freeTier}. " +
+                            "Pro: ${item.proTier}. Tap for detail."
+                    },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Feature Label with (?) Info Dot
                 Row(
-                    modifier = Modifier.weight(1.5f),
+                    modifier = Modifier.weight(1.4f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -241,12 +277,17 @@ fun PaywallComparisonTable(
                         fontWeight = FontWeight.Medium,
                         color = palette.textPrimary,
                         fontSize = 12.5.sp,
-                        lineHeight = 16.sp
+                        lineHeight = 16.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Icon(
                         imageVector = Icons.Rounded.Info,
-                        contentDescription = "Info",
+                        // Null: the row already announces itself, and eight repetitions of
+                        // "Info" is noise in TalkBack.
+                        contentDescription = null,
                         tint = palette.textQuaternary,
                         modifier = Modifier.size(12.dp)
                     )
@@ -254,13 +295,13 @@ fun PaywallComparisonTable(
 
                 // Free Column
                 Box(
-                    modifier = Modifier.weight(0.9f),
+                    modifier = Modifier.weight(0.8f),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (item.freeTier == "Locked") {
+                    if (!item.isFreeSupported) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Not included",
+                            contentDescription = null,
                             tint = palette.textQuaternary.copy(alpha = 0.5f),
                             modifier = Modifier.size(14.dp)
                         )
@@ -270,6 +311,8 @@ fun PaywallComparisonTable(
                             style = MaterialTheme.typography.labelSmall,
                             color = palette.textMuted,
                             fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -278,17 +321,17 @@ fun PaywallComparisonTable(
                 // Orbitara Pro Column
                 Box(
                     modifier = Modifier
-                        .weight(1.2f)
+                        .weight(1.0f)
                         .clip(RoundedCornerShape(8.dp))
                         .background(proColumnBg.copy(alpha = 0.65f))
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 4.dp, horizontal = 2.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
-                            contentDescription = "Included in Pro",
-                            tint = AccentMint,
+                            contentDescription = null,
+                            tint = checkTint,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -298,6 +341,8 @@ fun PaywallComparisonTable(
                             fontWeight = FontWeight.SemiBold,
                             color = palette.textPrimary,
                             fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -309,10 +354,11 @@ fun PaywallComparisonTable(
 
         // Reassuring Trust Caption
         Text(
-            text = "Includes 14-day free trial on Annual plan · Cancel anytime with 1 tap in Google Play.",
+            text = "14 days free on Annual, 7 on Monthly. Cancel any time from Google Play — no email, no retention call.",
             style = MaterialTheme.typography.labelSmall,
             color = palette.textSecondary,
             fontSize = 11.sp,
+            lineHeight = 15.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )

@@ -247,7 +247,8 @@ private fun RewardChip(
                 text = label,
                 style = OrbitaraEyebrow,
                 color = LabelTertiary,
-                fontSize = 8.sp
+                fontSize = 8.sp,
+                maxLines = 1,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -255,7 +256,10 @@ private fun RewardChip(
                 style = OrbitaraTechnical,
                 color = AccentIvory,
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.sp
+                fontSize = 10.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         }
     }

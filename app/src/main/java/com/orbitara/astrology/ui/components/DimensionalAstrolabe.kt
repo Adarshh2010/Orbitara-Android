@@ -64,22 +64,42 @@ private fun getCelestialGlyph(name: String): String = when (name.lowercase().tri
 
 /**
  * Curated luxury metallic tones — eliminating childish neon rainbow clashes.
+ * Adapts between luminous starlight metallics (Dark) and rich mineral pigments (Light).
  */
-private fun getCuratedPlanetTone(name: String): Color = when (name.lowercase().trim()) {
-    "sun" -> Color(0xFFE2C992)      // Champagne Gold
-    "moon" -> Color(0xFFEAE6E1)     // Silver Pearl
-    "mercury" -> Color(0xFFC5C3D1)  // Muted Platinum
-    "venus" -> Color(0xFFE5B8AE)    // Rose Gold
-    "mars" -> Color(0xFFDCA196)     // Warm Terracotta
-    "jupiter" -> Color(0xFFE0B97D)  // Warm Amber
-    "saturn" -> Color(0xFFB8A995)   // Muted Bronze
-    "uranus" -> Color(0xFFA8C5D8)   // Celestial Ice
-    "neptune" -> Color(0xFF96AFD1)  // Deep Azure
-    "pluto" -> Color(0xFFA797A8)    // Smoky Quartz
-    "rahu", "north node" -> Color(0xFFC2BEC7) // Stardust
-    "ketu", "south node" -> Color(0xFFC2BEC7)
-    "ascendant", "asc" -> Color(0xFFE2C992)
-    else -> Color(0xFFD8D4CE)
+private fun getCuratedPlanetTone(name: String, isDark: Boolean = true): Color = if (isDark) {
+    when (name.lowercase().trim()) {
+        "sun" -> Color(0xFFE2C992)      // Champagne Gold
+        "moon" -> Color(0xFFEAE6E1)     // Silver Pearl
+        "mercury" -> Color(0xFFC5C3D1)  // Muted Platinum
+        "venus" -> Color(0xFFE5B8AE)    // Rose Gold
+        "mars" -> Color(0xFFDCA196)     // Warm Terracotta
+        "jupiter" -> Color(0xFFE0B97D)  // Warm Amber
+        "saturn" -> Color(0xFFB8A995)   // Muted Bronze
+        "uranus" -> Color(0xFFA8C5D8)   // Celestial Ice
+        "neptune" -> Color(0xFF96AFD1)  // Deep Azure
+        "pluto" -> Color(0xFFA797A8)    // Smoky Quartz
+        "rahu", "north node" -> Color(0xFFC2BEC7) // Stardust
+        "ketu", "south node" -> Color(0xFFC2BEC7)
+        "ascendant", "asc" -> Color(0xFFE2C992)
+        else -> Color(0xFFD8D4CE)
+    }
+} else {
+    when (name.lowercase().trim()) {
+        "sun" -> Color(0xFF9A7B38)      // Rich Bronze Gold
+        "moon" -> Color(0xFF3E4A5B)     // Deep Celestial Slate
+        "mercury" -> Color(0xFF1F606A)  // Deep Oceanic Teal
+        "venus" -> Color(0xFF943D4E)    // Deep Dusty Rose
+        "mars" -> Color(0xFFA83824)     // Rich Terracotta Rust
+        "jupiter" -> Color(0xFF8A5B10)  // Rich Solar Bronze
+        "saturn" -> Color(0xFF5E4920)   // Antique Deep Bronze
+        "uranus" -> Color(0xFF1E5B6A)   // Deep Aquamarine Slate
+        "neptune" -> Color(0xFF1C3F73)  // Deep Azure
+        "pluto" -> Color(0xFF522E4B)    // Deep Smoky Plum
+        "rahu", "north node" -> Color(0xFF523D6B) // Deep Amethyst
+        "ketu", "south node" -> Color(0xFF523D6B)
+        "ascendant", "asc" -> Color(0xFF735620)
+        else -> Color(0xFF57534E)
+    }
 }
 
 /**
@@ -119,6 +139,8 @@ fun DimensionalAstrolabe(
 ) {
     val haptic = rememberHapticFeedback()
     val motion = LocalMotionPolicy.current
+    val colors = OrbitaraTheme.colors
+    val isDark = colors.isDark
     var inspectorMode by remember { mutableIntStateOf(if (selectedHouse != null) 1 else 0) }
 
     val ascLongitude = remember(natalChart) { natalChart.ascendantLongitudeOrNull() ?: 0.0 }
@@ -180,13 +202,17 @@ fun DimensionalAstrolabe(
             val hubRadius = sizePx * 0.035f
 
             Canvas(modifier = Modifier.fillMaxSize()) {
-                // ── Background Obsidian Glass Disc ──
+                // ── Background Adaptive Glass Disc (Obsidian in Dark, Solar Parchment in Light) ──
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(
+                        colors = if (isDark) listOf(
                             Color(0xFF14131C),
                             Color(0xFF0C0B12),
                             Color(0xFF060609)
+                        ) else listOf(
+                            Color(0xFFFFFDF8),
+                            Color(0xFFF7F2E7),
+                            Color(0xFFEFE7D5)
                         ),
                         center = center,
                         radius = outerRadius
@@ -198,12 +224,18 @@ fun DimensionalAstrolabe(
                 // ── Shimmering Astrolabe Brass Outer Rim ──
                 drawCircle(
                     brush = Brush.sweepGradient(
-                        colors = listOf(
+                        colors = if (isDark) listOf(
                             AccentGold.copy(alpha = 0.85f),
                             AccentIvory.copy(alpha = 0.30f),
                             AccentGold.copy(alpha = 0.75f),
                             AccentGold.copy(alpha = 0.25f),
                             AccentGold.copy(alpha = 0.85f)
+                        ) else listOf(
+                            Color(0xFF8C6826).copy(alpha = 0.90f),
+                            Color(0xFF735620).copy(alpha = 0.40f),
+                            Color(0xFF9A7B38).copy(alpha = 0.85f),
+                            Color(0xFF8C6826).copy(alpha = 0.35f),
+                            Color(0xFF8C6826).copy(alpha = 0.90f)
                         ),
                         center = center
                     ),
@@ -214,7 +246,7 @@ fun DimensionalAstrolabe(
 
                 // Secondary Concentric Rim Wire
                 drawCircle(
-                    color = AccentGold.copy(alpha = 0.20f),
+                    color = if (isDark) AccentGold.copy(alpha = 0.20f) else Color(0xFF8C6826).copy(alpha = 0.30f),
                     radius = outerRadius - 2.dp.toPx(),
                     center = center,
                     style = Stroke(0.5.dp.toPx())
@@ -222,7 +254,7 @@ fun DimensionalAstrolabe(
 
                 // Zodiac Ring Divider
                 drawCircle(
-                    color = AccentGold.copy(alpha = 0.35f),
+                    color = if (isDark) AccentGold.copy(alpha = 0.35f) else Color(0xFF8C6826).copy(alpha = 0.50f),
                     radius = zodiacInnerRadius,
                     center = center,
                     style = Stroke(0.8.dp.toPx())
@@ -230,7 +262,7 @@ fun DimensionalAstrolabe(
 
                 // Planet Orbital Guideline
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.06f),
+                    color = if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFF1C1917).copy(alpha = 0.08f),
                     radius = planetTrackRadius,
                     center = center,
                     style = Stroke(0.6.dp.toPx())
@@ -238,7 +270,7 @@ fun DimensionalAstrolabe(
 
                 // House Boundary Ring
                 drawCircle(
-                    color = AccentGold.copy(alpha = 0.22f),
+                    color = if (isDark) AccentGold.copy(alpha = 0.22f) else Color(0xFF8C6826).copy(alpha = 0.40f),
                     radius = houseInnerRadius,
                     center = center,
                     style = Stroke(0.6.dp.toPx())
@@ -251,11 +283,11 @@ fun DimensionalAstrolabe(
                         if (diff > 180.0) diff = 360.0 - diff
 
                         val aspectColor = when {
-                            abs(diff - 180.0) <= 8.0 -> Color(0xFFDCA196) // Opposition (Soft Terracotta)
-                            abs(diff - 90.0) <= 7.0  -> Color(0xFFE0B97D) // Square (Warm Amber)
-                            abs(diff - 120.0) <= 8.0 -> Color(0xFF96AFD1) // Trine (Celestial Azure)
-                            abs(diff - 60.0) <= 6.0  -> Color(0xFF8AE0AA) // Sextile (Emerald Jade)
-                            diff <= 8.0              -> AccentGold         // Conjunction (Pure Gold)
+                            abs(diff - 180.0) <= 8.0 -> if (isDark) Color(0xFFDCA196) else Color(0xFFA83824) // Opposition
+                            abs(diff - 90.0) <= 7.0  -> if (isDark) Color(0xFFE0B97D) else Color(0xFF8A5B10) // Square
+                            abs(diff - 120.0) <= 8.0 -> if (isDark) Color(0xFF96AFD1) else Color(0xFF1C3F73) // Trine
+                            abs(diff - 60.0) <= 6.0  -> if (isDark) Color(0xFF8AE0AA) else Color(0xFF2E7D4E) // Sextile
+                            diff <= 8.0              -> if (isDark) AccentGold else Color(0xFF735620)         // Conjunction
                             else -> null
                         }
 
@@ -298,7 +330,7 @@ fun DimensionalAstrolabe(
                                 val pt1 = wheelPoint(center, houseInnerRadius, p1.longitude, ascLongitude)
                                 val pt2 = wheelPoint(center, houseInnerRadius, p2.longitude, ascLongitude)
                                 drawLine(
-                                    color = AccentGold.copy(alpha = 0.07f),
+                                    color = if (isDark) AccentGold.copy(alpha = 0.07f) else Color(0xFF8C6826).copy(alpha = 0.12f),
                                     start = pt1,
                                     end = pt2,
                                     strokeWidth = 0.6.dp.toPx()
@@ -310,7 +342,11 @@ fun DimensionalAstrolabe(
 
                 // ── 12 Zodiac Houses, Degree Ticks & Astronomical Glyphs ──
                 val glyphPaint = android.graphics.Paint().apply {
-                    color = android.graphics.Color.argb(220, 226, 201, 146) // AccentGold
+                    color = if (isDark) {
+                        android.graphics.Color.argb(220, 226, 201, 146) // AccentGold
+                    } else {
+                        android.graphics.Color.argb(230, 115, 86, 32) // #735620 Warm Rich Bronze
+                    }
                     textSize = (sizePx * 0.038f).coerceAtLeast(11f)
                     textAlign = android.graphics.Paint.Align.CENTER
                     isAntiAlias = true
@@ -324,7 +360,7 @@ fun DimensionalAstrolabe(
 
                     // Sign Boundary Ray
                     drawLine(
-                        color = AccentGold.copy(alpha = 0.35f),
+                        color = if (isDark) AccentGold.copy(alpha = 0.35f) else Color(0xFF8C6826).copy(alpha = 0.50f),
                         start = cuspPointInner,
                         end = cuspPointOuter,
                         strokeWidth = 0.8f
@@ -332,7 +368,7 @@ fun DimensionalAstrolabe(
 
                     // Inner House Radial Divider
                     drawLine(
-                        color = Color.White.copy(alpha = 0.05f),
+                        color = if (isDark) Color.White.copy(alpha = 0.05f) else Color(0xFF1C1917).copy(alpha = 0.07f),
                         start = houseCuspInner,
                         end = cuspPointInner,
                         strokeWidth = 0.5f
@@ -345,7 +381,7 @@ fun DimensionalAstrolabe(
                         val tickOuter = wheelPoint(center, outerRadius, tickLon, ascLongitude)
                         val tickInner = wheelPoint(center, outerRadius - tickLen, tickLon, ascLongitude)
                         drawLine(
-                            color = AccentGold.copy(alpha = if (deg == 15) 0.40f else 0.18f),
+                            color = if (isDark) AccentGold.copy(alpha = if (deg == 15) 0.40f else 0.18f) else Color(0xFF8C6826).copy(alpha = if (deg == 15) 0.45f else 0.22f),
                             start = tickInner,
                             end = tickOuter,
                             strokeWidth = 0.5f
@@ -372,13 +408,13 @@ fun DimensionalAstrolabe(
                         val pEcliptic = wheelPoint(center, planetTrackRadius, planet.longitude, ascLongitude)
                         val pNode = wheelPoint(center, planetTrackRadius + offsetVal.dp.toPx(), planet.longitude, ascLongitude)
                         drawLine(
-                            color = AccentGold.copy(alpha = 0.30f),
+                            color = if (isDark) AccentGold.copy(alpha = 0.30f) else Color(0xFF8C6826).copy(alpha = 0.45f),
                             start = pNode,
                             end = pEcliptic,
                             strokeWidth = 0.6.dp.toPx()
                         )
                         drawCircle(
-                            color = AccentGold.copy(alpha = 0.60f),
+                            color = if (isDark) AccentGold.copy(alpha = 0.60f) else Color(0xFF8C6826).copy(alpha = 0.75f),
                             radius = 1.2.dp.toPx(),
                             center = pEcliptic
                         )
@@ -387,18 +423,18 @@ fun DimensionalAstrolabe(
 
                 // ── Astrolabe Center Pivot (Earth / Observer Hub) ──
                 drawCircle(
-                    color = Color(0xFF0F0E17),
+                    color = if (isDark) Color(0xFF0F0E17) else Color(0xFFF7F2E7),
                     radius = hubRadius,
                     center = center
                 )
                 drawCircle(
-                    color = AccentGold.copy(alpha = 0.45f),
+                    color = if (isDark) AccentGold.copy(alpha = 0.45f) else Color(0xFF735620).copy(alpha = 0.75f),
                     radius = hubRadius,
                     center = center,
                     style = Stroke(0.8.dp.toPx())
                 )
                 drawCircle(
-                    color = AccentGold,
+                    color = if (isDark) AccentGold else Color(0xFF735620),
                     radius = 2.dp.toPx(),
                     center = center
                 )
@@ -424,7 +460,7 @@ fun DimensionalAstrolabe(
 
                 val isSelected = selectedPlanet?.name.equals(planet.name, ignoreCase = true)
                 val anySelected = selectedPlanet != null
-                val planetColor = getCuratedPlanetTone(planet.name)
+                val planetColor = getCuratedPlanetTone(planet.name, isDark)
 
                 val tokenScale by animateFloatAsState(
                     targetValue = if (isSelected) 1.22f else 1.0f,
@@ -462,10 +498,10 @@ fun DimensionalAstrolabe(
                             .scale(tokenScale)
                             .size(tokenSizeDp)
                             .clip(CircleShape)
-                            .background(Color(0xFF13121C).copy(alpha = tokenAlpha))
+                            .background(if (isDark) Color(0xFF13121C).copy(alpha = tokenAlpha) else Color(0xFFFFFFFF).copy(alpha = tokenAlpha))
                             .border(
                                 width = if (isSelected) 1.2.dp else 0.7.dp,
-                                color = if (isSelected) AccentGold else planetColor.copy(alpha = 0.55f * tokenAlpha),
+                                color = if (isSelected) (if (isDark) AccentGold else Color(0xFF735620)) else planetColor.copy(alpha = (if (isDark) 0.55f else 0.75f) * tokenAlpha),
                                 shape = CircleShape
                             ),
                         contentAlignment = Alignment.Center
@@ -473,7 +509,7 @@ fun DimensionalAstrolabe(
                         Text(
                             text = getCelestialGlyph(planet.name),
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (isSelected) AccentGold else planetColor.copy(alpha = tokenAlpha),
+                            color = if (isSelected) (if (isDark) AccentGold else Color(0xFF735620)) else planetColor.copy(alpha = tokenAlpha),
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
                             textAlign = TextAlign.Center
@@ -487,14 +523,14 @@ fun DimensionalAstrolabe(
                                     .offset(x = 1.dp, y = (-1).dp)
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF201D2E))
-                                    .border(0.4.dp, Color.White.copy(alpha = 0.6f), CircleShape),
+                                    .background(if (isDark) Color(0xFF201D2E) else Color(0xFFF1ECE1))
+                                    .border(0.4.dp, if (isDark) Color.White.copy(alpha = 0.6f) else Color(0xFF1C1917).copy(alpha = 0.4f), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "℞",
                                     fontSize = 6.sp,
-                                    color = Color.White,
+                                    color = if (isDark) Color.White else Color(0xFF1C1917),
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -519,7 +555,7 @@ fun DimensionalAstrolabe(
                 label = "AstrolabeInspector"
             ) { planet ->
                 if (planet != null) {
-                    val pColor = getCuratedPlanetTone(planet.name)
+                    val pColor = getCuratedPlanetTone(planet.name, isDark)
                     val insight = PlanetHouseInterpretations.getInsight(planet.name, planet.house)
                     val dignity = AspectEngine.getPlanetDignity(planet)
 
@@ -529,7 +565,7 @@ fun DimensionalAstrolabe(
                             .padding(horizontal = 16.dp, vertical = 4.dp)
                             .clip(RoundedCornerShape(18.dp))
                             .background(CardBackgroundElevated)
-                            .border(0.7.dp, pColor.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                            .border(0.7.dp, pColor.copy(alpha = if (isDark) 0.45f else 0.65f), RoundedCornerShape(18.dp))
                             .padding(14.dp)
                     ) {
                         Column {
@@ -544,8 +580,8 @@ fun DimensionalAstrolabe(
                                         modifier = Modifier
                                             .size(32.dp)
                                             .clip(CircleShape)
-                                            .background(pColor.copy(alpha = 0.15f))
-                                            .border(0.8.dp, pColor.copy(alpha = 0.5f), CircleShape),
+                                            .background(pColor.copy(alpha = if (isDark) 0.15f else 0.12f))
+                                            .border(0.8.dp, pColor.copy(alpha = if (isDark) 0.5f else 0.65f), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -608,7 +644,7 @@ fun DimensionalAstrolabe(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(Color.White.copy(alpha = 0.06f))
+                                        .background(if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f))
                                         .clickable {
                                             haptic.play(HapticFeedbackType.Medium)
                                             onAskOracle("Tell me more about ${planet.name} in ${planet.rasiName} in my ${planet.house}th house.")
@@ -619,14 +655,14 @@ fun DimensionalAstrolabe(
                                         Icon(
                                             imageVector = Icons.Rounded.AutoAwesome,
                                             contentDescription = null,
-                                            tint = AccentGold,
+                                            tint = if (isDark) AccentGold else Color(0xFF735620),
                                             modifier = Modifier.size(12.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = "Ask Orba about ${planet.name}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = AccentGold,
+                                            color = if (isDark) AccentGold else Color(0xFF735620),
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -669,13 +705,13 @@ fun DimensionalAstrolabe(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color.White.copy(alpha = 0.04f))
+                    .background(if (isDark) Color.White.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.04f))
                     .padding(2.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(if (inspectorMode == 0) AccentGold.copy(alpha = 0.20f) else Color.Transparent)
+                        .background(if (inspectorMode == 0) (if (isDark) AccentGold.copy(alpha = 0.20f) else Color(0xFF9A7B38).copy(alpha = 0.15f)) else Color.Transparent)
                         .clickable {
                             haptic.play(HapticFeedbackType.Selection)
                             inspectorMode = 0
@@ -685,7 +721,7 @@ fun DimensionalAstrolabe(
                     Text(
                         text = "PLANETS",
                         style = OrbitaraTechnical,
-                        color = if (inspectorMode == 0) AccentGold else LabelSecondary,
+                        color = if (inspectorMode == 0) (if (isDark) AccentGold else Color(0xFF735620)) else LabelSecondary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 9.sp,
                         maxLines = 1,
@@ -696,7 +732,7 @@ fun DimensionalAstrolabe(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(if (inspectorMode == 1) AccentGold.copy(alpha = 0.20f) else Color.Transparent)
+                        .background(if (inspectorMode == 1) (if (isDark) AccentGold.copy(alpha = 0.20f) else Color(0xFF9A7B38).copy(alpha = 0.15f)) else Color.Transparent)
                         .clickable {
                             haptic.play(HapticFeedbackType.Selection)
                             inspectorMode = 1
@@ -706,7 +742,7 @@ fun DimensionalAstrolabe(
                     Text(
                         text = "HOUSES",
                         style = OrbitaraTechnical,
-                        color = if (inspectorMode == 1) AccentGold else LabelSecondary,
+                        color = if (inspectorMode == 1) (if (isDark) AccentGold else Color(0xFF735620)) else LabelSecondary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 9.sp,
                         maxLines = 1,
@@ -729,15 +765,15 @@ fun DimensionalAstrolabe(
             ) {
                 plottedPlanets.forEach { planet ->
                     val isSelected = selectedPlanet?.name.equals(planet.name, ignoreCase = true)
-                    val planetColor = getCuratedPlanetTone(planet.name)
+                    val planetColor = getCuratedPlanetTone(planet.name, isDark)
 
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) CardBackgroundElevated else Color.White.copy(alpha = 0.03f))
+                            .background(if (isSelected) CardBackgroundElevated else if (isDark) Color.White.copy(alpha = 0.03f) else Color.Black.copy(alpha = 0.03f))
                             .border(
                                 width = if (isSelected) 1.dp else 0.5.dp,
-                                color = if (isSelected) AccentGold else Color.White.copy(alpha = 0.08f),
+                                color = if (isSelected) (if (isDark) AccentGold else Color(0xFF735620)) else if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f),
                                 shape = RoundedCornerShape(10.dp)
                             )
                             .clickable {
@@ -750,7 +786,7 @@ fun DimensionalAstrolabe(
                             Text(
                                 text = getCelestialGlyph(planet.name),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isSelected) AccentGold else planetColor,
+                                color = if (isSelected) (if (isDark) AccentGold else Color(0xFF735620)) else planetColor,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp
                             )
@@ -781,10 +817,10 @@ fun DimensionalAstrolabe(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) CardBackgroundElevated else Color.White.copy(alpha = 0.03f))
+                            .background(if (isSelected) CardBackgroundElevated else if (isDark) Color.White.copy(alpha = 0.03f) else Color.Black.copy(alpha = 0.03f))
                             .border(
                                 width = if (isSelected) 1.dp else 0.5.dp,
-                                color = if (isSelected) AccentGold else Color.White.copy(alpha = 0.08f),
+                                color = if (isSelected) (if (isDark) AccentGold else Color(0xFF735620)) else if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f),
                                 shape = RoundedCornerShape(10.dp)
                             )
                             .clickable {
@@ -797,7 +833,7 @@ fun DimensionalAstrolabe(
                             Text(
                                 text = "H$h",
                                 style = OrbitaraTechnical,
-                                color = if (isSelected) AccentGold else LabelPrimary,
+                                color = if (isSelected) (if (isDark) AccentGold else Color(0xFF735620)) else LabelPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp
                             )
@@ -805,7 +841,7 @@ fun DimensionalAstrolabe(
                             Text(
                                 text = houseTitle,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isSelected) AccentGold else LabelSecondary,
+                                color = if (isSelected) (if (isDark) AccentGold else Color(0xFF735620)) else LabelSecondary,
                                 fontSize = 10.sp
                             )
                         }

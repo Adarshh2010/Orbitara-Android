@@ -2,6 +2,7 @@ package com.orbitara.astrology.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
 import com.orbitara.astrology.theme.CardBackgroundElevated
+import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.SeparatorColor
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -171,13 +173,17 @@ private fun KundaliSquare(
     val description = chartData?.let { KundaliChartLayout.describe(it) }
         ?: "North Indian kundali. Chart not available."
 
+    val colors = OrbitaraTheme.colors
+    val isDark = colors.isDark
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
             .deviceTiltParallax(depthX = 6.dp, depthY = 6.dp, rotationMaxDeg = 2.5f)
             .clip(RoundedCornerShape(12.dp))
-            .background(SystemDarkElevated)
+            .background(colors.cardElevated)
+            .border(0.5.dp, colors.separator, RoundedCornerShape(12.dp))
             .padding(14.dp)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -218,9 +224,13 @@ private fun KundaliSquare(
             // ── 1. Sacred Central Brahma Sthana Amber Radiant Glow ──
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(
+                    colors = if (isDark) listOf(
                         AccentGold.copy(alpha = 0.16f),
                         AccentGold.copy(alpha = 0.05f),
+                        Color.Transparent
+                    ) else listOf(
+                        Color(0xFF9A7B38).copy(alpha = 0.14f),
+                        Color(0xFF9A7B38).copy(alpha = 0.04f),
                         Color.Transparent
                     ),
                     center = centerOffset,
@@ -246,9 +256,12 @@ private fun KundaliSquare(
                 drawPath(
                     path = lagna,
                     brush = Brush.verticalGradient(
-                        colors = listOf(
+                        colors = if (isDark) listOf(
                             AccentBlue.copy(alpha = 0.24f),
                             AccentBlue.copy(alpha = 0.08f)
+                        ) else listOf(
+                            Color(0xFF38567A).copy(alpha = 0.16f),
+                            Color(0xFF38567A).copy(alpha = 0.04f)
                         ),
                         startY = originY,
                         endY = originY + side * 0.5f
@@ -257,7 +270,7 @@ private fun KundaliSquare(
                 // Luminous subtle Lagna contour
                 drawPath(
                     path = lagna,
-                    color = AccentBlue.copy(alpha = 0.42f),
+                    color = if (isDark) AccentBlue.copy(alpha = 0.42f) else Color(0xFF38567A).copy(alpha = 0.55f),
                     style = Stroke(width = 1.dp.toPx())
                 )
             }
@@ -277,9 +290,12 @@ private fun KundaliSquare(
                 drawPath(
                     path = selectedPoly,
                     brush = Brush.radialGradient(
-                        colors = listOf(
+                        colors = if (isDark) listOf(
                             AccentGold.copy(alpha = 0.35f),
                             AccentGold.copy(alpha = 0.14f)
+                        ) else listOf(
+                            Color(0xFF8C6826).copy(alpha = 0.22f),
+                            Color(0xFF8C6826).copy(alpha = 0.07f)
                         ),
                         center = centerOffset,
                         radius = side * 0.5f
@@ -287,15 +303,15 @@ private fun KundaliSquare(
                 )
                 drawPath(
                     path = selectedPoly,
-                    color = AccentGold.copy(alpha = 0.85f),
+                    color = if (isDark) AccentGold.copy(alpha = 0.85f) else Color(0xFF735620).copy(alpha = 0.90f),
                     style = Stroke(width = 1.6.dp.toPx())
                 )
             }
 
-            val frameColor = AccentGold.copy(alpha = 0.78f)
-            val frameInnerGlow = AccentGold.copy(alpha = 0.20f)
-            val innerColor = AccentGold.copy(alpha = 0.55f)
-            val lineBloomColor = AccentGold.copy(alpha = 0.18f)
+            val frameColor = if (isDark) AccentGold.copy(alpha = 0.78f) else Color(0xFF735620)
+            val frameInnerGlow = if (isDark) AccentGold.copy(alpha = 0.20f) else Color(0xFF8C6826).copy(alpha = 0.28f)
+            val innerColor = if (isDark) AccentGold.copy(alpha = 0.55f) else Color(0xFF8C6826).copy(alpha = 0.80f)
+            val lineBloomColor = if (isDark) AccentGold.copy(alpha = 0.18f) else Color(0xFF8C6826).copy(alpha = 0.10f)
             val frameWidth = (side * 0.0055f).coerceAtLeast(1.5.dp.toPx())
             val innerWidth = (side * 0.0035f).coerceAtLeast(1f)
 
@@ -332,7 +348,7 @@ private fun KundaliSquare(
                     lineTo(corner.x - cornerSize, corner.y)
                     close()
                 }
-                drawPath(rosette, AccentGold.copy(alpha = 0.70f))
+                drawPath(rosette, if (isDark) AccentGold.copy(alpha = 0.70f) else Color(0xFF735620).copy(alpha = 0.85f))
             }
 
             // ── 5. Sacred Geometric Lines (Dual-Pass Bloom + Hairline) ──
@@ -400,10 +416,15 @@ private fun KundaliSquare(
                 // ascendant is unknown rather than guessed at.
                 if (ascendantRashi != null) {
                     val rashi = KundaliChartLayout.signInHouse(ascendantRashi, house)
+                    val rashiColor = when {
+                        house == 1 -> if (isDark) AccentBlue else Color(0xFF38567A)
+                        isDark -> LabelSecondary
+                        else -> Color(0xFF57534E)
+                    }
                     val layout = textMeasurer.measure(
                         text = AnnotatedString(rashi.toString()),
                         style = TextStyle(
-                            color = if (house == 1) AccentBlue else LabelSecondary,
+                            color = rashiColor,
                             fontSize = signFontPx.toSp(),
                             fontWeight = if (house == 1) FontWeight.Bold else FontWeight.Medium,
                         ),
@@ -433,7 +454,7 @@ private fun KundaliSquare(
                         textMeasurer.measure(
                             text = planetLabel(body, fontPx, density),
                             style = TextStyle(
-                                color = Color(getPlanetColor(body.name)),
+                                color = getAdaptivePlanetColor(body.name, isDark),
                                 fontSize = with(density) { fontPx.toSp() },
                                 fontWeight = FontWeight.SemiBold,
                             ),
@@ -626,6 +647,26 @@ private fun placeGlyphs(
 
 private val GLYPH_SCALES = floatArrayOf(1f, 0.92f, 0.84f, 0.76f, 0.68f, 0.6f, 0.52f)
 
+internal fun getAdaptivePlanetColor(name: String, isDark: Boolean): Color {
+    if (isDark) return Color(getPlanetColor(name))
+    return when (name.lowercase().trim()) {
+        "sun" -> Color(0xFF9A7B38)       // Deep Amber Bronze
+        "moon" -> Color(0xFF3A4454)      // Deep Celestial Slate Silver
+        "mars" -> Color(0xFFA83824)      // Terracotta Rust
+        "mercury" -> Color(0xFF1F606A)   // Deep Oceanic Slate Teal
+        "jupiter" -> Color(0xFF8A5B10)   // Rich Solar Bronze
+        "venus" -> Color(0xFF943D4E)     // Deep Dusty Rose
+        "saturn" -> Color(0xFF5E4920)    // Antique Deep Bronze
+        "rahu" -> Color(0xFF523D6B)      // Deep Royal Amethyst
+        "ketu" -> Color(0xFF6B4B2E)      // Deep Umber Bronze
+        "uranus" -> Color(0xFF1E5B6A)    // Deep Aquamarine Slate
+        "neptune" -> Color(0xFF1C3F73)   // Deep Azure Cobalt
+        "pluto" -> Color(0xFF522E4B)     // Deep Plum Obsidian
+        "ascendant" -> Color(0xFF1C1917) // Obsidian Mineral Ink
+        else -> Color(0xFF57534E)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VedicHouseInspectorSheet(
@@ -686,8 +727,9 @@ private fun VedicHouseInspectorSheet(
 
             // Rasi & Natural Karaka Card
             Surface(
-                color = SystemDarkElevated,
+                color = CardBackgroundElevated,
                 shape = RoundedCornerShape(12.dp),
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, SeparatorColor),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -764,8 +806,9 @@ private fun VedicHouseInspectorSheet(
             ) {
                 for (domain in info.primaryDomains.take(2)) {
                     Surface(
-                        color = SystemDarkElevated,
+                        color = CardBackgroundElevated,
                         shape = RoundedCornerShape(8.dp),
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, SeparatorColor),
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
@@ -786,8 +829,9 @@ private fun VedicHouseInspectorSheet(
                 ) {
                     for (domain in info.primaryDomains.drop(2)) {
                         Surface(
-                            color = SystemDarkElevated,
+                            color = CardBackgroundElevated,
                             shape = RoundedCornerShape(8.dp),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, SeparatorColor),
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
@@ -816,8 +860,9 @@ private fun VedicHouseInspectorSheet(
 
             if (occupants.isEmpty()) {
                 Surface(
-                    color = SystemDarkElevated.copy(alpha = 0.5f),
+                    color = CardBackgroundElevated.copy(alpha = 0.5f),
                     shape = RoundedCornerShape(10.dp),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, SeparatorColor),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -841,10 +886,12 @@ private fun VedicHouseInspectorSheet(
 @Composable
 private fun OccupantPlanetRow(planet: PlanetPosition) {
     val isRetro = planet.isRetrograde
+    val isDark = OrbitaraTheme.colors.isDark
     val degreeText = if (planet.degree.isNotBlank()) planet.degree else "Direct"
     Surface(
-        color = SystemDarkElevated,
+        color = CardBackgroundElevated,
         shape = RoundedCornerShape(10.dp),
+        border = androidx.compose.foundation.BorderStroke(0.5.dp, SeparatorColor),
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
@@ -860,7 +907,7 @@ private fun OccupantPlanetRow(planet: PlanetPosition) {
                 Box(
                     modifier = Modifier
                         .size(10.dp)
-                        .background(Color(getPlanetColor(planet.name)), RoundedCornerShape(5.dp))
+                        .background(getAdaptivePlanetColor(planet.name, isDark), RoundedCornerShape(5.dp))
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(

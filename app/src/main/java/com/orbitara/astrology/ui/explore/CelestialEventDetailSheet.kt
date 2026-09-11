@@ -70,16 +70,14 @@ fun CelestialEventDetailSheet(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
             ) {
-                // ── Hero Image ──
+                // ── Hero Visual (Canvas Illustration) ──
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(280.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = event.imageRes),
-                        contentDescription = event.title,
-                        contentScale = ContentScale.Crop,
+                    com.orbitara.astrology.ui.components.CelestialEventVisual(
+                        eventType = event.type,
                         modifier = Modifier.fillMaxSize()
                     )
 

@@ -159,7 +159,6 @@ object DailyHoroscopeRepository {
         val withFallback = withLocalScoreFallback(fallback, sign)
         inMemoryReading = withFallback
         inMemoryCacheKey = "${sign}_${dateKey}"
-        UserManager.saveDailyHoroscope(context, sign, dateKey, withFallback)
         return withFallback
     }
 

@@ -564,8 +564,8 @@ fun IosActionSheet(
                                 .fillMaxWidth()
                                 .height(56.dp)
                                 .clickable(onClick = {
-                                    onDismissRequest()
                                     action.onClick()
+                                    onDismissRequest()
                                 })
                                 .padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.Center,

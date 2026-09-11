@@ -72,7 +72,10 @@ fun StarfieldBackground(
     var rawTiltX by remember { mutableFloatStateOf(0f) }
     var rawTiltY by remember { mutableFloatStateOf(0f) }
 
-    DisposableEffect(context) {
+    DisposableEffect(context, tier) {
+        if (tier != DeviceCapabilityTier.High || !tier.allowSensorParallax) {
+            return@DisposableEffect onDispose {}
+        }
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val rotationSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
             ?: sensorManager?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
@@ -92,14 +95,18 @@ fun StarfieldBackground(
                         SensorManager.getOrientation(rotationMatrix, orientationAngles)
                         val pitch = -orientationAngles[1]
                         val roll = orientationAngles[2]
-                        rawTiltX = (roll * maxOffset).coerceIn(-maxOffset, maxOffset)
-                        rawTiltY = (pitch * maxOffset).coerceIn(-maxOffset, maxOffset)
+                        val newX = (roll * maxOffset).coerceIn(-maxOffset, maxOffset)
+                        val newY = (pitch * maxOffset).coerceIn(-maxOffset, maxOffset)
+                        if (kotlin.math.abs(newX - rawTiltX) > 2f) rawTiltX = newX
+                        if (kotlin.math.abs(newY - rawTiltY) > 2f) rawTiltY = newY
                     }
                     Sensor.TYPE_GRAVITY, Sensor.TYPE_ACCELEROMETER -> {
                         val roll = (-event.values[0] / 9.81f)
                         val pitch = (event.values[1] / 9.81f)
-                        rawTiltX = (roll * maxOffset).coerceIn(-maxOffset, maxOffset)
-                        rawTiltY = (pitch * maxOffset).coerceIn(-maxOffset, maxOffset)
+                        val newX = (roll * maxOffset).coerceIn(-maxOffset, maxOffset)
+                        val newY = (pitch * maxOffset).coerceIn(-maxOffset, maxOffset)
+                        if (kotlin.math.abs(newX - rawTiltX) > 2f) rawTiltX = newX
+                        if (kotlin.math.abs(newY - rawTiltY) > 2f) rawTiltY = newY
                     }
                 }
             }
@@ -107,7 +114,7 @@ fun StarfieldBackground(
         }
 
         rotationSensor?.let {
-            sensorManager?.registerListener(sensorEventListener, it, SensorManager.SENSOR_DELAY_UI)
+            sensorManager?.registerListener(sensorEventListener, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
 
         onDispose {

@@ -38,7 +38,6 @@ fun VideoBackground(
 ) {
     val isDark = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
     if (!isDark) {
-        Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground))
         return
     }
 

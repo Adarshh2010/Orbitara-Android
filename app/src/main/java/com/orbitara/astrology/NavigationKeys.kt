@@ -4,8 +4,8 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 
-@Serializable @SerialName("Onboarding") data object Onboarding : NavKey
-@Serializable @SerialName("Login") data object Login : NavKey
+@Serializable @SerialName("Onboarding") data object Onboarding : NavKey, java.io.Serializable
+@Serializable @SerialName("Login") data object Login : NavKey, java.io.Serializable
 @Serializable @SerialName("MainApp")
 data class MainApp(
     val name: String,
@@ -17,11 +17,11 @@ data class MainApp(
     val gender: String = "",
     val professionalStatus: String = "",
     val coreFocus: String = "",
-) : NavKey
+) : NavKey, java.io.Serializable
 
-@Serializable @SerialName("Tarot") data object Tarot : NavKey
-@Serializable @SerialName("Void") data object Void : NavKey
-@Serializable @SerialName("NatalWheel") data object NatalWheel : NavKey
+@Serializable @SerialName("Tarot") data object Tarot : NavKey, java.io.Serializable
+@Serializable @SerialName("Void") data object Void : NavKey, java.io.Serializable
+@Serializable @SerialName("NatalWheel") data object NatalWheel : NavKey, java.io.Serializable
 
 @Serializable @SerialName("TarotReading")
-data class TarotReading(val spreadType: String) : NavKey
+data class TarotReading(val spreadType: String) : NavKey, java.io.Serializable

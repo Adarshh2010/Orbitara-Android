@@ -95,34 +95,26 @@ fun TarotReadingScreen(
     val allFlipped = flippedStates.all { it }
 
     var readingText by remember { mutableStateOf<String?>(null) }
-    var isLoadingReading by remember { mutableStateOf(false) }
 
+    // Instant local reading — no network call, no loading spinner, no 8-second timeout.
+    // Readings are pre-generated for all 78 cards in TarotReadingsDatabase.
     LaunchedEffect(allFlipped) {
         if (allFlipped && readingText == null) {
             com.orbitara.astrology.utils.SoundEffectEngine.playUnlock()
             haptic.play(HapticFeedbackType.CelestialResonance)
-            isLoadingReading = true
-            try {
-                val res = kotlinx.coroutines.withTimeoutOrNull(8000L) {
-                    CosmicOracleManager.generateTarotReading(
-                        userProfile, drawnCards, spreadType, context
-                    )
-                }
-                readingText = res ?: if (spreadType == "daily") {
-                    "Today: ${drawnCards[0].name}\n\n${drawnCards[0].detailedMeaning}\n\nThis card invites mindfulness in your interactions today."
-                } else {
-                    "Past: ${drawnCards[0].name}\n${drawnCards[0].detailedMeaning}\n\nPresent: ${drawnCards[1].name}\n${drawnCards[1].detailedMeaning}\n\nFuture: ${drawnCards[2].name}\n${drawnCards[2].detailedMeaning}\n\nTogether: These cards align with your planetary energies to highlight growth and clarity."
-                }
-            } catch (_: Exception) {
-                readingText = if (spreadType == "daily") {
-                    "Today: ${drawnCards[0].name}\n\n${drawnCards[0].detailedMeaning}"
-                } else {
-                    "Past: ${drawnCards[0].name}\n${drawnCards[0].detailedMeaning}\n\nPresent: ${drawnCards[1].name}\n${drawnCards[1].detailedMeaning}\n\nFuture: ${drawnCards[2].name}\n${drawnCards[2].detailedMeaning}"
-                }
-            } finally {
-                isLoadingReading = false
-                haptic.play(HapticFeedbackType.Success)
+            readingText = if (spreadType == "daily") {
+                TarotReadingsDatabase.getReading(drawnCards[0].id)
+            } else {
+                drawnCards.mapIndexed { index, card ->
+                    val position = when (index) {
+                        0 -> "past"
+                        1 -> "present"
+                        else -> "future"
+                    }
+                    TarotReadingsDatabase.getSpreadReading(card.id, position)
+                }.joinToString("\n\n─────\n\n")
             }
+            haptic.play(HapticFeedbackType.Success)
         }
     }
 
@@ -206,20 +198,7 @@ fun TarotReadingScreen(
             Spacer(modifier = Modifier.height(40.dp))
 
             // ── Reading Reveal ──
-            if (allFlipped) {
-                if (isLoadingReading) {
-                    CosmicThinkingIndicator(modifier = Modifier.size(56.dp))
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        // "The Oracle channels the cosmic energies..." claimed a process that is
-                        // not happening and set the same theatrical register the reading prompt
-                        // was rewritten to remove. This says what is actually going on.
-                        text = "Reading your cards against your chart\u2026",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LabelSecondary,
-                        letterSpacing = 0.3.sp
-                    )
-                } else if (readingText != null) {
+            if (allFlipped && readingText != null) {
                     if (spreadType == "daily" && drawnCards.isNotEmpty()) {
                         val seekerName = remember(userProfile.name) {
                             userProfile.name.split(" ").firstOrNull()?.trim()?.ifBlank { "Seeker" } ?: "Seeker"
@@ -253,72 +232,7 @@ fun TarotReadingScreen(
                             .height(1.dp)
                             .background(AccentGold.copy(alpha = 0.4f))
                     )
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // ── Celestial Synthesis Provenance Badge ──
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        Color(0xFF1B1430),
-                                        Color(0xFF110C22)
-                                    )
-                                )
-                            )
-                            .border(
-                                1.dp,
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        AccentGold.copy(alpha = 0.45f),
-                                        AccentPurple.copy(alpha = 0.35f)
-                                    )
-                                ),
-                                RoundedCornerShape(12.dp)
-                            )
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(AccentGold.copy(alpha = 0.15f))
-                                    .border(1.dp, AccentGold.copy(alpha = 0.35f), androidx.compose.foundation.shape.CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Style,
-                                    contentDescription = null,
-                                    tint = LabelPrimary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "CELESTIAL SYNTHESIS",
-                                    style = OrbitaraEyebrow,
-                                    color = AccentGold,
-                                    fontSize = 10.sp
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "Synthesized against your ${userProfile.zodiacSign?.name ?: "Natal"} chart & active planetary transits",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = LabelSecondary,
-                                    fontSize = 11.sp,
-                                    lineHeight = 15.sp
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
                     // Structured sections rather than a typewriter over the whole string.
                     TarotReadingBody(
@@ -374,7 +288,6 @@ fun TarotReadingScreen(
                     }
 
                     Spacer(modifier = Modifier.height(80.dp))
-                }
             }
         }
     }

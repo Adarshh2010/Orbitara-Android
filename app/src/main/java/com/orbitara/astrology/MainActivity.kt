@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Box
@@ -137,7 +138,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             CosmicPathTheme {
-                var showLaunchScreen by remember { mutableStateOf(true) }
+                var showLaunchScreen by rememberSaveable { mutableStateOf(true) }
                 
                 androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
                     MainNavigation()

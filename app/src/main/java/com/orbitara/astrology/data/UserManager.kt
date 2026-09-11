@@ -313,6 +313,14 @@ object UserManager {
         getPrefs(context).edit().putBoolean("cosmic_weather_read_$dateKey", true).apply()
     }
 
+    fun isDailyHoroscopeUnread(context: Context, dateKey: String): Boolean {
+        return !getPrefs(context).getBoolean("daily_horoscope_read_$dateKey", false)
+    }
+
+    fun markDailyHoroscopeRead(context: Context, dateKey: String) {
+        getPrefs(context).edit().putBoolean("daily_horoscope_read_$dateKey", true).apply()
+    }
+
     // ── Celestial Event Read State ──
 
     /**
@@ -419,6 +427,14 @@ object UserManager {
         val gender: String,
         val professionalStatus: String,
         val coreFocus: String,
+        /**
+         * The 0–10 answer from the self-rating step, or -1 when the user has not reached it.
+         *
+         * -1 rather than a default of 5 or 7, because "did not answer" and "answered 5" are
+         * different facts and a resumed draft must not invent the second from the first. The
+         * screen's own default only applies to a user who is seeing it for the first time.
+         */
+        val selfRating: Int = -1,
     )
 
     /**
@@ -475,6 +491,7 @@ object UserManager {
                 .putString(KEY_DRAFT_PREFIX + "gender", draft.gender)
                 .putString(KEY_DRAFT_PREFIX + "prof", draft.professionalStatus)
                 .putString(KEY_DRAFT_PREFIX + "focus", draft.coreFocus)
+                .putInt(KEY_DRAFT_PREFIX + "selfrating", draft.selfRating)
                 .putString(KEY_DRAFT_SAVED_AT, LocalDate.now().toString())
                 .apply()
         } catch (e: Exception) {
@@ -521,6 +538,7 @@ object UserManager {
                 gender = prefs.getString(KEY_DRAFT_PREFIX + "gender", "") ?: "",
                 professionalStatus = prefs.getString(KEY_DRAFT_PREFIX + "prof", "") ?: "",
                 coreFocus = prefs.getString(KEY_DRAFT_PREFIX + "focus", "") ?: "",
+                selfRating = prefs.getInt(KEY_DRAFT_PREFIX + "selfrating", -1),
             )
         } catch (e: Exception) {
             null

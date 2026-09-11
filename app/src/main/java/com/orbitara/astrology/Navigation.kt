@@ -219,7 +219,7 @@ fun MainNavigation() {
                                 coreFocus = focus,
                             )
                             UserManager.saveProfile(context, userProfile)
-                            
+                            savedProfile = userProfile
                             backStack.clear()
                             backStack.add(userProfile.toMainApp())
                         },
@@ -232,6 +232,7 @@ fun MainNavigation() {
                             // LoginScreen only completes after cloud restore, local recovery,
                             // or promotion of a complete onboarding draft. A successful login
                             // can therefore never silently bounce to the first onboarding page.
+                            savedProfile = saved
                             backStack.clear()
                             backStack.add(saved.toMainApp())
                         }
@@ -256,6 +257,7 @@ fun MainNavigation() {
                     MainScreen(
                         userProfile = userProfile,
                         onLogout = {
+                            savedProfile = null
                             backStack.clear()
                             backStack.add(Onboarding)
                         },

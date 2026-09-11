@@ -74,15 +74,23 @@ object CompatibilityPrintRenderer {
 
     /**
      * Writes the four-page PDF and returns the cache file, or null on failure.
+     * Supports US Letter, Print (12x18"), Gallery (18x24"), and A2 sizes scale-independently.
      */
-    fun exportPdf(context: Context, data: CompatibilityReportData, stock: PosterStock): File? {
+    fun exportPdf(
+        context: Context,
+        data: CompatibilityReportData,
+        stock: PosterStock,
+        size: PosterSize = PosterSize.Small,
+    ): File? {
         val document = PdfDocument()
         return try {
+            val pageW = size.widthPt
+            val pageH = size.heightPt
             for (pageNum in 1..4) {
-                val info = PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNum).create()
+                val info = PdfDocument.PageInfo.Builder(pageW, pageH, pageNum).create()
                 val page = document.startPage(info)
-                val w = PAGE_W.toFloat()
-                val h = PAGE_H.toFloat()
+                val w = pageW.toFloat()
+                val h = pageH.toFloat()
                 when (pageNum) {
                     1 -> drawPage1(page.canvas, data, stock, w, h)
                     2 -> drawPage2(page.canvas, data, stock, w, h)
@@ -97,7 +105,7 @@ object CompatibilityPrintRenderer {
                 .trim('-')
                 .take(20)
                 .ifBlank { "report" }
-            val file = File(dir, "orbitara-compatibility-$slug.pdf")
+            val file = File(dir, "orbitara-compatibility-$slug-${size.name.lowercase()}.pdf")
             FileOutputStream(file).use { document.writeTo(it) }
             file
         } catch (e: Exception) {
@@ -108,22 +116,27 @@ object CompatibilityPrintRenderer {
         }
     }
 
-    fun downloadFileName(data: CompatibilityReportData): String {
+    fun downloadFileName(data: CompatibilityReportData, size: PosterSize = PosterSize.Small): String {
         val slug = data.partnerName.trim().lowercase()
             .replace(Regex("[^a-z0-9]+"), "-")
             .trim('-')
             .take(20)
             .ifBlank { "report" }
-        return "orbitara-compatibility-$slug.pdf"
+        return "orbitara-compatibility-$slug-${size.name.lowercase()}.pdf"
     }
 
-    fun downloadPdf(context: Context, data: CompatibilityReportData, stock: PosterStock): SaveResult {
-        val file = exportPdf(context, data, stock)
+    fun downloadPdf(
+        context: Context,
+        data: CompatibilityReportData,
+        stock: PosterStock,
+        size: PosterSize = PosterSize.Small,
+    ): SaveResult {
+        val file = exportPdf(context, data, stock, size)
             ?: return SaveResult.Failed("The report couldn't be rendered. Please try again.")
         return DownloadSaver.saveToDownloads(
             context = context,
             source = file,
-            displayName = downloadFileName(data),
+            displayName = downloadFileName(data, size),
         )
     }
 
@@ -178,11 +191,48 @@ object CompatibilityPrintRenderer {
             isAntiAlias = true
         }
 
-        // Left sphere (Seeker) & Right sphere (Partner)
+        // Left sphere (Seeker) & Right sphere (Partner) with Celestial Halo
         canvas.drawCircle(leftCx, orbY, sphereR, ringStroke)
-        canvas.drawCircle(leftCx, orbY, sphereR * 0.65f, haloFill)
+        canvas.drawCircle(leftCx, orbY, sphereR * 0.72f, haloFill)
         canvas.drawCircle(rightCx, orbY, sphereR, ringStroke)
-        canvas.drawCircle(rightCx, orbY, sphereR * 0.65f, haloFill)
+        canvas.drawCircle(rightCx, orbY, sphereR * 0.72f, haloFill)
+
+        // Inner delicate halo rings
+        val innerHaloStroke = Paint().apply {
+            color = stock.accent
+            style = Paint.Style.STROKE
+            strokeWidth = h * 0.0006f
+            alpha = 110
+            isAntiAlias = true
+        }
+        canvas.drawCircle(leftCx, orbY, sphereR * 0.86f, innerHaloStroke)
+        canvas.drawCircle(rightCx, orbY, sphereR * 0.86f, innerHaloStroke)
+
+        // Monogram Initial Letters (Personalized & Gallery-Grade)
+        val userInitial = data.userName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "✦"
+        val partnerInitial = data.partnerName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "✦"
+        val initialPaint = Paint().apply {
+            color = stock.ink
+            textSize = sphereR * 0.76f
+            textAlign = Paint.Align.CENTER
+            typeface = DisplayBold
+            isAntiAlias = true
+        }
+        val initialYOffset = sphereR * 0.27f
+        canvas.drawText(userInitial, leftCx, orbY + initialYOffset, initialPaint)
+        canvas.drawText(partnerInitial, rightCx, orbY + initialYOffset, initialPaint)
+
+        // Sun sign monikers below each orb
+        val signPillPaint = Paint().apply {
+            color = stock.accent
+            textSize = h * 0.0090f
+            textAlign = Paint.Align.CENTER
+            typeface = DisplayBold
+            letterSpacing = 0.28f
+            isAntiAlias = true
+        }
+        canvas.drawText(data.userSign.uppercase(), leftCx, orbY + sphereR * 1.34f, signPillPaint)
+        canvas.drawText(data.partnerSign.uppercase(), rightCx, orbY + sphereR * 1.34f, signPillPaint)
 
         // Overlapping Vesica Piscis Lens
         val lensPath = Path().apply {
@@ -232,7 +282,7 @@ object CompatibilityPrintRenderer {
         val lensHalfH = sphereR * 0.85f
         canvas.drawLine(w / 2f, orbY - lensHalfH, w / 2f, orbY + lensHalfH, chordPaint)
 
-        // Center sacred diamond node
+        // Center sacred diamond node & sparkling star
         val diamondR = h * 0.007f
         val diamond = Path().apply {
             moveTo(w / 2f, orbY - diamondR)
@@ -247,6 +297,14 @@ object CompatibilityPrintRenderer {
             isAntiAlias = true
         }
         canvas.drawPath(diamond, nodePaint)
+        val centerStarPaint = Paint().apply {
+            color = if (stock == PosterStock.Midnight) Color.WHITE else stock.paper
+            textSize = h * 0.0075f
+            textAlign = Paint.Align.CENTER
+            typeface = DisplayBold
+            isAntiAlias = true
+        }
+        canvas.drawText("✦", w / 2f, orbY + h * 0.0026f, centerStarPaint)
 
         // ── Names ──
         val namePaint = Paint().apply {
@@ -350,41 +408,51 @@ object CompatibilityPrintRenderer {
             canvas.drawArc(rect, 135f, 270f * fraction, false, fgArc)
         }
 
-        // Score number in center
-        val scorePaint = Paint().apply {
+        // Score number in center with distinct modern numeral font and rose/accent % symbol
+        val ModernNum = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        val scoreNumber = data.reading.overall.toString()
+        val numPaint = Paint().apply {
             color = stock.ink
-            textSize = h * 0.048f
+            textSize = h * 0.052f
             textAlign = Paint.Align.CENTER
-            typeface = Display
+            typeface = ModernNum
+            letterSpacing = -0.02f
             isAntiAlias = true
         }
-        canvas.drawText("${data.reading.overall}%", w / 2f, ringCy + h * 0.016f, scorePaint)
-
-        // Stardust floret under score
-        val floretPaint = Paint().apply {
-            color = stock.accent
-            textSize = h * 0.009f
-            textAlign = Paint.Align.CENTER
-            typeface = DisplayBold
-            isAntiAlias = true
-        }
-        canvas.drawText("✦", w / 2f, ringCy + h * 0.034f, floretPaint)
-
-        // Verdict banner in tracked bold serif
-        val verdictPaint = Paint().apply {
+        val pctPaint = Paint().apply {
             color = if (stock == PosterStock.Midnight) ROSE else stock.accent
-            textSize = h * 0.0105f
-            textAlign = Paint.Align.CENTER
-            typeface = DisplayBold
-            letterSpacing = 0.45f
+            textSize = h * 0.022f
+            textAlign = Paint.Align.LEFT
+            typeface = ModernNum
             isAntiAlias = true
         }
-        canvas.drawText(data.reading.verdict.uppercase(), w / 2f, ringCy + h * 0.052f, verdictPaint)
+        val numW = numPaint.measureText(scoreNumber)
+        val pctW = pctPaint.measureText("%")
+        val combinedCenter = w / 2f - pctW / 2f
+        canvas.drawText(scoreNumber, combinedCenter, ringCy + h * 0.018f, numPaint)
+        canvas.drawText("%", combinedCenter + numW / 2f + 4f, ringCy + h * 0.006f, pctPaint)
 
-        // ── Aspect Badge ──
-        val aspectY = h * 0.725f
-        val aspectPillW = w * 0.44f
-        val aspectPillH = h * 0.032f
+        // Cute romantic resonance line (sweet, heartfelt cosmic connection)
+        val cuteLine = when {
+            data.reading.overall >= 88 -> "Two souls written in the same celestial rhythm."
+            data.reading.overall >= 78 -> "A gravitational pull that feels effortlessly like home."
+            data.reading.overall >= 68 -> "A sparkling connection of warmth, devotion, and shared magic."
+            data.reading.overall >= 58 -> "Different cosmic rhythms weaving one beautiful, sweet story."
+            else -> "Two unique worlds meeting with deep curiosity and soul resonance."
+        }
+        val cutePaint = Paint().apply {
+            color = if (stock == PosterStock.Midnight) stock.accent else ROSE_SOFT
+            textSize = h * 0.0135f
+            textAlign = Paint.Align.CENTER
+            typeface = DisplayItalic
+            isAntiAlias = true
+        }
+        canvas.drawText(cuteLine, w / 2f, ringCy + h * 0.054f, cutePaint)
+
+        // ── Aspect & Resonance Badge ──
+        val aspectY = h * 0.720f
+        val aspectPillW = w * 0.52f
+        val aspectPillH = h * 0.034f
         val aspectRect = RectF(w / 2f - aspectPillW / 2f, aspectY, w / 2f + aspectPillW / 2f, aspectY + aspectPillH)
         val pillBg = Paint().apply {
             color = stock.accent
@@ -407,45 +475,38 @@ object CompatibilityPrintRenderer {
             textSize = h * 0.0105f
             textAlign = Paint.Align.CENTER
             typeface = DisplayBold
-            letterSpacing = 0.35f
+            letterSpacing = 0.30f
             isAntiAlias = true
         }
-        canvas.drawText(data.reading.aspect.uppercase(), w / 2f, aspectY + aspectPillH * 0.65f, aspectLabel)
+        canvas.drawText(
+            "${data.reading.aspect.uppercase()}   ✦   ${data.reading.verdict.uppercase()}",
+            w / 2f, aspectY + aspectPillH * 0.65f, aspectLabel
+        )
 
-        // Aspect note in italic serif
-        val aspectNote = Paint().apply {
-            color = stock.subtle
-            textSize = h * 0.0125f
-            textAlign = Paint.Align.CENTER
-            typeface = DisplayItalic
-            isAntiAlias = true
-        }
-        drawWrappedText(canvas, data.reading.aspectNote, w / 2f, h * 0.775f, w * 0.72f, aspectNote)
-
-        // Title line in Roman serif
+        // Title line in elegant Roman serif
         val titlePaint = Paint().apply {
             color = stock.ink
-            textSize = h * 0.017f
+            textSize = h * 0.0165f
             textAlign = Paint.Align.CENTER
             typeface = DisplayItalic
             isAntiAlias = true
         }
-        canvas.drawText(data.titleLine, w / 2f, h * 0.880f, titlePaint)
+        canvas.drawText(data.titleLine, w / 2f, h * 0.815f, titlePaint)
 
-        // Birth dates
+        // Birth dates at bottom
         val datePaint = Paint().apply {
             color = stock.subtle
             textSize = h * 0.0095f
             textAlign = Paint.Align.CENTER
             typeface = Display
-            letterSpacing = 0.12f
+            letterSpacing = 0.14f
             isAntiAlias = true
         }
         val dates = listOf(data.userBirthDate, data.partnerBirthDate)
             .filter { it.isNotBlank() }
             .joinToString("   ✦   ")
         if (dates.isNotBlank()) {
-            canvas.drawText(dates, w / 2f, h * 0.915f, datePaint)
+            canvas.drawText(dates, w / 2f, h * 0.875f, datePaint)
         }
 
         drawPageNumber(canvas, 1, 4, stock, w, h)

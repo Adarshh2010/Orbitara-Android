@@ -71,13 +71,20 @@ object AuthManager {
             return AuthResult.Error("Please enter both your email and password.")
         }
 
+        // Check if user exists in Firebase Auth before attempting sign in
+        try {
+            val methods = auth.fetchSignInMethodsForEmail(cleanEmail).await().signInMethods
+            if (methods.isNullOrEmpty()) {
+                return AuthResult.Error("No account found with this email. Please sign up first.")
+            }
+        } catch (e: Exception) {
+            // In case email enumeration protection is on, fall through to signInWithEmailAndPassword
+        }
+
         return suspendCancellableCoroutine { continuation ->
             auth.signInWithEmailAndPassword(cleanEmail, password)
                 .addOnSuccessListener {
                     if (!continuation.isActive) return@addOnSuccessListener
-                    // Firebase reports success before `currentUser` is guaranteed non-null.
-                    // Resuming immediately used to let the caller proceed with a null user,
-                    // which crashes when they try to read the uid.
                     val user = auth.currentUser
                     if (user != null) {
                         AnalyticsManager.logLogin("email")
@@ -90,13 +97,11 @@ object AuthManager {
                 .addOnFailureListener { e ->
                     if (!continuation.isActive) return@addOnFailureListener
                     Log.e(TAG, "Email sign-in failed", e)
-                    // Firebase deliberately returns a generic "invalid credential" for both a
-                    // wrong password and an unknown/Google-only account (email enumeration
-                    // protection). We surface a message that covers all of those cases.
                     val message = when (e) {
-                        is FirebaseAuthInvalidUserException,
+                        is FirebaseAuthInvalidUserException ->
+                            "No account found with this email. Please sign up first."
                         is FirebaseAuthInvalidCredentialsException ->
-                            "Invalid email or password. If you signed up with Google, use 'Continue with Google' instead."
+                            "Incorrect password. If you signed up with Google, use 'Continue with Google' instead."
                         else -> e.message ?: "Authentication failed"
                     }
                     continuation.resume(AuthResult.Error(message))
@@ -111,6 +116,16 @@ object AuthManager {
         }
         if (password.length < 6) {
             return AuthResult.Error("Please choose a stronger password with at least 6 characters.")
+        }
+
+        // Pre-check if email already exists
+        try {
+            val methods = auth.fetchSignInMethodsForEmail(cleanEmail).await().signInMethods
+            if (!methods.isNullOrEmpty()) {
+                return AuthResult.Error("An account with this email already exists. Please log in instead.")
+            }
+        } catch (e: Exception) {
+            // Proceed to creation which will catch collisions
         }
 
         return suspendCancellableCoroutine { continuation ->
@@ -128,9 +143,6 @@ object AuthManager {
                     if (!continuation.isActive) return@addOnSuccessListener
                     val user = auth.currentUser
                     if (user != null) {
-                        // Attributed to the method, so the funnel can compare email
-                        // against Google — the two convert very differently and the
-                        // choice of which to show first is worth deciding on evidence.
                         AnalyticsManager.logSignUp("email")
                         onAuthenticated(user)
                         continuation.resume(AuthResult.Success)
@@ -143,7 +155,7 @@ object AuthManager {
                     Log.e(TAG, "Email sign-up failed", e)
                     val message = when (e) {
                         is FirebaseAuthUserCollisionException ->
-                            "An account with this email already exists. Please tap 'Log In', or use 'Continue with Google' if that's how you signed up."
+                            "An account with this email already exists. Please log in instead."
                         is FirebaseAuthWeakPasswordException ->
                             "Please choose a stronger password with at least 6 characters."
                         else -> e.message ?: "Signup failed"
@@ -368,14 +380,27 @@ object AuthManager {
 
             val user = auth.currentUser
                 ?: return AuthResult.Error("Google Sign-In completed but no user session was created. Please try again.")
-            if (result.additionalUserInfo?.isNewUser == true) {
-                if (!isSignup) {
-                    user.delete().await()
+
+            val isNewUser = result.additionalUserInfo?.isNewUser == true
+
+            if (isSignup) {
+                // If user tapped Sign Up with Google, but this account ALREADY exists:
+                if (!isNewUser) {
                     auth.signOut()
-                    return AuthResult.Error("No account found. Please sign up instead.")
+                    return AuthResult.Error("An account with this Google email already exists. Please log in instead.")
                 }
                 AnalyticsManager.logSignUp("google")
             } else {
+                // If user tapped Log In with Google, but no account exists:
+                if (isNewUser) {
+                    try {
+                        user.delete().await()
+                    } catch (delEx: Exception) {
+                        Log.w(TAG, "Failed to delete unexpected new user during login", delEx)
+                    }
+                    auth.signOut()
+                    return AuthResult.Error("No account found with this email. Please sign up first.")
+                }
                 AnalyticsManager.logLogin("google")
             }
             onAuthenticated(user)

@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
@@ -462,13 +463,8 @@ fun AskScreen(
 
 
 
-    Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        com.orbitara.astrology.ui.components.VideoBackground(
-            rawResId = com.orbitara.astrology.theme.CosmicVideo.GALAXY_GOLD,
-            modifier = Modifier.matchParentSize(),
-            overlayColor = com.orbitara.astrology.theme.CosmicVideo.GALAXY_GOLD_SCRIM
-        )
-
+    val isDarkAsk = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
+    Box(modifier = modifier.fillMaxSize().background(if (!isDarkAsk) OrbitaraTheme.colors.canvas else Color.Transparent)) {
         val isKeyboardOpen = WindowInsets.isImeVisible
 
         com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
@@ -634,7 +630,7 @@ fun AskScreen(
                     .entrance(1, entrance)
             ) {
                 AppleLargeTitle(
-                    title = "Ask",
+                    title = "Orbitara Astrologer",
                     subtitle = null,
                     serifTitle = true,
                     modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
@@ -1029,31 +1025,27 @@ fun AskScreen(
                 }
             }
 
-            // ── Token Info + Word Count ──
-            if (!isKeyboardOpen || showWordCount) {
+            // ── Word Count & Low-Credit Indicator (only when relevant) ──
+            if (showWordCount || (!isPremium && questionsRemaining in 1..3)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (!isKeyboardOpen && !isPremium) {
-                        Text(
-                            text = "$questionsRemaining questions remaining",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = LabelSecondary,
-                        )
-                    } else {
-                        Spacer(modifier = Modifier.width(1.dp))
-                    }
-                    // Word count badge — only visible when the user types more than 200 words
-                    AnimatedVisibility(visible = showWordCount) {
+                    if (showWordCount) {
                         Text(
                             text = "$wordCount / ${AskViewModel.FREE_WORD_LIMIT}",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isOverWordLimit) Color(0xFFFF453A) else AccentGold,
                             fontWeight = FontWeight.SemiBold
+                        )
+                    } else if (!isPremium && questionsRemaining in 1..3) {
+                        Text(
+                            text = "$questionsRemaining questions left",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LabelSecondary
                         )
                     }
                 }
@@ -1116,28 +1108,33 @@ fun AskScreen(
                 }
             }
 
-            // ── Input Box (iMessage Style) ──
+            // ── Input Box (Comfortably Floating with Generous Air Gap Above BottomNavBar) ──
+            val isDarkInput = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
+            val inputPillBg = if (isDarkInput) Color(0xF2161622) else Color(0xFAFDFBF7)
+            val inputPillBorder = if (isDarkInput) Color(0xFF2E2E3E) else Color(0xFFD6CEBF)
+            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(SystemDarkElevated)
-                    .padding(horizontal = 12.dp)
-                    // Let imePadding() and navigationBarsPadding() do their jobs automatically
-                    // Provide 64.dp padding to clear BottomNavBar when keyboard is closed
-                    .padding(top = 4.dp, bottom = if (isKeyboardOpen) 12.dp else 72.dp)
+                    .padding(horizontal = 16.dp)
+                    // Generous 16dp clearance above the 70dp BottomNavBar dock
+                    .padding(top = 4.dp, bottom = if (isKeyboardOpen) 10.dp else (navBarBottom + 86.dp)),
+                contentAlignment = Alignment.Center
             ) {
-                val shape = RoundedCornerShape(CosmicRadius.Full.dp)
+                val shape = RoundedCornerShape(24.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .widthIn(max = 520.dp)
+                        .height(48.dp)
                         .clip(shape)
-                        .background(SystemDarkGrouped)
-                        .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                        .background(inputPillBg)
+                        .border(0.8.dp, inputPillBorder, shape)
+                        .padding(start = 7.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // ── "?" prompt library (Nebula-style) ──
-                    // Sits inside the input pill so it reads as part of composing a
-                    // question, not as a separate navigation action.
                     val helpInteraction = remember { MutableInteractionSource() }
                     val isHelpPressed by helpInteraction.collectIsPressedAsState()
                     val helpScale by animateFloatAsState(
@@ -1147,7 +1144,7 @@ fun AskScreen(
                     )
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(28.dp)
                             .scale(helpScale)
                             .clip(CircleShape)
                             .background(AccentGold.copy(alpha = 0.14f))
@@ -1166,13 +1163,14 @@ fun AskScreen(
                             style = MaterialTheme.typography.titleMedium,
                             color = AccentGold,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp
+                            fontSize = 15.sp
                         )
                     }
                     Spacer(modifier = Modifier.width(6.dp))
                     TextField(
                         value = inputQuery,
                         onValueChange = { inputQuery = it },
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = LabelPrimary, fontSize = 14.sp),
                         placeholder = {
                             val firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty()
                             Text(
@@ -1180,8 +1178,10 @@ fun AskScreen(
                                     "Ask what is on your mind, $firstName..."
                                 else
                                     "Ask what you are holding quietly...",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = LabelTertiary
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                color = LabelTertiary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         },
                         modifier = Modifier.weight(1f),
@@ -1218,7 +1218,6 @@ fun AskScreen(
                         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f),
                         label = "sendScale"
                     )
-                    val isDarkInput = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
                     val sendColor by animateColorAsState(
                         targetValue = when {
                             isInCooldown -> StardustGold.copy(alpha = 0.2f)
@@ -1231,7 +1230,7 @@ fun AskScreen(
 
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(34.dp)
                             .scale(sendScale)
                             .clip(CircleShape)
                             .background(sendColor)
@@ -1258,14 +1257,14 @@ fun AskScreen(
                                     style = MaterialTheme.typography.labelMedium,
                                     color = StardustGold,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
+                                    fontSize = 12.sp
                                 )
                             } else {
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowUpward,
-                                    contentDescription = "Send message",
-                                    tint = if (canSend) Color(0xFF0F1014) else LabelTertiary,
-                                    modifier = Modifier.size(20.dp)
+                                    contentDescription = "Send",
+                                    tint = if (canSend) SystemDarkBackground else LabelTertiary,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }

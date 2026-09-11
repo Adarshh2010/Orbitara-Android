@@ -250,7 +250,7 @@ fun CosmicInsightBanner(
 
     val bannerShape = RoundedCornerShape(22.dp)
     val cardBg = if (isDark) Color(0xFF141724) else Color(0xFFFAF7F0)
-    val borderColor = if (isDark) Color(0xFF2C324B) else Color(0xFFE2DDD2)
+    val borderColor = if (isDark) Color(0xFF2C324B) else Color(0xFFD0C6B5)
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -264,7 +264,6 @@ fun CosmicInsightBanner(
         modifier = modifier
             .fillMaxWidth()
             .scale(scale)
-            .shadow(elevation = 6.dp, shape = bannerShape, spotColor = Color.Black.copy(alpha = 0.15f))
             .clip(bannerShape)
             .background(cardBg)
             .border(1.dp, borderColor, bannerShape)
@@ -372,7 +371,7 @@ fun CosmicInsightBanner(
                     )
                     .border(
                         0.8.dp,
-                        AccentGold.copy(alpha = 0.35f),
+                        if (isDark) AccentGold.copy(alpha = 0.35f) else Color(0xFFC8BAA0),
                         RoundedCornerShape(12.dp)
                     )
                     .padding(horizontal = 12.dp, vertical = 8.dp),
