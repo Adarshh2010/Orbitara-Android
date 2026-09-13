@@ -1,0 +1,87 @@
+package com.orbitara.astrology.utils.report
+
+/**
+ * The structured content model for a long-form report.
+ *
+ * ## Why a model, and not a string
+ *
+ * Section 59 of the product brief is explicit: the report must not be built as one giant
+ * string. The reason is not tidiness. A report assembled as text can only be rendered — it
+ * cannot be *checked*. There is no way to ask a string "did every section survive?", "is any
+ * section empty?", "does the placement this paragraph interprets actually exist in the source
+ * data?". A [ReportDocument] can be asked all three before a single page is drawn, which is
+ * what the QA stage ([ReportValidator]) does.
+ *
+ * Each [Section] also declares the [requiredData] it depends on. A builder that cannot supply
+ * a datum — a missing birth time, an uncomputed aspect — omits the section rather than
+ * writing around the gap, and the validator can see the omission was deliberate. This is the
+ * structural half of the data-integrity rule: the prose half (never interpret past the data)
+ * lives in the builders, but the model is what makes the prose half auditable.
+ */
+data class ReportDocument(
+    val kind: Kind,
+    val fileTitle: String,
+    val cover: Cover,
+    val sections: List<Section>,
+    /** The astrological frame, stated so a reader can see it (§44). */
+    val frameNote: String,
+    /** Provenance: what was computed vs. assumed, surfaced in a closing colophon. */
+    val provenance: List<String> = emptyList(),
+) {
+    enum class Kind { COMPATIBILITY, YEAR_AHEAD }
+
+    data class Cover(
+        val title: String,
+        val subtitle: String,
+        val subjectLine: String,
+        val dateLine: String,
+        val eyebrow: String,
+    )
+
+    /**
+     * One section of the report.
+     *
+     * @param importance ranks a section for the validator's "core sections present" check and
+     *   for any future length budgeting. It never causes a section to be dropped — every
+     *   declared section is rendered — it only distinguishes the spine of the document from
+     *   its supporting material.
+     */
+    data class Section(
+        val id: String,
+        val title: String,
+        val eyebrow: String? = null,
+        val subtitle: String? = null,
+        val blocks: List<Block>,
+        val importance: Importance = Importance.STANDARD,
+        val startsOnNewPage: Boolean = false,
+        val requiredData: List<String> = emptyList(),
+    ) {
+        enum class Importance { CORE, STANDARD, SUPPORTING }
+
+        /** Approximate word count, for the QA "no thin section" check. */
+        val wordCount: Int
+            get() = blocks.sumOf { b ->
+                when (b) {
+                    is Block.Paragraph -> b.text.split(Regex("\\s+")).count { it.isNotBlank() }
+                    is Block.Callout -> (b.title + " " + b.body).split(Regex("\\s+")).count { it.isNotBlank() }
+                    is Block.DefinitionList -> b.items.sumOf { (l, v) -> (l + " " + v).split(Regex("\\s+")).count { w -> w.isNotBlank() } }
+                    is Block.PullQuote -> b.text.split(Regex("\\s+")).count { it.isNotBlank() }
+                    is Block.Checklist -> b.items.sumOf { it.split(Regex("\\s+")).count { w -> w.isNotBlank() } }
+                    is Block.TwoUp -> (b.leftItems + b.rightItems).sumOf { it.split(Regex("\\s+")).count { w -> w.isNotBlank() } }
+                    else -> 0
+                }
+            }
+    }
+
+    /** Flatten sections into a single block stream for the layout engine. */
+    fun toBlocks(): List<Block> {
+        val out = mutableListOf<Block>()
+        for ((i, s) in sections.withIndex()) {
+            if (s.startsOnNewPage && i != 0) out.add(Block.PageBreak)
+            out.add(Block.Heading(s.title, eyebrow = s.eyebrow, subtitle = s.subtitle))
+            out.addAll(s.blocks)
+            if (i != sections.lastIndex) out.add(Block.Space(18f))
+        }
+        return out
+    }
+}

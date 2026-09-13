@@ -3,6 +3,7 @@ package com.orbitara.astrology.ui.void_
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -28,6 +29,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -108,6 +110,8 @@ fun VoidScreen(
     onSaveToJournal: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    BackHandler(onBack = onDismiss)
+
     val vm: VoidViewModel = viewModel()
     val context = LocalContext.current
     val haptic = rememberHapticFeedback()
@@ -116,9 +120,11 @@ fun VoidScreen(
 
     // Audio manager — wrapped in try/catch for devices that throw on MediaPlayer state issues
     val audioManager = remember { VoidAudioManager(context) }
+    val view = androidx.compose.ui.platform.LocalView.current
 
     // Auto-reset when screen is dismissed or navigated away + isolate Orba audio
     DisposableEffect(Unit) {
+        view.keepScreenOn = true
         try {
             com.orbitara.astrology.ui.components.CelestialAudioOracle.stop()
             com.orbitara.astrology.utils.AmbientAudioEngine.isSuppressed = true
@@ -135,6 +141,7 @@ fun VoidScreen(
             try {
                 com.orbitara.astrology.utils.AmbientAudioEngine.pauseImmediately()
             } catch (_: Exception) {}
+            view.keepScreenOn = false
         }
     }
 
@@ -309,7 +316,7 @@ private fun VoidInputPhase(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .alpha(entrance.value)
+            .graphicsLayer { alpha = entrance.value }
     ) {
         // Subtle top-left close button
         IconButton(
@@ -341,30 +348,49 @@ private fun VoidInputPhase(
             label = "star_offset_kb"
         )
 
-        // ── Title text (top area) ──
-        Text(
-            text = VoidCopy.INPUT_QUESTION,
-            style = TextStyle(
-                fontFamily = OrbitaraSerifFamily,
-                fontSize = if (isKeyboardOpen) 22.sp else 28.sp,
-                fontWeight = FontWeight.Normal,
-                color = MutedText.copy(alpha = 0.85f),
-                lineHeight = if (isKeyboardOpen) 28.sp else 36.sp,
-                textAlign = TextAlign.Center,
-            ),
+        // ── Title text & Motive Subheading (top area) ──
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .padding(top = if (isKeyboardOpen) 44.dp else 72.dp, start = 28.dp, end = 28.dp),
-        )
+                .padding(top = if (isKeyboardOpen) 36.dp else 64.dp, start = 24.dp, end = 24.dp),
+        ) {
+            Text(
+                text = VoidCopy.INPUT_QUESTION,
+                style = TextStyle(
+                    fontFamily = OrbitaraSerifFamily,
+                    fontSize = if (isKeyboardOpen) 22.sp else 28.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = MutedText.copy(alpha = 0.90f),
+                    lineHeight = if (isKeyboardOpen) 28.sp else 36.sp,
+                    textAlign = TextAlign.Center,
+                ),
+            )
+            Spacer(modifier = Modifier.height(if (isKeyboardOpen) 4.dp else 8.dp))
+            Text(
+                text = VoidCopy.INPUT_SUBTITLE,
+                style = TextStyle(
+                    fontFamily = OrbitaraSansFamily,
+                    fontSize = if (isKeyboardOpen) 12.sp else 14.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = StardustGold.copy(alpha = 0.90f),
+                    letterSpacing = 0.2.sp,
+                    textAlign = TextAlign.Center,
+                ),
+            )
+        }
 
         // ── Glowing Star (center) ──
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = starOffsetY)
-                .scale(starScale)
-                .alpha(starAlpha.value),
+                .graphicsLayer {
+                    translationY = starOffsetY.toPx()
+                    scaleX = starScale
+                    scaleY = starScale
+                    alpha = starAlpha.value
+                },
             contentAlignment = Alignment.Center
         ) {
             PixelThoughtsStar(
@@ -525,7 +551,10 @@ private fun PixelThoughtsStar(
     Canvas(
         modifier = modifier
             .size((size * 1.8f).dp)
-            .scale(breathScale)
+            .graphicsLayer {
+                scaleX = breathScale
+                scaleY = breathScale
+            }
     ) {
         val canvasSize = this.size
         val cx = canvasSize.width / 2f
@@ -706,7 +735,7 @@ private fun VoidCompletePhase(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 32.dp)
-            .alpha(entrance.value),
+            .graphicsLayer { alpha = entrance.value },
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

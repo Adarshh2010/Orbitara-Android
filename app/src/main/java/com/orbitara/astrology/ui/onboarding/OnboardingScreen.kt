@@ -102,13 +102,12 @@ fun OnboardingScreen(
     // Added gender
     var gender by rememberSaveable { mutableStateOf(draft?.gender ?: "") }
 
+    var lastNavTime by remember { mutableLongStateOf(0L) }
+
     val goToNext: () -> Unit = {
-        if (currentPage < totalPages - 1) {
-            // Logged here rather than on arrival at the next screen, because *completed* and
-            // *reached* are different quantities and the gap between them is exactly where a
-            // funnel leaks. The earlier long flow sat behind nothing but screen_view,
-            // which can only report arrivals — so the app could see that people got to the
-            // birth-details form and not whether they filled it in.
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastNavTime >= 350L && currentPage < totalPages - 1) {
+            lastNavTime = now
             AnalyticsManager.logOnboardingStepCompleted(
                 stepIndex = currentPage,
                 stepName = onboardingStepName(currentPage),
@@ -118,7 +117,11 @@ fun OnboardingScreen(
     }
 
     val goToPrevious: () -> Unit = {
-        if (currentPage > 0) currentPage -= 1
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastNavTime >= 250L && currentPage > 0) {
+            lastNavTime = now
+            currentPage -= 1
+        }
     }
 
     val finishOnboarding: () -> Unit = {

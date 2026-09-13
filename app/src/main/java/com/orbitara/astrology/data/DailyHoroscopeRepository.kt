@@ -3,6 +3,9 @@ package com.orbitara.astrology.data
 import android.content.Context
 import com.orbitara.astrology.data.CosmicOracleManager.DailyHoroscopeResult
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -16,6 +19,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The daily reading, in two layers: a shared one and a free one.
@@ -57,10 +61,14 @@ object DailyHoroscopeRepository {
 
     fun dateKeyOf(date: LocalDate): String = date.format(DATE_KEY)
 
-    @Volatile
-    private var inMemoryReading: DailyHoroscopeResult? = null
-    @Volatile
-    private var inMemoryCacheKey: String? = null
+    /**
+     * High-speed in-memory multi-sign cache preserving all 12 zodiac signs in RAM
+     * simultaneously for instantaneous 0ms switching and midnight rollover.
+     */
+    private val inMemoryCache = ConcurrentHashMap<String, DailyHoroscopeResult>()
+
+    private fun cacheKey(signName: String, dateKey: String): String =
+        "${signName.lowercase(Locale.US)}_${dateKey}"
 
     fun isCorruptedOrPromptLeak(text: String?): Boolean {
         if (text.isNullOrBlank()) return false
@@ -87,11 +95,16 @@ object DailyHoroscopeRepository {
         context: Context,
         userProfile: UserProfile,
         date: LocalDate = LocalDate.now(),
+        forceRefresh: Boolean = false,
     ): DailyHoroscopeResult? {
         val sign = userProfile.zodiacSign?.name ?: return null
         val dateKey = dateKeyOf(date)
 
-        cached(context, sign, dateKey)?.let { return it }
+        if (!forceRefresh) {
+            cached(context, sign, dateKey)?.let { return it }
+        } else {
+            invalidateCache(context, sign)
+        }
 
         val fetched = fetch(sign, dateKey)?.takeIf { !isCorruptedOrPromptLeak(it.text) }
             ?: generateSharedSignHoroscope(context, sign, date)?.takeIf { !isCorruptedOrPromptLeak(it.text) }
@@ -110,9 +123,66 @@ object DailyHoroscopeRepository {
         // Always persist to local cache so switching tabs never triggers an empty reload spinner
         UserManager.saveDailyHoroscope(context, sign, dateKey, withNote)
         val result = withLocalScoreFallback(withNote, sign)
-        inMemoryReading = result
-        inMemoryCacheKey = "${sign}_${dateKey}"
+        inMemoryCache[cacheKey(sign, dateKey)] = result
         return result
+    }
+
+    /**
+     * Invalidate both in-memory and on-disk caches so the next read fetches freshly.
+     */
+    fun invalidateCache(context: Context, signName: String? = null) {
+        if (signName != null) {
+            val dateKey = dateKeyOf(LocalDate.now())
+            inMemoryCache.remove(cacheKey(signName, dateKey))
+            UserManager.clearDailyHoroscope(context, signName, dateKey)
+        } else {
+            inMemoryCache.clear()
+        }
+    }
+
+    /**
+     * Preloads and ensures today's horoscope is cached in parallel for all 12 zodiac signs.
+     * Guaranteed to run at midnight (12:00 AM local time) and on app resume/launch so
+     * looking up or switching between signs never experiences any lag or network delay.
+     */
+    suspend fun preloadAll12Signs(context: Context, date: LocalDate = LocalDate.now()) = withContext(Dispatchers.IO) {
+        val dateKey = dateKeyOf(date)
+        coroutineScope {
+            zodiacSigns.map { zodiac ->
+                async {
+                    val signName = zodiac.name
+                    val existing = cached(context, signName, dateKey)
+                    if (existing == null) {
+                        val fetched = fetch(signName, dateKey)?.takeIf { !isCorruptedOrPromptLeak(it.text) }
+                            ?: generateSharedSignHoroscope(context, signName, date)?.takeIf { !isCorruptedOrPromptLeak(it.text) }
+                            ?: PreGeneratedContent.dailyHoroscopeForSign(signName, date)
+
+                        val cleanHeadline = if (isCorruptedOrPromptLeak(fetched.headline) || fetched.headline.isNullOrBlank()) {
+                            PreGeneratedContent.defaultHeadlineForSign(signName)
+                        } else {
+                            fetched.headline
+                        }
+
+                        val finalReading = withLocalScoreFallback(fetched.copy(headline = cleanHeadline), signName)
+                        UserManager.saveDailyHoroscope(context, signName, dateKey, finalReading)
+                        inMemoryCache[cacheKey(signName, dateKey)] = finalReading
+                    } else {
+                        inMemoryCache[cacheKey(signName, dateKey)] = existing
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
+    /**
+     * Pre-warms and caches all 12 signs for both today and tomorrow.
+     * Guarantees that at 12:00 AM (midnight) local time, tomorrow's reading is
+     * ALREADY cached on disk and in RAM for instant, zero-delay rollover!
+     */
+    suspend fun preloadAll12SignsForWindow(context: Context) = withContext(Dispatchers.IO) {
+        val today = LocalDate.now()
+        preloadAll12Signs(context, today)
+        preloadAll12Signs(context, today.plusDays(1))
     }
 
     /**
@@ -122,29 +192,23 @@ object DailyHoroscopeRepository {
      * Discards any previously cached reading that suffered from prompt leaks.
      */
     fun cached(context: Context, signName: String, dateKey: String): DailyHoroscopeResult? {
-        val key = "${signName}_${dateKey}"
-        if (inMemoryCacheKey == key && inMemoryReading != null) {
-            val r = inMemoryReading
-            if (r != null && !isCorruptedOrPromptLeak(r.text) && !isCorruptedOrPromptLeak(r.headline)) {
-                return r
-            } else {
-                inMemoryReading = null
-                inMemoryCacheKey = null
-            }
+        val key = cacheKey(signName, dateKey)
+        val inRam = inMemoryCache[key]
+        if (inRam != null && !isCorruptedOrPromptLeak(inRam.text) && !isCorruptedOrPromptLeak(inRam.headline)) {
+            return inRam
         }
+
         val fromDisk = UserManager.getDailyHoroscope(context, signName, dateKey)
             ?.let { withLocalScoreFallback(it, signName) }
         if (fromDisk != null) {
             if (!isCorruptedOrPromptLeak(fromDisk.text) && !isCorruptedOrPromptLeak(fromDisk.headline)) {
-                inMemoryReading = fromDisk
-                inMemoryCacheKey = key
+                inMemoryCache[key] = fromDisk
                 return fromDisk
             } else {
                 // Wipe corrupted reading from disk and replace with safe clean fallback
                 val clean = PreGeneratedContent.dailyHoroscopeForSign(signName)
                 UserManager.saveDailyHoroscope(context, signName, dateKey, clean)
-                inMemoryReading = clean
-                inMemoryCacheKey = key
+                inMemoryCache[key] = clean
                 return clean
             }
         }
@@ -157,8 +221,7 @@ object DailyHoroscopeRepository {
         cached(context, sign, dateKey)?.let { return it }
         val fallback = PreGeneratedContent.dailyHoroscopeForSign(sign, date)
         val withFallback = withLocalScoreFallback(fallback, sign)
-        inMemoryReading = withFallback
-        inMemoryCacheKey = "${sign}_${dateKey}"
+        inMemoryCache[cacheKey(sign, dateKey)] = withFallback
         return withFallback
     }
 

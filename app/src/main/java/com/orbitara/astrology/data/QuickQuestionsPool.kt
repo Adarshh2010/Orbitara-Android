@@ -804,7 +804,7 @@ object QuickQuestionsPool {
     ): List<String> {
         val bracket = getAgeBracket(userProfile?.birthYear)
         val effectiveCategory = category ?: QuestionCategory.fromString(userProfile?.coreFocus)
-        val bracketCategoryMap = questionsByBracket[bracket] ?: questionsByBracket.values.first()
+        val bracketCategoryMap = questionsByBracket[bracket] ?: questionsByBracket.values.firstOrNull() ?: emptyMap()
 
         // 1. Build initial pool: category-filtered if specified, otherwise broad age-stage pool
         val candidatePool = if (effectiveCategory != null) {

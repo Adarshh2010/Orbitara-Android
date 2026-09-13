@@ -479,7 +479,7 @@ object ShareableDailyStoryCard {
             letterSpacing = 0.1f
         }
         val userSign = userProfile.zodiacSign?.name ?: "Cosmic"
-        canvas.drawText("$userSign  ✦  $partnerSign", width / 2f, 420f, signSubPaint)
+        canvas.drawText("$userSign  •  $partnerSign", width / 2f, 420f, signSubPaint)
 
         // 5. Giant Compatibility Score Ring Plinth
         val ringCenterY = 740f

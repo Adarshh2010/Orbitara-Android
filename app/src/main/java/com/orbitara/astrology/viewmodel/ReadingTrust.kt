@@ -10,7 +10,10 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
+import kotlinx.serialization.Serializable
+
 /** A chart or transit fact selected by the reading itself from the supplied calculation data. */
+@Serializable
 @Immutable
 data class ReadingEvidence(
     val title: String,
@@ -18,6 +21,7 @@ data class ReadingEvidence(
 )
 
 /** Dynamic explanation returned with a reading. The UI displays it without inventing claims. */
+@Serializable
 @Immutable
 data class ReadingBasis(
     val label: String,

@@ -45,6 +45,8 @@ fun ProCelebrationScreen(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    androidx.activity.compose.BackHandler(onBack = onDismiss)
+
     val haptic = rememberHapticFeedback()
     val planTitle = SubscriptionManager.celebrationPlanTitle.value
 

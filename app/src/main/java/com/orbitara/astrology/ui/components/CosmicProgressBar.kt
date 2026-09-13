@@ -20,7 +20,7 @@ import com.orbitara.astrology.theme.LabelSecondary
  *
  * Replaces generic linear progress bars with an antique astrolabe constellation track:
  * 5 diamond starlight nodes horizontally joined by a delicate hairline stroke (0.8dp).
- * - Completed & active steps: Solid Champagne Gold diamond (`✦`) with subtle starlight aura.
+ * - Completed & active steps: Solid Champagne Gold diamond (`•`) with subtle starlight aura.
  * - Upcoming steps: Fine hairline outline diamond (`✧`).
  */
 @Composable

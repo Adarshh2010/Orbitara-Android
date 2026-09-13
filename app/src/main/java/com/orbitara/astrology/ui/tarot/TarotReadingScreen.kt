@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
@@ -236,7 +237,7 @@ fun TarotReadingScreen(
 
                     // Structured sections rather than a typewriter over the whole string.
                     TarotReadingBody(
-                        reading = readingText!!,
+                        reading = readingText ?: "",
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
@@ -379,7 +380,11 @@ fun PremiumTarotCard(
             ) {
             if (isFlipped) {
                 // ── CARD FRONT ──
-                CardFrontFace(card, rotation)
+                CardFrontFace(
+                    card = card,
+                    rotation = rotation,
+                    isCompact = positionLabel != null
+                )
             } else {
                 // ── CARD BACK — Sacred Geometry ──
                 CardBackFace()
@@ -390,7 +395,11 @@ fun PremiumTarotCard(
 }
 
 @Composable
-private fun CardFrontFace(card: TarotCard, rotation: Float = 180f) {
+private fun CardFrontFace(
+    card: TarotCard,
+    rotation: Float = 180f,
+    isCompact: Boolean = false
+) {
     val sheenProgress = ((rotation - 90f) / 90f).coerceIn(0f, 1f)
 
     Box(
@@ -406,7 +415,7 @@ private fun CardFrontFace(card: TarotCard, rotation: Float = 180f) {
                     )
                 )
             )
-            .padding(10.dp)
+            .padding(if (isCompact) 6.dp else 12.dp)
     ) {
         // Specular gold leaf sweep overlay
         if (sheenProgress < 0.98f) {
@@ -438,16 +447,18 @@ private fun CardFrontFace(card: TarotCard, rotation: Float = 180f) {
                 text = if (card.type == TarotType.MAJOR) toRoman(card.number) else card.number.toString(),
                 style = MaterialTheme.typography.labelSmall,
                 color = AccentGold,
-                letterSpacing = 2.sp,
-                fontWeight = FontWeight.Light
+                letterSpacing = if (isCompact) 1.sp else 2.sp,
+                fontSize = if (isCompact) 8.5.sp else 12.sp,
+                fontWeight = FontWeight.Light,
+                maxLines = 1
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(if (isCompact) 2.dp else 4.dp))
 
             // Golden divider
             Box(
                 modifier = Modifier
-                    .width(24.dp)
+                    .width(if (isCompact) 16.dp else 24.dp)
                     .height(0.5.dp)
                     .background(AccentGold.copy(alpha = 0.5f))
             )
@@ -457,8 +468,8 @@ private fun CardFrontFace(card: TarotCard, rotation: Float = 180f) {
             // Card sigil — Esoteric gold-leaf archetype artwork
             TarotCardArtwork(
                 card = card,
-                size = 68.dp,
-                modifier = Modifier.padding(vertical = 4.dp)
+                size = if (isCompact) 36.dp else 64.dp,
+                modifier = Modifier.padding(vertical = if (isCompact) 2.dp else 4.dp)
             )
 
             Spacer(modifier = Modifier.weight(1f))
@@ -466,15 +477,28 @@ private fun CardFrontFace(card: TarotCard, rotation: Float = 180f) {
             // Card name
             Text(
                 text = card.name.uppercase(),
-                style = MaterialTheme.typography.serifHeadline,
+                style = if (isCompact) {
+                    MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = OrbitaraSerifFamily,
+                        fontSize = 9.sp,
+                        lineHeight = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.4.sp
+                    )
+                } else {
+                    MaterialTheme.typography.serifHeadline.copy(
+                        fontSize = 18.sp,
+                        lineHeight = 22.sp,
+                        letterSpacing = 0.8.sp
+                    )
+                },
                 color = AccentIvory,
                 textAlign = TextAlign.Center,
-                letterSpacing = 0.8.sp,
-                lineHeight = 16.sp,
-                maxLines = 3
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(if (isCompact) 2.dp else 4.dp))
 
             // Short meaning
             Text(
@@ -482,9 +506,10 @@ private fun CardFrontFace(card: TarotCard, rotation: Float = 180f) {
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelSecondary,
                 textAlign = TextAlign.Center,
-                lineHeight = 13.sp,
-                maxLines = 2,
-                fontSize = 9.sp
+                lineHeight = if (isCompact) 9.5.sp else 14.sp,
+                maxLines = if (isCompact) 1 else 2,
+                fontSize = if (isCompact) 7.5.sp else 10.sp,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -502,6 +527,7 @@ private fun CardBackFace() {
         ),
         label = "back_rot"
     )
+    val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(4f, 4f)) }
 
     Box(
         modifier = Modifier
@@ -542,7 +568,7 @@ private fun CardBackFace() {
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f),
                 style = Stroke(
                     width = 0.5f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))
+                    pathEffect = dashEffect
                 )
             )
 
@@ -601,40 +627,21 @@ private fun CardBackFace() {
 
             // Corner ornaments
             val ornR = 6f
-            listOf(
-                Offset(16f, 16f), Offset(size.width - 16f, 16f),
-                Offset(16f, size.height - 16f), Offset(size.width - 16f, size.height - 16f)
-            ).forEach { pos ->
-                drawCircle(color = gold.copy(alpha = 0.3f), radius = ornR, center = pos, style = Stroke(width = 0.6f))
-                drawCircle(color = gold.copy(alpha = 0.15f), radius = ornR * 0.4f, center = pos)
-            }
+            val ornOuter = gold.copy(alpha = 0.3f)
+            val ornInner = gold.copy(alpha = 0.15f)
+            val left = 16f
+            val right = size.width - 16f
+            val top = 16f
+            val bottom = size.height - 16f
+
+            drawCircle(color = ornOuter, radius = ornR, center = Offset(left, top), style = Stroke(width = 0.6f))
+            drawCircle(color = ornInner, radius = ornR * 0.4f, center = Offset(left, top))
+            drawCircle(color = ornOuter, radius = ornR, center = Offset(right, top), style = Stroke(width = 0.6f))
+            drawCircle(color = ornInner, radius = ornR * 0.4f, center = Offset(right, top))
+            drawCircle(color = ornOuter, radius = ornR, center = Offset(left, bottom), style = Stroke(width = 0.6f))
+            drawCircle(color = ornInner, radius = ornR * 0.4f, center = Offset(left, bottom))
+            drawCircle(color = ornOuter, radius = ornR, center = Offset(right, bottom), style = Stroke(width = 0.6f))
+            drawCircle(color = ornInner, radius = ornR * 0.4f, center = Offset(right, bottom))
         }
     }
-}
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// TYPEWRITER TEXT
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-@Composable
-fun TypewriterText(text: String, modifier: Modifier = Modifier) {
-    var displayedText by remember { mutableStateOf("") }
-
-    LaunchedEffect(text) {
-        displayedText = ""
-        for (i in text.indices) {
-            displayedText += text[i]
-            delay(18)
-        }
-    }
-
-    Text(
-        text = displayedText,
-        style = MaterialTheme.typography.serifBody.copy(
-            color = LabelPrimary,
-            lineHeight = 28.sp,
-            letterSpacing = 0.2.sp
-        ),
-        modifier = modifier
-    )
 }

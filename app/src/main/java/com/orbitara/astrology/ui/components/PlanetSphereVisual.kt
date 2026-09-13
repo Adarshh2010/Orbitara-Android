@@ -232,6 +232,6 @@ private fun getPlanetSymbol(name: String): String {
         "lilith" -> "⚸"
         "ascendant", "asc" -> "ASC"
         "midheaven", "mc" -> "MC"
-        else -> "✦"
+        else -> "•"
     }
 }

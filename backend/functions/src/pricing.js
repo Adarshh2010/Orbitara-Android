@@ -249,13 +249,13 @@ function worstCaseCallCost(modelId, responseClass = 'standard') {
  * COGS is negligible here (free tier runs on STANDARD_MODEL at well under a cent a
  * call), so these are effectively pure margin.
  */
-const QUESTION_COST_CREDITS = 1;
+const QUESTION_COST = 1;
 
 const QUESTION_PACKS = [
-  { productId: 'credits_100', questions: 4, credits: 4, priceUsd: 2.99, label: 'Starter' },
-  { productId: 'credits_300', questions: 12, credits: 12, priceUsd: 6.99, label: 'Seeker' },
-  { productId: 'credits_500', questions: 20, credits: 20, priceUsd: 9.99, label: 'Devoted', popular: true },
-  { productId: 'credits_1000', questions: 40, credits: 40, priceUsd: 16.99, label: 'Luminary' },
+  { productId: 'credits_100', questions: 4, priceUsd: 2.99, label: 'Starter' },
+  { productId: 'credits_300', questions: 12, priceUsd: 6.99, label: 'Seeker' },
+  { productId: 'credits_500', questions: 20, priceUsd: 9.99, label: 'Devoted', popular: true },
+  { productId: 'credits_1000', questions: 40, priceUsd: 16.99, label: 'Luminary' },
 ];
 
 /** Public shape for the question-pack page: questions, not credits. */
@@ -266,7 +266,6 @@ function questionPackCatalog() {
       productId: pack.productId,
       label: pack.label,
       questions,
-      credits: pack.questions,
       priceUsd: pack.priceUsd,
       pricePerQuestionUsd: Math.round((pack.priceUsd / questions) * 100) / 100,
       popular: Boolean(pack.popular),
@@ -457,7 +456,7 @@ module.exports = {
   cheapOverflowReserve,
   worstCaseMargin,
   premiumCallsFundedByPlan,
-  QUESTION_COST_CREDITS,
+  QUESTION_COST,
   QUESTION_PACKS,
   questionPackCatalog,
   COMPATIBILITY_REPORT_PRICE_USD,

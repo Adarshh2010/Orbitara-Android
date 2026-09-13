@@ -51,40 +51,18 @@ fun CalculationProvenanceCard(
     modifier: Modifier = Modifier,
 ) {
     IosGroupedCard(modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = "Read how your chart is calculated",
-                    onClick = onClick,
+        IosListRow(
+            title = "How your chart is calculated",
+            detailText = "NASA JPL",
+            leadingContent = {
+                IosIconBadge(
+                    backgroundColor = AccentBlue,
+                    icon = Icons.Rounded.Verified,
+                    contentDescription = null
                 )
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Verified,
-                contentDescription = null,
-                tint = AccentBlue,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "How your chart is calculated",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LabelPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = CalculationProvenance.SUMMARY,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LabelSecondary,
-                    lineHeight = 15.sp,
-                )
-            }
-        }
+            },
+            onClick = onClick
+        )
     }
 }
 

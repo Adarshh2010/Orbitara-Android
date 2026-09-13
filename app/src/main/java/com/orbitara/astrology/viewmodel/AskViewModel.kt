@@ -25,7 +25,9 @@ import androidx.compose.runtime.Immutable
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import kotlinx.serialization.Serializable
 
+@Serializable
 enum class MessageType {
     TEXT,
     COMPATIBILITY_CARD,
@@ -57,6 +59,7 @@ enum class MessageType {
  * product decision, and a string would let a future caller invent a notice with no route out of
  * it — which is the state this replaces.
  */
+@Serializable
 enum class SystemNoticeKind {
     /** The wallet cannot cover another question. Offers Pro and a top-up. */
     OUT_OF_CREDITS,
@@ -108,7 +111,15 @@ internal data class AskFailureNotice(
 internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFailureNotice {
     // This mapping is the fix for "chat is broken": previously every non-billing failure hit
     // one generic REQUEST_FAILED card, so 401 auth misconfiguration looked identical to a timeout.
+    val isPro = com.orbitara.astrology.data.SubscriptionManager.isPremiumUser.value
     if (error is AskClientRequestException && error.statusCode == 402) {
+        if (isPro) {
+            return AskFailureNotice(
+                kind = SystemNoticeKind.UPSTREAM_UNAVAILABLE,
+                text = "Orbitara is momentarily calibrating your chart. Please ask again.",
+                balance = walletBalance,
+            )
+        }
         return AskFailureNotice(
             kind = SystemNoticeKind.OUT_OF_CREDITS,
             text = "You've used all your questions.",
@@ -136,12 +147,22 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
                 "contact support because app authentication is misconfigured.",
             balance = walletBalance,
         )
-        is AskUpstreamException -> AskFailureNotice(
-            kind = SystemNoticeKind.UPSTREAM_UNAVAILABLE,
-            text = "Orbitara is busy right now${error.statusCode?.let { " (HTTP $it)" } ?: ""}. " +
-                "Please retry in a moment. You weren't charged.",
-            balance = walletBalance,
-        )
+        is AskUpstreamException -> {
+            if (error.statusCode == 429) {
+                AskFailureNotice(
+                    kind = SystemNoticeKind.UPSTREAM_UNAVAILABLE,
+                    text = error.message ?: "You've reached your daily question limit. Please come back tomorrow.",
+                    balance = walletBalance,
+                )
+            } else {
+                AskFailureNotice(
+                    kind = SystemNoticeKind.UPSTREAM_UNAVAILABLE,
+                    text = "Orbitara is busy right now (HTTP ${error.statusCode}). " +
+                        "Please retry in a moment. You weren't charged.",
+                    balance = walletBalance,
+                )
+            }
+        }
         is AskNetworkException,
         is SocketTimeoutException,
         is UnknownHostException,
@@ -165,6 +186,7 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
     }
 }
 
+@Serializable
 @Immutable
 data class ChatMessage(
     val id: String,
@@ -204,9 +226,15 @@ sealed class SubmitValidation {
 
 class AskViewModel : ViewModel() {
 
-    // NOTE: Message histories are in-memory only and do not survive process death.
-    // This is intentional — conversation context resets on app restart.
     private var messageHistories = mutableMapOf<String, List<ChatMessage>>()
+    private var isHistoryLoaded = false
+
+    fun loadHistories(context: android.content.Context) {
+        if (isHistoryLoaded) return
+        isHistoryLoaded = true
+        messageHistories = com.orbitara.astrology.data.UserManager.getFullChatHistory(context).toMutableMap()
+        _messages.value = messageHistories[_selectedCategory.value] ?: emptyList()
+    }
 
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
@@ -371,10 +399,10 @@ class AskViewModel : ViewModel() {
         private const val MIN_FOLLOW_UPS = 2
 
         /**
-         * Longest a chip may be. Slightly above the 40 the prompt asks for, so a model that
+         * Longest a chip may be. Slightly above the 30 the prompt asks for, so a model that
          * lands a word or two over is kept rather than discarded on a technicality.
          */
-        private const val MAX_FOLLOW_UP_CHARS = 48
+        private const val MAX_FOLLOW_UP_CHARS = 36
     }
 
     /**
@@ -450,7 +478,7 @@ class AskViewModel : ViewModel() {
                 type = MessageType.SYSTEM_NOTICE,
                 noticeKind = SystemNoticeKind.SAFETY_BOUNDARY,
                 noticeTitle = response.title,
-            ),
+            )
         )
         return true
     }
@@ -476,6 +504,8 @@ class AskViewModel : ViewModel() {
             .replace(Regex("""(?s)\{\s*"followUps".*?\}"""), "")
             .replace(Regex("""(?s)\{\s*"basis".*?\}"""), "")
             .replace(Regex("""^\s*\[\s*".*?"\s*(?:,\s*".*?"\s*)*\]\s*$""", RegexOption.MULTILINE), "")
+            .replace(Regex("""(?m)^#{1,6}\s*"""), "")
+            .replace(Regex("""\*\*(.*?)\*\*"""), "$1")
             .trim()
     }
 
@@ -490,7 +520,7 @@ class AskViewModel : ViewModel() {
             .split(CosmicOracleManager.MESSAGE_BREAK)
             .map { cleanBeatText(it) }
             .filter { it.isNotEmpty() && !isJsonOrMetadataBeat(it) }
-        if (marked.size > 1) return coalesce(marked)
+        if (marked.size in 2..3) return marked
 
         // The marker is gone. Paragraphs are the next best evidence of intended breaks.
         val paragraphs = sanitized
@@ -623,7 +653,7 @@ class AskViewModel : ViewModel() {
     }
 
     /** Append one message to a category and publish it if that category is on screen. */
-    private fun appendMessage(category: String, message: ChatMessage) {
+    private fun appendMessage(category: String, message: ChatMessage, context: android.content.Context? = null) {
         val existing = messageHistories[category] ?: emptyList()
         val updated = (existing + message).let {
             if (it.size > MAX_VISIBLE_MESSAGES) it.takeLast(MAX_VISIBLE_MESSAGES) else it
@@ -631,6 +661,9 @@ class AskViewModel : ViewModel() {
         messageHistories[category] = updated
         if (_selectedCategory.value == category) {
             _messages.value = updated
+        }
+        context?.let { ctx ->
+            com.orbitara.astrology.data.UserManager.saveFullChatHistory(ctx, messageHistories)
         }
     }
 
@@ -669,6 +702,10 @@ class AskViewModel : ViewModel() {
         val updatedList = if (rawList.size > MAX_VISIBLE_MESSAGES) rawList.takeLast(MAX_VISIBLE_MESSAGES) else rawList
         messageHistories[currentCategory] = updatedList
         _messages.value = updatedList
+
+        context?.let { ctx ->
+            com.orbitara.astrology.data.UserManager.saveFullChatHistory(ctx, messageHistories)
+        }
 
         _activeRitualQuestion.value = questionText
         _askState.value = AskState.ANALYZING
@@ -710,7 +747,7 @@ class AskViewModel : ViewModel() {
                     PreGeneratedContent.askResponse(categorySnapshot),
                     context,
                     if (deepAnalysis) AnswerShape.DEEP_CHAT else AnswerShape.BRIEF_CHAT,
-                    metered = true,
+                    metered = !isPremium,
                     requestId = userMessage.id,
                     structuredResponse = true,
                 )
@@ -771,7 +808,8 @@ class AskViewModel : ViewModel() {
                             showTypewriter = true,
                             followUps = if (isLast) parsedFollowUps else emptyList(),
                             readingBasis = if (isLast) parsed.basis else null,
-                        )
+                        ),
+                        context
                     )
                     if (!isLast) {
                         val next = beats[index + 1]
@@ -834,7 +872,7 @@ class AskViewModel : ViewModel() {
         }
 
         if (foundCategory != null && foundCategory == _selectedCategory.value) {
-            _messages.value = messageHistories[foundCategory]!!
+            _messages.value = messageHistories[foundCategory] ?: emptyList()
         }
 
         // Only the final bubble of an answer releases the composer. Earlier beats finish

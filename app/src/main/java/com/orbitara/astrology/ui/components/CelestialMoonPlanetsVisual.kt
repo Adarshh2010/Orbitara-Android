@@ -249,7 +249,7 @@ fun CelestialMoonPlanetsVisual(
     }
 }
 
-/** Draws a 4-point radiant celestial stardust flare node (✦) */
+/** Draws a 4-point radiant celestial stardust flare node (•) */
 private fun DrawScope.drawStarlightNode(center: Offset, rayLength: Float, color: Color) {
     // Horizontal Ray
     drawLine(

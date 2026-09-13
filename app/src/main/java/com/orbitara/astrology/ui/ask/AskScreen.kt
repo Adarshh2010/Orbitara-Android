@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.ask
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -38,7 +40,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.data.PartnerManager
@@ -51,6 +59,7 @@ import kotlin.math.abs
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Psychology
@@ -63,6 +72,10 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.HourglassEmpty
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.Star
 import com.orbitara.astrology.ui.components.AppleLargeTitle
 import com.orbitara.astrology.ui.components.CosmicThinkingIndicator
 import com.orbitara.astrology.ui.components.TypewriterText
@@ -98,6 +111,7 @@ fun AskScreen(
     modifier: Modifier = Modifier,
     viewModel: AskViewModel = viewModel()
 ) {
+    val context = LocalContext.current
     val sign = userProfile.zodiacSign ?: zodiacSigns.first()
     val isPremium = SubscriptionManager.isPremiumUser.value
     val entrance = rememberEntranceProgress()
@@ -116,11 +130,13 @@ fun AskScreen(
     val questionsRemaining = SubscriptionManager.questionsRemaining.intValue
     val streakDays = StreakManager.streakState.collectAsState().value.currentStreak
 
-    // Deep Reading toggle defaults to OFF on every screen entry. The subscriber has to
-    // opt in each session, which keeps most questions cheap (4o-mini) and makes the
-    // premium model feel like a deliberate upgrade rather than an assumed baseline.
+    var showOutOfQuestionsSheet by rememberSaveable { mutableStateOf(false) }
+
+    // Deep Reading toggle defaults to OFF on every screen entry.
     LaunchedEffect(Unit) {
+        SubscriptionManager.checkAndCreditDailyFreeQuestion(context)
         SubscriptionManager.setDeepAnalysisEnabled(false)
+        viewModel.loadHistories(context)
     }
     
     var inputQuery by rememberSaveable { mutableStateOf("") }
@@ -205,16 +221,31 @@ fun AskScreen(
     }
     val coroutineScope = rememberCoroutineScope()
     val haptic = rememberHapticFeedback()
-    val context = androidx.compose.ui.platform.LocalContext.current
     val motionPolicy = LocalMotionPolicy.current
     
     val chatMessages by viewModel.messages.collectAsState()
     val askState by viewModel.askState.collectAsState()
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val cooldownRemaining by viewModel.cooldownRemaining.collectAsState()
-    val premiumCategories = remember { emptySet<String>() } // All categories free to browse
-
     var showSetPartnerScreen by remember { mutableStateOf(false) }
+
+    val hasActiveAskOverlay = showSetPartnerScreen ||
+        showConsultationWizard ||
+        showSuggestedSheet ||
+        showOutOfQuestionsSheet ||
+        showAstrologerDisclosure ||
+        teaserCategory != null
+
+    BackHandler(enabled = hasActiveAskOverlay) {
+        when {
+            showSetPartnerScreen -> showSetPartnerScreen = false
+            showConsultationWizard -> showConsultationWizard = false
+            showSuggestedSheet -> showSuggestedSheet = false
+            showOutOfQuestionsSheet -> showOutOfQuestionsSheet = false
+            showAstrologerDisclosure -> showAstrologerDisclosure = false
+            teaserCategory != null -> teaserCategory = null
+        }
+    }
 
     var partnerProfile by remember { mutableStateOf(PartnerManager.getPartner(context)) }
 
@@ -233,12 +264,16 @@ fun AskScreen(
 
     val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name, partnerProfile) {
         if (chatMessages.isEmpty()) {
-            if ((selectedCategory.equals("Love", ignoreCase = true) || selectedCategory.equals("Partner", ignoreCase = true)) && partnerProfile == null) {
-                listOf(
-                    "Lock in your person to explore your connection",
-                    "Who holds your heart? Connect your charts",
-                    "See how your two souls align and grow together"
-                )
+            if (selectedCategory.equals("Love", ignoreCase = true) || selectedCategory.equals("Partner", ignoreCase = true)) {
+                if (partnerProfile != null) {
+                    PartnerQuestionsPool.getShuffledQuestions(partnerName = partnerProfile?.name, count = 6)
+                } else {
+                    listOf(
+                        "Add your person to explore your connection",
+                        "Who holds your heart? Connect your charts",
+                        "See how your two souls align and grow together"
+                    )
+                }
             } else {
                 val catEnum = QuickQuestionsPool.QuestionCategory.fromString(selectedCategory)
                 if (catEnum != null) {
@@ -304,7 +339,7 @@ fun AskScreen(
                           isLoveOrPartnerQuestion(questionText)
         if (isLoveQuery && partnerProfile == null) {
             haptic.play(HapticFeedbackType.Medium)
-            snackbarMessage = "Connect your person first in Profile to unlock Love & Bond insights."
+            snackbarMessage = "Add your person first to ask about your love & bond."
             showSetPartnerScreen = true
             return
         }
@@ -315,11 +350,8 @@ fun AskScreen(
                 required = 1,
                 available = questionsRemaining,
             )
-            val ctx = if (streakDays >= 3)
-                com.orbitara.astrology.data.PaywallContext.StreakRisk(streakDays)
-            else
-                com.orbitara.astrology.data.PaywallContext.AskLimit
-            SubscriptionManager.showPaywall(ctx)
+            haptic.play(HapticFeedbackType.Warning)
+            showOutOfQuestionsSheet = true
             return
         }
 
@@ -342,6 +374,7 @@ fun AskScreen(
         val autoQuery = SubscriptionManager.autoSubmitQuestion.value
         
         if (autoCategory.isNotEmpty()) {
+            val premiumCategories = emptySet<String>()
             val isLocked = !isPremium && premiumCategories.contains(autoCategory)
             
             if (isLocked) {
@@ -594,30 +627,7 @@ fun AskScreen(
                         }
                     }
 
-                    // Questions pill — free users only. Pro is unmetered, no number shown.
-                    if (!isPremiumUser) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(SystemDarkElevated)
-                                .border(0.5.dp, GlassThin, RoundedCornerShape(14.dp))
-                                .iosPressable(hapticType = HapticFeedbackType.Selection) {
-                                    com.orbitara.astrology.data.SubscriptionManager.showWalletDialog.value = true
-                                }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.GeneratingTokens, contentDescription = null, tint = AccentGold, modifier = Modifier.size(13.dp))
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "$questionsRemaining Questions",
-                                    style = OrbitaraNumeric.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
-                                    color = AccentIvory,
-                                )
-                            }
-                        }
-                    }
+                    // Removed questions pill — free users are pushed to Pro, no wallet or credits exist.
                 }
             }
 
@@ -631,7 +641,7 @@ fun AskScreen(
             ) {
                 AppleLargeTitle(
                     title = "Orbitara Astrologer",
-                    subtitle = null,
+                    subtitle = "${sign.symbol} ${sign.name} Sun • Cosmic Sanctuary",
                     serifTitle = true,
                     modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
                 )
@@ -663,7 +673,7 @@ fun AskScreen(
                             .cosmicPressable {
                                 if (category == "Love" && partnerProfile == null) {
                                     haptic.play(HapticFeedbackType.Medium)
-                                    snackbarMessage = "Lock in your person first to ask about your love & bond."
+                                    snackbarMessage = "Add your person first to ask about your love & bond."
                                     showSetPartnerScreen = true
                                     return@cosmicPressable
                                 }
@@ -683,7 +693,7 @@ fun AskScreen(
                     }
                 }
 
-                // Dedicated Partner Pill (Zomato/Swiggy Loyalty Check Trigger)
+                // Dedicated Partner Pill — Tapping allows changing/updating your person anytime
                 if (partnerProfile != null) {
                     Box(
                         modifier = Modifier
@@ -695,8 +705,8 @@ fun AskScreen(
                                 shape = RoundedCornerShape(CosmicRadius.Large.dp)
                             )
                             .cosmicPressable {
-                                haptic.play(HapticFeedbackType.Light)
-                                snackbarMessage = "Connected with ${partnerProfile!!.name} · Your Person"
+                                haptic.play(HapticFeedbackType.Selection)
+                                showSetPartnerScreen = true
                             }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
@@ -710,17 +720,17 @@ fun AskScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = partnerProfile!!.name,
+                                text = partnerProfile?.name.orEmpty(),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = AccentIvory,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Icon(
-                                imageVector = Icons.Filled.Lock,
-                                contentDescription = null,
-                                tint = LabelTertiary,
-                                modifier = Modifier.size(11.dp)
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "Change person",
+                                tint = LabelSecondary,
+                                modifier = Modifier.size(12.dp)
                             )
                         }
                     }
@@ -765,22 +775,10 @@ fun AskScreen(
                                 // Greet the user by name like Nebula does — it makes the
                                 // empty state feel personal rather than generic.
                             if (selectedCategory == "Love" && partnerProfile == null) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(54.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFFF2D55).copy(alpha = 0.15f))
-                                        .border(1.dp, Color(0xFFFF2D55).copy(alpha = 0.5f), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Favorite,
-                                        contentDescription = "Partner",
-                                        tint = Color(0xFFFF2D55),
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(14.dp))
+                                com.orbitara.astrology.ui.components.TwinFlameLoveVisual(
+                                    size = 90.dp,
+                                    modifier = Modifier.padding(bottom = 12.dp)
+                                )
                                 Text(
                                     text = "WHO HOLDS YOUR HEART?",
                                     style = OrbitaraEyebrow,
@@ -828,7 +826,7 @@ fun AskScreen(
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = "Lock In My Person",
+                                            text = "Add Your Person",
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White
@@ -836,6 +834,10 @@ fun AskScreen(
                                     }
                                 }
                             } else {
+                                com.orbitara.astrology.ui.components.GeneralOracleVisual(
+                                    size = 96.dp,
+                                    modifier = Modifier.padding(bottom = 16.dp)
+                                )
                                 val firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty()
                                 val greeting = if (firstName.isNotEmpty())
                                     "What is calling for clarity tonight, $firstName?"
@@ -932,7 +934,7 @@ fun AskScreen(
                                 SubscriptionManager.showPaywall(PaywallContext.AskLimit)
                             },
                             onTopUp = {
-                                SubscriptionManager.showWalletDialog.value = true
+                                SubscriptionManager.showPaywall(PaywallContext.AskLimit)
                             },
                             onRetry = {
                                 viewModel.retryLastQuestion(userProfile, context)
@@ -1000,29 +1002,30 @@ fun AskScreen(
                                 .iosPressable(hapticType = HapticFeedbackType.Light) {
                                     submitQuestion(suggestion)
                                 }
-                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(4.dp)
-                                        .clip(CircleShape)
-                                        .background(OrbitaraTheme.colors.accentGold)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = suggestion,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = OrbitaraTheme.colors.textPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1
-                                )
-                            }
+                            Text(
+                                text = suggestion,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OrbitaraTheme.colors.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
+            }
+
+            // ── Countdown Banner when out of free questions ──
+            if (!isPremium && questionsRemaining < 1) {
+                DailyQuestionCountdownBanner(
+                    onClick = {
+                        haptic.play(HapticFeedbackType.Selection)
+                        showOutOfQuestionsSheet = true
+                    }
+                )
             }
 
             // ── Word Count & Low-Credit Indicator (only when relevant) ──
@@ -1122,19 +1125,19 @@ fun AskScreen(
                     .padding(top = 4.dp, bottom = if (isKeyboardOpen) 10.dp else (navBarBottom + 86.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                val shape = RoundedCornerShape(24.dp)
+                val shape = RoundedCornerShape(26.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 520.dp)
-                        .height(48.dp)
+                        .widthIn(max = 540.dp)
+                        .defaultMinSize(minHeight = 52.dp)
                         .clip(shape)
                         .background(inputPillBg)
-                        .border(0.8.dp, inputPillBorder, shape)
-                        .padding(start = 7.dp, end = 6.dp),
+                        .border(1.dp, inputPillBorder, shape)
+                        .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // ── "?" prompt library (Nebula-style) ──
+                    // ── Suggested prompt library trigger ──
                     val helpInteraction = remember { MutableInteractionSource() }
                     val isHelpPressed by helpInteraction.collectIsPressedAsState()
                     val helpScale by animateFloatAsState(
@@ -1144,10 +1147,21 @@ fun AskScreen(
                     )
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
-                            .scale(helpScale)
+                            .size(36.dp)
+                            .graphicsLayer {
+                                scaleX = helpScale
+                                scaleY = helpScale
+                            }
                             .clip(CircleShape)
-                            .background(AccentGold.copy(alpha = 0.14f))
+                            .background(
+                                androidx.compose.ui.graphics.Brush.radialGradient(
+                                    colors = listOf(
+                                        AccentGold.copy(alpha = 0.22f),
+                                        AccentGold.copy(alpha = 0.08f)
+                                    )
+                                )
+                            )
+                            .border(0.8.dp, AccentGold.copy(alpha = 0.45f), CircleShape)
                             .clickable(
                                 interactionSource = helpInteraction,
                                 indication = null
@@ -1160,43 +1174,16 @@ fun AskScreen(
                     ) {
                         Text(
                             text = "?",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = AccentGold,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            style = TextStyle(
+                                color = AccentGold,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = OrbitaraSerifFamily,
+                            )
                         )
                     }
+
                     Spacer(modifier = Modifier.width(6.dp))
-                    TextField(
-                        value = inputQuery,
-                        onValueChange = { inputQuery = it },
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = LabelPrimary, fontSize = 14.sp),
-                        placeholder = {
-                            val firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty()
-                            Text(
-                                text = if (firstName.isNotEmpty())
-                                    "Ask what is on your mind, $firstName..."
-                                else
-                                    "Ask what you are holding quietly...",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                                color = LabelTertiary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        modifier = Modifier.weight(1f),
-                        colors = TextFieldDefaults.colors(
-                            focusedTextColor = LabelPrimary,
-                            unfocusedTextColor = LabelPrimary,
-                            cursorColor = AccentBlue,
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        ),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
-                    )
 
                     val isInCooldown = !isPremium && cooldownRemaining > 0
                     val canSend = inputQuery.trim().isNotEmpty() &&
@@ -1204,16 +1191,69 @@ fun AskScreen(
                             !isInCooldown &&
                             !isOverWordLimit
 
+                    // ── Modern, spacious text input with zero clipping ──
+                    BasicTextField(
+                        value = inputQuery,
+                        onValueChange = { inputQuery = it },
+                        textStyle = TextStyle(
+                            color = LabelPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Normal,
+                            fontFamily = OrbitaraSansFamily,
+                            lineHeight = 21.sp,
+                        ),
+                        cursorBrush = SolidColor(AccentGold),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Text,
+                            imeAction = if (canSend) ImeAction.Send else ImeAction.Default
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onSend = {
+                                if (canSend) submitQuestion(inputQuery)
+                            }
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        decorationBox = { innerTextField ->
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                if (inputQuery.isEmpty()) {
+                                    val firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty()
+                                    Text(
+                                        text = if (firstName.isNotEmpty())
+                                            "Ask what is on your mind, $firstName..."
+                                        else
+                                            "Ask what you are holding quietly...",
+                                        style = TextStyle(
+                                            color = LabelTertiary,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Normal,
+                                            fontFamily = OrbitaraSansFamily,
+                                            lineHeight = 21.sp,
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
                     val sendInteraction = remember { MutableInteractionSource() }
                     val isSendPressed by sendInteraction.collectIsPressedAsState()
 
-                    // The button pops slightly the moment it becomes sendable. That
-                    // 1.0 -> 1.08 -> 1.0 bounce is what makes the field feel alive.
                     val sendScale by animateFloatAsState(
                         targetValue = when {
                             isSendPressed -> 0.88f
                             canSend -> 1f
-                            else -> 0.92f
+                            else -> 0.94f
                         },
                         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f),
                         label = "sendScale"
@@ -1222,7 +1262,7 @@ fun AskScreen(
                         targetValue = when {
                             isInCooldown -> StardustGold.copy(alpha = 0.2f)
                             canSend -> StardustGold
-                            else -> if (isDarkInput) Color(0xFF1E1E24) else Color(0xFFE2DDD2)
+                            else -> if (isDarkInput) Color(0xFF222230) else Color(0xFFE2DDD2)
                         },
                         animationSpec = tween(220),
                         label = "sendColor"
@@ -1230,8 +1270,11 @@ fun AskScreen(
 
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
-                            .scale(sendScale)
+                            .size(38.dp)
+                            .graphicsLayer {
+                                scaleX = sendScale
+                                scaleY = sendScale
+                            }
                             .clip(CircleShape)
                             .background(sendColor)
                             .cosmicPressable(
@@ -1245,7 +1288,6 @@ fun AskScreen(
                         AnimatedContent(
                             targetState = isInCooldown,
                             transitionSpec = {
-                                // Countdown digits rise, the arrow drops back in.
                                 (slideInVertically { it / 2 } + fadeIn(tween(180))) togetherWith
                                         (slideOutVertically { -it / 2 } + fadeOut(tween(140)))
                             },
@@ -1264,7 +1306,7 @@ fun AskScreen(
                                     imageVector = Icons.Rounded.ArrowUpward,
                                     contentDescription = "Send",
                                     tint = if (canSend) SystemDarkBackground else LabelTertiary,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -1330,6 +1372,15 @@ fun AskScreen(
             )
         }
 
+        if (showOutOfQuestionsSheet) {
+            DailyQuestionDepletedSheet(
+                onDismiss = { showOutOfQuestionsSheet = false },
+                onUpgradePro = {
+                    SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.AskLimit)
+                }
+            )
+        }
+
         if (showConsultationWizard) {
             ConsultationWizardDialog(
                 userProfile = userProfile,
@@ -1357,8 +1408,12 @@ fun AskScreen(
                 onNavigateBack = { showSetPartnerScreen = false },
                 onPartnerLockedIn = {
                     partnerProfile = PartnerManager.getPartner(context)
-                    viewModel.setCategory("Compatibility")
                     showSetPartnerScreen = false
+                    if (partnerProfile != null) {
+                        viewModel.setCategory("Love")
+                    } else if (selectedCategory == "Love") {
+                        viewModel.setCategory("Career")
+                    }
                 }
             )
         }
@@ -1758,7 +1813,7 @@ private fun SuggestedQuestionsSheet(
     // Active tab mirrors the current category; user can switch inside the sheet
     var activeTab by remember { mutableStateOf(selectedCategory) }
     val tabs = listOf("Astrology", "Future", "Compatibility", "Numerology", "Past Life", "Soul Urge")
-    val questions = questionsByCategory[activeTab] ?: questionsByCategory["Astrology"]!!
+    val questions = questionsByCategory[activeTab] ?: questionsByCategory["Astrology"] ?: emptyList()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1870,7 +1925,7 @@ private fun SuggestedQuestionsSheet(
                 },
                 label = "sheetCategory"
             ) { tab ->
-                val qs = questionsByCategory[tab] ?: questionsByCategory["Astrology"]!!
+                val qs = questionsByCategory[tab] ?: questionsByCategory["Astrology"] ?: emptyList()
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1991,4 +2046,306 @@ private fun isLoveOrPartnerQuestion(text: String): Boolean {
            lower.contains("crush") || lower.contains("boyfriend") ||
            lower.contains("girlfriend") || lower.contains("husband") ||
            lower.contains("wife")
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DailyQuestionDepletedSheet(
+    onDismiss: () -> Unit,
+    onUpgradePro: () -> Unit,
+) {
+    val haptic = rememberHapticFeedback()
+    var secondsUntilMidnight by remember { mutableLongStateOf(SubscriptionManager.getSecondsUntilMidnight()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            secondsUntilMidnight = SubscriptionManager.getSecondsUntilMidnight()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+
+    val hours = secondsUntilMidnight / 3600
+    val minutes = (secondsUntilMidnight % 3600) / 60
+    val seconds = secondsUntilMidnight % 60
+    val countdownString = String.format("%02d : %02d : %02d", hours, minutes, seconds)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = SystemDarkElevated,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = LabelTertiary) },
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp, top = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Luminous Celestial Hourglass Emblem
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(AccentGold.copy(alpha = 0.12f))
+                    .border(1.dp, AccentGold.copy(alpha = 0.35f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.HourglassTop,
+                    contentDescription = null,
+                    tint = AccentGold,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "Daily Free Reading Used",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = OrbitaraSerifFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 22.sp
+                ),
+                color = LabelPrimary,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = "You've used your 1 free astrological consultation for today.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LabelSecondary,
+                textAlign = TextAlign.Center,
+                fontSize = 13.5.sp
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // High-Contrast Monospace Countdown Box
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(CardBackgroundElevated)
+                    .border(0.8.dp, SeparatorColor, RoundedCornerShape(18.dp))
+                    .padding(vertical = 14.dp, horizontal = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "NEXT FREE READING CREDITED IN",
+                        style = OrbitaraEyebrow,
+                        color = AccentGold,
+                        fontSize = 10.5.sp,
+                        letterSpacing = 1.2.sp
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = countdownString,
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp,
+                            letterSpacing = 2.sp
+                        ),
+                        color = AccentIvory
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "Resets automatically tonight at midnight (00:00)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LabelTertiary,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            // Option 1: Upgrade to Orbitara Pro (Gold CTA)
+            Button(
+                onClick = {
+                    haptic.play(HapticFeedbackType.Medium)
+                    onDismiss()
+                    onUpgradePro()
+                },
+                shape = RoundedCornerShape(24.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AccentGold),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Star,
+                        contentDescription = null,
+                        tint = SystemBlack,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Unlock Pro for Deep Cosmic Analysis",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = SystemBlack,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Option 2: Buy Question Pack (One-time, no subscription)
+            Button(
+                onClick = {
+                    haptic.play(HapticFeedbackType.Selection)
+                    onDismiss()
+                    SubscriptionManager.showWalletDialog.value = true
+                },
+                shape = RoundedCornerShape(24.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CardBackgroundElevated,
+                    contentColor = LabelPrimary
+                ),
+                border = androidx.compose.foundation.BorderStroke(1.dp, LabelSecondary.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChatBubbleOutline,
+                        contentDescription = null,
+                        tint = AccentBlue,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Get a Question Pack (One-time)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = LabelPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Option 3: Cancel (Secondary Button)
+            OutlinedButton(
+                onClick = {
+                    haptic.play(HapticFeedbackType.Selection)
+                    onDismiss()
+                },
+                shape = RoundedCornerShape(24.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, LabelSecondary.copy(alpha = 0.4f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = LabelPrimary
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text(
+                    text = "Close",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.5.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Option 3: Return Tomorrow Reassurance Text
+            Text(
+                text = "Or come back tomorrow when your celestial allowance renews.",
+                style = MaterialTheme.typography.labelSmall,
+                color = LabelTertiary,
+                textAlign = TextAlign.Center,
+                fontSize = 11.5.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun DailyQuestionCountdownBanner(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var secondsUntilMidnight by remember { mutableLongStateOf(SubscriptionManager.getSecondsUntilMidnight()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            secondsUntilMidnight = SubscriptionManager.getSecondsUntilMidnight()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+
+    val hours = secondsUntilMidnight / 3600
+    val minutes = (secondsUntilMidnight % 3600) / 60
+    val seconds = secondsUntilMidnight % 60
+    val countdownFormatted = String.format("%02dh : %02dm : %02ds", hours, minutes, seconds)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(CardBackgroundElevated)
+            .border(0.6.dp, AccentGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .pressable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f, fill = false),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.HourglassEmpty,
+                    contentDescription = null,
+                    tint = AccentGold,
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Next free question: $countdownFormatted",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelSecondary,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Get Pro →",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = AccentGold,
+                fontSize = 11.sp,
+                maxLines = 1
+            )
+        }
+    }
 }

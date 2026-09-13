@@ -251,6 +251,11 @@ object UserManager {
         getPrefs(context).edit().putString("horoscope_v2_${signName}_${dateKey}_$lang", jsonStr).apply()
     }
 
+    fun clearDailyHoroscope(context: Context, signName: String, dateKey: String) {
+        val lang = getSelectedLanguage(context)
+        getPrefs(context).edit().remove("horoscope_v2_${signName}_${dateKey}_$lang").apply()
+    }
+
     fun getDailyWhisper(context: Context, signName: String, dateKey: String): String? {
         val lang = getSelectedLanguage(context)
         return getPrefs(context).getString("whisper_${signName}_${dateKey}_$lang", null)
@@ -274,6 +279,25 @@ object UserManager {
 
     fun getChatHistory(context: Context): String {
         return getPrefs(context).getString("recent_chat_history", "") ?: ""
+    }
+
+    fun saveFullChatHistory(context: Context, histories: Map<String, List<com.orbitara.astrology.viewmodel.ChatMessage>>) {
+        try {
+            val jsonStr = kotlinx.serialization.json.Json.encodeToString(histories)
+            getPrefs(context).edit().putString("full_chat_histories_v1", jsonStr).apply()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    fun getFullChatHistory(context: Context): Map<String, List<com.orbitara.astrology.viewmodel.ChatMessage>> {
+        val jsonStr = getPrefs(context).getString("full_chat_histories_v1", null) ?: return emptyMap()
+        return try {
+            kotlinx.serialization.json.Json.decodeFromString(jsonStr)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyMap()
+        }
     }
 
     fun getDashboardQuestions(context: Context): List<String>? {

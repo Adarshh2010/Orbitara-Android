@@ -16,12 +16,12 @@
         android:orientation="vertical"
         android:paddingEnd="16dp">
 
-        <TextView
+        <ImageView
             android:id="@+id/widget_moon_icon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="🌖"
-            android:textSize="36sp" />
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:contentDescription="Moon Phase"
+            android:src="@drawable/real_moon_hd" />
 
         <TextView
             android:id="@+id/widget_moon_percent"

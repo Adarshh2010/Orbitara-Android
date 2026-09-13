@@ -27,13 +27,13 @@ const LEDGER = `${USER}/ledger`;
 /**
  * Installs a fresh in-memory database and re-requires the services against it.
  *
- * Bottom-up order is required: `creditService` captures `getFirestore` at import time,
- * and both services below capture `creditService`. Re-requiring in this order hands all
+ * Bottom-up order is required: `questionService` captures `getFirestore` at import time,
+ * and both services below capture `questionService`. Re-requiring in this order hands all
  * three the database this test just created rather than the previous test's.
  */
 function harness(seed) {
   const fake = installFirestoreFake(seed);
-  freshRequire('./creditService');
+  freshRequire('./questionService');
   const purchases = freshRequire('./purchaseService');
   const subscriptions = freshRequire('./subscriptionService');
   return { fake, purchases, subscriptions };
@@ -44,7 +44,6 @@ function existingAccount(extra = {}) {
   return {
     [USER]: {
       questions: STARTING_QUESTIONS,
-      credits: STARTING_CREDITS,
       isPremium: false,
       compatibilityReportsRemaining: 0,
       compatibilityUsed: 0,
@@ -109,9 +108,9 @@ test('granting a report to a brand-new account creates the document first', asyn
   assert.equal(granted, true);
   const user = fake.read(USER);
   assert.equal(user.compatibilityReportsRemaining, 1);
-  assert.equal(user.credits, STARTING_CREDITS, 'the welcome balance is still granted on first write');
+  assert.equal(user.questions, STARTING_QUESTIONS, 'the welcome balance is still granted on first write');
   assert.ok(fake.exists(`${LEDGER}/streak_report_${UID}_30`), 'the idempotency row must be written');
-  assert.ok(fake.exists(`${LEDGER}/initial_grant`), 'and the welcome marker, or a later repair mints credits again');
+  assert.ok(fake.exists(`${LEDGER}/initial_grant`), 'and the welcome marker, or a later repair mints questions again');
 });
 
 test('replaying the same grant key is a no-op, so a retried claim cannot mint a second report', async () => {
@@ -241,9 +240,9 @@ test('an entitlement with no expiry is treated as active, not as expired at epoc
   assert.equal(fake.read(USER).premiumExpiresAtMs, 0);
   assert.equal(fake.read(USER).premiumPlan, 'monthly');
 });
-test('a subscriber is never topped up with credits, on any reconcile', async () => {
+test('a subscriber is never topped up with questions, on any reconcile', async () => {
   // The v2 invariant at the integration level: Pro is unmetered, so there is no billing
-  // period to grant against. `subscriptionCreditGrantFor` asserts the same thing as a
+  // period to grant against. `subscriptionQuestionGrantFor` asserts the same thing as a
   // pure function, but only this reaches the write path that used to hand out 6048.
   const { fake, subscriptions } = harness(existingAccount());
   const subscriber = { entitlements: { pro: { expires_date: inDays(30), product_identifier: 'orbitara_pro_annual' } } };
@@ -253,7 +252,7 @@ test('a subscriber is never topped up with credits, on any reconcile', async () 
     await subscriptions.reconcileRevenueCatUser(UID);
   });
 
-  assert.equal(fake.read(USER).credits, STARTING_CREDITS);
+  assert.equal(fake.read(USER).questions, STARTING_QUESTIONS);
   assert.equal(fake.paths().filter((p) => p.startsWith(LEDGER)).length, 1,
     'only the welcome row should exist — any second ledger row is a period grant that should not exist');
 });
@@ -265,7 +264,7 @@ test('a subscriber with no premium entitlement is left as a free user', async ()
 
   assert.equal(fake.read(USER).isPremium, false);
   assert.equal(fake.read(USER).premiumProductId, '');
-  assert.equal(fake.read(USER).credits, STARTING_CREDITS);
+  assert.equal(fake.read(USER).questions, STARTING_QUESTIONS);
 });
 
 test('the premium entitlement id list is configurable, and the default still matches', async () => {
@@ -344,8 +343,7 @@ test('a credit pack pays out with its questions, once per transaction', async ()
   );
 
   assert.equal(fake.read(USER).questions, STARTING_QUESTIONS + 4,
-    'the 100-credit pack pays 4 questions, granted exactly once');
-  assert.equal(fake.read(USER).credits, STARTING_CREDITS + 4);
+    'the 100-question pack pays 4 questions, granted exactly once');
 });
 test('a purchase entry with no usable transaction id is skipped, not granted blind', async () => {
   // Without an id there is nothing to build an idempotency key from, so granting would

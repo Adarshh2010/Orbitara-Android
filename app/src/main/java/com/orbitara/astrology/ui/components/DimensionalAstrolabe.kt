@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -495,7 +497,10 @@ fun DimensionalAstrolabe(
                 ) {
                     Box(
                         modifier = Modifier
-                            .scale(tokenScale)
+                            .graphicsLayer {
+                                scaleX = tokenScale
+                                scaleY = tokenScale
+                            }
                             .size(tokenSizeDp)
                             .clip(CircleShape)
                             .background(if (isDark) Color(0xFF13121C).copy(alpha = tokenAlpha) else Color(0xFFFFFFFF).copy(alpha = tokenAlpha))
@@ -803,6 +808,7 @@ fun DimensionalAstrolabe(
                 }
             }
         } else {
+            val isPro = SubscriptionManager.isProUser.value || SubscriptionManager.hasNatalChartAccess
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -811,6 +817,7 @@ fun DimensionalAstrolabe(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 for (h in 1..12) {
+                    val isLocked = h > 5 && !isPro
                     val isSelected = selectedHouse == h
                     val houseTitle = AspectEngine.getHouseDomainTitle(h).split(",").firstOrNull()?.trim() ?: "House $h"
 
@@ -824,16 +831,30 @@ fun DimensionalAstrolabe(
                                 shape = RoundedCornerShape(10.dp)
                             )
                             .clickable {
-                                haptic.play(HapticFeedbackType.Selection)
-                                onSelectHouse(if (isSelected) null else h)
+                                if (isLocked) {
+                                    haptic.play(HapticFeedbackType.Warning)
+                                    SubscriptionManager.showPaywall(PaywallContext.FeatureGate("House $h Analysis"))
+                                } else {
+                                    haptic.play(HapticFeedbackType.Selection)
+                                    onSelectHouse(if (isSelected) null else h)
+                                }
                             }
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (isLocked) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = "Pro required",
+                                    tint = if (isDark) StardustGold else Color(0xFF9A7B38),
+                                    modifier = Modifier.size(10.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                            }
                             Text(
                                 text = "H$h",
                                 style = OrbitaraTechnical,
-                                color = if (isSelected) (if (isDark) AccentGold else Color(0xFF735620)) else LabelPrimary,
+                                color = if (isSelected) (if (isDark) AccentGold else Color(0xFF735620)) else if (isLocked) (if (isDark) StardustGold else Color(0xFF9A7B38)) else LabelPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp
                             )
@@ -841,7 +862,7 @@ fun DimensionalAstrolabe(
                             Text(
                                 text = houseTitle,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isSelected) (if (isDark) AccentGold else Color(0xFF735620)) else LabelSecondary,
+                                color = if (isSelected) (if (isDark) AccentGold else Color(0xFF735620)) else if (isLocked) LabelTertiary else LabelSecondary,
                                 fontSize = 10.sp
                             )
                         }

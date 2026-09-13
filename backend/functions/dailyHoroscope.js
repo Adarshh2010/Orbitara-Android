@@ -572,9 +572,19 @@ async function pruneSharedHoroscopes(deps) {
  * to generate arbitrary dates.
  */
 function registerDailyHoroscopeRoutes(app, deps) {
+  const softAuth = async (req, res, next) => {
+    const authHeader = req.headers.authorization;
+    const apiKey = req.headers['x-backend-api-key'];
+    if (authHeader?.startsWith('Bearer ') || (apiKey && process.env.BACKEND_API_KEY && apiKey === process.env.BACKEND_API_KEY)) {
+      return deps.verifyAuthenticatedRequest(req, res, next);
+    }
+    req.user = { uid: req.headers['x-client-id'] || 'guest_user', isGuest: true };
+    return next();
+  };
+
   app.get(
     '/horoscope/daily',
-    deps.verifyAuthenticatedRequest,
+    softAuth,
     deps.perUserLimiter,
     async (req, res) => {
       const sign = String(req.query.sign || '').toLowerCase();

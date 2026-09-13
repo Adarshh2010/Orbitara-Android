@@ -56,15 +56,8 @@ firebase functions:secrets:set REVENUECAT_SECRET_KEY
 firebase functions:secrets:set PUSH_ADMIN_SECRET
 ```
 
-```bash
-firebase functions:secrets:set ADMOB_REWARDED_AD_UNIT_ID
-```
-
 `PUSH_ADMIN_SECRET` is only for trusted notification automation. Send it as
 `x-push-admin-secret`; never include it in the Android app.
-
-Set the rewarded ad unit's server-side verification callback in AdMob to:
-`https://us-central1-YOUR_FIREBASE_PROJECT_ID.cloudfunctions.net/api/admob-reward`.
 
 ---
 

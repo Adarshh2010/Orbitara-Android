@@ -171,8 +171,8 @@ object OrbitaraComparisonData {
      * a story the reader is already inside is more persuasive than one they are being told.
      */
     object BrandStory {
-        const val HEADLINE = "Astrology that shows its work"
-        const val SUBHEADLINE = "Why we built Orbitara the harder way."
+        const val HEADLINE = "The last astrology super-app you'll ever need."
+        const val SUBHEADLINE = "Everything unified under one precision celestial engine."
 
         const val THE_PROBLEM =
             "Orbitara began with a bad reading. Not an unkind one — a vague one. " +

@@ -78,6 +78,7 @@ fun CosmicProfileBuildingScreen(
     var finished by remember { mutableStateOf(false) }
     var activeLightStage by remember { mutableIntStateOf(0) } // 1 = Sun, 2 = Moon, 3 = Rising
     var showSoulmateBanner by remember { mutableStateOf(false) }
+    var showBigThreeReveal by remember { mutableStateOf(false) }
 
     val year = remember(birthYear) { birthYear.toIntOrNull() ?: 2010 }
     val validDay = remember(birthDay) { if (birthDay in 1..31) birthDay else 3 }
@@ -96,10 +97,10 @@ fun CosmicProfileBuildingScreen(
     }
 
     val displayTime = remember(birthTime) {
-        if (birthTime.isBlank()) "12:24" else birthTime
+        if (birthTime.isBlank()) "12:00" else birthTime
     }
 
-    // Coordinates formatted subline: "3 Mar 2010 · 12:24 · Ghāziābād"
+    // Coordinates formatted subline: "3 Mar 2010 · 12:00 · Ghāziābād"
     val sublineText = remember(validDay, displayMonthShort, year, displayTime, displayCity) {
         "$validDay $displayMonthShort $year  ·  $displayTime  ·  $displayCity"
     }
@@ -113,7 +114,7 @@ fun CosmicProfileBuildingScreen(
     LaunchedEffect(birthPlace, birthDay, birthMonth, birthYear, birthTime) {
         val timeParts = birthTime.split(":")
         val hour = timeParts.getOrNull(0)?.filter(Char::isDigit)?.toIntOrNull() ?: 12
-        val minute = timeParts.getOrNull(1)?.filter(Char::isDigit)?.toIntOrNull() ?: 24
+        val minute = timeParts.getOrNull(1)?.filter(Char::isDigit)?.toIntOrNull() ?: 0
 
         val birthMoment = runCatching {
             java.time.LocalDateTime.of(year, validMonth, validDay, hour, minute)
@@ -199,14 +200,32 @@ fun CosmicProfileBuildingScreen(
         showSoulmateBanner = true
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.CelestialResonance)
 
-        delay(3200)
-        onNext()
+        delay(1800)
+        showBigThreeReveal = true
     }
 
-    // Orbitara Signature Celestial Obsidian Sanctuary Ground
-    Box(
-        modifier = modifier
-            .fillMaxSize()
+    AnimatedContent(
+        targetState = showBigThreeReveal,
+        transitionSpec = {
+            (fadeIn(tween(450)) + slideInHorizontally(tween(450)) { it / 3 }) togetherWith
+                (fadeOut(tween(300)) + slideOutHorizontally(tween(300)) { -it / 3 })
+        },
+        label = "profileBuildingOrReveal"
+    ) { inReveal ->
+        if (inReveal) {
+            BigThreeRevealView(
+                sunSign = sunSignName,
+                moonSign = moonSign,
+                risingSign = risingSign,
+                onComplete = onNext,
+                onSkip = onNext,
+                modifier = modifier
+            )
+        } else {
+            // Orbitara Signature Celestial Obsidian Sanctuary Ground
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
             .background(
                 Brush.verticalGradient(
                     listOf(
@@ -366,6 +385,8 @@ fun CosmicProfileBuildingScreen(
             }
 
             Spacer(modifier = Modifier.height(48.dp))
+        }
+    }
         }
     }
 }

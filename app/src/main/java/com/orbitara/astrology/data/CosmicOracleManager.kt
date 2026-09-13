@@ -92,7 +92,7 @@ object CosmicOracleManager {
             6. Use bullets ONLY when they genuinely improve readability.
             7. The no-emoji rule above applies to the follow-up questions too.
 
-            CRITICAL: At the very end of your response, provide 4 or 5 follow-up questions as a raw JSON array on a new line. Each one 3 to 6 words, 40 characters maximum, same topic, reader's own voice:
+            CRITICAL: At the very end of your response, provide 4 or 5 follow-up questions as a raw JSON array on a new line. Each one 2 to 4 words, 30 characters maximum, same topic, reader's own voice:
             ["Question 1?", "Question 2?", "Question 3?", "Question 4?"]
         """.trimIndent()
         
@@ -376,7 +376,7 @@ object CosmicOracleManager {
             return QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 4)
         }
         val prompt = "Based on this user's profile and chat history: '$chatContext', generate exactly 4 highly personalized short questions they would want to ask right now. " +
-                     "Each question must be 3 to 6 words and 40 characters maximum — they are displayed as small tappable chips, so anything longer wraps and breaks the layout. " +
+                     "Each question must be 2 to 4 words and 30 characters maximum — they are displayed as small tappable chips, so anything longer wraps and breaks the layout. " +
                      "Make all questions sound extremely simple, conversational, and human-like, as if written by a caring astrologer. " +
                      "Reply strictly with a JSON array of 4 strings."
         
@@ -680,7 +680,7 @@ object CosmicOracleManager {
             Transit windows, or Today/Transits. Never invent a placement, house, date or period. Keep each title under 24
             characters and each detail under 100 characters. Set personalised=false when no
             Verified Natal Chart block is present, say so plainly in label/limitation, and do not
-            imply a full chart reading. Follow-ups: 4 or 5 questions, 3 to 6 words each, going
+            imply a full chart reading. Follow-ups: 4 or 5 questions, 2 to 4 words each, going
             deeper into the same topic.
 
             """.trimIndent()
@@ -691,7 +691,7 @@ object CosmicOracleManager {
             FOLLOW-UP QUESTIONS (required). End your reply with 4 or 5, as a raw JSON array alone
             on the last line. Format: ["Question 1?", "Question 2?", "Question 3?", "Question 4?"]
             Rules for them:
-            - VERY SHORT. 3 to 6 words each, 40 characters maximum. They are buttons, not
+            - VERY SHORT. 2 to 4 words each, 30 characters maximum. They are buttons, not
               sentences. If it does not fit on a chip without wrapping, it is too long.
             - They must go DEEPER INTO THE SAME TOPIC you just answered. Never change subject.
             - The reader's own voice, first person, the way they would actually type it.
@@ -714,41 +714,36 @@ object CosmicOracleManager {
             AnswerShape.BRIEF_CHAT -> """
 
             Response Shape (MANDATORY — this is how the answer is displayed, not a style note):
-            If the user is sending a casual chat, greeting (e.g. "hi", "hello", "gm"), expression of affection or banter (e.g. "ily", "i love you", "you're the best", "thanks"), or general feeling (e.g. "i feel low", "i'm tired", "rough day"):
-            - Reply warmly, intimately, and conversationally in 1 or 2 messages (2-3 sentences). Meet their mood with emotional presence. Do NOT force astronomical jargon for casual banter.
+            - ABSOLUTELY NO MARKDOWN HEADERS (#, ##, ###) or bold titles. Plain text only.
+            - Write in 1 or 2 small, focused message boxes separated by $MESSAGE_BREAK alone on its own line. Keep it minimal, simple, human-like, and short.
 
-            Otherwise, if they ask an astrological question or life guidance:
-            Write exactly 2 messages separated by $MESSAGE_BREAK alone on its own line.
+            If casual banter, greeting, or general feeling:
+            - Reply in 1 warm, concise bubble (1-2 sentences).
 
-            Message 1 — THE TRUTH & PSYCHOLOGICAL CORE (50-80 words).
-            Answer the exact question in the very first sentence. Name the underlying emotional or relational reality. If they asked "when", state the season or month range right away. If they asked "will I", lean decisively into the tendency. If they asked "why", name the core dynamic.
+            Otherwise, for astrological questions:
+            Message 1 — DIRECT & HUMAN ANSWER (30-50 words):
+            Answer the user's question directly in the very first sentence. If they asked 'when' or about timing, give a highly concentrated, focused window immediately (e.g. "by late October", "within 2-3 weeks", "around mid-April 2027"). Talk like a perceptive human friend.
 
-            Message 2 — THE CHART FOUNDATION & ACTIONABLE CLARITY (60-90 words).
-            Connect this to their actual chart — name the planet, house, transit, or dasha period. Explain what it means in plain, everyday language, and give one concrete, empowering thing to do about it.
+            Message 2 — CHART GROUNDING & PRACTICAL CLARITY (35-55 words):
+            Ground this in their chart — name the planet, house, transit, or dasha period plainly. Give one quick, empowering practical takeaway.
 
-            Total budget across both messages: 120 to 170 words. Substantial, perceptive, and deeply satisfying.
+            Total across both messages: 60 to 110 words maximum. Never use a 3rd box unless strictly essential.
             Never number the messages or write "Message 1". Put $MESSAGE_BREAK only alone on its own line.
             """.trimIndent()
 
             AnswerShape.DEEP_CHAT -> """
 
             Response Shape (MANDATORY — Deep Analysis reading):
-            If the user is sending casual banter or greetings:
-            - Reply with intimate warmth, emotional grounding, and companionable depth (2-3 sentences).
+            - ABSOLUTELY NO MARKDOWN HEADERS (#, ##, ###) or bold titles. Plain text only.
+            - Write in 1 or 2 focused message boxes separated by $MESSAGE_BREAK alone on its own line. Use a 3rd box very rarely, and ONLY if the question is inherently multi-layered.
 
-            Otherwise, for astrological inquiries and life guidance:
-            Write exactly 3 distinct messages, separated by $MESSAGE_BREAK alone on its own line between each.
+            Message 1 — THE DIRECT TRUTH & TIMING (40-60 words):
+            Answer their exact question in the first sentence. If asking about timing, name the focused month, week, or season window right away with clarity and confidence.
 
-            Message 1 — THE PERCEPTIVE REVELATION (70-100 words).
-            Cut straight to the hidden pattern behind what they asked. Acknowledge what they are feeling, but illuminate the psychological blindspot or deeper motive. Direct, compassionate, and startlingly accurate.
+            Message 2 — CHART REASON & ACTIONABLE WISDOM (45-65 words):
+            Name the specific natal placement, transit, or Vimshottari dasha period driving this. Explain the practical meaning in grounded human language with a clear, empowering direction.
 
-            Message 2 — THE CHART ARCHITECTURE (90-130 words).
-            Ground the reading in their specific natal placements, active Vimshottari dasha, or current planetary transits. Explain how these specific forces create the friction or breakthrough they are experiencing right now. Speak with master-astrologer authority in plain language.
-
-            Message 3 — THE STRATEGIC PIVOT & TIMING (70-100 words).
-            Deliver concrete timing windows (e.g., "between late October and mid-December 2026") and specific, pragmatic advice. Give them a clear decision framework that leaves them feeling deeply empowered and clear-headed.
-
-            Total budget across all 3 messages: 240 to 340 words. A world-class reading worth every dollar.
+            Total budget: 80 to 130 words. Minimal, focused, perceptive, and human-like.
             Never number the messages or write "Message 1". Put $MESSAGE_BREAK only alone on its own line.
             """.trimIndent()
 

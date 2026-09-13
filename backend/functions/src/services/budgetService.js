@@ -83,7 +83,7 @@ async function claimWelcomeReading(uid) {
  * the scheduled horoscope generator must never burn a user's first impression on a
  * reading they did not ask for and may never open.
  */
-async function resolveModelForUser({ uid, isPremium, plan = 'monthly', welcomeEligible = false }) {
+async function resolveModelForUser({ uid, isPremium, plan = 'monthly', welcomeEligible = false, dailyCount = 0 }) {
   if (!isPremium) {
     if (welcomeEligible && await claimWelcomeReading(uid)) {
       return { modelId: pricing.DEEP_MODEL, tier: 'welcome', budgetRemainingUsd: 0 };
@@ -91,31 +91,22 @@ async function resolveModelForUser({ uid, isPremium, plan = 'monthly', welcomeEl
     return { modelId: pricing.STANDARD_MODEL, tier: 'standard', budgetRemainingUsd: 0 };
   }
 
-  const budgetUsd = pricing.monthlyBudgetForPlan(plan);
-  const monthId = billingMonthId();
-
-  try {
-    const snap = await budgetDocRef(uid, monthId).get();
-    const spentUsd = snap.exists ? Number(snap.data().spentUsd) || 0 : 0;
-    const remaining = budgetUsd - spentUsd;
-
-    // Require headroom for one worst-case deep call before promising the premium model.
-    if (remaining >= pricing.worstCaseCallCost(pricing.DEEP_MODEL, 'deep')) {
-      return {
-        modelId: pricing.DEEP_MODEL,
-        tier: 'premium',
-        budgetRemainingUsd: Math.round(remaining * 1000) / 1000,
-      };
-    }
+  // As per Canonical Rules:
+  // Question 1-5 of the Pro user's daily allowance: GPT-4o (DEEP_MODEL)
+  // Question 6-30: GPT-4o mini (STANDARD_MODEL)
+  if (dailyCount <= 5) {
     return {
-      modelId: pricing.STANDARD_MODEL,
-      tier: 'standard_fair_use',
-      budgetRemainingUsd: 0,
+      modelId: pricing.DEEP_MODEL,
+      tier: 'premium',
+      budgetRemainingUsd: 100, // UX compatibility: no longer constrained by USD budget
     };
-  } catch (err) {
-    console.error('[budget] read failed, defaulting to premium model:', err.message);
-    return { modelId: pricing.DEEP_MODEL, tier: 'premium', budgetRemainingUsd: budgetUsd };
   }
+
+  return {
+    modelId: pricing.STANDARD_MODEL,
+    tier: 'standard_fair_use',
+    budgetRemainingUsd: 0,
+  };
 }
 
 /** Records the estimated cost of a completed call. Never throws. */

@@ -47,10 +47,10 @@ object DeepLinkRouter {
             ?: return false
 
         return when (target) {
-            "home", "today" -> goTo(DeepLinkTab.Home)
+            "home", "today", "horoscope", "daily-card", "celestial", "natal" -> goTo(DeepLinkTab.Home)
 
             "ask" -> {
-                val question = uri.getQueryParameter("q")?.trim()
+                val question = (uri.getQueryParameter("q") ?: uri.getQueryParameter("prefill"))?.trim()
                 if (!question.isNullOrEmpty()) {
                     // Capped because this string is drawn in a text field and, if the user
                     // presses send, prefixed to a model prompt. A link carrying a page of
@@ -73,7 +73,7 @@ object DeepLinkRouter {
                 goTo(DeepLinkTab.Profile)
             }
 
-            "premium", "upgrade" -> {
+            "pro", "premium", "upgrade", "year-2027" -> {
                 SubscriptionManager.showPaywall(PaywallContext.Generic)
                 true
             }

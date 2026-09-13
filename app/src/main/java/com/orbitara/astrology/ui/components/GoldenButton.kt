@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,6 +57,7 @@ fun GoldenButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = rememberHapticFeedback()
+    var lastClickTime by remember { mutableStateOf(0L) }
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.97f else 1f,
@@ -85,7 +87,10 @@ fun GoldenButton(
         modifier = modifier
             .fillMaxWidth()
             .height(54.dp)
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
             .background(fillColor)
             .semantics { role = Role.Button }
@@ -94,8 +99,12 @@ fun GoldenButton(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = {
-                    haptic.play(HapticFeedbackType.Selection)
-                    onClick()
+                    val now = android.os.SystemClock.uptimeMillis()
+                    if (now - lastClickTime >= 350L) {
+                        lastClickTime = now
+                        haptic.play(HapticFeedbackType.Selection)
+                        onClick()
+                    }
                 },
             ),
         contentAlignment = Alignment.Center,
@@ -126,6 +135,7 @@ fun SecondaryButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = rememberHapticFeedback()
+    var lastClickTime by remember { mutableStateOf(0L) }
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.97f else 1f,
@@ -150,7 +160,10 @@ fun SecondaryButton(
         modifier = modifier
             .fillMaxWidth()
             .height(54.dp)
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
             .background(Color.Transparent)
             .border(
@@ -164,8 +177,12 @@ fun SecondaryButton(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = {
-                    haptic.play(HapticFeedbackType.Selection)
-                    onClick()
+                    val now = android.os.SystemClock.uptimeMillis()
+                    if (now - lastClickTime >= 350L) {
+                        lastClickTime = now
+                        haptic.play(HapticFeedbackType.Selection)
+                        onClick()
+                    }
                 },
             ),
         contentAlignment = Alignment.Center,
@@ -236,6 +253,7 @@ fun GoogleSignInButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = rememberHapticFeedback()
+    var lastClickTime by remember { mutableStateOf(0L) }
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.97f else 1f,
@@ -252,7 +270,10 @@ fun GoogleSignInButton(
         modifier = modifier
             .fillMaxWidth()
             .height(54.dp)
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
             .background(Color.White)
             .semantics(mergeDescendants = true) { role = Role.Button }
@@ -261,8 +282,12 @@ fun GoogleSignInButton(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = {
-                    haptic.play(HapticFeedbackType.Selection)
-                    onClick()
+                    val now = android.os.SystemClock.uptimeMillis()
+                    if (now - lastClickTime >= 350L) {
+                        lastClickTime = now
+                        haptic.play(HapticFeedbackType.Selection)
+                        onClick()
+                    }
                 },
             ),
         contentAlignment = Alignment.Center,
@@ -308,6 +333,7 @@ fun AccentButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = rememberHapticFeedback()
+    var lastClickTime by remember { mutableStateOf(0L) }
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.97f else 1f,
@@ -329,7 +355,10 @@ fun AccentButton(
         modifier = modifier
             .fillMaxWidth()
             .height(54.dp)
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
             .background(fillColor)
             .semantics { role = Role.Button }
@@ -338,8 +367,12 @@ fun AccentButton(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = {
-                    haptic.play(HapticFeedbackType.Selection)
-                    onClick()
+                    val now = android.os.SystemClock.uptimeMillis()
+                    if (now - lastClickTime >= 350L) {
+                        lastClickTime = now
+                        haptic.play(HapticFeedbackType.Selection)
+                        onClick()
+                    }
                 },
             ),
         contentAlignment = Alignment.Center,

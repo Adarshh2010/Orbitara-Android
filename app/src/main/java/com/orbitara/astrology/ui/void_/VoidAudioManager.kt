@@ -46,7 +46,7 @@ class VoidAudioManager(private val context: Context) {
      * Safe to call multiple times — only the first call creates a player.
      * Respects the system ringer mode: no audio in silent or vibrate.
      */
-    fun start(@RawRes audioRes: Int = R.raw.celestial_ambient) {
+    fun start(@RawRes audioRes: Int = R.raw.orba_piano) {
         if (player != null) return
 
         try {

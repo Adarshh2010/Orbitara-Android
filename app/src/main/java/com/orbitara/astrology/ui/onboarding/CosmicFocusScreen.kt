@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -16,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -124,12 +128,15 @@ fun CosmicFocusScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .scale(cardScale)
+                                .graphicsLayer {
+                                    scaleX = cardScale
+                                    scaleY = cardScale
+                                }
                                 .clip(shape)
-                                .background(if (isSelected) AccentGold.copy(alpha = 0.16f) else CardBackgroundSubtle)
+                                .background(if (isSelected) AccentGold.copy(alpha = 0.12f) else CardBackgroundSubtle)
                                 .border(
                                     1.dp,
-                                    if (isSelected) AccentGold else SeparatorColor.copy(alpha = 0.3f),
+                                    if (isSelected) AccentGold else SeparatorColor.copy(alpha = 0.35f),
                                     shape
                                 )
                                 .iosPressable(hapticType = HapticFeedbackType.Selection) {
@@ -139,16 +146,31 @@ fun CosmicFocusScreen(
                                         selectedOptions + option
                                     }
                                 }
-                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                                .padding(horizontal = 20.dp, vertical = 18.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
-                            Text(
-                                text = option,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = if (isSelected) LabelPrimary else LabelSecondary,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                fontSize = 16.sp
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = option,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = if (isSelected) LabelPrimary else LabelSecondary,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    fontSize = 16.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = AccentGold,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

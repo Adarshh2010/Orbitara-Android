@@ -74,6 +74,15 @@ object CosmicMotion {
     val Easing: Easing = FastOutSlowInEasing
 
     /**
+     * Modern Material 3 Expressive Motion curves.
+     * High-energy deceleration for arrivals, sheets, and expanding cards.
+     */
+    val Emphasized: Easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
+    val EmphasizedDecelerate: Easing = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
+    val EmphasizedAccelerate: Easing = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
+    val StandardDecelerate: Easing = androidx.compose.animation.core.CubicBezierEasing(0.0f, 0.0f, 0.0f, 1.0f)
+
+    /**
      * How far a control shrinks while held.
      *
      * 0.97 rather than the 0.9-ish that reads as playful. On a control the size of a button the
@@ -215,12 +224,14 @@ fun Modifier.pressable(
     haptic: HapticFeedbackType? = HapticFeedbackType.Selection,
     scaleTo: Float = CosmicMotion.PressScale,
     role: Role = Role.Button,
+    debounceMs: Long = 350L,
     onClick: () -> Unit,
 ): Modifier = composed {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val motion = LocalMotionPreferences.current
     val hapticFeedback = rememberHapticFeedback()
+    var lastClickTime by remember { mutableStateOf(0L) }
 
     val target = if (pressed && enabled) scaleTo else 1f
     val scale by animateFloatAsState(
@@ -233,15 +244,22 @@ fun Modifier.pressable(
     )
 
     this
-        .scale(scale)
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
         .clickable(
             interactionSource = interaction,
             indication = null,
             enabled = enabled,
             role = role,
         ) {
-            haptic?.let { hapticFeedback.play(it) }
-            onClick()
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastClickTime >= debounceMs) {
+                lastClickTime = now
+                haptic?.let { hapticFeedback.play(it) }
+                onClick()
+            }
         }
 }
 

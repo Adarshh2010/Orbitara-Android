@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -61,6 +62,8 @@ private val ObservatoryNavyDeep = Color(0xFF0E1626)
 
 @Composable
 fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onDismiss)
+
     val billingManager = SubscriptionManager.billingManager
     val chartPackage by billingManager?.natalChartPackage?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
@@ -497,7 +500,10 @@ private fun ShimmerGoldCta(
         modifier = Modifier
             .fillMaxWidth()
             .height(58.dp)
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(29.dp))
             .background(
                 Brush.horizontalGradient(

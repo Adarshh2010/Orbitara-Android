@@ -231,8 +231,10 @@ object PreGeneratedContent {
         val template = if (readingsForSign.isNotEmpty()) {
             readingsForSign[dayOfWeekIndex % readingsForSign.size]
         } else {
+            val whisper = cosmicWhisperForSign(sign, date)
+            val baseGuidance = dailyGuidanceBySign[sign] ?: "Keep the day simple. Focus on what strengthens your purpose and choose one useful action you can complete today."
             DailyTransitTemplate(
-                text = dailyGuidanceBySign[sign] ?: "Keep the day simple. Focus on what strengthens your purpose and choose one useful action you can complete today.",
+                text = "$whisper\n\n$baseGuidance",
                 why = "The Moon harmonizes with your ruling planetary placements, creating favorable conditions for steady progress.",
                 todo = "Spend 10 minutes in intentional reflection before diving into major commitments.",
                 mood = "Focused Clarity",
@@ -395,11 +397,15 @@ object PreGeneratedContent {
     )
 
     fun cosmicWhisper(userProfile: UserProfile, date: java.time.LocalDate = java.time.LocalDate.now()): String {
-        val sign = userProfile.zodiacSign?.name
+        val sign = userProfile.zodiacSign?.name ?: "Aries"
+        return cosmicWhisperForSign(sign, date)
+    }
+
+    private fun cosmicWhisperForSign(sign: String, date: java.time.LocalDate = java.time.LocalDate.now()): String {
         val whispers = cosmicWhispersBySign[sign] ?: listOf(
             "A calm reading is active for your sign today: protect your focus, speak clearly, and choose the action that leaves your mind lighter."
         )
-        val idx = kotlin.math.abs((date.dayOfYear + (sign?.hashCode() ?: 0)) % whispers.size)
+        val idx = kotlin.math.abs((date.dayOfYear + sign.hashCode()) % whispers.size)
         return whispers[idx]
     }
 

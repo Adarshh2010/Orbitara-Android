@@ -155,7 +155,8 @@ async function fetchProkeralaJson(path, params) {
   const token = await getProkeralaToken();
   if (!token) return null;
 
-  const url = `${PROKERALA_BASE}${path}?${new URLSearchParams(params).toString()}`;
+  const base = path.startsWith('/horoscope') ? 'https://api.prokerala.com/v2' : PROKERALA_BASE;
+  const url = `${base}${path}?${new URLSearchParams(params).toString()}`;
   const upstream = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   if (!upstream.ok) {
     if (upstream.status === 401) {

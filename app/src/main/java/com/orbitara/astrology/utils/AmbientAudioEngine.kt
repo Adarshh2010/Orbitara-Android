@@ -27,7 +27,7 @@ object AmbientAudioEngine {
     private var currentVolume = 0f
     private const val MAX_VOLUME = 0.12f // Subtle, non-intrusive ambient bed
     private var fadeJob: Job? = null
-    private val scope = CoroutineScope(Dispatchers.Main)
+    private val scope = CoroutineScope(Dispatchers.Main.immediate + kotlinx.coroutines.SupervisorJob())
 
     var isEnabled = false
     var isSuppressed = true

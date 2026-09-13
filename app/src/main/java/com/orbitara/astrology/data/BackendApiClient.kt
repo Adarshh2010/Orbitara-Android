@@ -79,7 +79,7 @@ data class AccountState(
     val compatibilityReportsGranted: Int,
     /** Reports this account has already opened. Monotonic. */
     val compatibilityReportsUsed: Int,
-    val adsRemainingToday: Int
+    val adsRemainingToday: Int = 0
 ) {
     /** Reports the user may still open. The only figure a gate should read. */
     val compatibilityReportsRemaining: Int
@@ -161,7 +161,7 @@ object BackendApiClient {
      * fabricated one would pool unrelated users under a single key.
      */
     private suspend fun Request.Builder.withStandardHeaders(): Request.Builder {
-        if (BuildConfig.DEBUG && API_KEY.isNotBlank() && API_KEY != "NO_API_KEY") {
+        if (API_KEY.isNotBlank() && API_KEY != "NO_API_KEY") {
             addHeader("x-backend-api-key", API_KEY)
         }
         AppCheckProvider.token()?.let { addHeader("X-Firebase-AppCheck", it) }
@@ -228,9 +228,8 @@ object BackendApiClient {
 
         val jsonBody = JSONObject().apply {
             put("prompt", prompt)
-            if (!boundedSystemOverride.isNullOrBlank()) put("systemOverride", boundedSystemOverride)
             if (!userName.isNullOrBlank()) put("userName", userName)
-            if (!selectedModel.isNullOrBlank()) put("model", selectedModel)
+            if (category.isNotBlank()) put("category", category)
             put("depth", if (deepAnalysis) "deep" else "brief")
             put("metered", metered)
             put("requestId", requestId)
@@ -379,27 +378,31 @@ object BackendApiClient {
                 put("generationConfig", genConfig)
             }
 
-            val request = Request.Builder()
-                .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey")
-                .addHeader("content-type", "application/json")
-                .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
-                .build()
+            val candidateModels = listOf("gemini-2.5-flash", "gemini-1.5-flash")
+            for (modelName in candidateModels) {
+                val request = Request.Builder()
+                    .url("https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey")
+                    .addHeader("content-type", "application/json")
+                    .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
 
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                val responseBody = response.body?.let(::readBounded)
-                val json = responseBody?.let { runCatching { JSONObject(it) }.getOrNull() }
-                
-                val candidates = json?.optJSONArray("candidates")
-                if (candidates != null && candidates.length() > 0) {
-                    val content = candidates.optJSONObject(0)?.optJSONObject("content")
-                    val parts = content?.optJSONArray("parts")
-                    if (parts != null && parts.length() > 0) {
-                        return parts.optJSONObject(0)?.optString("text")
+                val text = client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    val responseBody = response.body?.let(::readBounded)
+                    val json = responseBody?.let { runCatching { JSONObject(it) }.getOrNull() }
+                    val candidates = json?.optJSONArray("candidates")
+                    if (candidates != null && candidates.length() > 0) {
+                        val content = candidates.optJSONObject(0)?.optJSONObject("content")
+                        val parts = content?.optJSONArray("parts")
+                        if (parts != null && parts.length() > 0) {
+                            return@use parts.optJSONObject(0)?.optString("text")
+                        }
                     }
+                    null
                 }
-                return null
+                if (!text.isNullOrBlank()) return text
             }
+            return null
         } catch (e: Exception) {
             return null
         }

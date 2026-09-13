@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -80,7 +81,10 @@ fun LiquidGlassCard(
     }
 
     val cardModifier = modifier
-        .scale(scale)
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
         .fillMaxWidth()
         .clip(shape)
         .glassmorphicBackground(
@@ -159,7 +163,7 @@ fun IosGroupedCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(SystemDarkGrouped)
+            .background(OrbitaraTheme.colors.cardElevated)
             .border(0.8.dp, borderColor, shape),
         content = content,
     )

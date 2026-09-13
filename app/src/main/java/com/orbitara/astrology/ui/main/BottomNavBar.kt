@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -254,10 +255,15 @@ private fun BottomNavItemView(
         label = "nav_label_color"
     )
 
+    var lastClickTime by remember { mutableLongStateOf(0L) }
+
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .semantics(mergeDescendants = true) {
                 role = Role.Tab
                 selected = isSelected
@@ -266,7 +272,13 @@ private fun BottomNavItemView(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    val now = android.os.SystemClock.uptimeMillis()
+                    if (now - lastClickTime >= 200L) {
+                        lastClickTime = now
+                        onClick()
+                    }
+                },
             )
             .padding(top = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

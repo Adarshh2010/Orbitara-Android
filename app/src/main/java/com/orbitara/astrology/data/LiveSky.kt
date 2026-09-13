@@ -145,8 +145,9 @@ object LiveSkyRepository {
 
     suspend fun currentSky(userProfile: UserProfile?): LiveSkyState {
         val now = System.currentTimeMillis()
-        if (cachedSkyState != null && (now - cachedSkyTimeMs) < CACHE_DURATION_MS) {
-            return cachedSkyState!!
+        val cached = cachedSkyState
+        if (cached != null && (now - cachedSkyTimeMs) < CACHE_DURATION_MS) {
+            return cached
         }
 
         val coordinates = runCatching {

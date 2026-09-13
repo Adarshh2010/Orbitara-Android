@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.QuestionAnswer
+import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -183,7 +185,10 @@ fun ProWelcomeScreen(
                     tint = StardustGold,
                     modifier = Modifier
                         .size(52.dp)
-                        .scale(sealProgress.value),
+                        .graphicsLayer {
+                            scaleX = sealProgress.value
+                            scaleY = sealProgress.value
+                        },
                 )
             }
 
@@ -237,9 +242,9 @@ fun ProWelcomeScreen(
                     "Read against your own chart and today's transits, not your sun sign",
                 ),
                 Triple(
-                    Icons.Rounded.QuestionAnswer,
-                    "Unmetered questions, subject to fair use",
-                    "Ask as much as you like, with your chart and dasha in every answer",
+                    Icons.Rounded.SelfImprovement,
+                    "Orbitara Wellness",
+                    "Premium Sound Sanctuary and Orba relaxation tools",
                 ),
                 Triple(
                     Icons.Rounded.PictureAsPdf,

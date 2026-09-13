@@ -156,8 +156,8 @@ fun CompatibilityMatcher(
     }
     val existingPartner = remember { PartnerManager.getPartner(context) }
     var partnerName by rememberSaveable { mutableStateOf(existingPartner?.name ?: "") }
-    var partnerMonthIndex by rememberSaveable { mutableIntStateOf(if ((existingPartner?.birthMonth ?: 0) > 0) (existingPartner!!.birthMonth - 1).coerceIn(0, 11) else 0) }
-    var partnerDay by rememberSaveable { mutableStateOf(if ((existingPartner?.birthDay ?: 0) > 0) existingPartner!!.birthDay.toString() else "") }
+    var partnerMonthIndex by rememberSaveable { mutableIntStateOf(existingPartner?.birthMonth?.let { (it - 1).coerceIn(0, 11) } ?: 0) }
+    var partnerDay by rememberSaveable { mutableStateOf(existingPartner?.birthDay?.takeIf { it > 0 }?.toString().orEmpty()) }
     var partnerYear by rememberSaveable { mutableStateOf(existingPartner?.birthYear ?: "") }
     var insightText by rememberSaveable { mutableStateOf("") }
     var statusIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -576,33 +576,6 @@ private fun MatcherInput(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (!existingPartnerName.isNullOrBlank()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFFF2D55).copy(alpha = 0.12f))
-                    .border(0.8.dp, Color(0xFFFF2D55).copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Favorite,
-                        contentDescription = null,
-                        tint = Color(0xFFFF2D55),
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Connected with $existingPartnerName · Your Person",
-                        style = OrbitaraTechnical,
-                        color = AccentIvory,
-                        fontSize = 11.sp
-                    )
-                }
-            }
-        }
 
         Text(
             // Was "Two charts, read against each other." The engine reads two sun signs — see
@@ -1166,7 +1139,7 @@ private fun PersonColumn(
     accent: Color = EnergyLove,
     modifier: Modifier = Modifier,
 ) {
-    val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "✦"
+    val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "•"
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1291,9 +1264,10 @@ private fun PdfPageRenderer(
     }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        if (bitmap != null) {
+        val currentBitmap = bitmap
+        if (currentBitmap != null) {
             Image(
-                bitmap = bitmap!!.asImageBitmap(),
+                bitmap = currentBitmap.asImageBitmap(),
                 contentDescription = "Page $pageNumber",
                 modifier = Modifier
                     .fillMaxSize()
@@ -1309,7 +1283,7 @@ private fun PdfPageRenderer(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f)),
+                    .background(Color.Black.copy(alpha = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) 0.94f else 0.55f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(

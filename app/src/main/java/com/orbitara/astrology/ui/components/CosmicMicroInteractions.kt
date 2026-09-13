@@ -37,11 +37,13 @@ fun Modifier.cosmicPressable(
     enabled: Boolean = true,
     pressedScale: Float = 0.965f,
     hapticType: HapticFeedbackType = HapticFeedbackType.Selection,
+    debounceMs: Long = 350L,
     onClick: () -> Unit,
 ): Modifier = this.composed {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = rememberHapticFeedback()
+    var lastClickTime by remember { mutableStateOf(0L) }
 
     LaunchedEffect(isPressed) {
         if (isPressed && enabled) {
@@ -52,19 +54,28 @@ fun Modifier.cosmicPressable(
     val scale by animateFloatAsState(
         targetValue = if (isPressed && enabled) pressedScale else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
+            dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium
         ),
         label = "cosmic_press_scale"
     )
 
     this
-        .scale(scale)
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
         .clickable(
             enabled = enabled,
             interactionSource = interactionSource,
             indication = null,
-            onClick = onClick
+            onClick = {
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - lastClickTime >= debounceMs) {
+                    lastClickTime = now
+                    onClick()
+                }
+            }
         )
 }
 
@@ -75,11 +86,13 @@ fun Modifier.iosPressable(
     enabled: Boolean = true,
     pressedScale: Float = 0.965f,
     hapticType: HapticFeedbackType = HapticFeedbackType.Selection,
+    debounceMs: Long = 350L,
     onClick: () -> Unit,
 ): Modifier = this.cosmicPressable(
     enabled = enabled,
     pressedScale = pressedScale,
     hapticType = hapticType,
+    debounceMs = debounceMs,
     onClick = onClick
 )
 

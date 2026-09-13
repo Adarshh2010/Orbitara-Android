@@ -47,6 +47,7 @@ object VoidCopy {
     // ═══════════════════════════════════════════════════════════
 
     const val INPUT_QUESTION = "Put a stressful thought\nin the star"
+    const val INPUT_SUBTITLE = "Feeling stressed? Get your mind relaxed in 60 seconds."
     const val INPUT_PLACEHOLDER = "What's bothering you?..."
     const val INPUT_CONTINUE = "DONE"
 }

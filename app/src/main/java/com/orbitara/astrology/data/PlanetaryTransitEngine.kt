@@ -138,8 +138,9 @@ object PlanetaryTransitEngine {
         stepDays: Double = 4.0,
     ): List<SignStay> {
         val today = java.time.LocalDate.now()
-        if (cachedSignStaysDate == today && cachedSignStays != null && names == listOf("Jupiter", "Saturn")) {
-            return cachedSignStays!!
+        val cached = cachedSignStays
+        if (cachedSignStaysDate == today && cached != null && names == listOf("Jupiter", "Saturn")) {
+            return cached
         }
         val nowJd = julianDay(atMs)
         val now = currentPositions(nowJd).associateBy { it.name }

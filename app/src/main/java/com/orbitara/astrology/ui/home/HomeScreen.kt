@@ -1,7 +1,9 @@
 package com.orbitara.astrology.ui.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,6 +74,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,8 +134,24 @@ fun HomeScreen(
     val streakState by StreakManager.streakState.collectAsState()
     var showRoadmap by remember { mutableStateOf(false) }
 
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            com.orbitara.astrology.notifications.DailyNotificationManager.scheduleAllNotifications(context)
+            com.orbitara.astrology.notifications.CosmicEventNotificationScheduler.scheduleAllEventNotifications(context)
+        }
+    }
+
     LaunchedEffect(Unit) {
         StreakManager.initialize(context)
+        
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (com.orbitara.astrology.notifications.NotificationPermissionManager.getPermissionState(context) == com.orbitara.astrology.notifications.PermissionState.NOT_YET_REQUESTED) {
+                com.orbitara.astrology.notifications.NotificationPermissionManager.markPermissionRequested(context)
+                permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
     }
 
     LaunchedEffect(stableDateKey, skyReloadToken, isRefreshing) {
@@ -137,6 +159,19 @@ fun HomeScreen(
             if (isRefreshing || liveSky !is LiveSkyState.Live) {
                 if (isRefreshing) {
                     liveSky = LiveSkyState.Loading
+                    isFetchingHoroscope = true
+                    val profileSnapshot = userProfile
+                    scope.launch {
+                        val freshHoroscope = DailyHoroscopeRepository.reading(
+                            context = context,
+                            userProfile = profileSnapshot,
+                            forceRefresh = true
+                        )
+                        if (freshHoroscope != null) {
+                            dailyHoroscopeResult = freshHoroscope
+                        }
+                        isFetchingHoroscope = false
+                    }
                     delay(800)
                 }
                 LiveSkyRepository.invalidateCache()
@@ -156,6 +191,13 @@ fun HomeScreen(
         todayDateString = now.format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy"))
         cacheDateKey = stableDateKey
         
+        // Preload and cache daily readings for all 12 signs for today & tomorrow
+        scope.launch {
+            runCatching {
+                DailyHoroscopeRepository.preloadAll12SignsForWindow(context)
+            }
+        }
+
         val cachedHoroscope = DailyHoroscopeRepository.cached(context, sign.name, cacheDateKey)
         if (cachedHoroscope != null) {
             dailyHoroscopeResult = cachedHoroscope
@@ -176,6 +218,22 @@ fun HomeScreen(
 
     var showCosmicInsightSheet by remember { mutableStateOf(false) }
     var showNotificationCenterSheet by remember { mutableStateOf(false) }
+
+    val hasActiveHomeOverlay = showWeatherSheet ||
+        selectedWeatherPlanet != null ||
+        showRoadmap ||
+        showCosmicInsightSheet ||
+        showNotificationCenterSheet
+
+    BackHandler(enabled = hasActiveHomeOverlay) {
+        when {
+            selectedWeatherPlanet != null -> selectedWeatherPlanet = null
+            showWeatherSheet -> showWeatherSheet = false
+            showRoadmap -> showRoadmap = false
+            showCosmicInsightSheet -> showCosmicInsightSheet = false
+            showNotificationCenterSheet -> showNotificationCenterSheet = false
+        }
+    }
 
     var partnerRefreshTrigger by remember { mutableIntStateOf(0) }
     var isCosmicWeatherUnread by remember { mutableStateOf(UserManager.isCosmicWeatherUnread(context, cacheDateKey)) }
@@ -411,12 +469,61 @@ fun HomeScreen(
                 }
                 AppleLargeTitle(
                     title = "$greeting,\n$firstName",
-                    subtitle = transitSubtitle(liveSky, sign) ?: wittySubtitle,
+                    subtitle = "${sign.symbol} ${sign.name.uppercase()} • DAILY ALIGNMENT",
                     serifTitle = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = CosmicSpacing.Medium.dp)
                 )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Prominent Sun Sign & Transit Pills (Always visible & high contrast in both Light & Dark modes)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CosmicSpacing.Medium.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Dedicated Sun Sign Badge
+                    Surface(
+                        color = if (isDarkHome) AccentGold.copy(alpha = 0.16f) else Color(0xFF9A7B38).copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, if (isDarkHome) AccentGold.copy(alpha = 0.55f) else Color(0xFF9A7B38).copy(alpha = 0.65f))
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = "${sign.symbol} ${sign.name} Sun",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDarkHome) AccentGold else Color(0xFF7A5F20),
+                                letterSpacing = 0.6.sp
+                            )
+                        }
+                    }
+
+                    // Transit & Sky alignment pill
+                    val skySubtitle = transitSubtitle(liveSky, sign)
+                    if (!skySubtitle.isNullOrBlank()) {
+                        Surface(
+                            color = if (isDarkHome) Color(0xFF2563EB).copy(alpha = 0.15f) else Color(0xFF2563EB).copy(alpha = 0.08f),
+                            shape = RoundedCornerShape(20.dp),
+                            border = BorderStroke(0.6.dp, if (isDarkHome) Color(0xFF60A5FA).copy(alpha = 0.35f) else Color(0xFF2563EB).copy(alpha = 0.35f))
+                        ) {
+                            Text(
+                                text = skySubtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isDarkHome) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -541,7 +648,7 @@ fun HomeScreen(
                                         border = BorderStroke(0.5.dp, AccentGold.copy(alpha = 0.45f))
                                     ) {
                                         Text(
-                                            text = com.orbitara.astrology.theme.EmotionalCopy.DAILY_READING_EYEBROW,
+                                            text = "TODAY'S HOROSCOPE",
                                             style = OrbitaraEyebrow,
                                             color = AccentGold,
                                             letterSpacing = 1.5.sp,
@@ -565,6 +672,42 @@ fun HomeScreen(
                                             color = LabelTertiary,
                                             fontSize = 11.sp
                                         )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        IconButton(
+                                            onClick = {
+                                                if (isFetchingHoroscope) return@IconButton
+                                                haptic.play(HapticFeedbackType.Light)
+                                                isFetchingHoroscope = true
+                                                val profileSnapshot = userProfile
+                                                scope.launch {
+                                                    val fresh = DailyHoroscopeRepository.reading(
+                                                        context = context,
+                                                        userProfile = profileSnapshot,
+                                                        forceRefresh = true
+                                                    )
+                                                    if (fresh != null) {
+                                                        dailyHoroscopeResult = fresh
+                                                    }
+                                                    isFetchingHoroscope = false
+                                                }
+                                            },
+                                            modifier = Modifier.size(24.dp)
+                                        ) {
+                                            if (isFetchingHoroscope) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(13.dp),
+                                                    color = AccentGold,
+                                                    strokeWidth = 1.5.dp
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Refresh,
+                                                    contentDescription = "Refresh Horoscope",
+                                                    tint = LabelTertiary.copy(alpha = 0.7f),
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
 
@@ -614,6 +757,8 @@ fun HomeScreen(
                                     color = OrbitaraTheme.colors.textSecondary,
                                     lineHeight = 24.sp
                                 )
+
+
 
                                 Spacer(modifier = Modifier.height(20.dp))
 
@@ -738,7 +883,7 @@ fun HomeScreen(
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = "✦ →",
+                                            text = "• →",
                                             color = Color(0xFF0E0D14),
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold
@@ -1085,16 +1230,123 @@ fun HomeScreen(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                     }
-                    Text(
-                        text = cleanActiveText,
-                        style = androidx.compose.ui.text.TextStyle(
-                            fontFamily = OrbitaraSerifFamily,
-                            fontSize = 20.sp,
-                            lineHeight = 32.sp,
-                            letterSpacing = 0.3.sp
-                        ),
-                        color = LabelPrimary,
-                    )
+                    val isProUser = SubscriptionManager.isPremiumUser.value
+
+                    if (isProUser) {
+                        Text(
+                            text = cleanActiveText,
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontFamily = OrbitaraSerifFamily,
+                                fontSize = 20.sp,
+                                lineHeight = 32.sp,
+                                letterSpacing = 0.3.sp
+                            ),
+                            color = LabelPrimary,
+                        )
+                    } else {
+                        // Truncate to first 5 lines with radiant fade and Pro unlock CTA
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = cleanActiveText,
+                                style = androidx.compose.ui.text.TextStyle(
+                                    fontFamily = OrbitaraSerifFamily,
+                                    fontSize = 20.sp,
+                                    lineHeight = 30.sp,
+                                    letterSpacing = 0.3.sp
+                                ),
+                                maxLines = 5,
+                                overflow = TextOverflow.Clip,
+                                color = LabelPrimary,
+                                modifier = Modifier
+                                    .graphicsLayer { alpha = 0.99f }
+                                    .drawWithContent {
+                                        drawContent()
+                                        drawRect(
+                                            brush = Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.Transparent,
+                                                    SystemDarkElevated.copy(alpha = 0.75f),
+                                                    SystemDarkElevated
+                                                ),
+                                                startY = size.height * 0.45f,
+                                                endY = size.height
+                                            )
+                                        )
+                                    }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Luxury Pro Unlock Callout
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(CardBackgroundElevated)
+                                .border(1.dp, AccentGold.copy(alpha = 0.40f), RoundedCornerShape(20.dp))
+                                .padding(18.dp)
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Lock,
+                                        contentDescription = null,
+                                        tint = AccentGold,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(7.dp))
+                                    Text(
+                                        text = "DAILY READING LOCKED",
+                                        style = OrbitaraEyebrow,
+                                        color = AccentGold,
+                                        letterSpacing = 1.2.sp
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Unlock your full personalized daily horoscope, celestial transits & timing guidance with Orbitara Pro.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LabelSecondary,
+                                    textAlign = TextAlign.Center,
+                                    lineHeight = 18.sp,
+                                    fontSize = 12.5.sp
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Button(
+                                    onClick = {
+                                        haptic.play(HapticFeedbackType.Medium)
+                                        showCosmicInsightSheet = false
+                                        SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Daily Horoscope Full Reading"))
+                                    },
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = AccentGold),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(46.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Star,
+                                            contentDescription = null,
+                                            tint = SystemBlack,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Unlock with Pro →",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = SystemBlack,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     
                     Spacer(modifier = Modifier.height(28.dp))
 
@@ -1171,20 +1423,15 @@ fun HomeScreen(
                             // 4. Alignments Row: Peak Window, Lucky Color, Lucky Number
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(text = "PEAK FOCUS", style = OrbitaraEyebrow, color = LabelTertiary, maxLines = 1)
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(text = "10:30 AM – 1:00 PM", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(text = "LUCKY COLOR", style = OrbitaraEyebrow, color = LabelTertiary, maxLines = 1)
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(text = dailyHoroscopeResult?.luckyColor?.ifBlank { "Deep Gold" } ?: "Deep Gold", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(16.dp))
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(text = "LUCKY NO.", style = OrbitaraEyebrow, color = LabelTertiary, maxLines = 1)
                                     Spacer(modifier = Modifier.height(4.dp))
@@ -1248,41 +1495,106 @@ fun HomeScreen(
                         }
                         IosRowDivider()
                         // Career
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(EnergyCareer))
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(text = "Career & Discipline", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = LabelPrimary)
-                                Text(text = "Professional focus and drive", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
+                        val isProGuide = SubscriptionManager.isPremiumUser.value
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                                    .then(if (!isProGuide) Modifier.blur(6.dp) else Modifier),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(EnergyCareer))
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = "Career & Discipline", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = LabelPrimary)
+                                    Text(text = "Professional focus and drive", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
+                                }
+                                Text(
+                                    text = if (isProGuide) "${(careerScore * 100).toInt()}%" else "••%",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = EnergyCareer
+                                )
                             }
-                            Text(
-                                text = "${(careerScore * 100).toInt()}%",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = EnergyCareer
-                            )
+                            if (!isProGuide) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .background(SystemDarkBackground.copy(alpha = 0.45f))
+                                        .clickable {
+                                            haptic.play(HapticFeedbackType.Selection)
+                                            showCosmicInsightSheet = false
+                                            SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Career Sign Guide"))
+                                        }
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.CenterEnd
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(SystemDarkElevated.copy(alpha = 0.90f))
+                                            .border(0.8.dp, AccentGold.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Rounded.Lock, contentDescription = "Pro", tint = AccentGold, modifier = Modifier.size(11.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("PRO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = AccentGold, fontSize = 10.sp)
+                                    }
+                                }
+                            }
                         }
                         IosRowDivider()
                         // Finances
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(AccentGold))
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(text = "Finances & Wealth", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = LabelPrimary)
-                                Text(text = "Resource allocation and growth", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                                    .then(if (!isProGuide) Modifier.blur(6.dp) else Modifier),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(AccentGold))
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = "Finances & Wealth", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = LabelPrimary)
+                                    Text(text = "Resource allocation and growth", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
+                                }
+                                Text(
+                                    text = if (isProGuide) "${(moneyScore * 100).toInt()}%" else "••%",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AccentGold
+                                )
                             }
-                            Text(
-                                text = "${(moneyScore * 100).toInt()}%",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = AccentGold
-                            )
+                            if (!isProGuide) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .background(SystemDarkBackground.copy(alpha = 0.45f))
+                                        .clickable {
+                                            haptic.play(HapticFeedbackType.Selection)
+                                            showCosmicInsightSheet = false
+                                            SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Finances Sign Guide"))
+                                        }
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.CenterEnd
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(SystemDarkElevated.copy(alpha = 0.90f))
+                                            .border(0.8.dp, AccentGold.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Rounded.Lock, contentDescription = "Pro", tint = AccentGold, modifier = Modifier.size(11.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("PRO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = AccentGold, fontSize = 10.sp)
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -1478,10 +1790,10 @@ fun HomeScreen(
                                 val weatherSummary = when (val sky = liveSky) {
                                     is LiveSkyState.Live -> {
                                         val parts = mutableListOf<String>()
-                                        sky.planets.firstOrNull { it.isRetrograde && it.name != "Moon" }
-                                            ?.let { parts.add("${it.name} is retrograde") }
                                         sky.planets.firstOrNull { it.name == "Moon" && it.rasiName.isNotBlank() }
                                             ?.let { parts.add("Moon in ${it.rasiName}") }
+                                        sky.planets.firstOrNull { it.name == "Sun" && it.rasiName.isNotBlank() }
+                                            ?.let { parts.add("Sun in ${it.rasiName}") }
                                         if (parts.isEmpty()) "Planetary positions updated for today."
                                         else parts.joinToString(". ") + "."
                                     }
@@ -1693,17 +2005,17 @@ private fun transitSubtitle(
     val planets = (sky as? LiveSkyState.Live)?.planets ?: return null
     if (planets.isEmpty()) return null
 
-    // A body visiting the reader's own sign. Most personal, so it wins.
-    planets.firstOrNull { it.rasiName.equals(sign.name, ignoreCase = true) && it.name != "Sun" }
-        ?.let { return "${it.name} is moving through your sign" }
-
-    // A retrograde. General, but it is the transit the audience already has language for.
-    planets.firstOrNull { it.isRetrograde && it.name != "Moon" }
-        ?.let { return "${it.name} is retrograde" }
-
-    // The Moon changes sign every two and a half days, so this is never stale.
+    // The Moon changes sign every two and a half days, giving a fresh daily focus.
     planets.firstOrNull { it.name == "Moon" && it.rasiName.isNotBlank() }
         ?.let { return "Moon in ${it.rasiName} today" }
+
+    // A body visiting the reader's own sign (excluding Saturn/Sun).
+    planets.firstOrNull { it.rasiName.equals(sign.name, ignoreCase = true) && it.name != "Sun" && it.name != "Saturn" }
+        ?.let { return "${it.name} is moving through your sign" }
+
+    // Sun season
+    planets.firstOrNull { it.name == "Sun" && it.rasiName.isNotBlank() }
+        ?.let { return "Sun in ${it.rasiName} season" }
 
     return null
 }
@@ -1735,7 +2047,10 @@ private fun HoroscopeVarietyChip(label: String, onClick: () -> Unit) {
     }
     Box(
         modifier = Modifier
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(CosmicRadius.Full.dp))
             .background(chipColor.copy(alpha = 0.15f))
             .border(1.dp, chipColor.copy(alpha = 0.45f), RoundedCornerShape(CosmicRadius.Full.dp))
@@ -1981,3 +2296,205 @@ private fun MissingBirthDateRecovery(modifier: Modifier = Modifier) {
         }
     }
 }
+
+/**
+ * An haute-couture active transit cycle card displaying the exact date range,
+ * peak day callout, planetary aspect glyphs badge, and cycle progress tracker.
+ */
+@Composable
+private fun CosmicTransitPeakCard(
+    signName: String,
+    modifier: Modifier = Modifier,
+) {
+    val today = remember { java.time.LocalDate.now() }
+    val startDay = remember(today) { today.minusDays(2) }
+    val endDay = remember(today) { today.plusDays(3) }
+
+    val dateRangeText = remember(startDay, endDay) {
+        val startM = startDay.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
+        val endM = endDay.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
+        "$startM ${startDay.dayOfMonth} – $endM ${endDay.dayOfMonth}, ${today.year}"
+    }
+
+    val (aspectGlyphs, aspectTitle) = remember(signName) {
+        when (signName.lowercase().trim()) {
+            "aries", "leo", "sagittarius" -> "☉ △ ♂" to "Vital Surge"
+            "taurus", "virgo", "capricorn" -> "☿ △ ♄" to "Grounded Focus"
+            "gemini", "libra", "aquarius" -> "♀ △ ♃" to "Harmonic Expansion"
+            else -> "☽ △ ♆" to "Intuitive Alignment"
+        }
+    }
+
+    val isDarkPeak = OrbitaraTheme.colors.isDark
+    val peakBg = if (isDarkPeak) Color(0xFF131020).copy(alpha = 0.92f) else CardBackgroundElevated
+    val peakBorder = if (isDarkPeak) AccentGold.copy(alpha = 0.32f) else Color(0xFFC8AE78).copy(alpha = 0.65f)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(peakBg)
+            .border(0.7.dp, peakBorder, RoundedCornerShape(16.dp))
+            .padding(14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Header Row: Active cycle + Aspect Glyphs Badge
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text("•", fontSize = 10.sp, color = AccentGold)
+                        Text(
+                            text = "ACTIVE TRANSIT CYCLE",
+                            style = OrbitaraEyebrow,
+                            fontSize = 9.5.sp,
+                            color = AccentGold,
+                            letterSpacing = 1.5.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = dateRangeText,
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontFamily = OrbitaraSerifFamily,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = LabelPrimary
+                        )
+                    )
+                    Text(
+                        text = "(Exact Peak: Today)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AccentGold
+                    )
+                }
+
+                // Planetary Aspect Badge (like The Pattern's ♄ □ ♂)
+                Surface(
+                    color = AccentGold.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(0.6.dp, AccentGold.copy(alpha = 0.40f))
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = aspectGlyphs,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = LabelPrimary,
+                            letterSpacing = 2.sp
+                        )
+                        Text(
+                            text = aspectTitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 9.5.sp,
+                            color = AccentGold.copy(alpha = 0.9f)
+                        )
+                    }
+                }
+            }
+
+            // Transit Cycle Progress Tracker with Alive Resonance Telemetry
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val transition = rememberInfiniteTransition(label = "transit_pulse")
+                val resonancePulse by transition.animateFloat(
+                    initialValue = 0.5f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "resonancePulse"
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(12.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    // Track background
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.5.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(AccentGold.copy(alpha = 0.14f))
+                    )
+                    // Progress fill (0.65f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight(0.3f)
+                            .fillMaxWidth(0.65f)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        AccentGold.copy(alpha = 0.35f),
+                                        AccentGold.copy(alpha = 0.85f),
+                                        Color(0xFFFFDF88).copy(alpha = resonancePulse)
+                                    )
+                                )
+                            )
+                    )
+                    // Alive Peak Resonance Node at exactly 65% mark
+                    Box(
+                        modifier = Modifier.fillMaxWidth(0.65f),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Canvas(modifier = Modifier.size(12.dp)) {
+                            drawCircle(
+                                color = AccentGold.copy(alpha = 0.35f * resonancePulse),
+                                radius = 6.dp.toPx()
+                            )
+                            drawCircle(
+                                color = Color(0xFFFFDF88).copy(alpha = resonancePulse),
+                                radius = 2.8.dp.toPx()
+                            )
+                            drawCircle(
+                                color = Color.White.copy(alpha = resonancePulse),
+                                radius = 1.3.dp.toPx()
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Began 2d ago",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 9.5.sp,
+                        color = LabelTertiary
+                    )
+                    Text(
+                        text = "• Peak Resonance Today",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 9.5.sp,
+                        color = AccentGold,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = "Fades in 3d",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 9.5.sp,
+                        color = LabelTertiary
+                    )
+                }
+            }
+        }
+    }
+}
+

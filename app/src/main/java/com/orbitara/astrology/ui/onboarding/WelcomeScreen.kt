@@ -50,6 +50,12 @@ fun WelcomeScreen(
     }
 
     Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
+        // Alive Ambient Celestial Orbit System Ground (120 FPS single-pass starfield & slow planets)
+        com.orbitara.astrology.ui.components.CelestialOrbitSystem(
+            modifier = Modifier.fillMaxSize(),
+            intensity = 0.88f
+        )
+
         // Dark gradient overlay to ensure text legibility
         Box(
             modifier = Modifier
@@ -57,9 +63,9 @@ fun WelcomeScreen(
                 .background(
                     androidx.compose.ui.graphics.Brush.verticalGradient(
                         colors = listOf(
-                            SystemBlack.copy(alpha = 0.3f),
-                            SystemBlack.copy(alpha = 0.8f),
-                            SystemBlack
+                            SystemBlack.copy(alpha = 0.25f),
+                            SystemBlack.copy(alpha = 0.70f),
+                            SystemBlack.copy(alpha = 0.95f)
                         )
                     )
                 )
@@ -86,7 +92,7 @@ fun WelcomeScreen(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     com.orbitara.astrology.ui.components.CelestialMoonPlanetsVisual(
-                        size = 120.dp,
+                        size = 132.dp,
                         isDark = true,
                         modifier = Modifier.padding(bottom = 12.dp)
                     )
@@ -152,11 +158,11 @@ fun WelcomeScreen(
                 ),
             ) {
                 Text(
-                    text = "The sky knows\nall your secrets",
+                    text = "The last astrology app\nyou'll ever need.",
                     style = MaterialTheme.typography.serifDisplayMedium,
                     color = LabelPrimary,
                     textAlign = TextAlign.Center,
-                    lineHeight = 40.sp,
+                    lineHeight = 42.sp,
                 )
             }
 
@@ -167,12 +173,12 @@ fun WelcomeScreen(
                 enter = fadeIn(tween(800)),
             ) {
                 Text(
-                    text = "Your birth chart, daily horoscope, and planetary transits — all in one place.",
+                    text = "Your definitive celestial super-app. High-precision birth charts, real-time planetary transits, synastry, and live consultations — unified.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = LabelSecondary,
                     textAlign = TextAlign.Center,
                     lineHeight = 22.sp,
-                    modifier = Modifier.padding(horizontal = 20.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
 
@@ -188,12 +194,12 @@ fun WelcomeScreen(
                     modifier = Modifier.fillMaxWidth(0.92f)
                 ) {
                     GoldenButton(
-                        text = "I'm ready — show me",
+                        text = "Begin your blueprint →",
                         onClick = onNext,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Takes 60 seconds · We promise your secrets stay safe",
+                        text = "Takes 60 seconds · NASA JPL & Swiss Ephemeris Precision",
                         style = MaterialTheme.typography.labelSmall,
                         color = LabelTertiary,
                         textAlign = TextAlign.Center,

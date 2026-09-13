@@ -99,12 +99,12 @@ object ExploreFeatureCatalog {
     val ORBA = ExploreFeatureDetail(
         id = "orba",
         title = "Orba Sanctuary",
-        eyebrow = "MINDFUL HARMONIZATION",
+        eyebrow = "60-SECOND STRESS RELIEF",
         icon = Icons.Rounded.Spa,
         accentColor = Color(0xFF9A7B38),
-        summary = "Somatic cosmic breathwork synchronized to calming celestial harmonics to restore nervous system balance.",
-        astrologicalSignificance = "Transits of Mars, Uranus, and the lunar cycle often create internal tension. Guided breathwork stabilizes your biofield and restores mental equilibrium.",
-        howToUse = "Inhale and exhale in rhythm with the pulsing orb rings for 3 minutes of serene mental and spiritual centering."
+        summary = "Feeling stressed? Get your mind relaxed in 60 seconds. A gentle star-shrink meditation set to soothing, acoustic relaxing piano.",
+        astrologicalSignificance = "Planetary transits and lunar friction often create mental overload. Stilling the mind and releasing stressful thoughts into cosmic perspective restores nervous system calm.",
+        howToUse = "Type your stressful thought into the glowing star, tap Done, and breathe in rhythm as the piano plays and your thought dissolves into the universe."
     )
 
     val SOUND_SANCTUARY = ExploreFeatureDetail(

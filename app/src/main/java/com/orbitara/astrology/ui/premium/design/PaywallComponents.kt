@@ -19,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -209,7 +210,7 @@ private fun PlanRow(
     // device it read as a rendering fault right next to the price, which is the worst possible
     // place for one. The outer box has no clip, so the badge can overhang; the inner box keeps
     // the clip that the fill and the selection wash need.
-    Box(modifier = Modifier.fillMaxWidth().scale(scale)) {
+    Box(modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -348,7 +349,7 @@ private fun SelectionDot(selected: Boolean, palette: PaywallPalette) {
         Box(
             modifier = Modifier
                 .size(13.dp)
-                .scale(innerScale)
+                .graphicsLayer { scaleX = innerScale; scaleY = innerScale }
                 .clip(CircleShape)
                 .background(palette.accent),
             contentAlignment = Alignment.Center,
@@ -449,7 +450,7 @@ fun PremiumCTA(
         modifier = modifier
             .fillMaxWidth()
             .height(54.dp)
-            .scale(scale)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
             .background(baseColor)
             // The highlight, drawn once. Top-weighted and very shallow

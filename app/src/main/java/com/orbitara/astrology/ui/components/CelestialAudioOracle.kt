@@ -90,7 +90,7 @@ object CelestialAudioOracle {
         val sanitized = com.orbitara.astrology.data.DailyHoroscopeRepository.sanitizeText(text)
         val spokenText = sanitized
             .replace(Regex("[#*_`\\[\\]()]"), "")
-            .replace("✦", "")
+            .replace("•", "")
             .replace("—", ", ")
             .trim()
 

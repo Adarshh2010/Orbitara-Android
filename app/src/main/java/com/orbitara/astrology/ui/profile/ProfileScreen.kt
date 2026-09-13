@@ -3,6 +3,7 @@ package com.orbitara.astrology.ui.profile
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -103,8 +104,8 @@ fun ProfileScreen(
     var showAdminPanel by remember { mutableStateOf(false) }
     var showStreakRoadmap by remember { mutableStateOf(false) }
     var showPrintStudio by remember { mutableStateOf(false) }
+    var selectedChartStyle by remember { mutableStateOf("cosmic") }
     var showMethodology by remember { mutableStateOf(false) }
-    var showComparisonSheet by remember { mutableStateOf(false) }
 
     /**
      * Confirmed coordinates for the birth place, or null if it never resolved.
@@ -134,6 +135,7 @@ fun ProfileScreen(
     var pendingLanguageToConfirm by remember { mutableStateOf<String?>(null) }
     var showSetPartnerScreen by remember { mutableStateOf(false) }
     var showSupportDialog by remember { mutableStateOf(false) }
+    var showMakeItMakeSense by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showDeleteAccountConfirm by remember { mutableStateOf(false) }
@@ -202,12 +204,49 @@ fun ProfileScreen(
     var showPlacements by rememberSaveable { mutableStateOf(false) }
     val profileScrollState = rememberScrollState()
 
+    val hasActiveProfileOverlay = showAdminPanel ||
+        showStreakRoadmap ||
+        showSetPartnerScreen ||
+        showPrintStudio ||
+        showMethodology ||
+        showMakeItMakeSense ||
+        selectedPlanet != null ||
+        selectedHouse != null ||
+        showPlacements
+
+    BackHandler(enabled = hasActiveProfileOverlay) {
+        when {
+            selectedPlanet != null -> selectedPlanet = null
+            selectedHouse != null -> selectedHouse = null
+            showMakeItMakeSense -> showMakeItMakeSense = false
+            showPrintStudio -> showPrintStudio = false
+            showMethodology -> showMethodology = false
+            showSetPartnerScreen -> showSetPartnerScreen = false
+            showAdminPanel -> showAdminPanel = false
+            showStreakRoadmap -> showStreakRoadmap = false
+            showPlacements -> showPlacements = false
+        }
+    }
+
     val isDarkProfile = OrbitaraTheme.colors.isDark
     Box(modifier = modifier.fillMaxSize().background(if (!isDarkProfile) OrbitaraTheme.colors.canvas else Color.Transparent)) {
         if (showAdminPanel) {
             AdminPanelScreen(onBack = { showAdminPanel = false }, modifier = Modifier.fillMaxSize())
         } else if (showStreakRoadmap) {
             StreakRoadmapScreen(onClose = { showStreakRoadmap = false }, modifier = Modifier.fillMaxSize())
+        } else if (showPrintStudio && chartData != null) {
+            val printChart = chartData
+            if (printChart != null) {
+                ChartPrintStudioSheet(
+                    userProfile = userProfile,
+                    chart = printChart,
+                    chartStyle = selectedChartStyle,
+                    latitude = birthCoordinates?.latitude,
+                    longitude = birthCoordinates?.longitude,
+                    onDismissRequest = { showPrintStudio = false },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         } else {
             com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
                 isRefreshing = isRefreshing,
@@ -227,29 +266,32 @@ fun ProfileScreen(
                         .entrance(0, entrance),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val avatarModifier = Modifier
-                        .size(80.dp)
-                        .clip(CircleShape)
-                        .background(SystemDarkElevated)
-                        .clickable {
-                            adminTapCount++
-                            if (adminTapCount >= 5) {
-                                haptic.play(HapticFeedbackType.Success)
-                                showAdminPanel = true
-                                adminTapCount = 0
+                    // Alive Celestial Medallion Halo Ring
+                    CelestialAvatarHaloVisual(size = 98.dp) {
+                        val avatarModifier = Modifier
+                            .size(80.dp)
+                            .clip(CircleShape)
+                            .background(SystemDarkElevated)
+                            .clickable {
+                                adminTapCount++
+                                if (adminTapCount >= 5) {
+                                    haptic.play(HapticFeedbackType.Success)
+                                    showAdminPanel = true
+                                    adminTapCount = 0
+                                }
                             }
-                        }
 
-                    Box(
-                        modifier = avatarModifier,
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = initials,
-                            style = MaterialTheme.typography.displaySmall,
-                            color = LabelPrimary,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Box(
+                            modifier = avatarModifier,
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = initials,
+                                style = MaterialTheme.typography.displaySmall,
+                                color = LabelPrimary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(
@@ -326,8 +368,6 @@ fun ProfileScreen(
 
                 // Birth Chart section
                 if (sign != null) {
-                    var selectedChartStyle by remember { mutableStateOf("cosmic") }
-
                     // Reads ONLY the one-time unlock state. The chart and its PDF are a 
                     // separate purchase from the Pro subscription (as defined in SubscriptionManager).
                     val hasChartAccess = SubscriptionManager.hasNatalChartAccess
@@ -381,7 +421,7 @@ fun ProfileScreen(
                                 .padding(bottom = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            listOf("cosmic" to "Astrolabe Wheel", "vedic" to "Vedic Kundali").forEach { (style, label) ->
+                            listOf("cosmic" to "Astrolabe", "signs" to "Signs List", "vedic" to "Vedic Kundali").forEach { (style, label) ->
                                 // The wheel is free for everyone. Only the kundli is gated, so
                                 // every user still sees their own planets placed before being
                                 // asked for anything.
@@ -475,6 +515,13 @@ fun ProfileScreen(
                                                     onSelectHouse = {
                                                         selectedHouse = it
                                                         if (it != null) selectedPlanet = null
+                                                    }
+                                                )
+                                                "signs" -> PlacementsListDetailedView(
+                                                    natalChart = chart,
+                                                    onSelectPlanet = {
+                                                        selectedPlanet = it
+                                                        if (it != null) selectedHouse = null
                                                     }
                                                 )
                                                 // Guarded as well as toggle-gated: paid
@@ -587,43 +634,18 @@ fun ProfileScreen(
                             }
                         }
                     }
+                }
 
-
-                    // Print studio. Sits directly under the chart because that is the
-                    // moment the chart feels like an object worth owning. Rendered inside
-                    // this block so it can read the wheel/kundali toggle above: the poster
-                    // prints whichever chart the user is currently looking at.
-                    val chartForPrint = chartData
-                    if (chartForPrint != null) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        PrintStudioCallout(
-                            onClick = {
-                                haptic.play(HapticFeedbackType.Medium)
-                                showPrintStudio = true
-                            },
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        YearForecastCallout(
-                            onClick = {
-                                haptic.play(HapticFeedbackType.Medium)
-                                SubscriptionManager.showForecast2027Paywall.value = true
-                            }
-                        )
-
-                        if (showPrintStudio) {
-                            ChartPrintStudioSheet(
-                                userProfile = userProfile,
-                                chart = chartForPrint,
-                                chartStyle = selectedChartStyle,
-                                latitude = birthCoordinates?.latitude,
-                                longitude = birthCoordinates?.longitude,
-                                onDismissRequest = { showPrintStudio = false },
-                            )
-                        }
-
-                    }
+                // Print studio: Print-ready vector PDF proof
+                val chartForPrint = chartData
+                if (chartForPrint != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    PrintStudioCallout(
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Medium)
+                            showPrintStudio = true
+                        },
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(28.dp))
@@ -644,38 +666,15 @@ fun ProfileScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CalculationProvenanceCard(
-                            onClick = {
-                                haptic.play(HapticFeedbackType.Light)
-                                showMethodology = true
-                            },
-                        )
-
-                        IosGroupedCard {
-                            IosListRow(
-                                title = "Why Orbitara vs. Other Apps",
-                                subtitle = "Compare our precision against ChatGPT, Co-Star, and Astrotalk · Read our Brand Story.",
-                                leadingContent = {
-                                    IosIconBadge(
-                                        backgroundColor = AccentGold,
-                                        icon = Icons.Rounded.Verified,
-                                        contentDescription = "Precision Comparison"
-                                    )
-                                },
-                                onClick = {
-                                    haptic.play(HapticFeedbackType.Light)
-                                    showComparisonSheet = true
-                                }
-                            )
-                        }
-                    }
+                    CalculationProvenanceCard(
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Light)
+                            showMethodology = true
+                        },
+                    )
                 }
                 if (showMethodology) {
                     CalculationMethodologySheet(onDismiss = { showMethodology = false })
-                }
-                if (showComparisonSheet) {
-                    OrbitaraComparisonSheet(onDismiss = { showComparisonSheet = false })
                 }
 
                 Spacer(modifier = Modifier.height(28.dp))
@@ -1164,88 +1163,11 @@ fun ProfileScreen(
     // is five a day and the reader who dislikes the 5.30pm nudge should not have to silence
     // the morning reading to escape it.
     if (showNotificationsDialog) {
-        AlertDialog(
-            onDismissRequest = { showNotificationsDialog = false },
-            containerColor = SystemDarkElevated,
-            title = { Text("Notifications", color = LabelPrimary, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(
-                        text = "Choose which moments you want to hear from us.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LabelSecondary,
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    DailyNotificationManager.SLOTS.forEach { slot ->
-                        // Read once per slot when the dialog opens, then owned locally so the
-                        // switch responds instantly rather than waiting on a prefs round-trip.
-                        var enabled by remember(slot.type) {
-                            mutableStateOf(DailyNotificationManager.isSlotEnabled(context, slot.type))
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = slot.label,
-                                        color = LabelPrimary,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    // The actual delivery time, so the reader can decide by
-                                    // when it interrupts them rather than by its name.
-                                    Text(
-                                        text = String.format(
-                                            java.util.Locale.getDefault(),
-                                            "%02d:%02d", slot.hour, slot.minute
-                                        ),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = LabelTertiary,
-                                    )
-                                }
-                                Text(
-                                    text = slot.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = LabelSecondary,
-                                    lineHeight = 16.sp,
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            IosSwitch(
-                                checked = enabled,
-                                onCheckedChange = { next ->
-                                    enabled = next
-                                    // Applied immediately. Deferring to the next launch would
-                                    // leave an already-registered repeating alarm firing.
-                                    DailyNotificationManager.setSlotEnabled(context, slot.type, next)
-                                    // Which slot people mute first is the clearest signal of
-                                    // which interruption is not worth its cost.
-                                    AnalyticsManager.logNotificationSlotToggled(slot.type, next)
-                                }
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = "System notification permission is managed in Android settings.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = LabelTertiary,
-                        lineHeight = 15.sp,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showNotificationsDialog = false }) {
-                    Text("Done", color = AccentGold, fontWeight = FontWeight.Bold)
-                }
-            }
+        NotificationSettingsSheet(
+            onDismissRequest = { showNotificationsDialog = false }
         )
     }
+
 
     // ── 3. LANGUAGE DIALOG & CONFIRMATION ──
     if (showLanguageDialog) {
@@ -1295,8 +1217,7 @@ fun ProfileScreen(
         )
     }
 
-    if (pendingLanguageToConfirm != null) {
-        val newLang = pendingLanguageToConfirm!!
+    pendingLanguageToConfirm?.let { newLang ->
         AlertDialog(
             onDismissRequest = { pendingLanguageToConfirm = null },
             containerColor = SystemDarkElevated,
@@ -1368,6 +1289,14 @@ fun ProfileScreen(
                     Text("Close", color = LabelSecondary)
                 }
             }
+        )
+    }
+
+    // ── MAKE IT MAKE SENSE DECODED SHEET ──
+    if (showMakeItMakeSense) {
+        com.orbitara.astrology.ui.components.MakeItMakeSenseSheet(
+            chartData = chartData,
+            onDismiss = { showMakeItMakeSense = false }
         )
     }
 
@@ -1517,7 +1446,7 @@ fun ProfileScreen(
         }
 
         // Planet Detail Modal Bottom Sheet
-        if (selectedPlanet != null) {
+        selectedPlanet?.let { planet ->
             val chart = chartData
             if (chart != null) {
                 ModalBottomSheet(
@@ -1527,7 +1456,7 @@ fun ProfileScreen(
                     dragHandle = null
                 ) {
                     PlanetPlacementSheet(
-                        planet = selectedPlanet!!,
+                        planet = planet,
                         onAskOracle = { prompt ->
                             selectedPlanet = null
                             SubscriptionManager.autoSubmitQuestion.value = prompt
@@ -1540,33 +1469,41 @@ fun ProfileScreen(
         }
 
         // House Detail Modal Bottom Sheet
-        if (selectedHouse != null) {
-            val chart = chartData
-            if (chart != null) {
-                val plottedPlanets = remember(chart) { chart.plottableBodies() }
-                val planetsInHouse = remember(plottedPlanets, selectedHouse) {
-                    plottedPlanets.filter { it.house == selectedHouse }
+        selectedHouse?.let { house ->
+            val isPro = SubscriptionManager.isProUser.value || SubscriptionManager.hasNatalChartAccess
+            if (house > 5 && !isPro) {
+                LaunchedEffect(house) {
+                    selectedHouse = null
+                    SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("House $house Analysis"))
                 }
-                ModalBottomSheet(
-                    onDismissRequest = { selectedHouse = null },
-                    containerColor = SystemDarkGrouped,
-                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                    dragHandle = null
-                ) {
-                    HousePlacementSheet(
-                        house = selectedHouse!!,
-                        planetsInHouse = planetsInHouse,
-                        onSelectPlanet = {
-                            selectedHouse = null
-                            selectedPlanet = it
-                        },
-                        onAskOracle = { prompt ->
-                            selectedHouse = null
-                            SubscriptionManager.autoSubmitQuestion.value = prompt
-                            onNavigateToAsk()
-                        },
-                        onDismiss = { selectedHouse = null }
-                    )
+            } else {
+                val chart = chartData
+                if (chart != null) {
+                    val plottedPlanets = remember(chart) { chart.plottableBodies() }
+                    val planetsInHouse = remember(plottedPlanets, house) {
+                        plottedPlanets.filter { it.house == house }
+                    }
+                    ModalBottomSheet(
+                        onDismissRequest = { selectedHouse = null },
+                        containerColor = SystemDarkGrouped,
+                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                        dragHandle = null
+                    ) {
+                        HousePlacementSheet(
+                            house = house,
+                            planetsInHouse = planetsInHouse,
+                            onSelectPlanet = {
+                                selectedHouse = null
+                                selectedPlanet = it
+                            },
+                            onAskOracle = { prompt ->
+                                selectedHouse = null
+                                SubscriptionManager.autoSubmitQuestion.value = prompt
+                                onNavigateToAsk()
+                            },
+                            onDismiss = { selectedHouse = null }
+                        )
+                    }
                 }
             }
         }
@@ -1651,7 +1588,50 @@ private fun YearForecastCallout(onClick: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "8-page archival forecast · Real ephemeris · $14.99",
+                text = "28-page master annual guide · Real ephemeris · $14.99",
+                style = MaterialTheme.typography.bodySmall,
+                color = LabelSecondary,
+            )
+        }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = AccentGold,
+            modifier = Modifier.size(CosmicIconSize.Small.dp),
+        )
+    }
+}
+
+@Composable
+private fun CompatibilityReportCallout(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(CosmicRadius.Large.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = CosmicSpacing.Medium.dp)
+            .clip(shape)
+            .background(AccentGold.copy(alpha = 0.08f))
+            .border(1.dp, AccentGold.copy(alpha = 0.40f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = CosmicSpacing.Medium.dp, vertical = CosmicSpacing.Small.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Favorite,
+            contentDescription = null,
+            tint = AccentGold,
+            modifier = Modifier.size(CosmicIconSize.Medium.dp),
+        )
+        Spacer(modifier = Modifier.width(CosmicSpacing.Small.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Compatibility Field Guide",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LabelPrimary,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = "30-page bespoke relationship blueprint · $9.99",
                 style = MaterialTheme.typography.bodySmall,
                 color = LabelSecondary,
             )
@@ -2180,4 +2160,132 @@ private fun BirthDetailsEditorDialog(
             }
         }
     )
+}
+
+/**
+ * Clean, high-contrast astrological placements list matching modern editorial apps.
+ */
+@Composable
+private fun PlacementsListDetailedView(
+    natalChart: NatalChartData,
+    onSelectPlanet: (PlanetPosition?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bodies = remember(natalChart) { natalChart.plottableBodies() }
+    val ascendant = remember(natalChart) { natalChart.ascendant }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (ascendant.isNotBlank()) {
+            SignRowItem(
+                role = "ASCENDANT",
+                glyph = "AC",
+                signName = ascendant,
+                details = "Rising Point · 1st House",
+                onClick = {}
+            )
+        }
+
+        bodies.forEach { planet ->
+            SignRowItem(
+                role = planet.name.uppercase(),
+                glyph = getPlanetSymbol(planet.name),
+                signName = planet.rasiName,
+                details = "${planet.house}th House" + if (planet.degree.isNotBlank()) " · ${planet.degree}" else "",
+                onClick = { onSelectPlanet(planet) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SignRowItem(
+    role: String,
+    glyph: String,
+    signName: String,
+    details: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF141122))
+            .border(0.5.dp, Color(0xFFC8A96E).copy(alpha = 0.20f), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = glyph,
+                    fontSize = 16.sp,
+                    color = AccentGold
+                )
+                Column {
+                    Text(
+                        text = role,
+                        style = OrbitaraEyebrow,
+                        fontSize = 10.5.sp,
+                        color = AccentIvory,
+                        letterSpacing = 1.2.sp
+                    )
+                    Text(
+                        text = details,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
+                        color = LabelTertiary
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = signName,
+                    style = androidx.compose.ui.text.TextStyle(
+                        fontFamily = OrbitaraSerifFamily,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AccentGold
+                    )
+                )
+                Text(
+                    text = "›",
+                    fontSize = 16.sp,
+                    color = LabelTertiary
+                )
+            }
+        }
+    }
+}
+
+private fun getPlanetSymbol(name: String): String = when (name.lowercase().trim()) {
+    "sun" -> "☉"
+    "moon" -> "☽"
+    "mercury" -> "☿"
+    "venus" -> "♀"
+    "mars" -> "♂"
+    "jupiter" -> "♃"
+    "saturn" -> "♄"
+    "uranus" -> "♅"
+    "neptune" -> "♆"
+    "pluto" -> "♇"
+    "chiron" -> "⚷"
+    "northnode", "rahu" -> "☊"
+    "southnode", "ketu" -> "☋"
+    else -> "•"
 }

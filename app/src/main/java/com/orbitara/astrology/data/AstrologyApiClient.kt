@@ -339,8 +339,9 @@ object AstrologyApiClient {
         // alone, which never changes, so a user who flew to another timezone kept being served
         // the cached summary computed for the zone they left.
         val locationKey = ObserverLocation.zone().id
-        if (cachedTransitsSummary != null && cachedTransitsLocationKey == locationKey && currentTime < transitsExpiryTimeMs) {
-            return@withContext cachedTransitsSummary!!
+        val cached = cachedTransitsSummary
+        if (cached != null && cachedTransitsLocationKey == locationKey && currentTime < transitsExpiryTimeMs) {
+            return@withContext cached
         }
 
         val geo = ObserverLocation.current(userProfile?.birthPlace.orEmpty())
