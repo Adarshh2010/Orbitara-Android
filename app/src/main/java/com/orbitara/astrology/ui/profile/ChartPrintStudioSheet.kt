@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -112,6 +113,7 @@ fun ChartPrintStudioSheet(
     latitude: Double?,
     longitude: Double?,
     onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val haptic = rememberHapticFeedback()
@@ -255,9 +257,17 @@ fun ChartPrintStudioSheet(
 
     Dialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
-        Column(
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(DeepSpace),
+        ) {
+            Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(DeepSpace),
@@ -383,6 +393,7 @@ fun ChartPrintStudioSheet(
                 },
             )
         }
+    }
     }
 }
 
@@ -614,7 +625,12 @@ private fun StudioFooter(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(CardBackgroundSubtle)
+            .background(Color(0xFF0C0A16))
+            .border(
+                width = 0.8.dp,
+                color = SeparatorColor.copy(alpha = 0.4f),
+                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+            )
             .navigationBarsPadding()
             .padding(horizontal = CosmicSpacing.Large.dp, vertical = CosmicSpacing.Medium.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

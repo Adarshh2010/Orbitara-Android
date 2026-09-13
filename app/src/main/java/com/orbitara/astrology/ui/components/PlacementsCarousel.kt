@@ -36,7 +36,7 @@ fun PlacementsCarousel(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(horizontal = 16.dp)
     ) {
-        items(placements) { planet ->
+        items(placements, key = { it.name }) { planet ->
             val planetColor = Color(getPlanetColor(planet.name))
             
             Column(

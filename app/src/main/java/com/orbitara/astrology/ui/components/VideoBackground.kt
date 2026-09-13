@@ -43,8 +43,19 @@ fun VideoBackground(
 
     val motionPolicy = LocalMotionPolicy.current
     if (!motionPolicy.allowVideoBackground || rawResId == 0) {
-        Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-            StarfieldBackground(modifier = Modifier.matchParentSize())
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colors = listOf(
+                            SystemDarkBackground,
+                            Color(0xFF0C0A14),
+                            SystemDarkBackground
+                        )
+                    )
+                )
+        ) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -167,12 +178,6 @@ fun VideoBackground(
                 .background(overlayColor.copy(alpha = alpha.coerceIn(0f, 1f)))
         )
 
-        // Alive $1M Starfield & Shooting Star overlay atop video
-        StarfieldBackground(
-            modifier = Modifier.matchParentSize(),
-            starCount = 50,
-            showNebula = false,
-            showMeteors = true
-        )
+
     }
 }

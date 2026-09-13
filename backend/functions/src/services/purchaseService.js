@@ -1,5 +1,5 @@
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const { getAccountState, initializeUserDocSafe } = require('./creditService');
+const { getAccountState, initializeUserDocSafe } = require('./questionService');
 
 /**
  * Spends one compatibility-report entitlement.

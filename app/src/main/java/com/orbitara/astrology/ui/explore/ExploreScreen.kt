@@ -319,7 +319,7 @@ fun ExploreScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "78 cards · Rich multi-paragraph readings · No delay",
+                                text = "78 cards · Rich readings ",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = OrbitaraTheme.colors.textSecondary
                             )
@@ -905,10 +905,22 @@ fun ExploreScreen(
                             }
                         }
                     )
-                    IosRowDivider(startIndent = 58.dp)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            Text(
+                text = "ORBITARA WELLNESS",
+                style = OrbitaraEyebrow,
+                color = LabelSecondary,
+                modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
+            )
+            IosGroupedCard {
+                Column {
                     IosListRow(
                         title = "Orba",
-                        subtitle = "Cosmic breathing & stilling your mind",
+                        subtitle = "Feeling stressed? Get your mind relaxed in 60 seconds.",
                         leadingContent = {
                             IosIconBadge(
                                 backgroundColor = StardustGold,
@@ -1087,6 +1099,19 @@ fun ExploreScreen(
                         {
                             SubscriptionManager.autoSubmitQuestion.value = "What is my biggest vulnerability in intimacy?"
                             SubscriptionManager.autoCategory.value = "Love"
+                            onNavigateToAsk()
+                        }
+                    }
+                    "palmistry" -> {
+                        {
+                            activeFeatureDetail = null
+                        }
+                    }
+                    "vastu" -> {
+                        {
+                            activeFeatureDetail = null
+                            SubscriptionManager.autoSubmitQuestion.value = "Analyze the energetic layout and Vastu balance of my current living space."
+                            SubscriptionManager.autoCategory.value = "Vastu"
                             onNavigateToAsk()
                         }
                     }

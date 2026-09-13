@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Alignment
 import kotlinx.coroutines.launch
@@ -18,6 +19,7 @@ import com.orbitara.astrology.data.DeepLinkRouter
 import com.orbitara.astrology.data.DeepLinkTab
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.CosmicOracleManager
+import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.ui.home.HomeScreen
 import com.orbitara.astrology.ui.ask.AskScreen
 import com.orbitara.astrology.ui.explore.ExploreScreen
@@ -43,6 +45,7 @@ fun MainScreen(
     // activity) is in front, a plain remember drops the user back on Home when they return
     // — which reads as "the app restarted". Restoring the tab is what lets the screen they
     // left, and its own saved state, come back exactly as it was.
+    val isKeyboardOpen = WindowInsets.isImeVisible
     val destinations = remember { MainDestination.entries }
     val coroutineScope = rememberCoroutineScope()
 
@@ -61,8 +64,11 @@ fun MainScreen(
         pageCount = { destinations.size }
     )
 
-    // Synchronize pager swipe gestures to selected destination & analytics
+    var isProgrammaticScroll by remember { mutableStateOf(false) }
+
+    // Synchronize manual pager swipe gestures to selected destination & analytics
     LaunchedEffect(pagerState.currentPage) {
+        if (isProgrammaticScroll) return@LaunchedEffect
         val pageDest = destinations[pagerState.currentPage]
         if (pageDest.name != selectedDestinationName) {
             destinationHistory = destinationHistory
@@ -89,24 +95,46 @@ fun MainScreen(
             .filterNot { it == target.name }
             .plus(selectedDestination.name)
         selectedDestinationName = target.name
+        isProgrammaticScroll = true
         coroutineScope.launch {
-            pagerState.animateScrollToPage(target.ordinal)
+            try {
+                pagerState.scrollToPage(target.ordinal)
+            } finally {
+                isProgrammaticScroll = false
+            }
         }
     }
 
+    val hasActiveOverlay = SubscriptionManager.showPaywallDialog.value ||
+        SubscriptionManager.showWalletDialog.value ||
+        SubscriptionManager.showNatalChartUnlock.value ||
+        SubscriptionManager.showCompatibilityPaywall.value ||
+        SubscriptionManager.showForecast2027Paywall.value ||
+        SubscriptionManager.showProCelebrationScreen.value
+
     // Back retraces the tab route, then falls through to the system on the last one.
-    BackHandler(enabled = destinationHistory.isNotEmpty() || pagerState.currentPage != 0) {
+    BackHandler(enabled = !hasActiveOverlay && (destinationHistory.isNotEmpty() || pagerState.currentPage != 0)) {
         if (destinationHistory.isNotEmpty()) {
             val last = destinationHistory.last()
             destinationHistory = destinationHistory.dropLast(1)
             selectedDestinationName = last
             val targetIndex = destinations.indexOfFirst { it.name == last }.coerceAtLeast(0)
+            isProgrammaticScroll = true
             coroutineScope.launch {
-                pagerState.animateScrollToPage(targetIndex)
+                try {
+                    pagerState.scrollToPage(targetIndex)
+                } finally {
+                    isProgrammaticScroll = false
+                }
             }
         } else if (pagerState.currentPage != 0) {
+            isProgrammaticScroll = true
             coroutineScope.launch {
-                pagerState.animateScrollToPage(0)
+                try {
+                    pagerState.scrollToPage(0)
+                } finally {
+                    isProgrammaticScroll = false
+                }
             }
         }
     }
@@ -146,18 +174,18 @@ fun MainScreen(
 
     val isDarkMain = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
     Box(modifier = modifier.fillMaxSize().background(com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas)) {
-        if (isDarkMain) {
-            com.orbitara.astrology.ui.components.VideoBackground(
-                rawResId = com.orbitara.astrology.theme.CosmicVideo.GALAXY_GOLD,
-                modifier = Modifier.fillMaxSize(),
-                overlayColor = com.orbitara.astrology.theme.CosmicVideo.GALAXY_GOLD_SCRIM
-            )
-        }
         Box(modifier = Modifier.fillMaxSize()) {
-            // High-performance 120fps HorizontalPager with beyondViewportPageCount for zero-hitch swiping
+            // Ultra-responsive, buttery smooth 120fps HorizontalPager
             androidx.compose.foundation.pager.HorizontalPager(
                 state = pagerState,
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = 0,
+                flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
+                    state = pagerState,
+                    snapAnimationSpec = androidx.compose.animation.core.spring(
+                        dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                        stiffness = androidx.compose.animation.core.Spring.StiffnessHigh
+                    )
+                ),
                 modifier = Modifier.fillMaxSize()
             ) { page ->
                 val destination = destinations[page]
@@ -194,7 +222,6 @@ fun MainScreen(
             }
 
             // Bottom navigation overlaid on top of content (hidden when keyboard is open)
-            val isKeyboardOpen = WindowInsets.isImeVisible
             if (!isKeyboardOpen) {
                 BottomNavBar(
                     selectedDestination = destinations[pagerState.currentPage],
@@ -209,6 +236,13 @@ fun MainScreen(
 
         // Dialog overlays
         PremiumOverlayDialogs()
+
+        // 4th-Open Add Widget Banner Popup with Cross
+        com.orbitara.astrology.ui.components.AddWidgetBannerPopup(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = if (!isKeyboardOpen) 96.dp else 16.dp, start = 16.dp, end = 16.dp)
+        )
 
         // Global Floating Toast Notification Host
         com.orbitara.astrology.ui.components.OrbitaraToastHost(

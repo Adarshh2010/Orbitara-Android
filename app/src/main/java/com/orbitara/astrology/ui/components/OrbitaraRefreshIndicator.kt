@@ -82,6 +82,9 @@ fun OrbitaraRefreshIndicator(
     isRefreshing: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val isVisible = isRefreshing || state.distanceFraction > 0.01f
+    if (!isVisible) return
+
     val haptic = rememberHapticFeedback()
     val motionPolicy = LocalMotionPolicy.current
     val distanceFraction = state.distanceFraction
@@ -97,11 +100,18 @@ fun OrbitaraRefreshIndicator(
         }
     }
 
-    // Motion & Rotation States
-    val infiniteTransition = rememberInfiniteTransition(label = "AstrolabeCosmicMotion")
+    // Motion & Rotation States - only animated while actively refreshing
+    val shouldAnimateSpin = isRefreshing && !motionPolicy.reduceMotion
+    val spinningOuterRotation: Float
+    val spinningMiddleRotation: Float
+    val corePulseAlpha: Float
+    val corePulseScale: Float
+    val levitationOffset: Float
 
-    val spinningOuterRotation by if (!motionPolicy.reduceMotion) {
-        infiniteTransition.animateFloat(
+    if (shouldAnimateSpin) {
+        val infiniteTransition = rememberInfiniteTransition(label = "AstrolabeCosmicMotion")
+
+        spinningOuterRotation = infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
@@ -109,13 +119,9 @@ fun OrbitaraRefreshIndicator(
                 repeatMode = RepeatMode.Restart
             ),
             label = "SpinningOuter"
-        )
-    } else {
-        remember { mutableFloatStateOf(0f) }
-    }
+        ).value
 
-    val spinningMiddleRotation by if (!motionPolicy.reduceMotion) {
-        infiniteTransition.animateFloat(
+        spinningMiddleRotation = infiniteTransition.animateFloat(
             initialValue = 360f,
             targetValue = 0f,
             animationSpec = infiniteRepeatable(
@@ -123,13 +129,9 @@ fun OrbitaraRefreshIndicator(
                 repeatMode = RepeatMode.Restart
             ),
             label = "SpinningMiddle"
-        )
-    } else {
-        remember { mutableFloatStateOf(0f) }
-    }
+        ).value
 
-    val corePulseAlpha by if (!motionPolicy.reduceMotion) {
-        infiniteTransition.animateFloat(
+        corePulseAlpha = infiniteTransition.animateFloat(
             initialValue = 0.40f,
             targetValue = 1.0f,
             animationSpec = infiniteRepeatable(
@@ -137,13 +139,9 @@ fun OrbitaraRefreshIndicator(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "CorePulseAlpha"
-        )
-    } else {
-        remember { mutableFloatStateOf(0.85f) }
-    }
+        ).value
 
-    val corePulseScale by if (!motionPolicy.reduceMotion) {
-        infiniteTransition.animateFloat(
+        corePulseScale = infiniteTransition.animateFloat(
             initialValue = 0.85f,
             targetValue = 1.18f,
             animationSpec = infiniteRepeatable(
@@ -151,11 +149,24 @@ fun OrbitaraRefreshIndicator(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "CorePulseScale"
-        )
-    } else {
-        remember { mutableFloatStateOf(1f) }
-    }
+        ).value
 
+        levitationOffset = infiniteTransition.animateFloat(
+            initialValue = -2f,
+            targetValue = 2f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "LevitationOffset"
+        ).value
+    } else {
+        spinningOuterRotation = 0f
+        spinningMiddleRotation = 0f
+        corePulseAlpha = 0.85f
+        corePulseScale = 1f
+        levitationOffset = 0f
+    }
     // Pull Progress mapping
     // Liquid smooth iOS spring damping for pull progress
     val smoothPullProgress by animateFloatAsState(
@@ -166,9 +177,6 @@ fun OrbitaraRefreshIndicator(
         ),
         label = "smoothPullProgress"
     )
-
-    val isVisible = isRefreshing || smoothPullProgress > 0.02f
-    if (!isVisible) return
 
     val currentAlpha by animateFloatAsState(
         targetValue = if (isRefreshing) 1f else (smoothPullProgress * 1.5f).coerceIn(0f, 1f),
@@ -184,21 +192,6 @@ fun OrbitaraRefreshIndicator(
     val middleRotation = if (isRefreshing) spinningMiddleRotation else (-smoothPullProgress * 180f)
     val coreAlpha = if (isRefreshing) corePulseAlpha else (0.6f + smoothPullProgress * 0.4f).coerceIn(0f, 1f)
     val coreScale = if (isRefreshing) corePulseScale else (0.7f + smoothPullProgress * 0.3f).coerceIn(0.7f, 1f)
-
-    // Smooth elastic vertical offset with gentle levitation pulse when refreshing
-    val levitationOffset by if (isRefreshing && !motionPolicy.reduceMotion) {
-        infiniteTransition.animateFloat(
-            initialValue = -2f,
-            targetValue = 2f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(1600, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "levitation"
-        )
-    } else {
-        remember { mutableFloatStateOf(0f) }
-    }
 
     val animatedTopPadding by animateDpAsState(
         targetValue = if (isRefreshing) 26.dp else (10.dp + (smoothPullProgress * 20f).dp).coerceAtMost(42.dp),

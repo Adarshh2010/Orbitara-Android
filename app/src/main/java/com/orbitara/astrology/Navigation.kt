@@ -81,11 +81,7 @@ fun MainNavigation() {
     )
 
     val initialRoute = remember(savedProfile) {
-        if (savedProfile != null) {
-            savedProfile!!.toMainApp()
-        } else {
-            Onboarding
-        }
+        savedProfile?.toMainApp() ?: Onboarding
     }
 
     val backStack = rememberNavBackStack(initialRoute)

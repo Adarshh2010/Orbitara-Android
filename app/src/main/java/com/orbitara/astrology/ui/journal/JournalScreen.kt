@@ -153,7 +153,11 @@ fun JournalScreen(
                     contentPadding = PaddingValues(bottom = 100.dp, start = CosmicSpacing.Medium.dp, end = CosmicSpacing.Medium.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    items(entries) { entry ->
+                    items(
+                        items = entries,
+                        key = { it.id },
+                        contentType = { "journal_entry" }
+                    ) { entry ->
                         JournalCard(
                             entry = entry,
                             onLongClick = {
@@ -211,10 +215,11 @@ fun JournalScreen(
                     Button(
                         onClick = {
                             if (newEntryText.isNotBlank()) {
-                                if (editingEntryId != null) {
-                                    com.orbitara.astrology.data.JournalManager.deleteEntry(context, editingEntryId!!)
+                                val idToEdit = editingEntryId
+                                if (idToEdit != null) {
+                                    com.orbitara.astrology.data.JournalManager.deleteEntry(context, idToEdit)
                                     val updatedEntry = JournalEntry(
-                                        id = editingEntryId!!, // Keep original ID (which is the creation timestamp)
+                                        id = idToEdit, // Keep original ID (which is the creation timestamp)
                                         content = newEntryText,
                                         mood = CosmicMood.REFLECTIVE,
                                         astrologicalContext = "Edited."

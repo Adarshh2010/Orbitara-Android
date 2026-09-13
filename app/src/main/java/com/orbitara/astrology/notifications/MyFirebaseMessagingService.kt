@@ -32,16 +32,51 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             ?: remoteMessage.data["extra_auto_ask_question"]
             ?: remoteMessage.data["question"]
 
-        // Debug only. Notification copy is personalised — it names the user's sign, their
-        // streak, and sometimes the question we are about to put in front of them — so it
-        // is user content, not diagnostics, and it does not belong in a shipping log.
-        if (BuildConfig.DEBUG) {
-            Log.d(TAG, "Push received; hasAutoQuestion=${!autoQuestion.isNullOrBlank()}")
+        val rawCategory = remoteMessage.data["category"] ?: "DAILY_CARD"
+        val category = runCatching { NotificationCategory.valueOf(rawCategory) }.getOrDefault(NotificationCategory.DAILY_CARD)
+        val deepLink = remoteMessage.data["deep_link"] ?: "orbitara://home"
+        val isHighPriority = remoteMessage.data["priority"] == "HIGH" || category == NotificationCategory.CELESTIAL
+
+        // Respect quiet hours unless payload explicitly specifies a critical bypass
+        val canBypassQuiet = remoteMessage.data["bypass_quiet_hours"] == "true"
+        if (!canBypassQuiet && NotificationPreferenceManager.isCurrentlyInQuietHours(applicationContext)) {
+            Log.d(TAG, "FCM notification suppressed due to active quiet hours")
+            NotificationAnalytics.logSkipped("fcm_${category.name}", category.name, "Suppressed by quiet hours")
+            return
         }
 
-        // Display push notification using NotificationHelper
-        NotificationHelper.createNotificationChannel(applicationContext)
-        NotificationHelper.showDailyNotification(applicationContext, title, body, autoQuestion)
+        // Respect category preference
+        if (!NotificationPreferenceManager.isCategoryEnabled(applicationContext, category)) {
+            Log.d(TAG, "FCM notification suppressed: Category $category disabled by user")
+            NotificationAnalytics.logSkipped("fcm_${category.name}", category.name, "Category disabled")
+            return
+        }
+
+        val template = NotificationTemplate(
+            id = "fcm_${System.currentTimeMillis()}",
+            category = category,
+            title = title,
+            body = body,
+            deepLink = deepLink,
+            priority = if (isHighPriority) NotificationPriority.HIGH else NotificationPriority.NORMAL,
+            autoAskQuestionTemplate = autoQuestion
+        )
+
+        val personalizationContext = PersonalizationContext(
+            privacyMode = NotificationPreferenceManager.getPrivacyMode(applicationContext)
+        )
+
+        val personalized = NotificationPersonalizationEngine.personalize(
+            template = template,
+            context = personalizationContext
+        )
+
+        NotificationComposer.dispatch(
+            context = applicationContext,
+            notification = personalized,
+            template = template,
+            sourceSlot = "fcm_push"
+        )
     }
 
     companion object {

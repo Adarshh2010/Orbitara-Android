@@ -28,10 +28,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.unit.Density
 import com.orbitara.astrology.theme.AccentBlue
 import com.orbitara.astrology.theme.AccentIvory
 import com.orbitara.astrology.theme.AccentPurple
@@ -134,6 +132,11 @@ fun CelestialOrbitSystem(
         REST_PHASE
     }
 
+    // Orbit bodies — built once, from the same seed, keyed on tier so the count changes with
+    // the tier but not with recomposition.
+    val bodies = remember(tier) { buildOrbitBodies(tier.orbitBodyCount) }
+    val drawTrails = tier.allowOrbitTrails
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -166,6 +169,15 @@ fun CelestialOrbitSystem(
                 val orbitCentre = Offset(size.width * 0.5f, size.height * 0.34f)
                 val orbitUnit = size.minDimension
 
+                // Pre-compute the hairline ellipse radii per body. They do not change per
+                // frame, only per size change.
+                val bodyRadii = bodies.map { body ->
+                    OrbitRadii(
+                        rx = body.orbitRadius * orbitUnit,
+                        ry = body.orbitRadius * orbitUnit * ORBIT_TILT,
+                    )
+                }
+
                 onDrawBehind {
                     // Every state read that changes per frame happens here, inside the draw
                     // scope, so it invalidates the draw and nothing else.
@@ -183,6 +195,7 @@ fun CelestialOrbitSystem(
                     val orbitDrift = if (tier.allowScrollParallax) -scrolled * ORBIT_SCROLL_FACTOR else 0f
 
                     drawStarField(stars, phase, tilt, starDrift, a)
+                    drawOrbitSystem(bodies, bodyRadii, orbitCentre, orbitDrift, phase, a, drawTrails)
                 }
             }
     )
@@ -216,6 +229,154 @@ private const val ORBIT_SCROLL_FACTOR = 0.13f
 /** Trail geometry. Short, and behind the body — a long trail reads as a comet. */
 private const val TRAIL_SEGMENTS = 5
 private const val TRAIL_ARC_RADIANS = 0.30f
+
+// ═══════════════════════════════════════════════════════════
+//  Orbit bodies
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * One orbiting body. Everything here is a fraction or a multiplier, so the system scales with
+ * the canvas without per-frame dp-to-px conversions.
+ *
+ * @param orbitRadius fraction of [size.minDimension] — the horizontal semi-axis of the ellipse.
+ * @param speedMultiplier bodies further out orbit slower, matching Kepler's intuition.
+ * @param phaseOffset initial angle so bodies are spread around the system at rest.
+ * @param bodyRadiusDp the visible radius of the dot, in dp.
+ * @param color the body's tint; its glow uses the same hue at lower alpha.
+ */
+private class OrbitBody(
+    val orbitRadius: Float,
+    val speedMultiplier: Float,
+    val phaseOffset: Float,
+    val bodyRadiusDp: Float,
+    val color: Color,
+)
+
+/** Pre-computed horizontal and vertical semi-axes for one body's orbit. */
+private class OrbitRadii(val rx: Float, val ry: Float)
+
+
+/**
+ * Build the bodies from a fixed seed, like the star field.
+ *
+ * Colours are drawn from the theme palette — warm ivory, muted gold, slate blue, soft
+ * purple — so the system belongs to the same visual register as the rest of the app. A body
+ * that is bright green or saturated red would read as a notification dot, not as a planet.
+ */
+private fun buildOrbitBodies(count: Int): List<OrbitBody> {
+    if (count <= 0) return emptyList()
+
+    // A small, curated palette rather than random colours. Every hue here appears elsewhere
+    // in the design system, so nothing in the orbit system introduces a colour the user has
+    // not already seen.
+    val palette = listOf(
+        AccentIvory,        // Warm off-white
+        StardustGold,       // Muted gold
+        AccentBlue,         // Slate blue
+        AccentPurple,       // Antique amethyst
+        Color(0xFFD4C5A0),  // Warm sand — between ivory and gold
+    )
+
+    return List(count) { i ->
+        // Distribute bodies from inner to outer orbit. The innermost is at 0.12, the
+        // outermost at about 0.38 — all well inside the canvas.
+        val fraction = (i + 1).toFloat() / (count + 1).toFloat()
+        OrbitBody(
+            orbitRadius = 0.10f + fraction * 0.28f,
+            // Outer bodies orbit slower: the outermost takes the full ORBIT_PERIOD_MS,
+            // the innermost about 2.4× faster. The ratio is visual, not Keplerian.
+            speedMultiplier = 2.4f - fraction * 1.4f,
+            // Spread evenly, then jitter slightly so the spacing looks organic.
+            phaseOffset = TWO_PI * i / count + (i * 0.37f),
+            // Inner bodies are smaller; the outermost is the largest. Range: 2.5dp–5dp.
+            bodyRadiusDp = 2.5f + fraction * 2.5f,
+            color = palette[i % palette.size],
+        )
+    }
+}
+
+/**
+ * Draw the orbit system: hairline ellipses, optional trails, body dots, and body glows.
+ *
+ * Everything is a plain `drawCircle` / `drawOval` / `drawArc` — no `Path` allocations, no
+ * `Brush` per body. The glow around each body is three stacked translucent circles at
+ * increasing radii, which at these sizes (3–9dp) is visually identical to a `radialGradient`
+ * shader but costs no allocation.
+ */
+private fun DrawScope.drawOrbitSystem(
+    bodies: List<OrbitBody>,
+    radii: List<OrbitRadii>,
+    centre: Offset,
+    scrollDrift: Float,
+    phase: Float,
+    intensity: Float,
+    drawTrails: Boolean,
+) {
+    if (bodies.isEmpty()) return
+
+    val cx = centre.x
+    val cy = centre.y + scrollDrift
+    val d = density
+
+    bodies.forEachIndexed { i, body ->
+        val r = radii[i]
+        val angle = phase * body.speedMultiplier + body.phaseOffset
+
+        // ── Hairline orbit ellipse ──
+        // Subtle enough to read as a track rather than as a UI element.
+        drawOval(
+            color = body.color.copy(alpha = 0.06f * intensity),
+            topLeft = Offset(cx - r.rx, cy - r.ry),
+            size = Size(r.rx * 2f, r.ry * 2f),
+            style = Stroke(width = 0.5f * d),
+        )
+
+        // ── Trail (High tier only) ──
+        // A short arc of fading dots behind the body. Drawn first so the body covers
+        // the head of the trail.
+        if (drawTrails) {
+            val trailStep = TRAIL_ARC_RADIANS / TRAIL_SEGMENTS
+            for (t in 1..TRAIL_SEGMENTS) {
+                val trailAngle = angle - trailStep * t
+                val trailAlpha = (0.18f - t * 0.03f).coerceAtLeast(0.02f) * intensity
+                val tx = cx + cos(trailAngle) * r.rx
+                val ty = cy + sin(trailAngle) * r.ry
+                drawCircle(
+                    color = body.color.copy(alpha = trailAlpha),
+                    radius = body.bodyRadiusDp * d * (1f - t * 0.12f),
+                    center = Offset(tx, ty),
+                )
+            }
+        }
+
+        // ── Body position on the ellipse ──
+        val bx = cx + cos(angle) * r.rx
+        val by = cy + sin(angle) * r.ry
+        val bodyPx = body.bodyRadiusDp * d
+
+        // ── Glow: three stacked translucent circles ──
+        // At 3-9dp these are indistinguishable from a radialGradient, and they allocate
+        // nothing — which is the whole point.
+        drawCircle(
+            color = body.color.copy(alpha = 0.05f * intensity),
+            radius = bodyPx * 4f,
+            center = Offset(bx, by),
+        )
+        drawCircle(
+            color = body.color.copy(alpha = 0.10f * intensity),
+            radius = bodyPx * 2.2f,
+            center = Offset(bx, by),
+        )
+
+        // ── Body dot ──
+        drawCircle(
+            color = body.color.copy(alpha = 0.55f * intensity),
+            radius = bodyPx,
+            center = Offset(bx, by),
+        )
+    }
+}
+
 
 // ═══════════════════════════════════════════════════════════
 //  Star field
@@ -405,6 +566,3 @@ private fun rememberTiltOffset(enabled: Boolean): Offset {
  * noticed as a feature, which is the correct amount for something behind text.
  */
 private const val MAX_TILT_PX = 34f
-
-/** `Density.density` as a plain float, for the dp-to-px conversions in the draw helpers. */
-private val DrawScope.density: Float get() = (this as Density).density

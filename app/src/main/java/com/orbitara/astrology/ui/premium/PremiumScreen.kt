@@ -23,6 +23,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -93,6 +94,7 @@ import com.orbitara.astrology.utils.rememberHapticFeedback
 private enum class ProPlan(val productId: String, val title: String, val periodLabel: String) {
     Annual(SubscriptionManager.PRO_ANNUAL_PRODUCT_ID, "Yearly", "year"),
     Monthly(SubscriptionManager.PRO_MONTHLY_PRODUCT_ID, "Monthly", "month"),
+    Weekly(SubscriptionManager.PRO_WEEKLY_PRODUCT_ID, "Weekly", "week"),
 }
 
 private data class ProPaywallSlide(
@@ -119,7 +121,6 @@ private data class ProPaywallSlide(
 @Composable
 fun PremiumScreen(
     onDismiss: () -> Unit,
-    onNavigateToCredits: () -> Unit = {},
     paywallContext: PaywallContext? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -130,6 +131,8 @@ fun PremiumScreen(
     val annualPackage by billing?.yearlyProductDetails?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
     val monthlyPackage by billing?.premiumProductDetails?.collectAsState(initial = null)
+        ?: remember { mutableStateOf(null) }
+    val weeklyPackage by billing?.weeklyProductDetails?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
     val offeringsLoaded by billing?.offeringsLoaded?.collectAsState(initial = false)
         ?: remember { mutableStateOf(false) }
@@ -142,14 +145,15 @@ fun PremiumScreen(
     var completed by remember { mutableStateOf(false) }
     var showTerms by remember { mutableStateOf(false) }
 
-    val packages = remember(annualPackage, monthlyPackage) {
+    val packages = remember(annualPackage, monthlyPackage, weeklyPackage) {
         mapOf(
             ProPlan.Annual to annualPackage,
             ProPlan.Monthly to monthlyPackage,
+            ProPlan.Weekly to weeklyPackage,
         )
     }
 
-    LaunchedEffect(offeringsLoaded, annualPackage, monthlyPackage) {
+    LaunchedEffect(offeringsLoaded, annualPackage, monthlyPackage, weeklyPackage) {
         if (offeringsLoaded && packages[selectedPlan] == null) {
             packages.entries.firstOrNull { it.value != null }?.let { selectedPlan = it.key }
         }
@@ -236,6 +240,7 @@ fun PremiumScreen(
     val annualPriceStr = annualPackage?.product?.price?.formatted
     val annualPerMonth = PricingFormatter.perUnitPriceLabel(annualPackage, 12)
     val monthlyPriceStr = monthlyPackage?.product?.price?.formatted
+    val weeklyPriceStr = weeklyPackage?.product?.price?.formatted
 
     Box(
         modifier = modifier
@@ -288,10 +293,10 @@ fun PremiumScreen(
                         lightDrawable = R.drawable.paywall_sun_hero,
                     ),
                     ProPaywallSlide(
-                        tag = "PERSONAL ASTROLOGER",
-                        title = "Ask Orbitara Anything",
-                        subtitle = "Your dedicated astrologer answers every question — each deep reading naming the exact planetary placement it came from.",
-                        darkDrawable = R.drawable.orbitara_pro_webb,
+                        tag = "ORBITARA WELLNESS",
+                        title = "Sound Sanctuary & Orba",
+                        subtitle = "Premium wellness sound therapy featuring 432Hz Cosmic Healing and 528Hz Love Frequencies to align your mind and body.",
+                        darkDrawable = R.drawable.paywall_moon_hero,
                         lightDrawable = R.drawable.paywall_sun_hero,
                     ),
                     ProPaywallSlide(
@@ -330,9 +335,9 @@ fun PremiumScreen(
                         lightDrawable = R.drawable.paywall_sun_hero,
                     ),
                     ProPaywallSlide(
-                        tag = "AD-FREE SANCTUARY",
-                        title = "Pure Experience",
-                        subtitle = "A completely distraction-free, uninterrupted cosmic sanctuary — just you and the stars.",
+                        tag = "DEEP VEDIC ASTROLOGY",
+                        title = "Dasha & Transit Timelines",
+                        subtitle = "Detailed planetary periods, dasha cycles, and custom timing windows crafted for your journey.",
                         darkDrawable = R.drawable.paywall_moon_hero,
                         lightDrawable = R.drawable.paywall_sun_hero,
                     ),
@@ -354,9 +359,11 @@ fun PremiumScreen(
                 }
             }
 
-            // Haptic feedback on page change for a crisp, tactile feel
+            // Haptic feedback on user-initiated page change
             LaunchedEffect(pagerState.currentPage) {
-                haptic.play(HapticFeedbackType.Selection)
+                if (pagerState.isScrollInProgress) {
+                    haptic.play(HapticFeedbackType.Selection)
+                }
             }
 
             // ── Scrollable Body ──
@@ -373,32 +380,28 @@ fun PremiumScreen(
                     state = pagerState,
                     modifier = Modifier.fillMaxWidth(),
                     beyondViewportPageCount = 1,
+                    flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
+                        state = pagerState,
+                        snapAnimationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
+                        )
+                    ),
                 ) { page ->
                     val slide = paywallSlides[page]
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Box(
+                        com.orbitara.astrology.ui.premium.design.PaywallSlideHeroIllustration(
+                            slideIndex = page,
+                            isDark = isDark,
                             modifier = Modifier
-                                .size(210.dp)
-                                .scale(heroScale)
-                                .clip(RoundedCornerShape(32.dp))
-                                .background(
-                                    if (isDark) Color.White.copy(alpha = 0.04f)
-                                    else Color.Black.copy(alpha = 0.03f)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(
-                                    if (isDark) slide.darkDrawable else slide.lightDrawable
-                                ),
-                                contentDescription = slide.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
+                                .graphicsLayer {
+                                    scaleX = heroScale
+                                    scaleY = heroScale
+                                }
+                        )
 
                         Spacer(modifier = Modifier.height(14.dp))
 
@@ -611,7 +614,7 @@ fun PremiumScreen(
                             selectedPlan = ProPlan.Monthly
                             localError = null
                         }
-                        .padding(horizontal = 18.dp, vertical = 16.dp)
+                        .padding(horizontal = 18.dp, vertical = 14.dp)
                         .semantics {
                             role = Role.RadioButton
                             selected = isMonthlySelected
@@ -626,12 +629,67 @@ fun PremiumScreen(
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = "Billed monthly · Cancel anytime",
                             style = MaterialTheme.typography.bodySmall,
                             color = LabelSecondary,
-                            fontSize = 13.sp
+                            fontSize = 12.5.sp
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Weekly Card
+                val isWeeklySelected = selectedPlan == ProPlan.Weekly
+                val weeklyCardBg = if (isWeeklySelected) {
+                    if (isDark) Color(0xFF22263A)
+                    else Color(0xFFF3ECE0)
+                } else {
+                    if (isDark) Color(0xFF141622)
+                    else Color(0xFFFFFFFF)
+                }
+
+                val weeklyBorderColor = if (isWeeklySelected) {
+                    Color(0xFF2563EB)
+                } else {
+                    if (isDark) Color.White.copy(alpha = 0.12f)
+                    else Color.Black.copy(alpha = 0.08f)
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(weeklyCardBg)
+                        .border(1.dp, weeklyBorderColor, RoundedCornerShape(18.dp))
+                        .clickable {
+                            haptic.play(HapticFeedbackType.Selection)
+                            selectedPlan = ProPlan.Weekly
+                            localError = null
+                        }
+                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                        .semantics {
+                            role = Role.RadioButton
+                            selected = isWeeklySelected
+                        }
+                ) {
+                    Column {
+                        val weeklyTitle = if (weeklyPriceStr != null) "$weeklyPriceStr Weekly" else "Weekly Plan"
+                        Text(
+                            text = weeklyTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = LabelPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = "Billed weekly · Flexible celestial access · Cancel anytime",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LabelSecondary,
+                            fontSize = 12.5.sp
                         )
                     }
                 }
@@ -641,12 +699,40 @@ fun PremiumScreen(
                 // ── 5. Visual Feature Comparison Table (Duolingo / Revolut inspired) ──
                 PaywallComparisonTable(isDark = isDark)
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Question Packs Alternative Entry Point
+                Row(
+                    modifier = Modifier
+                        .clickable {
+                            haptic.play(HapticFeedbackType.Selection)
+                            onDismiss()
+                            SubscriptionManager.showWalletDialog.value = true
+                        }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Prefer one-time questions without subscribing? ",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LabelSecondary,
+                        fontSize = 12.5.sp
+                    )
+                    Text(
+                        text = "View Packs →",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF2563EB),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // Error notice if any
-                if (localError != null) {
+                localError?.let { err ->
                     Text(
-                        text = localError!!,
+                        text = err,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         textAlign = TextAlign.Center,
@@ -690,7 +776,10 @@ fun PremiumScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
-                        .scale(ctaScale)
+                        .graphicsLayer {
+                            scaleX = ctaScale
+                            scaleY = ctaScale
+                        }
                         .clip(RoundedCornerShape(28.dp))
                         .background(
                             Brush.horizontalGradient(

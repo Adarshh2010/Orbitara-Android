@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -101,7 +102,7 @@ sealed interface UnlockedProduct {
         override val eyebrow = "Welcome to Orbitara Pro"
         override val headline = "The whole sky\nis open"
         override val detail =
-            "Daily readings against your own chart, unmetered questions, and every " +
+            "Daily readings against your own chart, Orbitara Wellness therapies, and every " +
                 "premium reading — with no ads."
         override val primaryAction = "Start exploring"
     }
@@ -247,7 +248,7 @@ fun PremiumUnlockSuccess(
             com.orbitara.astrology.ui.premium.design.CosmicAura(
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha((t * 2f).coerceAtMost(1f)),
+                    .graphicsLayer { alpha = (t * 2f).coerceAtMost(1f) },
                 particleColor = palette.glow,
                 particleCount = 50
             )
@@ -274,7 +275,7 @@ fun PremiumUnlockSuccess(
             val copyAlpha = ((t - 0.55f) / 0.45f).coerceIn(0f, 1f)
 
             Column(
-                modifier = Modifier.alpha(copyAlpha),
+                modifier = Modifier.graphicsLayer { alpha = copyAlpha },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -326,7 +327,7 @@ fun PremiumUnlockSuccess(
                 .padding(horizontal = 28.dp, vertical = 18.dp)
                 // Enabled only once the copy is readable, so the button cannot be tapped
                 // through before the user has seen what they bought.
-                .alpha(((t - 0.7f) / 0.3f).coerceIn(0f, 1f)),
+                .graphicsLayer { alpha = ((t - 0.7f) / 0.3f).coerceIn(0f, 1f) },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             PremiumCTA(
@@ -445,7 +446,10 @@ private fun UnlockSeal(
             tint = palette.accent,
             modifier = Modifier
                 .size(38.dp)
-                .scale(sealScale),
+                .graphicsLayer {
+                    scaleX = sealScale
+                    scaleY = sealScale
+                },
         )
     }
 }

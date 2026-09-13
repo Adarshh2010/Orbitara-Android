@@ -134,40 +134,36 @@ test('no question pack undercuts Pro on price per question', () => {
 test('every question pack maps to a wallet grant and divides evenly into questions', () => {
   for (const pack of pricing.questionPackCatalog()) {
     assert.strictEqual(
-      constants.CREDIT_PRODUCTS.get(pack.productId),
-      pack.credits,
+      constants.QUESTION_PRODUCTS.get(pack.productId),
+      pack.questions,
       `${pack.productId} grant is out of sync between pricing.js and constants.js`
     );
     assert.strictEqual(
-      pack.credits % pricing.QUESTION_COST_CREDITS,
+      pack.questions % pricing.QUESTION_COST,
       0,
-      `${pack.productId} leaves stranded credits the user cannot spend`
+      `${pack.productId} leaves stranded questions the user cannot spend`
     );
   }
 });
 
 test('the free welcome grant buys a usable number of questions', () => {
-  const welcomeQuestions = Math.floor(constants.STARTING_CREDITS / constants.QUESTION_COST);
+  const welcomeQuestions = Math.floor(constants.STARTING_QUESTIONS / constants.QUESTION_COST);
   assert.ok(welcomeQuestions >= 5, 'a new user must get enough questions to feel the product');
 });
 
-test('rewarded ads cannot out-earn a subscription', () => {
-  const dailyAdCredits = constants.REWARDED_AD_CREDITS * constants.MAX_REWARDED_ADS_PER_DAY;
-  const dailyAdQuestions = dailyAdCredits / constants.QUESTION_COST;
-  assert.ok(
-    dailyAdQuestions < pricing.PRO_DAILY_QUESTION_CAP,
-    'a free user could match Pro on volume purely by watching ads'
-  );
+test('the app is completely ad-free with zero ad units', () => {
+  assert.equal(constants.REWARDED_AD_CREDITS, undefined);
+  assert.equal(constants.MAX_REWARDED_ADS_PER_DAY, undefined);
 });
 
 /** Pro must not be metered. This is the invariant the whole v2 model rests on. */
-test('no Pro plan carries a credit grant', () => {
-  const { subscriptionCreditGrantFor } = require('./subscriptionService');
+test('no Pro plan carries a question grant', () => {
+  const { subscriptionQuestionGrantFor } = require('./subscriptionService');
   for (const plan of PLAN_KEYS) {
     assert.strictEqual(
-      subscriptionCreditGrantFor(pricing.PLANS[plan].productId),
+      subscriptionQuestionGrantFor(pricing.PLANS[plan].productId),
       0,
-      `${plan} grants credits — subscribers are being metered again`
+      `${plan} grants questions — subscribers are being metered again`
     );
   }
 });

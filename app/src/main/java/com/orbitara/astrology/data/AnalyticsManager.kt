@@ -36,6 +36,22 @@ object AnalyticsManager {
             screenClass?.let { param(FirebaseAnalytics.Param.SCREEN_CLASS, it) }
         }
     }
+
+    fun logCustomEvent(eventName: String, params: Map<String, Any> = emptyMap()) {
+        if (!isInitialized) return
+        analytics.logEvent(eventName) {
+            params.forEach { (key, value) ->
+                when (value) {
+                    is String -> param(key, value)
+                    is Long -> param(key, value)
+                    is Double -> param(key, value)
+                    is Int -> param(key, value.toLong())
+                    is Boolean -> param(key, if (value) "true" else "false")
+                    else -> param(key, value.toString())
+                }
+            }
+        }
+    }
     
     // ============================================
     // User Events

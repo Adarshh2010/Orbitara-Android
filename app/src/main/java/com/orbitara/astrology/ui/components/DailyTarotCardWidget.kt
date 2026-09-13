@@ -132,10 +132,10 @@ fun DailyTarotCardWidget(
                     }
                     .clip(RoundedCornerShape(12.dp))
                     .clickable {
-                        if (!isFlipped) {
-                            haptic.play(HapticFeedbackType.CelestialResonance)
-                            SoundEffectEngine.playCardFlip()
-                            isFlipped = true
+                        haptic.play(if (!isFlipped) HapticFeedbackType.CelestialResonance else HapticFeedbackType.Light)
+                        SoundEffectEngine.playCardFlip()
+                        isFlipped = !isFlipped
+                        if (isFlipped) {
                             prefs.edit().putBoolean("revealed_$todayKey", true).apply()
                         }
                     },
@@ -202,9 +202,8 @@ fun DailyTarotCardWidget(
                             )
                             TarotCardArtwork(
                                 card = dailyCard,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(130.dp)
+                                size = 80.dp,
+                                modifier = Modifier.padding(vertical = 4.dp)
                             )
                             Text(
                                 text = dailyCard.name.uppercase(),
@@ -212,6 +211,7 @@ fun DailyTarotCardWidget(
                                 color = LabelPrimary,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 fontSize = 11.sp
                             )
                         }

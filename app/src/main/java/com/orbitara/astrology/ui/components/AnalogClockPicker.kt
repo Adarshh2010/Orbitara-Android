@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -38,9 +39,9 @@ import kotlin.math.sin
 
 @Composable
 fun AnalogClockPicker(
-    initialHour: Int = 1,
-    initialMinute: Int = 16,
-    initialIsAm: Boolean = true,
+    initialHour: Int = 12,
+    initialMinute: Int = 0,
+    initialIsAm: Boolean = false,
     onTimeChanged: (hour: Int, minute: Int, isAm: Boolean) -> Unit
 ) {
     var hour by remember { mutableIntStateOf(initialHour) }
@@ -48,16 +49,7 @@ fun AnalogClockPicker(
     var isAm by remember { mutableStateOf(initialIsAm) }
     var isAdjustingHours by remember { mutableStateOf(true) }
 
-    /**
-     * Whether the user has actually set a time on this dial.
-     *
-     * The initial hand position is a starting point for the gesture, not an answer. This
-     * used to report [initialHour]:[initialMinute] to the caller on first composition, so
-     * a user who never touched the clock had 01:16 recorded as their birth time and every
-     * house and ascendant in their chart was cast from it. Until the dial is moved there
-     * is no birth time, and the caller is told nothing rather than told a default.
-     */
-    var hasUserSetTime by remember { mutableStateOf(false) }
+    var hasUserSetTime by remember { mutableStateOf(true) }
 
     /**
      * Full strength once the dial means something; visibly provisional until then.
@@ -88,7 +80,7 @@ fun AnalogClockPicker(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.alpha(settledAlpha),
+            modifier = Modifier.graphicsLayer { alpha = settledAlpha },
         ) {
             Surface(
                 onClick = { isAdjustingHours = true },
@@ -179,7 +171,7 @@ fun AnalogClockPicker(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .alpha(settledAlpha)
+                .graphicsLayer { alpha = settledAlpha }
                 .size(240.dp)
                 .clip(CircleShape)
                 .background(Color(0xFF121524))
@@ -199,12 +191,10 @@ fun AnalogClockPicker(
 
                             hasUserSetTime = true
                             if (isAdjustingHours) {
-                                var selectedHour = (angle / 30f).toInt()
-                                if (selectedHour == 0) selectedHour = 12
-                                hour = selectedHour
+                                val selectedHour = kotlin.math.round(angle / 30f).toInt() % 12
+                                hour = if (selectedHour == 0) 12 else selectedHour
                             } else {
-                                var selectedMinute = (angle / 6f).toInt()
-                                if (selectedMinute == 60) selectedMinute = 0
+                                val selectedMinute = kotlin.math.round(angle / 6f).toInt() % 60
                                 minute = selectedMinute
                             }
                         }
@@ -222,12 +212,10 @@ fun AnalogClockPicker(
 
                             hasUserSetTime = true
                             if (isAdjustingHours) {
-                                var selectedHour = (angle / 30f).toInt()
-                                if (selectedHour == 0) selectedHour = 12
-                                hour = selectedHour
+                                val selectedHour = kotlin.math.round(angle / 30f).toInt() % 12
+                                hour = if (selectedHour == 0) 12 else selectedHour
                             } else {
-                                var selectedMinute = (angle / 6f).toInt()
-                                if (selectedMinute == 60) selectedMinute = 0
+                                val selectedMinute = kotlin.math.round(angle / 6f).toInt() % 60
                                 minute = selectedMinute
                             }
                         }

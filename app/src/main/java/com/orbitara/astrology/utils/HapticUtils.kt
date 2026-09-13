@@ -29,6 +29,21 @@ class CosmicHapticManager(private val context: Context) {
     fun play(type: HapticFeedbackType) {
         if (vibrator == null || !vibrator.hasVibrator()) return
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val predefined = when (type) {
+                HapticFeedbackType.Selection -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
+                HapticFeedbackType.Light -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
+                HapticFeedbackType.Heavy -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
+                else -> null
+            }
+            if (predefined != null) {
+                try {
+                    vibrator.vibrate(predefined)
+                    return
+                } catch (_: Exception) {}
+            }
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val effect = when (type) {
                 HapticFeedbackType.Light -> VibrationEffect.createOneShot(12L, VibrationEffect.DEFAULT_AMPLITUDE)

@@ -133,11 +133,11 @@ in the identifier.
 - [ ] Privacy policy URL live and reachable (required: the app collects birth date,
       birth time, birth location and camera images)
 - [ ] Data safety form declares — account info, precise location (birth place lookup),
-      photos (palmistry capture), device identifiers (Analytics/Crashlytics/AdMob)
-- [ ] Ads declaration set to **yes** (AdMob rewarded ads)
+      photos (palmistry capture), device identifiers (Analytics/Crashlytics)
+- [ ] Ads declaration set to **No** (Orbitara is 100% ad-free)
 - [ ] Content rating questionnaire completed
-- [ ] Target audience: not directed to children (AdMob + personalised content)
-- [ ] `app-ads.txt` published on the developer site if one is listed
+- [ ] Target audience: not directed to children (personalised astrology content)
+- [ ] Zero ads SDKs or advertising identifiers needed
 
 ---
 

@@ -71,6 +71,7 @@ object SubscriptionManager {
     private const val KEY_FORECAST_2027_UNLOCKED = "forecast_2027_unlocked"
     private const val KEY_COMPAT_REPORTS_USED = "compat_reports_used"
     private const val KEY_COMPAT_CREDITED_TXNS = "compat_credited_txns"
+    private const val KEY_LAST_DAILY_FREE_QUESTION_DATE = "last_daily_free_question_date"
 
     /**
      * Total reports ever granted to this account, from every source.
@@ -562,6 +563,7 @@ object SubscriptionManager {
             debugForceEntitlements.value = prefs.getBoolean(KEY_DEBUG_FORCE_ENTITLEMENTS, false)
         }
         reloadAccountLedger()
+        checkAndCreditDailyFreeQuestion(context)
     }
 
     /**
@@ -724,6 +726,35 @@ object SubscriptionManager {
     fun setQuestionsRemaining(tokens: Int) {
         questionsRemaining.intValue = tokens.coerceAtLeast(0)
         persist()
+    }
+
+    /**
+     * Ensures free tier users receive 1 free question daily.
+     * If a new calendar day has arrived and the user has 0 questions, credit 1 free question.
+     */
+    fun checkAndCreditDailyFreeQuestion(context: Context) {
+        if (isPremiumUser.value) return
+        val prefs = getPrefs(context)
+        val today = LocalDate.now().toString()
+        val lastDate = prefs.getString(writeKey(KEY_LAST_DAILY_FREE_QUESTION_DATE), null)
+
+        if (lastDate != today) {
+            if (questionsRemaining.intValue < 1) {
+                questionsRemaining.intValue = 1
+                persist()
+            }
+            prefs.edit().putString(writeKey(KEY_LAST_DAILY_FREE_QUESTION_DATE), today).apply()
+        }
+    }
+
+    /**
+     * Calculates the seconds remaining until midnight (when the next free daily question is credited).
+     */
+    fun getSecondsUntilMidnight(): Long {
+        val now = java.time.LocalTime.now()
+        val totalSecondsToday = now.toSecondOfDay()
+        val secondsInDay = 86400L
+        return (secondsInDay - totalSecondsToday).coerceAtLeast(0L)
     }
 
     internal fun applyAuthoritativeState(state: AccountState) {
@@ -1226,6 +1257,7 @@ object SubscriptionManager {
         setDebugForceEntitlements(true)
         isPremiumUser.value = true
         natalChartUnlocked.value = true
+        forecast2027Unlocked.value = true
         questionsRemaining.intValue = DEBUG_WALLET_TOKENS
         persist()
         debugResetCompatibilityUsage()
@@ -1242,6 +1274,7 @@ object SubscriptionManager {
         setDebugForceEntitlements(false)
         isPremiumUser.value = false
         natalChartUnlocked.value = false
+        forecast2027Unlocked.value = false
         questionsRemaining.intValue = FREE_STARTING_QUESTIONS
         persist()
         debugResetCompatibilityUsage()
@@ -1261,6 +1294,25 @@ object SubscriptionManager {
         if (!com.orbitara.astrology.BuildConfig.DEBUG) return
         natalChartUnlocked.value = value
         persist()
+    }
+
+    /** The one-time 2027 Year-Ahead Dossier ($14.99) unlock on its own. */
+    fun debugSetForecast2027Unlocked(value: Boolean) {
+        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        forecast2027Unlocked.value = value
+        persist()
+    }
+
+    /** The one-time Compatibility Blueprint Dossier ($9.99) unlock on its own. Never granted by a subscription. */
+    fun debugSetCompatibilityUnlocked(value: Boolean) {
+        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        if (value) {
+            debugResetCompatibilityUsage()
+            debugSetCompatibilityExtraCredits(DEBUG_COMPAT_REPORTS)
+        } else {
+            debugResetCompatibilityUsage()
+            debugSetCompatibilityExtraCredits(0)
+        }
     }
 
     /** Zero the spent-report counter, so the included allowance is available again. */

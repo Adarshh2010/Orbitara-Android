@@ -222,19 +222,13 @@ function currentDateId() {
 async function getAccountState(uid) {
   const db = getFirestore();
   const userRef = db.collection('users').doc(uid);
-  const { MAX_REWARDED_ADS_PER_DAY } = require('../constants');
   
   return db.runTransaction(async (transaction) => {
     const data = await initializeUserDocSafe(transaction, userRef);
 
-    const today = currentDateId();
-    const usedToday = data.adRewardDate === today
-      ? Math.max(0, Number(data.adRewardCount || 0))
-      : 0;
-    const adsRemainingToday = Math.max(0, MAX_REWARDED_ADS_PER_DAY - usedToday);
     const questions = Number(data.questions ?? data.credits ?? 0);
 
-    return { ...data, questions, credits: questions, adsRemainingToday };
+    return { ...data, questions, credits: questions, adsRemainingToday: 0 };
   });
 }
 

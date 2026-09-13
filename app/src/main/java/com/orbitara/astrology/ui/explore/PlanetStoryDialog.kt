@@ -7,7 +7,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -66,22 +67,20 @@ fun PlanetStoryDialog(
                 .fillMaxSize()
                 .background(Color.Black)
                 .pointerInput(Unit) {
-                    detectDragGestures(
-                        onDrag = { change, dragAmount ->
-                            // Swipe down to dismiss (only if significant vertical drag)
-                            if (dragAmount.y > 50 && Math.abs(dragAmount.x) < 30) {
-                                change.consume()
-                                onDismiss()
-                            }
+                    detectVerticalDragGestures { change, dragAmount ->
+                        // Swipe down to dismiss (only if significant downward vertical drag)
+                        if (dragAmount > 25f) {
+                            change.consume()
+                            onDismiss()
                         }
-                    )
+                    }
                 }
         ) {
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize()
             ) { page ->
-                val story = stories[page]
+                val story = stories.getOrNull(page) ?: return@HorizontalPager
                 val isLocked = story.isPremium && !isPremiumUser
                 
                 // Only play story if it's the active page and not locked
@@ -168,20 +167,28 @@ fun StoryPage(
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Hyper-realistic background image
-        Image(
-            painter = painterResource(id = story.backgroundImageRes),
-            contentDescription = "Cosmic Background",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (isLocked) Modifier.blur(25.dp) else Modifier)
-        )
+        if (story.backgroundImageRes != 0) {
+            Image(
+                painter = painterResource(id = story.backgroundImageRes),
+                contentDescription = "Cosmic Background",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (isLocked) Modifier.blur(25.dp) else Modifier)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF090B10))
+            )
+        }
 
         // Dim overlay to make text readable
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = if (isLocked) 0.6f else 0.4f))
+                .background(Color.Black.copy(alpha = if (isLocked) (if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) 0.92f else 0.6f) else 0.4f))
         )
 
         // Main Content Area
@@ -250,7 +257,9 @@ fun StoryPage(
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(end = 8.dp)
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp)
                         )
                         if (story.isPremium) {
                             Box(
@@ -273,7 +282,9 @@ fun StoryPage(
                         text = story.placement,
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White.copy(alpha = 0.8f),
-                        fontSize = 12.sp
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -336,8 +347,9 @@ fun StoryPage(
                     )
 
                     // Unlocked Story Text Content
-                    val currentSlide = story.slides[currentSlideIndex]
-                    Column(
+                    val currentSlide = story.slides.getOrNull(currentSlideIndex) ?: story.slides.firstOrNull()
+                    if (currentSlide != null) {
+                        Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(bottom = 40.dp, start = 16.dp, end = 16.dp),
@@ -349,7 +361,9 @@ fun StoryPage(
                             style = MaterialTheme.typography.headlineMedium,
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
@@ -357,10 +371,13 @@ fun StoryPage(
                             style = MaterialTheme.typography.bodyLarge,
                             color = Color.White.copy(alpha = 0.9f),
                             textAlign = TextAlign.Center,
-                            lineHeight = 28.sp
+                            lineHeight = 26.sp,
+                            maxLines = 8,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                } else {
+                }
+            } else {
                     // Premium Locked Overlay
                     Column(
                         modifier = Modifier.fillMaxSize(),

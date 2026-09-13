@@ -33,7 +33,8 @@ import kotlin.math.sin
 @Composable
 fun OrbitaraAstrolabeMark(
     modifier: Modifier = Modifier,
-    size: Dp = 96.dp
+    size: Dp = 96.dp,
+    color: Color? = null
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "AstrolabeMark")
 

@@ -297,7 +297,15 @@ fun SelfRatingScreen(
             textAlign = TextAlign.Center,
         )
 
-        Spacer(modifier = Modifier.height(40.dp))
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Alive Celestial Mood Resonance Aura Sphere
+        com.orbitara.astrology.ui.components.CelestialResonanceAuraVisual(
+            displayedScore = displayed,
+            size = 104.dp
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         // The readout. Sans, per the house rule in Type.kt: sans for what the user operates,
         // serif for what the user is told. This numeral is the slider talking back.

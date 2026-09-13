@@ -87,73 +87,89 @@ function createFirestoreFake(seed = {}) {
       id: path.split('/').pop(),
       path,
       collection: (name) => ({ doc: (id) => docRef(`${path}/${name}/${id}`) }),
+      async get() {
+        const data = store.get(path);
+        return {
+          exists: data !== undefined,
+          id: path.split('/').pop(),
+          data: () => (data === undefined ? undefined : { ...data }),
+        };
+      },
     };
   }
+
+  let transactionChain = Promise.resolve();
 
   const db = {
     collection: (name) => ({ doc: (id) => docRef(`${name}/${id}`) }),
 
     async runTransaction(fn) {
-      stats.transactions += 1;
-      const writes = [];
-      let sawWrite = false;
+      const execute = async () => {
+        stats.transactions += 1;
+        const writes = [];
+        let sawWrite = false;
 
-      const transaction = {
-        async get(ref) {
-          if (sawWrite) {
-            throw new Error(
-              'testFirestore: transaction read after write — Firestore requires all reads ' +
-              `before all writes (offending read: ${ref.path})`
-            );
+        const transaction = {
+          async get(ref) {
+            if (sawWrite) {
+              throw new Error(
+                'testFirestore: transaction read after write — Firestore requires all reads ' +
+                `before all writes (offending read: ${ref.path})`
+              );
+            }
+            const data = store.get(ref.path);
+            return {
+              exists: data !== undefined,
+              id: ref.id,
+              data: () => (data === undefined ? undefined : { ...data }),
+            };
+          },
+          set(ref, data, options) {
+            sawWrite = true;
+            writes.push({ kind: 'set', path: ref.path, data, merge: Boolean(options && options.merge) });
+          },
+          update(ref, data) {
+            sawWrite = true;
+            writes.push({ kind: 'update', path: ref.path, data });
+          },
+          delete(ref) {
+            sawWrite = true;
+            writes.push({ kind: 'delete', path: ref.path });
+          },
+        };
+
+        const result = await fn(transaction);
+
+        // Commit. Applied in declaration order, so a `set` earlier in the same transaction
+        // satisfies a later `update` on the same path — as in production.
+        const now = new Date('2026-09-05T00:00:00.000Z');
+        for (const write of writes) {
+          stats.writes += 1;
+          if (write.kind === 'delete') {
+            store.delete(write.path);
+            continue;
           }
-          const data = store.get(ref.path);
-          return {
-            exists: data !== undefined,
-            id: ref.id,
-            data: () => (data === undefined ? undefined : { ...data }),
-          };
-        },
-        set(ref, data, options) {
-          sawWrite = true;
-          writes.push({ kind: 'set', path: ref.path, data, merge: Boolean(options && options.merge) });
-        },
-        update(ref, data) {
-          sawWrite = true;
-          writes.push({ kind: 'update', path: ref.path, data });
-        },
-        delete(ref) {
-          sawWrite = true;
-          writes.push({ kind: 'delete', path: ref.path });
-        },
+          const existing = store.get(write.path);
+          if (write.kind === 'update') {
+            if (existing === undefined) {
+              throw new Error(
+                `testFirestore: NOT_FOUND — update() on missing document ${write.path}. ` +
+                'Real Firestore rejects this; the document must be created first.'
+              );
+            }
+            store.set(write.path, materialize({ ...existing }, write.data, now));
+            continue;
+          }
+          const base = write.merge && existing !== undefined ? { ...existing } : {};
+          store.set(write.path, materialize(base, write.data, now));
+        }
+
+        return result;
       };
 
-      const result = await fn(transaction);
-
-      // Commit. Applied in declaration order, so a `set` earlier in the same transaction
-      // satisfies a later `update` on the same path — as in production.
-      const now = new Date('2026-09-05T00:00:00.000Z');
-      for (const write of writes) {
-        stats.writes += 1;
-        if (write.kind === 'delete') {
-          store.delete(write.path);
-          continue;
-        }
-        const existing = store.get(write.path);
-        if (write.kind === 'update') {
-          if (existing === undefined) {
-            throw new Error(
-              `testFirestore: NOT_FOUND — update() on missing document ${write.path}. ` +
-              'Real Firestore rejects this; the document must be created first.'
-            );
-          }
-          store.set(write.path, materialize({ ...existing }, write.data, now));
-          continue;
-        }
-        const base = write.merge && existing !== undefined ? { ...existing } : {};
-        store.set(write.path, materialize(base, write.data, now));
-      }
-
-      return result;
+      const next = transactionChain.then(execute, execute);
+      transactionChain = next;
+      return next;
     },
   };
 

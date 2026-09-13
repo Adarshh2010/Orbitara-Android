@@ -131,6 +131,18 @@ class MainActivity : ComponentActivity() {
         // Schedule Daily Notifications
         runCatching { scheduleDailyNotifications() }
 
+        // Preload and cache daily horoscope readings for all 12 signs in background on startup (today + tomorrow window)
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                com.orbitara.astrology.data.DailyHoroscopeRepository.preloadAll12SignsForWindow(applicationContext)
+            }
+        }
+
+        // Check 4th-open milestone for Add Widget banner prompt
+        runCatching {
+            com.orbitara.astrology.widget.WidgetPromptManager.recordAppOpen(this)
+        }
+
         // No screen_view is logged here. The Activity hosts every screen in the app, so a
         // view named after it fired once per launch and outranked every real screen in the
         // report — the onboarding steps and the five tabs each log their own, and Firebase
@@ -192,13 +204,25 @@ class MainActivity : ComponentActivity() {
     private fun handleNotificationAttribution(intent: android.content.Intent?) {
         val slot = intent?.getStringExtra(
             com.orbitara.astrology.notifications.DailyNotificationReceiver.EXTRA_SOURCE_SLOT
-        ) ?: return
-        if (slot.isBlank()) return
+        ) ?: intent?.getStringExtra("source_slot") ?: ""
 
-        com.orbitara.astrology.data.AnalyticsManager.logNotificationOpened(slot)
-        intent.removeExtra(
+        val templateId = intent?.getStringExtra("notification_template_id") ?: "unknown"
+        val category = intent?.getStringExtra("notification_category") ?: "unknown"
+
+        if (slot.isNotBlank() || templateId != "unknown") {
+            com.orbitara.astrology.notifications.NotificationFrequencyController.recordNotificationOpened(this)
+            com.orbitara.astrology.notifications.NotificationAnalytics.logOpened(templateId, category, slot)
+            if (slot.isNotBlank()) {
+                com.orbitara.astrology.data.AnalyticsManager.logNotificationOpened(slot)
+            }
+        }
+
+        intent?.removeExtra(
             com.orbitara.astrology.notifications.DailyNotificationReceiver.EXTRA_SOURCE_SLOT
         )
+        intent?.removeExtra("source_slot")
+        intent?.removeExtra("notification_template_id")
+        intent?.removeExtra("notification_category")
     }
 
     private fun handleAutoAskIntent(intent: android.content.Intent?) {
@@ -223,6 +247,7 @@ class MainActivity : ComponentActivity() {
     
     override fun onResume() {
         super.onResume()
+        com.orbitara.astrology.notifications.NotificationEligibilityEngine.isAppInForeground = true
         // Re-evaluate streak and daily resets whenever app is brought to foreground (e.g. after midnight)
         com.orbitara.astrology.data.StreakManager.initialize(this)
         // Settle referrals again in case the user signed in since launch — the account
@@ -244,6 +269,11 @@ class MainActivity : ComponentActivity() {
         // See BillingManager.refreshEntitlements for why this is cheap enough to do on every
         // resume.
         com.orbitara.astrology.data.SubscriptionManager.billingManager?.refreshEntitlements()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        com.orbitara.astrology.notifications.NotificationEligibilityEngine.isAppInForeground = false
     }
 
     override fun onDestroy() {

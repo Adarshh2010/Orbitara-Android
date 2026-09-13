@@ -6,7 +6,7 @@ const {
   COMPATIBILITY_PRODUCT,
   NATAL_CHART_PRODUCT
 } = require('../constants');
-const { grantCredits, initializeUserDocSafe } = require('./creditService');
+const { grantQuestions, initializeUserDocSafe } = require('./questionService');
 
 function normalizeProductId(productId) {
   if (typeof productId !== 'string') return '';
@@ -35,7 +35,7 @@ function subscriptionPlanForProduct(productId) {
  * product must resolve to zero credits. If this ever returns non-zero again,
  * subscribers are being metered and the v2 monetization model has regressed.
  */
-function subscriptionCreditGrantFor(productId) {
+function subscriptionQuestionGrantFor(productId) {
   void subscriptionPlanForProduct(productId);
   return 0;
 }
@@ -122,10 +122,10 @@ async function reconcileRevenueCatUser(uid) {
       const pId = normalizeProductId(productId);
       const idempotencyKey = `purchase_${pId}_${transactionId}`;
       
-      const { CREDIT_PRODUCTS, COMPATIBILITY_PRODUCT, NATAL_CHART_PRODUCT } = require('../constants');
+      const { QUESTION_PRODUCTS, COMPATIBILITY_PRODUCT, NATAL_CHART_PRODUCT } = require('../constants');
       
-      if (CREDIT_PRODUCTS.has(pId)) {
-        await grantCredits(uid, CREDIT_PRODUCTS.get(pId), `Credit Purchase: ${pId}`, idempotencyKey);
+      if (QUESTION_PRODUCTS.has(pId)) {
+        await grantQuestions(uid, QUESTION_PRODUCTS.get(pId), `Question Purchase: ${pId}`, idempotencyKey);
       } else if (pId === COMPATIBILITY_PRODUCT) {
         await db.runTransaction(async (t) => {
           const ledgerDoc = await t.get(userRef.collection('ledger').doc(idempotencyKey));
@@ -179,5 +179,5 @@ module.exports = {
   reconcileRevenueCatUser,
   normalizeProductId,
   subscriptionPlanForProduct,
-  subscriptionCreditGrantFor,
+  subscriptionQuestionGrantFor,
 };

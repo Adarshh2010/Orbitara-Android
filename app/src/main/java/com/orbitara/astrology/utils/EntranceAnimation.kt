@@ -1,6 +1,7 @@
 package com.orbitara.astrology.utils
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
@@ -119,11 +120,18 @@ object EntranceMotion {
  * @param enabled false holds the screen at its final state without animating — for a screen
  *   restored from saved state, where re-animating would look like a reload.
  */
+@androidx.compose.runtime.Stable
+class EntranceProgress internal constructor(
+    internal val animatable: Animatable<Float, AnimationVector1D>
+) {
+    val value: Float get() = animatable.value
+}
+
 @Composable
 fun rememberEntranceProgress(
     key: Any? = Unit,
     enabled: Boolean = true,
-): Float {
+): EntranceProgress {
     val motion = LocalMotionPreferences.current
     val tier = LocalDeviceTier.current
 
@@ -148,7 +156,7 @@ fun rememberEntranceProgress(
         }
     }
 
-    return animatable.value
+    return remember(animatable) { EntranceProgress(animatable) }
 }
 
 /**
@@ -171,14 +179,20 @@ fun rememberEntranceProgress(
  */
 fun Modifier.entrance(
     index: Int,
-    progress: Float,
+    progress: EntranceProgress,
     drift: Dp = EntranceMotion.Drift,
-): Modifier = composedEntrance(index, progress, drift)
+): Modifier = this.then(
+    Modifier.graphicsLayer {
+        val fraction = EntranceMotion.fractionFor(index, progress.value)
+        alpha = fraction
+        translationY = (1f - fraction) * drift.toPx()
+    }
+)
 
-private fun Modifier.composedEntrance(
+fun Modifier.entrance(
     index: Int,
     progress: Float,
-    drift: Dp,
+    drift: Dp = EntranceMotion.Drift,
 ): Modifier = this.then(
     Modifier.graphicsLayer {
         val fraction = EntranceMotion.fractionFor(index, progress)

@@ -372,7 +372,7 @@ fun MoonPhaseComponent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(horizontal = 1.dp)
                 ) {
-                    items(weekTrajectory) { item ->
+                    items(weekTrajectory, key = { it.dayOfWeek }) { item ->
                         val isToday = item.dayOfWeek == "Today"
                         Box(
                             modifier = Modifier
@@ -383,7 +383,7 @@ fun MoonPhaseComponent(
                                     color = if (isToday) AccentGold.copy(alpha = 0.6f) else GlassThin,
                                     shape = RoundedCornerShape(12.dp)
                                 )
-                                .clickable {
+                                .pressable(haptic = null) {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     showLunarCalendar = true
                                 }

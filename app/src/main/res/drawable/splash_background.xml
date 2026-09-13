@@ -20,10 +20,4 @@
 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_background" />
-
-    <item
-        android:gravity="center"
-        android:width="200dp"
-        android:height="86dp"
-        android:drawable="@drawable/ic_splash_wordmark" />
 </layer-list>

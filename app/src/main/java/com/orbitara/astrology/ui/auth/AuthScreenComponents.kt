@@ -63,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -140,7 +141,7 @@ fun PremiumAuthScaffold(
                         )
                     )
                 )
-                .alpha(0.55f)
+                .graphicsLayer { alpha = 0.55f }
         )
 
         Column(
@@ -348,7 +349,10 @@ fun PremiumPasswordToggle(
         modifier = Modifier
             .padding(end = 10.dp)
             .size(34.dp)
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(CircleShape)
             .background(SystemDarkGrouped.copy(alpha = 0.72f))
             .clickable(

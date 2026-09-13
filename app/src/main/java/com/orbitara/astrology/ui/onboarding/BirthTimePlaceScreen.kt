@@ -43,6 +43,8 @@ import com.orbitara.astrology.data.GeoLocationProvider
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.ui.components.CelestialAstrolabeVisual
+import com.orbitara.astrology.ui.components.CelestialCityBeaconVisual
 import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -89,7 +91,7 @@ fun BirthTimePlaceScreen(
     val scrollState = rememberScrollState()
 
     var selectedHour by rememberSaveable { mutableIntStateOf(12) }
-    var selectedMinute by rememberSaveable { mutableIntStateOf(24) }
+    var selectedMinute by rememberSaveable { mutableIntStateOf(0) }
     var selectedAmPm by rememberSaveable { mutableIntStateOf(2) } // 2 = PM
     var birthPlace by rememberSaveable { mutableStateOf(initialPlace.ifBlank { "Amsterdam, Netherlands" }) }
     var isTimeKnown by rememberSaveable { mutableStateOf(true) }
@@ -199,9 +201,21 @@ fun BirthTimePlaceScreen(
                     .weight(1f)
                     .verticalScroll(scrollState)
             ) {
+                // Alive Celestial Astrolabe & Meridian Horizon Illustration
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CelestialAstrolabeVisual(
+                        size = 118.dp
+                    )
+                }
+
                 // Primary Title
                 Text(
-                    text = "Where were you born?",
+                    text = "When & where were you born?",
                     fontFamily = OrbitaraSerifFamily,
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Normal,
@@ -220,7 +234,76 @@ fun BirthTimePlaceScreen(
                     lineHeight = 24.sp,
                 )
 
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // ── TIME OF ARRIVAL (Tactile Analog Clock Dial) ──
+                Text(
+                    text = "TIME OF ARRIVAL",
+                    style = OrbitaraEyebrow,
+                    color = AccentGold,
+                    letterSpacing = 1.5.sp,
+                    fontSize = 11.sp,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                AnimatedVisibility(
+                    visible = isTimeKnown,
+                    enter = fadeIn(tween(250)) + expandVertically(),
+                    exit = fadeOut(tween(200)) + shrinkVertically()
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        com.orbitara.astrology.ui.components.AnalogClockPicker(
+                            initialHour = selectedHour,
+                            initialMinute = selectedMinute,
+                            initialIsAm = selectedAmPm == 1,
+                            onTimeChanged = { h, m, am ->
+                                selectedHour = h
+                                selectedMinute = m
+                                selectedAmPm = if (am) 1 else 2
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { isTimeKnown = !isTimeKnown }
+                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = !isTimeKnown,
+                        onClick = { isTimeKnown = !isTimeKnown },
+                        colors = RadioButtonDefaults.colors(
+                            selectedColor = AccentGold,
+                            unselectedColor = LabelTertiary
+                        )
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "I don't know my exact birth time",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (!isTimeKnown) LabelPrimary else LabelSecondary
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(28.dp))
+
+                // ── BIRTH PLACE SECTION ──
+                Text(
+                    text = "PLACE OF ARRIVAL",
+                    style = OrbitaraEyebrow,
+                    color = AccentGold,
+                    letterSpacing = 1.5.sp,
+                    fontSize = 11.sp,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // ── Selected City Presentation / Search Field ──
                 if (!isEditingPlace && birthPlace.isNotBlank()) {
@@ -235,31 +318,10 @@ fun BirthTimePlaceScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f)
                         ) {
-                            // National Flag Emblem / Astrolabe Pin
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(Color(0xFF1E202B)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Canvas(modifier = Modifier.size(20.dp)) {
-                                    val stroke = Stroke(width = 1.2.dp.toPx())
-                                    drawCircle(color = AccentGold, radius = 7.dp.toPx(), style = stroke)
-                                    drawLine(
-                                        color = AccentGold,
-                                        start = Offset(size.width / 2f, 0f),
-                                        end = Offset(size.width / 2f, size.height),
-                                        strokeWidth = 1.dp.toPx()
-                                    )
-                                    drawLine(
-                                        color = AccentGold,
-                                        start = Offset(0f, size.height / 2f),
-                                        end = Offset(size.width, size.height / 2f),
-                                        strokeWidth = 1.dp.toPx()
-                                    )
-                                }
-                            }
+                            // Alive Astronomical Beacon / Radar Pin
+                            CelestialCityBeaconVisual(
+                                size = 32.dp
+                            )
 
                             Spacer(modifier = Modifier.width(14.dp))
 
@@ -419,14 +481,19 @@ fun BirthTimePlaceScreen(
                     .padding(bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                var lastContinueClick by remember { mutableLongStateOf(0L) }
                 // Warm Pill Continue Button (Amora-style quiet luxury)
                 Button(
                     onClick = {
-                        haptic.play(HapticFeedbackType.Selection)
-                        com.orbitara.astrology.utils.SoundEffectEngine.playWhoosh()
-                        keyboardController?.hide()
-                        onTimePlaceCollected(getTimeString(), birthPlace)
-                        onNext()
+                        val now = android.os.SystemClock.uptimeMillis()
+                        if (now - lastContinueClick >= 350L) {
+                            lastContinueClick = now
+                            haptic.play(HapticFeedbackType.Selection)
+                            com.orbitara.astrology.utils.SoundEffectEngine.playWhoosh()
+                            keyboardController?.hide()
+                            onTimePlaceCollected(getTimeString(), birthPlace)
+                            onNext()
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()

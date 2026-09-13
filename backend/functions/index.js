@@ -17,12 +17,11 @@ if (!getApps().length) {
 }
 
 const { QUESTION_COST, FREE_DAILY_AI_LIMIT, PREMIUM_DAILY_AI_LIMIT } = require('./src/constants');
-const creditService = require('./src/services/creditService');
+const questionService = require('./src/services/questionService');
 const subscriptionService = require('./src/services/subscriptionService');
 const purchaseService = require('./src/services/purchaseService');
 const aiService = require('./src/services/aiService');
 const astrologyService = require('./src/services/astrologyService');
-const adRewardService = require('./src/services/adRewardService');
 const budgetService = require('./src/services/budgetService');
 const compatibilityReportService = require('./src/services/compatibilityReportService');
 const pricing = require('./src/pricing');
@@ -52,24 +51,12 @@ const apiLimiter = rateLimit({
   },
 });
 
-// Dedicated rate limiter for AdMob rewards (prevent spam/replay attacks)
-const adRewardLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  limit: 30, // max 30 SSV callbacks per minute per IP
-  message: 'retry',
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
-app.use('/', (req, res, next) => {
-  if (req.path === '/admob-reward') return adRewardLimiter(req, res, next);
-  if (req.path === '/revenuecat-webhook') return next();
-  return apiLimiter(req, res, next);
-});
+// Global rate limiter removed; applied per-route after authentication
 
 // Middleware to verify Firebase App Check tokens if enforced
 async function verifyAppCheck(req, res, next) {
-  if (process.env.APPCHECK_REQUIRED !== 'true') return next();
+  // Only bypass App Check locally in the Firebase Emulator
+  if (process.env.FUNCTIONS_EMULATOR === 'true') return next();
   const appCheckToken = req.header('X-Firebase-AppCheck');
   if (!appCheckToken) {
     return res.status(401).json({ error: 'App Check token missing' });
@@ -107,12 +94,23 @@ async function verifyAuthenticatedRequest(req, res, next) {
   }
 }
 
+function getLocalDateId(offsetMinutesString) {
+  const d = new Date();
+  const offset = parseInt(offsetMinutesString, 10);
+  if (!isNaN(offset)) {
+    const localMs = d.getTime() + (offset * 60 * 1000);
+    const localDate = new Date(localMs);
+    return localDate.toISOString().split('T')[0];
+  }
+  return d.toISOString().split('T')[0];
+}
+
 // Fair-use daily question limiter for AI endpoints
-async function checkDailyAiLimit(uid, isPremium) {
+async function checkDailyAiLimit(uid, isPremium, timezoneOffsetHeader) {
   const db = getFirestore();
-  const today = new Date().toISOString().split('T')[0];
+  const today = getLocalDateId(timezoneOffsetHeader);
   const limitRef = db.collection('users').doc(uid).collection('daily_limits').doc(today);
-  const maxLimit = isPremium ? PREMIUM_DAILY_AI_LIMIT : FREE_DAILY_AI_LIMIT;
+  const maxLimit = isPremium ? pricing.PRO_DAILY_QUESTION_CAP : pricing.FREE_DAILY_QUESTION_CAP;
 
   try {
     return await db.runTransaction(async (t) => {
@@ -134,7 +132,7 @@ async function checkDailyAiLimit(uid, isPremium) {
   }
 }
 
-app.get('/health', (req, res) => res.status(200).json({ status: 'ok' }));
+app.get('/health', apiLimiter, (req, res) => res.status(200).json({ status: 'ok' }));
 
 /**
  * Storefront for the non-subscriber path: buy questions outright, no subscription.
@@ -143,7 +141,7 @@ app.get('/health', (req, res) => res.status(200).json({ status: 'ok' }));
  * change without shipping an APK. Public by design — it is a price list, and the
  * paywall needs it before a user has an account.
  */
-app.get('/question-packs', (req, res) => {
+app.get('/question-packs', apiLimiter, (req, res) => {
   res.set('Cache-Control', 'public, max-age=3600');
   res.json({
     questionCostCredits: pricing.QUESTION_COST_CREDITS,
@@ -163,9 +161,9 @@ app.get('/question-packs', (req, res) => {
   });
 });
 
-app.get('/account-state', verifyAuthenticatedRequest, async (req, res) => {
+app.get('/account-state', verifyAuthenticatedRequest, apiLimiter, async (req, res) => {
   try {
-    const state = await creditService.getAccountState(req.user.uid);
+    const state = await questionService.getAccountState(req.user.uid);
 
     // For Pro users, surface how much of this month's premium budget remains so
     // the client can show an honest progress indicator or model-tier label.
@@ -185,17 +183,17 @@ app.get('/account-state', verifyAuthenticatedRequest, async (req, res) => {
   }
 });
 
-app.post('/sync-purchases', verifyAuthenticatedRequest, async (req, res) => {
+app.post('/sync-purchases', verifyAuthenticatedRequest, apiLimiter, async (req, res) => {
   try {
     await subscriptionService.reconcileRevenueCatUser(req.user.uid);
-    res.json(await creditService.getAccountState(req.user.uid));
+    res.json(await questionService.getAccountState(req.user.uid));
   } catch (error) {
     console.error('Purchase reconciliation failed:', error.message);
     res.status(503).json({ error: 'Purchase verification unavailable' });
   }
 });
 
-app.post('/consume-compatibility-report', verifyAuthenticatedRequest, async (req, res) => {
+app.post('/consume-compatibility-report', verifyAuthenticatedRequest, apiLimiter, async (req, res) => {
   try {
     const result = await purchaseService.consumeCompatibilityReport(req.user.uid);
     if (!result.consumed) {
@@ -221,7 +219,7 @@ app.post('/consume-compatibility-report', verifyAuthenticatedRequest, async (req
  * failure cannot swallow something the user paid for. The remaining gap is a genuine
  * race between two devices, which costs one wasted generation and never a lost report.
  */
-app.post('/compatibility-report', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) => {
+app.post('/compatibility-report', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (req, res) => {
   const uid = req.user.uid;
   if (req.user.isService) {
     return res.status(403).json({ error: 'User token required' });
@@ -270,7 +268,7 @@ app.post('/compatibility-report', verifyAuthenticatedRequest, verifyAppCheck, as
       // Re-opening a report already paid for costs nothing and charges nothing. Without
       // this branch every re-read would spend another entitlement for text we already hold.
       if (!alreadyPaid) {
-        const account = await creditService.getAccountState(uid);
+        const account = await questionService.getAccountState(uid);
         const remaining = Math.max(0, Number(account.compatibilityReportsRemaining || 0))
           - Math.max(0, Number(account.compatibilityUsed || 0));
         if (remaining <= 0) {
@@ -292,7 +290,7 @@ app.post('/compatibility-report', verifyAuthenticatedRequest, verifyAppCheck, as
         await compatibilityReportService.markPaid(uid, reportId);
       }
 
-      const account = await creditService.getAccountState(uid);
+      const account = await questionService.getAccountState(uid);
       return res.json({ reportId, mode: 'full', text: result.text, cached: result.cached, account });
     }
 
@@ -307,7 +305,7 @@ app.post('/compatibility-report', verifyAuthenticatedRequest, verifyAppCheck, as
 });
 
 /** Everything this account has generated, newest first. Bodies excluded. */
-app.get('/compatibility-reports', verifyAuthenticatedRequest, async (req, res) => {
+app.get('/compatibility-reports', verifyAuthenticatedRequest, apiLimiter, async (req, res) => {
   try {
     res.json({ reports: await compatibilityReportService.listReports(req.user.uid) });
   } catch (error) {
@@ -315,27 +313,27 @@ app.get('/compatibility-reports', verifyAuthenticatedRequest, async (req, res) =
   }
 });
 
-app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) => {
+app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (req, res) => {
   const uid = req.user.uid;
   if (req.user.isService) {
     return res.status(403).json({ error: 'User token required' });
   }
 
   const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
-  const rawSystemOverride = typeof req.body?.systemOverride === 'string' ? req.body.systemOverride.trim() : '';
-  const systemOverride = rawSystemOverride.substring(0, 8000).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
   const requestId = typeof req.body?.requestId === 'string' ? req.body.requestId : '';
   const metered = req.body?.metered === true;
   const depth = req.body?.depth === 'deep';
   
-  if (!prompt || prompt.length > 6000 || rawSystemOverride.length > 8000) return res.status(400).json({ error: 'Invalid prompt' });
+  if (!prompt || prompt.length > 6000) return res.status(400).json({ error: 'Invalid prompt' });
   if (metered && !/^[0-9a-f-]{36}$/i.test(requestId)) return res.status(400).json({ error: 'Invalid request id' });
 
   try {
-    let account = await creditService.getAccountState(uid);
+    let account = await questionService.getAccountState(uid);
     
+    const isProUser = account.isPremium === true;
+
     // Enforce fair-use daily AI limits
-    const aiLimitCheck = await checkDailyAiLimit(uid, account.isPremium);
+    const aiLimitCheck = await checkDailyAiLimit(uid, isProUser, req.headers['x-timezone-offset']);
     if (!aiLimitCheck.allowed) {
       return res.status(429).json({
         error: `Daily limit of ${aiLimitCheck.maxLimit} questions reached. Limit resets tomorrow.`,
@@ -343,8 +341,11 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) =>
       });
     }
 
-    if (metered) {
-      const spent = await creditService.spendCredits(uid, QUESTION_COST, 'ASK', requestId);
+    if (isProUser) {
+      // Pro members have unmetered questions — never spend credits or reject with 402
+
+    } else if (metered) {
+      const spent = await questionService.spendQuestions(uid, QUESTION_COST, 'ASK', requestId);
       if (!spent) return res.status(402).json({ error: 'Insufficient credits', account });
     } else if (!account.isPremium) {
       return res.status(403).json({ error: 'Premium entitlement required', account });
@@ -359,37 +360,42 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) =>
       uid,
       isPremium: account.isPremium,
       plan: account.premiumPlan || 'monthly',
-      welcomeEligible: true,
+      welcomeEligible: metered,
+      dailyCount: aiLimitCheck.currentCount,
     });
-
+    const category = typeof req.body?.category === 'string' ? req.body.category.trim() : '';
     const responseText = await aiService.generateOracleResponse({
       prompt,
-      systemOverride,
+      category,
       isPremium: account.isPremium,
       modelOverride: routing.modelId,
       depth: depth ? 'deep' : 'standard',
       taskType: 'chat',
-      userProfile: account
+      userProfile: account.profile || {},
     });
+
+    const completionStats = {
+      inputTokens: budgetService.estimateTokens(prompt),
+      outputTokens: budgetService.estimateTokens(responseText),
+    };
 
     await budgetService.recordSpend({
       uid,
       modelId: routing.modelId,
-      inputTokens: budgetService.estimateTokens(prompt) + budgetService.estimateTokens(systemOverride),
-      outputTokens: budgetService.estimateTokens(responseText),
+      ...completionStats,
     });
 
-    account = await creditService.getAccountState(uid);
+    account = await questionService.getAccountState(uid);
     return res.json({ responseText, modelTier: routing.tier, account });
   } catch (error) {
     if (metered) {
-       await creditService.grantCredits(uid, QUESTION_COST, 'ASK_REFUND', `${requestId}_refund`).catch(() => {});
+       await questionService.grantQuestions(uid, QUESTION_COST, 'ASK_REFUND', `${requestId}_refund`).catch(() => {});
     }
     res.status(503).json({ error: 'The reading service is temporarily unavailable' });
   }
 });
 
-app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) => {
+app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (req, res) => {
   const uid = req.user.uid;
   if (req.user.isService) {
     return res.status(403).json({ error: 'User token required' });
@@ -419,10 +425,10 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, async (req, r
   }
 
   try {
-    let account = await creditService.getAccountState(uid);
+    let account = await questionService.getAccountState(uid);
     
     // Enforce fair-use daily AI limits
-    const aiLimitCheck = await checkDailyAiLimit(uid, account.isPremium);
+    const aiLimitCheck = await checkDailyAiLimit(uid, account.isPremium, req.headers['x-timezone-offset']);
     if (!aiLimitCheck.allowed) {
       return res.status(429).json({
         error: `Daily limit of ${aiLimitCheck.maxLimit} queries reached. Limit resets tomorrow.`,
@@ -432,7 +438,7 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, async (req, r
 
     // Orbitara Pro subscribers have palmistry included in their plan!
     if (!account.isPremium) {
-      const spent = await creditService.spendCredits(uid, QUESTION_COST, 'PALMISTRY', requestId);
+      const spent = await questionService.spendQuestions(uid, QUESTION_COST, 'PALMISTRY', requestId);
       if (!spent) return res.status(402).json({ error: 'Insufficient credits', account });
     }
 
@@ -470,6 +476,7 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, async (req, r
         uid,
         isPremium: account.isPremium,
         plan: account.premiumPlan || 'monthly',
+        dailyCount: aiLimitCheck.currentCount
       });
       modelTier = visionRouting.tier;
 
@@ -554,7 +561,7 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, async (req, r
       }
     } catch (_) { /* fall through to raw response */ }
 
-    account = await creditService.getAccountState(uid);
+    account = await questionService.getAccountState(uid);
 
     if (parsed) {
       return res.json({
@@ -575,7 +582,7 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, async (req, r
   } catch (error) {
     console.error('Palmistry error:', error.message);
     if (!account?.isPremium) {
-      await creditService.grantCredits(uid, QUESTION_COST, 'PALMISTRY_REFUND', `${requestId}_refund`).catch(() => {});
+      await questionService.grantQuestions(uid, QUESTION_COST, 'PALMISTRY_REFUND', `${requestId}_refund`).catch(() => {});
     }
     res.status(503).json({ error: 'The reading service is temporarily unavailable' });
   }
@@ -593,7 +600,7 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, async (req, r
  */
 const { getStreakMilestoneReward } = require('./src/streakMilestones');
 
-app.post('/streak/claim', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) => {
+app.post('/streak/claim', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (req, res) => {
   const uid = req.user.uid;
   if (req.user.isService) {
     return res.status(403).json({ error: 'User token required' });
@@ -613,13 +620,13 @@ app.post('/streak/claim', verifyAuthenticatedRequest, verifyAppCheck, async (req
       await purchaseService.grantCompatibilityReport(
         uid, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey
       );
-      const account = await creditService.getAccountState(uid);
+      const account = await questionService.getAccountState(uid);
       return res.json({ granted: true, day, questions: 0, credits: 0, reward: 'compatibility_report', account });
     }
 
     const count = reward.questions || reward.credits;
-    await creditService.grantCredits(uid, count, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
-    const account = await creditService.getAccountState(uid);
+    await questionService.grantQuestions(uid, count, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
+    const account = await questionService.getAccountState(uid);
     res.json({ granted: true, day, questions: count, credits: count, reward: 'questions', account });
   } catch (error) {
     console.error('Streak claim error:', error.message);
@@ -627,7 +634,7 @@ app.post('/streak/claim', verifyAuthenticatedRequest, verifyAppCheck, async (req
   }
 });
 
-app.post('/streak/restore', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) => {
+app.post('/streak/restore', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (req, res) => {
   const uid = req.user.uid;
   if (req.user.isService) {
     return res.status(403).json({ error: 'User token required' });
@@ -641,7 +648,7 @@ app.post('/streak/restore', verifyAuthenticatedRequest, verifyAppCheck, async (r
   }
 
   try {
-    let account = await creditService.getAccountState(uid);
+    let account = await questionService.getAccountState(uid);
 
     // Premium users restore for free
     if (!account.isPremium) {
@@ -649,11 +656,11 @@ app.post('/streak/restore', verifyAuthenticatedRequest, verifyAppCheck, async (r
       const requestId = (typeof req.body?.requestId === 'string' && req.body.requestId.length >= 10)
         ? req.body.requestId
         : `streak_restore_${uid}_days_${streakDays}_${new Date().toISOString().split('T')[0]}`;
-      const spent = await creditService.spendCredits(uid, RESTORE_COST, 'STREAK_RESTORE', requestId);
+      const spent = await questionService.spendQuestions(uid, RESTORE_COST, 'STREAK_RESTORE', requestId);
       if (!spent) return res.status(402).json({ error: 'Insufficient questions', account });
     }
 
-    account = await creditService.getAccountState(uid);
+    account = await questionService.getAccountState(uid);
     res.json({ restored: true, streakDays, account });
   } catch (error) {
     console.error('Streak restore error:', error.message);
@@ -661,7 +668,7 @@ app.post('/streak/restore', verifyAuthenticatedRequest, verifyAppCheck, async (r
   }
 });
 
-app.post('/referral/claim', verifyAuthenticatedRequest, verifyAppCheck, async (req, res) => {
+app.post('/referral/claim', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (req, res) => {
   const uid = req.user.uid;
   if (req.user.isService) {
     return res.status(403).json({ error: 'User token required' });
@@ -717,12 +724,12 @@ app.post('/referral/claim', verifyAuthenticatedRequest, verifyAppCheck, async (r
     });
 
     if (result.alreadyRedeemed) {
-      const account = await creditService.getAccountState(uid);
+      const account = await questionService.getAccountState(uid);
       return res.status(409).json({ error: 'Referral code already redeemed', account });
     }
 
     // Authoritative grant to referee
-    await creditService.grantCredits(
+    await questionService.grantQuestions(
       uid,
       REFERRAL_REWARD_QUESTIONS,
       'REFERRAL_REFEREE_REWARD',
@@ -731,7 +738,7 @@ app.post('/referral/claim', verifyAuthenticatedRequest, verifyAppCheck, async (r
 
     // Authoritative grant to referrer if eligible
     if (result.canPayReferrer) {
-      await creditService.grantCredits(
+      await questionService.grantQuestions(
         referrerUid,
         REFERRAL_REWARD_QUESTIONS,
         'REFERRAL_REFERRER_BONUS',
@@ -739,7 +746,7 @@ app.post('/referral/claim', verifyAuthenticatedRequest, verifyAppCheck, async (r
       ).catch((err) => console.error('Error granting referrer bonus:', err.message));
     }
 
-    const account = await creditService.getAccountState(uid);
+    const account = await questionService.getAccountState(uid);
     return res.json({
       success: true,
       rewardQuestions: REFERRAL_REWARD_QUESTIONS,
@@ -756,27 +763,6 @@ app.all('/astrology/*', verifyAuthenticatedRequest, (req, res) => {
   const path = req.path.replace(/^\/astrology/, '');
   const params = { ...req.query, ...(req.body || {}) };
   return astrologyService.proxyProkerala(res, path, params);
-});
-
-app.get('/admob-reward', async (req, res) => {
-  const signature = req.query.signature;
-  if (!signature) return res.status(200).send('ok');
-  try {
-    const result = await adRewardService.verifyAdMobSsvRequest(req);
-    if (!result.signatureValid) {
-      console.error('AdMob SSV signature invalid:', result.reason);
-      return res.status(401).send('invalid');
-    }
-    if (!result.reward) return res.status(200).send('ok');
-    
-    try { await getAuth().getUser(result.reward.uid); } catch(e) { return res.status(200).send('ok'); }
-    
-    await adRewardService.grantVerifiedAdReward(result.reward);
-    return res.status(200).send('ok');
-  } catch (error) {
-    console.error('AdMob reward error:', error.message);
-    res.status(503).send('retry');
-  }
 });
 
 app.post('/revenuecat-webhook', async (req, res) => {
@@ -851,9 +837,11 @@ registerDailyHoroscopeRoutes(app, horoscopeDeps);
 
 exports.api = onRequest({
   region: 'us-central1',
-  memory: '512MiB',
-  timeoutSeconds: 300,
-  minInstances: 0,
+  memory: '1GiB',
+  timeoutSeconds: 60,
+  minInstances: 1,
+  maxInstances: 300,
+  concurrency: 80,
 }, app);
 
 exports.warmDailyHoroscopes = onSchedule({
@@ -899,21 +887,44 @@ exports.dailyCreditRenewal = onSchedule({
   timeoutSeconds: 300,
 }, async () => {
   const db = getFirestore();
-  const usersSnap = await db.collection('users')
-    .where('isPremium', '==', true)
-    .get();
-
   let reconciled = 0;
   let failed = 0;
+  const startTime = Date.now();
+  const maxExecutionTime = 270 * 1000; // 4.5 minutes
 
-  for (const userDoc of usersSnap.docs) {
-    try {
-      await subscriptionService.reconcileRevenueCatUser(userDoc.id);
-      reconciled++;
-    } catch (error) {
-      console.error(`Entitlement reconciliation failed for ${userDoc.id}:`, error.message);
-      failed++;
+  let query = db.collection('users').where('isPremium', '==', true).orderBy(FieldPath.documentId()).limit(500);
+
+  while (true) {
+    const usersSnap = await query.get();
+    if (usersSnap.empty) break;
+
+    const docs = usersSnap.docs;
+    
+    // Process in bounded chunks of 10 to avoid sequential blocking or memory exhaustion
+    const chunks = [];
+    for (let i = 0; i < docs.length; i += 10) {
+      chunks.push(docs.slice(i, i + 10));
     }
+
+    for (const chunk of chunks) {
+      await Promise.allSettled(chunk.map(async (userDoc) => {
+        try {
+          await subscriptionService.reconcileRevenueCatUser(userDoc.id);
+          reconciled++;
+        } catch (error) {
+          console.error(`Entitlement reconciliation failed for ${userDoc.id}:`, error.message);
+          failed++;
+        }
+      }));
+    }
+
+    if (Date.now() - startTime > maxExecutionTime) {
+      console.log('Time limit reached, stopping early to avoid Cloud Function timeout.');
+      break;
+    }
+
+    const lastVisible = docs[docs.length - 1];
+    query = db.collection('users').where('isPremium', '==', true).orderBy(FieldPath.documentId()).startAfter(lastVisible).limit(500);
   }
 
   console.log(`dailyEntitlementReconciliation: reconciled=${reconciled}, failed=${failed}`);

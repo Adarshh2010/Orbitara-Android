@@ -99,7 +99,7 @@ fun BirthDetailsScreen(
                 .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Spacer(modifier = Modifier.height(68.dp))
+            Spacer(modifier = Modifier.height(40.dp))
 
             // Header
             AnimatedVisibility(
@@ -113,6 +113,10 @@ fun BirthDetailsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
+                    com.orbitara.astrology.ui.components.CelestialSolarDialVisual(
+                        size = 104.dp,
+                        modifier = Modifier.padding(bottom = 14.dp)
+                    )
                     Text(
                         text = "When did you arrive?",
                         fontFamily = OrbitaraSerifFamily,
@@ -382,7 +386,11 @@ private fun CosmicDropdown(
                 androidx.compose.foundation.lazy.LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)
                 ) {
-                    items(items.size - 1) { idx ->
+                    items(
+                        count = items.size - 1,
+                        key = { items[it + 1] },
+                        contentType = { "dropdown_item" }
+                    ) { idx ->
                         val index = idx + 1
                         val item = items[index]
                         Text(

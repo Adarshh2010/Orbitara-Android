@@ -113,6 +113,7 @@ object ChartCacheManager {
 
     private fun cacheKey(userProfile: UserProfile): String {
         val rawKey = listOf(
+            com.orbitara.astrology.BuildConfig.VERSION_CODE.toString(),
             userProfile.birthYear,
             userProfile.birthMonth.toString(),
             userProfile.birthDay.toString(),

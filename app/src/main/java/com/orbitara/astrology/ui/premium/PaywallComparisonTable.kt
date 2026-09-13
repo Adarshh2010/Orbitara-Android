@@ -55,17 +55,17 @@ data class ComparisonFeature(
 
 val PAYWALL_COMPARISON_FEATURES = listOf(
     ComparisonFeature(
+        title = "Birth chart & houses",
+        description = "Every planet to the arc-second, with houses, aspects and the lunar nodes.",
+        freeTier = "Sun sign only",
+        proTier = "Complete",
+        isFreeSupported = true
+    ),
+    ComparisonFeature(
         title = "Ask your astrologer",
         description = "Questions about love, work and timing, answered from the placements in your own chart.",
         freeTier = "1 a day",
         proTier = "Unlimited",
-        isFreeSupported = true
-    ),
-    ComparisonFeature(
-        title = "Full 12-house chart",
-        description = "Every planet to the arc-second, with houses, aspects and the lunar nodes.",
-        freeTier = "Sun sign",
-        proTier = "Complete",
         isFreeSupported = true
     ),
     ComparisonFeature(
@@ -76,10 +76,17 @@ val PAYWALL_COMPARISON_FEATURES = listOf(
         isFreeSupported = true
     ),
     ComparisonFeature(
-        title = "Compatibility",
-        description = "Two charts compared placement by placement, including the difficult angles.",
-        freeTier = "Overview",
-        proTier = "Full report",
+        title = "Intimacy & passion",
+        description = "Mars-Venus erotic blueprint, passion resonance, and physical connection dynamics.",
+        freeTier = "Locked",
+        proTier = "Complete",
+        isFreeSupported = false
+    ),
+    ComparisonFeature(
+        title = "Sacred numerology",
+        description = "Life path, destiny, soul urge and karmic cycle numbers from your birth date.",
+        freeTier = "Life path only",
+        proTier = "Complete",
         isFreeSupported = true
     ),
     ComparisonFeature(
@@ -87,13 +94,6 @@ val PAYWALL_COMPARISON_FEATURES = listOf(
         description = "Nine tuned tracks for focus, sleep and winding down at the end of a day.",
         freeTier = "1 track",
         proTier = "All nine",
-        isFreeSupported = true
-    ),
-    ComparisonFeature(
-        title = "Sacred numerology",
-        description = "Life path, destiny, soul urge and karmic cycle numbers from your birth date.",
-        freeTier = "Life path",
-        proTier = "Complete",
         isFreeSupported = true
     ),
     ComparisonFeature(
@@ -111,11 +111,11 @@ val PAYWALL_COMPARISON_FEATURES = listOf(
         isFreeSupported = true
     ),
     ComparisonFeature(
-        title = "No ads, ever",
-        description = "Nothing between you and the reading.",
-        freeTier = "Locked",
-        proTier = "Ad-free",
-        isFreeSupported = false
+        title = "Full natal chart synthesis",
+        description = "Deep planetary dignity and house overlay analysis.",
+        freeTier = "Summary",
+        proTier = "Unlimited deep",
+        isFreeSupported = true
     )
 )
 

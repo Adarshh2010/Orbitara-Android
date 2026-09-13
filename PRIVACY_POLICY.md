@@ -23,7 +23,7 @@ Google Play listing and in-app disclosure.
 Birth details and questions may be sent over encrypted connections to Orbitara's backend and
 specialist processing providers solely to calculate charts and produce the requested reading.
 Firebase provides authentication, cloud storage, analytics, notifications, and crash reporting;
-RevenueCat and Google Play provide purchase processing; AdMob provides advertising where shown.
+RevenueCat and Google Play provide purchase processing. Orbitara is completely ad-free and contains no advertising trackers.
 Orbitara does not sell personal information. Providers process only the data needed for their
 service and remain subject to their own privacy terms.
 

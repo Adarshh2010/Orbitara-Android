@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -282,7 +283,7 @@ private fun LivePlanetRow(planet: PlanetaryTransitEngine.LivePlanet) {
  */
 @Composable
 private fun LivePulse(animate: Boolean) {
-    val alpha = if (animate && !LocalInspectionMode.current) {
+    val pulseAlpha = if (animate && !LocalInspectionMode.current) {
         val transition = rememberInfiniteTransition(label = "live_pulse")
         transition.animateFloat(
             initialValue = 0.35f,
@@ -300,7 +301,7 @@ private fun LivePulse(animate: Boolean) {
     Box(
         modifier = Modifier
             .size(6.dp)
-            .alpha(alpha)
+            .graphicsLayer { alpha = pulseAlpha }
             .clip(CircleShape)
             .background(SuccessGreen),
     )

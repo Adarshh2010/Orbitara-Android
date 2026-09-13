@@ -152,10 +152,12 @@ fun NorthIndianKundaliChart(
             KundaliKey(chart = chartData, ascendantIsApproximate = ascendantIsApproximate)
         }
 
-        if (selectedHouse != null && chartData != null) {
+        val house = selectedHouse
+        val chart = chartData
+        if (house != null && chart != null) {
             VedicHouseInspectorSheet(
-                houseNumber = selectedHouse!!,
-                chartData = chartData,
+                houseNumber = house,
+                chartData = chart,
                 onDismiss = { selectedHouse = null }
             )
         }

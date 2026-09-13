@@ -31,6 +31,7 @@ data class CompatibilityReportData(
     val titleLine: String,
     val methodology: String,
     val generatedAt: Long,
+    val dossierPages: List<DossierPage> = emptyList(),
 )
 
 /**
@@ -69,6 +70,53 @@ object CompatibilityReportService {
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    private fun parseDateParts(dateStr: String): Triple<Int, Int, Int> {
+        if (dateStr.isBlank()) return Triple(1, 1, 2000)
+        val parts = dateStr.trim().split(Regex("[^a-zA-Z0-9]+")).filter { it.isNotBlank() }
+        if (parts.isEmpty()) return Triple(1, 1, 2000)
+
+        fun monthNum(s: String): Int = when (s.lowercase().take(3)) {
+            "jan" -> 1; "feb" -> 2; "mar" -> 3; "apr" -> 4; "may" -> 5; "jun" -> 6
+            "jul" -> 7; "aug" -> 8; "sep" -> 9; "oct" -> 10; "nov" -> 11; "dec" -> 12
+            else -> s.toIntOrNull() ?: 1
+        }
+
+        var d = 1
+        var m = 1
+        var y = 2000
+
+        if (parts.size >= 3) {
+            if (parts[0].length == 4) { // yyyy-MM-dd
+                y = parts[0].toIntOrNull() ?: 2000
+                m = monthNum(parts[1])
+                d = parts[2].toIntOrNull() ?: 1
+            } else if (parts[0].all { it.isLetter() }) { // Month dd yyyy
+                m = monthNum(parts[0])
+                d = parts[1].toIntOrNull() ?: 1
+                y = parts[2].toIntOrNull() ?: 2000
+            } else { // dd Month yyyy or dd MM yyyy
+                d = parts[0].toIntOrNull() ?: 1
+                m = monthNum(parts[1])
+                y = parts[2].toIntOrNull() ?: 2000
+            }
+        } else if (parts.size == 2) {
+            if (parts[0].all { it.isLetter() }) {
+                m = monthNum(parts[0])
+                d = parts[1].toIntOrNull() ?: 1
+            } else {
+                d = parts[0].toIntOrNull() ?: 1
+                m = monthNum(parts[1])
+            }
+        } else if (parts.size == 1) {
+            d = parts[0].toIntOrNull() ?: 1
+        }
+
+        d = d.coerceIn(1, 31)
+        m = m.coerceIn(1, 12)
+        if (y < 1900 || y > 2100) y = 2000
+        return Triple(d, m, y)
+    }
+
     /**
      * Assembles a report from the given inputs.
      *
@@ -95,7 +143,7 @@ object CompatibilityReportService {
 
         val advice = CompatibilityPoetry.holdAndWatch(reading.aspect, reading.overall)
 
-        return CompatibilityReportData(
+        val baseData = CompatibilityReportData(
             userName = userName.ifBlank { "You" },
             partnerName = partnerName.ifBlank { "Them" },
             userSign = userSign,
@@ -118,6 +166,25 @@ object CompatibilityReportService {
             methodology = CompatibilityEngine.METHODOLOGY,
             generatedAt = System.currentTimeMillis(),
         )
+
+        val (uDay, uMonth, uYear) = parseDateParts(userBirthDate)
+        val (pDay, pMonth, pYear) = parseDateParts(partnerBirthDate)
+
+        val synastryProfile = CompatibilitySynastryEngine.buildProfile(
+            userName = baseData.userName,
+            partnerName = baseData.partnerName,
+            userYear = uYear,
+            userMonth = uMonth,
+            userDay = uDay,
+            partnerYear = pYear,
+            partnerMonth = pMonth,
+            partnerDay = pDay,
+            fallbackUserSign = userSign,
+            fallbackPartnerSign = partnerSign,
+        )
+
+        val pages = CompatibilityDossierBuilder.build30Pages(synastryProfile, baseData)
+        return baseData.copy(dossierPages = pages)
     }
 
     /** Creates a rich sample report for previews and demonstrations. */
@@ -179,7 +246,7 @@ object CompatibilityReportService {
         // birth time, so it is worth passing through rather than leaving the model with
         // only the two signs.
         val overlay = reading.synastryHighlights
-            .firstOrNull { it.title.startsWith("House Overlay") }
+            .firstOrNull { it.title.startsWith("Solar House") }
             ?.description
             ?.substringAfter("your house of ", "")
             ?.trimEnd('.', ' ')
@@ -249,7 +316,9 @@ object CompatibilityReportService {
         // Replace if same partner exists, append if new.
         val idx = existing.indexOfFirst {
             it.partnerName.equals(saved.partnerName, ignoreCase = true) &&
-                it.partnerSign == saved.partnerSign
+                it.partnerSign == saved.partnerSign &&
+                it.userBirthDate == saved.userBirthDate &&
+                it.partnerBirthDate == saved.partnerBirthDate
         }
         if (idx >= 0) existing[idx] = saved else existing.add(0, saved)
         val array = JSONArray()

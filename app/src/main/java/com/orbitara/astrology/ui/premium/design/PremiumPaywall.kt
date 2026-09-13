@@ -568,19 +568,13 @@ private fun StaggeredReveal(
     val local = ((progress - start) / span).coerceIn(0f, 1f)
 
     val modifier = if (local >= 1f) {
-        // Once settled, use a simple alpha(1f) modifier rather than dropping the Box entirely,
-        // because dropping the Box destroys any `remember`ed state inside the content.
-        Modifier.alpha(1f)
+        Modifier
     } else {
         val riseDp = 14f * (1f - local)
-        Modifier
-            .alpha(local)
-            .layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints)
-                layout(placeable.width, placeable.height) {
-                    placeable.placeRelative(0, riseDp.dp.roundToPx())
-                }
-            }
+        Modifier.graphicsLayer {
+            this.alpha = local
+            translationY = riseDp.dp.toPx()
+        }
     }
 
     Box(modifier = modifier) {

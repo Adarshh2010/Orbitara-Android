@@ -12,6 +12,7 @@ import com.orbitara.astrology.ui.premium.BuyCreditsScreen
 import com.orbitara.astrology.ui.premium.CompatibilityReportPaywall
 import com.orbitara.astrology.ui.premium.NatalChartUnlockScreen
 import com.orbitara.astrology.ui.premium.PremiumScreen
+import androidx.activity.compose.BackHandler
 import com.orbitara.astrology.ui.premium.YearForecastPaywall
 
 @Composable
@@ -21,20 +22,28 @@ fun PremiumOverlayDialogs() {
     val showNatalUnlock by SubscriptionManager.showNatalChartUnlock
     val showCompatibility by SubscriptionManager.showCompatibilityPaywall
     val showForecast2027 by SubscriptionManager.showForecast2027Paywall
+    val showCelebration by SubscriptionManager.showProCelebrationScreen
 
     var showCreditsScreen by remember { mutableStateOf(false) }
 
     LaunchedEffect(showWallet) {
         if (showWallet) {
-            SubscriptionManager.showWalletDialog.value = false
             showCreditsScreen = true
-            SubscriptionManager.showPaywallDialog.value = true
+            SubscriptionManager.showWalletDialog.value = false
         }
     }
 
-    LaunchedEffect(showPaywall) {
-        if (!showPaywall) {
-            showCreditsScreen = false
+    val hasActiveOverlay = showCelebration || showForecast2027 || showCompatibility || showNatalUnlock || showCreditsScreen || showPaywall
+
+    // Master BackHandler: cleanly dismisses the topmost active overlay without altering tab history
+    BackHandler(enabled = hasActiveOverlay) {
+        when {
+            showCelebration -> SubscriptionManager.showProCelebrationScreen.value = false
+            showCreditsScreen -> showCreditsScreen = false
+            showForecast2027 -> SubscriptionManager.showForecast2027Paywall.value = false
+            showCompatibility -> SubscriptionManager.showCompatibilityPaywall.value = false
+            showNatalUnlock -> SubscriptionManager.showNatalChartUnlock.value = false
+            showPaywall -> SubscriptionManager.showPaywallDialog.value = false
         }
     }
 
@@ -46,20 +55,27 @@ fun PremiumOverlayDialogs() {
             .fillMaxSize()
             .zIndex(100f) // ensure it renders on top of everything
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (showCreditsScreen) {
-                BuyCreditsScreen(
-                    onDismiss = { showCreditsScreen = false },
-                    // Same slot, so returning to the subscription is just clearing the flag.
-                    onSeePro = { showCreditsScreen = false },
-                )
-            } else {
-                PremiumScreen(
-                    onDismiss = { SubscriptionManager.showPaywallDialog.value = false },
-                    onNavigateToCredits = { showCreditsScreen = true }
-                )
+            PremiumScreen(
+                onDismiss = { SubscriptionManager.showPaywallDialog.value = false }
+            )
+    }
+
+    // Question Packs Screen (zIndex 104)
+    AnimatedVisibility(
+        visible = showCreditsScreen,
+        enter = slideInVertically(initialOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f)) + fadeIn(animationSpec = tween(200)),
+        exit = slideOutVertically(targetOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 400f)) + fadeOut(animationSpec = tween(200)),
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(104f)
+    ) {
+        BuyCreditsScreen(
+            onDismiss = { showCreditsScreen = false },
+            onSeePro = {
+                showCreditsScreen = false
+                SubscriptionManager.showPaywallDialog.value = true
             }
-        }
+        )
     }
 
     // Above the subscription paywall (zIndex 101 vs 100). Both can be open at once —
@@ -107,8 +123,6 @@ fun PremiumOverlayDialogs() {
             onDismiss = { SubscriptionManager.showForecast2027Paywall.value = false }
         )
     }
-
-    val showCelebration by SubscriptionManager.showProCelebrationScreen
 
     // Topmost Celebratory Overlay (zIndex 150)
     AnimatedVisibility(

@@ -448,13 +448,17 @@ fun parseBirthTimeTo24Hour(raw: String): String? {
 
     TWENTY_FOUR_HOUR_PATTERN.matchEntire(text)?.let { match ->
         val (hours, minutes) = match.destructured
-        return String.format(java.util.Locale.US, "%02d:%02d", hours.toInt(), minutes.toInt())
+        val h = hours.toIntOrNull() ?: return null
+        val m = minutes.toIntOrNull() ?: return null
+        if (h !in 0..23 || m !in 0..59) return null
+        return String.format(java.util.Locale.US, "%02d:%02d", h, m)
     }
 
     val meridiem = TWELVE_HOUR_PATTERN.matchEntire(text) ?: return null
     val (hourText, minuteText, suffix) = meridiem.destructured
-    val hour12 = hourText.toInt()
-    if (hour12 !in 1..12) return null
+    val hour12 = hourText.toIntOrNull() ?: return null
+    val minute = minuteText.toIntOrNull() ?: return null
+    if (hour12 !in 1..12 || minute !in 0..59) return null
 
     // 12 AM is midnight and 12 PM is noon — the one place where the twelve-hour clock
     // does not simply add twelve.
@@ -465,7 +469,7 @@ fun parseBirthTimeTo24Hour(raw: String): String? {
         isPm -> hour12 + 12
         else -> hour12
     }
-    return String.format(java.util.Locale.US, "%02d:%02d", hour24, minuteText.toInt())
+    return String.format(java.util.Locale.US, "%02d:%02d", hour24, minute)
 }
 
 /**

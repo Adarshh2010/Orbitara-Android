@@ -12,8 +12,7 @@ service cloud.firestore {
     function protectedKeys() {
       return [
         'questions', 'credits', 'isPremium', 'premiumExpiresAtMs', 'premiumProductId',
-        'natalChartUnlocked', 'compatibilityReportsRemaining', 'compatibilityUsed',
-        'adRewardDate', 'adRewardCount'
+        'premiumPlan', 'natalChartUnlocked', 'compatibilityReportsRemaining', 'compatibilityUsed'
       ];
     }
 

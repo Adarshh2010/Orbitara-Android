@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.tarot
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -20,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -42,6 +44,8 @@ fun TarotScreen(
     onNavigateBack: () -> Unit,
     onNavigateToReading: (spreadType: String) -> Unit,
 ) {
+    BackHandler(onBack = onNavigateBack)
+
     val context = LocalContext.current
     val haptic = rememberHapticFeedback()
     val isPremium = SubscriptionManager.isPremiumUser.value
@@ -289,31 +293,65 @@ fun TarotScreen(
 
 @Composable
 fun MiniTarotCardGraphic(modifier: Modifier = Modifier) {
+    val infiniteTransition = rememberInfiniteTransition(label = "mini_tarot_float")
+    val floatOffsetY by infiniteTransition.animateFloat(
+        initialValue = -3.5f,
+        targetValue = 3.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "tarot_float"
+    )
+    val shimmerPhase by infiniteTransition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "tarot_shimmer"
+    )
+
     Canvas(
         modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
+            .graphicsLayer {
+                translationY = floatOffsetY * density
+            }
+            .clip(RoundedCornerShape(6.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF201540), Color(0xFF120D22))
+                    listOf(Color(0xFF26194D), Color(0xFF140D26))
                 )
             )
-            .border(0.5.dp, Color(0xFFD4A843).copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+            .border(0.8.dp, Color(0xFFD4A843).copy(alpha = 0.4f + 0.35f * shimmerPhase), RoundedCornerShape(6.dp))
     ) {
         val cx = size.width / 2f
         val cy = size.height / 2f
         val gold = Color(0xFFD4A843)
 
+        // Subtle ambient starlight glow
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(gold.copy(alpha = 0.22f * shimmerPhase), Color.Transparent),
+                center = Offset(cx, cy),
+                radius = size.width * 0.6f
+            ),
+            radius = size.width * 0.6f,
+            center = Offset(cx, cy)
+        )
+
         // Inner border
         drawRoundRect(
-            color = gold.copy(alpha = 0.2f),
+            color = gold.copy(alpha = 0.25f),
             topLeft = Offset(3f, 3f),
             size = androidx.compose.ui.geometry.Size(size.width - 6f, size.height - 6f),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f),
-            style = Stroke(width = 0.5f)
+            style = Stroke(width = 0.6f)
         )
 
         // Central star sigil
-        val r = minOf(size.width, size.height) * 0.18f
+        val r = minOf(size.width, size.height) * 0.20f
         val points = 6
         val path = androidx.compose.ui.graphics.Path()
         for (i in 0 until points * 2) {
@@ -324,14 +362,21 @@ fun MiniTarotCardGraphic(modifier: Modifier = Modifier) {
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         path.close()
-        drawPath(path, color = gold.copy(alpha = 0.5f), style = Stroke(width = 0.8f))
+        drawPath(path, color = gold.copy(alpha = 0.4f + 0.4f * shimmerPhase), style = Stroke(width = 0.9f))
 
         // Small circle around star
         drawCircle(
-            color = gold.copy(alpha = 0.15f),
-            radius = r * 1.6f,
+            color = gold.copy(alpha = 0.20f),
+            radius = r * 1.5f,
             center = Offset(cx, cy),
-            style = Stroke(width = 0.4f)
+            style = Stroke(width = 0.5f)
+        )
+
+        // Core radiant diamond dot
+        drawCircle(
+            color = Color(0xFFFFF9E6),
+            radius = 1.5f * shimmerPhase,
+            center = Offset(cx, cy)
         )
     }
 }

@@ -7,7 +7,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import java.util.Calendar
+import android.util.Log
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 object DailyNotificationManager {
 
@@ -27,6 +29,7 @@ object DailyNotificationManager {
      * from someone else's.
      */
     const val ACTION_SHOW_SLOT = "com.orbitara.astrology.action.SHOW_NOTIFICATION_SLOT"
+    const val TYPE_MIDNIGHT_ROLLOVER = "type_midnight_rollover"
     const val TYPE_MORNING         = "type_morning"
     const val TYPE_MORNING_TAROT   = "type_morning_tarot"
     const val TYPE_COSMIC_WEATHER  = "type_cosmic_weather"
@@ -34,6 +37,7 @@ object DailyNotificationManager {
     const val TYPE_EVENING_MARS    = "type_evening_mars"
     const val TYPE_NIGHT_JOURNAL   = "type_night_journal"
 
+    private const val ALARM_REQ_CODE_MIDNIGHT = 8800
     private const val ALARM_REQ_CODE_MORNING = 8801
     private const val ALARM_REQ_CODE_TAROT = 8805
     private const val ALARM_REQ_CODE_COSMIC_WEATHER = 8806
@@ -163,15 +167,92 @@ object DailyNotificationManager {
 
     fun scheduleAllNotifications(context: Context) {
         createNotificationChannel(context)
+
+        // Always schedule exact midnight rollover at 12:00 AM in device local time
+        scheduleMidnightRollover(context)
+
+        // User configurable local times for morning and evening windows
+        val morningHour = NotificationPreferenceManager.getMorningHour(context)
+        val morningMinute = NotificationPreferenceManager.getMorningMinute(context)
+        val eveningHour = NotificationPreferenceManager.getEveningHour(context)
+        val eveningMinute = NotificationPreferenceManager.getEveningMinute(context)
+
         SLOTS.forEach { slot ->
             if (isSlotEnabled(context, slot.type)) {
-                scheduleNotificationAtTime(context, slot.requestCode, slot.type, slot.hour, slot.minute)
+                val hour = when (slot.type) {
+                    TYPE_MORNING -> morningHour
+                    TYPE_EVENING_MARS -> eveningHour
+                    else -> slot.hour
+                }
+                val minute = when (slot.type) {
+                    TYPE_MORNING -> morningMinute
+                    TYPE_EVENING_MARS -> eveningMinute
+                    else -> slot.minute
+                }
+                scheduleNotificationAtTime(context, slot.requestCode, slot.type, hour, minute)
             } else {
                 // Explicitly cancelled on every scheduling pass, not merely skipped. This
                 // runs on launch and on BOOT_COMPLETED, so a slot the user disabled while an
                 // alarm was already registered would otherwise survive indefinitely.
                 cancelSlot(context, slot)
             }
+        }
+    }
+
+    /**
+     * Schedules an exact background wake-up alarm for 12:00:05 AM in local device time.
+     * Fires every midnight to pre-warm all 12 signs and refresh home screen widgets.
+     */
+    fun scheduleMidnightRollover(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = Intent(context, DailyNotificationReceiver::class.java).apply {
+            action = ACTION_SHOW_SLOT
+            putExtra(EXTRA_NOTIFICATION_TYPE, TYPE_MIDNIGHT_ROLLOVER)
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            ALARM_REQ_CODE_MIDNIGHT,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val localZone = ZoneId.systemDefault()
+        val nowLocal = ZonedDateTime.now(localZone)
+        var nextMidnight = nowLocal
+            .withHour(0)
+            .withMinute(0)
+            .withSecond(5)
+            .withNano(0)
+
+        if (!nextMidnight.isAfter(nowLocal)) {
+            nextMidnight = nextMidnight.plusDays(1)
+        }
+
+        val triggerEpochMs = nextMidnight.toInstant().toEpochMilli()
+        Log.d("DailyNotificationManager", "Midnight rollover scheduled for local time: $nextMidnight ($triggerEpochMs ms, zone: ${localZone.id})")
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerEpochMs,
+                    pendingIntent
+                )
+            } else {
+                alarmManager.setExact(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerEpochMs,
+                    pendingIntent
+                )
+            }
+        } catch (e: SecurityException) {
+            alarmManager.set(
+                AlarmManager.RTC_WAKEUP,
+                triggerEpochMs,
+                pendingIntent
+            )
+        } catch (e: Exception) {
+            // Best effort
         }
     }
 
@@ -242,26 +323,43 @@ object DailyNotificationManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val calendar = Calendar.getInstance().apply {
-            timeInMillis = System.currentTimeMillis()
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
+        val localZone = ZoneId.systemDefault()
+        val nowLocal = ZonedDateTime.now(localZone)
+        var targetTime = nowLocal
+            .withHour(hour)
+            .withMinute(minute)
+            .withSecond(0)
+            .withNano(0)
 
-            if (timeInMillis <= System.currentTimeMillis()) {
-                add(Calendar.DAY_OF_YEAR, 1)
-            }
+        if (!targetTime.isAfter(nowLocal)) {
+            targetTime = targetTime.plusDays(1)
         }
 
+        val triggerEpochMs = targetTime.toInstant().toEpochMilli()
+        Log.d("DailyNotificationManager", "Slot $type scheduled for local time: $targetTime ($triggerEpochMs ms, zone: ${localZone.id})")
+
         try {
-            alarmManager.setInexactRepeating(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerEpochMs,
+                    pendingIntent
+                )
+            } else {
+                alarmManager.setExact(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerEpochMs,
+                    pendingIntent
+                )
+            }
+        } catch (e: SecurityException) {
+            alarmManager.set(
                 AlarmManager.RTC_WAKEUP,
-                calendar.timeInMillis,
-                AlarmManager.INTERVAL_DAY,
+                triggerEpochMs,
                 pendingIntent
             )
         } catch (e: Exception) {
+            Log.w("DailyNotificationManager", "Failed to schedule slot $type: ${e.message}")
         }
     }
 }
