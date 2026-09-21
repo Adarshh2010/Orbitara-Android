@@ -16,7 +16,6 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
-import com.orbitara.astrology.ui.components.CelestialKarmicWheelVisual
 import kotlinx.coroutines.delay
 
 @Composable
@@ -75,12 +74,6 @@ fun PastLivesScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    // Alive Karmic Wheel & Rebirth Cycle Illustration
-                    CelestialKarmicWheelVisual(
-                        size = 126.dp,
-                        modifier = Modifier.padding(bottom = 14.dp)
-                    )
-
                     Text(
                         text = "Your Soul's\nAncient Journey",
                         style = MaterialTheme.typography.displaySmall,

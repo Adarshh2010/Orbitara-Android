@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.OrbitaraTheme
-import com.orbitara.astrology.ui.components.CelestialMoonPlanetsVisual
 import kotlinx.coroutines.delay
 
 /**
@@ -201,15 +200,6 @@ fun CinematicLaunchScreen(
                     scaleY = 0.95f + (0.05f * titleProgress)
                 }
             ) {
-                // The Moon & Planets Illustration
-                CelestialMoonPlanetsVisual(
-                    size = 136.dp,
-                    isDark = isDark,
-                    animated = true
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
                 // Brand Name
                 Text(
                     text = "Orbitara",
