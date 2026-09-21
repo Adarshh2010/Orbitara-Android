@@ -88,7 +88,9 @@ fun TarotReadingScreen(
         // Only consume when this is genuinely a new pull. Re-recording an existing card would
         // roll its date forward and hand out an extra pull tomorrow.
         if (spreadType == "daily" && alreadyDrawnToday == null) {
-            TarotManager.consumeDailyDraw(context, drawnCards[0])
+            drawnCards.firstOrNull()?.let { card ->
+                TarotManager.consumeDailyDraw(context, card)
+            }
         }
     }
 
@@ -104,7 +106,7 @@ fun TarotReadingScreen(
             com.orbitara.astrology.utils.SoundEffectEngine.playUnlock()
             haptic.play(HapticFeedbackType.CelestialResonance)
             readingText = if (spreadType == "daily") {
-                TarotReadingsDatabase.getReading(drawnCards[0].id)
+                drawnCards.firstOrNull()?.let { TarotReadingsDatabase.getReading(it.id) } ?: ""
             } else {
                 drawnCards.mapIndexed { index, card ->
                     val position = when (index) {

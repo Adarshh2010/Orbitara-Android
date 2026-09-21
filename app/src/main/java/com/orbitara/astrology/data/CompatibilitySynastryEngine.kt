@@ -330,46 +330,171 @@ object CompatibilitySynastryEngine {
         }
     }
 
-    // ── Aspect Interpretations ───────────────────────────────────────────────────
+    // ── Aspect Interpretations (Co-Star & The Pattern Grade) ─────────────────────
+
+    private fun isPair(b1: String, b2: String, targetA: String, targetB: String): Boolean {
+        return (b1.equals(targetA, ignoreCase = true) && b2.equals(targetB, ignoreCase = true)) ||
+               (b1.equals(targetB, ignoreCase = true) && b2.equals(targetA, ignoreCase = true))
+    }
 
     private fun conjunctionMeaning(b1: String, b2: String, s1: String, s2: String): String {
         return when {
-            b1 == "Sun" && b2 == "Sun" -> "Shared core vitality and identity. You mirror each other's central desires and blind spots with immediate familiarity."
-            (b1 == "Sun" && b2 == "Moon") || (b1 == "Moon" && b2 == "Sun") -> "The classic marriage of conscious will and subconscious comfort. One person's presence naturally soothes the other."
-            (b1 == "Venus" && b2 == "Mars") || (b1 == "Mars" && b2 == "Venus") -> "Potent physical and magnetic attraction. The desire instinct and aesthetic romantic style lock into immediate resonance."
-            (b1 == "Mercury" && b2 == "Mercury") -> "Effortless conversational flow. You speak with a similar cognitive cadence, requiring very little translation."
-            b1 == "Moon" && b2 == "Moon" -> "Profound emotional safety. Your emotional recovery rhythms and vulnerability thresholds operate in deep harmony."
-            b1 == "Saturn" || b2 == "Saturn" -> "A solemn, stabilizing gravitational anchor. You treat commitments with weight, though fear of letdown must be spoken aloud."
-            else -> "Direct fusion of energies in $s1. An unmistakable focal point of intensity in this partnership."
+            isPair(b1, b2, "Sun", "Sun") ->
+                "Shared core vitality and purpose. You mirror each other's central identity, strengths, and stubborn blind spots with immediate, uncanny familiarity."
+            isPair(b1, b2, "Sun", "Moon") ->
+                "The classic celestial marriage of conscious will and emotional sanctuary. One partner's presence naturally comforts and centers the other's subconscious spirit."
+            isPair(b1, b2, "Sun", "Venus") ->
+                "Radiant adoration and warmth. You feel genuinely cherished and aesthetically celebrated in each other's company; affection flows with polite grace."
+            isPair(b1, b2, "Sun", "Mars") ->
+                "Dynamic kinetic energy and shared ambition. You motivate each other into bold action, though competitive ego flares must be redirected into joint projects."
+            isPair(b1, b2, "Sun", "Jupiter") ->
+                "A golden aura of optimism and generosity. Being together expands your belief in what is possible, bringing laughter, good fortune, and quick forgiveness."
+            isPair(b1, b2, "Sun", "Saturn") ->
+                "A solemn, stabilizing gravitational anchor. You treat commitments with weight and build lasting structures, though spontaneous playfulness requires intentional practice."
+            isPair(b1, b2, "Sun", "Pluto") ->
+                "Monumental psychological intensity. Surface superficiality is impossible here; this connection triggers deep personal transformation and magnetic devotion."
+            isPair(b1, b2, "Moon", "Moon") ->
+                "Profound emotional safety. Your emotional recovery rhythms, domestic habits, and vulnerability thresholds operate in deep, unspoken synchronization."
+            isPair(b1, b2, "Moon", "Venus") ->
+                "Deep tenderness and domestic serenity. You have an instinctive desire to comfort, nurture, and create a peaceful, beautiful shared sanctuary."
+            isPair(b1, b2, "Moon", "Mars") ->
+                "High-voltage raw intimacy. Emotional sparks fly easily; passion is intense, but vulnerability must be treated gently to prevent sudden defensive reactions."
+            isPair(b1, b2, "Moon", "Jupiter") ->
+                "Generous emotional sanctuary. Your hearts feel safe to dream out loud together; mutual kindness and humor easily heal past relationship scars."
+            isPair(b1, b2, "Moon", "Saturn") ->
+                "An enduring emotional rock. Provides profound reliability and loyalty, though both must ensure duty does not replace tender verbal affection."
+            isPair(b1, b2, "Moon", "Pluto") ->
+                "Psychic intimacy and total emotional exposure. This bond touches your deepest vulnerabilities and fosters fierce, unbreakable loyalty."
+            isPair(b1, b2, "Mercury", "Mercury") ->
+                "Effortless conversational flow. You speak with a similar cognitive cadence, finishing each other's sentences with very little translation needed."
+            isPair(b1, b2, "Mercury", "Venus") ->
+                "Charming, diplomatic communication. You speak each other's love language, blending intellect with affectionate compliments and aesthetic taste."
+            isPair(b1, b2, "Mercury", "Mars") ->
+                "Fast-paced intellectual sparring. Discussions are electric and mentally stimulating, though careful listening must balance the urge to debate."
+            isPair(b1, b2, "Mercury", "Jupiter") ->
+                "Expansive intellectual trust. Conversations feel uplifting, visionary, and mutually validating, sparking creative ideas and philosophical adventures."
+            isPair(b1, b2, "Venus", "Venus") ->
+                "Harmonious shared values and romantic taste. You love in the same style, appreciating similar pleasures, art, and pacing of affection without friction."
+            isPair(b1, b2, "Venus", "Mars") ->
+                "Potent physical and magnetic attraction. The desire instinct and romantic aesthetic lock into immediate, unmistakable resonance."
+            isPair(b1, b2, "Venus", "Jupiter") ->
+                "Abundant romance and social joy. Generosity and sweetness characterize this bond; you love treating each other and celebrating life's pleasures."
+            isPair(b1, b2, "Venus", "Saturn") ->
+                "Steadfast romantic loyalty and enduring devotion. Love is demonstrated through dependable acts of care, weathering trials with stoic grace."
+            isPair(b1, b2, "Venus", "Pluto") ->
+                "Irresistible magnetic gravity and soul-deep bonding. A transformative, passionate union that strips away pretenses and deepens emotional priorities."
+            isPair(b1, b2, "Mars", "Mars") ->
+                "Synchronized physical drive and stamina. You tackle goals with shared intensity, requiring clear shared targets so energy doesn't turn inward."
+            b1 == "Saturn" || b2 == "Saturn" ->
+                "A karmic checkpoint of responsibility. Brings maturity and long-term endurance to the shared sector in $s1."
+            b1 == "Pluto" || b2 == "Pluto" ->
+                "A catalytic axis of psychological rebirth. Forces honesty and strips away illusions in $s1."
+            else ->
+                "Direct fusion of celestial energies in $s1. An unmistakable focal point of concentration and shared focus in this partnership."
         }
     }
 
     private fun sextileMeaning(b1: String, b2: String, s1: String, s2: String): String {
-        return "Cooperative flow between $b1 in $s1 and $b2 in $s2. Generates open doors of communication, mutual encouragement, and gentle camaraderie."
+        return when {
+            isPair(b1, b2, "Sun", "Moon") ->
+                "Cooperative harmony between conscious ambition and emotional comfort. You naturally validate each other's moods and practical goals."
+            isPair(b1, b2, "Venus", "Mars") ->
+                "Playful romantic ease and physical camaraderie. Flirting, affection, and mutual desire dance together with lighthearted charm."
+            isPair(b1, b2, "Mercury", "Mercury") ->
+                "Easy intellectual dialogue and mutual curiosity. Collaborative problem-solving flows with pleasant camaraderie."
+            isPair(b1, b2, "Sun", "Venus") ->
+                "Pleasant social warmth and mutual appreciation. You bring out the best, most courteous manners in each other."
+            isPair(b1, b2, "Moon", "Venus") ->
+                "Gentle domestic friendliness and warm hospitality. Being around each other feels restorative and emotionally sweet."
+            isPair(b1, b2, "Mercury", "Jupiter") ->
+                "Uplifting conversations, healthy humor, and constructive planning that expands both of your perspectives."
+            isPair(b1, b2, "Venus", "Saturn") ->
+                "Quiet romantic loyalty. Affection is grounded in practical dependability and reliable daily thoughtfulness."
+            else ->
+                "Cooperative flow between $b1 in $s1 and $b2 in $s2. Generates open doors of communication, mutual encouragement, and gentle camaraderie."
+        }
     }
 
     private fun squareMeaning(b1: String, b2: String, s1: String, s2: String): String {
         return when {
-            (b1 == "Mars" && b2 == "Mars") -> "Assertiveness collision. You defend yourselves with differing speeds; arguments ignite when either person feels rushed or unheard."
-            (b1 == "Sun" && b2 == "Moon") || (b1 == "Moon" && b2 == "Sun") -> "Internal friction between one person's public ambition and the other's domestic emotional pace. Requires explicit pacing agreements."
-            else -> "Creative friction between $b1 and $b2. Demands deliberate maturity and translation, but builds profound long-term character."
+            isPair(b1, b2, "Mars", "Mars") ->
+                "Assertiveness collision. You defend yourselves with differing speeds; arguments ignite when either person feels rushed, micromanaged, or unheard."
+            isPair(b1, b2, "Sun", "Moon") ->
+                "Internal friction between one person's public ambition and the other's domestic emotional pace. Demands deliberate pacing agreements."
+            isPair(b1, b2, "Sun", "Saturn") ->
+                "The duty check vs the spark. One partner's realism can feel like cold critique unless feedback is delivered with explicit warmth."
+            isPair(b1, b2, "Sun", "Pluto") ->
+                "Power dynamic testing. Clashing over who controls the relationship trajectory; growth arrives through letting down defensive armor."
+            isPair(b1, b2, "Moon", "Mars") ->
+                "The spark and the sting. Emotional vulnerability easily triggers sudden defensiveness or verbal haste; softness must be actively chosen."
+            isPair(b1, b2, "Moon", "Saturn") ->
+                "The emotional wall. Fear of vulnerability or feeling scrutinized can cause emotional retreat; never discuss serious commitments when exhausted."
+            isPair(b1, b2, "Moon", "Pluto") ->
+                "Psychological undertow. Hidden fears of betrayal or control surface quickly; absolute honesty and transparency are essential."
+            isPair(b1, b2, "Mercury", "Mercury") ->
+                "Cognitive translation required. One thinks in broad intuitive brushstrokes while the other demands concrete proof; respect each other's pacing."
+            isPair(b1, b2, "Mercury", "Mars") ->
+                "Verbal friction. Lively debates can turn into personal arguments if listening is replaced with quick rebuttals; pause before answering."
+            isPair(b1, b2, "Venus", "Mars") ->
+                "High chemical friction. Romantic style and raw desire are out of sync in timing or expression, creating passionate push-and-pull dynamics."
+            isPair(b1, b2, "Venus", "Saturn") ->
+                "Affection hesitation. One person fears being inadequate or unappreciated in love; regular verbal reassurance dissolves the chill."
+            isPair(b1, b2, "Venus", "Pluto") ->
+                "Intense emotional possessiveness and control triggers. Demands dismantling romantic insecurity through radical honesty."
+            else ->
+                "Creative friction between $b1 in $s1 and $b2 in $s2. Demands deliberate maturity and translation, but builds profound long-term character."
         }
     }
 
     private fun trineMeaning(b1: String, b2: String, s1: String, s2: String): String {
         return when {
-            b1 == "Moon" && b2 == "Moon" -> "Unspoken emotional telepathy. You naturally understand each other's silent moods without demanding explanations."
-            (b1 == "Venus" && b2 == "Mars") || (b1 == "Mars" && b2 == "Venus") -> "Organic romantic ease. Affection and desire feed one another without awkward hesitation or game-playing."
-            (b1 == "Mercury" && b2 == "Jupiter") || (b1 == "Jupiter" && b2 == "Mercury") -> "Expansive intellectual trust. Conversations feel uplifting, visionary, and mutually validating."
-            else -> "Natural grace between $b1 in $s1 and $b2 in $s2. What costs other couples endless negotiation flows between you like water."
+            isPair(b1, b2, "Moon", "Moon") ->
+                "Unspoken emotional telepathy. You naturally understand each other's silent moods and vulnerabilities without demanding explanations."
+            isPair(b1, b2, "Venus", "Mars") ->
+                "Organic romantic ease. Affection and desire feed one another without awkward hesitation, posturing, or game-playing."
+            isPair(b1, b2, "Sun", "Sun") ->
+                "Effortless mutual recognition. You respect each other's core life philosophy and naturally celebrate each other's individual triumphs."
+            isPair(b1, b2, "Sun", "Moon") ->
+                "Supreme celestial harmony. What one partner consciously strives for, the other instinctively supports and nurtures."
+            isPair(b1, b2, "Sun", "Jupiter") ->
+                "Golden abundance and shared luck. You bring out the most generous, optimistic, and adventurous facets of each other's nature."
+            isPair(b1, b2, "Moon", "Venus") ->
+                "Sweet emotional sanctuary. Pure tenderness, aesthetic comfort, and an innate instinct to soothe each other's daily stress."
+            isPair(b1, b2, "Moon", "Jupiter") ->
+                "Abundant emotional goodwill. You feel emotionally expansive and safe to be totally authentic, laughing easily together."
+            isPair(b1, b2, "Mercury", "Mercury") ->
+                "Mental wavelength resonance. Ideas, humor, and conceptual shorthand bounce back and forth with delightful velocity."
+            isPair(b1, b2, "Mercury", "Jupiter") ->
+                "Expansive intellectual trust. Conversations feel uplifting, visionary, and mutually validating, making life feel rich with possibilities."
+            isPair(b1, b2, "Venus", "Venus") ->
+                "Effortless aesthetic and value harmony. How you value peace, love, finances, and downtime aligns without awkward friction."
+            isPair(b1, b2, "Venus", "Saturn") ->
+                "Graceful, mature commitment. Loyalty and structural fidelity feel natural rather than burdensome, building generational strength."
+            isPair(b1, b2, "Venus", "Pluto") ->
+                "Soul-deep romantic devotion. A transformative love that ennobles both partners and creates an unshakable emotional foundation."
+            else ->
+                "Natural grace between $b1 in $s1 and $b2 in $s2. What costs other couples endless negotiation flows between you like water."
         }
     }
 
     private fun oppositionMeaning(b1: String, b2: String, s1: String, s2: String): String {
         return when {
-            (b1 == "Venus" && b2 == "Mars") || (b1 == "Mars" && b2 == "Venus") -> "Electrifying polarity. You hold opposing ends of the desire spectrum, creating perpetual attraction that requires conscious tending."
-            b1 == "Sun" && b2 == "Sun" -> "Opposite signs. You hold the exact qualities the other dropped in early life. A lifelong mirror of growth."
-            else -> "Dynamic balancing axis between $b1 and $b2. Calls for alternating leadership rather than simultaneous dominance."
+            isPair(b1, b2, "Venus", "Mars") ->
+                "Electrifying magnetic polarity. You hold opposing ends of the romantic spectrum, creating perpetual attraction that requires conscious tending."
+            isPair(b1, b2, "Sun", "Sun") ->
+                "The mirror of opposites. You embody the exact qualities the other dropped or avoided in early life, offering a lifelong path of wholeness."
+            isPair(b1, b2, "Sun", "Moon") ->
+                "The full moon dynamic. One holds public ambition while the other anchors private emotional truth; alternating leadership creates balance."
+            isPair(b1, b2, "Moon", "Mars") ->
+                "The emotional seesaw. Deep passion balanced against reactive sensitivities; directness can feel sharp unless gentle framing is agreed upon."
+            isPair(b1, b2, "Mercury", "Mercury") ->
+                "Complementary intellects. One focuses on immediate practical details while the other surveys the broader horizon; together you miss nothing."
+            isPair(b1, b2, "Sun", "Saturn") ->
+                "The boundary checkpoint. Balancing personal freedom against relationship obligations; calls for clear agreements rather than silent assumptions."
+            isPair(b1, b2, "Moon", "Pluto") ->
+                "Profound emotional gravity. An intense pull that cannot be ignored, demanding total honesty and shedding all defensive posturing."
+            else ->
+                "Dynamic balancing axis between $b1 in $s1 and $b2 in $s2. Calls for alternating leadership and mutual compromise rather than simultaneous dominance."
         }
     }
 }

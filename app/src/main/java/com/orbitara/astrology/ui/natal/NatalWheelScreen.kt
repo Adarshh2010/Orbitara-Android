@@ -12,12 +12,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -57,6 +61,7 @@ fun NatalWheelScreen(
     var selectedPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
     var selectedHouse by remember { mutableStateOf<Int?>(null) }
     var chartPerspective by remember { mutableStateOf("cosmic") }
+    var showPrintStudio by remember { mutableStateOf(false) }
 
     LaunchedEffect(userProfile) {
         if (chartResult !is NatalChartResult.Success) {
@@ -124,6 +129,39 @@ fun NatalWheelScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = LabelSecondary
                     )
+                }
+
+                // Aligned Download Button in Top Bar
+                Surface(
+                    color = OrbitaraTheme.colors.cardElevated.copy(alpha = 0.85f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(0.8.dp, AccentGold.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            haptic.play(HapticFeedbackType.Selection)
+                            showPrintStudio = true
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = "Download Chart",
+                            tint = AccentGold,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = "DOWNLOAD",
+                            style = OrbitaraEyebrow,
+                            color = AccentGold,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
 
@@ -225,6 +263,74 @@ fun NatalWheelScreen(
                                     onAskOracle = onAskOracle,
                                     showInlineDetail = true
                                 )
+                            }
+                        }
+
+                        // Aligned Download Chart Card Action
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                        ) {
+                            Surface(
+                                color = OrbitaraTheme.colors.card,
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(0.8.dp, AccentGold.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        haptic.play(HapticFeedbackType.Selection)
+                                        showPrintStudio = true
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(AccentGold.copy(alpha = 0.15f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.FileDownload,
+                                                contentDescription = null,
+                                                tint = AccentGold,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Column {
+                                            Text(
+                                                text = "Download High-Res Natal Chart",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = LabelPrimary
+                                            )
+                                            Text(
+                                                text = "PDF print studio · Lahiri 360° sidereal wheel",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontSize = 11.sp,
+                                                color = LabelSecondary
+                                            )
+                                        }
+                                    }
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                                        contentDescription = null,
+                                        tint = LabelTertiary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -342,6 +448,18 @@ fun NatalWheelScreen(
                     }
                 }
             }
+        }
+
+        if (showPrintStudio && chartData != null) {
+            com.orbitara.astrology.ui.profile.ChartPrintStudioSheet(
+                userProfile = userProfile,
+                chart = chartData,
+                chartStyle = chartPerspective,
+                latitude = userProfile.latitude,
+                longitude = userProfile.longitude,
+                onDismissRequest = { showPrintStudio = false },
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }

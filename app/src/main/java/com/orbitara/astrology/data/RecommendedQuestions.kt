@@ -214,6 +214,89 @@ object RecommendedQuestions {
         InsightCategory.INTIMACY to intimacyQuestions,
     )
 
+    // ════════════════════════════════════════════════════════════════
+    //  MALE-SPECIFIC PERSONALIZED QUESTIONS
+    // ════════════════════════════════════════════════════════════════
+    private val maleQuestionsByCategory: Map<InsightCategory, List<String>> = mapOf(
+        InsightCategory.SELF to listOf(
+            "Why do I feel so lonely even around people?",
+            "Why do I feel like whatever I do is never enough?",
+            "Why is it so hard for me to ask for help?",
+            "Am I falling behind in life?",
+            "Why do I push people away when they get close?",
+            "Will I ever feel truly peaceful with myself?",
+            "Am I wasting my potential?",
+        ),
+        InsightCategory.LOVE to listOf(
+            "Is she losing interest in me?",
+            "Does she actually care or am I just convenient?",
+            "Why can't I open up without feeling weak?",
+            "Will I mess up my relationship?",
+            "Does she respect me for who I am?",
+            "Why do I pull away when things get serious?",
+        ),
+        InsightCategory.WORK to listOf(
+            "Will I ever make enough money to feel secure?",
+            "Why does work feel like my only worth?",
+            "Am I in the wrong career?",
+            "Why am I constantly stressed about the future?",
+            "Should I take that big risk right now?",
+        ),
+        InsightCategory.PRESSURE to listOf(
+            "Why do I have to carry everything by myself?",
+            "Why do I get angry when I'm actually just tired?",
+            "When did I last genuinely relax?",
+            "Who can I talk to without pretending I'm fine?",
+        ),
+        InsightCategory.INTIMACY to listOf(
+            "Does she still find me attractive?",
+            "Why do I feel insecure in bed sometimes?",
+            "Can I truly be myself with my partner?",
+            "When did we stop feeling close?",
+        ),
+    )
+
+    // ════════════════════════════════════════════════════════════════
+    //  FEMALE-SPECIFIC PERSONALIZED QUESTIONS
+    // ════════════════════════════════════════════════════════════════
+    private val femaleQuestionsByCategory: Map<InsightCategory, List<String>> = mapOf(
+        InsightCategory.SELF to listOf(
+            "Why do I feel so exhausted all the time?",
+            "Am I too much, or am I just asking for the bare minimum?",
+            "Why do I always blame myself when things go wrong?",
+            "When will it be my turn to be taken care of?",
+            "Why do I feel guilty whenever I say no?",
+            "Why am I so scared of ending up alone?",
+            "Am I losing myself trying to please everyone?",
+        ),
+        InsightCategory.LOVE to listOf(
+            "Does he really love me or am I just convenient?",
+            "Why do I always give more than I receive?",
+            "Is he hiding something from me?",
+            "Why can't I let go of what he did?",
+            "Does he miss me when I'm not around?",
+            "Will he ever change for me?",
+        ),
+        InsightCategory.WORK to listOf(
+            "Am I burning myself out for nothing?",
+            "Why do I doubt myself even when I do well?",
+            "Is it time for me to walk away from this job?",
+            "Why is everyone else moving ahead faster?",
+        ),
+        InsightCategory.PRESSURE to listOf(
+            "Why do I always feel responsible for everyone's mood?",
+            "What if I just stop trying so hard?",
+            "Why do small things make me cry lately?",
+            "Why does everything feel so overwhelming?",
+        ),
+        InsightCategory.INTIMACY to listOf(
+            "Does he desire me the way he used to?",
+            "Why do I feel disconnected during intimacy?",
+            "Can I tell him what I really want without feeling awkward?",
+            "Do I feel safe enough to completely let go?",
+        ),
+    )
+
     /**
      * Visible categories for the given user. Intimacy is only shown to Pro subscribers.
      */
@@ -231,32 +314,42 @@ object RecommendedQuestions {
         isPremium: Boolean,
         recentCategories: List<String> = emptyList(),
         count: Int = 6,
+        gender: String = "",
     ): List<QuestionCard> {
         val visible = visibleCategories(isPremium)
-        // Prioritise categories the user hasn't explored recently
         val recentSet = recentCategories.map { it.lowercase() }.toSet()
         val sorted = visible.sortedBy { if (it.displayName.lowercase() in recentSet) 1 else 0 }
 
         val result = mutableListOf<QuestionCard>()
         sorted.forEach { category ->
-            val pool = allQuestionsByCategory[category] ?: return@forEach
-            if (pool.isEmpty()) return@forEach
-            val offset = Math.floorMod(dayOfYear * 7 + category.ordinal * 13, pool.size)
-            val question = pool[offset]
+            val questions = questionsForCategory(category, dayOfYear, gender)
+            if (questions.isEmpty()) return@forEach
+            val offset = Math.floorMod(dayOfYear * 7 + category.ordinal * 13, questions.size)
+            val question = questions[offset]
             result.add(QuestionCard(category = category, question = question))
         }
         return result.take(count)
     }
 
     /**
-     * Returns all questions for a specific category, shuffled deterministically per day.
+     * Returns all questions for a specific category, personalized by gender and shuffled deterministically per day.
      */
     fun questionsForCategory(
         category: InsightCategory,
         dayOfYear: Int,
+        gender: String = "",
     ): List<String> {
         val pool = allQuestionsByCategory[category] ?: return emptyList()
+        val genderPool = when (gender.trim().lowercase()) {
+            "male" -> maleQuestionsByCategory[category].orEmpty()
+            "female" -> femaleQuestionsByCategory[category].orEmpty()
+            else -> emptyList()
+        }
         val random = java.util.Random((dayOfYear * 31L + category.ordinal * 17))
-        return pool.shuffled(random)
+        return if (genderPool.isNotEmpty()) {
+            (genderPool.shuffled(random) + pool.shuffled(random)).distinct()
+        } else {
+            pool.shuffled(random)
+        }
     }
 }

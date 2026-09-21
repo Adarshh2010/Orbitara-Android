@@ -57,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -636,10 +637,51 @@ private fun LivePalmCameraViewfinder(
     val haptic = rememberHapticFeedback()
     
     var cameraSelector by remember { mutableStateOf(CameraSelector.DEFAULT_BACK_CAMERA) }
+    var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var previewView by remember { mutableStateOf<PreviewView?>(null) }
     val imageCapture = remember {
         ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
             .build()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            try {
+                cameraProvider?.unbindAll()
+            } catch (_: Throwable) {}
+        }
+    }
+
+    LaunchedEffect(cameraSelector, previewView) {
+        val pv = previewView ?: return@LaunchedEffect
+        try {
+            val future = ProcessCameraProvider.getInstance(context)
+            val provider = withContext(Dispatchers.IO) { future.get() }
+            cameraProvider = provider
+            val targetSelector = when {
+                provider.hasCamera(cameraSelector) -> cameraSelector
+                provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) -> CameraSelector.DEFAULT_BACK_CAMERA
+                provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) -> CameraSelector.DEFAULT_FRONT_CAMERA
+                else -> null
+            }
+            if (targetSelector == null) {
+                onError("No camera available on this device.")
+                return@LaunchedEffect
+            }
+            val preview = Preview.Builder().build().also {
+                it.setSurfaceProvider(pv.surfaceProvider)
+            }
+            provider.unbindAll()
+            provider.bindToLifecycle(
+                lifecycleOwner,
+                targetSelector,
+                preview,
+                imageCapture
+            )
+        } catch (e: Exception) {
+            onError("Camera could not be initialized.")
+        }
     }
     
     val infiniteTransition = rememberInfiniteTransition(label = "laser_sweep")
@@ -699,28 +741,10 @@ private fun LivePalmCameraViewfinder(
         ) {
             AndroidView(
                 factory = { ctx ->
-                    val previewView = PreviewView(ctx).apply {
+                    PreviewView(ctx).apply {
                         scaleType = PreviewView.ScaleType.FILL_CENTER
+                        previewView = this
                     }
-                    val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-                    cameraProviderFuture.addListener({
-                        try {
-                            val cameraProvider = cameraProviderFuture.get()
-                            val preview = Preview.Builder().build().also {
-                                it.setSurfaceProvider(previewView.surfaceProvider)
-                            }
-                            cameraProvider.unbindAll()
-                            cameraProvider.bindToLifecycle(
-                                lifecycleOwner,
-                                cameraSelector,
-                                preview,
-                                imageCapture
-                            )
-                        } catch (e: Exception) {
-                            onError("Camera could not be initialized.")
-                        }
-                    }, ContextCompat.getMainExecutor(ctx))
-                    previewView
                 },
                 modifier = Modifier.fillMaxSize()
             )

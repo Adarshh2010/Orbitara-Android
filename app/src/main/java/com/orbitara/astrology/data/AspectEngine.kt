@@ -204,53 +204,7 @@ object AspectEngine {
     }
 
     private fun generateAspectInterpretation(p1: PlanetPosition, p2: PlanetPosition, type: AspectType): String {
-        val names = listOf(p1.name.lowercase(), p2.name.lowercase()).sorted()
-        val pair = "${names[0]}_${names[1]}"
-
-        return when (type) {
-            AspectType.CONJUNCTION -> when (pair) {
-                "moon_sun" -> "A potent New Moon signature fusing conscious ambition with deep emotional conviction."
-                "mars_venus" -> "Magnetic charisma and intense creative passion blending allure with bold action."
-                "jupiter_sun" -> "Expansive confidence, natural authority, and a generous aura of leadership."
-                "mercury_sun" -> "Cazimi or combust clarity: sharp intellect and an expressive voice tied directly to your identity."
-                "saturn_sun" -> "Deep maturity, resilience, and a profound sense of duty built through patient effort."
-                "jupiter_venus" -> "Charm, artistic blessing, and natural elegance in social and romantic circles."
-                "mars_saturn" -> "Controlled force: incredible endurance and disciplined energy to overcome any barrier."
-                else -> "${p1.name} and ${p2.name} merge their fundamental energies into a single, concentrated life force."
-            }
-            AspectType.TRINE -> when (pair) {
-                "moon_sun" -> "Effortless inner harmony between what you desire and what makes you feel emotionally secure."
-                "jupiter_sun" -> "Natural luck, philosophical optimism, and opportunities that appear just when needed."
-                "jupiter_venus" -> "Golden relational flow, refined aesthetic taste, and joyful financial harmony."
-                "mars_venus" -> "Seductive ease and natural romantic alignment between your passions and emotional heart."
-                "mercury_saturn" -> "Exceptional strategic thinking, structural focus, and dependable communication."
-                "mars_sun" -> "Vibrant vitality, athletic stamina, and instinctive confidence in taking initiative."
-                else -> "${p1.name} and ${p2.name} exchange harmonious energy effortlessly, creating natural gifts and blessings."
-            }
-            AspectType.SEXTILE -> when (pair) {
-                "mercury_venus" -> "Charming diplomacy, poetic expression, and an engaging conversational style."
-                "jupiter_mars" -> "Constructive enthusiasm that turns big vision into tangible real-world success."
-                "moon_venus" -> "Gentle warmth, emotional generosity, and supportive friendships."
-                "mars_saturn" -> "Pragmatic ambition: the patience to plan and the muscle to execute."
-                else -> "${p1.name} and ${p2.name} stimulate productive opportunities whenever conscious effort is applied."
-            }
-            AspectType.SQUARE -> when (pair) {
-                "moon_sun" -> "Internal push-pull between public ambitions and private emotional needs that builds immense character."
-                "mars_sun" -> "Fierce competitive drive and quick temper that requires channeling into physical or creative goals."
-                "saturn_sun" -> "Early challenges with authority or self-doubt that forge an unshakeable inner bedrock."
-                "mars_venus" -> "Sparks of passionate friction in relationships that demand conscious emotional balance."
-                "moon_saturn" -> "Tendency toward emotional restraint or solemnity that transforms into profound emotional wisdom."
-                "jupiter_mercury" -> "Big-picture thinking that must balance visionary concepts with meticulous details."
-                else -> "Dynamic creative tension between ${p1.name} and ${p2.name} that forces breakthrough personal evolution."
-            }
-            AspectType.OPPOSITION -> when (pair) {
-                "moon_sun" -> "Full Moon polarity: heightened awareness and the lifelong art of balancing self with others."
-                "mars_venus" -> "Intense relationship dynamics that teach deep integration of desire and compromise."
-                "saturn_sun" -> "Learning to balance self-expression against external obligations and responsibilities."
-                "jupiter_sun" -> "A challenge between modesty and grandeur; mastering the art of grounded moderation."
-                "mars_saturn" -> "Oscillating between intense acceleration and hard braking until balanced pacing is learned."
-                else -> "${p1.name} and ${p2.name} stand face-to-face across the cosmos, calling for conscious equilibrium."
-            }
-        }
+        val snippet = AspectSnippetCatalog.getInterpretation(p1.name, p2.name, type)
+        return "${snippet.dynamic} ${snippet.inDailyLife} ${snippet.growthEdge}"
     }
 }

@@ -101,7 +101,7 @@ object NotificationScheduler {
         }
 
         // Step 4: Pick the highest scoring eligible template
-        val chosenTemplate = eligibleList.maxByOrNull { it.second }!!.first
+        val chosenTemplate = eligibleList.maxByOrNull { it.second }?.first ?: return false
 
         // Step 5: Gather personalization context
         val partner = com.orbitara.astrology.data.PartnerManager.getPartner(context)

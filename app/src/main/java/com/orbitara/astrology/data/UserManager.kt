@@ -8,6 +8,8 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import java.time.LocalDate
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
 
 object UserManager {
     private const val PREFS_NAME = "cosmic_prefs"
@@ -18,6 +20,7 @@ object UserManager {
     private const val KEY_BIRTH_TIME = "profile_birth_time"
     private const val KEY_BIRTH_PLACE = "profile_birth_place"
     private const val KEY_GENDER = "profile_gender"
+    private const val KEY_AVATAR_ID = "profile_avatar_id"
     private const val KEY_PROF_STATUS = "profile_prof_status"
     private const val KEY_CORE_FOCUS = "profile_core_focus"
     private const val KEY_LATITUDE = "profile_latitude"
@@ -96,6 +99,7 @@ object UserManager {
             putString(KEY_BIRTH_TIME, profile.birthTime)
             putString(KEY_BIRTH_PLACE, profile.birthPlace)
             putString(KEY_GENDER, profile.gender)
+            putString(KEY_AVATAR_ID, profile.avatarId)
             putString(KEY_PROF_STATUS, profile.professionalStatus)
             putString(KEY_CORE_FOCUS, profile.coreFocus)
             if (profile.latitude != null) putFloat(KEY_LATITUDE, profile.latitude.toFloat()) else remove(KEY_LATITUDE)
@@ -128,6 +132,13 @@ object UserManager {
             if (prefs.contains(KEY_LONGITUDE)) prefs.getFloat(KEY_LONGITUDE, 0f).toDouble() else null
         }.getOrNull()
 
+        val gender = runCatching { prefs.getString(KEY_GENDER, "") }.getOrDefault("") ?: ""
+        var avatarId = runCatching { prefs.getString(KEY_AVATAR_ID, "") }.getOrDefault("") ?: ""
+        if (avatarId.isBlank()) {
+            avatarId = AvatarCatalog.getRandomAvatarId(gender)
+            prefs.edit().putString(KEY_AVATAR_ID, avatarId).apply()
+        }
+
         UserProfile(
             name = normalizeName(name),
             birthDay = birthDay,
@@ -136,13 +147,19 @@ object UserManager {
             birthTime = runCatching { prefs.getString(KEY_BIRTH_TIME, "12:00") }.getOrDefault("12:00") ?: "12:00",
             birthPlace = runCatching { prefs.getString(KEY_BIRTH_PLACE, "") }.getOrDefault("") ?: "",
             zodiacSign = zodiac,
-            gender = runCatching { prefs.getString(KEY_GENDER, "") }.getOrDefault("") ?: "",
+            gender = gender,
             professionalStatus = runCatching { prefs.getString(KEY_PROF_STATUS, "") }.getOrDefault("") ?: "",
             coreFocus = runCatching { prefs.getString(KEY_CORE_FOCUS, "") }.getOrDefault("") ?: "",
             latitude = lat,
-            longitude = lon
+            longitude = lon,
+            avatarId = avatarId,
         )
     }.getOrNull()
+
+    fun updateAvatarId(context: Context, avatarId: String) {
+        getPrefs(context).edit().putString(KEY_AVATAR_ID, avatarId).apply()
+        CloudBackupManager.autoSync(context)
+    }
 
     /**
      * Clears every trace of the signed-in user from this device.

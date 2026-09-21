@@ -76,23 +76,23 @@ val SolarParchmentPalette = OrbitaraColorPalette(
 
 // ── The Celestial Obsidian Sanctuary (Nighttime / Glare-Free Starlight) ──
 val CelestialObsidianPalette = OrbitaraColorPalette(
-    canvas = Color(0xFF0B0B10),             // Deep Astral Obsidian (warm violet cast)
-    card = Color(0xFF14141C),               // Elevated Night Slate
-    cardElevated = Color(0xFF1A1A24),       // Prominent dark card
-    cardInset = Color(0xFF101017),          // Inset coordinate box
+    canvas = Color(0xFF09090D),             // Pure Astral Obsidian (Sleek, neutral, zero purple/green/yellow cast)
+    card = Color(0xFF131318),               // Elevated Night Slate
+    cardElevated = Color(0xFF181820),       // Prominent dark card
+    cardInset = Color(0xFF0F0F14),          // Inset coordinate box
     textPrimary = Color(0xFFF5EFE6),        // Candlelight Warm Ivory (16.1:1 AAA Pass, zero glare)
     textSecondary = Color(0xFF9E9EA8),      // Muted Celestial Starlight Slate
     textMuted = Color(0xFF686872),          // Deep Space Muted
     textQuaternary = Color(0xFF424248),
     accentGold = Color(0xFFC8A96E),         // Stardust Champagne Gold (8.4:1 AAA Pass)
     accentBlue = Color(0xFF6888B0),         // Twilight Slate Blue
-    accentPurple = Color(0xFF7B6894),       // Muted Antique Amethyst
+    accentPurple = Color(0xFF8A8098),       // Soft Muted Slate
     accentIvory = Color(0xFFF5EFE6),        // Warm Candlelight Ivory
-    separator = Color(0xFF22222E),          // Midnight divider
-    separatorOpaque = Color(0xFF2C2C38),
-    glassThin = Color(0x14FFFFFF),
-    glassRegular = Color(0x26FFFFFF),
-    glassThick = Color(0x40FFFFFF),
+    separator = Color(0xFF1C1C24),          // Whispering hairline divider
+    separatorOpaque = Color(0xFF262630),
+    glassThin = Color(0x10FFFFFF),
+    glassRegular = Color(0x1FFFFFFF),
+    glassThick = Color(0x35FFFFFF),
     isDark = true,
 )
 
@@ -109,10 +109,10 @@ object OrbitaraTheme {
 // ── Static Dark Tokens for non-composable initializations (Theme.kt, etc.) ──
 object StaticDarkColors {
     val SystemBlack = Color(0xFF000000)
-    val SystemDarkBackground = Color(0xFF0B0B10)
-    val SystemDarkElevated = Color(0xFF14141C)
-    val SystemDarkGrouped = Color(0xFF1A1A24)
-    val SystemDarkTertiary = Color(0xFF2C2C2E)
+    val SystemDarkBackground = Color(0xFF09090D)
+    val SystemDarkElevated = Color(0xFF131318)
+    val SystemDarkGrouped = Color(0xFF181820)
+    val SystemDarkTertiary = Color(0xFF1F1F26)
     val LabelPrimary = Color(0xFFF5EFE6)
     val LabelSecondary = Color(0xFF9E9EA8)
     val LabelTertiary = Color(0xFF686872)
@@ -121,9 +121,9 @@ object StaticDarkColors {
     val AccentBlue = Color(0xFF6888B0)
     val AccentBlueMuted = Color(0xFF4A6584)
     val AccentGold = Color(0xFFC8A96E)
-    val AccentPurple = Color(0xFF7B6894)
-    val SeparatorColor = Color(0xFF22222E)
-    val SeparatorOpaque = Color(0xFF2C2C38)
+    val AccentPurple = Color(0xFF8A8098)
+    val SeparatorColor = Color(0xFF1C1C24)
+    val SeparatorOpaque = Color(0xFF262630)
 }
 
 val currentPalette: OrbitaraColorPalette

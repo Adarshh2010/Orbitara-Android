@@ -72,6 +72,9 @@ fun AnalogClockPicker(
         }
     }
 
+    val palette = com.orbitara.astrology.theme.OrbitaraTheme.colors
+    val isDark = palette.isDark
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth()
@@ -84,7 +87,7 @@ fun AnalogClockPicker(
         ) {
             Surface(
                 onClick = { isAdjustingHours = true },
-                color = if (isAdjustingHours) Color(0xFF23283E) else Color.Transparent,
+                color = if (isAdjustingHours) (if (isDark) Color(0xFF23283E) else palette.cardInset) else Color.Transparent,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.padding(4.dp)
             ) {
@@ -93,7 +96,7 @@ fun AnalogClockPicker(
                     style = OrbitaraNumeric.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 50.sp,
-                        color = if (isAdjustingHours) AccentGold else Color.White
+                        color = if (isAdjustingHours) AccentGold else (if (isDark) Color.White else palette.textPrimary)
                     ),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                 )
@@ -104,13 +107,13 @@ fun AnalogClockPicker(
                 style = OrbitaraNumeric.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 50.sp,
-                    color = Color.White.copy(alpha = 0.6f)
+                    color = if (isDark) Color.White.copy(alpha = 0.6f) else palette.textSecondary.copy(alpha = 0.6f)
                 )
             )
 
             Surface(
                 onClick = { isAdjustingHours = false },
-                color = if (!isAdjustingHours) Color(0xFF23283E) else Color.Transparent,
+                color = if (!isAdjustingHours) (if (isDark) Color(0xFF23283E) else palette.cardInset) else Color.Transparent,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.padding(4.dp)
             ) {
@@ -119,7 +122,7 @@ fun AnalogClockPicker(
                     style = OrbitaraNumeric.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 50.sp,
-                        color = if (!isAdjustingHours) AccentGold else Color.White
+                        color = if (!isAdjustingHours) AccentGold else (if (isDark) Color.White else palette.textPrimary)
                     ),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                 )
@@ -134,7 +137,7 @@ fun AnalogClockPicker(
                 Surface(
                     onClick = { isAm = true; hasUserSetTime = true },
                     shape = RoundedCornerShape(8.dp),
-                    color = if (isAm) AccentGold else Color(0xFF1E2235),
+                    color = if (isAm) AccentGold else (if (isDark) Color(0xFF1E2235) else palette.cardInset),
                     modifier = Modifier.size(width = 48.dp, height = 32.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -142,7 +145,7 @@ fun AnalogClockPicker(
                             text = "AM",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (isAm) Color.Black else Color.White.copy(alpha = 0.6f)
+                            color = if (isAm) (if (isDark) Color.Black else Color.White) else (if (isDark) Color.White.copy(alpha = 0.6f) else palette.textSecondary)
                         )
                     }
                 }
@@ -150,7 +153,7 @@ fun AnalogClockPicker(
                 Surface(
                     onClick = { isAm = false; hasUserSetTime = true },
                     shape = RoundedCornerShape(8.dp),
-                    color = if (!isAm) AccentGold else Color(0xFF1E2235),
+                    color = if (!isAm) AccentGold else (if (isDark) Color(0xFF1E2235) else palette.cardInset),
                     modifier = Modifier.size(width = 48.dp, height = 32.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -158,7 +161,7 @@ fun AnalogClockPicker(
                             text = "PM",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (!isAm) Color.Black else Color.White.copy(alpha = 0.6f)
+                            color = if (!isAm) (if (isDark) Color.Black else Color.White) else (if (isDark) Color.White.copy(alpha = 0.6f) else palette.textSecondary)
                         )
                     }
                 }
@@ -174,8 +177,8 @@ fun AnalogClockPicker(
                 .graphicsLayer { alpha = settledAlpha }
                 .size(240.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF121524))
-                .border(2.dp, Color(0xFF252A42), CircleShape)
+                .background(if (isDark) Color(0xFF121524) else palette.cardElevated)
+                .border(2.dp, if (isDark) Color(0xFF252A42) else palette.separator, CircleShape)
         ) {
             Canvas(
                 modifier = Modifier
@@ -234,7 +237,7 @@ fun AnalogClockPicker(
                     val markerX = center.x + (radius * 0.82f) * cos(angle).toFloat()
                     val markerY = center.y + (radius * 0.82f) * sin(angle).toFloat()
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.3f),
+                        color = if (isDark) Color.White.copy(alpha = 0.3f) else palette.textPrimary.copy(alpha = 0.22f),
                         radius = 3.dp.toPx(),
                         center = Offset(markerX, markerY)
                     )
@@ -263,7 +266,7 @@ fun AnalogClockPicker(
                     center.y + minuteHandLength * sin(minuteAngle).toFloat()
                 )
                 drawLine(
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = if (isDark) Color.White.copy(alpha = 0.85f) else palette.textPrimary.copy(alpha = 0.85f),
                     start = center,
                     end = minuteHandEnd,
                     strokeWidth = 3.dp.toPx(),
@@ -274,6 +277,11 @@ fun AnalogClockPicker(
                 drawCircle(
                     color = AccentGold,
                     radius = 6.dp.toPx(),
+                    center = center
+                )
+                drawCircle(
+                    color = if (isDark) Color(0xFF121524) else Color.White,
+                    radius = 2.dp.toPx(),
                     center = center
                 )
             }

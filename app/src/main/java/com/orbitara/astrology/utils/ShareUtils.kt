@@ -178,6 +178,52 @@ object ShareUtils {
     }
 
     /**
+     * Draws a circular avatar badge with a celestial gold border directly onto the card canvas.
+     */
+    private fun drawUserAvatarCircle(
+        canvas: Canvas,
+        context: Context,
+        avatarId: String?,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        borderColor: Int = Color.parseColor(GOLD),
+        borderWidth: Float = 4f,
+    ) {
+        try {
+            val resId = com.orbitara.astrology.data.AvatarCatalog.getDrawableRes(avatarId)
+            val drawable = androidx.core.content.ContextCompat.getDrawable(context, resId) ?: return
+            val size = (radius * 2).toInt().coerceAtLeast(1)
+            val srcBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val srcCanvas = Canvas(srcBitmap)
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(srcCanvas)
+
+            val avatarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                isFilterBitmap = true
+                shader = android.graphics.BitmapShader(
+                    srcBitmap,
+                    android.graphics.Shader.TileMode.CLAMP,
+                    android.graphics.Shader.TileMode.CLAMP
+                )
+            }
+            canvas.save()
+            canvas.translate(cx - radius, cy - radius)
+            canvas.drawCircle(radius, radius, radius, avatarPaint)
+            canvas.restore()
+
+            val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = borderColor
+                style = Paint.Style.STROKE
+                strokeWidth = borderWidth
+            }
+            canvas.drawCircle(cx, cy, radius + borderWidth / 2f, ringPaint)
+        } catch (_: Throwable) {
+            // Gracefully ignore if avatar asset cannot be decoded
+        }
+    }
+
+    /**
      * Renders the user's natal chart as a 1080x1920 story card and opens the share sheet.
      *
      * The wheel is drawn directly with [Canvas] rather than captured from the on-screen
@@ -191,28 +237,32 @@ object ShareUtils {
         userName: String,
         chart: com.orbitara.astrology.data.NatalChartData,
         style: String = "cosmic",
+        avatarId: String? = null,
     ) {
         val bitmap = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         drawCardBackground(canvas)
 
+        val resolvedAvatarId = avatarId ?: com.orbitara.astrology.data.UserManager.loadProfile(context)?.avatarId
+        drawUserAvatarCircle(canvas, context, resolvedAvatarId, CARD_W / 2f, 150f, 52f)
+
         val titlePaint = Paint().apply {
             color = Color.parseColor(GOLD)
-            textSize = 74f
+            textSize = 64f
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
         }
-        canvas.drawText("MY NATAL CHART", CARD_W / 2f, 220f, titlePaint)
+        canvas.drawText("MY NATAL CHART", CARD_W / 2f, 255f, titlePaint)
 
         val namePaint = Paint().apply {
             color = Color.WHITE
-            textSize = 52f
+            textSize = 48f
             textAlign = Paint.Align.CENTER
             isAntiAlias = true
         }
         val displayName = userName.ifBlank { "Explorer" }
-        canvas.drawText(displayName, CARD_W / 2f, 310f, namePaint)
+        canvas.drawText(displayName, CARD_W / 2f, 325f, namePaint)
 
         val centerY = 900f
         val radius = 400f
@@ -267,34 +317,38 @@ object ShareUtils {
         body: String,
         userName: String = "",
         provenance: List<String> = emptyList(),
+        avatarId: String? = null,
     ) {
         val bitmap = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         drawCardBackground(canvas)
 
+        val resolvedAvatarId = avatarId ?: com.orbitara.astrology.data.UserManager.loadProfile(context)?.avatarId
+        drawUserAvatarCircle(canvas, context, resolvedAvatarId, CARD_W / 2f, 150f, 50f)
+
         val titlePaint = Paint().apply {
             color = Color.parseColor(GOLD)
-            textSize = 66f
+            textSize = 62f
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
         }
-        var y = 300f
+        var y = 250f
         wrapText(title.uppercase(), titlePaint, CARD_W - 160f).take(3).forEach {
             canvas.drawText(it, CARD_W / 2f, y, titlePaint)
-            y += 84f
+            y += 76f
         }
 
         if (userName.isNotBlank()) {
             val namePaint = Paint().apply {
                 color = Color.parseColor(CYAN)
-                textSize = 44f
+                textSize = 42f
                 textAlign = Paint.Align.CENTER
                 isAntiAlias = true
             }
-            y += 20f
+            y += 16f
             canvas.drawText("for $userName", CARD_W / 2f, y, namePaint)
-            y += 80f
+            y += 72f
         }
 
         // Divider keeps the eye moving from headline to body.
@@ -303,9 +357,9 @@ object ShareUtils {
             strokeWidth = 3f
             isAntiAlias = true
         }
-        y += 40f
+        y += 32f
         canvas.drawLine(CARD_W / 2f - 90f, y, CARD_W / 2f + 90f, y, rulePaint)
-        y += 100f
+        y += 90f
 
         val bodyPaint = Paint().apply {
             color = Color.WHITE
@@ -332,21 +386,30 @@ object ShareUtils {
     }
 
     /** Streak card — social proof that doubles as a retention nudge. */
-    fun shareStreak(context: Context, userName: String, currentStreak: Int, longestStreak: Int) {
+    fun shareStreak(
+        context: Context,
+        userName: String,
+        currentStreak: Int,
+        longestStreak: Int,
+        avatarId: String? = null,
+    ) {
         val bitmap = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         drawCardBackground(canvas)
 
+        val resolvedAvatarId = avatarId ?: com.orbitara.astrology.data.UserManager.loadProfile(context)?.avatarId
+        drawUserAvatarCircle(canvas, context, resolvedAvatarId, CARD_W / 2f, 150f, 52f)
+
         val titlePaint = Paint().apply {
             color = Color.parseColor(GOLD)
-            textSize = 70f
+            textSize = 66f
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
         }
-        canvas.drawText("COSMIC STREAK", CARD_W / 2f, 320f, titlePaint)
+        canvas.drawText("COSMIC STREAK", CARD_W / 2f, 255f, titlePaint)
 
-        drawEmber(canvas, CARD_W / 2f, 430f, 200f)
+        drawEmber(canvas, CARD_W / 2f, 400f, 200f)
 
         val bigPaint = Paint().apply {
             color = Color.parseColor("#FF9F0A")

@@ -101,8 +101,7 @@ private data class ProPaywallSlide(
     val tag: String,
     val title: String,
     val subtitle: String,
-    val darkDrawable: Int,
-    val lightDrawable: Int,
+    val illustrationIndex: Int,
 )
 
 /**
@@ -252,7 +251,7 @@ fun PremiumScreen(
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.statusBars)
         ) {
-            // ── Top Header Row: Floating Clean Close Button (X) ──
+            // ── Top Header Row: Floating Clean Close Button (X, Right) ──
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -289,57 +288,25 @@ fun PremiumScreen(
                         tag = "SACRED NATAL BLUEPRINT",
                         title = "Your Cosmic Blueprint",
                         subtitle = "Your full 12-house natal chart, planet aspects, and sacred ascendant matrix revealed with Swiss astronomical precision.",
-                        darkDrawable = R.drawable.paywall_moon_hero,
-                        lightDrawable = R.drawable.paywall_sun_hero,
+                        illustrationIndex = 0,
                     ),
                     ProPaywallSlide(
-                        tag = "ORBITARA WELLNESS",
-                        title = "Sound Sanctuary & Orba",
-                        subtitle = "Premium wellness sound therapy featuring 432Hz Cosmic Healing and 528Hz Love Frequencies to align your mind and body.",
-                        darkDrawable = R.drawable.paywall_moon_hero,
-                        lightDrawable = R.drawable.paywall_sun_hero,
-                    ),
-                    ProPaywallSlide(
-                        tag = "78-CARD SACRED TAROT",
-                        title = "Full Tarot Deck",
-                        subtitle = "Draw from all 78 Major and Minor Arcana with rich, multi-paragraph archetypal readings for daily draws and 3-card spreads.",
-                        darkDrawable = R.drawable.real_moon_hd,
-                        lightDrawable = R.drawable.paywall_sun_hero,
-                    ),
-                    ProPaywallSlide(
-                        tag = "SYNASTRY \u0026 BONDS",
+                        tag = "SYNASTRY & BONDS",
                         title = "Deep Compatibility",
                         subtitle = "Unlock comprehensive love chemistry matrices, karmic bond dynamics, and romantic synastry for any two souls.",
-                        darkDrawable = R.drawable.premium_compatibility,
-                        lightDrawable = R.drawable.premium_compatibility,
-                    ),
-                    ProPaywallSlide(
-                        tag = "SOUND SANCTUARY",
-                        title = "9 Celestial Frequencies",
-                        subtitle = "High-fidelity solfeggio frequencies, binaural theta sleep journeys, and ambient planetary healing.",
-                        darkDrawable = R.drawable.real_moon_hd,
-                        lightDrawable = R.drawable.real_moon_hd,
-                    ),
-                    ProPaywallSlide(
-                        tag = "SACRED NUMEROLOGY",
-                        title = "Your Numbers Revealed",
-                        subtitle = "Complete Life Path, Destiny Number, Soul Urge, and Karmic Cycle readings derived from your exact birth data.",
-                        darkDrawable = R.drawable.paywall_moon_hero,
-                        lightDrawable = R.drawable.paywall_sun_hero,
+                        illustrationIndex = 3,
                     ),
                     ProPaywallSlide(
                         tag = "DAILY PLANETARY TRANSITS",
                         title = "Real-Time Sky Alerts",
                         subtitle = "Same-day ephemeris tracking, retrograde alerts, and planetary ingress notifications as they happen.",
-                        darkDrawable = R.drawable.orbitara_pro_webb,
-                        lightDrawable = R.drawable.paywall_sun_hero,
+                        illustrationIndex = 6,
                     ),
                     ProPaywallSlide(
-                        tag = "DEEP VEDIC ASTROLOGY",
-                        title = "Dasha & Transit Timelines",
-                        subtitle = "Detailed planetary periods, dasha cycles, and custom timing windows crafted for your journey.",
-                        darkDrawable = R.drawable.paywall_moon_hero,
-                        lightDrawable = R.drawable.paywall_sun_hero,
+                        tag = "SOUND SANCTUARY & TAROT",
+                        title = "Sacred Wellness & Tarot",
+                        subtitle = "432Hz/528Hz celestial sound therapy, binaural theta sleep journeys, and full 78-card archetypal tarot readings.",
+                        illustrationIndex = 2,
                     ),
                 )
             }
@@ -394,7 +361,7 @@ fun PremiumScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         com.orbitara.astrology.ui.premium.design.PaywallSlideHeroIllustration(
-                            slideIndex = page,
+                            slideIndex = slide.illustrationIndex,
                             isDark = isDark,
                             modifier = Modifier
                                 .graphicsLayer {
@@ -405,18 +372,18 @@ fun PremiumScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        // Category Tag Badge (Revolut / Instagram style)
+                        // Category Tag Badge (Quiet Luxury Gold/Bronze)
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
-                                    if (isDark) Color(0xFF2563EB).copy(alpha = 0.22f)
-                                    else Color(0xFF2563EB).copy(alpha = 0.12f)
+                                    if (isDark) Color(0xFFD4AF37).copy(alpha = 0.15f)
+                                    else Color(0xFF996515).copy(alpha = 0.10f)
                                 )
                                 .border(
                                     0.5.dp,
-                                    if (isDark) Color(0xFF3B82F6).copy(alpha = 0.45f)
-                                    else Color(0xFF2563EB).copy(alpha = 0.35f),
+                                    if (isDark) Color(0xFFD4AF37).copy(alpha = 0.35f)
+                                    else Color(0xFF996515).copy(alpha = 0.25f),
                                     RoundedCornerShape(12.dp)
                                 )
                                 .padding(horizontal = 10.dp, vertical = 3.5.dp)
@@ -424,7 +391,7 @@ fun PremiumScreen(
                             Text(
                                 text = slide.tag,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
+                                color = if (isDark) Color(0xFFE2C992) else Color(0xFF7A4E0B),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.5.sp,
                                 letterSpacing = 0.6.sp
@@ -460,7 +427,7 @@ fun PremiumScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // ── 2. Interactive Snap/Insta-Style Animated Pagination Pills ──
+                // ── 2. Interactive Animated Pagination Pills ──
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -477,9 +444,9 @@ fun PremiumScreen(
                         )
                         val dotColor by animateColorAsState(
                             targetValue = if (isSelected) {
-                                if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
+                                if (isDark) Color(0xFFD4AF37) else Color(0xFF996515)
                             } else {
-                                LabelSecondary.copy(alpha = 0.35f)
+                                LabelSecondary.copy(alpha = 0.25f)
                             },
                             animationSpec = tween(280),
                             label = "paywall_dot_c"
@@ -503,24 +470,26 @@ fun PremiumScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // ── 4. Plan Selector Cards (Annual & Monthly) ──
+                // ── 3. Plan Selector Cards (Annual, Monthly & Weekly) ──
                 val isAnnualSelected = selectedPlan == ProPlan.Annual
                 val isMonthlySelected = selectedPlan == ProPlan.Monthly
+                val isWeeklySelected = selectedPlan == ProPlan.Weekly
 
                 // Annual Card (Featured / Best Value)
                 val annualCardBg = if (isAnnualSelected) {
-                    if (isDark) Color(0xFFD97706).copy(alpha = 0.88f)
-                    else Color(0xFFE58235)
+                    if (isDark) Color(0xFF1B1E30)
+                    else Color(0xFFF7F2EA)
                 } else {
-                    if (isDark) Color(0xFF161826)
+                    if (isDark) Color(0xFF131522)
                     else Color(0xFFFFFFFF)
                 }
 
                 val annualBorderColor = if (isAnnualSelected) {
-                    Color.Transparent
+                    if (isDark) Color(0xFFD4AF37)
+                    else Color(0xFFC59D27)
                 } else {
-                    if (isDark) Color.White.copy(alpha = 0.12f)
-                    else Color.Black.copy(alpha = 0.08f)
+                    if (isDark) Color.White.copy(alpha = 0.08f)
+                    else Color.Black.copy(alpha = 0.06f)
                 }
 
                 Box(
@@ -528,7 +497,7 @@ fun PremiumScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
                         .background(annualCardBg)
-                        .border(1.dp, annualBorderColor, RoundedCornerShape(18.dp))
+                        .border(if (isAnnualSelected) 1.5.dp else 1.dp, annualBorderColor, RoundedCornerShape(18.dp))
                         .clickable {
                             haptic.play(HapticFeedbackType.Selection)
                             selectedPlan = ProPlan.Annual
@@ -554,7 +523,7 @@ fun PremiumScreen(
                             Text(
                                 text = annualTitle,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = if (isAnnualSelected) Color.White else LabelPrimary,
+                                color = LabelPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp
                             )
@@ -562,14 +531,18 @@ fun PremiumScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF2563EB))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(Color(0xFFD4AF37), Color(0xFFE2C992))
+                                        )
+                                    )
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = "Best value",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = Color(0xFF141005)
                                 )
                             }
                         }
@@ -579,28 +552,29 @@ fun PremiumScreen(
                         Text(
                             text = "Billed annually · Full unmetered access",
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (isAnnualSelected) Color.White.copy(alpha = 0.90f) else LabelSecondary,
+                            color = LabelSecondary,
                             fontSize = 13.sp
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Monthly Card
                 val monthlyCardBg = if (isMonthlySelected) {
-                    if (isDark) Color(0xFF22263A)
-                    else Color(0xFFF3ECE0)
+                    if (isDark) Color(0xFF1B1E30)
+                    else Color(0xFFF7F2EA)
                 } else {
-                    if (isDark) Color(0xFF141622)
+                    if (isDark) Color(0xFF131522)
                     else Color(0xFFFFFFFF)
                 }
 
                 val monthlyBorderColor = if (isMonthlySelected) {
-                    Color(0xFF2563EB)
+                    if (isDark) Color(0xFFD4AF37).copy(alpha = 0.85f)
+                    else Color(0xFFC59D27).copy(alpha = 0.85f)
                 } else {
-                    if (isDark) Color.White.copy(alpha = 0.12f)
-                    else Color.Black.copy(alpha = 0.08f)
+                    if (isDark) Color.White.copy(alpha = 0.08f)
+                    else Color.Black.copy(alpha = 0.06f)
                 }
 
                 Box(
@@ -608,7 +582,7 @@ fun PremiumScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
                         .background(monthlyCardBg)
-                        .border(1.dp, monthlyBorderColor, RoundedCornerShape(18.dp))
+                        .border(if (isMonthlySelected) 1.5.dp else 1.dp, monthlyBorderColor, RoundedCornerShape(18.dp))
                         .clickable {
                             haptic.play(HapticFeedbackType.Selection)
                             selectedPlan = ProPlan.Monthly
@@ -642,20 +616,20 @@ fun PremiumScreen(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Weekly Card
-                val isWeeklySelected = selectedPlan == ProPlan.Weekly
                 val weeklyCardBg = if (isWeeklySelected) {
-                    if (isDark) Color(0xFF22263A)
-                    else Color(0xFFF3ECE0)
+                    if (isDark) Color(0xFF1B1E30)
+                    else Color(0xFFF7F2EA)
                 } else {
-                    if (isDark) Color(0xFF141622)
+                    if (isDark) Color(0xFF131522)
                     else Color(0xFFFFFFFF)
                 }
 
                 val weeklyBorderColor = if (isWeeklySelected) {
-                    Color(0xFF2563EB)
+                    if (isDark) Color(0xFFD4AF37).copy(alpha = 0.85f)
+                    else Color(0xFFC59D27).copy(alpha = 0.85f)
                 } else {
-                    if (isDark) Color.White.copy(alpha = 0.12f)
-                    else Color.Black.copy(alpha = 0.08f)
+                    if (isDark) Color.White.copy(alpha = 0.08f)
+                    else Color.Black.copy(alpha = 0.06f)
                 }
 
                 Box(
@@ -663,7 +637,7 @@ fun PremiumScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
                         .background(weeklyCardBg)
-                        .border(1.dp, weeklyBorderColor, RoundedCornerShape(18.dp))
+                        .border(if (isWeeklySelected) 1.5.dp else 1.dp, weeklyBorderColor, RoundedCornerShape(18.dp))
                         .clickable {
                             haptic.play(HapticFeedbackType.Selection)
                             selectedPlan = ProPlan.Weekly
@@ -694,54 +668,20 @@ fun PremiumScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // ── 5. Visual Feature Comparison Table (Duolingo / Revolut inspired) ──
-                PaywallComparisonTable(isDark = isDark)
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Question Packs Alternative Entry Point
-                Row(
-                    modifier = Modifier
-                        .clickable {
-                            haptic.play(HapticFeedbackType.Selection)
-                            onDismiss()
-                            SubscriptionManager.showWalletDialog.value = true
-                        }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Prefer one-time questions without subscribing? ",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LabelSecondary,
-                        fontSize = 12.5.sp
-                    )
-                    Text(
-                        text = "View Packs →",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF2563EB),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
                 // Error notice if any
                 localError?.let { err ->
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = err,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(bottom = 12.dp)
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
             }
 
-            // ── Fixed Bottom Footer: Clean Terms & Big CTA ──
+            // ── Fixed Bottom Footer: Big CTA & Clean Discreet Legal Link ──
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -749,17 +689,6 @@ fun PremiumScreen(
                     .padding(horizontal = 24.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Clean Minimal Legal Link (Strictly no restore purchase or clutter)
-                Text(
-                    text = "Terms & Conditions",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF2563EB),
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clickable { showTerms = true }
-                        .padding(bottom = 14.dp)
-                )
-
                 // Big Bold Rounded CTA Button
                 val ctaInteraction = remember { MutableInteractionSource() }
                 val isCtaPressed by ctaInteraction.collectIsPressedAsState()
@@ -831,6 +760,16 @@ fun PremiumScreen(
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = "Terms & Privacy",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = OrbitaraTheme.colors.textMuted,
+                    fontSize = 11.sp,
+                    modifier = Modifier.clickable { showTerms = true }
+                )
             }
         }
     }

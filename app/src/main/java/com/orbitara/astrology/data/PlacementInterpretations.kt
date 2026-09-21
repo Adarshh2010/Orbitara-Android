@@ -259,6 +259,91 @@ object PlacementInterpretations {
         "Pisces" to Reading("You are built to feel across boundaries.", "You are porous, imaginative, and easily flooded by other people.", "Beauty, meaning, and rest.", "Protect one hour a day that belongs to nobody else."),
     )
 
+    // ── JUPITER: where and how a person expands, seeks wisdom, and finds grace ───────────
+
+    private val JUPITER: Map<String, Reading> = mapOf(
+        "Aries" to Reading("You expand through courage and initiative.", "You back yourself in high-risk beginnings. You'd rather gamble on your own instincts than follow a safe playbook.", "Autonomy in adventure, and challenges that test your mettle.", "Anchor bold starts with stamina. The thrill is in launching; the actual blessing arrives when you stay to harvest."),
+        "Taurus" to Reading("You expand through deliberate cultivation and tangible abundance.", "You invest in quality, comfort, and physical security. You grow best when surrounded by stability and sensory beauty.", "Tangible evidence of growth and peace in your sanctuary.", "Take one calculated risk with your resources. Your caution protects you, but extreme caution becomes a cage."),
+        "Gemini" to Reading("You expand through insatiable curiosity and connecting ideas.", "You read widely, ask disarming questions, and synthesize concepts from unrelated fields into fresh wisdom.", "Intellectual room to breathe and diverse conversational partners.", "Deepen one study before pivoting to the next. Breadth gives you agility; depth gives you authority."),
+        "Cancer" to Reading("You expand through emotional hospitality and protective care.", "Your intuition for what others need creates instant trust. You make people feel like they belong.", "A sacred home base that feels emotionally inviolable.", "Set clear boundaries on your generosity. Feeding everyone leaves you depleted if you forget to feed yourself."),
+        "Leo" to Reading("You expand through creative radiance and generous leadership.", "You lead with warmth, magnanimity, and dramatic heart. People feel more confident simply standing in your presence.", "To express your gifts without having to apologize for being seen.", "Celebrate others' milestones with the same fervor as your own. True royalty creates equals, not subjects."),
+        "Virgo" to Reading("You expand through sacred craft and practical service.", "You optimize, heal, and bring order to chaos. You show mastery in doing small things impeccably.", "To feel genuinely useful and to see systems run smoothly.", "Celebrate messy progress. Perfectionism is fear dressed as a high standard; allow room for human error."),
+        "Libra" to Reading("You expand through diplomacy, justice, and elevated partnership.", "You are a natural mediator. You see the merit in both sides and create bridges where others see walls.", "Aesthetic beauty, mutual respect, and reciprocal partnerships.", "Take a stand even if it disrupts the surface peace. Authentic harmony requires truth, not avoidance."),
+        "Scorpio" to Reading("You expand through psychological depth and transformative truth.", "You see beneath social masks. You are drawn to intense, hidden, and regenerative experiences.", "Unconditional truth and emotional authenticity in all commitments.", "Practice conscious forgiveness. Holding grudges traps your power in the past; release is your true rebirth."),
+        "Sagittarius" to Reading("You expand through cosmic vision, philosophy, and uncharted horizons.", "You possess infectious optimism and a hunger for meaning. You view life as an open-ended pilgrimage.", "Philosophical freedom and the space to explore without dogma.", "Commit to the local journey. Chasing distant horizons can be a sophisticated escape from everyday responsibility."),
+        "Capricorn" to Reading("You expand through disciplined mastery and building lasting institutions.", "You respect time, structure, and legacy. You earn your luck through relentless, steady preparation.", "Real-world competence and visible achievement that withstands time.", "Allow joy during the ascent, not just at the summit. The milestone is momentary; the climb is your life."),
+        "Aquarius" to Reading("You expand through visionary reform and collective evolution.", "You champion unconventional ideas and egalitarian communities. You think 50 years ahead of your peers.", "Freedom to break tradition and build a more equitable future.", "Connect to individual humans, not just 'humanity'. Large ideals stay sterile without personal empathy."),
+        "Pisces" to Reading("You expand through boundless compassion and mystic imagination.", "You perceive subtle currents and spiritual dimensions. Your creativity flows when you surrender control.", "Transcendence, artistic solitude, and emotional gentleness.", "Anchor your visions in tangible daily routines. The mystic without an anchor gets carried away by the tide.")
+    )
+
+    // ── SATURN: where life demands discipline, accountability, and earned mastery ────────
+
+    private val SATURN: Map<String, Reading> = mapOf(
+        "Aries" to Reading("Your lesson is patience in initiation.", "You fear hesitation yet hit walls when rushing. You are challenged to develop strategic, sustained discipline.", "Self-reliance forged through earned, steady triumphs.", "Measure success by endurance rather than instant victory. The race belongs to the one who paces."),
+        "Taurus" to Reading("Your lesson is inner self-worth beyond material security.", "Anxiety about resources makes you hold on too tight. You learn that true stability is within.", "Unshakeable values that do not fluctuate with bank balances.", "Practice conscious giving. Holding resources with an open hand proves you trust your ability to generate more."),
+        "Gemini" to Reading("Your lesson is mental rigor and focused communication.", "You fear being seen as superficial or uninformed. You are challenged to master one discipline deeply.", "Clarity of communication and mental accountability.", "Silence the noise. Dedicate uninterrupted time to single-tasking; quiet focus is your alchemy."),
+        "Cancer" to Reading("Your lesson is emotional self-parenting and internal safety.", "You fear emotional vulnerability and may wear a hard shell to protect your soft interior.", "Deep safety that you grant to yourself before asking it of others.", "Let your guard down with trusted allies. Armor protects you from injury, but it also starves you of warmth."),
+        "Leo" to Reading("Your lesson is authentic sovereignty without need for applause.", "You feel heavy pressure around performance and being recognized. You fear being ordinary.", "Internal confidence that needs no audience to know its worth.", "Create quietly without sharing the process. When your art satisfies your own soul, public opinion loses its grip."),
+        "Virgo" to Reading("Your lesson is grace in imperfection and sustainable craft.", "You carry a chronic feeling that things are never quite clean or correct enough. Worry burns energy.", "Permission to be human and to rest without guilt.", "Adopt the rule of 80%: ship the work when it is solidly good. The final 20% is perfectionism wasting time."),
+        "Libra" to Reading("Your lesson is relational integrity over artificial peace.", "You fear conflict so much you sacrifice your own needs, breeding silent resentment.", "Real partnership built on mutual truth and clear contracts.", "Voice disagreement early. A relationship that breaks from an honest boundary was already broken."),
+        "Scorpio" to Reading("Your lesson is surrendered trust over defensive control.", "You hold grievances tightly and maintain hyper-vigilance. Trust is given slowly, if at all.", "Psychological sovereignty and safe vulnerability.", "Let people show you who they are without setting traps. Control is an illusion; discernment is your true shield."),
+        "Sagittarius" to Reading("Your lesson is lived ethics over sweeping philosophy.", "You struggle with dogmatism or spiritual cynicism when the world fails to match your high expectations.", "A worldview tested by real-world adversity, not theory.", "Practice what you preach in the mundane details. Wisdom is lived truth, not recited dogma."),
+        "Capricorn" to Reading("Your lesson is softened authority and carrying responsibility with grace.", "You felt adult responsibilities early in life. You are hyper-competent and rarely ask for help.", "To be valued for who you are, not solely for what you produce or achieve.", "Delegate and ask for help. Carrying everything yourself is not nobility; it is fear of losing control."),
+        "Aquarius" to Reading("Your lesson is belonging to the collective without detachment.", "You fear conformity and can isolate yourself in intellectual superiority or detachment.", "Community that respects your uniqueness while keeping you connected.", "Show your human flaws to your tribe. People connect to vulnerability, not your intellectual armor."),
+        "Pisces" to Reading("Your lesson is spiritual boundaries and grounded compassion.", "You absorb suffering and struggle to say 'no'. You escape into fantasy when reality gets cold.", "Firm energetic containers to protect your psychic gifts.", "Say 'no' as a spiritual practice. Setting a clean boundary is an act of love for yourself and the other.")
+    )
+
+    // ── URANUS: where you break patterns, innovate, and claim radical originality ─────────
+
+    private val URANUS: Map<String, Reading> = mapOf(
+        "Aries" to Reading("You liberate through impulsive breakthroughs.", "You shatter inertia with sudden, daring moves that shock more conventional peers.", "Absolute freedom of action.", "Warn your collaborators before you change course mid-flight."),
+        "Taurus" to Reading("You liberate through revolutionizing values and physical security.", "You disrupt established habits around money, food, or possessions to build true autonomy.", "Self-sovereignty independent of material systems.", "Ground your disruptions slowly so you don't destroy your own foundation."),
+        "Gemini" to Reading("You liberate through electric thought and paradigm shifts.", "Your mind moves at lightning speed, connecting disparate insights ahead of everyone else.", "Freedom of expression without censorship.", "Slow down your speech so others have time to follow your orbit."),
+        "Cancer" to Reading("You liberate through redefining family and emotional belonging.", "You break ancestral cycles and establish unconventional emotional support structures.", "Freedom to feel without traditional expectations.", "Honor where you came from even while rewriting your family script."),
+        "Leo" to Reading("You liberate through radical creative self-expression.", "You express yourself unconventionally and refuse to shrink to fit societal molds.", "Freedom to be authentically visible.", "Share the spotlight with other rebels and visionaries."),
+        "Virgo" to Reading("You liberate through reinventing daily work and holistic health.", "You design eccentric, highly efficient personal workflows and holistic healing methods.", "Freedom from rigid corporate or medical routines.", "Keep your methods practical enough to sustain in ordinary life."),
+        "Libra" to Reading("You liberate through non-traditional relationship dynamics.", "You challenge conventional relationship norms, valuing egalitarian friendship over possessiveness.", "Relational freedom without codependency.", "Communicate your need for space before your partner interprets it as disinterest."),
+        "Scorpio" to Reading("You liberate through psychological liberation and taboo-breaking.", "You dismantle hidden power dynamics and confront uncomfortable truths directly.", "Absolute psychological freedom.", "Channel your volcanic insights into healing rather than burning bridges."),
+        "Sagittarius" to Reading("You liberate through borderless exploration and unconventional truths.", "You reject conventional dogmas in favor of lived, experimental philosophies.", "Freedom to roam physically and intellectually.", "Anchor your revelations with practical commitments."),
+        "Capricorn" to Reading("You liberate through restructuring outdated institutions.", "You see where hierarchies have grown brittle and design innovative structural alternatives.", "Freedom to build on your own terms.", "Respect the foundations that worked before replacing them with new blueprints."),
+        "Aquarius" to Reading("You liberate through electric humanitarian vision and cosmic insight.", "You operate as an agent of the future, unburdened by traditional social expectations.", "Total intellectual and social sovereignty.", "Remember that real human connection requires emotional warmth, not just visionary ideals."),
+        "Pisces" to Reading("You liberate through mystical awakening and dissolving illusions.", "You tap into collective dreams and spiritual movements that transcend the material world.", "Freedom to merge with higher consciousness.", "Maintain clean daily anchors so spiritual sensitivity doesn't lead to dissociation.")
+    )
+
+    // ── NEPTUNE: where you dream, surrender, dissolve, and touch the transcendent ─────────
+
+    private val NEPTUNE: Map<String, Reading> = mapOf(
+        "Aries" to Reading("You dream through pioneering spiritual visions.", "You are inspired to fight for ideals and defend vulnerable dreams with spiritual zeal.", "A noble cause that transcends personal ego.", "Ground your idealism before launching crusades based on incomplete facts."),
+        "Taurus" to Reading("You dream through sensory grace and earthly sanctuary.", "You bring poetic, spiritual warmth into tangible spaces, gardens, and music.", "Physical peace and sanctuary from the harsh noise of the world.", "Separate spiritual detachment from neglecting necessary financial realities."),
+        "Gemini" to Reading("You dream through poetic language and intuitive perception.", "You communicate through metaphor, rhythm, and intuitive hunches that bypass logic.", "Subtle mental connection without rigid definitions.", "Clarify agreements in writing when precision is required."),
+        "Cancer" to Reading("You dream through ancestral memory and oceanic empathy.", "You hold immense psychic sensitivity to the feelings and memories of those you cherish.", "Sacred sanctuary and emotional unconditional love.", "Cleanse your energetic space regularly to release grief that is not yours."),
+        "Leo" to Reading("You dream through mythic romance and theatrical magic.", "You bring glamour, artistic soul, and romantic idealism into everything you touch.", "To be loved with fairy-tale devotion.", "Distinguish between the real human before you and the fantasy you projected onto them."),
+        "Virgo" to Reading("You dream through humble devotion and healing arts.", "You bring spiritual intention into detailed service, herbalism, and daily care.", "Purity of purpose and quiet usefulness.", "Forgive the flaws in yourself and others; perfection is not of this world."),
+        "Libra" to Reading("You dream through transcendent beauty and idealized partnership.", "You seek the divine in art, music, and the sacred reflection of a beloved.", "Soulmate harmony and aesthetic grace.", "Accept the mundane negotiations of love alongside the poetry."),
+        "Scorpio" to Reading("You dream through deep spiritual alchemy and psychic surrender.", "You perceive unseen dimensions, occult currents, and hidden emotional rebirth.", "Absolute spiritual merging and emotional truth.", "Release the temptation to use psychological insight as a weapon of defense."),
+        "Sagittarius" to Reading("You dream through universal spirituality and mystical horizons.", "You seek the unified truth that underlies all religious and philosophical traditions.", "Cosmic faith and boundless spiritual meaning.", "Ground your spiritual wanderlust in grounded community service."),
+        "Capricorn" to Reading("You dream through manifesting visions into tangible stone.", "You possess the rare gift of anchoring idealistic dreams into durable real-world structures.", "To leave behind a legacy of enduring beauty and integrity.", "Do not sacrifice your inner soul life solely for tangible worldly output."),
+        "Aquarius" to Reading("You dream through collective utopia and spiritual egalitarianism.", "You envision a world united by cosmic awareness, empathy, and collective progress.", "Spiritual fellowship and universal brotherhood.", "Honor individual human messiness as part of the sacred whole."),
+        "Pisces" to Reading("You dream through oceanic communion with the divine source.", "You exist in close proximity to the realm of music, dreams, poetry, and mystic oneness.", "Spiritual sanctuary and unconditional love.", "Establish firm daily boundaries to avoid being swept away by collective tides.")
+    )
+
+    // ── PLUTO: where you confront the shadow, transform, and access primal power ─────────
+
+    private val PLUTO: Map<String, Reading> = mapOf(
+        "Aries" to Reading("You transform through rebirth of will and primal courage.", "You regenerate when stripped of external support, discovering unstoppable survival instinct.", "Absolute sovereignty over your destiny.", "Channel volcanic drive into building rather than conquering."),
+        "Taurus" to Reading("You transform through the destruction and rebirth of what you value.", "You are forced to release reliance on material security to discover unshakeable internal worth.", "Power that cannot be bought or confiscated.", "Trust that releasing what is dead clears fertile soil for true abundance."),
+        "Gemini" to Reading("You transform through the power of forbidden knowledge and truth.", "You expose secrets and perceive the hidden psychological subtext beneath social speech.", "To know what is really being concealed.", "Use knowledge to heal and illuminate rather than manipulate."),
+        "Cancer" to Reading("You transform through emotional purging and ancestral healing.", "You break deep generational patterns of trauma, control, and emotional survival.", "Emotional safety forged through absolute self-truth.", "Release ancient family burdens; they belong to the past, not your future."),
+        "Leo" to Reading("You transform through the death and rebirth of the ego.", "You undergo trials that dismantle false pride, revealing genuine heart-centered sovereignty.", "Unborrowed authority and creative power.", "Lead by empowering others to shine rather than dominating the room."),
+        "Virgo" to Reading("You transform through rigorous purification and deep somatic healing.", "You eliminate toxicity from body, mind, and workflow with surgical thoroughness.", "Complete mastery over your daily vessel and craft.", "Shift from obsessive control of details to trusting your body's natural wisdom."),
+        "Libra" to Reading("You transform through the crucible of relationship dynamics.", "You confront deep themes of equality, power struggles, and projection in partnerships.", "Partnership that survives absolute truth.", "Refuse to surrender your sovereignty in exchange for peace."),
+        "Scorpio" to Reading("You transform through total psychological death and resurrection.", "You are familiar with the underworld. You survive crises and emerge with increased magnetism and power.", "Absolute authenticity and fearless regeneration.", "Surrender the need to control. Your real power is in letting go and rising from the ash."),
+        "Sagittarius" to Reading("You transform through the destruction and rebirth of belief systems.", "You shatter obsolete dogmas and reconstruct an unshakeable, battle-tested philosophy of life.", "Truth that survives every trial and doubt.", "Welcome honest doubt as the necessary furnace that refines real faith."),
+        "Capricorn" to Reading("You transform through the collapse and rebuilding of worldly authority.", "You deconstruct corrupt hierarchies and rebuild structures with uncompromising integrity.", "Enduring power rooted in earned moral authority.", "Measure power by how many people you liberate, not how many you control."),
+        "Aquarius" to Reading("You transform through revolutionary awakening and collective power.", "You participate in dismantling obsolete social paradigms to awaken collective empowerment.", "Total liberation from ideological control.", "Ground revolutionary zeal in personal empathy and humble service."),
+        "Pisces" to Reading("You transform through spiritual surrender and dissolving the illusion of separation.", "You experience profound ego-death, discovering that your individual soul is one with the ocean of being.", "Transcendence and ultimate spiritual liberation.", "Anchor in the physical body; the mystic lives in both worlds simultaneously.")
+    )
+
     // ── Lookup ────────────────────────────────────────────────────────────────
 
     fun venus(sign: String): Reading = VENUS[sign] ?: VENUS.getValue(UNKNOWN_SIGN)
@@ -266,6 +351,11 @@ object PlacementInterpretations {
     fun mercury(sign: String): Reading = MERCURY[sign] ?: MERCURY.getValue(UNKNOWN_SIGN)
     fun moon(sign: String): Reading = MOON[sign] ?: MOON.getValue(UNKNOWN_SIGN)
     fun sun(sign: String): Reading = SUN[sign] ?: SUN.getValue(UNKNOWN_SIGN)
+    fun jupiter(sign: String): Reading = JUPITER[sign] ?: JUPITER.getValue(UNKNOWN_SIGN)
+    fun saturn(sign: String): Reading = SATURN[sign] ?: SATURN.getValue(UNKNOWN_SIGN)
+    fun uranus(sign: String): Reading = URANUS[sign] ?: URANUS.getValue(UNKNOWN_SIGN)
+    fun neptune(sign: String): Reading = NEPTUNE[sign] ?: NEPTUNE.getValue(UNKNOWN_SIGN)
+    fun pluto(sign: String): Reading = PLUTO[sign] ?: PLUTO.getValue(UNKNOWN_SIGN)
 
     fun forPlanet(planet: String, sign: String): Reading? = when (planet) {
         "Sun" -> sun(sign)
@@ -273,12 +363,17 @@ object PlacementInterpretations {
         "Mercury" -> mercury(sign)
         "Venus" -> venus(sign)
         "Mars" -> mars(sign)
+        "Jupiter" -> jupiter(sign)
+        "Saturn" -> saturn(sign)
+        "Uranus" -> uranus(sign)
+        "Neptune" -> neptune(sign)
+        "Pluto" -> pluto(sign)
         else -> null
     }
 
     /** True when this library has genuine behavioural content for the planet. */
     fun covers(planet: String): Boolean =
-        planet in setOf("Sun", "Moon", "Mercury", "Venus", "Mars")
+        planet in setOf("Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto")
 
     // ── Element and modality synthesis ────────────────────────────────────────
 

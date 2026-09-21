@@ -257,7 +257,20 @@ fun CompatibilityMatcher(
             partnerYear = pYear
         }
         insightText = saved.aiInsight
-        stage = CompatibilityStage.REPORT
+        val day = pDay ?: 15
+        val month = partnerMonthIndex + 1
+        val yearStr = partnerYear.ifBlank { "1998" }
+        PartnerManager.savePartner(
+            context,
+            PartnerProfile(
+                name = saved.partnerName,
+                birthDay = day,
+                birthMonth = month,
+                birthYear = yearStr,
+                zodiacSign = getZodiacByMonth(month, day)
+            )
+        )
+        SubscriptionManager.showCompatibilityPaywall.value = true
     }
 
     // Keyed on the stage alone, so a process reclaimed mid-analysis resumes the reading by
@@ -322,8 +335,8 @@ fun CompatibilityMatcher(
             awaitingUnlock = false
             when (SubscriptionManager.consumeCompatibilityReportAuthoritative()) {
                 SubscriptionManager.CompatibilityConsumeStatus.CONSUMED -> {
-                    stage = CompatibilityStage.REPORT
                     haptic.play(HapticFeedbackType.Success)
+                    SubscriptionManager.showCompatibilityPaywall.value = true
                 }
                 SubscriptionManager.CompatibilityConsumeStatus.NO_ALLOWANCE -> {
                     if (!paywallOpen) SubscriptionManager.showCompatibilityPaywall.value = true
@@ -344,7 +357,22 @@ fun CompatibilityMatcher(
         if (isUnlockingReport) return
         haptic.play(HapticFeedbackType.Medium)
         errorMessage = null
-        stage = CompatibilityStage.REPORT
+
+        val day = partnerDay.toIntOrNull() ?: partnerDayValue
+        val year = partnerYear.toIntOrNull() ?: 1998
+        PartnerManager.savePartner(
+            context,
+            PartnerProfile(
+                name = partnerName.trim().ifBlank { "Partner" },
+                birthDay = day,
+                birthMonth = partnerMonthIndex + 1,
+                birthYear = year.toString(),
+                zodiacSign = getZodiacByMonth(partnerMonthIndex + 1, day)
+            )
+        )
+        CompatibilityReportService.saveReport(context, reportData)
+        savedReports = CompatibilityReportService.loadReports(context)
+        SubscriptionManager.showCompatibilityPaywall.value = true
     }
 
     fun reset() {
@@ -480,13 +508,12 @@ fun CompatibilityMatcher(
                         onStartOver = { reset() },
                     )
 
-                    CompatibilityStage.REPORT -> ReportPane(
-                        reportData = reportData,
-                        onUnlock = {
-                            awaitingUnlock = true
+                    CompatibilityStage.REPORT -> {
+                        LaunchedEffect(Unit) {
                             SubscriptionManager.showCompatibilityPaywall.value = true
-                        },
-                    )
+                            stage = CompatibilityStage.READY
+                        }
+                    }
                 }
             }
         }

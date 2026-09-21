@@ -56,6 +56,7 @@ fun HousePlacementSheet(
 ) {
     val haptic = rememberHapticFeedback()
     val overview = PlanetHouseInterpretations.getHouseOverview(house)
+    val isDark = OrbitaraTheme.colors.isDark
 
     Column(
         modifier = modifier
@@ -77,7 +78,7 @@ fun HousePlacementSheet(
                     .width(36.dp)
                     .height(4.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Color.White.copy(alpha = 0.2f))
+                    .background(if (isDark) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.18f))
                     .align(Alignment.CenterVertically)
             )
             IconButton(
@@ -168,23 +169,31 @@ fun HousePlacementSheet(
                     lineHeight = 20.sp
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                Row(
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     overview.keyThemes.forEach { theme ->
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(SystemDarkElevated)
-                                .border(0.5.dp, SeparatorColor, RoundedCornerShape(6.dp))
-                                .padding(horizontal = 7.dp, vertical = 3.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    if (isDark) Color(0xFF222230) else Color(0xFFF3ECE0)
+                                )
+                                .border(
+                                    0.5.dp,
+                                    if (isDark) OrbitaraTheme.colors.separator else Color(0xFFD6CEBF),
+                                    RoundedCornerShape(8.dp)
+                                )
+                                .padding(horizontal = 9.dp, vertical = 4.5.dp)
                         ) {
                             Text(
                                 text = theme,
                                 style = OrbitaraTechnical,
-                                color = AccentIvory,
-                                fontSize = 10.sp
+                                color = LabelPrimary,
+                                fontSize = 11.sp
                             )
                         }
                     }
@@ -254,7 +263,7 @@ fun HousePlacementSheet(
                             text = insight.title,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = AccentIvory
+                            color = LabelPrimary
                         )
 
                         Spacer(modifier = Modifier.height(6.dp))
@@ -274,7 +283,7 @@ fun HousePlacementSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(CardBackgroundElevated)
+                                .background(if (isDark) CardBackgroundElevated else Color(0xFFF8F4EC))
                                 .padding(10.dp)
                         ) {
                             Row(verticalAlignment = Alignment.Top) {
@@ -360,7 +369,7 @@ fun HousePlacementSheet(
                             text = "Quiet Domain (No Heavy Planetary Friction)",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = AccentIvory
+                            color = LabelPrimary
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -385,12 +394,16 @@ fun HousePlacementSheet(
         Spacer(modifier = Modifier.height(14.dp))
 
         // ── Curiosity Dossier Teaser ──
+        val teaserBg = if (isDark) Color(0xFF161824) else Color(0xFFFAF6EE)
+        val teaserBorder = if (isDark) StardustGold.copy(alpha = 0.35f) else StardustGold.copy(alpha = 0.60f)
+        val teaserGold = if (isDark) StardustGold else OrbitaraTheme.colors.accentGold
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF161824))
-                .border(1.dp, StardustGold.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                .background(teaserBg)
+                .border(1.dp, teaserBorder, RoundedCornerShape(14.dp))
                 .clickable {
                     haptic.play(HapticFeedbackType.Medium)
                     com.orbitara.astrology.data.SubscriptionManager.showPaywall(
@@ -404,13 +417,13 @@ fun HousePlacementSheet(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(StardustGold.copy(alpha = 0.15f)),
+                        .background(teaserGold.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Lock,
                         contentDescription = null,
-                        tint = StardustGold,
+                        tint = teaserGold,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -419,21 +432,21 @@ fun HousePlacementSheet(
                     Text(
                         text = "UNLOCK FULL HOUSE $house TIMELINE",
                         style = OrbitaraEyebrow,
-                        color = StardustGold,
+                        color = teaserGold,
                         fontSize = 10.sp
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "View your personalized karmic dates and transit roadmap",
                         style = MaterialTheme.typography.bodySmall,
-                        color = AccentIvory,
+                        color = LabelSecondary,
                         fontSize = 12.sp
                     )
                 }
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = null,
-                    tint = StardustGold,
+                    tint = teaserGold,
                     modifier = Modifier.size(20.dp)
                 )
             }

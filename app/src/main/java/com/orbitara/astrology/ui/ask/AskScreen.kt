@@ -56,6 +56,13 @@ import com.orbitara.astrology.ui.partner.SetPartnerScreen
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.R
 import kotlin.math.abs
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
+import android.Manifest
+import androidx.compose.material.icons.filled.Mic
+import com.orbitara.astrology.ui.components.CelestialVoiceRecordingSheet
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -131,6 +138,18 @@ fun AskScreen(
     val streakDays = StreakManager.streakState.collectAsState().value.currentStreak
 
     var showOutOfQuestionsSheet by rememberSaveable { mutableStateOf(false) }
+    var snackbarMessage by remember { mutableStateOf<String?>(null) }
+    var showVoiceRecordingSheet by rememberSaveable { mutableStateOf(false) }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            showVoiceRecordingSheet = true
+        } else {
+            snackbarMessage = "Microphone permission is required to ask with your voice."
+        }
+    }
 
     // Deep Reading toggle defaults to OFF on every screen entry.
     LaunchedEffect(Unit) {
@@ -234,10 +253,12 @@ fun AskScreen(
         showSuggestedSheet ||
         showOutOfQuestionsSheet ||
         showAstrologerDisclosure ||
+        showVoiceRecordingSheet ||
         teaserCategory != null
 
     BackHandler(enabled = hasActiveAskOverlay) {
         when {
+            showVoiceRecordingSheet -> showVoiceRecordingSheet = false
             showSetPartnerScreen -> showSetPartnerScreen = false
             showConsultationWizard -> showConsultationWizard = false
             showSuggestedSheet -> showSuggestedSheet = false
@@ -248,9 +269,6 @@ fun AskScreen(
     }
 
     var partnerProfile by remember { mutableStateOf(PartnerManager.getPartner(context)) }
-
-    // Snackbar for rate-limit feedback
-    var snackbarMessage by remember { mutableStateOf<String?>(null) }
 
     // Word count — computed from input so it stays current without extra state
     val wordCount = remember(inputQuery) {
@@ -775,14 +793,12 @@ fun AskScreen(
                                 // Greet the user by name like Nebula does — it makes the
                                 // empty state feel personal rather than generic.
                             if (selectedCategory == "Love" && partnerProfile == null) {
-                                com.orbitara.astrology.ui.components.TwinFlameLoveVisual(
-                                    size = 90.dp,
-                                    modifier = Modifier.padding(bottom = 12.dp)
-                                )
+                                val rose = Color(0xFFFF2D55)
+                                Spacer(modifier = Modifier.height(16.dp))
                                 Text(
                                     text = "WHO HOLDS YOUR HEART?",
                                     style = OrbitaraEyebrow,
-                                    color = Color(0xFFFF2D55),
+                                    color = rose,
                                     fontSize = 12.sp,
                                     letterSpacing = 2.sp,
                                     textAlign = TextAlign.Center
@@ -793,28 +809,28 @@ fun AskScreen(
                                     style = androidx.compose.ui.text.TextStyle(
                                         fontFamily = OrbitaraSerifFamily,
                                         fontWeight = FontWeight.Medium,
-                                        fontSize = 22.sp,
+                                        fontSize = 24.sp,
                                         color = LabelPrimary
                                     ),
                                     textAlign = TextAlign.Center
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = "To explore how your two hearts connect, add your person's details to reveal where you click effortlessly and how your bond deepens.",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = LabelSecondary,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(horizontal = 24.dp),
-                                    lineHeight = 18.sp
+                                    lineHeight = 22.sp
                                 )
-                                Spacer(modifier = Modifier.height(20.dp))
+                                Spacer(modifier = Modifier.height(24.dp))
                                 Button(
                                     onClick = {
                                         haptic.play(HapticFeedbackType.Medium)
                                         showSetPartnerScreen = true
                                     },
                                     shape = RoundedCornerShape(24.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF2D55)),
+                                    colors = ButtonDefaults.buttonColors(containerColor = rose),
                                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -834,10 +850,7 @@ fun AskScreen(
                                     }
                                 }
                             } else {
-                                com.orbitara.astrology.ui.components.GeneralOracleVisual(
-                                    size = 96.dp,
-                                    modifier = Modifier.padding(bottom = 16.dp)
-                                )
+                                Spacer(modifier = Modifier.height(16.dp))
                                 val firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty()
                                 val greeting = if (firstName.isNotEmpty())
                                     "What is calling for clarity tonight, $firstName?"
@@ -1246,6 +1259,45 @@ fun AskScreen(
 
                     Spacer(modifier = Modifier.width(6.dp))
 
+                    // ── Celestial Voice Recording Button ──
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isDarkInput) Color(0xFF242232) else Color(0xFFECE5D8)
+                            )
+                            .border(
+                                1.dp,
+                                if (isDarkInput) AccentGold.copy(alpha = 0.35f) else Color(0xFFCBB892),
+                                CircleShape
+                            )
+                            .cosmicPressable(
+                                hapticType = HapticFeedbackType.Light
+                            ) {
+                                val hasRecordPermission = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.RECORD_AUDIO
+                                ) == PackageManager.PERMISSION_GRANTED
+
+                                if (hasRecordPermission) {
+                                    showVoiceRecordingSheet = true
+                                } else {
+                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Mic,
+                            contentDescription = "Ask with Celestial Voice",
+                            tint = AccentGold,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
                     val sendInteraction = remember { MutableInteractionSource() }
                     val isSendPressed by sendInteraction.collectIsPressedAsState()
 
@@ -1414,6 +1466,21 @@ fun AskScreen(
                     } else if (selectedCategory == "Love") {
                         viewModel.setCategory("Career")
                     }
+                }
+            )
+        }
+
+        if (showVoiceRecordingSheet) {
+            CelestialVoiceRecordingSheet(
+                onTranscriptionComplete = { transcribed ->
+                    showVoiceRecordingSheet = false
+                    inputQuery = transcribed
+                    if (transcribed.isNotBlank() && askState == AskState.IDLE && !isOverWordLimit) {
+                        submitQuestion(transcribed)
+                    }
+                },
+                onDismiss = {
+                    showVoiceRecordingSheet = false
                 }
             )
         }

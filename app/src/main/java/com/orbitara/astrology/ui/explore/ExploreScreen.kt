@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.*
@@ -594,7 +595,7 @@ fun ExploreScreen(
                     }
                 }
                 Text(
-                    text = "8-PAGE DOSSIER",
+                    text = "28-PAGE DOSSIER",
                     style = OrbitaraTechnical,
                     color = LabelTertiary,
                 )
@@ -637,7 +638,7 @@ fun ExploreScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "8-page archival forecast · Solar return mandala · Real ephemeris",
+                                text = "28-page master annual guide · Solar return mandala · Real ephemeris",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = OrbitaraTheme.colors.textSecondary
                             )
@@ -914,10 +915,11 @@ fun ExploreScreen(
                 text = "ORBITARA WELLNESS",
                 style = OrbitaraEyebrow,
                 color = LabelSecondary,
-                modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
+                modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp),
             )
-            IosGroupedCard {
-                Column {
+            Spacer(modifier = Modifier.height(12.dp))
+            Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
+                IosGroupedCard {
                     IosListRow(
                         title = "Orba",
                         subtitle = "Feeling stressed? Get your mind relaxed in 60 seconds.",

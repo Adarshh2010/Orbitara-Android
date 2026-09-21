@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.LiquidGlassCard
+import com.orbitara.astrology.ui.components.OrbitaraAstrolabeMark
 import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.*
 import kotlin.math.cos
@@ -80,8 +81,16 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
         }
     }
 
-    val forecastData = remember(userProfile, natalChart) {
-        YearForecast2027Engine.generate(userProfile, natalChart)
+    // Start with the instant template, then overlay LLM-personalised content
+    var forecastData by remember {
+        mutableStateOf(YearForecast2027Engine.generate(userProfile, natalChart))
+    }
+
+    LaunchedEffect(userProfile, natalChart) {
+        if (natalChart.planets.isNotEmpty()) {
+            val personalized = YearForecast2027Engine.generatePersonalized(userProfile, natalChart)
+            forecastData = personalized
+        }
     }
 
     val pagerState = rememberPagerState(pageCount = { YearForecastPrintRenderer.TOTAL_PAGES })
@@ -251,7 +260,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                     if (currentPreview != null) {
                         Image(
                             bitmap = currentPreview.asImageBitmap(),
-                            contentDescription = pageTitles[pageIdx],
+                            contentDescription = pageTitles.getOrElse(pageIdx) { "Forecast Page ${pageIdx + 1}" },
                             modifier = Modifier
                                 .fillMaxSize()
                                 .then(if (isPageLocked) Modifier.blur(14.dp) else Modifier),
@@ -294,7 +303,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 }
                                 Spacer(modifier = Modifier.height(14.dp))
                                 Text(
-                                    text = pageTitles[pageIdx],
+                                    text = pageTitles.getOrElse(pageIdx) { "Forecast Page ${pageIdx + 1}" },
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         color = Color.White,
                                         fontWeight = FontWeight.Bold
@@ -673,38 +682,15 @@ private fun YearForecastCelebrationOverlay(
         ) {
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Central Seal Emblem
+            // Central Seal Emblem: Orbitara Astrolabe Mark
             Box(
-                modifier = Modifier
-                    .size(96.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(
-                                Color(0xFFF6E7C4),
-                                Color(0xFFD4AF37),
-                                Color(0xFF8A6A1C)
-                            )
-                        )
-                    )
-                    .border(2.dp, Color(0xFFF6E7C4).copy(alpha = 0.8f), CircleShape),
+                modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(80.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF14140F).copy(alpha = 0.85f))
-                        .border(1.dp, StardustGold.copy(alpha = 0.5f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = "Seal of Solar Return",
-                        tint = StardustGold,
-                        modifier = Modifier.size(40.dp)
-                    )
-                }
+                OrbitaraAstrolabeMark(
+                    modifier = Modifier.size(76.dp),
+                    size = 76.dp
+                )
             }
 
             Spacer(modifier = Modifier.height(20.dp))

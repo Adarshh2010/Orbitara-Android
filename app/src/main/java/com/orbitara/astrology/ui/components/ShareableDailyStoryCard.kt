@@ -84,17 +84,51 @@ object ShareableDailyStoryCard {
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.15f
         }
-        canvas.drawText("CELESTIAL BLUEPRINT & DAILY FORECAST", width / 2f, 195f, subBrandPaint)
+        canvas.drawText("CELESTIAL BLUEPRINT & DAILY FORECAST", width / 2f, 175f, subBrandPaint)
+
+        // 3.5 User Avatar
+        try {
+            val avatarRes = com.orbitara.astrology.data.AvatarCatalog.getDrawableRes(userProfile.avatarId)
+            val drawable = androidx.core.content.ContextCompat.getDrawable(context, avatarRes)
+            if (drawable != null) {
+                val avatarRadius = 42f
+                val avatarSize = (avatarRadius * 2).toInt()
+                val avatarBitmap = Bitmap.createBitmap(avatarSize, avatarSize, Bitmap.Config.ARGB_8888)
+                val avatarCanvas = Canvas(avatarBitmap)
+                drawable.setBounds(0, 0, avatarSize, avatarSize)
+                drawable.draw(avatarCanvas)
+
+                val avatarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    isFilterBitmap = true
+                    shader = android.graphics.BitmapShader(
+                        avatarBitmap,
+                        android.graphics.Shader.TileMode.CLAMP,
+                        android.graphics.Shader.TileMode.CLAMP
+                    )
+                }
+                canvas.save()
+                canvas.translate(width / 2f - avatarRadius, 235f - avatarRadius)
+                canvas.drawCircle(avatarRadius, avatarRadius, avatarRadius, avatarPaint)
+                canvas.restore()
+
+                val avatarRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.parseColor("#D4AF37")
+                    style = Paint.Style.STROKE
+                    strokeWidth = 3f
+                }
+                canvas.drawCircle(width / 2f, 235f, avatarRadius + 1.5f, avatarRingPaint)
+            }
+        } catch (_: Throwable) {}
 
         // 4. User Name & Date
         val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
-            textSize = 56f
+            textSize = 54f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val userName = userProfile.name.ifBlank { "Seeker" }
-        canvas.drawText(userName, width / 2f, 320f, namePaint)
+        canvas.drawText(userName, width / 2f, 325f, namePaint)
 
         val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.parseColor("#E5A93C")

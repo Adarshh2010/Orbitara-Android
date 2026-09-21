@@ -187,6 +187,59 @@ object CompatibilityReportService {
         return baseData.copy(dossierPages = pages)
     }
 
+    /**
+     * Suspend variant that builds the full report and then upgrades the dossier
+     * pages with LLM-personalised content from the backend.
+     *
+     * Falls back to template-only pages on any failure.
+     */
+    suspend fun assemblePersonalized(
+        userName: String,
+        partnerName: String,
+        userSign: String,
+        partnerSign: String,
+        userBirthDate: String,
+        partnerBirthDate: String,
+        reading: CompatibilityReading,
+        aiInsight: String,
+    ): CompatibilityReportData {
+        val baseReport = assemble(
+            userName = userName,
+            partnerName = partnerName,
+            userSign = userSign,
+            partnerSign = partnerSign,
+            userBirthDate = userBirthDate,
+            partnerBirthDate = partnerBirthDate,
+            reading = reading,
+            aiInsight = aiInsight,
+        )
+
+        if (baseReport.dossierPages.isEmpty()) return baseReport
+
+        // Build the synastry profile to pass to the personalised dossier
+        val (uDay, uMonth, uYear) = parseDateParts(userBirthDate)
+        val (pDay, pMonth, pYear) = parseDateParts(partnerBirthDate)
+        val synastryProfile = CompatibilitySynastryEngine.buildProfile(
+            userName = userName,
+            partnerName = partnerName,
+            userYear = uYear,
+            userMonth = uMonth,
+            userDay = uDay,
+            partnerYear = pYear,
+            partnerMonth = pMonth,
+            partnerDay = pDay,
+            fallbackUserSign = userSign,
+            fallbackPartnerSign = partnerSign,
+        )
+
+        return try {
+            val personalizedPages = CompatibilityDossierBuilder.buildPersonalized(synastryProfile, baseReport)
+            baseReport.copy(dossierPages = personalizedPages)
+        } catch (_: Exception) {
+            baseReport
+        }
+    }
+
     /** Creates a rich sample report for previews and demonstrations. */
     fun sampleReport(): CompatibilityReportData {
         val sampleReading = CompatibilityEngine.read(

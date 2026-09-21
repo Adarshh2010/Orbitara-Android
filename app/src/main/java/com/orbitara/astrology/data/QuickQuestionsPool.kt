@@ -783,6 +783,42 @@ object QuickQuestionsPool {
         return (preferred.shuffled() + others.shuffled()).distinct()
     }
 
+    val malePersonalizedQuestions: List<String> = listOf(
+        "Why do I feel so lonely even around people?",
+        "Is she losing interest in me?",
+        "Will I ever be successful enough?",
+        "Why can't I express what I really feel?",
+        "Am I falling behind in life?",
+        "Does she actually care or am I just an option?",
+        "Why do I get irritated over small things?",
+        "Will I ever find peace with myself?",
+        "Why do I feel like whatever I do is never enough?",
+        "Is it too late for me to start over?",
+        "Why do I push people away when things get close?",
+        "Am I wasting my potential?",
+        "Does anyone actually understand how tired I am?",
+        "Will I mess up my next relationship?",
+        "Why do I feel like I have to handle everything alone?",
+    )
+
+    val femalePersonalizedQuestions: List<String> = listOf(
+        "Does he really love me or am I just convenient?",
+        "Why do I always give more than I get back?",
+        "Am I too much or just asking for the bare minimum?",
+        "Why can't I let go of someone who hurt me?",
+        "Will I ever feel truly chosen?",
+        "Why do I feel so exhausted all the time?",
+        "Is he hiding something from me?",
+        "Why do I blame myself when things go wrong?",
+        "Will I ever find someone who actually gets me?",
+        "Why am I so scared of being alone?",
+        "Am I losing myself trying to make this work?",
+        "When will it be my turn to be loved properly?",
+        "Why do I overthink every single text?",
+        "Why do I always feel like I have to fix everyone?",
+        "Does he miss me when I'm not around?",
+    )
+
     fun getShuffledQuickQuestions(count: Int): List<String> =
         getShuffledQuickQuestions(userProfile = null, count = count)
 
@@ -790,6 +826,7 @@ object QuickQuestionsPool {
      * Returns a curated, age-bracket-aware, psychology-grounded set of [count] questions.
      *
      * - Respects the user's age stage (mature vs prime vs young adult).
+     * - Respects user gender (male, female, rather not say) with deeply personalized inquiries.
      * - Filters by [category] if specified (Love, Money, Career, Health, Future, Partner, Success).
      * - Personalizes with [partnerName] if available.
      * - Respects user's [coreFocus] if declared.
@@ -805,9 +842,16 @@ object QuickQuestionsPool {
         val bracket = getAgeBracket(userProfile?.birthYear)
         val effectiveCategory = category ?: QuestionCategory.fromString(userProfile?.coreFocus)
         val bracketCategoryMap = questionsByBracket[bracket] ?: questionsByBracket.values.firstOrNull() ?: emptyMap()
+        val userGender = userProfile?.gender?.trim()?.lowercase().orEmpty()
+
+        val genderSpecific = when (userGender) {
+            "male" -> malePersonalizedQuestions.shuffled().take(2)
+            "female" -> femalePersonalizedQuestions.shuffled().take(2)
+            else -> emptyList()
+        }
 
         // 1. Build initial pool: category-filtered if specified, otherwise broad age-stage pool
-        val candidatePool = if (effectiveCategory != null) {
+        val basePool = if (effectiveCategory != null) {
             val primary = bracketCategoryMap[effectiveCategory].orEmpty()
             val backup = AgeBracket.entries.filter { it != bracket }
                 .flatMap { questionsByBracket[it]?.get(effectiveCategory).orEmpty() }
@@ -821,6 +865,8 @@ object QuickQuestionsPool {
             }
             combined.shuffled()
         }
+
+        val candidatePool = (genderSpecific + basePool).distinct()
 
         // 2. Personalize questions with partner name if provided
         val personalizedPool = if (!partnerName.isNullOrBlank()) {

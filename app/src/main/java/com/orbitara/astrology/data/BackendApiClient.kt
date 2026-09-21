@@ -378,7 +378,7 @@ object BackendApiClient {
                 put("generationConfig", genConfig)
             }
 
-            val candidateModels = listOf("gemini-2.5-flash", "gemini-1.5-flash")
+            val candidateModels = listOf("gemini-3.6-flash", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
             for (modelName in candidateModels) {
                 val request = Request.Builder()
                     .url("https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey")
@@ -836,6 +836,186 @@ object BackendApiClient {
             }
         } catch (e: Exception) {
             ReportResult.Unavailable
+        }
+    }
+
+    /**
+     * Year Forecast result. Carries the raw JSON forecast text that the client
+     * parses into [YearForecast2027Data] sections.
+     */
+    data class YearForecastResult(
+        val reportId: String,
+        val forecastJson: String,
+        val cached: Boolean,
+    )
+
+    /**
+     * Generate or re-open a personalised 2027 year forecast.
+     *
+     * Sends the user's full natal chart to the server, which generates a deeply
+     * personalised forecast via LLM and caches it permanently. Re-opens return
+     * the cached text at zero cost.
+     *
+     * Returns null on any failure — the caller falls back to the on-device
+     * template engine ([YearForecast2027Engine.generate]).
+     */
+    suspend fun generateYearForecast2027(
+        userProfile: UserProfile,
+        chart: NatalChartData,
+    ): YearForecastResult? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext null
+        try {
+            val sunPlanet = chart.getPlanet("Sun")
+            val moonPlanet = chart.getPlanet("Moon")
+            val ascPlanet = chart.planets.firstOrNull { it.name.equals("Ascendant", ignoreCase = true) }
+
+            val housesArray = JSONArray().apply {
+                chart.planets
+                    .filter { !it.name.equals("Ascendant", ignoreCase = true) }
+                    .take(12)
+                    .forEach { p ->
+                        put(JSONObject().apply {
+                            put("planet", p.name)
+                            put("sign", p.rasiName)
+                            put("house", p.house)
+                            put("degree", String.format("%.1f", p.longitude % 30.0))
+                        })
+                    }
+            }
+
+            val bDay = if (userProfile.birthDay in 1..31) userProfile.birthDay else 0
+            val bMonth = if (userProfile.birthMonth in 1..12) userProfile.birthMonth else 0
+
+            val jsonBody = JSONObject().apply {
+                put("name", userProfile.name.ifBlank { "Seeker" })
+                put("sunSign", chart.sunSign.ifBlank { sunPlanet?.rasiName ?: "" })
+                put("sunDegree", String.format("%.1f", sunPlanet?.longitude ?: 0.0))
+                put("moonSign", chart.moonSign.ifBlank { moonPlanet?.rasiName ?: "" })
+                put("moonDegree", String.format("%.1f", moonPlanet?.longitude ?: 0.0))
+                put("ascSign", chart.ascendant.ifBlank { ascPlanet?.rasiName ?: "" })
+                put("ascDegree", String.format("%.1f", ascPlanet?.longitude ?: 0.0))
+                put("nakshatra", moonPlanet?.nakshatraName ?: "")
+                put("personalYearNumber", NumerologyEngine.personalYear(bDay, bMonth, 2027) ?: 1)
+                put("birthDate", "${bDay}/${bMonth}/${userProfile.birthYear}")
+                put("birthDay", bDay)
+                put("birthMonth", bMonth)
+                put("birthYear", userProfile.birthYear)
+                put("houses", housesArray)
+            }
+
+            val request = Request.Builder()
+                .url("$BACKEND_URL/year-forecast-2027")
+                .withStandardHeaders()
+                .addHeader("content-type", "application/json")
+                .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+
+                val json = response.body?.let(::readBounded)
+                    ?.let { runCatching { JSONObject(it) }.getOrNull() }
+                    ?: return@use null
+
+                val forecastText = json.optString("forecast").trim()
+                if (forecastText.isEmpty()) return@use null
+
+                YearForecastResult(
+                    reportId = json.optString("reportId"),
+                    forecastJson = forecastText,
+                    cached = json.optBoolean("cached", false),
+                )
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Dossier result carrying the LLM-generated prose sections as raw JSON.
+     */
+    data class DossierResult(
+        val dossierId: String,
+        val dossierJson: String,
+        val cached: Boolean,
+    )
+
+    /**
+     * Generate or re-open a personalised compatibility dossier.
+     *
+     * Sends the couple's synastry data to the server, which generates unique
+     * prose sections via LLM and caches them permanently. The client overlays
+     * these onto the template dossier pages.
+     *
+     * Returns null on failure — the caller falls back to template prose.
+     */
+    suspend fun generateCompatibilityDossier(
+        profile: CompatibilitySynastryEngine.SynastryProfile,
+        baseReport: CompatibilityReportData,
+    ): DossierResult? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext null
+        try {
+            val facetsArray = JSONArray().apply {
+                baseReport.reading.facets.forEach { facet ->
+                    put(JSONObject().apply {
+                        put("label", facet.label)
+                        put("score", facet.score)
+                        put("note", facet.note)
+                    })
+                }
+            }
+
+            val jsonBody = JSONObject().apply {
+                put("userName", profile.userName)
+                put("partnerName", profile.partnerName)
+                val uSign = profile.userPlacements["Sun"]?.sign ?: baseReport.userSign
+                val pSign = profile.partnerPlacements["Sun"]?.sign ?: baseReport.partnerSign
+                put("userSign", uSign)
+                put("partnerSign", pSign)
+                // Derive elements from sign names
+                val signElements = mapOf(
+                    "Aries" to "Fire", "Leo" to "Fire", "Sagittarius" to "Fire",
+                    "Taurus" to "Earth", "Virgo" to "Earth", "Capricorn" to "Earth",
+                    "Gemini" to "Air", "Libra" to "Air", "Aquarius" to "Air",
+                    "Cancer" to "Water", "Scorpio" to "Water", "Pisces" to "Water",
+                )
+                put("userElement", signElements[uSign] ?: "Fire")
+                put("partnerElement", signElements[pSign] ?: "Fire")
+                put("userMoon", profile.userPlacements["Moon"]?.sign ?: "")
+                put("partnerMoon", profile.partnerPlacements["Moon"]?.sign ?: "")
+                put("userVenus", profile.userPlacements["Venus"]?.sign ?: "")
+                put("partnerVenus", profile.partnerPlacements["Venus"]?.sign ?: "")
+                put("aspect", baseReport.reading.aspect)
+                put("overall", baseReport.reading.overall)
+                put("verdict", baseReport.reading.verdict)
+                put("facets", facetsArray)
+            }
+
+            val request = Request.Builder()
+                .url("$BACKEND_URL/compatibility-dossier")
+                .withStandardHeaders()
+                .addHeader("content-type", "application/json")
+                .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+
+                val json = response.body?.let(::readBounded)
+                    ?.let { runCatching { JSONObject(it) }.getOrNull() }
+                    ?: return@use null
+
+                val dossierText = json.optString("dossier").trim()
+                if (dossierText.isEmpty()) return@use null
+
+                DossierResult(
+                    dossierId = json.optString("dossierId"),
+                    dossierJson = dossierText,
+                    cached = json.optBoolean("cached", false),
+                )
+            }
+        } catch (e: Exception) {
+            null
         }
     }
 

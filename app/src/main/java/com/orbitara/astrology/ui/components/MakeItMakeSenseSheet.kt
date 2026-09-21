@@ -45,11 +45,12 @@ fun MakeItMakeSenseSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Planets, 1 = Angles, 2 = Houses
+    val isDark = OrbitaraTheme.colors.isDark
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF0C0A15),
+        containerColor = if (isDark) Color(0xFF0C0A15) else OrbitaraTheme.colors.cardElevated,
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -57,7 +58,7 @@ fun MakeItMakeSenseSheet(
                     .width(36.dp)
                     .height(4.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(AccentGold.copy(alpha = 0.4f))
+                    .background(if (isDark) AccentGold.copy(alpha = 0.4f) else Color.Black.copy(alpha = 0.2f))
             )
         },
         modifier = modifier
@@ -89,7 +90,7 @@ fun MakeItMakeSenseSheet(
                             fontFamily = OrbitaraSerifFamily,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Normal,
-                            color = AccentIvory
+                            color = LabelPrimary
                         )
                     )
                 }
@@ -98,12 +99,12 @@ fun MakeItMakeSenseSheet(
                     onClick = onDismiss,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(Color(0xFF1B172C))
+                        .background(if (isDark) Color(0xFF1B172C) else Color(0xFFF0EBE1))
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
-                        tint = AccentIvory.copy(alpha = 0.8f),
+                        tint = LabelPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -122,27 +123,29 @@ fun MakeItMakeSenseSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF161224))
+                    .background(if (isDark) Color(0xFF161224) else Color(0xFFF1ECE1))
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 listOf("Planets", "The Angles", "The Houses").forEachIndexed { index, label ->
                     val isSelected = selectedTab == index
+                    val tabActiveBg = if (isDark) AccentGold.copy(alpha = 0.20f) else Color(0xFFFFFFFF)
+                    val tabActiveText = if (isDark) StardustGold else OrbitaraTheme.colors.accentGold
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(9.dp))
-                            .background(if (isSelected) AccentGold.copy(alpha = 0.20f) else Color.Transparent)
+                            .background(if (isSelected) tabActiveBg else Color.Transparent)
                             .clickable { selectedTab = index }
                             .padding(vertical = 7.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (isSelected) AccentGold else LabelSecondary
+                            color = if (isSelected) tabActiveText else LabelTertiary,
+                            fontSize = 12.sp
                         )
                     }
                 }
@@ -292,12 +295,13 @@ private fun DecodedCard(
     userPlacementText: String?,
     @DrawableRes illustrationRes: Int? = null,
 ) {
+    val isDark = OrbitaraTheme.colors.isDark
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF141122))
-            .border(0.6.dp, AccentGold.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+            .background(if (isDark) Color(0xFF141122) else OrbitaraTheme.colors.card)
+            .border(0.8.dp, if (isDark) AccentGold.copy(alpha = 0.22f) else OrbitaraTheme.colors.separator, RoundedCornerShape(14.dp))
             .padding(14.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -320,7 +324,7 @@ private fun DecodedCard(
                         modifier = Modifier
                             .size(30.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF1E1933))
+                            .background(if (isDark) Color(0xFF1E1933) else Color(0xFFFAF6EE))
                             .border(1.dp, AccentGold.copy(alpha = 0.45f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
@@ -339,7 +343,7 @@ private fun DecodedCard(
                         fontFamily = OrbitaraSerifFamily,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AccentIvory
+                        color = LabelPrimary
                     )
                 )
             }

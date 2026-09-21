@@ -196,6 +196,7 @@ fun MainScreen(
                             onAskQuestion = { goToDestination(MainDestination.Ask) },
                             onNavigateToVoid = onNavigateToVoid,
                             onNavigateToTarot = onNavigateToTarot,
+                            onNavigateToProfile = { goToDestination(MainDestination.Profile) },
                         )
                         MainDestination.Ask -> AskScreen(
                             userProfile = userProfile,

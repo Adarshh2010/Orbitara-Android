@@ -45,4 +45,5 @@ data class UserProfile(
     val coreFocus: String = "",
     val latitude: Double? = null,
     val longitude: Double? = null,
+    val avatarId: String = "",
 )

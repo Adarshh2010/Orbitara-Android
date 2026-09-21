@@ -194,10 +194,10 @@ fun LiveSkyPanel(
  */
 @Composable
 private fun LivePlanetRow(planet: PlanetaryTransitEngine.LivePlanet) {
-    // Degrees within the sign: the absolute longitude modulo 30.
-    val withinSign = planet.longitude - floor(planet.longitude / 30.0) * 30.0
-    val degrees = floor(withinSign).toInt()
-    val minutes = ((withinSign - degrees) * 60.0).toInt()
+    val safeLon = PlanetaryTransitEngine.norm360(planet.longitude)
+    val withinSign = (safeLon % 30.0 + 30.0) % 30.0
+    val degrees = floor(withinSign).toInt().coerceIn(0, 29)
+    val minutes = floor((withinSign - degrees) * 60.0).toInt().coerceIn(0, 59)
 
     val position = "$degrees\u00B0 ${minutes.toString().padStart(2, '0')}' ${planet.rashiName}"
 

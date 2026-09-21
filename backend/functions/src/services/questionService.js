@@ -50,6 +50,7 @@ async function initializeUserDocSafe(transaction, userRef) {
     // Preserve every higher balance, but never initialize a migrated account below the welcome amount.
     questionsToSet = Math.max(questionsToSet, STARTING_QUESTIONS);
 
+    const today = resolveTodayDate();
     const newUserData = {
       questions: questionsToSet,
       credits: questionsToSet, // Synced alias for wire/legacy backward compatibility
@@ -61,6 +62,7 @@ async function initializeUserDocSafe(transaction, userRef) {
       compatibilityUsed,
       adRewardDate,
       adRewardCount,
+      lastDailyFreeQuestionDate: today,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     };
@@ -124,15 +126,97 @@ async function initializeUserDocSafe(transaction, userRef) {
 }
 
 /**
+ * Resolves today's date taking into account timezone offset in minutes.
+ * @param {string} [offsetMinutesString]
+ */
+function resolveTodayDate(offsetMinutesString) {
+  if (typeof offsetMinutesString === 'string' && offsetMinutesString.trim().length > 0) {
+    const offset = parseInt(offsetMinutesString, 10);
+    if (!isNaN(offset)) {
+      const d = new Date();
+      const localMs = d.getTime() + (offset * 60 * 1000);
+      return new Date(localMs).toISOString().split('T')[0];
+    }
+  }
+  return currentDateId();
+}
+
+/**
+ * Ensures free tier users receive 1 free question daily.
+ * If a new calendar day has arrived and the user has 0 questions, credit 1 free question.
+ *
+ * @param {FirebaseFirestore.Transaction} transaction
+ * @param {FirebaseFirestore.DocumentReference} userRef
+ * @param {Object} userData
+ * @param {string} [timezoneOffsetHeader]
+ */
+async function checkAndCreditDailyFreeQuestionSafe(transaction, userRef, userData, timezoneOffsetHeader) {
+  if (userData.isPremium === true) return userData;
+
+  const today = resolveTodayDate(timezoneOffsetHeader);
+  const lastDate = userData.lastDailyFreeQuestionDate;
+
+  // First time seeing this user doc with no lastDailyFreeQuestionDate set:
+  // record today without granting on Day 1 (they already have their 5 welcome questions).
+  if (!lastDate) {
+    transaction.update(userRef, {
+      lastDailyFreeQuestionDate: today,
+      updatedAt: FieldValue.serverTimestamp()
+    });
+    userData.lastDailyFreeQuestionDate = today;
+    return userData;
+  }
+
+  // If a new calendar day has arrived:
+  if (lastDate !== today) {
+    const currentQuestions = Number(userData.questions ?? userData.credits ?? 0);
+    const dailyGrantRef = userRef.collection('ledger').doc(`daily_free_${today}`);
+    const dailyGrantDoc = await transaction.get(dailyGrantRef);
+
+    if (!dailyGrantDoc.exists) {
+      if (currentQuestions < 1) {
+        transaction.set(dailyGrantRef, {
+          type: 'grant',
+          amount: 1,
+          reason: 'DAILY_FREE',
+          createdAt: FieldValue.serverTimestamp(),
+          idempotencyKey: `daily_free_${today}`
+        });
+        transaction.update(userRef, {
+          questions: 1,
+          credits: 1,
+          lastDailyFreeQuestionDate: today,
+          updatedAt: FieldValue.serverTimestamp()
+        });
+        userData.questions = 1;
+        userData.credits = 1;
+        userData.lastDailyFreeQuestionDate = today;
+      } else {
+        transaction.update(userRef, {
+          lastDailyFreeQuestionDate: today,
+          updatedAt: FieldValue.serverTimestamp()
+        });
+        userData.lastDailyFreeQuestionDate = today;
+      }
+    } else {
+      userData.lastDailyFreeQuestionDate = today;
+    }
+  }
+
+  return userData;
+}
+
+/**
  * Spends a specific amount of questions idempotently.
  * 
  * @param {string} uid The user ID
  * @param {number} amount Amount to subtract (in questions)
  * @param {string} reason Reason for spending
  * @param {string} idempotencyKey Unique key to prevent double spending
+ * @param {string} [timezoneOffsetHeader]
  * @returns {Promise<boolean>} True if successfully spent, false if insufficient questions
  */
-async function spendCredits(uid, amount, reason, idempotencyKey) {
+async function spendCredits(uid, amount, reason, idempotencyKey, timezoneOffsetHeader) {
   const db = getFirestore();
   const userRef = db.collection('users').doc(uid);
   const ledgerRef = userRef.collection('ledger').doc(idempotencyKey);
@@ -143,7 +227,10 @@ async function spendCredits(uid, amount, reason, idempotencyKey) {
       return true; 
     }
 
-    const userData = await initializeUserDocSafe(transaction, userRef);
+    let userData = await initializeUserDocSafe(transaction, userRef);
+    if (!userData.isPremium) {
+      userData = await checkAndCreditDailyFreeQuestionSafe(transaction, userRef, userData, timezoneOffsetHeader);
+    }
     const currentQuestions = Number(userData.questions ?? userData.credits ?? 0);
 
     if (currentQuestions < amount) {
@@ -219,12 +306,15 @@ function currentDateId() {
 /**
  * Reads the canonical account state, including computed fields the client needs.
  */
-async function getAccountState(uid) {
+async function getAccountState(uid, timezoneOffsetHeader) {
   const db = getFirestore();
   const userRef = db.collection('users').doc(uid);
   
   return db.runTransaction(async (transaction) => {
-    const data = await initializeUserDocSafe(transaction, userRef);
+    let data = await initializeUserDocSafe(transaction, userRef);
+    if (!data.isPremium) {
+      data = await checkAndCreditDailyFreeQuestionSafe(transaction, userRef, data, timezoneOffsetHeader);
+    }
 
     const questions = Number(data.questions ?? data.credits ?? 0);
 
@@ -238,5 +328,6 @@ module.exports = {
   grantCredits,
   grantQuestions: grantCredits,
   getAccountState,
-  initializeUserDocSafe
+  initializeUserDocSafe,
+  resolveTodayDate
 };

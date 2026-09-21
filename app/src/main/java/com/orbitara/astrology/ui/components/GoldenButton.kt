@@ -265,6 +265,7 @@ fun GoogleSignInButton(
     )
 
     val shape = CircleShape
+    val palette = OrbitaraTheme.colors
 
     Box(
         modifier = modifier
@@ -276,6 +277,7 @@ fun GoogleSignInButton(
             }
             .clip(shape)
             .background(Color.White)
+            .border(1.dp, if (palette.isDark) Color.Transparent else palette.separator, shape)
             .semantics(mergeDescendants = true) { role = Role.Button }
             .clickable(
                 enabled = enabled,

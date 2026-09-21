@@ -122,7 +122,7 @@ object ExploreFeatureCatalog {
         id = "daily_card",
         title = "Daily Celestial Intention",
         eyebrow = "DAILY FOCUS",
-        icon = Icons.Rounded.AutoAwesome,
+        icon = Icons.Rounded.WbSunny,
         accentColor = Color(0xFFC8A96E),
         summary = "A single, grounded celestial intention drawn specifically for your zodiac sign's transit today.",
         astrologicalSignificance = "Translates complex planetary movements into one concise, actionable psychological mindfulness practice.",

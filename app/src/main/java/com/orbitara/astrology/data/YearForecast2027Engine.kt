@@ -935,4 +935,190 @@ object YearForecast2027Engine {
         5 -> "May"; 6 -> "June"; 7 -> "July"; 8 -> "August"
         9 -> "September"; 10 -> "October"; 11 -> "November"; else -> "December"
     }
+
+    /**
+     * Attempts LLM-personalised generation first, falls back to the on-device template.
+     *
+     * The LLM path sends the full natal chart to `/year-forecast-2027`, which generates
+     * deeply unique prose referencing the user's specific planetary positions and returns
+     * structured JSON. The result is cached server-side permanently.
+     *
+     * On any failure (network, parse, server error), falls back seamlessly to the
+     * existing [generate] template engine -- the report is never empty.
+     */
+    suspend fun generatePersonalized(
+        userProfile: UserProfile,
+        chart: NatalChartData
+    ): YearForecast2027Data {
+        // Always generate the template baseline first -- it's instant and serves as fallback
+        val baseline = generate(userProfile, chart)
+
+        // Try LLM-personalised generation
+        val result = try {
+            BackendApiClient.generateYearForecast2027(userProfile, chart)
+        } catch (_: Exception) { null }
+
+        if (result == null) return baseline
+
+        // Parse the LLM JSON and overlay it onto the baseline
+        return try {
+            val json = org.json.JSONObject(result.forecastJson)
+            applyLlmForecast(baseline, json)
+        } catch (_: Exception) {
+            baseline
+        }
+    }
+
+    /**
+     * Overlays LLM-generated prose onto the template-generated [YearForecast2027Data].
+     * Only replaces fields that the LLM actually provided; missing fields keep
+     * the template value so the report is always complete.
+     */
+    private fun applyLlmForecast(
+        baseline: YearForecast2027Data,
+        json: org.json.JSONObject
+    ): YearForecast2027Data {
+        // Executive Summary
+        val execJson = json.optJSONObject("executiveSummary")
+        val exec = if (execJson != null) {
+            YearExecutiveSummary(
+                theme = execJson.optString("theme").ifBlank { baseline.executiveSummary.theme },
+                focus = execJson.optString("focus").ifBlank { baseline.executiveSummary.focus },
+                love = execJson.optString("love").ifBlank { baseline.executiveSummary.love },
+                work = execJson.optString("work").ifBlank { baseline.executiveSummary.work },
+                personal = execJson.optString("personal").ifBlank { baseline.executiveSummary.personal },
+                watch = execJson.optString("watch").ifBlank { baseline.executiveSummary.watch },
+                remember = execJson.optString("remember").ifBlank { baseline.executiveSummary.remember },
+                overviewProse = execJson.optString("overviewProse").ifBlank { baseline.executiveSummary.overviewProse },
+            )
+        } else baseline.executiveSummary
+
+        // 4 Life Pillars
+        val dharma = json.optString("dharma").ifBlank { baseline.dharmaProse }
+        val dharmaAdv = json.optString("dharmaAdvice").ifBlank { baseline.dharmaAdvice }
+        val love = json.optString("love").ifBlank { baseline.synastryProse }
+        val loveAdv = json.optString("loveAdvice").ifBlank { baseline.synastryAdvice }
+        val abundance = json.optString("abundance").ifBlank { baseline.abundanceProse }
+        val abundanceAdv = json.optString("abundanceAdvice").ifBlank { baseline.abundanceAdvice }
+        val vitality = json.optString("vitality").ifBlank { baseline.vitalityProse }
+        val vitalityAdv = json.optString("vitalityAdvice").ifBlank { baseline.vitalityAdvice }
+
+        // Monthly forecasts
+        val monthsArray = json.optJSONArray("months")
+        val months = if (monthsArray != null && monthsArray.length() >= 12) {
+            (0 until 12).map { i ->
+                val m = monthsArray.optJSONObject(i) ?: return@map baseline.monthlyForecasts.getOrElse(i) { baseline.monthlyForecasts.first() }
+                val baseMonth = baseline.monthlyForecasts.getOrElse(i) { baseline.monthlyForecasts.first() }
+                MonthForecast2027(
+                    monthNumber = i + 1,
+                    monthName = baseMonth.monthName,
+                    themeTitle = m.optString("themeTitle").ifBlank { baseMonth.themeTitle },
+                    rulingElement = baseMonth.rulingElement,
+                    primaryTransit = baseMonth.primaryTransit,
+                    narrativeForecast = m.optString("narrative").ifBlank { baseMonth.narrativeForecast },
+                    careerTiming = baseMonth.careerTiming,
+                    relationshipTiming = baseMonth.relationshipTiming,
+                    auspiciousDates = baseMonth.auspiciousDates,
+                    cautionDates = baseMonth.cautionDates,
+                    mindfulPractice = baseMonth.mindfulPractice,
+                    feeling = m.optString("feeling").ifBlank { baseMonth.feeling },
+                    goodFor = m.optString("goodFor").ifBlank { baseMonth.goodFor },
+                    focus = m.optString("focus").ifBlank { baseMonth.focus },
+                    relationships = m.optString("relationships").ifBlank { baseMonth.relationships },
+                    workPurpose = m.optString("workPurpose").ifBlank { baseMonth.workPurpose },
+                    personalLife = m.optString("personalLife").ifBlank { baseMonth.personalLife },
+                    whatToWatch = m.optString("whatToWatch").ifBlank { baseMonth.whatToWatch },
+                    whatToAvoid = m.optString("whatToAvoid").ifBlank { baseMonth.whatToAvoid },
+                    practicalMove = m.optString("practicalMove").ifBlank { baseMonth.practicalMove },
+                    reflectionQuestion = m.optString("reflectionQuestion").ifBlank { baseMonth.reflectionQuestion },
+                    lineToRemember = m.optString("lineToRemember").ifBlank { baseMonth.lineToRemember },
+                )
+            }
+        } else baseline.monthlyForecasts
+
+        // Growing Into
+        val growingJson = json.optJSONObject("growingInto")
+        val growing = if (growingJson != null) {
+            val strengthsArray = growingJson.optJSONArray("strengths")
+            val strengths = if (strengthsArray != null) {
+                (0 until strengthsArray.length()).mapNotNull { i ->
+                    val arr = strengthsArray.optJSONArray(i)
+                    if (arr != null && arr.length() >= 2) {
+                        Pair(arr.optString(0), arr.optString(1))
+                    } else null
+                }
+            } else baseline.growingInto.emergingStrengths
+            GrowingIntoSection(
+                emergingStrengths = strengths,
+                narrative = growingJson.optString("narrative").ifBlank { baseline.growingInto.narrative },
+                practicalMove = growingJson.optString("practicalMove").ifBlank { baseline.growingInto.practicalMove },
+            )
+        } else baseline.growingInto
+
+        // Leaving Behind
+        val leavingJson = json.optJSONObject("leavingBehind")
+        val leaving = if (leavingJson != null) {
+            val patternsArray = leavingJson.optJSONArray("patterns")
+            val patterns = if (patternsArray != null) {
+                (0 until patternsArray.length()).mapNotNull { i ->
+                    val arr = patternsArray.optJSONArray(i)
+                    if (arr != null && arr.length() >= 2) {
+                        Pair(arr.optString(0), arr.optString(1))
+                    } else null
+                }
+            } else baseline.leavingBehind.outgrownPatterns
+            LeavingBehindSection(
+                outgrownPatterns = patterns,
+                narrative = leavingJson.optString("narrative").ifBlank { baseline.leavingBehind.narrative },
+                replacementAction = leavingJson.optString("replacementAction").ifBlank { baseline.leavingBehind.replacementAction },
+            )
+        } else baseline.leavingBehind
+
+        // Opportunities
+        val oppsArray = json.optJSONArray("biggestOpportunities")
+        val opportunities = if (oppsArray != null && oppsArray.length() > 0) {
+            (0 until oppsArray.length()).mapNotNull { i ->
+                val o = oppsArray.optJSONObject(i) ?: return@mapNotNull null
+                OpportunityItem(
+                    frontier = o.optString("frontier"),
+                    description = o.optString("description"),
+                    howToSeize = o.optString("howToSeize"),
+                )
+            }
+        } else baseline.biggestOpportunities
+
+        // Pitfalls
+        val pitfallsArray = json.optJSONArray("pitfalls")
+        val pitfalls = if (pitfallsArray != null && pitfallsArray.length() > 0) {
+            (0 until pitfallsArray.length()).mapNotNull { i ->
+                val p = pitfallsArray.optJSONObject(i) ?: return@mapNotNull null
+                PitfallItem(
+                    trap = p.optString("trap"),
+                    whatItLooksLike = p.optString("whatItLooksLike"),
+                    remedy = p.optString("remedy"),
+                )
+            }
+        } else baseline.whatToWatchPitfalls
+
+        val closingReflection = json.optString("closingReflection").ifBlank { baseline.closingReflectionQuote }
+
+        return baseline.copy(
+            executiveSummary = exec,
+            dharmaProse = dharma,
+            dharmaAdvice = dharmaAdv,
+            synastryProse = love,
+            synastryAdvice = loveAdv,
+            abundanceProse = abundance,
+            abundanceAdvice = abundanceAdv,
+            vitalityProse = vitality,
+            vitalityAdvice = vitalityAdv,
+            monthlyForecasts = months,
+            growingInto = growing,
+            leavingBehind = leaving,
+            biggestOpportunities = opportunities,
+            whatToWatchPitfalls = pitfalls,
+            closingReflectionQuote = closingReflection,
+        )
+    }
 }
+

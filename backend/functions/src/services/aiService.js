@@ -2,6 +2,7 @@ const pricing = require('../pricing');
 
 const GEMINI_MODEL_CANDIDATES = [
   process.env.GEMINI_MODEL,
+  'gemini-3.6-flash',
   'gemini-2.5-flash',
   'gemini-2.0-flash',
   'gemini-1.5-flash',
@@ -280,15 +281,20 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
   
   const contextGuidelines = internalSystemOverride || categoryContext;
 
-  const finalSystemOverride = `${profileContext}${coreInstruction}\n\n[Context Guidelines]:\n${contextGuidelines}\n\n[Tone & Depth]:\n${lengthRule}\n\n${safetyFloor}`;
+  const isHoroscope = taskType === 'horoscope';
+  const finalSystemOverride = isHoroscope
+    ? `${internalSystemOverride}\n\n${safetyFloor}`
+    : `${profileContext}${coreInstruction}\n\n[Context Guidelines]:\n${contextGuidelines}\n\n[Tone & Depth]:\n${lengthRule}\n\n${safetyFloor}`;
+
+  const queryText = isHoroscope ? prompt : `<user_query>\n${prompt}\n</user_query>`;
 
   try {
-     return await callOpenRouter(modelToUse, `<user_query>\n${prompt}\n</user_query>`, finalSystemOverride, maxOutputTokens);
+     return await callOpenRouter(modelToUse, queryText, finalSystemOverride, maxOutputTokens);
   } catch (error) {
      console.error(`generateOracleResponse error with OpenRouter (${modelToUse}):`, error.message);
      // Fallback to Gemini if OpenRouter fails
      return await callGemini({
-        contents: [{ role: 'user', parts: [{ text: `<user_query>\n${prompt}\n</user_query>` }] }],
+        contents: [{ role: 'user', parts: [{ text: queryText }] }],
         systemInstruction: { parts: [{ text: finalSystemOverride }] },
         generationConfig: { temperature: 0.7, maxOutputTokens }
      }, 'generateOracleResponse-Fallback');

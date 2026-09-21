@@ -63,6 +63,30 @@ object NotificationContentRepository {
 
     val TEMPLATES: List<NotificationTemplate> = listOf(
 
+        // ── 0. CO-STAR STYLE DAILY REFLECTIONS (Viral Epigrams) ──────────────
+        NotificationTemplate(
+            id = "daily_cosmic_epigram",
+            category = NotificationCategory.HOROSCOPE,
+            title = "{dailyQuote}",
+            body = "Focus: {dailyFocus}. Grounding: {dailyGrounding}",
+            deepLink = "orbitara://horoscope",
+            preferredWindow = TimeWindow.MORNING,
+            priority = NotificationPriority.HIGH,
+            cooldownHours = 24,
+            isShareable = true
+        ),
+        NotificationTemplate(
+            id = "daily_midday_reflection",
+            category = NotificationCategory.DAILY_CARD,
+            title = "{dailyQuote}",
+            body = "Today's action: {dailyGrounding}",
+            deepLink = "orbitara://explore",
+            preferredWindow = TimeWindow.MIDDAY,
+            priority = NotificationPriority.NORMAL,
+            cooldownHours = 24,
+            isShareable = true
+        ),
+
         // ── 1. HOROSCOPE (Morning Focus) ──────────────────────────────────────
         NotificationTemplate(
             id = "horoscope_theme",

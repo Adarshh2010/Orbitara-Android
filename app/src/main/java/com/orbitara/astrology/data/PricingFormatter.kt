@@ -87,26 +87,34 @@ object PricingFormatter {
     }
 
     /**
-     * The localised price of a one-time purchase, or [PRICE_PENDING] while offerings load.
-     *
-     * The natal chart unlock and the extra compatibility report each used to fall back to
-     * a `"$18"` / `"$5"` constant, which is the same defect the subscription cards had:
-     * correct in the US, wrong in every market with its own tier, and on screen for the
-     * whole of a cold first launch.
+     * Standard product pricing fallbacks (offline or before store offerings resolve).
+     * Real Google Play / RevenueCat prices are always preferred when available.
      */
-    fun oneTimePrice(pkg: Package?): String =
-        pkg?.product?.price?.formatted ?: PRICE_PENDING
+    const val FALLBACK_NATAL_CHART_PRICE = "$14.99"
+    const val FALLBACK_COMPATIBILITY_REPORT_PRICE = "$9.99"
+    const val FALLBACK_YEAR_FORECAST_PRICE = "$15.00"
+
+    fun natalChartPrice(pkg: Package?): String =
+        pkg?.product?.price?.formatted ?: FALLBACK_NATAL_CHART_PRICE
+
+    fun compatibilityReportPrice(pkg: Package?): String =
+        pkg?.product?.price?.formatted ?: FALLBACK_COMPATIBILITY_REPORT_PRICE
+
+    fun yearForecastPrice(pkg: Package?): String =
+        pkg?.product?.price?.formatted ?: FALLBACK_YEAR_FORECAST_PRICE
 
     /**
-     * A call to action that names its price only once the store has quoted one.
-     *
-     * "Unlock my chart · —" is honest but reads like a rendering bug, so the price segment
-     * is dropped entirely rather than filled with a placeholder. The button still works;
-     * it just does not claim an amount the app cannot yet source.
+     * The localised price of a one-time purchase, or [PRICE_PENDING] while offerings load.
      */
-    fun ctaWithPrice(base: String, pkg: Package?): String {
-        val formatted = pkg?.product?.price?.formatted ?: return base
-        return "$base · $formatted"
+    fun oneTimePrice(pkg: Package?, fallback: String = PRICE_PENDING): String =
+        pkg?.product?.price?.formatted ?: fallback
+
+    /**
+     * A call to action that names its price. Uses live store price or explicit fallback.
+     */
+    fun ctaWithPrice(base: String, pkg: Package?, fallback: String? = null): String {
+        val formatted = pkg?.product?.price?.formatted ?: fallback
+        return if (formatted != null) "$base · $formatted" else base
     }
 
     /** A store-currency per-unit value, or null when it cannot be calculated honestly. */

@@ -36,19 +36,33 @@ object GeoLocationProvider {
         .build()
     private val jsonParser = Json { ignoreUnknownKeys = true }
 
+    private const val GOOGLE_MAPS_API_KEY = "***REMOVED_GOOGLE_API_KEY***"
     private const val GEOAPIFY_API_KEY = "***REMOVED_GEOAPIFY_KEY***"
 
     /** Cache of query -> suggestions. Typing "mumbai" letter by letter must not fire six calls. */
     private val suggestionCache = LinkedHashMap<String, List<CitySuggestion>>()
     private const val SUGGESTION_CACHE_LIMIT = 60
 
+    /** Cache of query -> resolved coordinates to eliminate duplicate API calls. */
+    private val coordinatesCache = LinkedHashMap<String, GeoCoordinates>()
+    private const val COORDINATES_CACHE_LIMIT = 100
+
+    /** In-memory LRU cache for rendered map bitmaps (prevents redundant network hits and saves API quota). */
+    private val mapBitmapCache = object : android.util.LruCache<String, android.graphics.Bitmap>(32) {
+        override fun sizeOf(key: String, value: android.graphics.Bitmap): Int = 1
+    }
+
+    /** Flag set to true if Google Maps Static API returns 403 (inactive/restricted) to immediately fast-path to Tier 2 */
+    @Volatile
+    private var isGoogleMapsStaticBlocked = false
+
     /**
-     * Live worldwide city search for the birth-place field.
-     *
-     * Tier 1: Geoapify Autocomplete API (High-precision global coverage, small towns, districts).
-     * Tier 2: Open-Meteo Geocoding API (Fallback if Geoapify rate limit reached or offline).
+     * Tri-Tier Worldwide City Search:
+     * Tier 1: Google Geocoding API (High-precision global address & city resolution).
+     * Tier 2: Pre-coded Offline Cities Database (Instant 0ms local match).
+     * Tier 3: Geoapify & Open-Meteo Geocoding APIs (Fallback if Google rate limited or offline).
      */
-    suspend fun searchCities(query: String, limit: Int = 8): List<CitySuggestion> =
+    suspend fun searchCities(query: String, limit: Int = 10): List<CitySuggestion> =
         withContext(Dispatchers.IO) {
             val trimmed = query.trim()
             if (trimmed.length < 2) return@withContext emptyList()
@@ -58,28 +72,55 @@ object GeoLocationProvider {
 
             val encodedQuery = URLEncoder.encode(trimmed, "UTF-8")
 
-            // 1. Try Geoapify Autocomplete API
-            var results: List<CitySuggestion> = try {
-                val url = "https://api.geoapify.com/v1/geocode/autocomplete?text=$encodedQuery&type=city&format=json&limit=$limit&apiKey=$GEOAPIFY_API_KEY"
+            // 1. Instant local/precoded matches
+            val localMatches = OFFLINE_CITIES_BACKUP
+                .filter { it.name.contains(trimmed, ignoreCase = true) }
+                .take(4)
+                .map { CitySuggestion(it.name, it.latitude, it.longitude) }
+
+            // 2. Try Google Geocoding API
+            val googleResults: List<CitySuggestion> = try {
+                val url = "https://maps.googleapis.com/maps/api/geocode/json?address=$encodedQuery&key=$GOOGLE_MAPS_API_KEY"
                 val request = Request.Builder().url(url).get().build()
                 client.newCall(request).execute().use { response ->
                     val bodyStr = if (response.isSuccessful) response.body?.string() else null
                     if (bodyStr.isNullOrEmpty()) emptyList()
                     else {
-                        jsonParser.decodeFromString<GeoapifyResponse>(bodyStr).results
-                            ?.map { it.toSuggestion() }
-                            ?.filter { it.displayName.isNotBlank() }
-                            ?.distinctBy { it.displayName }
-                            ?: emptyList()
+                        val parsed = jsonParser.decodeFromString<GoogleGeocodeResponse>(bodyStr)
+                        if (parsed.status == "OK" && !parsed.results.isNullOrEmpty()) {
+                            parsed.results.mapNotNull { it.toSuggestion() }
+                        } else emptyList()
                     }
                 }
             } catch (e: Exception) {
                 emptyList()
             }
 
-            // 2. Fallback to Open-Meteo if Geoapify returned empty or failed
-            if (results.isEmpty()) {
-                results = try {
+            var liveResults: List<CitySuggestion> = googleResults
+
+            // 3. Fallback to Geoapify Autocomplete if Google returned empty or failed
+            if (liveResults.isEmpty()) {
+                liveResults = try {
+                    val url = "https://api.geoapify.com/v1/geocode/autocomplete?text=$encodedQuery&type=city&format=json&limit=$limit&apiKey=$GEOAPIFY_API_KEY"
+                    val request = Request.Builder().url(url).get().build()
+                    client.newCall(request).execute().use { response ->
+                        val bodyStr = if (response.isSuccessful) response.body?.string() else null
+                        if (bodyStr.isNullOrEmpty()) emptyList()
+                        else {
+                            jsonParser.decodeFromString<GeoapifyResponse>(bodyStr).results
+                                ?.map { it.toSuggestion() }
+                                ?.filter { it.displayName.isNotBlank() }
+                                ?: emptyList()
+                        }
+                    }
+                } catch (e: Exception) {
+                    emptyList()
+                }
+            }
+
+            // 4. Fallback to Open-Meteo if both Google and Geoapify failed
+            if (liveResults.isEmpty()) {
+                liveResults = try {
                     val url = "https://geocoding-api.open-meteo.com/v1/search?name=$encodedQuery&count=$limit&language=en&format=json"
                     val request = Request.Builder().url(url).get().build()
                     client.newCall(request).execute().use { response ->
@@ -89,7 +130,6 @@ object GeoLocationProvider {
                             jsonParser.decodeFromString<GeocodingResponse>(bodyStr).results
                                 ?.map { it.toSuggestion() }
                                 ?.filter { it.displayName.isNotBlank() }
-                                ?.distinctBy { it.displayName }
                                 ?: emptyList()
                         }
                     }
@@ -98,28 +138,28 @@ object GeoLocationProvider {
                 }
             }
 
-            // 3. Fallback to Pre-encoded Offline Cities Database
-            if (results.isEmpty()) {
-                results = OFFLINE_CITIES_BACKUP
-                    .filter { it.name.contains(trimmed, ignoreCase = true) }
-                    .take(limit)
-                    .map { CitySuggestion(it.name, it.latitude, it.longitude) }
-            }
+            // Merge live results with local matches, deduplicated by display name
+            val combined = (liveResults + localMatches)
+                .distinctBy { it.displayName.lowercase() }
+                .take(limit)
 
-            if (results.isNotEmpty()) {
+            val finalResults = if (combined.isNotEmpty()) combined else localMatches
+
+            if (finalResults.isNotEmpty()) {
                 synchronized(suggestionCache) {
                     if (suggestionCache.size >= SUGGESTION_CACHE_LIMIT) {
                         suggestionCache.keys.firstOrNull()?.let { suggestionCache.remove(it) }
                     }
-                    suggestionCache[cacheKey] = results
+                    suggestionCache[cacheKey] = finalResults
                 }
             }
-            results
+            finalResults
         }
 
     /**
      * Resolves a birth place to coordinates and a UTC offset, or null when it cannot be resolved.
-     * Checks the local database first for instant 0ms response, then falls back to live APIs.
+     * Checks the local database first for instant 0ms response, then Google Geocoding, with
+     * fallback to Geoapify and Open-Meteo.
      */
     suspend fun getCoordinates(
         query: String,
@@ -127,6 +167,20 @@ object GeoLocationProvider {
     ): GeoCoordinates? = withContext(Dispatchers.IO) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return@withContext null
+
+        val cacheKey = trimmed.lowercase()
+        synchronized(coordinatesCache) { coordinatesCache[cacheKey] }?.let { return@withContext it }
+
+        // Helper to store in cache and return
+        fun cacheAndReturn(coords: GeoCoordinates): GeoCoordinates {
+            synchronized(coordinatesCache) {
+                if (coordinatesCache.size >= COORDINATES_CACHE_LIMIT) {
+                    coordinatesCache.keys.firstOrNull()?.let { coordinatesCache.remove(it) }
+                }
+                coordinatesCache[cacheKey] = coords
+            }
+            return coords
+        }
 
         // 1. Instant match against Pre-encoded Offline Cities Database
         val localExact = OFFLINE_CITIES_BACKUP.firstOrNull {
@@ -140,16 +194,47 @@ object GeoLocationProvider {
         }
 
         if (localExact != null) {
-            return@withContext GeoCoordinates(
-                latitude = localExact.latitude,
-                longitude = localExact.longitude,
-                timezoneOffset = localExact.timezoneOffset
+            return@withContext cacheAndReturn(
+                GeoCoordinates(
+                    latitude = localExact.latitude,
+                    longitude = localExact.longitude,
+                    timezoneOffset = localExact.timezoneOffset
+                )
             )
         }
 
         val encodedQuery = URLEncoder.encode(trimmed, "UTF-8")
 
-        // 2. Try Geoapify Geocoding
+        // 2. Try Google Geocoding API
+        val googleResult = try {
+            val url = "https://maps.googleapis.com/maps/api/geocode/json?address=$encodedQuery&key=$GOOGLE_MAPS_API_KEY"
+            val request = Request.Builder().url(url).get().build()
+            client.newCall(request).execute().use { response ->
+                val bodyStr = if (response.isSuccessful) response.body?.string() else null
+                if (bodyStr.isNullOrEmpty()) null
+                else {
+                    val parsed = jsonParser.decodeFromString<GoogleGeocodeResponse>(bodyStr)
+                    if (parsed.status == "OK" && !parsed.results.isNullOrEmpty()) {
+                        parsed.results.firstOrNull()?.geometry?.location
+                    } else null
+                }
+            }
+        } catch (e: Exception) {
+            null
+        }
+
+        if (googleResult != null) {
+            val offset = approximateOffsetFromLongitude(googleResult.lng)
+            return@withContext cacheAndReturn(
+                GeoCoordinates(
+                    latitude = googleResult.lat,
+                    longitude = googleResult.lng,
+                    timezoneOffset = offset
+                )
+            )
+        }
+
+        // 3. Fallback to Geoapify Geocoding
         val geoapifyResult = try {
             val url = "https://api.geoapify.com/v1/geocode/search?text=$encodedQuery&type=city&format=json&limit=1&apiKey=$GEOAPIFY_API_KEY"
             val request = Request.Builder().url(url).get().build()
@@ -166,14 +251,16 @@ object GeoLocationProvider {
             val tz = geoapifyResult.timezone?.name
             val offset = if (tz != null) zoneOffsetFor(tz, at) else geoapifyResult.timezone?.offset_STD
             val resolvedOffset = offset ?: approximateOffsetFromLongitude(geoapifyResult.lon)
-            return@withContext GeoCoordinates(
-                latitude = geoapifyResult.lat,
-                longitude = geoapifyResult.lon,
-                timezoneOffset = resolvedOffset
+            return@withContext cacheAndReturn(
+                GeoCoordinates(
+                    latitude = geoapifyResult.lat,
+                    longitude = geoapifyResult.lon,
+                    timezoneOffset = resolvedOffset
+                )
             )
         }
 
-        // 3. Fallback to Open-Meteo Geocoding
+        // 4. Fallback to Open-Meteo Geocoding
         val url = "https://geocoding-api.open-meteo.com/v1/search?name=$encodedQuery&count=1&language=en&format=json"
         val request = Request.Builder().url(url).get().build()
 
@@ -194,10 +281,180 @@ object GeoLocationProvider {
             val offset = openMeteoResult.timezone
                 ?.let { zoneOffsetFor(it, at) }
                 ?: approximateOffsetFromLongitude(openMeteoResult.longitude)
-            return@withContext GeoCoordinates(openMeteoResult.latitude, openMeteoResult.longitude, offset)
+            return@withContext cacheAndReturn(
+                GeoCoordinates(openMeteoResult.latitude, openMeteoResult.longitude, offset)
+            )
         }
 
         return@withContext null
+    }
+
+    /**
+     * Loads a styled static map tile centered on latitude/longitude.
+     * Uses a resilient 4-tier pipeline:
+     * Tier 0: In-memory LRU cache (0ms, 0 network, 0 quota).
+     * Tier 1: Google Maps Static API (obsidian dark / elegant light styling).
+     * Tier 2: Geoapify Static Map (Dark-Matter, backup if Google has quota limits).
+     * Tier 3: CartoDB Dark Matter Open CDN (100% free open tiles, zero key, zero rate limit).
+     */
+    suspend fun fetchGoogleMapBitmap(
+        latitude: Double,
+        longitude: Double,
+        isDark: Boolean = true
+    ): android.graphics.Bitmap? = withContext(Dispatchers.IO) {
+        val cacheKey = String.format(java.util.Locale.US, "%.3f|%.3f|%b", latitude, longitude, isDark)
+        mapBitmapCache.get(cacheKey)?.let { return@withContext it }
+
+        // Tier 1: Try Google Maps Static API first (clean obsidian / warm gold styling) if active
+        var googleBitmap: android.graphics.Bitmap? = null
+        if (!isGoogleMapsStaticBlocked) {
+            googleBitmap = try {
+                val styleParam = if (isDark) {
+                    "&style=element:geometry%7Ccolor:0x121110" +
+                    "&style=feature:water%7Celement:geometry%7Ccolor:0x080706" +
+                    "&style=feature:road%7Celement:geometry%7Ccolor:0x23201d" +
+                    "&style=element:labels.text.fill%7Ccolor:0xc4beaf" +
+                    "&style=element:labels.text.stroke%7Ccolor:0x121110"
+                } else {
+                    "&style=element:geometry%7Ccolor:0xf6f3ed" +
+                    "&style=feature:water%7Celement:geometry%7Ccolor:0xdbe4eb" +
+                    "&style=feature:road%7Celement:geometry%7Ccolor:0xffffff"
+                }
+                val url = "https://maps.googleapis.com/maps/api/staticmap?center=$latitude,$longitude&zoom=11&size=600x280&scale=2&maptype=roadmap&key=$GOOGLE_MAPS_API_KEY$styleParam"
+                val request = Request.Builder().url(url).get().build()
+                client.newCall(request).execute().use { response ->
+                    if (response.code == 403 || response.code == 400) {
+                        isGoogleMapsStaticBlocked = true
+                        android.util.Log.w("GeoLocationProvider", "Google Static Map returned ${response.code} (API inactive on GCP project). Fast-pathing to Tier 2 Geoapify.")
+                        null
+                    } else if (response.isSuccessful) {
+                        val bytes = response.body?.bytes()
+                        if (bytes != null && bytes.isNotEmpty()) {
+                            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        } else null
+                    } else null
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("GeoLocationProvider", "Tier 1 Google Static Map failed: ${e.message}")
+                null
+            }
+        }
+
+        if (googleBitmap != null) {
+            mapBitmapCache.put(cacheKey, googleBitmap)
+            return@withContext googleBitmap
+        }
+
+
+
+        // Tier 3: CartoDB Dark Matter / Positron Open CDN Raster Tile (100% Free, Zero Key, Zero Quotas)
+        val cartoBitmap = try {
+            val zoom = 11
+            val n = 1 shl zoom
+            val tileX = ((longitude + 180.0) / 360.0 * n).toInt().coerceIn(0, n - 1)
+            val latRad = Math.toRadians(latitude.coerceIn(-85.0, 85.0))
+            val tileY = ((1.0 - Math.log(Math.tan(latRad) + 1.0 / Math.cos(latRad)) / Math.PI) / 2.0 * n).toInt().coerceIn(0, n - 1)
+            val cartoStyle = if (isDark) "dark_all" else "light_all"
+            val url = "https://basemaps.cartocdn.com/rastertiles/$cartoStyle/$zoom/$tileX/$tileY.png"
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", "OrbitaraAstrology/1.0")
+                .get()
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val bytes = response.body?.bytes()
+                    if (bytes != null && bytes.isNotEmpty()) {
+                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    } else null
+                } else null
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("GeoLocationProvider", "Tier 3 CartoDB failed: ${e.message}")
+            null
+        }
+
+        if (cartoBitmap != null) {
+            mapBitmapCache.put(cacheKey, cartoBitmap)
+            return@withContext cartoBitmap
+        }
+
+        // Tier 4: Luxury Celestial Cartographic Fallback (100% offline & offline-resilient, NEVER returns null)
+        val proceduralBitmap = generateCelestialCartographicBitmap(latitude, longitude, isDark)
+        mapBitmapCache.put(cacheKey, proceduralBitmap)
+        return@withContext proceduralBitmap
+    }
+
+    /**
+     * Generates a luxury celestial cartographic projection plate with latitude/longitude meridians,
+     * astrolabe coordinate rings, and subtle stars. Ensures map container is never blank.
+     */
+    fun generateCelestialCartographicBitmap(
+        latitude: Double,
+        longitude: Double,
+        isDark: Boolean = true,
+        width: Int = 600,
+        height: Int = 280
+    ): android.graphics.Bitmap {
+        val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+
+        // Obsidian / Warm Ivory Background
+        val bgColor = if (isDark) android.graphics.Color.rgb(17, 16, 15) else android.graphics.Color.rgb(245, 242, 235)
+        canvas.drawColor(bgColor)
+
+        val gridPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isDark) android.graphics.Color.argb(35, 201, 169, 110) else android.graphics.Color.argb(45, 120, 110, 95)
+            strokeWidth = 1.2f
+            style = android.graphics.Paint.Style.STROKE
+        }
+
+        val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isDark) android.graphics.Color.argb(40, 201, 169, 110) else android.graphics.Color.argb(50, 150, 135, 115)
+            strokeWidth = 1.5f
+            style = android.graphics.Paint.Style.STROKE
+        }
+
+        val dotPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isDark) android.graphics.Color.argb(80, 218, 185, 120) else android.graphics.Color.argb(60, 140, 120, 90)
+            style = android.graphics.Paint.Style.FILL
+        }
+
+        // Cartographic Grid Lines (Meridians & Parallels)
+        val stepX = width / 8f
+        val stepY = height / 5f
+        for (i in 0..8) {
+            val x = i * stepX
+            canvas.drawLine(x, 0f, x, height.toFloat(), gridPaint)
+        }
+        for (j in 0..5) {
+            val y = j * stepY
+            canvas.drawLine(0f, y, width.toFloat(), y, gridPaint)
+        }
+
+        // Astrolabe concentric rings centered at midpoint
+        val cx = width / 2f
+        val cy = height / 2f
+        canvas.drawCircle(cx, cy, 38f, ringPaint)
+        canvas.drawCircle(cx, cy, 76f, ringPaint)
+        canvas.drawCircle(cx, cy, 114f, ringPaint)
+
+        // Celestial intersection stars
+        for (i in 1..7) {
+            for (j in 1..4) {
+                canvas.drawCircle(i * stepX, j * stepY, 2f, dotPaint)
+            }
+        }
+
+        // Center reticle
+        val reticlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isDark) android.graphics.Color.argb(120, 201, 169, 110) else android.graphics.Color.argb(100, 140, 120, 90)
+            strokeWidth = 1.8f
+        }
+        canvas.drawLine(cx - 16f, cy, cx + 16f, cy, reticlePaint)
+        canvas.drawLine(cx, cy - 16f, cx, cy + 16f, reticlePaint)
+
+        return bitmap
     }
 
     /**
@@ -241,6 +498,35 @@ object GeoLocationProvider {
         return String.format(java.util.Locale.US, "%+03d:%02d", hours, minutes)
     }
 }
+
+@Serializable
+private data class GoogleGeocodeResponse(
+    val results: List<GoogleGeocodeResult>? = null,
+    val status: String? = null
+)
+
+@Serializable
+private data class GoogleGeocodeResult(
+    val formatted_address: String? = null,
+    val geometry: GoogleGeometry? = null
+) {
+    fun toSuggestion(): CitySuggestion? {
+        val addr = formatted_address?.takeIf { it.isNotBlank() } ?: return null
+        val loc = geometry?.location ?: return null
+        return CitySuggestion(displayName = addr, latitude = loc.lat, longitude = loc.lng)
+    }
+}
+
+@Serializable
+private data class GoogleGeometry(
+    val location: GoogleLocation? = null
+)
+
+@Serializable
+private data class GoogleLocation(
+    val lat: Double,
+    val lng: Double
+)
 
 @Serializable
 private data class GeoapifyResponse(

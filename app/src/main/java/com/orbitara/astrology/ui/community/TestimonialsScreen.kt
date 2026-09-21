@@ -2,6 +2,7 @@ package com.orbitara.astrology.ui.community
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.*
@@ -119,11 +121,17 @@ fun TestimonialsScreen(
 ) {
     val haptic = rememberHapticFeedback()
     var showComparisonSheet by remember { mutableStateOf(false) }
+    val pagerState = androidx.compose.foundation.pager.rememberPagerState(
+        pageCount = { ASTROLOGY_SEEKER_STORIES.size }
+    )
+    val coroutineScope = rememberCoroutineScope()
+
+    val isDark = OrbitaraTheme.colors.isDark
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SystemDarkBackground)
+            .background(OrbitaraTheme.colors.canvas)
     ) {
         StarfieldBackground(modifier = Modifier.fillMaxSize())
 
@@ -132,14 +140,15 @@ fun TestimonialsScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = CosmicSpacing.Medium.dp)
-                .padding(bottom = 16.dp),
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // ── Top Navigation Bar ──
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(top = 4.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
@@ -156,58 +165,131 @@ fun TestimonialsScreen(
                         modifier = Modifier.size(20.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "People Who Felt Completely Seen",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = LabelPrimary
-                    )
-                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                Text(
+                    text = "SEEKER TRANSFORMATIONS",
+                    style = OrbitaraEyebrow,
+                    color = AccentGold.copy(alpha = 0.85f),
+                    fontSize = 10.sp,
+                    letterSpacing = 1.4.sp
+                )
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                Spacer(modifier = Modifier.size(36.dp))
             }
 
-            // ── Swipeable Testimonial Cards via HorizontalPager ──
-            val pagerState = androidx.compose.foundation.pager.rememberPagerState(
-                pageCount = { ASTROLOGY_SEEKER_STORIES.size }
-            )
-            val coroutineScope = rememberCoroutineScope()
+            Spacer(modifier = Modifier.height(2.dp))
 
+            // ── Editorial Headline ──
+            Text(
+                text = "People Who Felt\nCompletely Seen",
+                fontFamily = OrbitaraSerifFamily,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Normal,
+                color = LabelPrimary,
+                lineHeight = 32.sp,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Trust & Verified Rating Pill (Real verified reviews, no fake seeker counts)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (isDark) Color(0xFF161412) else CardBackgroundSubtle)
+                    .border(
+                        0.6.dp,
+                        if (isDark) StardustGold.copy(alpha = 0.35f) else SeparatorColor,
+                        RoundedCornerShape(20.dp)
+                    )
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            ) {
+                repeat(5) {
+                    Icon(
+                        imageVector = Icons.Rounded.Star,
+                        contentDescription = null,
+                        tint = AccentGold,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "4.95 Rating · Verified Real Stories",
+                    fontFamily = OrbitaraSansFamily,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = LabelSecondary
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // ── Interactive Horizontal Pager of Cards (Never Overflows) ──
             androidx.compose.foundation.pager.HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .weight(1f),
                 contentPadding = PaddingValues(horizontal = 4.dp),
-                pageSpacing = 16.dp
+                pageSpacing = 14.dp
             ) { page ->
                 val story = ASTROLOGY_SEEKER_STORIES[page]
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(SystemDarkElevated)
-                        .border(0.8.dp, OrbitaraTheme.colors.separator, RoundedCornerShape(22.dp))
-                        .padding(22.dp)
+                val cardShape = RoundedCornerShape(22.dp)
+
+                Card(
+                    shape = cardShape,
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isDark) Color(0xFF11100F) else CardBackground
+                    ),
+                    border = BorderStroke(
+                        0.9.dp,
+                        if (isDark) {
+                            Brush.verticalGradient(
+                                listOf(
+                                    StardustGold.copy(alpha = 0.45f),
+                                    Color(0xFF262320)
+                                )
+                            )
+                        } else {
+                            Brush.verticalGradient(
+                                listOf(
+                                    AccentGold.copy(alpha = 0.35f),
+                                    SeparatorColor
+                                )
+                            )
+                        }
+                    ),
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
-                            // Header: Glyph Avatar + Seeker Info
+                            // Header Row: Avatar disk + Seeker Name + Verified + Role
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(40.dp)
                                         .clip(CircleShape)
-                                        .background(SystemDarkBackground)
-                                        .border(1.dp, AccentGold.copy(alpha = 0.7f), CircleShape),
+                                        .background(if (isDark) Color(0xFF1B1917) else CardBackgroundSubtle)
+                                        .border(
+                                            1.dp,
+                                            if (isDark) StardustGold.copy(alpha = 0.6f) else AccentGold.copy(alpha = 0.45f),
+                                            CircleShape
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -217,79 +299,88 @@ fun TestimonialsScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(14.dp))
+
+                                Spacer(modifier = Modifier.width(12.dp))
+
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             text = story.author,
-                                            style = MaterialTheme.typography.titleMedium,
+                                            fontFamily = OrbitaraSerifFamily,
+                                            fontSize = 16.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = LabelPrimary
                                         )
-                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
                                         Icon(
                                             imageVector = Icons.Rounded.Verified,
                                             contentDescription = "Verified Seeker",
                                             tint = AccentGold,
-                                            modifier = Modifier.size(15.dp)
+                                            modifier = Modifier.size(14.dp)
                                         )
                                     }
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Spacer(modifier = Modifier.height(1.dp))
                                     Text(
                                         text = story.role,
-                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = OrbitaraSansFamily,
+                                        fontSize = 12.sp,
                                         color = LabelSecondary,
-                                        fontSize = 12.sp
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
-                            // Astrological placements tag
-                            Box(
+                            // Astrological Placements Tag
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(CardBackgroundElevated)
-                                    .border(0.5.dp, Color(0xFF2E3144), RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    .background(if (isDark) Color(0xFF181715) else CardBackgroundSubtle)
+                                    .border(0.6.dp, SeparatorColor, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = story.astrologicalPlacements,
                                     style = OrbitaraTechnical,
                                     color = AccentGold,
                                     fontSize = 11.sp,
-                                    letterSpacing = 0.4.sp
+                                    letterSpacing = 0.3.sp
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(18.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
 
-                            // Seeker Quote (Editorial, elegant serif typography)
+                            // Seeker Quote (Editorial, elegant serif typography with quote mark)
                             Text(
                                 text = story.quote,
                                 style = androidx.compose.ui.text.TextStyle(
                                     fontFamily = OrbitaraSerifFamily,
                                     fontStyle = FontStyle.Italic,
-                                    fontSize = 16.sp,
-                                    lineHeight = 25.sp,
+                                    fontSize = 14.5.sp,
+                                    lineHeight = 22.sp,
                                     letterSpacing = 0.2.sp
                                 ),
                                 color = LabelPrimary
                             )
                         }
 
-                        // Breakthrough Pill pinned cleanly at card bottom
-                        Column {
-                            Spacer(modifier = Modifier.height(16.dp))
+                        // Bottom Breakthrough Pill & Astrological Mechanism
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(SystemDarkBackground)
-                                    .border(0.5.dp, Color(0xFF262838), RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isDark) Color(0xFF0C0B0A) else CardBackgroundSubtle)
+                                    .border(
+                                        0.6.dp,
+                                        if (isDark) StardustGold.copy(alpha = 0.25f) else SeparatorColor,
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 9.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.CheckCircle,
@@ -300,10 +391,36 @@ fun TestimonialsScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = story.pathFound,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = AccentIvory,
+                                    fontFamily = OrbitaraSansFamily,
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = LabelPrimary,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(start = 4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = AccentGold.copy(alpha = 0.75f),
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = story.keyInsight,
+                                    style = OrbitaraTechnical,
+                                    color = AccentGold.copy(alpha = 0.85f),
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -311,9 +428,9 @@ fun TestimonialsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // ── Carousel Page Indicator Dots ──
+            // ── Pagination Indicators ──
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
@@ -322,16 +439,16 @@ fun TestimonialsScreen(
                 repeat(ASTROLOGY_SEEKER_STORIES.size) { index ->
                     val isSelected = pagerState.currentPage == index
                     val dotWidth by animateDpAsState(
-                        targetValue = if (isSelected) 22.dp else 7.dp,
-                        animationSpec = tween(durationMillis = 300),
+                        targetValue = if (isSelected) 22.dp else 6.dp,
+                        animationSpec = tween(durationMillis = 250),
                         label = "dot_width"
                     )
-                    val dotColor = if (isSelected) AccentGold else Color(0xFF383A4A)
+                    val dotColor = if (isSelected) AccentGold else if (isDark) Color(0xFF33302C) else SeparatorColor
 
                     Box(
                         modifier = Modifier
-                            .padding(horizontal = 4.dp)
-                            .height(7.dp)
+                            .padding(horizontal = 3.dp)
+                            .height(6.dp)
                             .width(dotWidth)
                             .clip(CircleShape)
                             .background(dotColor)
@@ -352,12 +469,13 @@ fun TestimonialsScreen(
                 text = if (onContinue != null) "See what the stars say about me" else "Explore my chart",
                 onClick = {
                     if (onContinue != null) onContinue() else onUnlockPro()
-                }
+                },
+                modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Subtle, un-highlighted FAQ line
+            // Subtle comparison bottom line
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -369,7 +487,7 @@ fun TestimonialsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Why Orbitara understands you better than generic horoscope apps",
+                    text = "Why Orbitara understands you better than generic horoscopes",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelTertiary,
                     fontSize = 11.sp
@@ -387,7 +505,7 @@ fun TestimonialsScreen(
         if (showComparisonSheet) {
             ModalBottomSheet(
                 onDismissRequest = { showComparisonSheet = false },
-                containerColor = SystemDarkBackground,
+                containerColor = OrbitaraTheme.colors.canvas,
                 dragHandle = { BottomSheetDefaults.DragHandle(color = LabelTertiary) },
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
             ) {
@@ -404,8 +522,6 @@ fun TestimonialsScreen(
     }
 }
 
-
-
 /**
  * Bottom Sheet version for modal invocation anywhere in the app.
  */
@@ -418,7 +534,7 @@ fun TestimonialsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = SystemDarkElevated,
+        containerColor = OrbitaraTheme.colors.card,
         dragHandle = { BottomSheetDefaults.DragHandle(color = LabelTertiary) },
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {

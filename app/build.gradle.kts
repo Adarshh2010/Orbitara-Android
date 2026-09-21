@@ -423,6 +423,10 @@ dependencies {
 
   // Security Crypto for EncryptedSharedPreferences
   implementation("androidx.security:security-crypto:1.1.0-alpha06")
+
+  // Official Google Maps SDK for Android & Compose Integration
+  implementation("com.google.android.gms:play-services-maps:19.0.0")
+  implementation("com.google.maps.android:maps-compose:4.4.1")
 }
 
 android {
