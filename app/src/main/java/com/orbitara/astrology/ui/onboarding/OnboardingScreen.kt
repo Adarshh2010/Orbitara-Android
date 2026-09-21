@@ -213,13 +213,19 @@ fun OnboardingScreen(
                 0 -> WelcomeScreen(onNext = goToNext, onLoginClick = onLoginClick)
                 1 -> BirthDetailsScreen(
                     onNext = goToNext,
-                    onDetailsCollected = { name, day, month, year, time, place ->
+                    initialName = userName,
+                    initialDay = birthDay,
+                    initialMonth = birthMonth,
+                    initialYear = birthYear,
+                    initialGender = gender,
+                    onDetailsCollected = { name, day, month, year, gen, time, place ->
                         userName = name
                         birthDay = day
                         birthMonth = month
                         birthYear = year
-                        birthTime = time
-                        birthPlace = place
+                        gender = gen
+                        if (time.isNotBlank()) birthTime = time
+                        if (place.isNotBlank()) birthPlace = place
                     },
                 )
                 2 -> BirthTimePlaceScreen(

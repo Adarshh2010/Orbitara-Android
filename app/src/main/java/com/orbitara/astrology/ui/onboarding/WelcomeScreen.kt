@@ -91,11 +91,6 @@ fun WelcomeScreen(
                 ),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    com.orbitara.astrology.ui.components.CelestialMoonPlanetsVisual(
-                        size = 132.dp,
-                        isDark = true,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
                     Text(
                         text = "Orbitara",
                         style = androidx.compose.ui.text.TextStyle(

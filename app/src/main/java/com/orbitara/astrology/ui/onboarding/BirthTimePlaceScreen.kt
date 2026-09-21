@@ -43,7 +43,6 @@ import com.orbitara.astrology.data.GeoLocationProvider
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
-import com.orbitara.astrology.ui.components.CelestialAstrolabeVisual
 import com.orbitara.astrology.ui.components.CelestialCityBeaconVisual
 import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
@@ -201,18 +200,6 @@ fun BirthTimePlaceScreen(
                     .weight(1f)
                     .verticalScroll(scrollState)
             ) {
-                // Alive Celestial Astrolabe & Meridian Horizon Illustration
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CelestialAstrolabeVisual(
-                        size = 118.dp
-                    )
-                }
-
                 // Primary Title
                 Text(
                     text = "When & where were you born?",

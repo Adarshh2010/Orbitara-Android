@@ -40,14 +40,25 @@ import kotlinx.coroutines.delay
 @Composable
 fun BirthDetailsScreen(
     onNext: () -> Unit,
-    onDetailsCollected: (name: String, day: Int, month: Int, year: String, time: String, place: String) -> Unit = { _, _, _, _, _, _ -> },
+    initialName: String = "",
+    initialDay: Int = 0,
+    initialMonth: Int = 0,
+    initialYear: String = "",
+    initialGender: String = "",
+    onDetailsCollected: (name: String, day: Int, month: Int, year: String, gender: String, time: String, place: String) -> Unit = { _, _, _, _, _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
-    var firstName by rememberSaveable { mutableStateOf("") }
-    var lastName by rememberSaveable { mutableStateOf("") }
-    var selectedDay by rememberSaveable { mutableIntStateOf(0) }
-    var selectedMonth by rememberSaveable { mutableIntStateOf(0) }
-    var selectedYear by rememberSaveable { mutableStateOf("") }
+    val initialFirst = remember(initialName) { initialName.split(" ").firstOrNull().orEmpty() }
+    val initialLast = remember(initialName) {
+        val parts = initialName.split(" ")
+        if (parts.size > 1) parts.drop(1).joinToString(" ") else ""
+    }
+    var firstName by rememberSaveable(initialFirst) { mutableStateOf(initialFirst) }
+    var lastName by rememberSaveable(initialLast) { mutableStateOf(initialLast) }
+    var selectedDay by rememberSaveable(initialDay) { mutableIntStateOf(initialDay) }
+    var selectedMonth by rememberSaveable(initialMonth) { mutableIntStateOf(initialMonth) }
+    var selectedYear by rememberSaveable(initialYear) { mutableStateOf(initialYear) }
+    var selectedGender by rememberSaveable(initialGender) { mutableStateOf(initialGender) }
     
     var showZodiacReveal by remember { mutableStateOf(false) }
     var showPercentages by remember { mutableStateOf(false) }
@@ -57,6 +68,12 @@ fun BirthDetailsScreen(
     // the one that collects the data every reading depends on — could not be typed into yet.
     // The zodiac reveal below still animates; the input does not wait for it.
     var showForm by remember { mutableStateOf(true) }
+
+    // Keep parent updated whenever user inputs any details so back navigation never loses state
+    LaunchedEffect(firstName, lastName, selectedDay, selectedMonth, selectedYear, selectedGender) {
+        val fullName = "$firstName $lastName".trim()
+        onDetailsCollected(fullName, selectedDay, selectedMonth, selectedYear, selectedGender, "", "")
+    }
 
     LaunchedEffect(Unit) {
         delay(200)
@@ -113,10 +130,6 @@ fun BirthDetailsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    com.orbitara.astrology.ui.components.CelestialSolarDialVisual(
-                        size = 104.dp,
-                        modifier = Modifier.padding(bottom = 14.dp)
-                    )
                     Text(
                         text = "When did you arrive?",
                         fontFamily = OrbitaraSerifFamily,
@@ -206,6 +219,24 @@ fun BirthDetailsScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Gender selector in iOS style dropdown (matching Month, Day, Year pickers)
+                    val genderOptions = remember { listOf("Gender", "Male", "Female", "Rather not say") }
+                    val currentGenderIndex = remember(selectedGender) {
+                        val idx = genderOptions.indexOf(selectedGender)
+                        if (idx >= 1) idx else 0
+                    }
+
+                    CosmicDropdown(
+                        selectedIndex = currentGenderIndex,
+                        items = genderOptions,
+                        onSelect = { index ->
+                            selectedGender = if (index > 0) genderOptions[index] else ""
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
                     Spacer(modifier = Modifier.height(20.dp))
 
                     // ── Dynamic Psychological Archetype Reveal ──
@@ -241,14 +272,7 @@ fun BirthDetailsScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    Spacer(modifier = Modifier.height(14.dp))
-                                    // Living Astrological Constellation Map
-                                    com.orbitara.astrology.ui.components.ConstellationMapVisual(
-                                        signName = sign.name,
-                                        height = 110.dp,
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
-                                    )
-                                    Spacer(modifier = Modifier.height(14.dp))
+                                    Spacer(modifier = Modifier.height(12.dp))
                                     Text(
                                         text = zodiacTease(sign.name),
                                         style = MaterialTheme.typography.bodyMedium,
@@ -268,10 +292,10 @@ fun BirthDetailsScreen(
                         text = "Continue",
                         onClick = {
                             val fullName = "$firstName $lastName".trim()
-                            onDetailsCollected(fullName, selectedDay, selectedMonth, selectedYear, "", "")
+                            onDetailsCollected(fullName, selectedDay, selectedMonth, selectedYear, selectedGender, "", "")
                             onNext()
                         },
-                        enabled = zodiacSign != null && firstName.isNotBlank() && lastName.isNotBlank() && selectedYear.isNotBlank(),
+                        enabled = zodiacSign != null && firstName.isNotBlank() && lastName.isNotBlank() && selectedYear.isNotBlank() && selectedGender.isNotBlank(),
                     )
 
                     Spacer(modifier = Modifier.height(28.dp))

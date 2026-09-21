@@ -64,7 +64,6 @@ import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.ui.components.VideoBackground
 import com.orbitara.astrology.ui.components.CosmicPulse
 import com.orbitara.astrology.ui.components.GoldenButton
-import com.orbitara.astrology.ui.components.CelestialNatalSealVisual
 import com.orbitara.astrology.utils.EntranceMotion
 import com.orbitara.astrology.utils.entrance
 import com.orbitara.astrology.utils.rememberEntranceProgress
@@ -265,12 +264,6 @@ fun ChartRevealScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (resolved != null) {
-                        // Alive Celestial Natal Chart Mandala Seal
-                        CelestialNatalSealVisual(
-                            size = 88.dp,
-                            modifier = Modifier.padding(bottom = 14.dp)
-                        )
-
                         // The ascendant row appears only when the ephemeris actually returned
                         // one — AstrologyApiClient no longer substitutes Aries when it is
                         // absent, so a blank value here means genuinely unknown, and the Sun
