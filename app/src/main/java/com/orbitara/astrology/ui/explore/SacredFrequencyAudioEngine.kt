@@ -192,18 +192,21 @@ class SacredFrequencyAudioEngine(private val context: Context) {
                     }
                     mediaPlayer = null
                     
-                    val player = MediaPlayer.create(context, rawResId).apply {
-                        setAudioAttributes(
-                            AudioAttributes.Builder()
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .build()
-                        )
-                        isLooping = true // Ensure seamless, infinite playback
-                        setVolume(masterVolume, masterVolume) 
-                        start()
+                    val player = MediaPlayer.create(context, rawResId)
+                    if (player != null) {
+                        player.setOnErrorListener { _, what, extra ->
+                            Log.e(TAG, "MediaPlayer error $what $extra")
+                            true
+                        }
+                        player.isLooping = true // Ensure seamless, infinite playback
+                        player.setVolume(masterVolume, masterVolume)
+                        if (isPlaying) {
+                            player.start()
+                            mediaPlayer = player
+                        } else {
+                            player.release()
+                        }
                     }
-                    mediaPlayer = player
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to load frequency $hz", e)
                 }

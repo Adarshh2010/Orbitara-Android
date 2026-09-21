@@ -3,7 +3,7 @@ const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { getApps, initializeApp, cert } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getAppCheck } = require('firebase-admin/app-check');
-const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { getFirestore, FieldValue, FieldPath } = require('firebase-admin/firestore');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -24,6 +24,8 @@ const aiService = require('./src/services/aiService');
 const astrologyService = require('./src/services/astrologyService');
 const budgetService = require('./src/services/budgetService');
 const compatibilityReportService = require('./src/services/compatibilityReportService');
+const yearForecastService = require('./src/services/yearForecastService');
+const compatibilityDossierService = require('./src/services/compatibilityDossierService');
 const pricing = require('./src/pricing');
 
 const app = express();
@@ -105,12 +107,13 @@ function getLocalDateId(offsetMinutesString) {
   return d.toISOString().split('T')[0];
 }
 
-// Fair-use daily question limiter for AI endpoints
-async function checkDailyAiLimit(uid, isPremium, timezoneOffsetHeader) {
+// Fair-use daily question limiter for AI endpoints (strictly enforced for Pro subscribers)
+async function checkDailyAiLimit(uid, isPremiumOrTz, maybeTz) {
+  const timezoneOffsetHeader = typeof isPremiumOrTz === 'string' ? isPremiumOrTz : maybeTz;
   const db = getFirestore();
   const today = getLocalDateId(timezoneOffsetHeader);
   const limitRef = db.collection('users').doc(uid).collection('daily_limits').doc(today);
-  const maxLimit = isPremium ? pricing.PRO_DAILY_QUESTION_CAP : pricing.FREE_DAILY_QUESTION_CAP;
+  const maxLimit = pricing.PRO_DAILY_QUESTION_CAP;
 
   try {
     return await db.runTransaction(async (t) => {
@@ -144,7 +147,7 @@ app.get('/health', apiLimiter, (req, res) => res.status(200).json({ status: 'ok'
 app.get('/question-packs', apiLimiter, (req, res) => {
   res.set('Cache-Control', 'public, max-age=3600');
   res.json({
-    questionCostCredits: pricing.QUESTION_COST_CREDITS,
+    questionCostCredits: pricing.QUESTION_COST,
     packs: pricing.questionPackCatalog(),
     plans: Object.entries(pricing.PLANS).map(([key, plan]) => ({
       key,
@@ -163,7 +166,8 @@ app.get('/question-packs', apiLimiter, (req, res) => {
 
 app.get('/account-state', verifyAuthenticatedRequest, apiLimiter, async (req, res) => {
   try {
-    const state = await questionService.getAccountState(req.user.uid);
+    const tzOffset = req.headers['x-timezone-offset'];
+    const state = await questionService.getAccountState(req.user.uid, tzOffset);
 
     // For Pro users, surface how much of this month's premium budget remains so
     // the client can show an honest progress indicator or model-tier label.
@@ -186,7 +190,8 @@ app.get('/account-state', verifyAuthenticatedRequest, apiLimiter, async (req, re
 app.post('/sync-purchases', verifyAuthenticatedRequest, apiLimiter, async (req, res) => {
   try {
     await subscriptionService.reconcileRevenueCatUser(req.user.uid);
-    res.json(await questionService.getAccountState(req.user.uid));
+    const tzOffset = req.headers['x-timezone-offset'];
+    res.json(await questionService.getAccountState(req.user.uid, tzOffset));
   } catch (error) {
     console.error('Purchase reconciliation failed:', error.message);
     res.status(503).json({ error: 'Purchase verification unavailable' });
@@ -313,6 +318,152 @@ app.get('/compatibility-reports', verifyAuthenticatedRequest, apiLimiter, async 
   }
 });
 
+// ── Year Forecast 2027 ─────────────────────────────────────────────────────
+//
+// Generates a deeply personalised 2027 year forecast using the user's full
+// natal chart. The result is cached in Firestore permanently — re-opens
+// return the same text at zero cost. See yearForecastService.js for the
+// prompt design and cost math.
+
+app.post('/year-forecast-2027', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (req, res) => {
+  const uid = req.user.uid;
+  if (req.user.isService) {
+    return res.status(403).json({ error: 'User token required' });
+  }
+
+  const body = req.body || {};
+  const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+
+  const subject = {
+    name: str(body.name, 60) || 'Seeker',
+    sunSign: str(body.sunSign, 30),
+    sunDegree: str(body.sunDegree, 20),
+    moonSign: str(body.moonSign, 30),
+    moonDegree: str(body.moonDegree, 20),
+    ascSign: str(body.ascSign, 30),
+    ascDegree: str(body.ascDegree, 20),
+    nakshatra: str(body.nakshatra, 40),
+    personalYearNumber: Math.max(1, Math.min(9, Number(body.personalYearNumber) || 1)),
+    birthDate: str(body.birthDate, 40),
+    houses: Array.isArray(body.houses)
+      ? body.houses.slice(0, 15).map((h) => ({
+          planet: str(h?.planet, 30),
+          sign: str(h?.sign, 30),
+          house: Math.max(1, Math.min(12, Number(h?.house) || 1)),
+          degree: str(h?.degree, 20),
+        }))
+      : [],
+  };
+
+  if (!subject.sunSign) {
+    return res.status(400).json({ error: 'Sun sign is required' });
+  }
+
+  const reportId = yearForecastService.reportIdFor(
+    subject.sunSign,
+    subject.moonSign,
+    subject.ascSign,
+    Number(body.birthDay) || 0,
+    Number(body.birthMonth) || 0,
+    Number(body.birthYear) || 0,
+  );
+
+  try {
+    // Check if already generated and paid
+    const stored = await yearForecastService.loadForecast(uid, reportId);
+    const alreadyPaid = stored?.paid === true && typeof stored?.forecastJson === 'string' && stored.forecastJson.trim();
+
+    if (!alreadyPaid) {
+      // Verify the user has the year forecast entitlement
+      const account = await questionService.getAccountState(uid);
+      if (!account.forecast2027Unlocked) {
+        return res.status(402).json({ error: 'Year forecast not unlocked', account });
+      }
+    }
+
+    const result = await yearForecastService.generateForecast({
+      uid, reportId, subject,
+    });
+
+    if (!alreadyPaid) {
+      await yearForecastService.markPaid(uid, reportId);
+    }
+
+    return res.json({
+      reportId: result.reportId,
+      forecast: result.text,
+      cached: result.cached,
+    });
+  } catch (error) {
+    console.error('Year forecast generation failed:', error.message);
+    return res.status(503).json({ error: 'The forecast service is temporarily unavailable' });
+  }
+});
+
+// ── Compatibility Dossier (LLM-personalised) ─────────────────────────────
+//
+// Generates personalised prose sections for the 30-page compatibility dossier.
+// Cached in Firestore permanently. The client overlays this onto the template.
+
+app.post('/compatibility-dossier', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (req, res) => {
+  const uid = req.user.uid;
+  if (req.user.isService) {
+    return res.status(403).json({ error: 'User token required' });
+  }
+
+  const body = req.body || {};
+  const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+
+  const subject = {
+    userName: str(body.userName, 60) || 'You',
+    partnerName: str(body.partnerName, 60) || 'Them',
+    userSign: str(body.userSign, 30),
+    partnerSign: str(body.partnerSign, 30),
+    userElement: str(body.userElement, 20) || 'Fire',
+    partnerElement: str(body.partnerElement, 20) || 'Fire',
+    userMoon: str(body.userMoon, 30),
+    partnerMoon: str(body.partnerMoon, 30),
+    userVenus: str(body.userVenus, 30),
+    partnerVenus: str(body.partnerVenus, 30),
+    aspect: str(body.aspect, 40),
+    overall: Math.max(0, Math.min(100, Number(body.overall) || 0)),
+    verdict: str(body.verdict, 60),
+    facets: Array.isArray(body.facets)
+      ? body.facets.slice(0, 8).map((f) => ({
+          label: str(f?.label, 30),
+          score: Math.max(0, Math.min(100, Number(f?.score) || 0)),
+          note: str(f?.note, 200),
+        }))
+      : [],
+  };
+
+  if (!subject.userSign || !subject.partnerSign) {
+    return res.status(400).json({ error: 'Both signs are required' });
+  }
+
+  const dossierId = compatibilityDossierService.dossierIdFor(
+    subject.userName,
+    subject.partnerName,
+    subject.userSign,
+    subject.partnerSign,
+  );
+
+  try {
+    const result = await compatibilityDossierService.generateDossier({
+      uid, dossierId, subject,
+    });
+
+    return res.json({
+      dossierId: result.dossierId,
+      dossier: result.text,
+      cached: result.cached,
+    });
+  } catch (error) {
+    console.error('Compatibility dossier generation failed:', error.message);
+    return res.status(503).json({ error: 'The dossier service is temporarily unavailable' });
+  }
+});
+
 app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (req, res) => {
   const uid = req.user.uid;
   if (req.user.isService) {
@@ -328,24 +479,26 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (
   if (metered && !/^[0-9a-f-]{36}$/i.test(requestId)) return res.status(400).json({ error: 'Invalid request id' });
 
   try {
-    let account = await questionService.getAccountState(uid);
+    const tzOffset = req.headers['x-timezone-offset'];
+    let account = await questionService.getAccountState(uid, tzOffset);
     
     const isProUser = account.isPremium === true;
-
-    // Enforce fair-use daily AI limits
-    const aiLimitCheck = await checkDailyAiLimit(uid, isProUser, req.headers['x-timezone-offset']);
-    if (!aiLimitCheck.allowed) {
-      return res.status(429).json({
-        error: `Daily limit of ${aiLimitCheck.maxLimit} questions reached. Limit resets tomorrow.`,
-        account
-      });
-    }
+    let dailyCount = 0;
 
     if (isProUser) {
-      // Pro members have unmetered questions — never spend credits or reject with 402
-
+      // Pro members have unmetered questions subject to the fair-use anti-abuse cap (30/day)
+      const aiLimitCheck = await checkDailyAiLimit(uid, tzOffset);
+      if (!aiLimitCheck.allowed) {
+        return res.status(429).json({
+          error: `Daily limit of ${aiLimitCheck.maxLimit} questions reached. Limit resets tomorrow.`,
+          account
+        });
+      }
+      dailyCount = aiLimitCheck.currentCount;
     } else if (metered) {
-      const spent = await questionService.spendQuestions(uid, QUESTION_COST, 'ASK', requestId);
+      // Free tier: metered by question wallet (5 welcome gift questions + 1 daily question when depleted, or question packs).
+      // Free users are never subject to the 30 daily cap (which is strictly for Pro).
+      const spent = await questionService.spendQuestions(uid, QUESTION_COST, 'ASK', requestId, tzOffset);
       if (!spent) return res.status(402).json({ error: 'Insufficient credits', account });
     } else if (!account.isPremium) {
       return res.status(403).json({ error: 'Premium entitlement required', account });
@@ -361,7 +514,7 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (
       isPremium: account.isPremium,
       plan: account.premiumPlan || 'monthly',
       welcomeEligible: metered,
-      dailyCount: aiLimitCheck.currentCount,
+      dailyCount,
     });
     const category = typeof req.body?.category === 'string' ? req.body.category.trim() : '';
     const responseText = await aiService.generateOracleResponse({
@@ -385,7 +538,7 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (
       ...completionStats,
     });
 
-    account = await questionService.getAccountState(uid);
+    account = await questionService.getAccountState(uid, tzOffset);
     return res.json({ responseText, modelTier: routing.tier, account });
   } catch (error) {
     if (metered) {
@@ -425,20 +578,21 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, a
   }
 
   try {
-    let account = await questionService.getAccountState(uid);
+    const tzOffset = req.headers['x-timezone-offset'];
+    let account = await questionService.getAccountState(uid, tzOffset);
     
-    // Enforce fair-use daily AI limits
-    const aiLimitCheck = await checkDailyAiLimit(uid, account.isPremium, req.headers['x-timezone-offset']);
-    if (!aiLimitCheck.allowed) {
-      return res.status(429).json({
-        error: `Daily limit of ${aiLimitCheck.maxLimit} queries reached. Limit resets tomorrow.`,
-        account
-      });
-    }
-
-    // Orbitara Pro subscribers have palmistry included in their plan!
-    if (!account.isPremium) {
-      const spent = await questionService.spendQuestions(uid, QUESTION_COST, 'PALMISTRY', requestId);
+    if (account.isPremium) {
+      // Orbitara Pro subscribers have palmistry included under fair use (30/day anti-abuse cap)
+      const aiLimitCheck = await checkDailyAiLimit(uid, tzOffset);
+      if (!aiLimitCheck.allowed) {
+        return res.status(429).json({
+          error: `Daily limit of ${aiLimitCheck.maxLimit} queries reached. Limit resets tomorrow.`,
+          account
+        });
+      }
+    } else {
+      // Free users spend 1 question from their wallet (never subject to Pro 30 daily cap)
+      const spent = await questionService.spendQuestions(uid, QUESTION_COST, 'PALMISTRY', requestId, tzOffset);
       if (!spent) return res.status(402).json({ error: 'Insufficient credits', account });
     }
 
@@ -561,7 +715,7 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, a
       }
     } catch (_) { /* fall through to raw response */ }
 
-    account = await questionService.getAccountState(uid);
+    account = await questionService.getAccountState(uid, tzOffset);
 
     if (parsed) {
       return res.json({
@@ -648,7 +802,8 @@ app.post('/streak/restore', verifyAuthenticatedRequest, verifyAppCheck, apiLimit
   }
 
   try {
-    let account = await questionService.getAccountState(uid);
+    const tzOffset = req.headers['x-timezone-offset'];
+    let account = await questionService.getAccountState(uid, tzOffset);
 
     // Premium users restore for free
     if (!account.isPremium) {
@@ -656,11 +811,11 @@ app.post('/streak/restore', verifyAuthenticatedRequest, verifyAppCheck, apiLimit
       const requestId = (typeof req.body?.requestId === 'string' && req.body.requestId.length >= 10)
         ? req.body.requestId
         : `streak_restore_${uid}_days_${streakDays}_${new Date().toISOString().split('T')[0]}`;
-      const spent = await questionService.spendQuestions(uid, RESTORE_COST, 'STREAK_RESTORE', requestId);
+      const spent = await questionService.spendQuestions(uid, RESTORE_COST, 'STREAK_RESTORE', requestId, tzOffset);
       if (!spent) return res.status(402).json({ error: 'Insufficient questions', account });
     }
 
-    account = await questionService.getAccountState(uid);
+    account = await questionService.getAccountState(uid, tzOffset);
     res.json({ restored: true, streakDays, account });
   } catch (error) {
     console.error('Streak restore error:', error.message);
@@ -839,8 +994,8 @@ exports.api = onRequest({
   region: 'us-central1',
   memory: '1GiB',
   timeoutSeconds: 60,
-  minInstances: 1,
-  maxInstances: 300,
+  minInstances: 0,
+  maxInstances: 200,
   concurrency: 80,
 }, app);
 

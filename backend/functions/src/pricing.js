@@ -138,9 +138,13 @@ const MAX_OUTPUT_TOKENS = {
   standard: 900,
   deep: 1400,
   horoscope: 900,
-  // Six printed pages of body prose at roughly 340 words a page. Sized from the
-  // page plan rather than guessed: cover and methodology are drawn by the client,
-  // so the model only writes chapters 1-5.
+  // The in-app written reading: six chapters at roughly 340 words each.
+  //
+  // This budget no longer sizes the PDF. The Compatibility and 2027 PDFs are
+  // built on-device from computed placements (CompatibilityDocumentBuilder,
+  // YearForecast2027DocumentBuilder) and contain no model-written text at all,
+  // which is why their COGS is zero and why a generation retry after a failure
+  // costs nothing to honour. This ceiling covers the chapters shown in the app.
   report: 3000,
   // The free sample. Writes the opening chapter only — page 1 of the same document,
   // which is then shown sharp while the remaining pages are rendered blurred. The
@@ -418,6 +422,13 @@ function previewsFundedPerSale() {
 
 /**
  * Gross margin on one purchased 2027 Forecast Dossier.
+ *
+ * Priced with the same `reportCostUsd()` as the compatibility line, which is
+ * conservative to the point of being wrong in our favour: the 2027 PDF is
+ * generated entirely on-device from `Transit2027Engine`, so it makes no model
+ * call at all. Charging it a full report's token cost keeps the margin floor
+ * honest if a written section is ever added, and understates the margin until
+ * then.
  */
 function forecast2027Margin() {
   const net = netRevenue(FORECAST_2027_PRICE_USD);

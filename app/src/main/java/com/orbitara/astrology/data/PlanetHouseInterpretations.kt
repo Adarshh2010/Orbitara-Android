@@ -1031,6 +1031,321 @@ object PlanetHouseInterpretations {
             karmicAdvice = "Pair your bold ideas with practical execution to make real change."
         ))
 
+        put("uranus_2", PlanetHouseInsight(
+            title = "The Unconventional Earner",
+            prediction = "Your relationship with money is non-traditional. You may experience sudden shifts in income, but you also possess remarkable genius for monetizing cutting-edge skills, digital inventions, and modern freelance economies.",
+            superpower = "Inventive income generation, financial adaptability, and valuing freedom over material clutter.",
+            watchOut = "Erratic spending spikes or resisting sound financial budgeting.",
+            wealthAndCareer = "Tech ventures, electronic trading, digital media, and independent consulting.",
+            karmicAdvice = "True financial freedom is built on self-discipline, not unpredictable swings."
+        ))
+
+        put("uranus_3", PlanetHouseInsight(
+            title = "The Electric Thinker",
+            prediction = "Your mind operates at lightning speed, connecting disparate ideas with startling originality. Your communication is frank, progressive, and intellectually provocative, making you an exceptional voice for modern concepts.",
+            superpower = "Rapid conceptual synthesis, inventive writing, and speaking ahead of your time.",
+            watchOut = "Restless mental exhaustion or speaking with blunt impatience.",
+            wealthAndCareer = "Digital publishing, software architecture, podcasting, journalism, and tech communications.",
+            karmicAdvice = "Slow your speech so others have time to absorb your visionary insights."
+        ))
+
+        put("uranus_4", PlanetHouseInsight(
+            title = "The Autonomous Anchor",
+            prediction = "Your concept of home is unique and untethered from convention. You need personal space and modern autonomy in your domestic life, often creating living environments that feel futuristic, artistic, or cosmopolitan.",
+            superpower = "Emotional self-sufficiency, building an unconventional sanctuary, and breaking outmoded ancestral patterns.",
+            watchOut = "Domestic restlessness or feeling perpetually uprooted.",
+            wealthAndCareer = "Smart home tech, sustainable architecture, remote global living, and design.",
+            karmicAdvice = "Home is an internal state of peace; anchor yourself from within."
+        ))
+
+        put("uranus_5", PlanetHouseInsight(
+            title = "The Radical Creator",
+            prediction = "Your creative impulses are bold, eccentric, and thoroughly modern. In romance, you are attracted to people who break the mold, valuing mental stimulation and individual freedom far above traditional courtship rituals.",
+            superpower = "Avant-garde artistic expression, playful genius, and unconventional creative risk-taking.",
+            watchOut = "Emotional detachment in romantic bonds or getting bored too quickly.",
+            wealthAndCareer = "Game design, modern arts, speculative tech investing, cinema, and digital entertainment.",
+            karmicAdvice = "Allow your heart to be as vulnerable as your imagination is daring."
+        ))
+
+        put("uranus_6", PlanetHouseInsight(
+            title = "The Workflow Disruptor",
+            prediction = "You cannot thrive inside rigid, clock-punching corporate routines. You excel when given autonomy to overhaul broken workflows, automate repetitive tasks, and pioneer forward-thinking health and wellness routines.",
+            superpower = "Workflow automation, systemic troubleshooting, and unconventional problem-solving.",
+            watchOut = "Nervous tension from erratic schedules or chronic over-stimulation.",
+            wealthAndCareer = "Systems engineering, bio-hacking, freelance consulting, and operations optimization.",
+            karmicAdvice = "Structure your day to give your nervous system regular stillness."
+        ))
+
+        put("uranus_7", PlanetHouseInsight(
+            title = "The Liberated Partner",
+            prediction = "You require total intellectual freedom and mutual respect in partnerships. You are drawn to brilliant, unconventional partners who have their own distinct life missions, refusing to be stifled by standard societal expectations.",
+            superpower = "Non-possessive love, egalitarian partnership, and stimulating alliances.",
+            watchOut = "Creating distance whenever emotional intimacy demands vulnerability.",
+            wealthAndCareer = "Strategic joint ventures, progressive legal mediation, and international partnerships.",
+            karmicAdvice = "Commitment and personal freedom can coexist when communication is completely transparent."
+        ))
+
+        put("uranus_8", PlanetHouseInsight(
+            title = "The Intuitive Codebreaker",
+            prediction = "You have an uncanny ability to dissect hidden systems, taboos, and complex psychological undercurrents. When sudden life disruptions arrive, you adapt with electric speed, transforming challenges into breakthrough reinventions.",
+            superpower = "Crisis agility, psychological penetration, and uncovering hidden technological or financial patterns.",
+            watchOut = "Sudden financial splits or keeping secret emotional walls.",
+            wealthAndCareer = "Cryptocurrency, forensic investigation, depth psychology, and venture restructuring.",
+            karmicAdvice = "Release the urge to anticipate every shock; trust your resilience."
+        ))
+
+        put("uranus_9", PlanetHouseInsight(
+            title = "The Paradigm Shifter",
+            prediction = "You question orthodox doctrines and traditional belief systems instinctively. You are drawn to futuristic philosophies, unconventional global travel, and cutting-edge academic paradigms that expand human consciousness.",
+            superpower = "Visionary worldviews, cultural boundary crossing, and intellectual fearlessness.",
+            watchOut = "Intellectual dogmatism masked as open-mindedness.",
+            wealthAndCareer = "Cross-border tech ethics, academic innovation, global philosophy, and progressive publishing.",
+            karmicAdvice = "Wisdom is proven through compassionate action, not theoretical brilliance."
+        ))
+
+        put("uranus_10", PlanetHouseInsight(
+            title = "The Maverick Leader",
+            prediction = "Your career path defies traditional corporate ladders. You build reputation by challenging obsolete hierarchies and establishing yourself as an independent pioneer who introduces modern innovations to your industry.",
+            superpower = "Pioneering industry changes, independent authority, and fearless vision.",
+            watchOut = "Clashing with authority purely out of rebellion.",
+            wealthAndCareer = "Frontier technology executive, startup founder, scientific pioneer, and digital disruption.",
+            karmicAdvice = "Work with existing structures enough to transform them effectively from within."
+        ))
+
+        put("uranus_11", PlanetHouseInsight(
+            title = "The Community Architect",
+            prediction = "Uranus is at home here. You possess a natural magnetic affinity for progressive communities, humanitarian networks, and collaborative circles dedicated to making the world more equitable and technologically advanced.",
+            superpower = "Mobilizing collective movements, visionary networking, and egalitarian leadership.",
+            watchOut = "Feeling alienated from ordinary social groups.",
+            wealthAndCareer = "Open-source ecosystems, global NGOs, social networks, and community leadership.",
+            karmicAdvice = "True community begins by valuing each unique individual within it."
+        ))
+
+        put("uranus_12", PlanetHouseInsight(
+            title = "The Subconscious Alchemist",
+            prediction = "Your most revolutionary ideas arrive during quiet solitude, dreams, or meditation. You have a profound subconscious ability to dismantle inherited psychic fears and tap into universal collective consciousness.",
+            superpower = "Lucid intuition, spiritual liberation, and quiet creative epiphany.",
+            watchOut = "Escapist isolation or anxiety from ungrounded mental sensitivity.",
+            wealthAndCareer = "Behind-the-scenes research, computational neuroscience, music, and quiet therapy.",
+            karmicAdvice = "Ground your mystical insights in daily acts of simple presence."
+        ))
+
+        put("neptune_1", PlanetHouseInsight(
+            title = "The Luminous Chameleon",
+            prediction = "You possess an ethereal, magnetic aura that people find quietly enchanting. Your empathy is boundless; you absorb the feelings of any room you enter. Others easily project their highest ideals onto you.",
+            superpower = "Artistic charisma, telepathic empathy, and inspiring poetic presence.",
+            watchOut = "Losing your personal identity in other people's expectations.",
+            wealthAndCareer = "Cinema, fine arts, photography, brand storytelling, and compassionate leadership.",
+            karmicAdvice = "Establish clear energetic boundaries; you can care deeply without losing yourself."
+        ))
+
+        put("neptune_2", PlanetHouseInsight(
+            title = "The Intuitive Resource Weaver",
+            prediction = "You view money not as cold numbers, but as an energetic exchange aligned with your ideals. You can attract resources through creative and spiritual channels, but you benefit from rigorous practical bookkeeping.",
+            superpower = "Manifesting through creative inspiration, generosity, and valuing intangible beauty.",
+            watchOut = "Vague financial boundaries or neglecting practical budgets.",
+            wealthAndCareer = "Creative arts, music production, nonprofit fundraising, and holistic wellness retail.",
+            karmicAdvice = "Clarity with money honors your creative talent; keep clear ledgers."
+        ))
+
+        put("neptune_3", PlanetHouseInsight(
+            title = "The Poetic Storyteller",
+            prediction = "Your communication style is evocative, metaphorical, and deeply intuitive. You think in rich imagery and mood rather than dry logic, making you a mesmerizing writer, poet, or compassionate speaker.",
+            superpower = "Poetic language, intuitive listening, and visual storytelling.",
+            watchOut = "Overlooking concrete factual details or vague commitments.",
+            wealthAndCareer = "Creative writing, lyricism, audio arts, graphic design, and empathetic consulting.",
+            karmicAdvice = "Pair your poetic imagination with factual precision for lasting impact."
+        ))
+
+        put("neptune_4", PlanetHouseInsight(
+            title = "The Sanctuary of Calm",
+            prediction = "Your home is a sacred retreat from the noise of the world. You have a tender emotional core and a deep spiritual connection to your living space, often preferring soft lighting, music, and proximity to water.",
+            superpower = "Creating deeply peaceful sanctuaries, emotional sensitivity, and domestic grace.",
+            watchOut = "Retreating into seclusion when external challenges arise.",
+            wealthAndCareer = "Interior sanctuary design, spiritual retreat hosting, coastal properties, and writing.",
+            karmicAdvice = "Let your home be a recharge station that prepares you to meet the world with courage."
+        ))
+
+        put("neptune_5", PlanetHouseInsight(
+            title = "The Inspired Muse",
+            prediction = "Romance and creativity are deeply romanticized, mystical realms for you. You fall in love with the soul and potential of people, channeling transcendent emotional depth into your art, music, or passions.",
+            superpower = "Pure artistic inspiration, romantic devotion, and magical imaginative flair.",
+            watchOut = "Falling in love with illusions or ignoring red flags in romance.",
+            wealthAndCareer = "Cinematography, theater, musical performance, fine arts, and creative entertainment.",
+            karmicAdvice = "Love people as they actually are right now, not just as you imagine them to be."
+        ))
+
+        put("neptune_6", PlanetHouseInsight(
+            title = "The Empathetic Healer",
+            prediction = "You feel the physical and emotional vibrations of your work environment deeply. You excel in roles that involve healing, restoring harmony, and offering selfless service, provided your daily routines stay grounded.",
+            superpower = "Compassionate care, holistic health intuition, and calming chaotic environments.",
+            watchOut = "Martyring yourself at work or absorbing colleagues' stress into your body.",
+            wealthAndCareer = "Integrative medicine, animal welfare, sound healing, and supportive care administration.",
+            karmicAdvice = "Self-care is not selfish; you cannot pour healing from an empty vessel."
+        ))
+
+        put("neptune_7", PlanetHouseInsight(
+            title = "The Soulmate Seeker",
+            prediction = "You seek a spiritual union in relationships—a bond of unconditional love and soulful understanding. Your challenge and greatest victory lie in loving real human beings with healthy boundaries rather than seeking fantasy perfection.",
+            superpower = "Unconditional compassion, romantic forgiveness, and deep partnership empathy.",
+            watchOut = "Sacrificing your needs to rescue a partner or overlooking incompatibility.",
+            wealthAndCareer = "Artistic collaborations, diplomatic mediation, and client counseling.",
+            karmicAdvice = "Real love is grounded in mutual honesty and mutual respect, not self-erasure."
+        ))
+
+        put("neptune_8", PlanetHouseInsight(
+            title = "The Mystic Transformer",
+            prediction = "You have profound psychic sensitivity and an intuitive grasp of life's unseen mysteries. You understand grief, rebirth, and emotional surrender intimately, helping others navigate their deepest psychological transitions.",
+            superpower = "Deep intuitive empathy, spiritual resilience, and navigating complex emotional depths.",
+            watchOut = "Blurred financial partnerships or secrecy around shared assets.",
+            wealthAndCareer = "Depth psychology, hospice or grief care, metaphysical research, and creative trusts.",
+            karmicAdvice = "Bring clear light and rigorous honesty into all shared financial and emotional commitments."
+        ))
+
+        put("neptune_9", PlanetHouseInsight(
+            title = "The Universal Pilgrim",
+            prediction = "You are drawn to mystical spirituality, ancient philosophy, and journeys that dissolve cultural borders. You seek a truth that embraces all humanity, feeling deep reverence for sacred arts and cosmic unity.",
+            superpower = "Spiritual vision, cross-cultural empathy, and inspiring philosophical grace.",
+            watchOut = "Following charismatic spiritual teachers without healthy discernment.",
+            wealthAndCareer = "Spiritual literature, documentary filmmaking, global pilgrimages, and comparative religion.",
+            karmicAdvice = "Anchor your spiritual ideals in simple everyday acts of kindness."
+        ))
+
+        put("neptune_10", PlanetHouseInsight(
+            title = "The Cultural Visionary",
+            prediction = "Your public image carries a touch of glamour, intrigue, and inspiration. You are called to a career where you can touch people's imaginations, whether through creative arts, cinema, charitable movements, or brand magic.",
+            superpower = "Public charisma, inspiring cultural resonance, and visionary career leadership.",
+            watchOut = "Feeling adrift without a concrete career roadmap.",
+            wealthAndCareer = "Film production, creative direction, luxury branding, philanthropy, and artistic performance.",
+            karmicAdvice = "Pair your ethereal vision with solid operational partners to ground your dreams."
+        ))
+
+        put("neptune_11", PlanetHouseInsight(
+            title = "The Idealistic Dreamer",
+            prediction = "You dream of a harmonious world and attract friends who share your compassionate vision. You thrive in collective movements dedicated to artistic beauty, humanitarian relief, and universal connection.",
+            superpower = "Unifying diverse communities, collective idealism, and heartfelt social warmth.",
+            watchOut = "Trusting untrustworthy acquaintances who take advantage of your generosity.",
+            wealthAndCareer = "Humanitarian foundations, cultural arts collectives, and social impact ventures.",
+            karmicAdvice = "Surround yourself with grounded allies who protect your gentle spirit."
+        ))
+
+        put("neptune_12", PlanetHouseInsight(
+            title = "The Ocean of Stillness (Domicile)",
+            prediction = "Neptune resides in its natural home. You possess profound spiritual sensitivity, rich dreamscapes, and an innate connection to the divine. Solitude is not loneliness for you; it is the spring where your soul is renewed.",
+            superpower = "Transcendent meditation, psychic intuition, and boundless creative stillness.",
+            watchOut = "Escaping reality through isolation or daydreams when stress strikes.",
+            wealthAndCareer = "Behind-the-scenes music, spiritual teaching, screenwriting, and monastery retreats.",
+            karmicAdvice = "Bring the peace of your quiet solitude out into the living world."
+        ))
+
+        put("pluto_1", PlanetHouseInsight(
+            title = "The Sovereign Transformer",
+            prediction = "You possess an intense, magnetic presence that commands respect without saying a word. Your life is marked by monumental personal transformations; you rise from setbacks with unbreakable willpower and deeper dignity.",
+            superpower = "Unshakable personal resilience, penetrating presence, and total reinvention.",
+            watchOut = "Projecting suspicion or keeping emotional armor up at all times.",
+            wealthAndCareer = "Executive turnaround leadership, corporate restructuring, investigative work, and entrepreneurship.",
+            karmicAdvice = "Vulnerability is true strength; you do not need to fight every battle alone."
+        ))
+
+        put("pluto_2", PlanetHouseInsight(
+            title = "The Hidden Wealth Builder",
+            prediction = "You have an iron determination to achieve financial independence and sovereign security. You see right through empty financial schemes, knowing how to generate wealth from undervalued or overlooked resources.",
+            superpower = "Strategic financial accumulation, resourcefulness, and psychological leverage in business.",
+            watchOut = "Equating personal worth with financial control or obsessing over scarcity.",
+            wealthAndCareer = "Private equity, mergers and acquisitions, precious commodities, and wealth protection.",
+            karmicAdvice = "True security comes from your inner resourcefulness, which can never be taken away."
+        ))
+
+        put("pluto_3", PlanetHouseInsight(
+            title = "The Penetrating Intellect",
+            prediction = "Your mind is a surgical instrument. You read between the lines instantly, detecting lies and hidden motives with uncanny precision. Your words carry immense psychological weight and persuasion.",
+            superpower = "Psychological discernment, investigative reporting, and deeply persuasive communication.",
+            watchOut = "Obsessive thinking or using words to sting in arguments.",
+            wealthAndCareer = "Investigative journalism, forensic analysis, strategic communications, and psychology.",
+            karmicAdvice = "Use your razor-sharp words to heal and illuminate rather than disarm."
+        ))
+
+        put("pluto_4", PlanetHouseInsight(
+            title = "The Unshakable Foundation",
+            prediction = "Your domestic life and ancestral lineage run deep with intense life lessons. You have done the hard work of confronting familial conditioning, transforming your home into a secure, loyal, and impregnable sanctuary.",
+            superpower = "Generational healing, deep emotional endurance, and protecting loved ones.",
+            watchOut = "Trying to control everything at home or holding ancient grievances.",
+            wealthAndCareer = "Land acquisition, private estate management, architecture, and family trusts.",
+            karmicAdvice = "Forgive the past; peace enters your home when you release the need to control it."
+        ))
+
+        put("pluto_5", PlanetHouseInsight(
+            title = "The Relentless Creator",
+            prediction = "You do not do anything halfway in creativity or romance. You pour your total soul into your art, and in love, you crave all-consuming emotional honesty. Half-hearted superficial connections bore you immediately.",
+            superpower = "Electrifying creative passion, charismatic artistry, and intense romantic devotion.",
+            watchOut = "Dramatic power struggles or possessiveness in love.",
+            wealthAndCareer = "Performing arts, film direction, game development, and high-conviction investing.",
+            karmicAdvice = "Let love be light as well as intense; freedom makes devotion genuine."
+        ))
+
+        put("pluto_6", PlanetHouseInsight(
+            title = "The Systemic Healer",
+            prediction = "You have an extraordinary capacity to fix broken organizations and eliminate inefficiency. You thrive in high-stakes environments where problems must be tackled at their root cause, refusing superficial band-aids.",
+            superpower = "Root-cause diagnostics, rigorous work ethic, and revitalizing failing systems.",
+            watchOut = "Workaholism or demanding absolute perfection from colleagues.",
+            wealthAndCareer = "Crisis management, surgical medicine, enterprise security, and organizational turnaround.",
+            karmicAdvice = "Patience with others' learning curves is the mark of a master."
+        ))
+
+        put("pluto_7", PlanetHouseInsight(
+            title = "The Evolutionary Partner",
+            prediction = "Relationships are your greatest school of personal growth. You attract powerful, intense partners who challenge you to evolve. Through learning to share power equally, you forge bonds of unbreakable loyalty.",
+            superpower = "Deep interpersonal loyalty, psychological synergy, and transformative alliances.",
+            watchOut = "Power struggles, jealousy, or silent testing of your partner's loyalty.",
+            wealthAndCareer = "High-stakes negotiations, corporate partnerships, legal defense, and marriage counseling.",
+            karmicAdvice = "Trust is built through transparency; drop the defenses and let your partner in."
+        ))
+
+        put("pluto_8", PlanetHouseInsight(
+            title = "The Master of Rebirth (Domicile)",
+            prediction = "Pluto is at peak power here. You are completely fearless in the face of life's deepest mysteries, financial transformations, and psychological truths. You can navigate severe crises with icy clarity and emerge victorious.",
+            superpower = "Supreme psychological insight, financial alchemy, and unmatched crisis leadership.",
+            watchOut = "Holding onto resentment or keeping excessive secrets.",
+            wealthAndCareer = "Venture restructuring, asset recovery, forensic pathology, and private intelligence.",
+            karmicAdvice = "Your greatest power is surrender; release what is finished to welcome what is born."
+        ))
+
+        put("pluto_9", PlanetHouseInsight(
+            title = "The Relentless Truthseeker",
+            prediction = "You are on an uncompromising quest for absolute truth. You tear down hypocritical dogmas and superficial philosophies, seeking spiritual and intellectual frameworks that withstand the harshest reality checks.",
+            superpower = "Philosophical courage, academic depth, and tearing down obsolete beliefs.",
+            watchOut = "Fanaticism or imposing your convictions aggressively on others.",
+            wealthAndCareer = "Constitutional law, investigative academia, geopolitical analysis, and philosophy.",
+            karmicAdvice = "Allow others their own pace of discovery; truth needs no forced defense."
+        ))
+
+        put("pluto_10", PlanetHouseInsight(
+            title = "The Supreme Strategist",
+            prediction = "You have monumental career ambition and the patience to execute decade-long strategies. You are built to hold serious authority, transforming institutions and establishing a legacy of enduring power and integrity.",
+            superpower = "Strategic long-range vision, commanding executive authority, and reforming institutions.",
+            watchOut = "Ruthlessness or sacrificing personal happiness for career status.",
+            wealthAndCareer = "C-suite executive, government head, venture titan, and heavy industry leader.",
+            karmicAdvice = "Lead with honor; real authority protects and elevates those who follow."
+        ))
+
+        put("pluto_11", PlanetHouseInsight(
+            title = "The Power Network Catalyst",
+            prediction = "You gravitate toward powerful circles, secret societies, and vanguard collective movements. You know how to align influential groups toward massive systemic change, wielding quiet leverage behind the scenes.",
+            superpower = "Strategic networking, reforming associations, and mobilizing collective power.",
+            watchOut = "Cynical networking or paranoia within team structures.",
+            wealthAndCareer = "Policy lobbying, international consortia, large venture networks, and tech platforms.",
+            karmicAdvice = "Use your collective leverage for the common good; shared power endures."
+        ))
+
+        put("pluto_12", PlanetHouseInsight(
+            title = "The Shadow Alchemist",
+            prediction = "Your deepest battles and victories happen within your private psyche. You have the rare gift of transmuting hidden fears, family traumas, and subconscious blocks into radiant spiritual strength and psychic immunity.",
+            superpower = "Subconscious mastery, deep psychological healing, and quiet spiritual armor.",
+            watchOut = "Harboring self-doubt or feeling isolated in your private thoughts.",
+            wealthAndCareer = "Depth psychoanalysis, covert security, creative solitude, and spiritual alchemy.",
+            karmicAdvice = "Bring your shadows into the light; what you face and understand loses all power over you."
+        ))
+
         put("venus_1", PlanetHouseInsight(
             title = "The Charming Presence",
             prediction = "You have natural charm, good taste, and an attractive, friendly personality. People love your warmth, pleasant style, and polite manners. You naturally bring elegance and harmony into every room you enter.",

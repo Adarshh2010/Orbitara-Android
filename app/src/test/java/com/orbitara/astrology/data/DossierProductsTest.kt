@@ -34,7 +34,7 @@ class DossierProductsTest {
         assertNotNull(report)
         val pages = report.dossierPages
         assertEquals("Dossier must contain exactly 30 pages", 30, pages.size)
-        assertEquals("Total pages in renderer must be 30", 30, CompatibilityPrintRenderer.TOTAL_PAGES)
+        assertEquals("Total pages in renderer must be 12", 12, CompatibilityPrintRenderer.TOTAL_PAGES)
 
         // Verify each page has valid metadata and content
         pages.forEachIndexed { index, page ->
@@ -54,6 +54,27 @@ class DossierProductsTest {
         assertEquals(3, page30.thingsToAvoid.size)
         assertEquals("ONE CONVERSATION WORTH HAVING", page30.calloutTitle)
         assertNotNull(page30.calloutBody)
+    }
+
+    @Test
+    fun `compatibility document builder builds 12-page report document passing all validations`() {
+        val profile = CompatibilitySynastryEngine.buildProfile(
+            userName = "Aria",
+            partnerName = "Julian",
+            userYear = 1996, userMonth = 11, userDay = 4,
+            partnerYear = 1994, partnerMonth = 7, partnerDay = 15,
+            fallbackUserSign = "Scorpio",
+            fallbackPartnerSign = "Cancer"
+        )
+        val doc = CompatibilityDocumentBuilder.build(
+            profile = profile,
+            userBirthLabel = "4 Nov 1996",
+            partnerBirthLabel = "15 Jul 1994"
+        )
+        assertEquals(10, doc.sections.size)
+        val available = CompatibilityDocumentBuilder.availableData(profile)
+        val validation = com.orbitara.astrology.utils.report.ReportValidator.validate(doc, CompatibilityDocumentBuilder.MIN_SECTIONS, available)
+        assertTrue("Document must pass validation: ${validation.summary()}", validation.ok)
     }
 
     @Test

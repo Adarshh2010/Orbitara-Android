@@ -24,6 +24,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import com.orbitara.astrology.ui.natal.PlanetPlacementSheet
 import com.orbitara.astrology.ui.natal.HousePlacementSheet
 import androidx.compose.material3.*
@@ -76,6 +82,8 @@ fun ProfileScreen(
         
     var chartData by remember { mutableStateOf<NatalChartData?>(null) }
     var showEditNameDialog by remember { mutableStateOf(false) }
+    var showAvatarPickerSheet by remember { mutableStateOf(false) }
+    var currentAvatarId by remember(userProfile.avatarId) { mutableStateOf(userProfile.avatarId) }
 
     /**
      * Why there is no chart, when there is no chart.
@@ -266,30 +274,46 @@ fun ProfileScreen(
                         .entrance(0, entrance),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Alive Celestial Medallion Halo Ring
-                    CelestialAvatarHaloVisual(size = 98.dp) {
-                        val avatarModifier = Modifier
-                            .size(80.dp)
-                            .clip(CircleShape)
-                            .background(SystemDarkElevated)
-                            .clickable {
-                                adminTapCount++
-                                if (adminTapCount >= 5) {
-                                    haptic.play(HapticFeedbackType.Success)
-                                    showAdminPanel = true
-                                    adminTapCount = 0
+                    // Alive Celestial Medallion Halo Ring with Real Aesthetic Portrait
+                    Box(contentAlignment = Alignment.BottomEnd) {
+                        CelestialAvatarHaloVisual(size = 98.dp) {
+                            UserAvatarView(
+                                avatarId = currentAvatarId,
+                                size = 80.dp,
+                                userName = userProfile.name,
+                                onClick = {
+                                    adminTapCount++
+                                    if (adminTapCount >= 5) {
+                                        haptic.play(HapticFeedbackType.Success)
+                                        showAdminPanel = true
+                                        adminTapCount = 0
+                                    } else {
+                                        haptic.play(HapticFeedbackType.Selection)
+                                        showAvatarPickerSheet = true
+                                    }
                                 }
-                            }
+                            )
+                        }
 
+                        // Floating edit badge to easily swap avatar
                         Box(
-                            modifier = avatarModifier,
-                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .offset(x = 2.dp, y = 2.dp)
+                                .clip(CircleShape)
+                                .background(SystemDarkElevated)
+                                .border(androidx.compose.foundation.BorderStroke(1.dp, AccentGold.copy(alpha = 0.8f)), CircleShape)
+                                .clickable {
+                                    haptic.play(HapticFeedbackType.Selection)
+                                    showAvatarPickerSheet = true
+                                },
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = initials,
-                                style = MaterialTheme.typography.displaySmall,
-                                color = LabelPrimary,
-                                fontWeight = FontWeight.Bold,
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "Change profile picture",
+                                tint = AccentGold,
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
@@ -484,16 +508,6 @@ fun ProfileScreen(
                                 ) {
                                     val chart = chartData
                                     val failure = chartFailure
-                                    
-                                    if (chart != null) {
-                                        // A slowly pulsating aura behind the cosmic wheel
-                                        AnimatedCosmicAura(
-                                            modifier = Modifier.matchParentSize(),
-                                            color1 = AccentBlue.copy(alpha = 0.2f),
-                                            color2 = AccentPurple.copy(alpha = 0.1f),
-                                            durationMillis = 6000
-                                        )
-                                    }
                                     
                                     when {
                                         chart != null -> AnimatedContent(
@@ -1139,6 +1153,132 @@ fun ProfileScreen(
                 }
             }
         )
+    }
+
+    // ── 1.5 CELESTIAL AVATAR PICKER SHEET ──
+    if (showAvatarPickerSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showAvatarPickerSheet = false },
+            containerColor = SystemDarkElevated,
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 10.dp)
+                        .width(40.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(SeparatorColor)
+                )
+            }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 36.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Celestial Portrait",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = LabelPrimary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Curated authentic portraits for your energy",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = LabelSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+                    IconButton(onClick = { showAvatarPickerSheet = false }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Close",
+                            tint = LabelSecondary
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+
+                val effectiveAvatarId = currentAvatarId.ifEmpty {
+                    com.orbitara.astrology.data.AvatarCatalog.getRandomAvatarId(userProfile.gender)
+                }
+
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(com.orbitara.astrology.data.AvatarCatalog.allAvatars) { avatar ->
+                        val isSelected = effectiveAvatarId == avatar.id
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    haptic.play(HapticFeedbackType.Selection)
+                                    com.orbitara.astrology.data.UserManager.updateAvatarId(context, avatar.id)
+                                    currentAvatarId = avatar.id
+                                    showAvatarPickerSheet = false
+                                }
+                                .padding(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .border(
+                                        width = if (isSelected) 2.5.dp else 0.8.dp,
+                                        color = if (isSelected) AccentGold else SeparatorColor,
+                                        shape = CircleShape
+                                    )
+                            ) {
+                                Image(
+                                    painter = painterResource(id = avatar.drawableRes),
+                                    contentDescription = avatar.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                if (isSelected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(AccentGold),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = Color.Black,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = avatar.title,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 11.sp,
+                                color = if (isSelected) AccentGold else LabelSecondary,
+                                maxLines = 1,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // ── 2. NOTIFICATIONS DIALOG ──
@@ -2210,12 +2350,19 @@ private fun SignRowItem(
     details: String,
     onClick: () -> Unit,
 ) {
+    val isDark = OrbitaraTheme.colors.isDark
+    val cardBg = if (isDark) Color(0xF018171E) else Color(0xF8F7F4EE)
+    val cardBorder = if (isDark) Color(0x28C8A96E) else Color(0x359A7B38)
+    val goldColor = OrbitaraTheme.colors.accentGold
+    val textColor = OrbitaraTheme.colors.textPrimary
+    val subtextColor = OrbitaraTheme.colors.textSecondary
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF141122))
-            .border(0.5.dp, Color(0xFFC8A96E).copy(alpha = 0.20f), RoundedCornerShape(12.dp))
+            .background(cardBg)
+            .border(0.8.dp, cardBorder, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
@@ -2228,24 +2375,34 @@ private fun SignRowItem(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = glyph,
-                    fontSize = 16.sp,
-                    color = AccentGold
-                )
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(goldColor.copy(alpha = if (isDark) 0.12f else 0.08f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = glyph,
+                        fontSize = 15.sp,
+                        color = goldColor,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 Column {
                     Text(
                         text = role,
                         style = OrbitaraEyebrow,
                         fontSize = 10.5.sp,
-                        color = AccentIvory,
-                        letterSpacing = 1.2.sp
+                        color = textColor,
+                        letterSpacing = 1.2.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = details,
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = 10.sp,
-                        color = LabelTertiary
+                        color = subtextColor
                     )
                 }
             }
@@ -2260,13 +2417,13 @@ private fun SignRowItem(
                         fontFamily = OrbitaraSerifFamily,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AccentGold
+                        color = goldColor
                     )
                 )
                 Text(
                     text = "›",
                     fontSize = 16.sp,
-                    color = LabelTertiary
+                    color = subtextColor
                 )
             }
         }

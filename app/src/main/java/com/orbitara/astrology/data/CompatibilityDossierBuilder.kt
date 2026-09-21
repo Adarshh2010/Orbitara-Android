@@ -720,4 +720,104 @@ object CompatibilityDossierBuilder {
 
         return pages
     }
+
+    /**
+     * Attempts LLM-personalised dossier first, falls back to template pages.
+     *
+     * The LLM generates deeply unique prose for the most impactful sections:
+     * executive overview, emotional language, communication, conflict patterns,
+     * intimacy dynamics, long-term potential, and practical advice.
+     *
+     * On failure, returns the template-only pages — the dossier is never empty.
+     */
+    suspend fun buildPersonalized(
+        profile: CompatibilitySynastryEngine.SynastryProfile,
+        baseReport: CompatibilityReportData,
+    ): List<DossierPage> {
+        val templatePages = build30Pages(profile, baseReport)
+
+        val result = try {
+            BackendApiClient.generateCompatibilityDossier(profile, baseReport)
+        } catch (_: Exception) { null }
+
+        if (result == null) return templatePages
+
+        return try {
+            val json = org.json.JSONObject(result.dossierJson)
+            applyLlmDossier(templatePages, json)
+        } catch (_: Exception) {
+            templatePages
+        }
+    }
+
+    /**
+     * Overlays LLM prose onto the template pages where it adds the most value.
+     * Only modifies leadParagraph and paragraphs — structural elements (titles,
+     * section tags, bullet points, checklists) keep their template values.
+     */
+    private fun applyLlmDossier(
+        pages: List<DossierPage>,
+        json: org.json.JSONObject
+    ): List<DossierPage> {
+        val mutablePages = pages.toMutableList()
+
+        fun splitIntoParagraphs(text: String): List<String> {
+            return text.split("\n\n", "\n")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+        }
+
+        fun overlayPage(index: Int, proseKey: String) {
+            if (index >= mutablePages.size) return
+            val prose = json.optString(proseKey).trim()
+            if (prose.isEmpty()) return
+            val paragraphs = splitIntoParagraphs(prose)
+            if (paragraphs.isEmpty()) return
+            val page = mutablePages[index]
+            mutablePages[index] = page.copy(
+                leadParagraph = paragraphs.first(),
+                paragraphs = if (paragraphs.size > 1) paragraphs.drop(1) else page.paragraphs,
+            )
+        }
+
+        // Map LLM sections to dossier page indices (0-based)
+        overlayPage(1, "executiveOverview")    // Page 2: Executive Synthesis
+        overlayPage(4, "emotionalLanguage")    // Page 5: Your Emotional Anchors
+        overlayPage(5, "emotionalLanguage")    // Page 6: Their Emotional Anchors (second half)
+        overlayPage(11, "communicationStyle")  // Page 12: Mercury Synchronization
+        overlayPage(12, "conflictPatterns")    // Page 13: Trigger Anatomy
+        overlayPage(13, "conflictPatterns")    // Page 14: De-Escalation Architecture
+        overlayPage(14, "intimacyDynamics")    // Page 15: Venus-Mars Polarity
+        overlayPage(16, "longTermPotential")   // Page 17: Unbreakable Pillars
+
+        // Practical advice overlay on the final pages
+        val adviceJson = json.optJSONObject("practicalAdvice")
+        if (adviceJson != null && mutablePages.size >= 30) {
+            val holdOnto = adviceJson.optString("holdOnto").trim()
+            val watchFor = adviceJson.optString("watchFor").trim()
+            val dailyPractice = adviceJson.optString("dailyPractice").trim()
+
+            if (holdOnto.isNotEmpty() || watchFor.isNotEmpty()) {
+                val page = mutablePages[29]  // Page 30: Synthesis & Reflection
+                val adviceParagraphs = mutableListOf<String>()
+                if (holdOnto.isNotEmpty()) adviceParagraphs.add(holdOnto)
+                if (watchFor.isNotEmpty()) adviceParagraphs.add(watchFor)
+                if (dailyPractice.isNotEmpty()) adviceParagraphs.add(dailyPractice)
+                mutablePages[29] = page.copy(
+                    paragraphs = adviceParagraphs + page.paragraphs,
+                )
+            }
+        }
+
+        // Closing blessing
+        val closing = json.optString("closingBlessing").trim()
+        if (closing.isNotEmpty() && mutablePages.size >= 30) {
+            val page = mutablePages[29]
+            mutablePages[29] = page.copy(
+                footerQuote = closing,
+            )
+        }
+
+        return mutablePages
+    }
 }

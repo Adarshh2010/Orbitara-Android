@@ -340,7 +340,7 @@ fun OrbitaraComparisonContent(
                             modifier = Modifier
                                 .size(20.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.06f)),
+                                .background(if (OrbitaraTheme.colors.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(

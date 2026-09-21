@@ -342,31 +342,42 @@ function buildPrompt(sign, dateId, planets, prokeralaText) {
   };
 }
 
-/** Pull the JSON object out of a model response that may have wrapped it in prose. */
+/** Checks whether a horoscope reading or candidate is corrupted or contains prompt leaks. */
+function isCorruptedHoroscope(data) {
+  if (!data || typeof data.text !== 'string' || !data.text.trim()) return true;
+  const t = data.text.trim().toLowerCase();
+  return t.startsWith('```') ||
+         t.startsWith('{') ||
+         t.includes('"text":') ||
+         t.includes('"headline":') ||
+         t.includes('6 aspects') ||
+         t.includes('150 words') ||
+         t.includes('10 sentences') ||
+         t.includes('short sentences (~') ||
+         t.includes('short sentences') ||
+         t.includes('covering 6 aspects') ||
+         t.includes('reply with strictly');
+}
+
+/** Pull the JSON object out of a model response that may have wrapped it in prose or code fences. */
 function parseGenerated(raw) {
   if (typeof raw !== 'string') return null;
-  const start = raw.indexOf('{');
-  const end = raw.lastIndexOf('}');
+  let cleaned = raw.trim();
+  if (cleaned.startsWith('```')) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  }
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
   if (start < 0 || end <= start) return null;
   let parsed;
   try {
-    parsed = JSON.parse(raw.slice(start, end + 1));
+    parsed = JSON.parse(cleaned.slice(start, end + 1));
   } catch (_) {
     return null;
   }
   const text = typeof parsed.text === 'string' ? parsed.text.trim() : '';
-  if (!text) return null;
-  const lower = text.toLowerCase();
-  if (
-    lower.includes('6 aspects') ||
-    lower.includes('150 words') ||
-    lower.includes('10 sentences') ||
-    lower.includes('short sentences (~') ||
-    lower.includes('covering 6 aspects') ||
-    lower.includes('reply with strictly')
-  ) {
-    return null;
-  }
+  if (!text || isCorruptedHoroscope({ text })) return null;
+
   const luckyNumber = Number.parseInt(parsed.luckyNumber, 10);
   const clip = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
   const parseList = (arr) => Array.isArray(arr) ? arr.filter(x => typeof x === 'string').map(x => clip(x, 40)).slice(0, 4) : [];
@@ -413,15 +424,15 @@ function publicShape(data) {
  * generates, and the saving this whole module exists for evaporates on the one request per
  * day where it matters most.
  *
- * The lease expires so a worker that dies mid-generation — a function timeout, a cold-start
- * kill — does not wedge that sign for the rest of the day.
+ * Corrupted or prompt-leaked documents in Firestore are discarded and reclaimed rather than
+ * served as valid readings.
  */
 async function claimGeneration(ref, sign, dateId, db) {
   const now = Date.now();
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const data = snap.exists ? snap.data() : null;
-    if (data?.status === 'ready' && data.text) return { ready: data };
+    if (data?.status === 'ready' && !isCorruptedHoroscope(data)) return { ready: data };
     if (data?.status === 'generating' && now - Number(data.leaseAtMs || 0) < LEASE_MS) {
       return { busy: true };
     }
@@ -476,11 +487,18 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
     // seed is the last resort, and if there is neither, the sign is marked failed rather than
     // stored empty — the client has offline content for exactly this case and must not cache
     // a blank as if it were today's reading.
-    const text = generated?.text
-      || (typeof raw === 'string' && raw.trim() && !raw.trim().startsWith('{') ? raw.trim() : '')
-      || seedText;
+    const cleanRawText = typeof raw === 'string' &&
+                         !raw.trim().startsWith('{') &&
+                         !raw.trim().startsWith('```') &&
+                         !raw.includes('"text":') &&
+                         !raw.includes('"headline":') &&
+                         !raw.toLowerCase().includes('6 aspects')
+      ? raw.trim()
+      : '';
 
-    if (!text) {
+    const text = generated?.text || cleanRawText || seedText;
+
+    if (!text || isCorruptedHoroscope({ text })) {
       await ref.set({ status: 'failed', failedAtMs: Date.now() }, { merge: true });
       return null;
     }
@@ -532,7 +550,8 @@ async function warmSharedHoroscopes(deps) {
     for (const sign of ZODIAC_SIGNS) {
       const ref = deps.db.collection('dailyHoroscopes').doc(docId(dateId, sign));
       const snap = await ref.get();
-      if (snap.exists && snap.data()?.status === 'ready' && snap.data()?.text) {
+      const data = snap.exists ? snap.data() : null;
+      if (data?.status === 'ready' && !isCorruptedHoroscope(data)) {
         summary.alreadyWarm += 1;
         continue;
       }
@@ -540,6 +559,9 @@ async function warmSharedHoroscopes(deps) {
       if (result) summary.generated += 1;
       else if (snap.exists && snap.data()?.status === 'generating') summary.skipped += 1;
       else summary.failed += 1;
+
+      // Throttle sequential sign generations to protect upstream rate limits
+      await new Promise((resolve) => setTimeout(resolve, 800));
     }
   }
   return summary;

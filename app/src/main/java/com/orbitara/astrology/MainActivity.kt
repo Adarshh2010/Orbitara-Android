@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Box
 
@@ -152,7 +153,11 @@ class MainActivity : ComponentActivity() {
             CosmicPathTheme {
                 var showLaunchScreen by rememberSaveable { mutableStateOf(true) }
                 
-                androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas)
+                ) {
                     MainNavigation()
 
                     if (showLaunchScreen) {

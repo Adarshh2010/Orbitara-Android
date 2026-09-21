@@ -81,6 +81,8 @@ object NotificationPersonalizationEngine {
             )
         }
 
+        val epigram = com.orbitara.astrology.data.DailyEpigramCatalog.today()
+
         fun replaceVars(input: String): String {
             return input
                 .replace("{name}", userFirstName)
@@ -89,6 +91,10 @@ object NotificationPersonalizationEngine {
                 .replace("{sign}", sign)
                 .replace("{eventName}", eventName)
                 .replace("{streak}", context.streakCount.coerceAtLeast(1).toString())
+                .replace("{dailyQuote}", epigram.quote)
+                .replace("{dailyFocus}", epigram.focusArea)
+                .replace("{dailyGrounding}", epigram.groundingAction)
+                .replace("{dayOfYear}", epigram.dayOfYear.toString())
                 // In case PRIVATE mode resulted in awkward grammar (e.g. "Someone + you.")
                 .replace("Someone has been on your mind.", "Someone has been on your mind.")
                 .replace("Thinking about Someone?", "Thinking about someone special?")

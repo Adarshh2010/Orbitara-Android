@@ -3,14 +3,27 @@ package com.orbitara.astrology.data
 import java.io.Serializable
 
 /**
- * Complete data model representing the 20-page 2027 Celestial Year-Ahead Master Dossier.
+ * Presentation model for the "Your 2027" screens.
  *
- * Grounded in Orbitara's brand doctrine (BRAND.md):
- * - Real ephemeris arithmetic from NASA/JPL data.
- * - Exact natal placements (Sun, Moon, Rising, Nakshatra, Houses).
- * - Verified 2027 astronomical transits (Saturn in Aries, Jupiter in Cancer/Leo, August 2 Eclipse).
- * - 12 dedicated monthly forecast pages (January to December).
- * - Comprehensive 2027 Year Synthesis (Achieve, Avoid, Golden Rule).
+ * ## This type is no longer the report's source of astronomy
+ *
+ * It once was, and its own documentation called the transits it carried "verified". They were
+ * not. Two of the three it named do not survive checking:
+ *
+ *  - **"Saturn in Aries"** dated to April 2027 — sidereally Saturn enters Aries on 2027-06-06,
+ *    retrogrades back into Pisces on 2027-10-16, and does not settle until 2028-02-26.
+ *    Tropically it entered Aries in early 2026. April 2027 is right in neither frame.
+ *  - **"Total Lunar Eclipse (Blood Moon)"** on 2027-02-20 — the Moon sits 0.95° from the
+ *    ecliptic at that full moon, and a total umbral eclipse requires under 0.47°. 2027 contains
+ *    no total lunar eclipse at all; February's event is penumbral.
+ *
+ * The August 2 solar eclipse is real. But a date a reader can check is the one kind of error
+ * they can catch unaided, and catching one retroactively discredits every page they believed.
+ *
+ * So the PDF no longer reads its astronomy from here. [Transit2027Engine] computes the year's
+ * ingresses, stations, retrograde windows and eclipses at generation time from the app's own
+ * ephemeris, and [YearForecast2027DocumentBuilder] writes only from that. The fields below
+ * drive in-app screens; anything astronomical in them is display copy, not a source of truth.
  */
 data class YearForecast2027Data(
     val userName: String,

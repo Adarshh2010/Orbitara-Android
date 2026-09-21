@@ -265,7 +265,7 @@ fun StoryPage(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
-                                    .background(AccentIvory)
+                                    .background(AccentGold)
                                     .padding(horizontal = 4.dp, vertical = 2.dp)
                             ) {
                                 Text(

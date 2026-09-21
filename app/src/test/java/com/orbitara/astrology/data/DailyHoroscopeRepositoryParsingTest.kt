@@ -76,4 +76,45 @@ class DailyHoroscopeRepositoryParsingTest {
         val metrics = dailyEnergyMetrics(result)
         assertEquals(3, metrics.size)
     }
+
+    @Test
+    fun `pregenerated horoscopes are complete and dynamic for all 12 signs`() {
+        val signs = listOf(
+            "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
+            "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"
+        )
+        val today = java.time.LocalDate.now()
+        val tomorrow = today.plusDays(1)
+
+        for (sign in signs) {
+            val readingToday = PreGeneratedContent.dailyHoroscopeForSign(sign, today)
+            val readingTomorrow = PreGeneratedContent.dailyHoroscopeForSign(sign, tomorrow)
+
+            assertTrue("Headline must not be blank for $sign", readingToday.headline.isNotBlank())
+            assertTrue("Text must not be blank for $sign", readingToday.text.isNotBlank())
+            assertTrue("Why must not be blank for $sign", readingToday.why.isNotBlank())
+            assertTrue("Todo must not be blank for $sign", readingToday.todo.isNotBlank())
+            assertTrue("Mood must not be blank for $sign", readingToday.mood.isNotBlank())
+            assertTrue("Embrace must not be empty for $sign", readingToday.embrace.isNotEmpty())
+            assertTrue("Release must not be empty for $sign", readingToday.release.isNotEmpty())
+
+            // Verify no sign has corrupted prompt leaks
+            assertTrue(!DailyHoroscopeRepository.isCorruptedOrPromptLeak(readingToday.text))
+            assertTrue(!DailyHoroscopeRepository.isCorruptedOrPromptLeak(readingToday.headline))
+
+            // Verify readings vary across days (not identical static text)
+            assertTrue(
+                "Reading text should differ between consecutive days for $sign",
+                readingToday.text != readingTomorrow.text
+            )
+
+            // Verify Pisces specifically does not have the old fixed fallback text
+            if (sign == "Pisces") {
+                assertTrue(
+                    "Pisces must not have the old static fallback text",
+                    !readingToday.text.startsWith("Intuition and creative imagination are at their peak today.")
+                )
+            }
+        }
+    }
 }

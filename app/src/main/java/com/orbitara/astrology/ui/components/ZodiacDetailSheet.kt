@@ -35,11 +35,13 @@ fun ZodiacDetailSheet(
     onDismiss: () -> Unit,
     onAskAboutSign: (String) -> Unit = {},
 ) {
+    val isDark = OrbitaraTheme.colors.isDark
+
     // Full-screen overlay
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(DeepSpace.copy(alpha = 0.85f))
+            .background(Color.Black.copy(alpha = 0.6f))
             .clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 indication = null,
@@ -70,9 +72,9 @@ fun ZodiacDetailSheet(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .width(36.dp)
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(2.5.dp))
-                    .background(Color(0x4D8E8E93)),
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(if (isDark) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.18f)),
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -133,13 +135,14 @@ fun ZodiacDetailSheet(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.12f))
+                            .background(if (isDark) Color.White.copy(alpha = 0.12f) else AccentGold.copy(alpha = 0.18f))
+                            .border(0.5.dp, if (isDark) SeparatorColor else AccentGold.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
                             text = "YOUR SIGN",
                             style = OrbitaraEyebrow,
-                            color = LabelPrimary,
+                            color = if (isDark) LabelPrimary else AccentGold,
                             fontSize = 9.sp,
                         )
                     }
@@ -191,16 +194,19 @@ fun ZodiacDetailSheet(
 
             // Career Alignment
             DetailSection("CAREER ALIGNMENT")
-            Row(
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 sign.careers.forEach { career ->
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(CardBackgroundElevated)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .background(if (isDark) CardBackgroundElevated else Color(0xFFF3ECE0))
+                            .border(0.5.dp, if (isDark) SeparatorColor else Color(0xFFD6CEBF), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
                         Text(
                             text = career,
@@ -227,7 +233,7 @@ fun ZodiacDetailSheet(
                         Text(
                             text = "${insight.percentage}%",
                             style = MaterialTheme.typography.titleMedium,
-                            color = AccentIvory,
+                            color = LabelPrimary,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.width(48.dp),
                         )
@@ -268,7 +274,7 @@ fun ZodiacDetailSheet(
                                 Text(
                                     text = person.firstOrNull()?.toString().orEmpty(),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = AccentIvory,
+                                    color = LabelPrimary,
                                     fontWeight = FontWeight.Bold,
                                 )
                             }

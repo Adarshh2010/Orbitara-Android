@@ -108,7 +108,7 @@ fun NotificationSettingsSheet(
                     .fillMaxWidth()
                     .fillMaxHeight(0.92f)
                     .clip(RoundedCornerShape(24.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp)),
+                    .border(1.dp, SeparatorColor, RoundedCornerShape(24.dp)),
                 colors = CardDefaults.cardColors(containerColor = SystemDarkElevated)
             ) {
                 Column(
@@ -124,7 +124,7 @@ fun NotificationSettingsSheet(
                     ) {
                         Column {
                             Text(
-                                text = "Cosmic Notifications",
+                                text = "Astrological Notifications",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = LabelPrimary,
                                 fontWeight = FontWeight.Bold
@@ -139,7 +139,7 @@ fun NotificationSettingsSheet(
                             onClick = onDismissRequest,
                             modifier = Modifier
                                 .size(36.dp)
-                                .background(Color.White.copy(alpha = 0.08f), CircleShape)
+                                .background(CardBackgroundSubtle, CircleShape)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
@@ -214,7 +214,8 @@ fun NotificationSettingsSheet(
                         Spacer(modifier = Modifier.height(8.dp))
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.04f)),
+                            colors = CardDefaults.cardColors(containerColor = CardBackgroundElevated),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, SeparatorColor),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
@@ -259,7 +260,7 @@ fun NotificationSettingsSheet(
                                 )
 
                                 Spacer(modifier = Modifier.height(14.dp))
-                                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                                HorizontalDivider(color = SeparatorColor)
                                 Spacer(modifier = Modifier.height(14.dp))
 
                                 // Morning delivery slot
@@ -284,7 +285,8 @@ fun NotificationSettingsSheet(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isSelected) AccentGold else Color.White.copy(alpha = 0.06f))
+                                                .background(if (isSelected) AccentGold else CardBackgroundSubtle)
+                                                .border(0.5.dp, if (isSelected) AccentGold else SeparatorColor, RoundedCornerShape(8.dp))
                                                 .clickable {
                                                     morningHour = time.first
                                                     morningMinute = time.second
@@ -328,7 +330,8 @@ fun NotificationSettingsSheet(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isSelected) AccentGold else Color.White.copy(alpha = 0.06f))
+                                                .background(if (isSelected) AccentGold else CardBackgroundSubtle)
+                                                .border(0.5.dp, if (isSelected) AccentGold else SeparatorColor, RoundedCornerShape(8.dp))
                                                 .clickable {
                                                     eveningHour = time.first
                                                     eveningMinute = time.second
@@ -363,7 +366,8 @@ fun NotificationSettingsSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color.White.copy(alpha = 0.05f), RoundedCornerShape(12.dp))
+                                .background(CardBackgroundSubtle, RoundedCornerShape(12.dp))
+                                .border(0.5.dp, SeparatorColor, RoundedCornerShape(12.dp))
                                 .padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -410,7 +414,7 @@ fun NotificationSettingsSheet(
 
                         // Section 2: Categories
                         Text(
-                            text = "COSMIC THEMES",
+                            text = "CELESTIAL THEMES",
                             style = MaterialTheme.typography.labelSmall,
                             color = AccentGold,
                             fontWeight = FontWeight.Bold
@@ -492,7 +496,8 @@ fun NotificationSettingsSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color.White.copy(alpha = 0.05f), RoundedCornerShape(12.dp))
+                                .background(CardBackgroundSubtle, RoundedCornerShape(12.dp))
+                                .border(0.5.dp, SeparatorColor, RoundedCornerShape(12.dp))
                                 .padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -546,7 +551,8 @@ fun NotificationSettingsSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color.White.copy(alpha = 0.05f), RoundedCornerShape(12.dp))
+                                .background(CardBackgroundSubtle, RoundedCornerShape(12.dp))
+                                .border(0.5.dp, SeparatorColor, RoundedCornerShape(12.dp))
                                 .padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -591,7 +597,8 @@ fun NotificationSettingsSheet(
                         Spacer(modifier = Modifier.height(8.dp))
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.04f)),
+                            colors = CardDefaults.cardColors(containerColor = CardBackgroundElevated),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, SeparatorColor),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Row(
@@ -635,7 +642,7 @@ fun NotificationSettingsSheet(
                                     targetCategory = NotificationCategory.CELESTIAL
                                 )
                                 if (success) {
-                                    Toast.makeText(context, "Cosmic preview sent to notification shade", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Preview sent to notification shade", Toast.LENGTH_SHORT).show()
                                 } else {
                                     Toast.makeText(context, "Notification permission required in system settings", Toast.LENGTH_LONG).show()
                                 }

@@ -88,7 +88,7 @@ fun SoulMetricsScreen(
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = "SUPER+",
+                        text = "PRO",
                         style = MaterialTheme.typography.labelSmall,
                         color = AccentIvory,
                         fontSize = 11.sp,

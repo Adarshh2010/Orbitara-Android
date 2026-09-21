@@ -197,6 +197,7 @@ private fun KundaliSquare(
                     if (onHouseTapped != null) {
                         detectTapGestures { offset ->
                             val side = minOf(size.width, size.height)
+                            if (side <= 0) return@detectTapGestures
                             val originX = (size.width - side) / 2f
                             val originY = (size.height - side) / 2f
                             if (offset.x >= originX && offset.x <= originX + side &&
@@ -214,6 +215,7 @@ private fun KundaliSquare(
                 }
         ) {
             val side = minOf(size.width, size.height)
+            if (side <= 0f) return@Canvas
             val originX = (size.width - side) / 2f
             val originY = (size.height - side) / 2f
 

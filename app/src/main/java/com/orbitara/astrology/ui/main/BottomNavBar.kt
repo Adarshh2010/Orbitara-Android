@@ -140,9 +140,8 @@ fun BottomNavBar(
                         path = cachedBeamPath,
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                spotlightColor.copy(alpha = 0.38f),
-                                spotlightColor.copy(alpha = 0.16f),
-                                spotlightColor.copy(alpha = 0.03f),
+                                spotlightColor.copy(alpha = if (isDark) 0.10f else 0.07f),
+                                spotlightColor.copy(alpha = if (isDark) 0.03f else 0.02f),
                                 Color.Transparent
                             ),
                             startY = 0f,
@@ -154,14 +153,14 @@ fun BottomNavBar(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                spotlightColor.copy(alpha = 0.55f),
-                                spotlightColor.copy(alpha = 0.16f),
+                                spotlightColor.copy(alpha = if (isDark) 0.18f else 0.12f),
+                                spotlightColor.copy(alpha = if (isDark) 0.05f else 0.03f),
                                 Color.Transparent
                             ),
                             center = Offset(centerX, 0f),
-                            radius = 36.dp.toPx()
+                            radius = 24.dp.toPx()
                         ),
-                        radius = 36.dp.toPx(),
+                        radius = 24.dp.toPx(),
                         center = Offset(centerX, 0f)
                     )
 

@@ -156,3 +156,67 @@ test('ZERO-ADS: confirms zero ad services, zero ad units, and zero ad endpoints'
   assert.equal(constants.REWARDED_AD_QUESTIONS, undefined);
   assert.equal(constants.MAX_REWARDED_ADS_PER_DAY, undefined);
 });
+
+test('FREE TIER: new user starts with 5 welcome questions and initial_grant ledger', async () => {
+  const { questionService } = setupHarness({});
+  const state = await questionService.getAccountState('new_free_user_1');
+  assert.strictEqual(state.questions, 5, 'Free user must receive 5 welcome gift questions');
+  assert.strictEqual(state.isPremium, false);
+});
+
+test('FREE TIER: depleted balance (0) is credited 1 free daily question on next calendar day', async () => {
+  const { questionService } = setupHarness({
+    'users/free_user_depleted': {
+      questions: 0,
+      credits: 0,
+      isPremium: false,
+      lastDailyFreeQuestionDate: '2026-09-01',
+    },
+    'users/free_user_depleted/ledger/initial_grant': {
+      type: 'grant',
+      amount: 5,
+    },
+  });
+
+  // Reconcile on a new day
+  const state = await questionService.getAccountState('free_user_depleted');
+  assert.strictEqual(state.questions, 1, 'Free user with 0 balance must get 1 daily free question');
+});
+
+test('FREE TIER: remaining balance (>= 1) is preserved on next calendar day', async () => {
+  const { questionService } = setupHarness({
+    'users/free_user_with_balance': {
+      questions: 4,
+      credits: 4,
+      isPremium: false,
+      lastDailyFreeQuestionDate: '2026-09-01',
+    },
+    'users/free_user_with_balance/ledger/initial_grant': {
+      type: 'grant',
+      amount: 5,
+    },
+  });
+
+  const state = await questionService.getAccountState('free_user_with_balance');
+  assert.strictEqual(state.questions, 4, 'Free user with remaining balance retains all questions');
+});
+
+test('PRO TIER: Pro user is never credited daily free question and operates unmetered', async () => {
+  const { questionService } = setupHarness({
+    'users/pro_subscriber': {
+      questions: 0,
+      credits: 0,
+      isPremium: true,
+      lastDailyFreeQuestionDate: '2026-09-01',
+    },
+    'users/pro_subscriber/ledger/initial_grant': {
+      type: 'grant',
+      amount: 5,
+    },
+  });
+
+  const state = await questionService.getAccountState('pro_subscriber');
+  assert.strictEqual(state.questions, 0, 'Pro user wallet is not metered/credited by free daily routine');
+  assert.strictEqual(state.isPremium, true);
+});
+

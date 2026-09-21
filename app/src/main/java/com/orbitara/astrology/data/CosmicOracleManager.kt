@@ -153,6 +153,7 @@ object CosmicOracleManager {
      * directly, and a map lookup that can miss is a worse contract for a value that must
      * always render.
      */
+    @kotlinx.serialization.Serializable
     data class DailyHoroscopeResult(
         val text: String,
         val loveScore: Float,

@@ -229,7 +229,8 @@ object PreGeneratedContent {
         // Daily transit readings by sign and day of the week
         val readingsForSign = dailyReadingsMatrix[sign] ?: emptyList()
         val template = if (readingsForSign.isNotEmpty()) {
-            readingsForSign[dayOfWeekIndex % readingsForSign.size]
+            val dynamicIndex = kotlin.math.abs((dayOfWeekIndex + (date.dayOfYear / 7)) % readingsForSign.size)
+            readingsForSign[dynamicIndex]
         } else {
             val whisper = cosmicWhisperForSign(sign, date)
             val baseGuidance = dailyGuidanceBySign[sign] ?: "Keep the day simple. Focus on what strengthens your purpose and choose one useful action you can complete today."
@@ -336,6 +337,587 @@ object PreGeneratedContent {
                 release = listOf("Self-criticism", "Rushing the harvest")
             )
         ),
+        "Gemini" to listOf(
+            DailyTransitTemplate(
+                text = "Dynamic mental agility and social connections characterize today's celestial atmosphere. A discussion before early afternoon opens doors to an inventive collaboration or fresh professional proposal. Clarify all project details in writing to ensure mutual enthusiasm stays grounded in realistic timelines. In personal connections, a lighthearted conversation bridges any recent distance. Dedicate 15 minutes tonight to an inspirational book or podcast outside your routine.",
+                why = "Mercury harmonizes with your solar third house of communication, sharpening conversational synthesis and intellectual timing.",
+                todo = "Reach out to one key contact you have been intending to message; organize your incoming correspondence early.",
+                mood = "Sparkling Curiosity",
+                embrace = listOf("Articulate dialogue", "Active curiosity"),
+                release = listOf("Scattered attention", "Premature commitments")
+            ),
+            DailyTransitTemplate(
+                text = "Intuitive contemplation and domestic harmony set the stage today. Organizing your digital files or living space will bring surprising mental clarity and lightness. At work, quiet focus behind the scenes will achieve far more than noisy group meetings. In romance, gentle vulnerability deepens trust; share what you truly need without over-explaining. Hydrate thoroughly and enjoy a calming herbal beverage before bed.",
+                why = "The Moon moves through your solar angle of inner equilibrium, balancing your lively intellect with steady emotional grounding.",
+                todo = "Declutter your desktop or workspace drawers; practice 5 minutes of intentional breathwork before evening rest.",
+                mood = "Quiet Insight",
+                embrace = listOf("Thoughtful stillness", "Domestic calm"),
+                release = listOf("Nervous restlessness", "Endless scrolling")
+            ),
+            DailyTransitTemplate(
+                text = "Courageous initiative and decisive career momentum highlight your day. You have the persuasive confidence to advocate for your ideas and secure buy-in from collaborators. Financial prospects are bright, particularly when you negotiate based on your unique versatility and skills. Celebrate small victories with someone close to you. Step outside for brisk midday movement to keep physical vitality running high.",
+                why = "Mars energizes your sector of executive action, granting decisive follow-through without cognitive hesitation.",
+                todo = "Send that proposal or pitch before 2 PM; take a 20-minute brisk walk outdoors to circulate energy.",
+                mood = "Bold Momentum",
+                embrace = listOf("Direct advocacy", "Decisive follow-through"),
+                release = listOf("Second-guessing", "Over-analyzing simple steps")
+            ),
+            DailyTransitTemplate(
+                text = "Curiosity, networking, and creative problem-solving peak under today's transits. A spontaneous idea or unexpected message sparks an exciting secondary project. Keep team discussions transparent and document action items clearly so nothing slips through the cracks. In love, shared laughter and witty banter restore a joyful spark. Spend unhurried time tonight engaging in a creative hobby.",
+                why = "Ruling planet Mercury forms a brilliant trine to your ascendant, illuminating pattern recognition and eloquent persuasion.",
+                todo = "Jot down three unconventional solutions to an ongoing dilemma; share a sincere compliment with a colleague.",
+                mood = "Creative Wit",
+                embrace = listOf("Playful problem-solving", "Clear documentation"),
+                release = listOf("Multitasking chaos", "Cutting others off")
+            ),
+            DailyTransitTemplate(
+                text = "Expansion, higher wisdom, and commercial fortune surround your pursuits today. An opportunity to learn a sophisticated skill or broaden your platform presents itself with promising long-term upside. In personal relationships, your generous optimism uplifts everyone in your presence. Financial planning favors sensible long-range investments over speculative quick-wins. Nourish your body with wholesome meals.",
+                why = "Jupiter casts an auspicious ray upon your sector of horizons, expanding your vision and fortuitous synchronicity.",
+                todo = "Outline your key milestones for the upcoming quarter; spend 15 minutes immersed in thoughtful longform reading.",
+                mood = "Expansive Vision",
+                embrace = listOf("Philosophical optimism", "Mentoring rising talent"),
+                release = listOf("Over-promising capacity", "Neglecting fine print")
+            ),
+            DailyTransitTemplate(
+                text = "Grace, artistic sensibility, and charming diplomacy open avenues that effort alone could not reach. Negotiations and collaborative ventures flow with remarkable mutual goodwill. In romance, tender appreciation and thoughtful gestures make this an exceptionally warm evening. Finances receive encouraging support through collaborative ventures or unexpected savings. Conclude your tasks on time to savor relaxing personal hours.",
+                why = "Venus elevates your angle of partnership, softening boundaries and cultivating magnetic resonance.",
+                todo = "Express heartfelt appreciation to a collaborator; create a serene, fragrant atmosphere for your evening wind-down.",
+                mood = "Harmonious Grace",
+                embrace = listOf("Warm diplomacy", "Aesthetic appreciation"),
+                release = listOf("Cynical detachment", "Flippant dismissals")
+            ),
+            DailyTransitTemplate(
+                text = "Disciplined mental focus and milestone consolidation anchor today's planetary currents. This is the optimal window to audit schedules, organize budgets, and finalize commitments. A senior advisor or seasoned mentor offers invaluable perspective if you ask directly. Personal life feels peaceful when you honor personal boundaries. Take time tonight to acknowledge how much mental progress you have cultivated.",
+                why = "Saturn grounds your solar houses, rewarding methodical patience, intellectual rigor, and structured follow-through.",
+                todo = "Complete your top analytical backlog task before midday; set your three essential priorities for the week ahead.",
+                mood = "Grounded Mastery",
+                embrace = listOf("Methodical patience", "Respecting healthy limits"),
+                release = listOf("Self-criticism", "Rushing the process")
+            )
+        ),
+        "Cancer" to listOf(
+            DailyTransitTemplate(
+                text = "A radiant day for creative expression, authentic leadership, and personal warmth. Superiors and peers notice your steady emotional authority and genuine care on an important initiative. In financial matters, conservative budgeting protects recent progress while keeping options open. Family and personal connections thrive when you create a warm, inviting space for honest dialogue. Protect your evening for a nourishing homemade meal.",
+                why = "The Sun illuminates your sector of self-worth and genuine joy, empowering you to share your unique gifts with confidence.",
+                todo = "Speak with calm conviction in group settings; prepare a nourishing meal with loved ones this evening.",
+                mood = "Radiant Warmth",
+                embrace = listOf("Authentic leadership", "Generous warmth"),
+                release = listOf("Hiding your light", "Defensive retreat")
+            ),
+            DailyTransitTemplate(
+                text = "Profound intuitive depth and emotional discernment guide your steps today. You will sense subtle undercurrents in conversations before words are even spoken—trust your instincts when navigating workplace or family dynamics. At work, behind-the-scenes planning yields superior results to rushing public announcements. Financial inflows look stable. Spend quiet evening time near water or in gentle reflection to restore vitality.",
+                why = "Ruling planet Moon glides through a sympathetic water trine, amplifying your empathetic radar and personal sanctuary.",
+                todo = "Protect 20 minutes for quiet meditation or reflective journaling; establish clear boundaries around your evening hours.",
+                mood = "Intuitive Sanctuary",
+                embrace = listOf("Empathetic wisdom", "Sanctuary protection"),
+                release = listOf("Absorbing others' anxiety", "Unspoken grievances")
+            ),
+            DailyTransitTemplate(
+                text = "Courageous resolve and purposeful energy invigorate your day. Where you previously hesitated out of consideration for others, you now find the steady conviction to set healthy, non-negotiable boundaries. Workplace projects receive a dynamic boost from your determined follow-through. In personal matters, direct honesty spoken with kindness clears away old ambiguities. Enjoy vigorous physical movement to channel energy.",
+                why = "Mars charges your sector of personal agency, providing protective fortitude and unwavering commitment to your needs.",
+                todo = "State a clear boundary calmly and without apology; dedicate 20 minutes to physical movement or brisk walking.",
+                mood = "Protective Strength",
+                embrace = listOf("Courageous clarity", "Healthy boundaries"),
+                release = listOf("Passive resentment", "Over-accommodating others")
+            ),
+            DailyTransitTemplate(
+                text = "Clear communication, financial organization, and practical agreements take center stage today. A discussion regarding shared expenses or contract terms leads to satisfying balance and security. Your mental clarity allows you to explain complex emotional or technical realities in soothing, accessible terms. Personal relationships bloom through heartfelt, unhurried conversations. Enjoy light reading or calming music tonight.",
+                why = "Mercury stimulates your second house of security and assets, favoring transparent agreements and measured communication.",
+                todo = "Review and balance your weekly finances; send a kind, validating message to someone who has supported you.",
+                mood = "Clear Serenity",
+                embrace = listOf("Financial clarity", "Compassionate articulation"),
+                release = listOf("Worrying about what-ifs", "Indirect hinting")
+            ),
+            DailyTransitTemplate(
+                text = "Expansion, philosophical clarity, and fortunate synchronicity illuminate your world today. An inspiring perspective on your long-term life path dissolves lingering doubts and elevates your spirit. In professional circles, your mentorship or supportive guidance earns deep loyalty from peers. Financial matters show encouraging signs of growth or pending validation. Step outside under open skies to expand your perspective.",
+                why = "Jupiter casts a beneficent ray into your solar ninth house, opening horizons of wisdom, optimism, and fortunate timing.",
+                todo = "Write down your grandest vision for the coming year; offer guidance or encouragement to someone younger or newer.",
+                mood = "Expansive Hope",
+                embrace = listOf("Spiritual faith", "Generous mentorship"),
+                release = listOf("Scarcity mindset", "Clinging to the familiar")
+            ),
+            DailyTransitTemplate(
+                text = "Sweet harmony, tender romance, and domestic comfort make today exceptionally nurturing. Intimate connections feel effortless, warm, and deeply reassuring as mutual appreciation flows freely. If working on a creative endeavor, stepping into a beautiful environment triggers immediate inspiration. Financial conditions are steady, with favorable timing for home comfort improvements. Celebrate love in all its forms.",
+                why = "Venus graces your relationship angle, softening all friction and surrounding you with genuine affection.",
+                todo = "Surround yourself with soft lighting and comforting scents; tell someone you love exactly why they matter to you.",
+                mood = "Tender Harmony",
+                embrace = listOf("Loving presence", "Sensory comfort"),
+                release = listOf("Holding old emotional armor", "Self-sacrificing")
+            ),
+            DailyTransitTemplate(
+                text = "Grounded discipline, patience, and unshakeable inner resilience define today's astrological weather. Methodically attending to your responsibilities creates a profound sense of self-respect and lasting security. A senior peer or family elder offers wise counsel that validates your trajectory. Health is strong when you honor consistent sleep and clean nutrition. Rest tonight knowing your foundations are solid.",
+                why = "Saturn anchors your foundational houses, rewarding steady devotion, patient boundaries, and enduring emotional maturity.",
+                todo = "Tackle one domestic or organizational task you've postponed; get to bed early with screen-free wind-down time.",
+                mood = "Steadfast Anchor",
+                embrace = listOf("Patient maturity", "Honoring your pace"),
+                release = listOf("Martyrdom complex", "Dwelling on the past")
+            )
+        ),
+        "Leo" to listOf(
+            DailyTransitTemplate(
+                text = "Magnificent vitality, natural authority, and creative brilliance shine brightly throughout your day. Superiors, clients, and peers look to your radiant presence for direction on a critical project. Business initiatives and administrative proposals gain favorable momentum under your confident advocacy. Personal relationships blossom when you share the spotlight and uplift others with generous compliments. Health is vigorous.",
+                why = "Ruling planet Sun illuminates your ascendant with golden clarity, magnifying executive stamina and personal charisma.",
+                todo = "Champion your top idea in your morning meeting; give sincere, public praise to a teammate.",
+                mood = "Radiant Majesty",
+                embrace = listOf("Generous leadership", "Magnanimous warmth"),
+                release = listOf("Needing constant applause", "Dominating discussions")
+            ),
+            DailyTransitTemplate(
+                text = "Introspective wisdom and emotional restoration take priority today. Stepping away from external demands to reflect quietly reveals an elegant solution to a long-standing challenge. In personal matters, deep empathy bridges any subtle misunderstandings with loved ones. Financial planning favors prudent consolidation rather than flashy spending. Take an unhurried evening walk under starlight to recharge your fiery spirit.",
+                why = "The Moon moves through your twelfth house of sanctuary, inviting restorative retreat and spiritual rejuvenation.",
+                todo = "Spend 15 minutes in silent contemplation or journaling; decline non-essential social commitments tonight.",
+                mood = "Quiet Dignity",
+                embrace = listOf("Spiritual depth", "Restorative solitude"),
+                release = listOf("FOMO anxiety", "Performative energy")
+            ),
+            DailyTransitTemplate(
+                text = "Audacious drive, athletic stamina, and competitive success dominate your astrological forecast. You have the raw courage to tackle the most demanding hurdle on your plate and see it through to completion. In career dealings, your decisive clarity disarms skeptics and secures key agreements. In romance, playful passion reignites joy and excitement. Channel surplus physical energy into a dedicated workout or brisk run.",
+                why = "Mars energizes your sector of executive ambition, fueling stamina, bold initiative, and courageous triumph.",
+                todo = "Conquer your most challenging deliverable before 1 PM; engage in 25 minutes of invigorating physical exercise.",
+                mood = "Unstoppable Drive",
+                embrace = listOf("Courageous boldness", "Direct accountability"),
+                release = listOf("Impatient temper", "Dismissing practical details")
+            ),
+            DailyTransitTemplate(
+                text = "Eloquent eloquence, sharp business strategy, and intellectual clarity define today's transits. A pitch, presentation, or negotiation delivered with genuine warmth wins enthusiastic support from decision-makers. In partnerships, transparent dialogue about shared responsibilities builds lasting alignment. Finances look promising, with a positive lead on a creative or secondary venture. Enjoy witty, stimulating conversation tonight.",
+                why = "Mercury activates your sector of creative communication, sharpening your persuasive rhetoric and commercial insight.",
+                todo = "Deliver your key message or pitch with poise; organize your digital files and priority calendar.",
+                mood = "Eloquent Impact",
+                embrace = listOf("Persuasive eloquence", "Clear collaboration"),
+                release = listOf("Dramatic exaggeration", "Ignoring constructive notes")
+            ),
+            DailyTransitTemplate(
+                text = "Expansive fortune, noble generosity, and professional expansion grace your path today. Recognition for past dedication arrives from an influential mentor or executive authority. In romance and friendships, your buoyant spirit creates an atmosphere of festive celebration wherever you go. Finances are favored for long-range investments and legacy planning. Share your good fortune with an encouraging word or gift.",
+                why = "Jupiter casts a majestic trine into your sector of recognition and higher wisdom, bestowing auspicious synchronicity.",
+                todo = "Celebrate a milestone achieved this month; mentor someone who admires your journey and craft.",
+                mood = "Golden Fortune",
+                embrace = listOf("Noble generosity", "Long-range mastery"),
+                release = listOf("Arrogant assumptions", "Careless expenditures")
+            ),
+            DailyTransitTemplate(
+                text = "Irresistible charm, artistic inspiration, and romantic warmth illuminate your world today. Connections with loved ones feel effortless, tender, and deeply celebratory. If navigating a creative project, your aesthetic instincts are operating at peak brilliance—trust your taste implicitly. Financial matters flow smoothly, with delightful perks or gifts indicated. Enjoy a glamorous, joyful dinner or cultural outing.",
+                why = "Venus highlights your sector of creative romance and beauty, drawing adoration and aesthetic abundance.",
+                todo = "Dress in a way that honors your regal confidence; plan a memorable evening date or celebration with close friends.",
+                mood = "Regal Romance",
+                embrace = listOf("Aesthetic brilliance", "Playful affection"),
+                release = listOf("Superficial posturing", "Taking loved ones for granted")
+            ),
+            DailyTransitTemplate(
+                text = "Disciplined leadership, patient structure, and legacy building anchor your energy today. This is the optimal window to review contractual commitments, organize finances, and solidify long-term goals. Your steady reliability inspires confidence in team members and family alike. Health is resilient when you protect your sleep architecture. Rest tonight with the deep satisfaction of work well done.",
+                why = "Saturn stabilizes your career foundations, rewarding methodical patience, ethical integrity, and structured excellence.",
+                todo = "Review your financial accounts and long-term milestones; complete one tangible task that brings order to your home.",
+                mood = "Architect of Legacy",
+                embrace = listOf("Disciplined patience", "Enduring craftsmanship"),
+                release = listOf("Prideful stubbornness", "Impatience with the process")
+            )
+        ),
+        "Virgo" to listOf(
+            DailyTransitTemplate(
+                text = "Superb analytical clarity, pragmatic problem-solving, and professional excellence highlight your day. You will effortlessly spot discrepancies and optimize workflows that had confused others for days. In personal conversations, balance sharp logic with genuine warmth—kindness will achieve far more than surgical precision. Finances remain solid as pending receivables or accounts settle smoothly. Maintain upright posture while working.",
+                why = "The Sun lights your sector of analytical craftsmanship and daily service, magnifying precision and mental clarity.",
+                todo = "Streamline one recurring workflow or spreadsheet before midday; take a conscious 5-minute stretch every two hours.",
+                mood = "Flawless Precision",
+                embrace = listOf("Pragmatic mastery", "Kind communication"),
+                release = listOf("Over-critiquing others", "Paralysis by analysis")
+            ),
+            DailyTransitTemplate(
+                text = "Communal support, collaborative breakthroughs, and shared vision define today's currents. An insightful discussion with trusted allies or teammates simplifies a complex initiative. In personal matters, open yourself to receiving practical help instead of carrying the entire burden alone. Financial planning benefits from conservative adjustments. Enjoy a calm, screen-free dinner that nourishes your digestive system.",
+                why = "The Moon moves through your eleventh house of community alliances, creating harmonious flow among trusted collaborators.",
+                todo = "Delegate one task to a capable collaborator; write down three things that went remarkably well today.",
+                mood = "Harmonious Alliance",
+                embrace = listOf("Gracious delegation", "Collaborative trust"),
+                release = listOf("Martyrdom instincts", "Micro-managing others")
+            ),
+            DailyTransitTemplate(
+                text = "Focused determination, physical stamina, and milestone breakthroughs propel you forward today. You have the energetic drive to tackle lingering administrative backlogs, organize physical spaces, and resolve technical issues decisively. In business, sticking to hard data gives you an unshakeable advantage. In love, practical acts of service speak volumes. Recharge with clean hydration and a brisk evening walk.",
+                why = "Mars charges your sector of daily craft and execution, granting tireless stamina and methodical victory.",
+                todo = "Clear your top three operational backlogs before 2 PM; prepare a nutrient-dense, home-cooked evening meal.",
+                mood = "Methodical Power",
+                embrace = listOf("Relentless execution", "Practical helpfulness"),
+                release = listOf("Workplace irritability", "Perfectionist anxiety")
+            ),
+            DailyTransitTemplate(
+                text = "Peak mental acuity, articulate writing, and strategic negotiations take center stage today. Ruling planet Mercury operates at maximum efficiency, making this the best day of the week for contracts, reports, and clear-eyed decisions. In relationships, an honest, transparent talk clears up a long-standing misunderstanding completely. Evening hours bring tranquil satisfaction through reading or creative study.",
+                why = "Ruling Mercury forms a pristine aspect to your ascendant, illuminating mental clarity and lucid synthesis.",
+                todo = "Draft and send your most critical correspondence before noon; tidy your digital folders and inbox.",
+                mood = "Lucid Mastery",
+                embrace = listOf("Articulate clarity", "Elegant simplification"),
+                release = listOf("Obsessive nitpicking", "Fretting over minor flaws")
+            ),
+            DailyTransitTemplate(
+                text = "Fortunate expansion, professional recognition, and collaborative prosperity surround your day. Influential decision-makers appreciate your reliability and thoroughness, potentially offering an expanded scope of authority. In personal connections, mutual generosity and emotional warmth deepen your bond. Financial investments in tools, education, or wellness yield outstanding long-term value. Savor a peaceful evening under the sky.",
+                why = "Jupiter casts an auspicious trine across your angle of professional mastery, opening doors of lasting abundance.",
+                todo = "Present your strategic findings to stakeholders; allocate a portion of your budget toward personal development.",
+                mood = "Abundant Validation",
+                embrace = listOf("Generous optimism", "Recognizing your worth"),
+                release = listOf("Imposter syndrome", "Excessive frugality")
+            ),
+            DailyTransitTemplate(
+                text = "Sensory grace, soothing aesthetics, and heartfelt affection soften your demanding routines today. Stepping away from productivity pressures to enjoy beautiful art, fragrant tea, or a walk in nature restores your soul. In romance, gentle vulnerability brings deep intimacy—allow someone to pamper you for a change. Finances flow smoothly, with unexpected savings or discounts indicated. Treat yourself with loving compassion.",
+                why = "Venus graces your solar sector of personal equilibrium, harmonizing mental focus with deep emotional pleasure.",
+                todo = "Indulge in a warm aromatic bath or calming tea ritual; accept a compliment gracefully without downplaying it.",
+                mood = "Serene Grace",
+                embrace = listOf("Sensory mindfulness", "Gentle self-love"),
+                release = listOf("Guilt over resting", "Self-deprecating humor")
+            ),
+            DailyTransitTemplate(
+                text = "Methodical consolidation, structural integrity, and unshakeable inner peace anchor your weekend. All the careful effort you invested over recent weeks now forms a stable, dependable foundation. In personal affairs, honoring your commitments on time brings profound mutual trust. Health is resilient when you maintain regular sleep and wholesome nutrition. Sleep deeply, knowing everything is in order.",
+                why = "Saturn reinforces your foundational structures, rewarding patient craft, unwavering consistency, and quiet excellence.",
+                todo = "Organize one high-use living space; set your top three realistic goals for the upcoming week.",
+                mood = "Tranquil Order",
+                embrace = listOf("Patient craftsmanship", "Unshakeable peace"),
+                release = listOf("Worrying about tomorrow", "Excessive vigilance")
+            )
+        ),
+        "Libra" to listOf(
+            DailyTransitTemplate(
+                text = "Elegance, diplomatic mastery, and profitable partnerships define your day. A collaborative initiative or joint venture makes remarkable progress when you facilitate balanced dialogue between differing perspectives. Financial gains through creative work, royalties, or secondary channels are indicated. In romance, heartfelt gestures and aesthetic harmony create an unforgettable spark. Health is sound; protect your energy from noisy environments.",
+                why = "The Sun lights up your eleventh house of community alliances and visionary projects, magnifying social grace and leadership.",
+                todo = "Facilitate a win-win agreement in your primary project; arrange fresh flowers or beautiful accents in your home.",
+                mood = "Diplomatic Elegance",
+                embrace = listOf("Equitable balance", "Social grace"),
+                release = listOf("People-pleasing hesitation", "Passive indecision")
+            ),
+            DailyTransitTemplate(
+                text = "Intuitive tact, professional poise, and emotional composure highlight your day. You will effortlessly navigate cross-functional workplace tensions by speaking with measured grace and calm neutrality. In personal connections, listening deeply to your partner's unspoken needs builds enduring trust. Financial matters favor conservative planning. Conclude your workday on time to enjoy unhurried personal stillness.",
+                why = "The Moon transits your Midheaven of public stature, endowing your words with intuitive authority and soothing presence.",
+                todo = "Listen attentively without immediately offering a fix; take 15 minutes of quiet time to center your heart before rest.",
+                mood = "Poised Authority",
+                embrace = listOf("Intuitive diplomacy", "Emotional composure"),
+                release = listOf("Internalizing others' drama", "Avoiding necessary conflict")
+            ),
+            DailyTransitTemplate(
+                text = "Decisive initiative, passionate conviction, and bold relationship clarity energize your day. Where you previously hesitated to disrupt artificial peace, you now find the courage to express your authentic needs cleanly and without apology. At work, taking the lead on a stagnant project breaks through the impasse instantly. Personal magnetism is at an all-time high. Enjoy vigorous movement to keep stamina vibrant.",
+                why = "Mars energizes your partnership axis, demanding authentic truth-telling over surface-level compromise.",
+                todo = "Address one delicate topic directly and warmly; engage in 20 minutes of rhythmic cardio or dance.",
+                mood = "Courageous Truth",
+                embrace = listOf("Decisive boundaries", "Authentic passion"),
+                release = listOf("Faux harmony", "Resentful acquiescence")
+            ),
+            DailyTransitTemplate(
+                text = "Intellectual equilibrium, articulate negotiations, and brilliant aesthetic design peak today. You can spot the exact balance point in contractual language or design aesthetics that satisfies all stakeholders. In romance, witty banter and mutual intellectual curiosity reignite shared joy. Finances look favorable for acquiring lasting, well-crafted essentials. Spend the evening indulging in fine music or poetry.",
+                why = "Mercury sharpens your ninth house of higher ideas and legal balance, favoring clean contracts and lucid synthesis.",
+                todo = "Finalize terms on an important agreement before midday; write a thoughtful note to an admired collaborator.",
+                mood = "Harmonious Intellect",
+                embrace = listOf("Lucid communication", "Artistic discrimination"),
+                release = listOf("Over-thinking choices", "Sugar-coating tough facts")
+            ),
+            DailyTransitTemplate(
+                text = "Auspicious growth, legal validation, and expansive prosperity surround your endeavors today. A mentor, partner, or business associate offers valuable resources that elevate your creative trajectory. In personal relationships, generous goodwill bridges any recent divides—be the first to offer an encouraging perspective. Financial prospects look remarkably bright. Step out under open skies to absorb the universe's abundant flow.",
+                why = "Jupiter casts a beneficent ray into your sector of horizons, expanding your vision, fortune, and relational blessings.",
+                todo = "Map out your next artistic or professional milestone; express gratitude to those who open doors for you.",
+                mood = "Fortunate Abundance",
+                embrace = listOf("Expansive gratitude", "Cultivating mentors"),
+                release = listOf("False modesty", "Doubting your deservingness")
+            ),
+            DailyTransitTemplate(
+                text = "Radiant magnetism, tender romance, and sublime artistic inspiration define today's astrological weather. Ruling planet Venus showers your sign in grace, drawing admirers, creative epiphanies, and heartfelt affection with effortless ease. Connections with loved ones feel tender, joyful, and deeply restorative. Financial benefits or delightful gifts arrive unexpectedly. Treat yourself to sensory beauty and loving kindness.",
+                why = "Ruling planet Venus radiates at peak strength in your ascendant, illuminating your natural charm, aesthetic genius, and love.",
+                todo = "Express heartfelt affection to someone special; dress in colors and fabrics that make you feel truly luminous.",
+                mood = "Luminous Allure",
+                embrace = listOf("Aesthetic genius", "Tender affection"),
+                release = listOf("Self-deprecating thoughts", "Codependent tendencies")
+            ),
+            DailyTransitTemplate(
+                text = "Disciplined self-care, healthy boundaries, and foundational stability anchor your weekend. This is the optimal window to organize domestic spaces, establish financial budgets, and set firm limits around your personal availability. True peace comes from honoring your internal equilibrium rather than pleasing everyone else. Health is resilient; honor your body with deep, uninterrupted rest tonight.",
+                why = "Saturn anchors your foundational fourth house, rewarding emotional maturity, patient boundaries, and structured inner peace.",
+                todo = "Declutter your living sanctuary; set firm boundaries on your work devices starting early this evening.",
+                mood = "Grounded Equilibrium",
+                embrace = listOf("Firm boundaries", "Honoring your needs"),
+                release = listOf("Guilt over saying no", "Over-extending your time")
+            )
+        ),
+        "Scorpio" to listOf(
+            DailyTransitTemplate(
+                text = "Strategic authority, executive breakthroughs, and unyielding focus highlight your day. You have the razor-sharp discernment to solve complex logistical or technical problems that baffled others. Keep confidential business strategies private until execution is complete. In relationships, genuine emotional vulnerability spoken with calm honesty opens the door to profound intimacy. Financial conditions remain strong and steady.",
+                why = "The Sun lights your solar tenth house of achievement, spotlighting your competence and commanding respect from peers.",
+                todo = "Deliver your key deliverable with quiet confidence; practice 5 minutes of focused breathwork before high-stakes talks.",
+                mood = "Strategic Mastery",
+                embrace = listOf("Quiet authority", "Strategic timing"),
+                release = listOf("Premature disclosure", "Unnecessary suspicion")
+            ),
+            DailyTransitTemplate(
+                text = "Visionary intuition, spiritual discernment, and emotional renewal set the tone today. A hunch regarding an investment, career pivot, or personal connection proves remarkably accurate—honor your inner knowing. At work, behind-the-scenes research yields valuable leverage. In love, deep empathy dissolves old defenses and restores passionate closeness. Conclude your day with relaxing music or quiet contemplation near water.",
+                why = "The Moon moves through a sympathetic water trine in your ninth house, granting uncanny foresight and profound emotional peace.",
+                todo = "Write down your intuitive impressions before acting; enjoy an unhurried, screen-free dinner with someone you trust.",
+                mood = "Profound Insight",
+                embrace = listOf("Intuitive trust", "Emotional regeneration"),
+                release = listOf("Brooding on the past", "Refusing to forgive")
+            ),
+            DailyTransitTemplate(
+                text = "Unstoppable drive, transformative courage, and competitive dominance energize your day. Ruling planet Mars grants you the stamina to break through barriers and complete ambitious tasks that require fearless determination. In professional negotiations, your conviction inspires confidence; just make sure to confirm all commitments in writing. Physical energy is surging—channel it into an intense workout or outdoor run.",
+                why = "Ruling planet Mars charges your sector of personal power, giving you the force to conquer obstacles decisively.",
+                todo = "Tackle the single most intimidating task on your agenda before noon; engage in 25 minutes of vigorous physical movement.",
+                mood = "Fierce Resolve",
+                embrace = listOf("Fearless courage", "Decisive breakthrough"),
+                release = listOf("Controlling every detail", "Harboring grudges")
+            ),
+            DailyTransitTemplate(
+                text = "Confidential communications, financial auditing, and strategic negotiations take center stage today. Your penetrating mind spots details, fine-print clauses, and hidden synergies that others completely missed. In partnerships, clear agreements regarding shared resources prevent future confusion. In romance, quiet, honest conversations forge unshakeable bonds. Evening is ideal for deep investigative reading or journaling.",
+                why = "Mercury activates your eighth house of shared assets and strategic insight, favoring shrewd analysis and transparent agreements.",
+                todo = "Review contractual terms and financial balances thoroughly; clear digital clutter and old message archives.",
+                mood = "Penetrating Clarity",
+                embrace = listOf("Thorough investigation", "Transparent agreements"),
+                release = listOf("Cynical paranoia", "Holding back honest feelings")
+            ),
+            DailyTransitTemplate(
+                text = "Creative brilliance, passionate romance, and expansive fortune bless your path today. An innovative idea regarding your creative portfolio or commercial venture receives enthusiastic validation. In love, your magnetic presence inspires deep devotion and joyful passion. Financial prospects are bright, particularly when backed by your disciplined expertise. Celebrate life's magic with someone who truly appreciates your depth.",
+                why = "Jupiter casts an auspicious trine into your solar fifth house, unlocking floods of creative joy and romantic fortune.",
+                todo = "Dedicate an hour to a passionate personal project; express sincere appreciation to someone who honors your soul.",
+                mood = "Passionate Triumph",
+                embrace = listOf("Creative ecstasy", "Magnanimous trust"),
+                release = listOf("Fear of vulnerability", "Emotional scarcity")
+            ),
+            DailyTransitTemplate(
+                text = "Healing grace, intimate understanding, and profound renewal soften your world today. Releasing past resentments acts like an instant weight lifted from your spirit, recharging your vitality immediately. In personal relationships, tender trust and emotional safety make this an exceptionally nourishing evening. Financial matters flow smoothly, with unexpected perks or savings indicated. Treat yourself with deep compassion.",
+                why = "Venus graces your sector of intimate transformation, melting old barriers and inviting profound emotional abundance.",
+                todo = "Practice conscious forgiveness of an old slight; create a peaceful, softly-lit sanctuary for your evening wind-down.",
+                mood = "Sacred Healing",
+                embrace = listOf("Vulnerable trust", "Emotional release"),
+                release = listOf("Clinging to past wounds", "Self-protective isolation")
+            ),
+            DailyTransitTemplate(
+                text = "Mental fortitude, methodical planning, and structural mastery anchor your weekend. All the strategic ground you claimed over recent weeks now settles into an unshakeable fortress of progress. This is the optimal window to organize weekly schedules, review financial portfolios, and establish firm boundaries. Health is robust when you honor regular sleep cycles. Rest tonight with unshakeable peace.",
+                why = "Saturn stabilizes your third house of intellect, rewarding disciplined thinking, clear boundaries, and methodical patience.",
+                todo = "Finalize your top three strategic milestones for the coming week; enjoy an early, screen-free night of deep rest.",
+                mood = "Unshakeable Citadel",
+                embrace = listOf("Disciplined patience", "Emotional self-sovereignty"),
+                release = listOf("Ruminating on problems", "Premature panic")
+            )
+        ),
+        "Sagittarius" to listOf(
+            DailyTransitTemplate(
+                text = "Expansive vision, joyful optimism, and fortuitous timing define your astrological climate today. An exciting opportunity regarding higher education, international collaboration, or long-term investments presents itself with tremendous potential. Your infectious enthusiasm inspires collaborators and family members alike. Financial conditions look promising, though budgeting for upcoming travel is wise. Spend time outside under open skies to expand your spirit.",
+                why = "The Sun illuminates your ninth house of higher horizons, casting bright illumination on your grandest life aspirations.",
+                todo = "Map out your next three-month adventure or learning milestone; share an uplifting perspective in team discussions.",
+                mood = "Expansive Optimism",
+                embrace = listOf("Philosophical vision", "Infectious joy"),
+                release = listOf("Careless over-promising", "Neglecting operational details")
+            ),
+            DailyTransitTemplate(
+                text = "Financial discernment, intuitive clarity, and joint resource strategy take priority today. A thoughtful discussion regarding shared investments, insurance, or commercial terms reveals a profitable path forward. In personal matters, listening to a partner's quiet concerns deepens emotional security. At work, steady research behind the scenes beats impulsive launches. Hydrate thoroughly and enjoy a calming evening at home.",
+                why = "The Moon moves through your eighth house of shared resources, granting sharp intuitive instincts around wealth and trust.",
+                todo = "Audit your shared expenses or recurring subscriptions; take 10 minutes of quiet breathing to center your thoughts.",
+                mood = "Grounded Insight",
+                embrace = listOf("Financial strategy", "Empathetic listening"),
+                release = listOf("Impulsive expenditures", "Evading serious talks")
+            ),
+            DailyTransitTemplate(
+                text = "Dynamic energy, creative courage, and athletic vitality surge through your chart today. You have the fiery stamina to champion an ambitious pitch, initiate a bold creative venture, and tackle physical hurdles with joy. In romance, playful banter and spontaneous adventure create a thrilling spark. Channel your high spirits into an invigorating outdoor workout or sporting activity.",
+                why = "Mars charges your sector of passionate action, giving you the courage and vitality to conquer ambitious frontiers.",
+                todo = "Launch that bold idea or pitch before midday; spend 30 minutes in vigorous physical activity outdoors.",
+                mood = "Fiery Velocity",
+                embrace = listOf("Audacious initiative", "Joyful spontaneity"),
+                release = listOf("Blunt tactlessness", "Abandoning tasks halfway")
+            ),
+            DailyTransitTemplate(
+                text = "Lucid dialogue, strategic negotiations, and relationship harmony take center stage today. In business partnerships, clear expectations set early will keep morale high and misunderstandings zero. In love, a frank, humorous conversation resolves a lingering ambiguity instantly. Financial prospects look favorable for joint agreements. Conclude your workday on time to enjoy witty conversation with friends.",
+                why = "Mercury activates your seventh house of partnership, promoting balanced agreements and transparent communication.",
+                todo = "Send clear follow-up notes after all key discussions; invite your partner or close friend to an engaging conversation.",
+                mood = "Transparent Flow",
+                embrace = listOf("Clear communication", "Balanced agreements"),
+                release = listOf("Exaggerating facts", "Speaking over others")
+            ),
+            DailyTransitTemplate(
+                text = "Grand blessings, noble generosity, and commercial expansion shower your day with auspicious grace. Ruling planet Jupiter radiates benevolence across your chart, opening doors of opportunity and uplifting everyone in your orbit. Influential peers seek your philosophical guidance on major decisions. Finances look remarkably strong. Celebrate your progress and share your abundance through generous encouragement.",
+                why = "Ruling planet Jupiter casts a magnificent aspect upon your ascendant, opening golden doors of fortune and serendipity.",
+                todo = "Celebrate a major milestone achieved recently; mentor a rising peer who could benefit from your wisdom.",
+                mood = "Golden Abundance",
+                embrace = listOf("Magnanimous generosity", "Unwavering faith"),
+                release = listOf("Arrogant complacency", "Reckless over-extension")
+            ),
+            DailyTransitTemplate(
+                text = "Social fellowship, charming camaraderie, and romantic warmth illuminate your world today. Group gatherings, celebratory dinners, and communal collaborations feel effortless, uplifting, and deeply fun. If navigating an artistic block, stepping into a lively social or cultural setting will trigger instant inspiration. Finances stabilize as an anticipated payment clears smoothly. Enjoy a festive, memorable evening.",
+                why = "Venus elevates your sector of friendships and communal joy, surrounding you with genuine affection and laughter.",
+                todo = "Organize a spontaneous dinner or gathering with close friends; express sincere gratitude to someone who uplifts you.",
+                mood = "Joyful Camaraderie",
+                embrace = listOf("Warm fellowship", "Cultural appreciation"),
+                release = listOf("Aloof detachment", "Taking friends for granted")
+            ),
+            DailyTransitTemplate(
+                text = "Pragmatic discipline, financial consolidation, and steady foundations anchor your weekend. Balancing your grand visions with methodical budgeting and organized routines brings immense peace of mind. A seasoned elder or financial advisor provides invaluable perspective if you ask directly. Personal life is tranquil when commitments are honored faithfully. Sleep deeply with the knowledge that your future is secure.",
+                why = "Saturn stabilizes your second house of wealth, rewarding patient discipline, steady savings, and grounded mastery.",
+                todo = "Review your financial accounts and set an intentional savings goal; complete one tangible domestic chore.",
+                mood = "Grounded Sovereign",
+                embrace = listOf("Patient discipline", "Honoring commitments"),
+                release = listOf("Restless impatience", "Financial impulsiveness")
+            )
+        ),
+        "Capricorn" to listOf(
+            DailyTransitTemplate(
+                text = "Formidable resilience, executive mastery, and milestone breakthroughs define your day. Hard work invested over previous months now receives tangible validation from senior decision-makers and clients. In business, your methodical preparation gives you an unshakeable advantage in any negotiation. Personal connections thrive when you offer practical support and quiet warmth. Take 15 minutes tonight to unwind without work thoughts.",
+                why = "The Sun illuminates your sector of transformative achievement, magnifying your strategic authority and executive stamina.",
+                todo = "Finalize your top work deliverable before 2 PM; practice 5 minutes of measured breathing before important calls.",
+                mood = "Executive Mastery",
+                embrace = listOf("Strategic timing", "Quiet authority"),
+                release = listOf("Micromanagement", "Cold emotional detachment")
+            ),
+            DailyTransitTemplate(
+                text = "Partnership harmony, empathetic dialogue, and shared goals take center stage today. In business or personal ventures, listening attentively to your collaborator's perspective reveals a creative compromise that benefits both sides. In romance, gentle vulnerability deepens intimacy—let down your guard and share what brings you peace. Financial matters favor conservative long-term investments. Enjoy a tranquil dinner with loved ones.",
+                why = "The Moon transits your seventh house of partnership, softening boundaries and cultivating mutual loyalty and trust.",
+                todo = "Invite your partner or top collaborator to share their thoughts first; enjoy an unhurried, home-cooked evening meal.",
+                mood = "Harmonious Trust",
+                embrace = listOf("Empathetic partnership", "Loyal collaboration"),
+                release = listOf("Defensive walls", "Assuming the worst")
+            ),
+            DailyTransitTemplate(
+                text = "Dynamic energy, domestic upgrades, and purposeful action invigorate your day. You have the stamina to clear stubborn backlogs, streamline physical spaces, and resolve complex administrative hurdles with calm efficiency. In family life, taking the initiative on a shared responsibility restores harmony completely. Health is vigorous; engage in physical stretching or strength exercise to maintain stamina.",
+                why = "Mars charges your foundational fourth house, providing determined energy to fortify your home, physical vitality, and boundaries.",
+                todo = "Tackle the most demanding organizational task on your plate; engage in 20 minutes of physical stretching or exercise.",
+                mood = "Purposeful Drive",
+                embrace = listOf("Decisive action", "Fortifying foundations"),
+                release = listOf("Internalizing stress", "Curt impatience with family")
+            ),
+            DailyTransitTemplate(
+                text = "Sharp analytical acumen, streamlined workflows, and clear contracts peak under today's transits. Your meticulous attention to detail allows you to catch errors and optimize operational processes with remarkable precision. In professional meetings, concise, data-driven presentations earn immediate respect. Financial inflows look steady, with a positive update on a pending contract. Evening brings peace when you step away from screens.",
+                why = "Mercury activates your sixth house of craftsmanship and systems, favoring operational excellence and clear documentation.",
+                todo = "Audit your weekly deliverables and documentation; declutter your workspace before leaving your desk.",
+                mood = "Pragmatic Precision",
+                embrace = listOf("Operational excellence", "Clear documentation"),
+                release = listOf("Perfectionist paralysis", "Overworking beyond limits")
+            ),
+            DailyTransitTemplate(
+                text = "Wealth expansion, commercial blessings, and structural triumph surround your pursuits today. An investment, real estate milestone, or business project yields encouraging evidence of enduring growth. In personal relationships, your steadfast loyalty makes you an unshakeable anchor for those you care about. Financial planning favors building generational security. Take time under the open sky to appreciate how far you have climbed.",
+                why = "Jupiter casts an auspicious trine into your sector of tangible assets and security, expanding your long-term prosperity.",
+                todo = "Celebrate a milestone achieved through patient discipline; review your budget for upcoming capital investments.",
+                mood = "Prosperous Stature",
+                embrace = listOf("Generous leadership", "Long-range vision"),
+                release = listOf("Scarcity fears", "All-work-no-play mindset")
+            ),
+            DailyTransitTemplate(
+                text = "Career prestige, diplomatic elegance, and magnetic respect define today's astrological weather. Influential peers and leadership recognize your poise, dependable integrity, and exceptional taste. In romance, heartfelt appreciation and reliable follow-through build unshakeable emotional security. Financial matters flow smoothly, with unexpected perks or savings indicated. Treat yourself with loving dignity.",
+                why = "Venus illuminates your Midheaven of career reputation, bestowing charm, diplomatic grace, and professional acclaim.",
+                todo = "Accept congratulations or praise with graceful dignity; create a soothing, beautiful environment for your evening wind-down.",
+                mood = "Diplomatic Prestige",
+                embrace = listOf("Professional poise", "Aesthetic refinement"),
+                release = listOf("Rigid self-denial", "Dismissing emotional needs")
+            ),
+            DailyTransitTemplate(
+                text = "Sovereign mastery, patient discipline, and enduring resilience anchor your weekend. Ruling planet Saturn rewards your unwavering consistency with profound peace of mind and tangible stability. This is the optimal window to review long-term roadmaps, organize financial records, and honor personal boundaries. Health is robust when you prioritize deep, restorative sleep tonight.",
+                why = "Ruling planet Saturn anchors your ascendant, bestowing quiet authority, unshakeable stamina, and enduring wisdom.",
+                todo = "Reflect on the major milestones you have conquered this year; get to bed early with screen-free relaxation.",
+                mood = "Sovereign Anchor",
+                embrace = listOf("Patient mastery", "Unshakeable integrity"),
+                release = listOf("Harsh self-criticism", "Rushing the harvest")
+            )
+        ),
+        "Aquarius" to listOf(
+            DailyTransitTemplate(
+                text = "Innovative vision, intellectual brilliance, and collaborative insight highlight your day. You will spot unconventional patterns and technological solutions that bypass stale bureaucratic hurdles effortlessly. In business partnerships, transparent dialogue about shared vision keeps team enthusiasm running high. In romance, a spontaneous, intellectually stimulating date sparks joyful closeness. Step outside midday to give your mind spacious breathing room.",
+                why = "The Sun lights your seventh house of visionary partnership, bringing inspiring allies and collaborative breakthroughs.",
+                todo = "Share your most unconventional idea with a trusted collaborator; step away from screens for a 15-minute midday walk.",
+                mood = "Visionary Spark",
+                embrace = listOf("Original solutions", "Intellectual equality"),
+                release = listOf("Aloof contrarianism", "Impatience with convention")
+            ),
+            DailyTransitTemplate(
+                text = "Mindful routines, bodily wellness, and ergonomic harmony take priority today. Streamlining your daily schedule and eliminating digital clutter creates an immediate sense of mental liberation. In personal connections, your empathetic support offers comfort to a friend navigating uncertainty. Financial planning favors prudent, automated savings. Conclude your evening with light reading or calming meditation.",
+                why = "The Moon transits your sixth house of daily craft and vitality, guiding you to anchor your inventive mind in clean routines.",
+                todo = "Automate or simplify one repetitive daily task; enjoy a nutritious, wholesome dinner away from glowing screens.",
+                mood = "Streamlined Calm",
+                embrace = listOf("Mindful wellness", "Practical simplification"),
+                release = listOf("Over-thinking systems", "Neglecting bodily needs")
+            ),
+            DailyTransitTemplate(
+                text = "Electrifying momentum, courageous advocacy, and rapid creative synthesis propel you forward. You have the fearless drive to champion progressive ideas, publish thought leadership, and rally collaborators behind a noble cause. In career matters, quick cognitive agility helps you resolve sudden changes with composure. Channel your abundant mental energy into dedicated writing or an intense workout.",
+                why = "Mars energizes your third house of communication, granting sharp persuasion, rapid execution, and bold advocacy.",
+                todo = "Publish that article, post, or pitch before 1 PM; engage in 25 minutes of brisk outdoor exercise to release tension.",
+                mood = "Electrifying Drive",
+                embrace = listOf("Bold advocacy", "Authentic expression"),
+                release = listOf("Argumentative rebelliousness", "Scattered priorities")
+            ),
+            DailyTransitTemplate(
+                text = "Creative breakthroughs, playful brainstorming, and intellectual agility take center stage today. An innovative idea regarding your home, portfolio, or technological setup proves both elegant and functional. In personal relationships, shared curiosity and witty banter restore a joyful spark. Finances look promising, with an encouraging signal regarding a collaborative venture. Evening hours bring deep creative satisfaction.",
+                why = "Mercury activates your fifth house of creative expression, unlocking floods of ingenious ideas and playful banter.",
+                todo = "Sketch or write down an inventive concept that arrived out of nowhere; compliment someone on their original thinking.",
+                mood = "Ingenious Play",
+                embrace = listOf("Creative originality", "Playful wit"),
+                release = listOf("Over-intellectualizing feelings", "Sarcastic detachment")
+            ),
+            DailyTransitTemplate(
+                text = "Expansive community fortune, visionary alliances, and collective blessing surround your day. An open-source initiative, community project, or professional network opens extraordinary doors for your unique voice. In personal connections, your broad-minded generosity uplifts everyone around you. Financial conditions are favorable for long-range, forward-looking investments. Celebrate life's magic with fellow dreamers.",
+                why = "Jupiter casts an auspicious glow across your sector of community and visionary networks, multiplying collective reach.",
+                todo = "Connect with an innovative community or group; write down your boldest vision for collective human elevation.",
+                mood = "Collective Elevation",
+                embrace = listOf("Broad-minded generosity", "Inspiring community"),
+                release = listOf("Cynical disillusionment", "Elitist isolation")
+            ),
+            DailyTransitTemplate(
+                text = "Philosophical inspiration, cross-cultural charm, and romantic resonance grace your world today. Exploring new concepts, art forms, or international perspectives triggers profound creative clarity. In love, deep emotional connection blooms through shared ideals and mutual intellectual respect. Financial matters flow smoothly, with unexpected savings or gift benefits indicated. Treat yourself to inspiring cultural experiences.",
+                why = "Venus elevates your ninth house of higher wisdom, bringing aesthetic beauty, harmonious connections, and philosophical grace.",
+                todo = "Immerse yourself in a book or documentary outside your usual genre; express heartfelt affection to someone special.",
+                mood = "Philosophical Grace",
+                embrace = listOf("Expansive curiosity", "Heartfelt idealism"),
+                release = listOf("Dogmatic theories", "Emotional detachment")
+            ),
+            DailyTransitTemplate(
+                text = "Quiet internal alignment, strategic discipline, and long-range consolidation anchor your weekend. Stepping into peaceful solitude to review your technological and personal roadmap will leave your spirit deeply grounded. In personal life, respecting your need for spacious downtime restores mental vitality completely. Health is resilient; honor your body with deep, uninterrupted rest tonight.",
+                why = "Saturn anchors your twelfth house of inner mastery, rewarding contemplative stillness, firm boundaries, and structured rest.",
+                todo = "Audit your weekly tech habits and set screen-free windows; complete one tangible chore that restores physical order.",
+                mood = "Contemplative Peace",
+                embrace = listOf("Restorative solitude", "Long-range vision"),
+                release = listOf("Mental exhaustion", "Guilt over taking downtime")
+            )
+        ),
+        "Pisces" to listOf(
+            DailyTransitTemplate(
+                text = "Creative purpose, practical craftsmanship, and intuitive vitality highlight your day. You will effortlessly direct your compassionate vision into organized, tangible outcomes that benefit everyone involved. In professional tasks, following your calm instincts guides you through complex interpersonal undercurrents smoothly. Financial situation improves steadily as pending matters settle favorably. Take time this evening for deep hydration and restorative rest.",
+                why = "The Sun illuminates your sector of daily service and craft, helping you anchor your mystical vision in organized execution.",
+                todo = "Complete your top practical priority before early afternoon; enjoy 10 minutes of quiet visualization before dinner.",
+                mood = "Grounded Vision",
+                embrace = listOf("Tangible artistry", "Calm discernment"),
+                release = listOf("Drifting into escapism", "Absorbing others' worry")
+            ),
+            DailyTransitTemplate(
+                text = "Luminous creative inspiration, romantic tenderness, and empathetic depth set the tone today. A breakthrough regarding an artistic project, musical interest, or personal decision arrives in quiet moments. In romance and close friendships, warmth and compassionate listening create unshakeable emotional harmony. Financial planning favors patient security. Spend unhurried evening time near water or in creative contemplation.",
+                why = "The Moon moves through a sympathetic water trine in your fifth house of joy, unlocking creative inspiration and romantic harmony.",
+                todo = "Dedicate 20 minutes to an artistic or musical endeavor; express tender gratitude to someone who protects your peace.",
+                mood = "Luminous Serenity",
+                embrace = listOf("Artistic inspiration", "Tender compassion"),
+                release = listOf("Self-sacrificing patterns", "Second-guessing your feelings")
+            ),
+            DailyTransitTemplate(
+                text = "Courageous financial clarity, material grounding, and purposeful determination invigorate your day. You find the quiet confidence to state your professional worth, send pending invoices, and protect your material interests decisively. In relationships, direct honesty spoken with warmth dissolves lingering doubts. Physical energy is resilient—enjoy a brisk nature walk or mindful movement to ground your spirit.",
+                why = "Mars charges your second house of value and income, granting determined follow-through and healthy self-worth boundaries.",
+                todo = "Follow up on a financial or contractual matter with calm confidence; engage in 20 minutes of grounding physical exercise.",
+                mood = "Grounded Worth",
+                embrace = listOf("Financial sovereignty", "Healthy self-advocacy"),
+                release = listOf("Undervaluing your gifts", "Hesitating to ask for your worth")
+            ),
+            DailyTransitTemplate(
+                text = "Heart-centered dialogue, relationship clarity, and diplomatic understanding take center stage today. In partnerships, transparent and gentle communication resolves a past misunderstanding with effortless grace. A business collaborator or trusted friend offers wise advice that simplifies an ongoing project. In romance, sweet conversations restore deep emotional trust. Evening hours bring tranquil satisfaction.",
+                why = "Mercury activates your seventh house of partnership, promoting clear, empathetic communication and balanced agreements.",
+                todo = "Initiate an honest, heart-to-heart conversation with a collaborator or loved one; write down three things you are grateful for.",
+                mood = "Empathetic Clarity",
+                embrace = listOf("Heart-centered dialogue", "Transparent agreements"),
+                release = listOf("Indirect communication", "Bottling up feelings")
+            ),
+            DailyTransitTemplate(
+                text = "Auspicious spiritual synchronicity, creative expansion, and fortunate timing shower your day. Ruling planet Jupiter casts a radiant glow across your chart, blessing your intuition and guiding you toward serendipitous encounters. Professional and personal ventures backed by your genuine compassion receive warm validation. Financial inflows look promising. Step outside to breathe deeply and celebrate the cosmos's abundant flow.",
+                why = "Ruling planet Jupiter casts a magnificent aspect upon your ascendant, opening golden doors of intuitive wisdom and luck.",
+                todo = "Trust a strong intuitive nudge regarding a personal decision; share an encouraging, uplifting word with a peer.",
+                mood = "Mystical Fortune",
+                embrace = listOf("Intuitive trust", "Generous compassion"),
+                release = listOf("Imposter syndrome", "Worrying about external validation")
+            ),
+            DailyTransitTemplate(
+                text = "Deep emotional healing, intimate trust, and transformative tenderness define today's astrological weather. Releasing old emotional burdens acts like a sacred breath of fresh air, filling your heart with serene peace. In romance, profound soul-level bonding creates an unforgettable atmosphere of mutual sanctuary. Financial conditions flow smoothly, with unexpected perks or savings indicated. Treat yourself with loving tenderness.",
+                why = "Venus graces your eighth house of intimate transformation, surrounding you with deep emotional safety and affection.",
+                todo = "Take a soothing, aromatic bath or tea ritual; tell someone you deeply care about how much they mean to you.",
+                mood = "Sacred Sanctuary",
+                embrace = listOf("Vulnerable intimacy", "Emotional rejuvenation"),
+                release = listOf("Guarded cynicism", "Fear of letting love in")
+            ),
+            DailyTransitTemplate(
+                text = "Disciplined boundaries, personal sovereignty, and unshakeable inner peace anchor your weekend. Methodically protecting your time and space allows your sensitive spirit to recharge completely. A senior mentor or spiritual elder offers comforting counsel that validates your life journey. Health is strong when you honor consistent, screen-free sleep routines. Rest tonight with unshakeable serenity.",
+                why = "Saturn anchors your first house of self, empowering you to hold firm, loving boundaries and build lasting peace.",
+                todo = "Declutter your sleeping sanctuary; enjoy an unhurried, screen-free evening of meditation or restorative music.",
+                mood = "Serene Sovereign",
+                embrace = listOf("Loving boundaries", "Sacred rest"),
+                release = listOf("Over-extending your energy", "Guilt over taking solitude")
+            )
+        )
+,
         "Taurus" to listOf(
             DailyTransitTemplate(
                 text = "Steady, grounding energy highlights your financial and career sectors today. A long-awaited project or financial transaction receives encouraging validation from decision-makers. In partnerships, practical support speaks louder than grandiose promises—cook a wholesome meal or assist with a practical matter. Physical health is strong, but avoid skipping meals during busy hours. Evening brings profound peace when you step away from productivity pressures.",

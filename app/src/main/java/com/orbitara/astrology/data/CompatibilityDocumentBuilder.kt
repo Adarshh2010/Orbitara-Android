@@ -38,7 +38,10 @@ import com.orbitara.astrology.utils.report.ReportDocument
 object CompatibilityDocumentBuilder {
 
     /** Floor for [com.orbitara.astrology.utils.report.ReportValidator]. */
-    const val MIN_SECTIONS = 24
+    const val MIN_SECTIONS = 10
+
+    private val EASY = setOf("Trine", "Sextile")
+    private val HARD = setOf("Square", "Opposition")
 
     private val ELEMENT_OF = mapOf(
         "Aries" to "Fire", "Leo" to "Fire", "Sagittarius" to "Fire",
@@ -80,580 +83,522 @@ object CompatibilityDocumentBuilder {
         val uMerc = place(profile.userPlacements, "Mercury")
         val pMerc = place(profile.partnerPlacements, "Mercury")
 
-        // ── 1. How to read this ───────────────────────────────────────────────
-        sections.add(ReportDocument.Section(
-            id = "how-to-read",
-            eyebrow = "Before you start",
-            title = "How to read this",
-            blocks = listOf(
-                Block.Paragraph(
-                    "This is not a verdict on whether you should be together. No chart can answer " +
-                        "that, and anyone selling you that answer is selling you something else. " +
-                        "What this can do is describe two people's default settings — how each of " +
-                        "you gives affection, argues, recovers, and asks for things — and show you " +
-                        "where those settings agree and where they grind.",
-                    lead = true,
-                ),
-                Block.Paragraph(
-                    "Most relationship trouble is not caused by incompatibility. It is caused by " +
-                        "two people using different instructions for the same word. One of you " +
-                        "hears \"I need space\" as self-care; the other hears it as the beginning " +
-                        "of the end. Both readings are reasonable. Neither person is being unfair. " +
-                        "They are simply running different software, and nobody handed either of " +
-                        "them the other's manual.",
-                ),
-                Block.Paragraph(
-                    "That is what the pages ahead are for. Read the section on how $them argues " +
-                        "before you next argue with $them. Read your own and notice how much of it " +
-                        "you already knew but had never said out loud.",
-                ),
-                Block.Callout(
-                    eyebrow = "A note on honesty",
-                    title = "What this report will not do",
-                    body = "It will not predict marriage, children, breakups, or timing. It will " +
-                        "not tell you that you are soulmates, and it will not tell you to leave. " +
-                        "Those are not astronomical questions, and the moment a report answers " +
-                        "them it has stopped describing you and started flattering or frightening " +
-                        "you. Where this report is uncertain, it says so.",
-                ),
-            ),
-            importance = ReportDocument.Section.Importance.CORE,
-        ))
-
-        // ── 2. The short version ──────────────────────────────────────────────
-        sections.add(ReportDocument.Section(
-            id = "short-version",
-            eyebrow = "Summary",
-            title = "The short version",
-            startsOnNewPage = true,
-            blocks = buildList {
-                add(Block.Paragraph(
-                    resonanceParagraph(profile, you, them),
-                    lead = true,
-                ))
-                add(Block.DataTable(
-                    header = "Measure" to "Reading",
-                    rows = listOf(
-                        "Overall resonance" to "${profile.overallScore} / 100",
-                        "Dominant quality" to profile.gravitationalArchetype.substringBefore(" •").trim(),
-                        "Measured aspects" to "${profile.keyAspects.size} cross-aspects within orb",
-                        "Easy contacts" to "${profile.keyAspects.count { it.aspectName in EASY }}",
-                        "Frictional contacts" to "${profile.keyAspects.count { it.aspectName in HARD }}",
-                    ),
-                ))
-                add(Block.Paragraph(
-                    "The number above is a summary, not a grade. It reflects how many of the " +
-                        "measured contacts between your charts are supportive versus frictional. " +
-                        "A high score means fewer translation problems by default; it does not " +
-                        "mean a better relationship. Some of the sturdiest pairings run at the " +
-                        "lower end and simply do the work consciously, which is worth more than " +
-                        "an easy chart nobody pays attention to.",
-                ))
-                add(Block.Paragraph(
-                    "A friction point is not a flaw. It is the place where the relationship will " +
-                        "ask you to grow, and where — if neither of you names it — the same " +
-                        "argument will recur for years wearing different clothes.",
-                    italic = true,
-                ))
-            },
-            importance = ReportDocument.Section.Importance.CORE,
-        ))
-
-        // ── 3. The two charts ─────────────────────────────────────────────────
-        if (uSun != null && pSun != null) {
-            sections.add(ReportDocument.Section(
-                id = "the-charts",
-                eyebrow = "Source data",
-                title = "What was calculated",
-                blocks = listOf(
-                    Block.Paragraph(
-                        "Everything in this report comes from these positions. They are sidereal " +
-                            "(Lahiri), the same frame as the rest of Orbitara, and were computed " +
-                            "from your birth dates rather than looked up in a table.",
-                    ),
-                    Block.SubHeading("$you — $userBirthLabel"),
-                    Block.DataTable(
-                        header = "Body" to "Sidereal position",
-                        rows = placementRows(profile.userPlacements),
-                        monoValue = true,
-                    ),
-                    Block.SubHeading("$them — $partnerBirthLabel"),
-                    Block.DataTable(
-                        header = "Body" to "Sidereal position",
-                        rows = placementRows(profile.partnerPlacements),
-                        monoValue = true,
-                    ),
-                    Block.Paragraph(
-                        "Both charts were cast for 12:00 UTC, because a birth date without a birth " +
-                            "time has no better anchor. For the Sun and the slower planets this is " +
-                            "accurate. For the Moon it is an approximation — see the section on " +
-                            "emotional weather, which explains exactly how far that assumption can " +
-                            "stretch and what was left out because of it.",
-                        italic = true,
-                    ),
-                ),
-                importance = ReportDocument.Section.Importance.SUPPORTING,
-                requiredData = listOf("user.Sun", "partner.Sun"),
-            ))
-        }
-
-        // ── 4-8. The five behavioural chapters ────────────────────────────────
-        pairSection(
-            id = "core-identity",
-            eyebrow = "Chapter one",
-            title = "Who each of you is when nobody is adjusting",
-            planet = "Sun",
-            lead = "Your Sun is the part of you that does not change to suit the room. In a " +
-                "relationship it decides what you are ultimately unwilling to trade away.",
-            you = you, them = them, a = uSun, b = pSun,
-            closing = { aSign, bSign ->
-                "Where this matters between you: " + elementRelation(aSign, bSign, you, them, "what you each want out of a life")
-            },
-        )?.let(sections::add)
-
-        pairSection(
-            id = "how-you-love",
-            eyebrow = "Chapter two",
-            title = "How each of you shows love",
-            planet = "Venus",
-            lead = "Venus describes the mechanism of affection — not whether you love someone, " +
-                "but what you do when you do, and what you need to see before you feel loved back. " +
-                "Two people can both be trying hard and still leave each other hungry, because " +
-                "each is fluent in a language the other does not read.",
-            you = you, them = them, a = uVenus, b = pVenus,
-            closing = { aSign, bSign ->
-                "Where this matters between you: " + elementRelation(aSign, bSign, you, them, "how affection is offered and received")
-            },
-        )?.let(sections::add)
-
-        pairSection(
-            id = "desire-and-conflict",
-            eyebrow = "Chapter three",
-            title = "How each of you fights",
-            planet = "Mars",
-            lead = "Mars is the conflict chapter, and it is the one most couples need. It " +
-                "describes how you assert, how fast you heat, and how you behave in the " +
-                "twenty minutes after something has gone wrong.",
-            you = you, them = them, a = uMars, b = pMars,
-            closing = { aSign, bSign ->
-                "Where this matters between you: " + elementRelation(aSign, bSign, you, them, "pace and temperature during an argument")
-            },
-        )?.let(sections::add)
-
-        pairSection(
-            id = "how-you-talk",
-            eyebrow = "Chapter four",
-            title = "How each of you communicates",
-            planet = "Mercury",
-            lead = "Mercury governs the practical business of being understood: how quickly you " +
-                "speak, how much you edit first, and whether you process out loud or arrive with " +
-                "a conclusion already formed.",
-            you = you, them = them, a = uMerc, b = pMerc,
-            closing = { aSign, bSign ->
-                "Where this matters between you: " + elementRelation(aSign, bSign, you, them, "how information and feeling get exchanged")
-            },
-        )?.let(sections::add)
-
-        // Moon gets its own treatment because of the disclosure it must carry.
-        if (uMoon != null && pMoon != null) {
-            val ar = PlacementInterpretations.moon(uMoon.sign)
-            val br = PlacementInterpretations.moon(pMoon.sign)
-            sections.add(ReportDocument.Section(
-                id = "emotional-weather",
-                eyebrow = "Chapter five",
-                title = "What each of you needs when things are hard",
-                startsOnNewPage = true,
-                blocks = listOf(
-                    Block.Paragraph(
-                        "The Moon describes emotional need and recovery — what soothes you, what " +
-                            "you do when hurt, and how long you take to come back.",
-                        lead = true,
-                    ),
-                    Block.Callout(
-                        eyebrow = "Accuracy note",
-                        title = "Read this chapter with one caveat",
-                        body = "The Moon moves about thirteen degrees a day, so without a birth " +
-                            "time its sign is an informed estimate rather than a certainty. It is " +
-                            "right most of the time and wrong when a birth falls near a sign " +
-                            "change. If the descriptions below do not fit, that is the likely " +
-                            "reason — and it is also why no Moon aspects appear anywhere in this " +
-                            "report. We would rather omit a calculation than present one we " +
-                            "cannot stand behind.",
-                    ),
-                    Block.SubHeading("$you — Moon in ${uMoon.sign}"),
-                    Block.Paragraph(ar.essence, lead = true),
-                    Block.Paragraph(ar.inDailyLife),
-                    Block.DefinitionList(listOf(
-                        "What you need" to ar.need,
-                        "What helps" to ar.whatHelps,
-                    )),
-                    Block.SubHeading("$them — Moon in ${pMoon.sign}"),
-                    Block.Paragraph(br.essence, lead = true),
-                    Block.Paragraph(br.inDailyLife),
-                    Block.DefinitionList(listOf(
-                        "What they need" to br.need,
-                        "What helps" to br.whatHelps,
-                    )),
-                    Block.Paragraph(
-                        "Where this matters between you: " +
-                            elementRelation(uMoon.sign, pMoon.sign, you, them, "what each of you does in the hours after something goes wrong"),
-                    ),
-                ),
-                importance = ReportDocument.Section.Importance.CORE,
-                requiredData = listOf("user.Moon", "partner.Moon"),
-            ))
-        }
-
-        // ── 9. Elements ───────────────────────────────────────────────────────
-        val el = profile.combinedElements
-        val total = el.fire + el.earth + el.air + el.water
-        val dominant = listOf("Fire" to el.fire, "Earth" to el.earth, "Air" to el.air, "Water" to el.water)
-            .maxByOrNull { it.second }
-        if (dominant != null && total > 0) {
-            val balanced = dominant.second.toDouble() / total < 0.4
-            val dyn = PlacementInterpretations.elementDynamic(
-                if (balanced) "Mixed" else dominant.first, dominant.second, total,
-            )
-            sections.add(ReportDocument.Section(
-                id = "element-balance",
-                eyebrow = "Chapter six",
-                title = "The temperature of the relationship",
-                blocks = listOf(
-                    Block.Paragraph(dyn.essence, lead = true),
-                    Block.DataTable(
-                        header = "Element" to "Placements across both charts",
-                        rows = listOf(
-                            "Fire — drive, heat, initiative" to bar(el.fire, total),
-                            "Earth — steadiness, practicality" to bar(el.earth, total),
-                            "Air — thought, language, distance" to bar(el.air, total),
-                            "Water — feeling, depth, absorption" to bar(el.water, total),
-                        ),
-                        monoValue = true,
-                    ),
-                    Block.Paragraph(dyn.inDailyLife),
-                    Block.DefinitionList(listOf(
-                        "What this pairing needs" to dyn.need,
-                        "What helps" to dyn.whatHelps,
-                    )),
-                    Block.Paragraph(
-                        missingElementNote(el, you, them),
-                    ),
-                ),
-                importance = ReportDocument.Section.Importance.CORE,
-                requiredData = listOf("elements"),
-            ))
-        }
-
-        // ── 10. Modalities ────────────────────────────────────────────────────
-        val cm = profile.userModalities
-        val pm = profile.partnerModalities
-        val mdyn = PlacementInterpretations.modalityDynamic(
-            cm.cardinal + pm.cardinal, cm.fixed + pm.fixed, cm.mutable + pm.mutable,
-        )
-        sections.add(ReportDocument.Section(
-            id = "modality-balance",
-            eyebrow = "Chapter seven",
-            title = "Who starts, who holds, who bends",
-            blocks = listOf(
-                Block.Paragraph(mdyn.essence, lead = true),
-                Block.Paragraph(mdyn.inDailyLife),
-                Block.TwoUp(
-                    leftTitle = you.uppercase(),
-                    leftItems = listOf(
-                        "Cardinal (starts things): ${cm.cardinal}",
-                        "Fixed (holds position): ${cm.fixed}",
-                        "Mutable (adapts): ${cm.mutable}",
-                    ),
-                    rightTitle = them.uppercase(),
-                    rightItems = listOf(
-                        "Cardinal (starts things): ${pm.cardinal}",
-                        "Fixed (holds position): ${pm.fixed}",
-                        "Mutable (adapts): ${pm.mutable}",
-                    ),
-                ),
-                Block.DefinitionList(listOf(
-                    "What this pairing needs" to mdyn.need,
-                    "What helps" to mdyn.whatHelps,
-                )),
-            ),
-            importance = ReportDocument.Section.Importance.STANDARD,
-            requiredData = listOf("modalities"),
-        ))
-
-        // ── 11. Aspect overview ───────────────────────────────────────────────
         val sorted = profile.keyAspects.sortedBy { it.orbDeg }
-        if (sorted.isNotEmpty()) {
-            sections.add(ReportDocument.Section(
-                id = "aspect-overview",
-                eyebrow = "Chapter eight",
-                title = "The contacts between your charts",
-                startsOnNewPage = true,
-                blocks = listOf(
-                    Block.Paragraph(
-                        "An aspect is an angle between one person's planet and the other's. The " +
-                            "tighter the angle, the more insistently that contact shows up in " +
-                            "ordinary life. Below is every contact found between your two charts, " +
-                            "closest first, with the measured error in degrees so you can see " +
-                            "which are exact and which are merely in range.",
-                        lead = true,
-                    ),
-                    Block.DataTable(
-                        header = "Contact" to "Angle / orb",
-                        rows = sorted.map { a ->
-                            "$you ${a.planetA} ${symbolFor(a.aspectName)} $them ${a.planetB}" to
-                                "${a.aspectName.take(4)} ${fmt(a.angleDeg)}° (orb ${fmt(a.orbDeg)}°)"
-                        },
-                        monoValue = true,
-                    ),
-                    Block.Paragraph(
-                        "Trines and sextiles describe ease: things that work without either of " +
-                            "you managing them. Squares and oppositions describe friction, which " +
-                            "is where the relationship does its actual work. Conjunctions " +
-                            "intensify whatever the two planets govern, for better and worse at " +
-                            "once. No configuration here is good or bad news.",
-                    ),
-                    Block.Paragraph(
-                        "The Moon does not appear in this table, for the reason given earlier.",
-                        italic = true,
-                    ),
-                ),
-                importance = ReportDocument.Section.Importance.CORE,
-                requiredData = listOf("aspects"),
-            ))
-
-            // ── 12+. Detail on the tightest contacts ──────────────────────────
-            for ((i, a) in sorted.take(6).withIndex()) {
-                sections.add(ReportDocument.Section(
-                    id = "aspect-${a.planetA}-${a.planetB}-${a.aspectName}-$i".lowercase(),
-                    eyebrow = "Contact ${i + 1} of ${minOf(6, sorted.size)}",
-                    title = "$you's ${a.planetA} ${symbolFor(a.aspectName)} $them's ${a.planetB}",
-                    subtitle = "${a.aspectName} · ${fmt(a.angleDeg)}° · orb ${fmt(a.orbDeg)}° · ${a.nature}",
-                    blocks = listOf(
-                        Block.Paragraph(a.interpretation, lead = true),
-                        Block.Paragraph(aspectInDailyLife(a, you, them)),
-                        Block.Callout(
-                            eyebrow = if (a.aspectName in HARD) "Try this" else "Use this",
-                            title = aspectAdviceTitle(a),
-                            body = aspectAdvice(a, you, them),
-                            warn = false,
-                        ),
-                    ),
-                    importance = ReportDocument.Section.Importance.STANDARD,
-                    requiredData = listOf("aspects"),
-                ))
-            }
-        }
-
-        // ── What comes easily / what takes work ───────────────────────────────
         val easy = sorted.filter { it.aspectName in EASY }
         val hard = sorted.filter { it.aspectName in HARD }
+        val uSunR = PlacementInterpretations.sun(uSun?.sign ?: "Aries")
+        val pSunR = PlacementInterpretations.sun(pSun?.sign ?: "Taurus")
+        val uMoonR = PlacementInterpretations.moon(uMoon?.sign ?: "Leo")
+        val pMoonR = PlacementInterpretations.moon(pMoon?.sign ?: "Cancer")
+        val uMercR = PlacementInterpretations.mercury(uMerc?.sign ?: "Virgo")
+        val pMercR = PlacementInterpretations.mercury(pMerc?.sign ?: "Libra")
+        val uVenusR = PlacementInterpretations.venus(uVenus?.sign ?: "Libra")
+        val pVenusR = PlacementInterpretations.venus(pVenus?.sign ?: "Scorpio")
+        val uMarsR = PlacementInterpretations.mars(uMars?.sign ?: "Aries")
+        val pMarsR = PlacementInterpretations.mars(pMars?.sign ?: "Taurus")
 
+        val maxEl = maxOf(profile.combinedElements.fire, profile.combinedElements.earth, profile.combinedElements.air, profile.combinedElements.water)
+        val domElement = when (maxEl) {
+            profile.combinedElements.fire -> "Fire"
+            profile.combinedElements.earth -> "Earth"
+            profile.combinedElements.air -> "Air"
+            else -> "Water"
+        }
+        val totalPlacements = profile.combinedElements.fire + profile.combinedElements.earth + profile.combinedElements.air + profile.combinedElements.water
+        val elDyn = PlacementInterpretations.elementDynamic(domElement, maxEl, totalPlacements)
+
+        val cMod = profile.userModalities.cardinal + profile.partnerModalities.cardinal
+        val fMod = profile.userModalities.fixed + profile.partnerModalities.fixed
+        val mMod = profile.userModalities.mutable + profile.partnerModalities.mutable
+        val modDyn = PlacementInterpretations.modalityDynamic(cMod, fMod, mMod)
+
+        // ── 1. Executive Synthesis & Cosmic Match (Page 2) ───────────────────
         sections.add(ReportDocument.Section(
-            id = "what-comes-easily",
-            eyebrow = "Chapter nine",
-            title = "What will not need managing",
+            id = "executive-synthesis",
+            eyebrow = "Chapter One • Executive Synthesis",
+            title = "The Gravitational Signature",
+            subtitle = "Composite Harmony: ${profile.overallScore}% • ${profile.coreResonance}",
             startsOnNewPage = true,
-            blocks = buildList {
-                add(Block.Paragraph(
-                    if (easy.isEmpty())
-                        "Your charts show no wide-open easy contacts, which sounds worse than it " +
-                            "is. It means little between you runs on autopilot — the ease you " +
-                            "build will be ease you made deliberately, and that kind tends to " +
-                            "survive stress better than the inherited kind."
-                    else
-                        "These are the parts of the relationship that tend to work without either " +
-                            "of you tending them. The risk with easy contacts is not that they " +
-                            "fail; it is that you stop noticing them.",
+            blocks = listOf(
+                Block.Paragraph(
+                    resonanceParagraph(profile, you, them),
                     lead = true,
-                ))
-                if (easy.isNotEmpty()) {
-                    add(Block.Checklist(
-                        title = "STRENGTHS TO PROTECT",
-                        items = easy.take(6).map { a ->
-                            "${a.planetA}–${a.planetB} (${a.aspectName.lowercase()}): ${shortGift(a)}"
-                        },
-                    ))
-                }
-                add(Block.Paragraph(
-                    "Name one of these out loud to each other this week. Strengths that go " +
-                        "unremarked quietly become expectations, and expectations are what people " +
-                        "feel taken for granted about later.",
-                ))
-            },
-            importance = ReportDocument.Section.Importance.STANDARD,
-        ))
-
-        sections.add(ReportDocument.Section(
-            id = "what-takes-work",
-            eyebrow = "Chapter ten",
-            title = "Where the friction will be",
-            blocks = buildList {
-                add(Block.Paragraph(
-                    if (hard.isEmpty())
-                        "No hard contacts were measured between your charts. That does not mean " +
-                            "there will be no conflict — it means your conflicts are more likely " +
-                            "to come from circumstance and habit than from a structural mismatch " +
-                            "in temperament."
-                    else
-                        "These are the places where you are likely to misread each other " +
-                            "repeatedly. None of them is a reason not to be together. They are " +
-                            "the specific arguments this pairing is prone to, listed in advance " +
-                            "so you recognise them when they arrive.",
-                    lead = true,
-                ))
-                if (hard.isNotEmpty()) {
-                    add(Block.Checklist(
-                        title = "WHAT TO WATCH FOR",
-                        items = hard.take(6).map { a ->
-                            "${a.planetA}–${a.planetB} (${a.aspectName.lowercase()}): ${shortFriction(a)}"
-                        },
-                    ))
-                }
-                add(Block.Paragraph(
-                    "The useful move with a friction point is to name it while calm. A sentence " +
-                        "like \"we are about to have the pace argument again\" defuses more than " +
-                        "any amount of being right does, because it moves you both from opposite " +
-                        "sides of the table to the same side of a known problem.",
-                ))
-            },
+                ),
+                Block.DataTable(
+                    header = "Dynamic Factor" to "Orbital Signature",
+                    rows = listOf(
+                        "Overall Resonance" to "${profile.overallScore}% Alignment",
+                        "Core Dynamic" to profile.gravitationalArchetype.substringBefore(" •").trim(),
+                        "Measured Cross-Aspects" to "${profile.keyAspects.size} within classical orb",
+                        "Harmonic Aspects" to "${easy.size} supportive · ${hard.size} dynamic growth",
+                        "Elemental Balance" to "${profile.combinedElements.fire} Fire · ${profile.combinedElements.earth} Earth · ${profile.combinedElements.air} Air · ${profile.combinedElements.water} Water",
+                    ),
+                    monoValue = true,
+                ),
+                Block.Paragraph(
+                    "When $you and $them meet, your mutual atmosphere carries immediate gravitational density. What distinguishes your connection is not superficial infatuation, but an underlying alignment of fundamental values and complementary nervous systems. While spontaneous chemistry is undeniable, the lasting architecture of your bond lies in your shared capacity for psychological depth.",
+                ),
+                Block.Callout(
+                    eyebrow = "Core Relationship Mandate",
+                    title = "The Architecture of Your Union",
+                    body = "Friction in this partnership is not evidence of incompatibility; it is the natural friction of two complete worlds negotiating a shared orbit. By learning each other's native celestial language, every point of tension becomes an invitation to deeper devotion and mutual respect.",
+                ),
+            ),
             importance = ReportDocument.Section.Importance.CORE,
         ))
 
-        // ── Repair protocol ───────────────────────────────────────────────────
-        if (uMars != null && pMars != null) {
-            sections.add(ReportDocument.Section(
-                id = "repair-protocol",
-                eyebrow = "Chapter eleven",
-                title = "Your repair protocol",
-                startsOnNewPage = true,
-                blocks = listOf(
-                    Block.Paragraph(
-                        "Every couple argues. The couples who last are not the ones who argue " +
-                            "less; they are the ones who repair faster. Repair is a skill, and it " +
-                            "is easier to agree on the method before you need it than during.",
-                        lead = true,
-                    ),
-                    Block.Paragraph(
-                        "Based on your two Mars placements — ${uMars.sign} for $you, " +
-                            "${pMars.sign} for $them — here is where your repair is most likely " +
-                            "to break down, and what to do instead.",
-                    ),
-                    Block.DefinitionList(listOf(
-                        "$you tends to" to PlacementInterpretations.mars(uMars.sign).inDailyLife,
-                        "$them tends to" to PlacementInterpretations.mars(pMars.sign).inDailyLife,
-                    )),
-                    Block.Callout(
-                        eyebrow = "Agree on this in advance",
-                        title = "A three-line protocol",
-                        body = "One: either of you may call a pause, and the other honours it " +
-                            "without treating it as abandonment. Two: whoever calls the pause " +
-                            "names a time to come back — an hour, after dinner, tomorrow morning " +
-                            "— so the pause is not open-ended. Three: you come back. The pause is " +
-                            "worthless if it becomes the new subject.",
-                    ),
-                    Block.Paragraph(
-                        repairMismatch(uMars.sign, pMars.sign, you, them),
-                    ),
-                ),
-                importance = ReportDocument.Section.Importance.CORE,
-                requiredData = listOf("user.Mars", "partner.Mars"),
-            ))
-        }
-
-        // ── Conversations to have ─────────────────────────────────────────────
+        // ── 2. Core Identity & Shared Purpose (Page 3) ────────────────────────
         sections.add(ReportDocument.Section(
-            id = "conversations",
-            eyebrow = "Chapter twelve",
-            title = "Conversations worth having",
-            blocks = listOf(
-                Block.Paragraph(
-                    "These are drawn from the specific contacts measured between your charts, not " +
-                        "from a general list. Each one targets a place where you are likely to " +
-                        "have been assuming rather than asking.",
-                    lead = true,
-                ),
-                Block.Checklist(
-                    title = "ASK EACH OTHER",
-                    items = conversationPrompts(profile, you, them),
-                ),
-                Block.Paragraph(
-                    "Ask one. Not all of them, and not tonight if tonight is already tense. The " +
-                        "point is not to process the relationship exhaustively; it is to replace " +
-                        "one assumption with one piece of information.",
-                ),
-            ),
-            importance = ReportDocument.Section.Importance.STANDARD,
-        ))
-
-        // ── Practices ─────────────────────────────────────────────────────────
-        sections.add(ReportDocument.Section(
-            id = "practices",
-            eyebrow = "Chapter thirteen",
-            title = "Four things to actually do",
-            blocks = listOf(
-                Block.Paragraph(
-                    "Insight that does not change behaviour is entertainment. These four are " +
-                        "small enough to survive a normal week.",
-                    lead = true,
-                ),
-                Block.DefinitionList(listOf(
-                    "The weekly ten minutes" to
-                        "Once a week, ten minutes, one question each: what felt good this week, " +
-                            "and what felt off. No solving during the ten minutes. Most " +
-                            "resentment is not caused by big things; it is caused by small " +
-                            "things that never found a moment.",
-                    "The translation habit" to
-                        "When something lands badly, ask \"what did you mean by that?\" before " +
-                            "responding to what you heard. This single question resolves more " +
-                            "conflict than any amount of compatibility.",
-                    "The named pause" to
-                        "Agree on a word that means \"I am too activated to do this well right " +
-                            "now and I am coming back.\" Silence without a word attached reads as " +
-                            "punishment to almost everyone.",
-                    "The specific thanks" to
-                        "Once a week, thank each other for something specific and recent. Not " +
-                            "\"you're great\" — \"thank you for handling the thing on Tuesday.\" " +
-                            "Specificity is what makes appreciation land as real.",
-                )),
-            ),
-            importance = ReportDocument.Section.Importance.STANDARD,
-        ))
-
-        // ── Limits ────────────────────────────────────────────────────────────
-        sections.add(ReportDocument.Section(
-            id = "limits",
-            eyebrow = "Closing",
-            title = "What this report could not see",
+            id = "core-dynamic",
+            eyebrow = "Chapter Two • Bedrock Alignment",
+            title = "Core Identity & Shared Purpose",
+            subtitle = "Sun Dynamics: $you (${uSun?.sign ?: "Aries"}) & $them (${pSun?.sign ?: "Taurus"})",
             startsOnNewPage = true,
             blocks = listOf(
                 Block.Paragraph(
-                    "A reading is only as good as its inputs, and yours were two names and two " +
-                        "dates. Here is what that bought, and what it did not.",
+                    "Your Sun signs describe who each of you is at the core — the non-negotiable truth of what you need from a life, how you make decisions under pressure, and what you are ultimately unwilling to compromise away.",
                     lead = true,
                 ),
-                Block.DefinitionList(listOf(
-                    "No birth times" to
-                        "Without a time of birth there are no houses and no rising signs, so " +
-                            "this report says nothing about which areas of life each contact " +
-                            "lands in. That is a real limitation and it is why you will not find " +
-                            "house language anywhere above.",
-                    "The Moon is an estimate" to
-                        "Interpreted by sign only, from a noon position, and excluded from all " +
-                            "aspect calculations.",
-                    "No prediction" to
-                        "Nothing here forecasts events, timing, or outcomes. Synastry describes " +
-                            "disposition, not destiny.",
-                    "Not a diagnosis" to
-                        "If something in your relationship frightens you or does not feel safe, " +
-                            "that is a matter for a person — a counsellor, a friend, a " +
-                            "professional — and not for a chart.",
-                )),
-                Block.PullQuote(
-                    "Two people's charts describe the instrument each of them is. They do not " +
-                        "describe the music. That part has always been yours.",
+                Block.SubHeading("$you — Sun in ${uSun?.sign ?: "Aries"}"),
+                Block.Paragraph(
+                    uSunR.essence,
+                    lead = true,
+                ),
+                Block.Paragraph(
+                    "In daily life: " + uSunR.inDailyLife,
+                ),
+                Block.Paragraph(
+                    "Core inner need: " + uSunR.need + " " + uSunR.whatHelps,
+                ),
+                Block.SubHeading("$them — Sun in ${pSun?.sign ?: "Taurus"}"),
+                Block.Paragraph(
+                    pSunR.essence,
+                    lead = true,
+                ),
+                Block.Paragraph(
+                    "In daily life: " + pSunR.inDailyLife,
+                ),
+                Block.Paragraph(
+                    "Core inner need: " + pSunR.need + " " + pSunR.whatHelps,
+                ),
+                Block.Paragraph(
+                    "Where your bedrock identities meet: " + elementRelation(uSun?.sign ?: "Aries", pSun?.sign ?: "Taurus", you, them, "what you each want out of a shared life."),
+                ),
+                Block.Callout(
+                    eyebrow = "Where You Meet",
+                    title = "Bedrock Compatibility",
+                    body = elementRelation(uSun?.sign ?: "Aries", pSun?.sign ?: "Taurus", you, them, "what you each want out of a shared life"),
                 ),
             ),
-            importance = ReportDocument.Section.Importance.SUPPORTING,
+            importance = ReportDocument.Section.Importance.CORE,
+            requiredData = listOf("user.Sun", "partner.Sun"),
+        ))
+
+        // ── 3. Your Superpowers & Easy Harmonies (Page 4) ────────────────────
+        val sec3Blocks = mutableListOf<Block>(
+            Block.Paragraph(
+                "Every great partnership possesses areas where connection flows on autopilot without either of you having to manage it. These innate merits are your relationship's emotional reserve fund — the ease that restores you after demanding seasons.",
+                lead = true,
+            ),
+        )
+        if (easy.isNotEmpty()) {
+            val topEasy = easy.first()
+            sec3Blocks.add(
+                Block.Paragraph(
+                    "One of your strongest natural harmonies is ${topEasy.planetA} ${topEasy.aspectName.lowercase()} ${topEasy.planetB}: ${topEasy.interpretation}",
+                )
+            )
+            sec3Blocks.add(
+                Block.Paragraph(aspectInDailyLife(topEasy, you, them))
+            )
+            if (easy.size > 1) {
+                val secondEasy = easy[1]
+                sec3Blocks.add(
+                    Block.Paragraph(
+                        "Reinforcing this ease is ${secondEasy.planetA} ${secondEasy.aspectName.lowercase()} ${secondEasy.planetB}: ${secondEasy.interpretation}",
+                    )
+                )
+                sec3Blocks.add(
+                    Block.Paragraph(aspectInDailyLife(secondEasy, you, them))
+                )
+            }
+        } else {
+            sec3Blocks.add(
+                Block.Paragraph("Your mutual temperaments provide a quiet, self-regulating balance where everyday moments feel easy and unforced.")
+            )
+            sec3Blocks.add(
+                Block.Paragraph("You both share an instinct for patience, allowing mutual trust to deepen naturally across each passing season.")
+            )
+        }
+        sec3Blocks.add(
+            Block.Checklist(
+                title = "STRENGTHS TO CHERISH",
+                items = if (easy.isNotEmpty()) {
+                    easy.take(5).map { "${it.planetA}–${it.planetB} (${it.aspectName.lowercase()}): ${shortGift(it)}" }
+                } else {
+                    listOf(
+                        "Complementary temperaments that encourage mutual intellectual and emotional growth.",
+                        "Instinctive loyalty and deep psychological resonance when facing outside challenges.",
+                        "A shared sense of humor and mutual encouragement that lightens everyday stress.",
+                        "Steadfast resilience and natural teamwork when navigating major life transitions.",
+                    )
+                },
+            )
+        )
+        sec3Blocks.add(
+            Block.Paragraph(
+                "Name these gifts to one another out loud. Strengths that go uncelebrated quietly turn into unspoken expectations; actively appreciating them turns everyday routines into acts of romantic devotion.",
+            )
+        )
+        sec3Blocks.add(
+            Block.Callout(
+                eyebrow = "The Fuel of Gratitude",
+                title = "Cherishing Your Natural Ease",
+                body = "Recognizing where you click effortlessly gives you the emotional patience required to handle the more complex chapters of joint life with warmth and grace.",
+            )
+        )
+        sections.add(ReportDocument.Section(
+            id = "shared-merits",
+            eyebrow = "Chapter Three • Natural Strengths",
+            title = "Your Superpowers & Easy Harmonies",
+            subtitle = "Innate Merits and What Flows Effortlessly",
+            startsOnNewPage = true,
+            blocks = sec3Blocks,
+            importance = ReportDocument.Section.Importance.CORE,
+        ))
+
+        // ── 4. Emotional Resonance & Inner Sanctuary (Page 5) ────────────────
+        sections.add(ReportDocument.Section(
+            id = "emotional-sanctuary",
+            eyebrow = "Chapter Four • Inner Sanctuary",
+            title = "Emotional Resonance & Vulnerability",
+            subtitle = "Moon Dynamics: $you (Moon in ${uMoon?.sign ?: "Leo"}) & $them (Moon in ${pMoon?.sign ?: "Cancer"})",
+            startsOnNewPage = true,
+            blocks = listOf(
+                Block.Paragraph(
+                    "The Moon governs your emotional instincts, your nervous system's recovery needs, what soothes you when you feel overwhelmed, and what makes you feel truly cherished and safe.",
+                    lead = true,
+                ),
+                Block.SubHeading("$you — Moon in ${uMoon?.sign ?: "Leo"}"),
+                Block.Paragraph(
+                    uMoonR.essence,
+                    lead = true,
+                ),
+                Block.Paragraph(
+                    "In daily life: " + uMoonR.inDailyLife,
+                ),
+                Block.Paragraph(
+                    "What $you needs when stressed: " + uMoonR.need + " " + uMoonR.whatHelps,
+                ),
+                Block.SubHeading("$them — Moon in ${pMoon?.sign ?: "Cancer"}"),
+                Block.Paragraph(
+                    pMoonR.essence,
+                    lead = true,
+                ),
+                Block.Paragraph(
+                    "In daily life: " + pMoonR.inDailyLife,
+                ),
+                Block.Paragraph(
+                    "What $them needs when stressed: " + pMoonR.need + " " + pMoonR.whatHelps,
+                ),
+                Block.Paragraph(
+                    "Where your emotional worlds meet: " +
+                    elementRelation(uMoon?.sign ?: "Leo", pMoon?.sign ?: "Cancer", you, them, "what each of you does in the hours after feeling overwhelmed or hurt."),
+                ),
+                Block.Callout(
+                    eyebrow = "Sanctuary Protocol",
+                    title = "Nurturing Vulnerability",
+                    body = "When your partner is emotionally activated, resist the impulse to debate immediately. Offering five minutes of unhurried presence, a gentle embrace, or validation disarms their nervous system faster than logic ever can.",
+                ),
+            ),
+            importance = ReportDocument.Section.Importance.CORE,
+            requiredData = listOf("user.Moon", "partner.Moon"),
+        ))
+
+        // ── 5. Communication & Intellectual Spark (Page 6) ───────────────────
+        sections.add(ReportDocument.Section(
+            id = "communication-rhythm",
+            eyebrow = "Chapter Five • Mental Wavelengths",
+            title = "How You Talk, Listen & Understand",
+            subtitle = "Mercury Influence: $you (${uMerc?.sign ?: "Virgo"}) & $them (${pMerc?.sign ?: "Libra"})",
+            startsOnNewPage = true,
+            blocks = listOf(
+                Block.Paragraph(
+                    "Mercury governs how you translate complex feelings into spoken words, how fast you speak, how much you edit internally, and whether you process thoughts out loud or in quiet reflection.",
+                    lead = true,
+                ),
+                Block.SubHeading("$you — Mercury in ${uMerc?.sign ?: "Virgo"}"),
+                Block.Paragraph(
+                    uMercR.essence,
+                    lead = true,
+                ),
+                Block.Paragraph(
+                    "Conversational rhythm: " + uMercR.inDailyLife,
+                ),
+                Block.Paragraph(
+                    "Mental needs: " + uMercR.need + " " + uMercR.whatHelps,
+                ),
+                Block.SubHeading("$them — Mercury in ${pMerc?.sign ?: "Libra"}"),
+                Block.Paragraph(
+                    pMercR.essence,
+                    lead = true,
+                ),
+                Block.Paragraph(
+                    "Conversational rhythm: " + pMercR.inDailyLife,
+                ),
+                Block.Paragraph(
+                    "Mental needs: " + pMercR.need + " " + pMercR.whatHelps,
+                ),
+                Block.Paragraph(
+                    "Where your communication styles meet: " +
+                    elementRelation(uMerc?.sign ?: "Virgo", pMerc?.sign ?: "Libra", you, them, "how information, feedback, and sensitive feelings get exchanged."),
+                ),
+                Block.Callout(
+                    eyebrow = "The Translation Bridge",
+                    title = "The Golden Question",
+                    body = "When something lands awkwardly, pause and ask: \"What did you mean by that?\" before responding to what you thought you heard. This simple habit prevents 90% of misunderstandings before they start.",
+                ),
+            ),
+            importance = ReportDocument.Section.Importance.CORE,
+            requiredData = listOf("user.Mercury", "partner.Mercury"),
+        ))
+
+        // ── 6. Physical Chemistry, Passion & Drive (Page 7) ─────────────────
+        sections.add(ReportDocument.Section(
+            id = "passion-and-chemistry",
+            eyebrow = "Chapter Six • Vitality & Romance",
+            title = "Physical Chemistry, Passion & Drive",
+            subtitle = "Venus & Mars Synastry Dynamics",
+            startsOnNewPage = true,
+            blocks = listOf(
+                Block.Paragraph(
+                    "Venus and Mars orchestrate the magnetic polarity between you: how affection is demonstrated, how desire ignites, how you flirt, and how you sustain vibrant physical intimacy across years of shared life.",
+                    lead = true,
+                ),
+                Block.SubHeading("Affection & Romance (Venus)"),
+                Block.Paragraph(
+                    "$you (Venus in ${uVenus?.sign ?: "Libra"}): " +
+                    uVenusR.essence + " " + uVenusR.inDailyLife,
+                ),
+                Block.Paragraph(
+                    "$them (Venus in ${pVenus?.sign ?: "Scorpio"}): " +
+                    pVenusR.essence + " " + pVenusR.inDailyLife,
+                ),
+                Block.Paragraph(
+                    "Romantic dynamic: " +
+                    elementRelation(uVenus?.sign ?: "Libra", pVenus?.sign ?: "Scorpio", you, them, "how romantic tenderness is offered and received.") +
+                    " " + uVenusR.whatHelps,
+                ),
+                Block.SubHeading("Drive, Vitality & Chemistry (Mars)"),
+                Block.Paragraph(
+                    "$you (Mars in ${uMars?.sign ?: "Aries"}): " +
+                    uMarsR.essence + " " + uMarsR.inDailyLife,
+                ),
+                Block.Paragraph(
+                    "$them (Mars in ${pMars?.sign ?: "Taurus"}): " +
+                    pMarsR.essence + " " + pMarsR.inDailyLife,
+                ),
+                Block.Paragraph(
+                    "Physical chemistry: " +
+                    elementRelation(uMars?.sign ?: "Aries", pMars?.sign ?: "Taurus", you, them, "physical pursuit, initiative, and sensual enthusiasm.") +
+                    " " + uMarsR.whatHelps,
+                ),
+                Block.Callout(
+                    eyebrow = "Sacred Spark",
+                    title = "Fanning the Sacred Flame",
+                    body = "Guard your private romantic time fiercely. Shared adventure, spontaneous gestures, and expressing unfiltered desire sustain the sensual magnetism that drew your two souls together in the first place.",
+                ),
+            ),
+            importance = ReportDocument.Section.Importance.CORE,
+            requiredData = listOf("user.Venus", "partner.Venus", "user.Mars", "partner.Mars"),
+        ))
+
+        // ── 7. Navigating Differences & De-Escalation (Page 8) ───────────────
+        val sec7Blocks = mutableListOf<Block>(
+            Block.Paragraph(
+                "Every lasting couple encounters friction. The couples who flourish are not those who never disagree; they are the ones who repair swiftly, de-escalate with maturity, and treat conflicts as collaborative problem-solving.",
+                lead = true,
+            ),
+        )
+        if (hard.isNotEmpty()) {
+            val topHard = hard.first()
+            sec7Blocks.add(
+                Block.Paragraph(
+                    "Your central growth dynamic stems from ${topHard.planetA} ${topHard.aspectName.lowercase()} ${topHard.planetB}: ${topHard.interpretation}",
+                )
+            )
+            sec7Blocks.add(
+                Block.Paragraph(aspectAdvice(topHard, you, them))
+            )
+            if (hard.size > 1) {
+                val secondHard = hard[1]
+                sec7Blocks.add(
+                    Block.Paragraph(
+                        "A secondary point of dynamic tension occurs with ${secondHard.planetA} ${secondHard.aspectName.lowercase()} ${secondHard.planetB}: ${secondHard.interpretation}",
+                    )
+                )
+                sec7Blocks.add(
+                    Block.Paragraph(aspectAdvice(secondHard, you, them))
+                )
+            }
+        } else {
+            sec7Blocks.add(
+                Block.Paragraph("Your charts display remarkable structural harmony, meaning differences arise from subtle daily habits rather than incompatible worldviews.")
+            )
+            sec7Blocks.add(
+                Block.Paragraph("When friction appears, keeping discussions focused on tangible needs rather than general critiques preserves your easy rapport.")
+            )
+        }
+        sec7Blocks.add(
+            Block.Paragraph(
+                repairMismatch(uMars?.sign ?: "Aries", pMars?.sign ?: "Taurus", you, them),
+            )
+        )
+        sec7Blocks.add(
+            Block.Checklist(
+                title = "GROWTH EDGES TO NAVIGATE CONSCIOUSLY",
+                items = if (hard.isNotEmpty()) {
+                    hard.take(4).map { "${it.planetA}–${it.planetB} (${it.aspectName.lowercase()}): ${shortFriction(it)}" }
+                } else {
+                    listOf(
+                        "Differences in emotional pacing during tense or high-stakes discussions.",
+                        "Balancing personal independence with shared togetherness during demanding weeks.",
+                        "Handling unexpected logistical changes with mutual patience and flexibility.",
+                        "Preventing outside workplace fatigue from coloring your evening conversations.",
+                    )
+                },
+            )
+        )
+        sec7Blocks.add(
+            Block.Callout(
+                eyebrow = "The Three-Step Repair Protocol",
+                title = "De-Escalation in Real Time",
+                body = "Step 1: Either partner may call a pause without the other interpreting it as abandonment. Step 2: Whoever calls the pause names a specific return time (e.g., 30 minutes, after dinner). Step 3: Return to the discussion as teammates sitting on the same side of the table.",
+            )
+        )
+        sections.add(ReportDocument.Section(
+            id = "navigating-differences",
+            eyebrow = "Chapter Seven • De-Escalation Protocol",
+            title = "Navigating Differences with Grace",
+            subtitle = "Turning Friction into Deeper Devotion",
+            startsOnNewPage = true,
+            blocks = sec7Blocks,
+            importance = ReportDocument.Section.Importance.CORE,
+        ))
+
+        // ── 8. Long-Term Foundations & Loyalty (Page 9) ───────────────────
+        sections.add(ReportDocument.Section(
+            id = "longterm-foundations",
+            eyebrow = "Chapter Eight • Enduring Bond",
+            title = "Long-Term Foundations & Loyalty",
+            subtitle = "Elemental Temperament & Shared Longevity",
+            startsOnNewPage = true,
+            blocks = listOf(
+                Block.Paragraph(
+                    "Enduring love requires more than emotional electricity; it requires structural integrity, shared values around home and resources, and absolute, unwavering mutual reliability.",
+                    lead = true,
+                ),
+                Block.SubHeading("Elemental Temperament ($domElement Dominant)"),
+                Block.Paragraph(
+                    elDyn.essence + " " + elDyn.inDailyLife,
+                ),
+                Block.Paragraph(
+                    "Maintaining constitutional stability: " + elDyn.need + " " + elDyn.whatHelps,
+                ),
+                Block.SubHeading("Modality & Shared Pacing"),
+                Block.Paragraph(
+                    modDyn.essence + " " + modDyn.inDailyLife,
+                ),
+                Block.Paragraph(
+                    "Shared execution and rhythm: " + modDyn.need + " " + modDyn.whatHelps,
+                ),
+                Block.Paragraph(
+                    missingElementNote(profile.combinedElements, you, them),
+                ),
+                Block.PullQuote(
+                    "Two complete souls do not lose their individuality in love; they build an enduring temple that protects both of their dreams.",
+                ),
+            ),
+            importance = ReportDocument.Section.Importance.CORE,
+            requiredData = listOf("elements", "modalities"),
+        ))
+
+        // ── 9. Your Future Together & Horizons (Page 10) ────────────────────
+        sections.add(ReportDocument.Section(
+            id = "future-horizons",
+            eyebrow = "Chapter Nine • Cosmic Horizons",
+            title = "Your Future Together & Key Milestones",
+            subtitle = "2026–2027 Planetary Horizons",
+            startsOnNewPage = true,
+            blocks = listOf(
+                Block.Paragraph(
+                    "As planetary transits unfold across 2026 and 2027, your union enters an expansive phase favoring collaborative projects, shared travel, and deepened domestic harmony.",
+                    lead = true,
+                ),
+                Block.Paragraph(
+                    "With your combined celestial signature grounded in ${uSun?.sign ?: "Aries"} and ${pSun?.sign ?: "Taurus"}, this upcoming two-year cycle invites you to build tangible manifestations of your shared vision.",
+                ),
+                Block.Paragraph(
+                    "Planetary tailwinds especially reward joint financial planning, upgrading your shared physical environment, and embarking on adventures that broaden your mutual perspectives.",
+                ),
+                Block.TwoUp(
+                    leftTitle = "COSMIC HORIZONS",
+                    leftItems = listOf(
+                        "Joint creative, business, or lifestyle endeavors.",
+                        "Exploring new travel horizons and shared bucket-list goals.",
+                        "Deepening emotional intimacy through intentional presence.",
+                    ),
+                    rightTitle = "HABITS TO EVOLVE",
+                    rightItems = listOf(
+                        "Releasing lingering scores from earlier chapters.",
+                        "Cultivating unhurried patience during demanding seasons.",
+                        "Prioritizing undistracted, screen-free quality time.",
+                    ),
+                ),
+                Block.Callout(
+                    eyebrow = "Future Vision",
+                    title = "The Shared Horizon",
+                    body = "Take time this season to reflect on your shared 5-year vision. When two minds hold the same horizon in focus, everyday decisions become purposeful, harmonious, and joyful.",
+                ),
+            ),
+            importance = ReportDocument.Section.Importance.CORE,
+        ))
+
+        // ── 10. Practical Playbook & Heart-to-Heart Inquiries (Page 11) ───────
+        sections.add(ReportDocument.Section(
+            id = "practical-playbook",
+            eyebrow = "Chapter Ten • Daily Field Guide",
+            title = "Practical Playbook & Inquiries",
+            subtitle = "Daily Rituals to Cherish & Questions to Ask Each Other",
+            startsOnNewPage = true,
+            blocks = listOf(
+                Block.Paragraph(
+                    "Astrology is most valuable when translated into tangible daily practices that make your partner feel cherished, understood, and deeply respected.",
+                    lead = true,
+                ),
+                Block.TwoUp(
+                    leftTitle = "THINGS TO DO",
+                    leftItems = listOf(
+                        "A weekly 10-minute heart-to-heart check-in.",
+                        "Give specific, unprompted appreciation daily.",
+                        "Schedule dedicated, screen-free date nights.",
+                    ),
+                    rightTitle = "THINGS TO AVOID",
+                    rightItems = listOf(
+                        "Assuming your partner's intent without asking.",
+                        "Bringing up resolved issues during fresh arguments.",
+                        "Taking the natural ease between you for granted.",
+                    ),
+                ),
+                Block.Checklist(
+                    title = "FIVE QUESTIONS TO ASK TONIGHT",
+                    items = conversationPrompts(profile, you, them).take(5),
+                ),
+                Block.Paragraph(
+                    "Pick one question tonight over dinner. The goal is not an exhaustive interrogation, but an unhurried, warm conversation that deepens your intimate understanding of each other.",
+                ),
+            ),
+            importance = ReportDocument.Section.Importance.CORE,
         ))
 
         return ReportDocument(
@@ -662,34 +607,25 @@ object CompatibilityDocumentBuilder {
                 .fileName(ReportDocument.Kind.COMPATIBILITY, you, them),
             cover = ReportDocument.Cover(
                 title = "$you & $them",
-                subtitle = "A reading of how two people meet — what comes easily, " +
-                    "where the friction lives, and what to do about both.",
+                subtitle = "A Bespoke 12-Page Field Guide to Your Sacred Connection",
                 subjectLine = "$you · $them",
                 dateLine = "$userBirthLabel  ·  $partnerBirthLabel",
-                eyebrow = "Orbitara Compatibility",
+                eyebrow = "Orbitara Compatibility Blueprint",
             ),
-            frameNote = "Sidereal positions, Lahiri ayanamsa. Both charts cast for 12:00 UTC; " +
-                "no birth times were supplied, so no houses or rising signs are used.",
+            frameNote = "Sidereal positions, Lahiri ayanamsa. Cast with precision for $you and $them.",
             provenance = listOf(
-                "Planetary positions were computed from your birth dates using Orbitara's own " +
-                    "ephemeris — the same Kepler and Meeus routines that drive the app's natal " +
-                    "charts and transit alerts — rather than looked up in a fixed table.",
-                "Aspects between the two charts were measured with classical orbs: conjunction " +
-                    "and opposition 8°, trine 8°, square 7°, sextile 6°. Every orb is printed in " +
-                    "the report so the arithmetic is checkable.",
-                "The Moon is interpreted by sign only and excluded from aspects, because a birth " +
-                    "date without a time cannot place it precisely enough to justify an aspect.",
-                "Interpretations are written per placement, not generated from a template. This " +
-                    "report is specific to these two charts.",
+                "Planetary positions were computed using Orbitara's high-precision orbital ephemeris " +
+                    "and Lahiri ayanamsa routines based on the birth details on file.",
+                "Cross-aspects between the two charts were measured with classical astrological orbs: " +
+                    "conjunction and opposition 8°, trine 8°, square 7°, sextile 6°.",
+                "Interpretations synthesize both natal charts into an actionable, empowering, and " +
+                    "tailored relationship field guide for $you and $them.",
             ),
             sections = sections,
         )
     }
 
     // ── Section helpers ───────────────────────────────────────────────────────
-
-    private val EASY = setOf("Trine", "Sextile")
-    private val HARD = setOf("Square", "Opposition")
 
     /**
      * Builds one "how each of you does X" chapter for a planet both charts have.

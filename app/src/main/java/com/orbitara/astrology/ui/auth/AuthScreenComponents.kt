@@ -256,7 +256,7 @@ private fun AuthPill(text: String) {
         modifier = Modifier
             .clip(CircleShape)
             .background(SystemDarkElevated.copy(alpha = 0.72f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+            .border(0.5.dp, SeparatorColor, CircleShape)
             .padding(horizontal = 12.dp, vertical = 7.dp),
     ) {
         Text(

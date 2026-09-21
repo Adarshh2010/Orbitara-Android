@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -128,9 +129,11 @@ fun ZodiacWheel(
 
                     // Draw text symbol using native canvas
                     val isHighlighted = index == selectedIndex
+                    val highlightArgb = AccentGold.toArgb()
+                    val unhighlightArgb = LabelTertiary.copy(alpha = 0.6f).toArgb()
                     drawContext.canvas.nativeCanvas.apply {
                         val paint = android.graphics.Paint().apply {
-                            color = if (isHighlighted) android.graphics.Color.parseColor("#F5E6D3") else android.graphics.Color.parseColor("#636366")
+                            color = if (isHighlighted) highlightArgb else unhighlightArgb
                             textSize = 20.dp.toPx()
                             textAlign = android.graphics.Paint.Align.CENTER
                             isAntiAlias = true
@@ -153,7 +156,7 @@ fun ZodiacWheel(
                 drawContext.canvas.nativeCanvas.drawPath(
                     pointerPath,
                     android.graphics.Paint().apply {
-                        color = android.graphics.Color.parseColor("#F5E6D3")
+                        color = AccentGold.toArgb()
                         style = android.graphics.Paint.Style.FILL
                         isAntiAlias = true
                     }

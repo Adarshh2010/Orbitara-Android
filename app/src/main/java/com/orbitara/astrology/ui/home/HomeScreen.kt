@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -85,6 +87,7 @@ fun HomeScreen(
     onAskQuestion: () -> Unit,
     onNavigateToVoid: () -> Unit,
     onNavigateToTarot: () -> Unit = {},
+    onNavigateToProfile: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val motionPolicy = LocalMotionPolicy.current
@@ -436,28 +439,21 @@ fun HomeScreen(
                         
                         Spacer(modifier = Modifier.width(10.dp))
                         
-                        // User Avatar Initial
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(SystemDarkElevated)
-                                .border(
-                                    0.8.dp,
-                                    if (isDarkTheme) SeparatorColor else Color(0xFFD4C8B5),
-                                    CircleShape
-                                )
-                                .semantics {
-                                    contentDescription = "Signed in as $firstName"
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = firstName.take(1).uppercase(),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = AccentIvory
-                            )
-                        }
+                        // User Profile Avatar Picture
+                        UserAvatarView(
+                            avatarId = userProfile.avatarId,
+                            size = 36.dp,
+                            userName = userProfile.name,
+                            borderColor = if (isDarkTheme) SeparatorColor else Color(0xFFD4C8B5),
+                            borderWidth = 0.8.dp,
+                            modifier = Modifier.semantics {
+                                contentDescription = "Signed in as $firstName"
+                            },
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Light)
+                                onNavigateToProfile()
+                            }
+                        )
                     } // closes right actions cluster Row
                 } // closes top actions cluster Row
 
@@ -488,20 +484,20 @@ fun HomeScreen(
                 ) {
                     // Dedicated Sun Sign Badge
                     Surface(
-                        color = if (isDarkHome) AccentGold.copy(alpha = 0.16f) else Color(0xFF9A7B38).copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(20.dp),
-                        border = BorderStroke(1.dp, if (isDarkHome) AccentGold.copy(alpha = 0.55f) else Color(0xFF9A7B38).copy(alpha = 0.65f))
+                        color = if (isDarkHome) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(0.6.dp, if (isDarkHome) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f))
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
                             Text(
                                 text = "${sign.symbol} ${sign.name} Sun",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isDarkHome) AccentGold else Color(0xFF7A5F20),
-                                letterSpacing = 0.6.sp
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDarkHome) LabelPrimary else Color(0xFF1C1917),
+                                letterSpacing = 0.4.sp
                             )
                         }
                     }
@@ -849,23 +845,38 @@ fun HomeScreen(
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.height(20.dp))
+                                Spacer(modifier = Modifier.height(18.dp))
 
-                                // ── 5. Signature Celestial Action Button ──
+                                // ── 5. Quiet Luxury Celestial Expand Action ──
+                                val expandBorder = if (isDarkHome) {
+                                    AccentGold.copy(alpha = 0.35f)
+                                } else {
+                                    Color(0xFF9A7B38).copy(alpha = 0.40f)
+                                }
+                                val expandBg = if (isDarkHome) {
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            AccentGold.copy(alpha = 0.12f),
+                                            AccentGold.copy(alpha = 0.05f)
+                                        )
+                                    )
+                                } else {
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0xFF9A7B38).copy(alpha = 0.08f),
+                                            Color(0xFF9A7B38).copy(alpha = 0.03f)
+                                        )
+                                    )
+                                }
+                                val expandTextColor = if (isDarkHome) AccentGold else Color(0xFF856722)
+
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-                                        .background(
-                                            Brush.horizontalGradient(
-                                                listOf(
-                                                    Color(0xFFE5C378),
-                                                    Color(0xFFD4AF37),
-                                                    Color(0xFFC59B27)
-                                                )
-                                            )
-                                        )
-                                        .cosmicPressable {
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(expandBg)
+                                        .border(0.8.dp, expandBorder, RoundedCornerShape(14.dp))
+                                        .clickable {
                                             haptic.play(HapticFeedbackType.Medium)
                                             showCosmicInsightSheet = true
                                         }
@@ -874,19 +885,19 @@ fun HomeScreen(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = com.orbitara.astrology.theme.EmotionalCopy.DAILY_READING_CTA.uppercase(),
+                                            text = "READ COMPLETE HOROSCOPE",
                                             style = OrbitaraEyebrow,
-                                            color = Color(0xFF0E0D14),
-                                            letterSpacing = 1.5.sp,
+                                            color = expandTextColor,
+                                            letterSpacing = 2.sp,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.sp
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "• →",
-                                            color = Color(0xFF0E0D14),
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                            contentDescription = null,
+                                            tint = expandTextColor,
+                                            modifier = Modifier.size(14.dp)
                                         )
                                     }
                                 }
@@ -950,58 +961,6 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(36.dp))
 
-                    // ── WHAT TO ASK TODAY (Cosmic Whisper Banner) ──
-                    SectionHeader(com.orbitara.astrology.theme.EmotionalCopy.QUESTIONS_HEADLINE)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = CosmicSpacing.Medium.dp)
-                    ) {
-                        Column {
-                            CosmicInsightBanner(
-                                userProfile = userProfile,
-                                onAskQuestion = onAskQuestion
-                            )
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            // Everyday conversational prompt pills
-                            val quickPrompts = listOf(
-                                "How will today go?" to "How is my day looking, and what should I focus on?",
-                                "Love & relationships" to "What's on the horizon for my love life right now?",
-                                "Work & career" to "Is today a good day for work decisions and career moves?",
-                                "What to be careful with" to "What should I watch out for or avoid today?"
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                quickPrompts.forEach { (label, query) ->
-                                    Surface(
-                                        color = CardBackgroundElevated,
-                                        shape = RoundedCornerShape(100.dp),
-                                        border = BorderStroke(0.5.dp, SeparatorColor),
-                                        modifier = Modifier.clickable {
-                                            haptic.play(HapticFeedbackType.Selection)
-                                            SubscriptionManager.autoSubmitQuestion.value = query
-                                            onAskQuestion()
-                                        }
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = LabelSecondary,
-                                            fontSize = 11.sp,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
                     // ── WHAT TO ASK TODAY (Category Topics) ──
                     val isPremium = SubscriptionManager.isPremiumUser.value
                     val visibleCategories = remember(isPremium) {
@@ -1011,10 +970,11 @@ fun HomeScreen(
                         mutableStateOf(com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.SELF)
                     }
                     val questionDayOfYear = remember { java.time.LocalDate.now().dayOfYear }
-                    val categoryQuestions = remember(selectedInsightCategory, questionDayOfYear) {
+                    val categoryQuestions = remember(selectedInsightCategory, questionDayOfYear, userProfile.gender) {
                         com.orbitara.astrology.data.RecommendedQuestions.questionsForCategory(
                             category = selectedInsightCategory,
-                            dayOfYear = questionDayOfYear
+                            dayOfYear = questionDayOfYear,
+                            gender = userProfile.gender
                         )
                     }
 

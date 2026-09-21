@@ -41,7 +41,7 @@ object CompatibilityPrintRenderer {
      * This is a *preview* count, not the document length. The finished report is as long as
      * its content requires — call [pageCount] for the real figure.
      */
-    const val TOTAL_PAGES = 30
+    const val TOTAL_PAGES = 12
 
     // ── Public API ───────────────────────────────────────────────────────────
 

@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
@@ -74,6 +75,7 @@ import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.LabelTertiary
 import com.orbitara.astrology.theme.OrbitaraSansFamily
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
+import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.SeparatorColor
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.utils.HapticFeedbackType
@@ -251,13 +253,13 @@ fun SelfRatingScreen(
     }
 
     // The magnetic settle. On release the thumb springs to the notch instead of stopping dead —
-    // this is the whole tactile idea of the control, so it is the one place a spring is spent.
+    // this is snappy and responsive.
     val settled by animateFloatAsState(
         targetValue = score.toFloat(),
         animationSpec = if (motion.reduceMotion) {
             spring(stiffness = Spring.StiffnessHigh)
         } else {
-            spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)
+            spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium)
         },
         label = "self_rating_settle",
     )
@@ -268,146 +270,156 @@ fun SelfRatingScreen(
     // the control reports the answer before the paragraph does. Gold is the brand's only accent,
     // and blue is the palette's existing counterweight — no new colour is introduced here.
     val temperature = lerp(AccentBlue, AccentGold, (displayed / 10f).coerceIn(0f, 1f))
+    val bg = OrbitaraTheme.colors.canvas
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // Clears the back button and progress bar the onboarding root draws over every step.
-        Spacer(modifier = Modifier.height(76.dp))
-
-        Text(
-            text = "Where does your life sit today?",
-            style = MaterialTheme.typography.displaySmall,
-            color = LabelPrimary,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Text(
-            text = "Not where you'd like it to be. Where it actually is.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = LabelSecondary,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Alive Celestial Mood Resonance Aura Sphere
-        com.orbitara.astrology.ui.components.CelestialResonanceAuraVisual(
-            displayedScore = displayed,
-            size = 104.dp
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // The readout. Sans, per the house rule in Type.kt: sans for what the user operates,
-        // serif for what the user is told. This numeral is the slider talking back.
-        Text(
-            text = score.toString(),
-            fontFamily = OrbitaraSansFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 74.sp,
-            lineHeight = 78.sp,
-            letterSpacing = (-2).sp,
-            color = lerp(LabelPrimary, temperature, if (score >= 8) 0.55f else 0.12f),
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        MagneticRuler(
-            displayed = displayed,
-            temperature = temperature,
-            score = score,
-            allowGlow = !motion.lowPowerDevice,
-            onPositionChange = { value ->
-                val previous = rawPosition.roundToInt()
-                rawPosition = value
-                if (value.roundToInt() != previous) {
-                    haptic.play(HapticFeedbackType.Selection)
-                }
-            },
-            onDraggingChange = { dragging = it },
-        )
-
-        Spacer(modifier = Modifier.height(34.dp))
-
-        Box(
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(SeparatorColor),
-        )
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 100.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Clears the back button and progress bar the onboarding root draws over every step.
+            Spacer(modifier = Modifier.height(76.dp))
 
-        Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = "Where does your life sit today?",
+                style = MaterialTheme.typography.displaySmall,
+                color = LabelPrimary,
+                textAlign = TextAlign.Center,
+            )
 
-        // Minimum height so the paragraph swapping between a short level and a long one does not
-        // shift the button under the reader's thumb mid-drag.
-        AnimatedContent(
-            targetState = level,
-            transitionSpec = {
-                val enter = motion.duration(280)
-                val exit = motion.duration(150)
-                (fadeIn(tween(enter)) + slideInVertically(tween(enter)) { it / 8 })
-                    .togetherWith(fadeOut(tween(exit)))
-                    .using(SizeTransform(clip = false))
-            },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 188.dp),
-            label = "self_rating_level",
-        ) { data ->
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = data.title,
-                    fontFamily = OrbitaraSerifFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 27.sp,
-                    lineHeight = 32.sp,
-                    color = LabelPrimary,
-                )
+            Spacer(modifier = Modifier.height(10.dp))
 
-                Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "Not where you'd like it to be. Where it actually is.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LabelSecondary,
+                textAlign = TextAlign.Center,
+            )
 
-                // The emotional payload, in the serif. Cormorant needs the extra size and leading
-                // to read as prose rather than as a caption.
-                Text(
-                    text = data.recognition,
-                    fontFamily = OrbitaraSerifFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 19.sp,
-                    lineHeight = 29.sp,
-                    color = LabelSecondary,
-                )
+            Spacer(modifier = Modifier.height(24.dp))
 
-                Spacer(modifier = Modifier.height(16.dp))
+            // The readout. Sans, per the house rule in Type.kt: sans for what the user operates,
+            // serif for what the user is told. This numeral is the slider talking back.
+            Text(
+                text = score.toString(),
+                fontFamily = OrbitaraSansFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 72.sp,
+                lineHeight = 76.sp,
+                letterSpacing = (-2).sp,
+                color = lerp(LabelPrimary, temperature, if (score >= 8) 0.55f else 0.12f),
+            )
 
-                Text(
-                    text = data.next,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LabelTertiary,
-                    lineHeight = 19.sp,
-                )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            MagneticRuler(
+                displayed = displayed,
+                temperature = temperature,
+                score = score,
+                allowGlow = !motion.lowPowerDevice,
+                onPositionChange = { value ->
+                    val previous = rawPosition.roundToInt()
+                    rawPosition = value
+                    if (value.roundToInt() != previous) {
+                        haptic.play(HapticFeedbackType.Selection)
+                    }
+                },
+                onDraggingChange = { dragging = it },
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(SeparatorColor),
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Fast, fluid paragraph transitions
+            AnimatedContent(
+                targetState = level,
+                transitionSpec = {
+                    val enter = motion.duration(110)
+                    val exit = motion.duration(60)
+                    (fadeIn(tween(enter)) + slideInVertically(tween(enter)) { it / 10 })
+                        .togetherWith(fadeOut(tween(exit)))
+                        .using(SizeTransform(clip = false))
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 175.dp),
+                label = "self_rating_level",
+            ) { data ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = data.title,
+                        fontFamily = OrbitaraSerifFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 26.sp,
+                        lineHeight = 31.sp,
+                        color = LabelPrimary,
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = data.recognition,
+                        fontFamily = OrbitaraSerifFamily,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 18.sp,
+                        lineHeight = 27.sp,
+                        color = LabelSecondary,
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Text(
+                        text = data.next,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LabelTertiary,
+                        lineHeight = 18.sp,
+                    )
+                }
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        GoldenButton(
-            text = "Continue with $score",
-            onClick = {
-                haptic.play(HapticFeedbackType.Selection)
-                onRatingSelected(score)
-                AnalyticsManager.logSelfRatingCommitted(score)
-                onNext()
-            },
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
+        // Pinned Bottom Button Dock (Never requires scrolling)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            bg.copy(alpha = 0.85f),
+                            bg,
+                            bg
+                        )
+                    )
+                )
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 12.dp)
+        ) {
+            GoldenButton(
+                text = "Continue with $score",
+                onClick = {
+                    haptic.play(HapticFeedbackType.Selection)
+                    onRatingSelected(score)
+                    AnalyticsManager.logSelfRatingCommitted(score)
+                    onNext()
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }
 
@@ -598,7 +610,7 @@ private const val SUBDIVISIONS = 5
 private const val BLOOM_SIGMA = 0.95f
 
 /** Long enough that a drag across the scale writes once, short enough to survive a fast exit. */
-private const val RATING_COMMIT_DEBOUNCE_MS = 500L
+private const val RATING_COMMIT_DEBOUNCE_MS = 200L
 
 private fun lerpF(start: Float, stop: Float, fraction: Float): Float =
     start + (stop - start) * fraction.coerceIn(0f, 1f)

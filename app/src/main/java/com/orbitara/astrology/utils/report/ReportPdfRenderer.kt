@@ -135,6 +135,8 @@ object ReportPdfRenderer {
             drawRunningHeader(canvas, theme, doc)
             for (p in laid.placements) p.block.draw(canvas, theme, p.x, p.y, p.width)
             drawFolio(canvas, theme, pageNumber, pages.size + 2)
+        } else if (pageNumber == pages.size + 2) {
+            drawColophon(canvas, doc, theme, pageNumber, pages.size + 2)
         }
         return bmp
     }
@@ -232,7 +234,12 @@ object ReportPdfRenderer {
         val page = theme.page
         val info = PdfDocument.PageInfo.Builder(page.widthPt.toInt(), page.heightPt.toInt(), number).create()
         val p = pdf.startPage(info)
-        val canvas = p.canvas
+        drawColophon(p.canvas, doc, theme, number, number)
+        pdf.finishPage(p)
+    }
+
+    private fun drawColophon(canvas: Canvas, doc: ReportDocument, theme: ReportTheme, number: Int, total: Int) {
+        val page = theme.page
         canvas.drawColor(theme.paper)
         drawRunningHeader(canvas, theme, doc)
 
@@ -262,8 +269,7 @@ object ReportPdfRenderer {
         y = drawLines(canvas, wrapText(disclaimer, dp, page.contentWidth), x, y, dp, theme.sizeSmall * 1.5f)
 
         drawMark(canvas, theme, x + page.contentWidth, page.heightPt - page.margin * 1.6f)
-        drawFolio(canvas, theme, number, number)
-        pdf.finishPage(p)
+        drawFolio(canvas, theme, number, total)
     }
 
     // ── Ornament ──────────────────────────────────────────────────────────────

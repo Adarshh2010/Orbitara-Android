@@ -335,7 +335,7 @@ object KundaliChartLayout {
         rashiNumber(angle.rasiName)?.let { return it }
         // Sidereal longitude is the last resort: it is numeric, so no spelling can defeat
         // it, but it is only meaningful when the ephemeris actually supplied one.
-        if (angle.longitude <= 0.0) return null
+        if (angle.longitude.isNaN() || angle.longitude < 0.0) return null
         val normalised = angle.longitude.mod(360.0)
         return floor(normalised / 30.0).toInt().coerceIn(0, 11) + 1
     }

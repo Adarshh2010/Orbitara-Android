@@ -52,6 +52,7 @@ fun PlanetPlacementSheet(
             .padding(horizontal = 20.dp)
     ) {
         // Drag handle & close
+        val isDark = OrbitaraTheme.colors.isDark
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -62,7 +63,7 @@ fun PlanetPlacementSheet(
                     .width(36.dp)
                     .height(4.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Color.White.copy(alpha = 0.2f))
+                    .background(if (isDark) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.18f))
                     .align(Alignment.CenterVertically)
             )
             IconButton(
@@ -134,6 +135,7 @@ fun PlanetPlacementSheet(
         Spacer(modifier = Modifier.height(16.dp))
 
         // Dignity Badge
+        val dignityEndColor = if (isDark) Color(0xFF161426) else Color(0xFFF3ECE0)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -142,11 +144,15 @@ fun PlanetPlacementSheet(
                     Brush.horizontalGradient(
                         listOf(
                             planetColor.copy(alpha = 0.15f),
-                            Color(0xFF161426)
+                            dignityEndColor
                         )
                     )
                 )
-                .border(0.5.dp, planetColor.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                .border(
+                    0.5.dp,
+                    if (isDark) planetColor.copy(alpha = 0.35f) else planetColor.copy(alpha = 0.5f),
+                    RoundedCornerShape(12.dp)
+                )
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -156,7 +162,7 @@ fun PlanetPlacementSheet(
                     text = dignity,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = AccentIvory
+                    color = LabelPrimary
                 )
             }
         }
@@ -202,7 +208,7 @@ fun PlanetPlacementSheet(
                         text = insight.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = AccentIvory
+                        color = LabelPrimary
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -222,7 +228,7 @@ fun PlanetPlacementSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(CardBackgroundElevated)
+                            .background(if (isDark) CardBackgroundElevated else Color(0xFFF8F4EC))
                             .padding(12.dp)
                     ) {
                         // Superpower
