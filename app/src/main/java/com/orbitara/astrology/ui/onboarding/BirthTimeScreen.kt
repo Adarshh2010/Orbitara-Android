@@ -22,7 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.AnalogClockPicker
+import com.orbitara.astrology.ui.onboarding.cinematic.AstronomicalTimeInstrument
 import com.orbitara.astrology.ui.onboarding.cinematic.CinematicContinueButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.utils.HapticFeedbackType
@@ -147,10 +147,10 @@ fun BirthTimeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    AnalogClockPicker(
-                        initialHour = selectedHour,
-                        initialMinute = selectedMinute,
-                        initialIsAm = selectedAmPm == 1,
+                    AstronomicalTimeInstrument(
+                        hour = selectedHour,
+                        minute = selectedMinute,
+                        isAm = selectedAmPm == 1,
                         onTimeChanged = { h, m, am ->
                             selectedHour = h
                             selectedMinute = m
