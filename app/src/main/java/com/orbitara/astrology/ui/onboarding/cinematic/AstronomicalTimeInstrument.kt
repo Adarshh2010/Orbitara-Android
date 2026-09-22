@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,6 +105,14 @@ fun AstronomicalTimeInstrument(
     val isDark = palette.isDark
 
     var isAdjustingMinutes by remember { mutableStateOf(false) }
+
+    // The gesture handlers below live as long as their pointerInput key. Without these they would
+    // read the hour/minute/AM-PM from when the gesture scope started: a drag after toggling AM/PM
+    // silently reverted it, and the "has the hour changed" check fired on every move event.
+    val currentHour by rememberUpdatedState(hour)
+    val currentMinute by rememberUpdatedState(minute)
+    val currentIsAm by rememberUpdatedState(isAm)
+    val currentOnTimeChanged by rememberUpdatedState(onTimeChanged)
     var showStandardPicker by remember { mutableStateOf(false) }
 
     // Last haptic notch index to avoid duplicate ticks
@@ -120,11 +129,19 @@ fun AstronomicalTimeInstrument(
         h24 in 6..17 // 6:00 AM to 5:59 PM is daytime
     }
 
+    // Unwrapped so the hand always takes the short way round (11 → 12 → 1 must not spin back
+    // through the whole dial). Held in a plain array: updated during composition, never observed.
+    val markerTarget = when {
+        isAdjustingMinutes -> (minute * 6f) - 90f
+        else -> ((hour % 12 + minute / 60f) * 30f) - 90f
+    }
+    val unwrappedMarker = remember { floatArrayOf(markerTarget) }
+    run {
+        val delta = (((markerTarget - unwrappedMarker[0]) % 360f) + 540f) % 360f - 180f
+        unwrappedMarker[0] += delta
+    }
     val celestialMarkerAngle by animateFloatAsState(
-        targetValue = when {
-            isAdjustingMinutes -> (minute * 6f) - 90f
-            else -> ((hour % 12 + minute / 60f) * 30f) - 90f
-        },
+        targetValue = unwrappedMarker[0],
         animationSpec = if (reduceMotion) snap() else OrbitaraMotion.responsive(),
         label = "marker_angle",
     )
@@ -216,22 +233,17 @@ fun AstronomicalTimeInstrument(
                             onTimeChanged(hour, minute, true)
                         }
                     },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = if (isAm) AccentGold else if (isDark) Color(0xFF1E2130) else palette.cardInset,
-                    modifier = Modifier.size(width = 54.dp, height = 30.dp),
+                    modifier = Modifier.size(width = 56.dp, height = 48.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Text(
-                                text = "AM",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isAm) Color(0xFF0D0C10) else LabelSecondary,
-                            )
-                        }
+                        Text(
+                            text = "AM",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isAm) Color(0xFF0D0C10) else LabelSecondary,
+                        )
                     }
                 }
 
@@ -243,22 +255,17 @@ fun AstronomicalTimeInstrument(
                             onTimeChanged(hour, minute, false)
                         }
                     },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = if (!isAm) AccentGold else if (isDark) Color(0xFF1E2130) else palette.cardInset,
-                    modifier = Modifier.size(width = 54.dp, height = 30.dp),
+                    modifier = Modifier.size(width = 56.dp, height = 48.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Text(
-                                text = "PM",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (!isAm) Color(0xFF0D0C10) else LabelSecondary,
-                            )
-                        }
+                        Text(
+                            text = "PM",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (!isAm) Color(0xFF0D0C10) else LabelSecondary,
+                        )
                     }
                 }
             }
@@ -356,20 +363,20 @@ fun AstronomicalTimeInstrument(
 
                             if (isAdjustingMinutes) {
                                 val newMin = ((deg / 6f).roundToInt()) % 60
-                                if (newMin != minute) {
+                                if (newMin != currentMinute) {
                                     val notch = newMin / 5
                                     if (notch != lastHapticNotch) {
                                         haptic.play(HapticFeedbackType.Selection)
                                         lastHapticNotch = notch
                                     }
-                                    onTimeChanged(hour, newMin, isAm)
+                                    currentOnTimeChanged(currentHour, newMin, currentIsAm)
                                 }
                             } else {
                                 val rawH = ((deg / 30f).roundToInt()) % 12
                                 val newH = if (rawH == 0) 12 else rawH
-                                if (newH != hour) {
+                                if (newH != currentHour) {
                                     haptic.play(HapticFeedbackType.Selection)
-                                    onTimeChanged(newH, minute, isAm)
+                                    currentOnTimeChanged(newH, currentMinute, currentIsAm)
                                 }
                             }
                         }
@@ -387,20 +394,20 @@ fun AstronomicalTimeInstrument(
 
                             if (isAdjustingMinutes) {
                                 val newMin = ((deg / 6f).roundToInt()) % 60
-                                if (newMin != minute) {
+                                if (newMin != currentMinute) {
                                     val notch = newMin / 5
                                     if (notch != lastHapticNotch) {
                                         haptic.play(HapticFeedbackType.Selection)
                                         lastHapticNotch = notch
                                     }
-                                    onTimeChanged(hour, newMin, isAm)
+                                    currentOnTimeChanged(currentHour, newMin, currentIsAm)
                                 }
                             } else {
                                 val rawH = ((deg / 30f).roundToInt()) % 12
                                 val newH = if (rawH == 0) 12 else rawH
-                                if (newH != hour) {
+                                if (newH != currentHour) {
                                     haptic.play(HapticFeedbackType.Selection)
-                                    onTimeChanged(newH, minute, isAm)
+                                    currentOnTimeChanged(newH, currentMinute, currentIsAm)
                                 }
                             }
                         }

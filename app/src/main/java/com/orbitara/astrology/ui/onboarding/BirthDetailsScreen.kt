@@ -56,9 +56,11 @@ fun BirthDetailsScreen(
     }
     var firstName by rememberSaveable(initialFirst) { mutableStateOf(initialFirst) }
     var lastName by rememberSaveable(initialLast) { mutableStateOf(initialLast) }
-    var selectedDay by rememberSaveable(initialDay) { mutableIntStateOf(if (initialDay in 1..31) initialDay else 15) }
-    var selectedMonth by rememberSaveable(initialMonth) { mutableIntStateOf(if (initialMonth in 1..12) initialMonth else 6) }
-    var selectedYear by rememberSaveable(initialYear) { mutableStateOf(if (initialYear.isNotBlank()) initialYear else "1998") }
+    // Unset until the user chooses (0 / blank), as before. A pre-filled default date let people
+    // continue without ever entering their own birthday and receive someone else's chart.
+    var selectedDay by rememberSaveable(initialDay) { mutableIntStateOf(initialDay) }
+    var selectedMonth by rememberSaveable(initialMonth) { mutableIntStateOf(initialMonth) }
+    var selectedYear by rememberSaveable(initialYear) { mutableStateOf(initialYear) }
     var selectedGender by rememberSaveable(initialGender) { mutableStateOf(initialGender) }
     
     var showZodiacReveal by remember { mutableStateOf(false) }

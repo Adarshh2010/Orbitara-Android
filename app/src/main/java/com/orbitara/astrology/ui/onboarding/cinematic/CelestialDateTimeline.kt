@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,27 +99,41 @@ fun CelestialDateTimeline(
     val palette = OrbitaraTheme.colors
     val isDark = palette.isDark
 
-    val safeMonth = if (month in 1..12) month else 1
-    val parsedYear = year.toIntOrNull() ?: 1998
-    val safeDay = if (day in 1..31) day else 1
+    // 0 / blank mean "not chosen yet". Unset fields show a dash and stay unset until the user
+    // moves them, so nobody continues on a date they never entered.
+    val monthSet = month in 1..12
+    val daySet = day in 1..31
+    val yearValue = year.toIntOrNull()?.takeIf { it in MIN_YEAR..MAX_YEAR }
+    val yearSet = yearValue != null
 
-    fun updateDate(newDay: Int, newMonth: Int, newYear: Int) {
-        val yStr = newYear.toString()
-        var validatedDay = newDay
-        // Auto-clamp day if month has fewer days (e.g. Feb)
-        while (validatedDay > 28 && !isValidCalendarDate(validatedDay, newMonth, newYear)) {
-            validatedDay--
+    fun daysIn(m: Int, y: Int?): Int = (31 downTo 28).first { isValidCalendarDate(it, m, y) }
+
+    fun commit(newDay: Int, newMonth: Int, newYear: Int?) {
+        // Keep the day inside the chosen month (31 → 30 in April, 29 → 28 in a common year).
+        val clampedDay = if (newDay in 1..31 && newMonth in 1..12) {
+            newDay.coerceAtMost(daysIn(newMonth, newYear))
+        } else {
+            newDay
         }
-        onDateChanged(validatedDay, newMonth, yStr)
+        onDateChanged(clampedDay, newMonth, newYear?.toString() ?: "")
     }
 
-    val isDateValid = isValidCalendarDate(safeDay, safeMonth, parsedYear)
+    val complete = monthSet && daySet && yearSet && isValidCalendarDate(day, month, yearValue)
 
     val borderGlow by animateFloatAsState(
-        targetValue = if (isDateValid && year.isNotBlank()) 0.45f else 0.15f,
+        targetValue = if (complete) 0.45f else 0.15f,
         animationSpec = if (reduceMotion) snap() else OrbitaraMotion.responsive(),
         label = "timeline_glow",
     )
+
+    val spokenDate = buildString {
+        append("Birth date: ")
+        append(if (monthSet) MONTH_NAMES[month - 1] else "month not set")
+        append(", ")
+        append(if (daySet) "day $day" else "day not set")
+        append(", ")
+        append(if (yearSet) "$yearValue" else "year not set")
+    }
 
     Column(
         modifier = modifier
@@ -141,60 +156,51 @@ fun CelestialDateTimeline(
             .padding(vertical = 18.dp, horizontal = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Celestial Header
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "CELESTIAL TIMELINE",
+                text = "YOUR DATE OF BIRTH",
                 style = MaterialTheme.typography.labelSmall,
                 color = AccentGold,
                 letterSpacing = 1.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 11.sp,
             )
-
             Text(
-                text = if (isDateValid && year.isNotBlank()) "Aligned" else "Align Date",
+                text = if (complete) "Set" else "Swipe or tap to set",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (isDateValid && year.isNotBlank()) AccentGold.copy(alpha = 0.9f) else LabelTertiary,
+                color = if (complete) AccentGold.copy(alpha = 0.9f) else LabelTertiary,
                 fontSize = 11.sp,
             )
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // Three Rolling Columns: [ Month | Day | Year ]
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .semantics {
-                    contentDescription = "Birth date: ${MONTH_NAMES[safeMonth - 1]} $safeDay, $year"
-                },
+                .semantics(mergeDescendants = false) { contentDescription = spokenDate },
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Month Column
             TimelineScrollColumn(
                 label = "MONTH",
-                valueText = MONTH_ABBR[safeMonth - 1],
+                valueText = if (monthSet) MONTH_ABBR[month - 1] else "—",
                 onIncrement = {
                     haptic.play(HapticFeedbackType.Selection)
-                    val nextM = if (safeMonth == 12) 1 else safeMonth + 1
-                    updateDate(safeDay, nextM, parsedYear)
+                    commit(day, if (!monthSet || month == 12) 1 else month + 1, yearValue)
                 },
                 onDecrement = {
                     haptic.play(HapticFeedbackType.Selection)
-                    val prevM = if (safeMonth == 1) 12 else safeMonth - 1
-                    updateDate(safeDay, prevM, parsedYear)
+                    commit(day, if (!monthSet || month == 1) 12 else month - 1, yearValue)
                 },
                 reduceMotion = reduceMotion,
                 modifier = Modifier.weight(1.1f),
             )
 
-            // Celestial Divider
             Box(
                 modifier = Modifier
                     .width(1.dp)
@@ -202,25 +208,23 @@ fun CelestialDateTimeline(
                     .background(SeparatorColor.copy(alpha = 0.4f)),
             )
 
-            // Day Column
             TimelineScrollColumn(
                 label = "DAY",
-                valueText = String.format(Locale.US, "%02d", safeDay),
+                valueText = if (daySet) String.format(Locale.US, "%02d", day) else "—",
                 onIncrement = {
                     haptic.play(HapticFeedbackType.Selection)
-                    val nextD = if (safeDay >= 31) 1 else safeDay + 1
-                    updateDate(nextD, safeMonth, parsedYear)
+                    val max = if (monthSet) daysIn(month, yearValue) else 31
+                    commit(if (!daySet || day >= max) 1 else day + 1, month, yearValue)
                 },
                 onDecrement = {
                     haptic.play(HapticFeedbackType.Selection)
-                    val prevD = if (safeDay <= 1) 31 else safeDay - 1
-                    updateDate(prevD, safeMonth, parsedYear)
+                    val max = if (monthSet) daysIn(month, yearValue) else 31
+                    commit(if (!daySet || day <= 1) max else day - 1, month, yearValue)
                 },
                 reduceMotion = reduceMotion,
                 modifier = Modifier.weight(0.9f),
             )
 
-            // Celestial Divider
             Box(
                 modifier = Modifier
                     .width(1.dp)
@@ -228,36 +232,41 @@ fun CelestialDateTimeline(
                     .background(SeparatorColor.copy(alpha = 0.4f)),
             )
 
-            // Year Column
             TimelineScrollColumn(
                 label = "YEAR",
-                valueText = if (year.isBlank()) "—" else year,
+                valueText = yearValue?.toString() ?: "—",
                 onIncrement = {
                     haptic.play(HapticFeedbackType.Selection)
-                    val nextY = (parsedYear + 1).coerceAtMost(2013)
-                    updateDate(safeDay, safeMonth, nextY)
+                    commit(day, month, if (yearValue == null) YEAR_START else (yearValue + 1).coerceAtMost(MAX_YEAR))
                 },
                 onDecrement = {
                     haptic.play(HapticFeedbackType.Selection)
-                    val prevY = (parsedYear - 1).coerceAtLeast(1950)
-                    updateDate(safeDay, safeMonth, prevY)
+                    commit(day, month, if (yearValue == null) YEAR_START else (yearValue - 1).coerceAtLeast(MIN_YEAR))
                 },
                 reduceMotion = reduceMotion,
+                // Years span six decades: a short swipe should cover one, not a single year.
+                dragStepDp = 12f,
                 modifier = Modifier.weight(1.1f),
             )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Full month name indicator
         Text(
-            text = "${MONTH_NAMES[safeMonth - 1]} $safeDay, $year",
+            text = if (complete) "${MONTH_NAMES[month - 1]} $day, $yearValue" else "Swipe up or down on each column",
             style = MaterialTheme.typography.bodySmall,
             color = LabelSecondary,
             fontSize = 13.sp,
         )
     }
 }
+
+/** Same bounds the previous year list offered. */
+private const val MIN_YEAR = 1950
+private const val MAX_YEAR = 2013
+
+/** Where the year wheel starts when first touched: mid-range, so either direction is short. */
+private const val YEAR_START = 1995
 
 /**
  * Individual vertical rolling instrument column with smooth directional number animations.
@@ -270,8 +279,13 @@ private fun TimelineScrollColumn(
     onDecrement: () -> Unit,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
+    dragStepDp: Float = 36f,
 ) {
     var accumulatedDrag by remember { mutableFloatStateOf(0f) }
+    // pointerInput(Unit) outlives recompositions; read the latest callbacks, not the first ones,
+    // or every swipe steps from the value the screen opened with.
+    val latestIncrement by rememberUpdatedState(onIncrement)
+    val latestDecrement by rememberUpdatedState(onDecrement)
 
     Column(
         modifier = modifier
@@ -281,11 +295,11 @@ private fun TimelineScrollColumn(
                     onDragCancel = { accumulatedDrag = 0f },
                     onVerticalDrag = { _, dragAmount ->
                         accumulatedDrag += dragAmount
-                        if (accumulatedDrag <= -36f) {
-                            onIncrement()
+                        if (accumulatedDrag <= -dragStepDp.dp.toPx()) {
+                            latestIncrement()
                             accumulatedDrag = 0f
-                        } else if (accumulatedDrag >= 36f) {
-                            onDecrement()
+                        } else if (accumulatedDrag >= dragStepDp.dp.toPx()) {
+                            latestDecrement()
                             accumulatedDrag = 0f
                         }
                     },
@@ -308,7 +322,7 @@ private fun TimelineScrollColumn(
         // Increment Arrow
         IconButton(
             onClick = onIncrement,
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier.size(44.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.KeyboardArrowUp,
@@ -352,7 +366,7 @@ private fun TimelineScrollColumn(
         // Decrement Arrow
         IconButton(
             onClick = onDecrement,
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier.size(44.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.KeyboardArrowDown,
