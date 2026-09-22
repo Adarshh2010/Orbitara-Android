@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.getZodiacByMonth
 import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.ui.onboarding.cinematic.CelestialDateTimeline
 import com.orbitara.astrology.ui.onboarding.cinematic.CinematicContinueButton
 import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.ui.components.StarfieldBackground
@@ -55,9 +56,9 @@ fun BirthDetailsScreen(
     }
     var firstName by rememberSaveable(initialFirst) { mutableStateOf(initialFirst) }
     var lastName by rememberSaveable(initialLast) { mutableStateOf(initialLast) }
-    var selectedDay by rememberSaveable(initialDay) { mutableIntStateOf(initialDay) }
-    var selectedMonth by rememberSaveable(initialMonth) { mutableIntStateOf(initialMonth) }
-    var selectedYear by rememberSaveable(initialYear) { mutableStateOf(initialYear) }
+    var selectedDay by rememberSaveable(initialDay) { mutableIntStateOf(if (initialDay in 1..31) initialDay else 15) }
+    var selectedMonth by rememberSaveable(initialMonth) { mutableIntStateOf(if (initialMonth in 1..12) initialMonth else 6) }
+    var selectedYear by rememberSaveable(initialYear) { mutableStateOf(if (initialYear.isNotBlank()) initialYear else "1998") }
     var selectedGender by rememberSaveable(initialGender) { mutableStateOf(initialGender) }
     
     var showZodiacReveal by remember { mutableStateOf(false) }
@@ -181,42 +182,17 @@ fun BirthDetailsScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // Month & Day selectors
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        CosmicDropdown(
-                            selectedIndex = selectedMonth,
-                            items = listOf("Month") + months,
-                            onSelect = { selectedMonth = it },
-                            modifier = Modifier.weight(1.1f),
-                        )
-
-                        CosmicDropdown(
-                            selectedIndex = selectedDay,
-                            items = listOf("Day") + days.map { it.toString() },
-                            onSelect = { selectedDay = it },
-                            modifier = Modifier.weight(0.7f),
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Year selector
-                    val yearsList = (2013 downTo 1950).map { it.toString() }
-                    val currentYearIndex = remember(selectedYear) {
-                        val idx = yearsList.indexOf(selectedYear)
-                        if (idx >= 0) idx + 1 else 0
-                    }
-
-                    CosmicDropdown(
-                        selectedIndex = currentYearIndex,
-                        items = listOf("Year of arrival") + yearsList,
-                        onSelect = { index ->
-                            selectedYear = if (index > 0) yearsList[index - 1] else ""
+                    // Celestial Date Timeline
+                    CelestialDateTimeline(
+                        day = selectedDay,
+                        month = selectedMonth,
+                        year = selectedYear,
+                        onDateChanged = { d, m, y ->
+                            selectedDay = d
+                            selectedMonth = m
+                            selectedYear = y
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -329,7 +305,7 @@ fun BirthDetailsScreen(
                             onDetailsCollected(fullName, selectedDay, selectedMonth, selectedYear, selectedGender, "", "")
                             onNext()
                         },
-                        enabled = zodiacSign != null && firstName.isNotBlank() && lastName.isNotBlank() && selectedYear.isNotBlank(),
+                        enabled = zodiacSign != null && firstName.isNotBlank() && lastName.isNotBlank() && selectedYear.isNotBlank() && isValidCalendarDate(selectedDay, selectedMonth, selectedYear.toIntOrNull()),
                     )
 
                     Spacer(modifier = Modifier.height(28.dp))
