@@ -77,7 +77,7 @@ import com.orbitara.astrology.theme.OrbitaraSansFamily
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.SeparatorColor
-import com.orbitara.astrology.ui.components.GoldenButton
+import com.orbitara.astrology.ui.onboarding.cinematic.CinematicContinueButton
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -409,7 +409,7 @@ fun SelfRatingScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 12.dp)
         ) {
-            GoldenButton(
+            CinematicContinueButton(
                 text = "Continue with $score",
                 onClick = {
                     haptic.play(HapticFeedbackType.Selection)

@@ -43,7 +43,7 @@ import com.orbitara.astrology.data.CitySuggestion
 import com.orbitara.astrology.data.GeoCoordinates
 import com.orbitara.astrology.data.GeoLocationProvider
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.GoldenButton
+import com.orbitara.astrology.ui.onboarding.cinematic.CinematicContinueButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
@@ -609,7 +609,7 @@ fun BirthPlaceScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 14.dp),
         ) {
-            GoldenButton(
+            CinematicContinueButton(
                 text = "Continue",
                 onClick = {
                     haptic.play(HapticFeedbackType.Selection)
