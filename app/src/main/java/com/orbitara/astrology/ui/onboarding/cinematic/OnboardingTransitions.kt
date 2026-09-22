@@ -10,7 +10,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.using
 
 /**
  * The step-to-step choreography: a camera moving through space, not a page turning.
@@ -60,5 +59,5 @@ fun cinematicStepTransform(forward: Boolean, reduceMotion: Boolean): ContentTran
         tween(520, easing = OrbitaraMotion.EaseExit),
     ) { height -> -direction * height / 22 }
 
-    return (enter togetherWith exit).using(SizeTransform(clip = false))
+    return ContentTransform(targetContentEnter = enter, initialContentExit = exit, sizeTransform = SizeTransform(clip = false))
 }

@@ -63,7 +63,7 @@ fun OrbitalProgress(
         val center = Offset(w / 2f, radius + size.height * 0.3f)
         val half = asin((w / 2f) / radius)
         val startRad = (-PI / 2 - half).toFloat()
-        val sweepRad = (2 * half).toFloat()
+        val sweepRad = 2 * half
         val toDeg = (180.0 / PI).toFloat()
 
         fun point(f: Float): Offset {
