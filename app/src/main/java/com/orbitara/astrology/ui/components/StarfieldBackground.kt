@@ -109,6 +109,9 @@ fun StarfieldBackground(
     showNebula: Boolean = true,
     showMeteors: Boolean = true,
 ) {
+    // Inside onboarding one shared CelestialEnvironment draws the sky behind every step; a
+    // per-step starfield on top of it would re-seed on each step and break the continuity.
+    if (com.orbitara.astrology.ui.onboarding.cinematic.LocalCinematicOnboarding.current) return
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val isDark = OrbitaraTheme.colors.isDark

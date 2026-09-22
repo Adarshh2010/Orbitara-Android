@@ -209,7 +209,11 @@ fun BirthPlaceScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(if (isDark) Color(0xFF080808) else SystemDarkBackground)
+            .background(
+                com.orbitara.astrology.ui.onboarding.cinematic.onboardingGround(
+                    if (isDark) Color(0xFF080808) else SystemDarkBackground
+                )
+            )
     ) {
         StarfieldBackground(modifier = Modifier.fillMaxSize())
 
