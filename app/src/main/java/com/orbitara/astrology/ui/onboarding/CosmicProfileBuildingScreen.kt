@@ -127,7 +127,9 @@ fun CosmicProfileBuildingScreen(
         // ── Stage 0: Horizon Calibration ──
         progress = 0.15f
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
-        delay(700)
+        // Paced around the real work below rather than padded in front of it: if geocoding
+        // is slow the user waits no longer than the lookup itself.
+        val geoStartedAt = android.os.SystemClock.uptimeMillis()
 
         val geo = if (birthPlace.isBlank()) {
             com.orbitara.astrology.data.GeoCoordinates(28.6692, 77.4538, "+05:30")
@@ -137,11 +139,13 @@ fun CosmicProfileBuildingScreen(
             }.getOrNull() ?: com.orbitara.astrology.data.GeoCoordinates(28.6692, 77.4538, "+05:30")
         }
 
+        com.orbitara.astrology.ui.onboarding.cinematic.holdAtLeast(geoStartedAt, 700)
+
         // ── Stage 1: Placing Sun Light ──
         activeLightStage = 1
         progress = 0.38f
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.CelestialResonance)
-        delay(950)
+        val castStartedAt = android.os.SystemClock.uptimeMillis()
 
         val iso = birthMoment.toLocalDate().toString() +
             "T" + "%02d:%02d:00".format(hour, minute) + geo.timezoneOffset
@@ -162,11 +166,13 @@ fun CosmicProfileBuildingScreen(
             )
         }
 
+        com.orbitara.astrology.ui.onboarding.cinematic.holdAtLeast(castStartedAt, 950)
+
         // ── Stage 2: Placing Moon Light ──
         activeLightStage = 2
         progress = 0.70f
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Light)
-        delay(950)
+        delay(600)
 
         if (castResult != null && castResult.planets.isNotEmpty()) {
             chart = castResult
@@ -181,7 +187,7 @@ fun CosmicProfileBuildingScreen(
         activeLightStage = 3
         progress = 0.95f
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Medium)
-        delay(850)
+        delay(600)
 
         // Save profile
         val profile = UserProfile(
@@ -204,7 +210,8 @@ fun CosmicProfileBuildingScreen(
         showSoulmateBanner = true
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.CelestialResonance)
 
-        delay(1800)
+        // A held beat on the completed sky before the Big Three arrive — a payoff, not a wait.
+        delay(1200)
         showBigThreeReveal = true
     }
 
@@ -242,7 +249,12 @@ fun CosmicProfileBuildingScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
+        // This stage keeps its own deep-space ground, so it keeps its own starfield too.
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.orbitara.astrology.ui.onboarding.cinematic.LocalCinematicOnboarding provides false
+        ) {
+            com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
+        }
 
         Column(
             modifier = Modifier

@@ -86,7 +86,7 @@ fun BirthTimeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SystemDarkBackground)
+            .background(com.orbitara.astrology.ui.onboarding.cinematic.onboardingGround(SystemDarkBackground))
     ) {
         StarfieldBackground(modifier = Modifier.fillMaxSize())
 
