@@ -90,11 +90,11 @@ fun BirthTimePlaceScreen(
     val scrollState = rememberScrollState()
 
     var selectedHour by rememberSaveable { mutableIntStateOf(12) }
-    var selectedMinute by rememberSaveable { mutableIntStateOf(0) }
+    var selectedMinute by rememberSaveable { mutableIntStateOf(24) }
     var selectedAmPm by rememberSaveable { mutableIntStateOf(2) } // 2 = PM
-    var birthPlace by rememberSaveable { mutableStateOf(initialPlace.ifBlank { "Amsterdam, Netherlands" }) }
+    var birthPlace by rememberSaveable { mutableStateOf(initialPlace) }
     var isTimeKnown by rememberSaveable { mutableStateOf(true) }
-    var isEditingPlace by rememberSaveable { mutableStateOf(false) }
+    var isEditingPlace by rememberSaveable { mutableStateOf(initialPlace.isBlank()) }
 
     // Coordinates of selected city
     var coordinates by remember { mutableStateOf<GeoCoordinates?>(null) }
@@ -108,6 +108,23 @@ fun BirthTimePlaceScreen(
             if (coords != null) {
                 coordinates = coords
             }
+        }
+    }
+
+    // Curated default cities to show before user types
+    val curatedDefaultCities = remember {
+        listOf(
+            "Mumbai, Maharashtra, India", "Delhi, NCR, India", "Bangalore, Karnataka, India",
+            "London, UK", "New York, NY, USA", "Dubai, UAE", "San Francisco, CA, USA"
+        ).map { name ->
+            val coords = com.orbitara.astrology.data.OFFLINE_CITIES_BACKUP.firstOrNull {
+                it.name.equals(name, ignoreCase = true) || it.name.contains(name, ignoreCase = true)
+            }
+            com.orbitara.astrology.data.CitySuggestion(
+                displayName = name,
+                latitude = coords?.latitude ?: 19.0760,
+                longitude = coords?.longitude ?: 72.8777
+            )
         }
     }
 
@@ -147,8 +164,15 @@ fun BirthTimePlaceScreen(
         remoteSuggestions = GeoLocationProvider.searchCities(q)
     }
 
-    val citySuggestions = remember(remoteSuggestions, localSuggestions) {
-        (remoteSuggestions + localSuggestions).distinctBy { it.displayName }.take(5)
+    val citySuggestions = remember(birthPlace, remoteSuggestions, localSuggestions) {
+        val q = birthPlace.trim()
+        if (q.length >= 2) {
+            (remoteSuggestions + localSuggestions).distinctBy { it.displayName }.take(5)
+        } else if (q.isEmpty()) {
+            curatedDefaultCities
+        } else {
+            emptyList()
+        }
     }
 
     fun getTimeString(): String {
@@ -202,7 +226,7 @@ fun BirthTimePlaceScreen(
             ) {
                 // Primary Title
                 Text(
-                    text = "When & where were you born?",
+                    text = "Where were you born?",
                     fontFamily = OrbitaraSerifFamily,
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Normal,
@@ -221,76 +245,7 @@ fun BirthTimePlaceScreen(
                     lineHeight = 24.sp,
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // ── TIME OF ARRIVAL (Tactile Analog Clock Dial) ──
-                Text(
-                    text = "TIME OF ARRIVAL",
-                    style = OrbitaraEyebrow,
-                    color = AccentGold,
-                    letterSpacing = 1.5.sp,
-                    fontSize = 11.sp,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                AnimatedVisibility(
-                    visible = isTimeKnown,
-                    enter = fadeIn(tween(250)) + expandVertically(),
-                    exit = fadeOut(tween(200)) + shrinkVertically()
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        com.orbitara.astrology.ui.components.AnalogClockPicker(
-                            initialHour = selectedHour,
-                            initialMinute = selectedMinute,
-                            initialIsAm = selectedAmPm == 1,
-                            onTimeChanged = { h, m, am ->
-                                selectedHour = h
-                                selectedMinute = m
-                                selectedAmPm = if (am) 1 else 2
-                            }
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { isTimeKnown = !isTimeKnown }
-                        .padding(vertical = 6.dp, horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(
-                        selected = !isTimeKnown,
-                        onClick = { isTimeKnown = !isTimeKnown },
-                        colors = RadioButtonDefaults.colors(
-                            selectedColor = AccentGold,
-                            unselectedColor = LabelTertiary
-                        )
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "I don't know my exact birth time",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (!isTimeKnown) LabelPrimary else LabelSecondary
-                    )
-                }
-
                 Spacer(modifier = Modifier.height(28.dp))
-
-                // ── BIRTH PLACE SECTION ──
-                Text(
-                    text = "PLACE OF ARRIVAL",
-                    style = OrbitaraEyebrow,
-                    color = AccentGold,
-                    letterSpacing = 1.5.sp,
-                    fontSize = 11.sp,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
 
                 // ── Selected City Presentation / Search Field ──
                 if (!isEditingPlace && birthPlace.isNotBlank()) {
@@ -384,8 +339,8 @@ fun BirthTimePlaceScreen(
                         singleLine = true,
                     )
 
-                    // Autocomplete Suggestions
-                    if (citySuggestions.isNotEmpty() && birthPlace.trim().length >= 2) {
+                    // Autocomplete Suggestions (curated defaults when empty, or real-time query matches)
+                    if (citySuggestions.isNotEmpty() && (birthPlace.trim().isEmpty() || birthPlace.trim().length >= 2)) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Column(
                             modifier = Modifier
@@ -482,6 +437,7 @@ fun BirthTimePlaceScreen(
                             onNext()
                         }
                     },
+                    enabled = birthPlace.isNotBlank(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
@@ -489,6 +445,8 @@ fun BirthTimePlaceScreen(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFEFE8DC),
                         contentColor = Color(0xFF1C1917),
+                        disabledContainerColor = Color(0xFFEFE8DC).copy(alpha = 0.35f),
+                        disabledContentColor = Color(0xFF1C1917).copy(alpha = 0.4f),
                     ),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
                 ) {
