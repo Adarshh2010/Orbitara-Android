@@ -32,7 +32,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.orbitara.astrology.R
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.GoldenButton
+import com.orbitara.astrology.ui.onboarding.cinematic.CinematicContinueButton
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
@@ -246,7 +246,7 @@ fun BigThreeRevealView(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth()
         ) {
-            GoldenButton(
+            CinematicContinueButton(
                 text = ctaText,
                 onClick = {
                     haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)

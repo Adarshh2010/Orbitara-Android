@@ -25,7 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.GoldenButton
+import com.orbitara.astrology.ui.onboarding.cinematic.CinematicContinueButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
@@ -183,7 +183,7 @@ fun CosmicFocusScreen(
                 exit = fadeOut(tween(300)) + slideOutVertically(targetOffsetY = { it / 2 })
             ) {
                 Column {
-                    GoldenButton(
+                    CinematicContinueButton(
                         text = "Read my mind",
                         onClick = {
                             onFocusSelected(selectedOptions.joinToString(", "))
