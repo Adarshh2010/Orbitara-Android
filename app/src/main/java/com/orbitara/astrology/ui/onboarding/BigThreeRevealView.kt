@@ -27,8 +27,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.orbitara.astrology.R
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
+import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -37,6 +42,7 @@ import kotlin.math.sin
  * (Sun, Moon, Rising) with evocative psychological portraits, authentic Canvas
  * celestial art, and plain-English demystification formulas.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun BigThreeRevealView(
     sunSign: String,
@@ -46,40 +52,13 @@ fun BigThreeRevealView(
     onSkip: () -> Unit = onComplete,
     modifier: Modifier = Modifier,
 ) {
-    var step by remember { mutableIntStateOf(0) } // 0 = Sun, 1 = Moon, 2 = Rising
+    val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 3 })
+    val coroutineScope = rememberCoroutineScope()
     val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()
 
-    val currentSign = when (step) {
-        0 -> sunSign
-        1 -> moonSign
-        else -> risingSign
-    }
+    val currentStep = pagerState.currentPage
 
-    val currentTitle = when (step) {
-        0 -> "You're a $sunSign Sun"
-        1 -> "You're a $moonSign Moon"
-        else -> "You're a $risingSign Rising"
-    }
-
-    val currentInsight = when (step) {
-        0 -> getSunInsight(sunSign)
-        1 -> getMoonInsight(moonSign)
-        else -> getRisingInsight(risingSign)
-    }
-
-    val formulaGlyph = when (step) {
-        0 -> "☉"
-        1 -> "☽"
-        else -> "AC"
-    }
-
-    val formulaLabel = when (step) {
-        0 -> "Your Sun = your core vitality, purpose, and conscious will"
-        1 -> "Your Moon = your emotional sanctuary, instincts, and vulnerability"
-        else -> "Your Rising = your motivation and the lens through which you meet the world"
-    }
-
-    val ctaText = when (step) {
+    val ctaText = when (currentStep) {
         0 -> "What about my inner world? →"
         1 -> "And my rising sign? →"
         else -> "Unveil my complete blueprint →"
@@ -102,14 +81,14 @@ fun BigThreeRevealView(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 3 Progress Dots
+            // 3 Progress Dots (Clickable to jump/slide to slide)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 repeat(3) { index ->
-                    val isActive = index == step
-                    val isVisited = index <= step
+                    val isActive = index == currentStep
+                    val isVisited = index <= currentStep
                     val dotWidth by animateDpAsState(
                         targetValue = if (isActive) 24.dp else 7.dp,
                         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -125,6 +104,12 @@ fun BigThreeRevealView(
                                 else if (isVisited) AccentGold.copy(alpha = 0.45f)
                                 else Color.White.copy(alpha = 0.15f)
                             )
+                            .clickable {
+                                haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(index)
+                                }
+                            }
                     )
                 }
             }
@@ -142,47 +127,61 @@ fun BigThreeRevealView(
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // ── Center Content: Animated Celestial Visual + Title + Insight ──
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
+        // ── Horizontal Pager: Allows smooth, natural swipe gesture between all 3 lights ──
+        androidx.compose.foundation.pager.HorizontalPager(
+            state = pagerState,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f, fill = false)
-        ) {
-            // Canvas Celestial Visual for current placement
-            AnimatedContent(
-                targetState = step,
-                transitionSpec = {
-                    (fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 0.85f)) togetherWith
-                        (fadeOut(tween(250)) + scaleOut(tween(250), targetScale = 1.1f))
-                },
-                label = "celestialArtTransition"
-            ) { targetStep ->
+                .weight(1f)
+        ) { page ->
+            val sign = when (page) {
+                0 -> sunSign
+                1 -> moonSign
+                else -> risingSign
+            }
+            val title = when (page) {
+                0 -> "You're a $sunSign Sun"
+                1 -> "You're a $moonSign Moon"
+                else -> "You're a $risingSign Rising"
+            }
+            val insight = when (page) {
+                0 -> getSunInsight(sunSign)
+                1 -> getMoonInsight(moonSign)
+                else -> getRisingInsight(risingSign)
+            }
+            val glyph = when (page) {
+                0 -> "☉"
+                1 -> "☽"
+                else -> "AC"
+            }
+            val formula = when (page) {
+                0 -> "Your Sun = your core vitality, purpose, and conscious will"
+                1 -> "Your Moon = your emotional sanctuary, instincts, and vulnerability"
+                else -> "Your Rising = your motivation and the lens through which you meet the world"
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 4.dp)
+            ) {
                 Box(
                     modifier = Modifier.size(160.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    when (targetStep) {
+                    when (page) {
                         0 -> CanvasSunVisual(modifier = Modifier.fillMaxSize())
-                        1 -> CanvasMoonVisual(modifier = Modifier.fillMaxSize())
-                        else -> CanvasRisingVisual(modifier = Modifier.fillMaxSize())
+                        1 -> RealMoonAnimatedVisual(modifier = Modifier.fillMaxSize())
+                        else -> RealRisingAnimatedVisual(modifier = Modifier.fillMaxSize())
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(26.dp))
 
-            // Animated Placement Title
-            AnimatedContent(
-                targetState = currentTitle,
-                transitionSpec = {
-                    (fadeIn(tween(350)) + slideInVertically(tween(350)) { 20 }) togetherWith
-                        (fadeOut(tween(200)) + slideOutVertically(tween(200)) { -20 })
-                },
-                label = "titleTransition"
-            ) { title ->
                 Text(
                     text = title,
                     style = androidx.compose.ui.text.TextStyle(
@@ -194,19 +193,9 @@ fun BigThreeRevealView(
                     ),
                     textAlign = TextAlign.Center
                 )
-            }
 
-            Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-            // Evocative Psychological Insight
-            AnimatedContent(
-                targetState = currentInsight,
-                transitionSpec = {
-                    (fadeIn(tween(400)) + slideInVertically(tween(400)) { 30 }) togetherWith
-                        (fadeOut(tween(200)) + slideOutVertically(tween(200)) { -30 })
-                },
-                label = "insightTransition"
-            ) { insight ->
                 Text(
                     text = insight,
                     style = androidx.compose.ui.text.TextStyle(
@@ -217,20 +206,11 @@ fun BigThreeRevealView(
                         color = LabelSecondary
                     ),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 8.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp)
                 )
-            }
 
-            Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
-            // Demystification Equation Pill
-            AnimatedContent(
-                targetState = formulaLabel,
-                transitionSpec = {
-                    fadeIn(tween(300)) togetherWith fadeOut(tween(200))
-                },
-                label = "formulaTransition"
-            ) { formula ->
                 Surface(
                     color = Color(0xFF141222).copy(alpha = 0.85f),
                     shape = RoundedCornerShape(100.dp),
@@ -243,7 +223,7 @@ fun BigThreeRevealView(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = formulaGlyph,
+                            text = glyph,
                             fontSize = 13.sp,
                             color = AccentGold
                         )
@@ -259,7 +239,7 @@ fun BigThreeRevealView(
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         // ── Bottom: Eager Action Button ──
         Column(
@@ -270,8 +250,10 @@ fun BigThreeRevealView(
                 text = ctaText,
                 onClick = {
                     haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
-                    if (step < 2) {
-                        step++
+                    if (currentStep < 2) {
+                        coroutineScope.launch {
+                            pagerState.animateScrollToPage(currentStep + 1)
+                        }
                     } else {
                         onComplete()
                     }
@@ -386,146 +368,178 @@ private fun CanvasSunVisual(modifier: Modifier = Modifier) {
 }
 
 /**
- * Luminous Moon Visual: Silvery crescent with starlight mist.
+ * Authentic Animated Real Moon Visual using high-definition real moon asset
+ * with breathing lunar halo and subtle floating motion.
  */
 @Composable
-private fun CanvasMoonVisual(modifier: Modifier = Modifier) {
-    val infiniteTransition = rememberInfiniteTransition(label = "moonMotion")
+private fun RealMoonAnimatedVisual(modifier: Modifier = Modifier) {
+    val infiniteTransition = rememberInfiniteTransition(label = "realMoonMotion")
     val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.95f,
-        targetValue = 1.05f,
+        initialValue = 0.94f,
+        targetValue = 1.06f,
         animationSpec = infiniteRepeatable(
-            animation = tween(3200, easing = FastOutSlowInEasing),
+            animation = tween(3600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "moonPulse"
+        label = "realMoonPulse"
+    )
+    val floatY by infiniteTransition.animateFloat(
+        initialValue = -5f,
+        targetValue = 5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "realMoonFloat"
+    )
+    val floatRot by infiniteTransition.animateFloat(
+        initialValue = -3f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(6000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "realMoonRot"
     )
 
-    Canvas(modifier = modifier) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val radius = (size.minDimension / 2f) * 0.44f * pulse
-
-        // Cool ethereal halo
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFFD6E3F8).copy(alpha = 0.22f),
-                    Color(0xFFC0D2F0).copy(alpha = 0.05f),
-                    Color.Transparent
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = (size.minDimension / 2f) * 0.72f * pulse
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFE2EDFB).copy(alpha = 0.32f),
+                        Color(0xFF8CAECC).copy(alpha = 0.10f),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = radius * 1.3f
                 ),
                 center = center,
-                radius = radius * 2.2f
-            ),
-            center = center,
-            radius = radius * 2.2f
-        )
-
-        // Silvery crescent body
-        val moonPath = Path().apply {
-            addOval(androidx.compose.ui.geometry.Rect(center, radius))
+                radius = radius * 1.3f
+            )
         }
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFFFFFFFF),
-                    Color(0xFFE2E8F4),
-                    Color(0xFFA5B6D4)
-                ),
-                center = center - Offset(radius * 0.25f, radius * 0.25f),
-                radius = radius
-            ),
-            center = center,
-            radius = radius
-        )
 
-        // Shadow cutout to sculpt crescent
-        drawCircle(
-            color = Color(0xFF0D0B1A),
-            center = center + Offset(radius * 0.42f, -radius * 0.22f),
-            radius = radius * 0.88f
-        )
-
-        // Orbiting star accent
-        drawCircle(
-            color = Color(0xFFF5E6D3),
-            center = center + Offset(-radius * 1.15f, -radius * 0.45f),
-            radius = 2.5.dp.toPx()
+        Image(
+            painter = painterResource(id = R.drawable.real_moon_hd),
+            contentDescription = "Real Moon",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize(0.85f)
+                .graphicsLayer {
+                    translationY = floatY.dp.toPx()
+                    rotationZ = floatRot
+                    scaleX = pulse
+                    scaleY = pulse
+                }
         )
     }
 }
 
 /**
- * Luminous Rising Horizon Visual: Ascendant dawn arc with golden compass star.
+ * Luminous Rising Horizon Visual: Ascendant dawn arc with sunrise glow & ascendant compass star.
  */
 @Composable
-private fun CanvasRisingVisual(modifier: Modifier = Modifier) {
+private fun RealRisingAnimatedVisual(modifier: Modifier = Modifier) {
     val infiniteTransition = rememberInfiniteTransition(label = "risingMotion")
     val glow by infiniteTransition.animateFloat(
-        initialValue = 0.8f,
+        initialValue = 0.85f,
         targetValue = 1.15f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = FastOutSlowInEasing),
+            animation = tween(2600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "risingGlow"
     )
+    val riseY by infiniteTransition.animateFloat(
+        initialValue = 4f,
+        targetValue = -4f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "riseY"
+    )
 
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, size.height * 0.58f)
-        val radius = (size.minDimension / 2f) * 0.55f
+        val radius = (size.minDimension / 2f) * 0.65f
 
-        // Dawn sunrise glow
+        // Radiant dawn sunrise corona glow
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFFE5A96E).copy(alpha = 0.35f * glow),
-                    Color(0xFFC88C22).copy(alpha = 0.10f),
+                    Color(0xFFFFB347).copy(alpha = 0.45f * glow),
+                    Color(0xFFE5A96E).copy(alpha = 0.20f),
+                    Color(0xFFC88C22).copy(alpha = 0.05f),
                     Color.Transparent
                 ),
-                center = center,
+                center = center + Offset(0f, riseY.dp.toPx()),
                 radius = radius * 1.8f
             ),
-            center = center,
+            center = center + Offset(0f, riseY.dp.toPx()),
             radius = radius * 1.8f
         )
 
-        // Horizon curve
+        // Rising Sun disc peeking over horizon
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFFFFF9E6),
+                    Color(0xFFFFD56B),
+                    Color(0xFFE5A96E)
+                ),
+                center = center + Offset(0f, riseY.dp.toPx() - radius * 0.18f),
+                radius = radius * 0.38f
+            ),
+            center = center + Offset(0f, riseY.dp.toPx() - radius * 0.18f),
+            radius = radius * 0.38f
+        )
+
+        // Horizon curve (Earth's atmosphere)
         drawArc(
             brush = Brush.horizontalGradient(
                 listOf(
                     Color.Transparent,
-                    Color(0xFFE5C378).copy(alpha = 0.85f),
+                    Color(0xFFFFE082).copy(alpha = 0.95f),
+                    Color(0xFFE5C378).copy(alpha = 0.95f),
                     Color.Transparent
                 )
             ),
             startAngle = 180f,
             sweepAngle = 180f,
             useCenter = false,
-            topLeft = Offset(center.x - radius, center.y - radius * 0.5f),
-            size = androidx.compose.ui.geometry.Size(radius * 2, radius),
-            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+            topLeft = Offset(center.x - radius, center.y - radius * 0.45f),
+            size = androidx.compose.ui.geometry.Size(radius * 2, radius * 0.9f),
+            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
         )
 
-        // Central Ascendant Rising Star
-        val starCenter = center - Offset(0f, radius * 0.45f)
+        // Central Ascendant Star on the horizon
+        val starCenter = center - Offset(0f, radius * 0.45f - riseY.dp.toPx() * 0.5f)
         drawCircle(
-            color = Color(0xFFFFF6D6),
+            color = Color(0xFFFFFDF5),
             center = starCenter,
-            radius = 4.dp.toPx()
+            radius = 4.5.dp.toPx()
         )
-        // 4 Star points
-        val pointLen = 14.dp.toPx()
+        // 4 Star rays
+        val pointLen = 16.dp.toPx() * glow
         drawLine(
-            color = Color(0xFFE5C378),
+            color = Color(0xFFFFE58F),
             start = starCenter - Offset(0f, pointLen),
             end = starCenter + Offset(0f, pointLen),
-            strokeWidth = 1.5.dp.toPx()
+            strokeWidth = 2.dp.toPx(),
+            cap = StrokeCap.Round
         )
         drawLine(
-            color = Color(0xFFE5C378),
+            color = Color(0xFFFFE58F),
             start = starCenter - Offset(pointLen, 0f),
             end = starCenter + Offset(pointLen, 0f),
-            strokeWidth = 1.5.dp.toPx()
+            strokeWidth = 2.dp.toPx(),
+            cap = StrokeCap.Round
         )
     }
 }

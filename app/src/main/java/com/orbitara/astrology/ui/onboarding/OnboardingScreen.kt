@@ -47,22 +47,23 @@ fun isValidCalendarDate(day: Int, month: Int, year: Int?): Boolean {
 private fun onboardingStepName(page: Int): String = when (page) {
     0 -> "Onboarding_00_Welcome"
     1 -> "Onboarding_01_BirthDetails"
-    2 -> "Onboarding_02_BirthTimePlace"
-    3 -> "Onboarding_03_CosmicFocus"
-    4 -> "Onboarding_04_SelfRating"
-    5 -> "Onboarding_05_CommunityTrust"
-    6 -> "Onboarding_06_ChartBuilding"
-    7 -> "Onboarding_07_DestinyBlueprintPaywall"
-    8 -> "Onboarding_08_Signup"
+    2 -> "Onboarding_02_BirthTime"
+    3 -> "Onboarding_03_BirthPlace"
+    4 -> "Onboarding_04_CosmicFocus"
+    5 -> "Onboarding_05_SelfRating"
+    6 -> "Onboarding_06_CommunityTrust"
+    7 -> "Onboarding_07_ChartBuilding"
+    8 -> "Onboarding_08_DestinyBlueprintPaywall"
+    9 -> "Onboarding_09_Signup"
     else -> "Onboarding_Unknown_$page"
 }
 
-private const val PROFILE_INPUT_STEP_COUNT = 4
+private const val PROFILE_INPUT_STEP_COUNT = 5
 
-private const val PAGE_DESTINY_PAYWALL = 7
+private const val PAGE_DESTINY_PAYWALL = 8
 
 /** The signup page index, referenced by the auto-skip and the back handler. */
-private const val PAGE_SIGNUP = 8
+private const val PAGE_SIGNUP = 9
 
 @Composable
 fun OnboardingScreen(
@@ -70,7 +71,7 @@ fun OnboardingScreen(
     onLoginClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val totalPages = 9
+    val totalPages = 10
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // Any progress from a previous, abandoned run of this funnel.
@@ -228,31 +229,36 @@ fun OnboardingScreen(
                         if (place.isNotBlank()) birthPlace = place
                     },
                 )
-                2 -> BirthTimePlaceScreen(
+                2 -> BirthTimeScreen(
+                    onNext = goToNext,
+                    initialTime = birthTime,
+                    onTimeCollected = { time ->
+                        birthTime = time
+                    }
+                )
+                3 -> BirthPlaceScreen(
                     onNext = goToNext,
                     initialPlace = birthPlace,
-                    initialTime = birthTime,
-                    onTimePlaceCollected = { time, place ->
-                        birthTime = time
+                    onPlaceCollected = { place ->
                         birthPlace = place
                     }
                 )
-                3 -> CosmicFocusScreen(
+                4 -> CosmicFocusScreen(
                     onNext = goToNext,
                     onFocusSelected = { coreFocus = it }
                 )
-                4 -> SelfRatingScreen(
+                5 -> SelfRatingScreen(
                     // The commit event is logged inside the screen, where the chosen score is a
                     // local value rather than a state update scheduled for the next frame.
                     onNext = goToNext,
                     onRatingSelected = { selfRating = it },
                     initialScore = selfRating.takeIf { it in 0..10 } ?: 7,
                 )
-                5 -> TestimonialsScreen(
+                6 -> TestimonialsScreen(
                     onNavigateBack = goToPrevious,
                     onContinue = goToNext,
                 )
-                6 -> CosmicProfileBuildingScreen(
+                7 -> CosmicProfileBuildingScreen(
                     onNext = goToNext,
                     userName = userName,
                     birthDay = birthDay,
@@ -284,7 +290,7 @@ fun OnboardingScreen(
 
         // Progress indicator and Back button.
         AnimatedVisibility(
-            visible = currentPage in 1..5,
+            visible = currentPage in 1..6,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -308,8 +314,8 @@ fun OnboardingScreen(
                 }
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     CosmicProgressBar(
-                        currentPage = (currentPage - 1).coerceIn(0, 4),
-                        totalPages = 5,
+                        currentPage = (currentPage - 1).coerceIn(0, 5),
+                        totalPages = 6,
                         statusText = null,
                         modifier = Modifier.width(180.dp)
                     )

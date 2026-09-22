@@ -219,23 +219,46 @@ fun BirthDetailsScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    // Gender selector in iOS style dropdown (matching Month, Day, Year pickers)
-                    val genderOptions = remember { listOf("Gender", "Male", "Female", "Rather not say") }
-                    val currentGenderIndex = remember(selectedGender) {
-                        val idx = genderOptions.indexOf(selectedGender)
-                        if (idx >= 1) idx else 0
-                    }
-
-                    CosmicDropdown(
-                        selectedIndex = currentGenderIndex,
-                        items = genderOptions,
-                        onSelect = { index ->
-                            selectedGender = if (index > 0) genderOptions[index] else ""
-                        },
+                    // Gender Identity Selector (powers personalized inquiry questions)
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                    )
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf("Female", "Male", "Rather not say").forEach { option ->
+                            val isSelected = selectedGender.equals(option, ignoreCase = true)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (isSelected) AccentGold.copy(alpha = 0.18f)
+                                        else CardBackgroundSubtle
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (isSelected) AccentGold else SeparatorColor,
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable {
+                                        selectedGender = if (isSelected) "" else option
+                                    }
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = option,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (isSelected) AccentGold else LabelSecondary,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(20.dp))
 
@@ -253,7 +276,9 @@ fun BirthDetailsScreen(
                             ) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 18.dp, horizontal = 14.dp),
                                 ) {
                                     com.orbitara.astrology.ui.components.ZodiacVectorGlyph(
                                         signName = sign.name,
@@ -271,6 +296,15 @@ fun BirthDetailsScreen(
                                         textAlign = TextAlign.Center,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    // Living Astrological Constellation Map (Star Dotted)
+                                    com.orbitara.astrology.ui.components.ConstellationMapVisual(
+                                        signName = sign.name,
+                                        height = 110.dp,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp)
                                     )
                                     Spacer(modifier = Modifier.height(12.dp))
                                     Text(
@@ -295,7 +329,7 @@ fun BirthDetailsScreen(
                             onDetailsCollected(fullName, selectedDay, selectedMonth, selectedYear, selectedGender, "", "")
                             onNext()
                         },
-                        enabled = zodiacSign != null && firstName.isNotBlank() && lastName.isNotBlank() && selectedYear.isNotBlank() && selectedGender.isNotBlank(),
+                        enabled = zodiacSign != null && firstName.isNotBlank() && lastName.isNotBlank() && selectedYear.isNotBlank(),
                     )
 
                     Spacer(modifier = Modifier.height(28.dp))

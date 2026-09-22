@@ -151,21 +151,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             CosmicPathTheme {
-                var showLaunchScreen by rememberSaveable { mutableStateOf(true) }
-                
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas)
-                ) {
-                    MainNavigation()
-
-                    if (showLaunchScreen) {
-                        com.orbitara.astrology.ui.onboarding.CinematicLaunchScreen(
-                            onIntroComplete = { showLaunchScreen = false }
-                        )
-                    }
-                }
+                MainNavigation()
             }
         }
     }

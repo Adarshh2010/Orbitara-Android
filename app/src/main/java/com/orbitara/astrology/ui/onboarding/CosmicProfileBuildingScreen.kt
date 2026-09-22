@@ -93,16 +93,20 @@ fun CosmicProfileBuildingScreen(
     }
 
     val displayCity = remember(birthPlace) {
-        if (birthPlace.isBlank()) "Ghāziābād" else birthPlace.split(",").firstOrNull()?.trim() ?: birthPlace
+        if (birthPlace.isBlank()) "" else birthPlace.split(",").firstOrNull()?.trim() ?: birthPlace
     }
 
     val displayTime = remember(birthTime) {
         if (birthTime.isBlank()) "12:00" else birthTime
     }
 
-    // Coordinates formatted subline: "3 Mar 2010 · 12:00 · Ghāziābād"
+    // Coordinates formatted subline: "3 Mar 2010 · 12:00 · City" (omit city if empty)
     val sublineText = remember(validDay, displayMonthShort, year, displayTime, displayCity) {
-        "$validDay $displayMonthShort $year  ·  $displayTime  ·  $displayCity"
+        if (displayCity.isNotBlank()) {
+            "$validDay $displayMonthShort $year  ·  $displayTime  ·  $displayCity"
+        } else {
+            "$validDay $displayMonthShort $year  ·  $displayTime"
+        }
     }
 
     // Resolved placements
