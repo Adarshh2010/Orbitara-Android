@@ -1,45 +1,50 @@
 package com.orbitara.astrology.ui.explore
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BackHand
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Diamond
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Numbers
-import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.UserProfile
-import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.SacredNumerologySeal
-import com.orbitara.astrology.ui.components.cosmicPressable
+import com.orbitara.astrology.theme.OrbitaraEyebrow
+import com.orbitara.astrology.theme.OrbitaraSerifFamily
+import com.orbitara.astrology.theme.OrbitaraTheme
+import com.orbitara.astrology.theme.pressable
+import com.orbitara.astrology.ui.components.sky.EngravedSky
+import com.orbitara.astrology.ui.components.sky.SkyPlacement
+import com.orbitara.astrology.ui.components.sky.SkyPlate
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
+/**
+ * Numerology: Life Path, Soul Urge and Destiny numbers.
+ *
+ * Every number is worked out from the user's own birth date and name, and the working is shown
+ * under it. There are no defaults: an earlier version filled a missing birth date with
+ * 14 July 1995 and a missing name with fixed numbers, which showed strangers a made-up reading.
+ * When something is missing the page says what to add instead.
+ */
 @Composable
 fun SoulMetricsScreen(
     userProfile: UserProfile,
@@ -49,528 +54,423 @@ fun SoulMetricsScreen(
 ) {
     androidx.activity.compose.BackHandler(onBack = onBack)
 
-    // Fail-safe numerology computation: 100% offline-resilient, never crashes
-    val metrics = remember(userProfile) {
-        try {
-            realNumerologySlides(userProfile)
-        } catch (e: Exception) {
-            fallbackNumerologySlides()
+    val c = rememberTodayColors()
+    val palette = OrbitaraTheme.colors
+
+    val birthDate: LocalDate? = remember(userProfile) { validBirthDate(userProfile) }
+    val nameLetters: String = remember(userProfile) { latinLetters(userProfile.name) }
+
+    val results: List<NumberResult> = remember(birthDate, nameLetters) {
+        buildList {
+            if (birthDate != null) add(lifePathResult(birthDate))
+            if (nameLetters.any { it in VOWELS }) add(soulUrgeResult(nameLetters))
+            if (nameLetters.isNotEmpty()) add(destinyResult(nameLetters))
         }
     }
 
-    val pageCount = metrics.size.coerceAtLeast(1)
-    val pagerState = rememberPagerState(pageCount = { pageCount })
+    val missing: List<String> = buildList {
+        if (birthDate == null) add("Add your birth date in Profile to see your Life Path number.")
+        if (userProfile.name.isBlank()) {
+            add("Add your full name in Profile to see your Soul Urge and Destiny numbers.")
+        } else if (nameLetters.isEmpty()) {
+            add("Soul Urge and Destiny are worked out from the letters A to Z, so they need your name written in the Latin alphabet.")
+        }
+    }
 
-    Box(modifier = modifier.fillMaxSize().background(BackgroundDark)) {
-        val scrollState = rememberScrollState()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.canvas)
+            // This page sits over Explore; swallow taps so they do not reach the page underneath.
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {},
+            )
+    ) {
+        EngravedSky(
+            plate = SkyPlate.ORION,
+            placement = SkyPlacement.HeaderEnd,
+            intensity = 0.55f,
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .verticalScroll(scrollState)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(imageVector = Icons.Rounded.Close, contentDescription = "Close", tint = LabelSecondary, modifier = Modifier.size(24.dp))
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(AccentIvory.copy(alpha = 0.12f))
-                        .border(0.5.dp, AccentIvory.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = "PRO",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AccentIvory,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
+                IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = c.inkSecondary,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(16.dp))
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = "READINGS", style = OrbitaraEyebrow, color = c.gold)
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Soul Metrics",
-                style = MaterialTheme.typography.displaySmall,
-                color = LabelPrimary,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 24.dp)
+                text = "Numerology",
+                style = TextStyle(
+                    fontFamily = OrbitaraSerifFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 38.sp,
+                    lineHeight = 44.sp,
+                ),
+                color = c.ink,
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Discover the sacred numerological frequencies shaping your existence.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = LabelSecondary,
-                modifier = Modifier.padding(horizontal = 24.dp)
+                text = "Three numbers worked out from your birth date and name, with the sums shown.",
+                style = TodayBody,
+                color = c.inkSecondary,
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(28.dp))
 
-            if (metrics.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(300.dp).padding(horizontal = 32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+            results.forEach { result ->
+                TodayHairline()
+                NumberSection(result = result)
+            }
+
+            if (missing.isNotEmpty()) {
+                TodayHairline()
+                Spacer(modifier = Modifier.height(20.dp))
+                Text(
+                    text = if (results.isEmpty()) "Nothing to calculate yet" else "Still missing",
+                    style = TextStyle(
+                        fontFamily = OrbitaraSerifFamily,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 24.sp,
+                        lineHeight = 30.sp,
+                    ),
+                    color = c.ink,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                missing.forEach { line ->
                     Text(
-                        text = "Your general soul metrics are being prepared.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LabelSecondary,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 22.sp
+                        text = line,
+                        style = TodayBody,
+                        color = c.inkSecondary,
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
-            } else {
-                // Swipeable Carousel of Numerology Archetypes with safe auto-sizing
-                HorizontalPager(
-                    state = pagerState,
-                    contentPadding = PaddingValues(horizontal = 24.dp),
-                    pageSpacing = 14.dp,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 400.dp, max = 460.dp)
-                ) { page ->
-                    val slide = metrics.getOrNull(page) ?: metrics.firstOrNull() ?: return@HorizontalPager
-                    MetricCard(slide = slide)
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Carousel Indicator Dots
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    val safeCurrentPage = pagerState.currentPage.coerceIn(0, metrics.lastIndex.coerceAtLeast(0))
-                    repeat(metrics.size) { iteration ->
-                        val isSelected = safeCurrentPage == iteration
-                        Box(
-                            modifier = Modifier
-                                .padding(4.dp)
-                                .clip(CircleShape)
-                                .background(if (isSelected) AccentGold else CardBackgroundElevated)
-                                .size(if (isSelected) 8.dp else 6.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(26.dp))
-
-                // Robust horizontal scroll rail that never crashes with nested scrolling
-                ExploreDeeperRail(onOpen = { category, question ->
-                    SubscriptionManager.autoCategory.value = category
-                    onAskQuestion(question)
-                })
-
-                Spacer(modifier = Modifier.height(110.dp))
+                Spacer(modifier = Modifier.height(12.dp))
             }
+
+            TodayHairline()
+
+            if (results.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(28.dp))
+                TodayPrimaryPill(
+                    text = "Ask about my numbers",
+                    onClick = {
+                        SubscriptionManager.autoCategory.value = "Numerology"
+                        onAskQuestion(askAllQuestion(results))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+
+                results.forEach { result ->
+                    AskRow(
+                        text = "Ask about my ${result.label} number",
+                        onClick = {
+                            SubscriptionManager.autoCategory.value =
+                                if (result.label == "Soul Urge") "Soul Urge" else "Numerology"
+                            onAskQuestion(
+                                "My ${result.label} number is ${result.number}. What does it traditionally say about me?"
+                            )
+                        }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = "Numerology is a tradition for reflection. It is not a science and it does not predict events.",
+                style = TodayCaption,
+                color = c.inkMuted,
+            )
+            Spacer(modifier = Modifier.height(48.dp))
         }
     }
 }
 
 @Composable
-private fun MetricCard(slide: MetricSlide) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(CardBackground)
-            .border(1.dp, SeparatorColor.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-            .padding(18.dp)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = slide.title.uppercase(),
-                style = OrbitaraEyebrow,
-                color = AccentGold,
-                letterSpacing = 1.8.sp
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-
-            SacredNumerologySeal(
-                number = slide.number,
-                size = 88.dp,
-                primaryColor = AccentGold
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = slide.subtitle,
-                style = MaterialTheme.typography.titleMedium,
-                color = LabelPrimary,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = slide.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = LabelSecondary,
-                textAlign = TextAlign.Center,
-                lineHeight = 20.sp,
-                fontSize = 13.sp
-            )
-            
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(CardBackgroundElevated)
-                    .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
-                    .padding(12.dp)
-            ) {
-                Column {
-                    Text(
-                        text = "THE ESOTERIC SIGNIFICANCE",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AccentGold,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = slide.didYouKnow,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LabelSecondary,
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp
-                    )
-                }
-            }
-        }
-    }
-}
-
-// ── Explore Deeper rail with safe horizontal scroll ─────────────────────────
-
-private data class ExploreDestination(
-    val label: String,
-    val hint: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val accent: Color,
-    val category: String,
-    val question: String,
-)
-
-@Composable
-private fun ExploreDeeperRail(onOpen: (category: String, question: String) -> Unit) {
-    val destinations = remember {
-        listOf(
-            ExploreDestination(
-                label = "Full Numerology",
-                hint = "Your number chart",
-                icon = Icons.Rounded.Numbers,
-                accent = AccentGold,
-                category = "Numerology",
-                question = "Give me a complete numerology reading based on my Life Path, Soul Urge, and Destiny numbers — what do they reveal about my purpose and the road ahead?",
-            ),
-            ExploreDestination(
-                label = "Soul Urge",
-                hint = "Heart's true desire",
-                icon = Icons.Rounded.Favorite,
-                accent = AccentPurple,
-                category = "Soul Urge",
-                question = "What does my Soul Urge number reveal about my deepest desires and what truly motivates me beneath the surface?",
-            ),
-            ExploreDestination(
-                label = "Destiny Calling",
-                hint = "Vocation & potential",
-                icon = Icons.Rounded.Public,
-                accent = AccentBlue,
-                category = "Numerology",
-                question = "Explain my Destiny number in depth — the calling, talents, and opportunities it points me toward, and how to make the most of them.",
-            ),
-            ExploreDestination(
-                label = "Lucky Gemstone",
-                hint = "Resonant crystals",
-                icon = Icons.Rounded.Diamond,
-                accent = AccentGold,
-                category = "Numerology",
-                question = "Based on my numerology and birth chart, which lucky gemstone should I wear, how should I wear it, and how does it strengthen me?",
-            ),
-            ExploreDestination(
-                label = "Compatibility",
-                hint = "Who matches you",
-                icon = Icons.Rounded.People,
-                accent = AccentPurple,
-                category = "Compatibility",
-                question = "Using my numerology and zodiac, what kind of partner am I most compatible with, and which signs should I be cautious with?",
-            ),
-            ExploreDestination(
-                label = "Hand & Palm Lines",
-                hint = "The 4 life lines",
-                icon = Icons.Rounded.BackHand,
-                accent = AccentIvory,
-                category = "Astrology",
-                question = "Guide me through what palmistry reveals — the heart line, head line, life line, and fate line — and how they connect with my numerology.",
-            ),
-        )
-    }
-
-    Column {
-        Text(
-            text = "EXPLORE DEEPER",
-            style = MaterialTheme.typography.labelMedium,
-            color = LabelSecondary,
-            letterSpacing = 1.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = 24.dp, bottom = 12.dp)
-        )
-
-        // Using safe Row with horizontalScroll to completely eliminate nested LazyRow crashes
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            destinations.forEach { destination ->
-                ExploreCard(destination = destination, onOpen = onOpen)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExploreCard(
-    destination: ExploreDestination,
-    onOpen: (category: String, question: String) -> Unit
-) {
-    val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()
+private fun NumberSection(result: NumberResult) {
+    val c = rememberTodayColors()
     Column(
         modifier = Modifier
-            .width(140.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(CardBackground)
-            .border(1.dp, destination.accent.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-            .cosmicPressable {
-                haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Medium)
-                onOpen(destination.category, destination.question)
-            }
-            .padding(16.dp),
-        horizontalAlignment = Alignment.Start
+            .fillMaxWidth()
+            .padding(vertical = 22.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(destination.accent.copy(alpha = 0.14f))
-                .border(1.dp, destination.accent.copy(alpha = 0.55f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = destination.icon,
-                contentDescription = null,
-                tint = destination.accent,
-                modifier = Modifier.size(22.dp)
+        Text(text = result.label.uppercase(), style = OrbitaraEyebrow, color = c.gold)
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = result.number.toString(),
+                style = TextStyle(
+                    fontFamily = OrbitaraSerifFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 56.sp,
+                    lineHeight = 60.sp,
+                ),
+                color = c.ink,
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            Text(
+                text = result.theme,
+                style = TextStyle(
+                    fontFamily = OrbitaraSerifFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 22.sp,
+                    lineHeight = 28.sp,
+                ),
+                color = c.inkSecondary,
+                modifier = Modifier.padding(bottom = 8.dp)
             )
         }
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(text = result.meaning, style = TodayBody, color = c.ink)
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(text = result.working, style = TodayCaption, color = c.inkMuted)
+    }
+}
+
+@Composable
+private fun AskRow(text: String, onClick: () -> Unit) {
+    val c = rememberTodayColors()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressable(onClick = onClick)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
-            text = destination.label,
-            style = MaterialTheme.typography.titleSmall,
-            color = LabelPrimary,
-            fontWeight = FontWeight.SemiBold,
-            lineHeight = 18.sp
+            text = text,
+            style = TodayBody,
+            color = c.ink,
+            modifier = Modifier.weight(1f)
         )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = destination.hint,
-            style = MaterialTheme.typography.bodySmall,
-            color = LabelSecondary,
-            fontSize = 12.sp
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = c.inkMuted,
+            modifier = Modifier.size(18.dp)
         )
     }
 }
 
-private data class MetricSlide(
-    val title: String,
-    val number: String,
-    val subtitle: String,
-    val description: String,
-    val didYouKnow: String
+// ── Calculation ─────────────────────────────────────────────────────────────
+
+private data class NumberResult(
+    val label: String,
+    val number: Int,
+    val theme: String,
+    val meaning: String,
+    /** The sum, written out, so the user can check it. */
+    val working: String,
 )
 
-private fun fallbackNumerologySlides(): List<MetricSlide> = listOf(
-    MetricSlide(
-        title = "Life Path Number",
-        number = "7",
-        subtitle = "The Seeker & Philosopher",
-        description = "You are guided by a profound intellectual intuition and a desire to understand the deeper universal laws governing human existence.",
-        didYouKnow = "Number 7 is the sacred frequency of contemplation, spiritual depth, and truth discernment."
-    ),
-    MetricSlide(
-        title = "Soul Urge Number",
-        number = "9",
-        subtitle = "The Humanitarian Idealist",
-        description = "Beneath the surface, your heart craves leaving the world more conscious and compassionate than you found it.",
-        didYouKnow = "Derived from the vowels in your name, representing your core emotional driving force."
-    ),
-    MetricSlide(
-        title = "Destiny Number",
-        number = "1",
-        subtitle = "The Sovereign Leader",
-        description = "Your vocation calls you to pioneer untrod paths, trust your autonomy, and lead others through example.",
-        didYouKnow = "Calculated from all consonants and vowels in your full name, outlining your life's destination."
-    )
+private val VOWELS = setOf('A', 'E', 'I', 'O', 'U')
+
+/** Pythagorean letter values. */
+private val LETTER_VALUES: Map<Char, Int> = mapOf(
+    'A' to 1, 'J' to 1, 'S' to 1,
+    'B' to 2, 'K' to 2, 'T' to 2,
+    'C' to 3, 'L' to 3, 'U' to 3,
+    'D' to 4, 'M' to 4, 'V' to 4,
+    'E' to 5, 'N' to 5, 'W' to 5,
+    'F' to 6, 'O' to 6, 'X' to 6,
+    'G' to 7, 'P' to 7, 'Y' to 7,
+    'H' to 8, 'Q' to 8, 'Z' to 8,
+    'I' to 9, 'R' to 9,
 )
 
-private fun realNumerologySlides(userProfile: UserProfile): List<MetricSlide> {
-    val day = if (userProfile.birthDay in 1..31) userProfile.birthDay else 14
-    val month = if (userProfile.birthMonth in 1..12) userProfile.birthMonth else 7
-    val year = userProfile.birthYear.toIntOrNull()?.takeIf { it in 1900..2030 } ?: 1995
+/** The real birth date, or null when any part is missing or impossible (for example 31 February). */
+private fun validBirthDate(profile: UserProfile): LocalDate? {
+    val year = profile.birthYear.trim().toIntOrNull() ?: return null
+    if (profile.birthDay !in 1..31 || profile.birthMonth !in 1..12) return null
+    if (year < 1900 || year > LocalDate.now().year) return null
+    return try {
+        LocalDate.of(year, profile.birthMonth, profile.birthDay)
+    } catch (_: Exception) {
+        null
+    }
+}
 
-    val lifePath = calculateLifePath(day, month, year).coerceAtLeast(1)
-    val destiny = calculateDestiny(userProfile.name).coerceAtLeast(1)
-    val soulUrge = calculateSoulUrge(userProfile.name).coerceAtLeast(1)
+/** The name's letters as A to Z, with accents removed (é becomes E). Other scripts are dropped. */
+private fun latinLetters(name: String): String {
+    val stripped = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "")
+    return stripped.uppercase().filter { it in 'A'..'Z' }
+}
 
-    val lifePathDesc = getLifePathDescription(lifePath)
-    val lifePathSubtitle = lifePathDesc.substringBefore(".").removePrefix("The ").trim().ifEmpty { "Leader" }
+private fun digitSum(n: Int): Int {
+    var sum = 0
+    var t = kotlin.math.abs(n)
+    while (t > 0) {
+        sum += t % 10
+        t /= 10
+    }
+    return sum
+}
 
-    return listOf(
-        MetricSlide(
-            title = "Life Path Number",
-            number = lifePath.toString(),
-            subtitle = lifePathSubtitle,
-            description = lifePathDesc,
-            didYouKnow = "Calculated by reducing your birth date ($day/$month/$year). It represents the central blueprint and primary lessons of your lifetime."
-        ),
-        MetricSlide(
-            title = "Soul Urge Number",
-            number = soulUrge.toString(),
-            subtitle = "Your Heart's Deepest Desire",
-            description = getSoulUrgeDescription(soulUrge),
-            didYouKnow = "Derived from the resonant vowels in your name. It reveals what you truly crave beneath public persona and social conditioning."
-        ),
-        MetricSlide(
-            title = "Destiny Number",
-            number = destiny.toString(),
-            subtitle = "Your Sovereign Calling",
-            description = getDestinyDescription(destiny),
-            didYouKnow = "Synthesized from every letter in your full name. It illuminates the specific vocation and talents you are equipped to master."
-        )
+/** Reduce to 1 to 9, keeping the master numbers 11, 22 and 33. Returns the steps taken. */
+private fun reduceWithSteps(n: Int): List<Int> {
+    val steps = mutableListOf(n)
+    var num = n
+    while (num > 9 && num != 11 && num != 22 && num != 33) {
+        num = digitSum(num)
+        steps.add(num)
+    }
+    return steps
+}
+
+private fun stepsText(steps: List<Int>): String =
+    if (steps.size <= 1) steps.first().toString() else steps.joinToString(" → ")
+
+private fun lifePathResult(date: LocalDate): NumberResult {
+    val day = reduceWithSteps(date.dayOfMonth).last()
+    val month = reduceWithSteps(date.monthValue).last()
+    val year = reduceWithSteps(date.year).last()
+    val total = reduceWithSteps(day + month + year)
+    val number = total.last()
+    val formatted = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
+    return NumberResult(
+        label = "Life Path",
+        number = number,
+        theme = lifePathTheme(number),
+        meaning = lifePathMeaning(number),
+        working = "From $formatted: day $day, month $month, year $year. " +
+            "$day + $month + $year = ${stepsText(total)}.",
     )
 }
 
-private fun reduceToSingleDigitOrMaster(n: Int): Int {
-    var num = kotlin.math.abs(n)
-    if (num == 0) return 1
-    var guard = 0
-    while (num > 9 && num != 11 && num != 22 && num != 33 && guard < 10) {
-        var sum = 0
-        var temp = num
-        while (temp > 0) {
-            sum += temp % 10
-            temp /= 10
-        }
-        num = if (sum <= 0) 1 else sum
-        guard++
-    }
-    return num.coerceAtLeast(1)
-}
-
-private fun calculateLifePath(day: Int, month: Int, year: Int): Int {
-    val dayReduced = reduceToSingleDigitOrMaster(day)
-    val monthReduced = reduceToSingleDigitOrMaster(month)
-    val yearReduced = reduceToSingleDigitOrMaster(year)
-    return reduceToSingleDigitOrMaster(dayReduced + monthReduced + yearReduced)
-}
-
-private fun calculateDestiny(name: String): Int {
-    if (name.isBlank()) return 1
-    val numerologyMap = mapOf(
-        'A' to 1, 'J' to 1, 'S' to 1,
-        'B' to 2, 'K' to 2, 'T' to 2,
-        'C' to 3, 'L' to 3, 'U' to 3,
-        'D' to 4, 'M' to 4, 'V' to 4,
-        'E' to 5, 'N' to 5, 'W' to 5,
-        'F' to 6, 'O' to 6, 'X' to 6,
-        'G' to 7, 'P' to 7, 'Y' to 7,
-        'H' to 8, 'Q' to 8, 'Z' to 8,
-        'I' to 9, 'R' to 9
+private fun soulUrgeResult(letters: String): NumberResult {
+    val vowels = letters.filter { it in VOWELS }
+    val sum = vowels.sumOf { LETTER_VALUES[it] ?: 0 }
+    val steps = reduceWithSteps(sum)
+    val number = steps.last()
+    return NumberResult(
+        label = "Soul Urge",
+        number = number,
+        theme = soulUrgeTheme(number),
+        meaning = soulUrgeMeaning(number),
+        working = "From the vowels in your name (${vowels.toList().joinToString(" ")}): ${stepsText(steps)}.",
     )
-    val sum = name.uppercase().filter { it.isLetter() }.sumOf { numerologyMap[it] ?: 1 }
-    return reduceToSingleDigitOrMaster(if (sum <= 0) 1 else sum)
 }
 
-private fun calculateSoulUrge(name: String): Int {
-    if (name.isBlank()) return 2
-    val vowels = setOf('A', 'E', 'I', 'O', 'U', 'Y')
-    val numerologyMap = mapOf(
-        'A' to 1, 'E' to 5, 'I' to 9, 'O' to 6, 'U' to 3, 'Y' to 7
+private fun destinyResult(letters: String): NumberResult {
+    val sum = letters.sumOf { LETTER_VALUES[it] ?: 0 }
+    val steps = reduceWithSteps(sum)
+    val number = steps.last()
+    return NumberResult(
+        label = "Destiny",
+        number = number,
+        theme = lifePathTheme(number),
+        meaning = destinyMeaning(number),
+        working = "From all ${letters.length} letters of your name: ${stepsText(steps)}.",
     )
-    val letters = name.uppercase().filter { it in vowels }
-    if (letters.isEmpty()) return 2
-    val sum = letters.sumOf { numerologyMap[it] ?: 1 }
-    return reduceToSingleDigitOrMaster(if (sum <= 0) 2 else sum)
 }
 
-private fun getLifePathDescription(number: Int): String {
-    return when (number) {
-        1 -> "The Independent Pioneer. You are destined to initiate original ventures, embrace self-reliance, and lead with quiet certainty."
-        2 -> "The Harmonic Mediator. You bring balance and emotional cohesion through high empathy, patience, and collaborative wisdom."
-        3 -> "The Luminous Communicator. You channel creative inspiration, expressive optimism, and the ability to elevate collective spirits."
-        4 -> "The Master Builder. You construct durable foundations through disciplined craftsmanship, practical loyalty, and methodic dedication."
-        5 -> "The Sovereign Adventurer. You embody dynamic evolution, adaptability, and the courage to explore uncharted frontiers of life."
-        6 -> "The Sacred Caregiver. You protect community and family harmony through deep responsibility, aesthetic grace, and unselfish service."
-        7 -> "The Mystical Seeker. You possess penetrating analytical and intuitive vision, delving into life's esoteric and scientific mysteries."
-        8 -> "The Sovereign Strategist. You are equipped to master material abundance, executive stewardship, and long-term legacy building."
-        9 -> "The Universal Humanitarian. You carry global compassion, philosophical wisdom, and the grace to release the old for the collective good."
-        11 -> "The Intuitive Illuminator. A master vibration bringing visionary spiritual insight, electric intuition, and inspirational leadership."
-        22 -> "The Cosmic Architect. A master vibration turning transcendent ideals into tangible, large-scale structures that serve generations."
-        33 -> "The Compassionate Master Teacher. A master vibration devoted to spiritual upliftment, emotional healing, and unconditional grace."
-        else -> "A unique, multidimensional signature guiding your spiritual evolution."
-    }
+private fun askAllQuestion(results: List<NumberResult>): String {
+    val list = results.joinToString(", ") { "${it.label} ${it.number}" }
+    return "My numerology numbers are $list. Explain what each one traditionally means and how they fit together."
 }
 
-private fun getDestinyDescription(number: Int): String {
-    return when (number) {
-        1 -> "Your path calls for establishing personal authority, trusting unverified ideas, and pioneering independent paths."
-        2 -> "Your calling thrives in harmonious alliances, diplomacy, intuitive psychology, and facilitating win-win agreements."
-        3 -> "Your destiny unfolds through written or spoken articulation, theatrical/artistic expression, and illuminating truth."
-        4 -> "Your calling requires building stable systems, organizational rigor, and establishing institutions that endure."
-        5 -> "Your destiny expands through progressive ideas, travel, cross-cultural connections, and catalytic change."
-        6 -> "Your calling centers on healing, mentorship, creating sanctuaries of beauty, and nurturing human potential."
-        7 -> "Your destiny is that of the specialized scholar, investigative researcher, or contemplative philosophical teacher."
-        8 -> "Your calling aligns with large-scale finance, ethical authority, commercial enterprise, and material sovereignty."
-        9 -> "Your destiny lies in selfless global contributions, arts, environmental stewardship, or spiritual philosophy."
-        11 -> "Your master calling is to act as an antenna for higher consciousness and inspire transformative breakthroughs."
-        22 -> "Your master calling is to manifest monumental, practical dreams that transform the material landscape."
-        33 -> "Your master calling is to embody universal compassion, healing deep emotional wounds across communities."
-        else -> "Your destiny invites you to synthesize all your gifts into an authentic, sovereign life expression."
-    }
+// ── Meanings: plain descriptions of what each number traditionally stands for ─
+
+private fun lifePathTheme(number: Int): String = when (number) {
+    1 -> "The starter"
+    2 -> "The partner"
+    3 -> "The communicator"
+    4 -> "The builder"
+    5 -> "The explorer"
+    6 -> "The carer"
+    7 -> "The thinker"
+    8 -> "The organiser"
+    9 -> "The giver"
+    11 -> "The intuitive"
+    22 -> "The planner"
+    33 -> "The teacher"
+    else -> ""
 }
 
-private fun getSoulUrgeDescription(number: Int): String {
-    return when (number) {
-        1 -> "Beneath external accomplishments, you desire unconditional autonomy and the freedom to forge your own direction."
-        2 -> "Your inner heart longs for peaceful communion, profound emotional safety, and a loyal partner who honors your softness."
-        3 -> "Your soul hungers for joyful creative expression, being genuinely seen and appreciated for your unique warmth."
-        4 -> "At root, your spirit craves predictability, order, loyal consistency, and a tangible sanctuary called home."
-        5 -> "Your inner nature desires unconstrained freedom of movement, sensory exploration, and liberation from rigid routines."
-        6 -> "Your deepest longing is to cherish and be cherished, establishing an environment filled with beauty, warmth, and peace."
-        7 -> "Your soul desires sacred solitary space, deep philosophical contemplation, and immersion in timeless truth."
-        8 -> "Beneath everything, you desire self-determination, material freedom, and the power to protect those you love."
-        9 -> "Your heart's desire is universal resonance—knowing that your brief time on Earth made a lasting, compassionate difference."
-        11 -> "Your soul hungers to live in alignment with higher intuition and to help awaken the consciousness of your peers."
-        22 -> "Your inner spirit longs to build lasting physical or intellectual structures that stand the test of centuries."
-        33 -> "Your deepest desire is to serve as a beacon of selfless love, soothing suffering wherever you walk."
-        else -> "Your soul urge represents your purest, unconditioned emotional longing."
-    }
+private fun lifePathMeaning(number: Int): String = when (number) {
+    1 -> "Traditionally linked with independence and starting things. People with this number often like to set their own direction."
+    2 -> "Traditionally linked with cooperation and patience. Often good at noticing what others need and keeping the peace."
+    3 -> "Traditionally linked with expression and optimism. Often at ease with words, humour and making things."
+    4 -> "Traditionally linked with steady work and structure. Often reliable, practical and good at finishing what they start."
+    5 -> "Traditionally linked with change and curiosity. Often restless with routine and drawn to new places and ideas."
+    6 -> "Traditionally linked with care and responsibility. Often the person others lean on at home and at work."
+    7 -> "Traditionally linked with study and reflection. Often happiest with time alone to think things through."
+    8 -> "Traditionally linked with ambition and management. Often comfortable taking charge of money and plans."
+    9 -> "Traditionally linked with generosity and wide interests. Often drawn to causes bigger than themselves."
+    11 -> "A master number, traditionally linked with intuition and ideals. It is also read as a 2, so patience and cooperation apply too."
+    22 -> "A master number, traditionally linked with large, practical plans. It is also read as a 4, so steady work applies too."
+    33 -> "A master number, traditionally linked with teaching and care. It is also read as a 6, so responsibility applies too."
+    else -> ""
+}
+
+private fun soulUrgeTheme(number: Int): String = when (number) {
+    1 -> "Wanting freedom"
+    2 -> "Wanting closeness"
+    3 -> "Wanting to be heard"
+    4 -> "Wanting stability"
+    5 -> "Wanting variety"
+    6 -> "Wanting a warm home"
+    7 -> "Wanting understanding"
+    8 -> "Wanting control of your path"
+    9 -> "Wanting to help"
+    11 -> "Wanting meaning"
+    22 -> "Wanting to build"
+    33 -> "Wanting to care for others"
+    else -> ""
+}
+
+private fun soulUrgeMeaning(number: Int): String = when (number) {
+    1 -> "In numerology this points to a private wish to make your own choices without being steered."
+    2 -> "In numerology this points to a private wish for calm, close relationships and feeling safe with people."
+    3 -> "In numerology this points to a private wish to express yourself and be enjoyed for who you are."
+    4 -> "In numerology this points to a private wish for order, routine and something solid to rely on."
+    5 -> "In numerology this points to a private wish for movement, new experiences and room to change your mind."
+    6 -> "In numerology this points to a private wish to look after people and live somewhere peaceful and cared for."
+    7 -> "In numerology this points to a private wish for quiet, time to think and answers that hold up."
+    8 -> "In numerology this points to a private wish to be self-sufficient and able to protect the people you love."
+    9 -> "In numerology this points to a private wish to leave things better than you found them."
+    11 -> "A master number. In numerology this points to a private wish to live by your ideals and inspire others."
+    22 -> "A master number. In numerology this points to a private wish to make something that lasts."
+    33 -> "A master number. In numerology this points to a private wish to ease other people's troubles."
+    else -> ""
+}
+
+private fun destinyMeaning(number: Int): String = when (number) {
+    1 -> "Traditionally read as strengths in leading, deciding and going first."
+    2 -> "Traditionally read as strengths in teamwork, tact and bringing people together."
+    3 -> "Traditionally read as strengths in writing, speaking and creative work."
+    4 -> "Traditionally read as strengths in organising, building and seeing things through."
+    5 -> "Traditionally read as strengths in adapting, travelling and selling ideas."
+    6 -> "Traditionally read as strengths in caring, teaching and making spaces feel good."
+    7 -> "Traditionally read as strengths in research, analysis and deep focus."
+    8 -> "Traditionally read as strengths in business, money and managing people."
+    9 -> "Traditionally read as strengths in the arts, service and big-picture thinking."
+    11 -> "A master number, traditionally read as strengths in inspiring and guiding others."
+    22 -> "A master number, traditionally read as strengths in turning big plans into real results."
+    33 -> "A master number, traditionally read as strengths in mentoring and support."
+    else -> ""
 }

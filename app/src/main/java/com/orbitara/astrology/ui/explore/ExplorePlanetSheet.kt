@@ -22,11 +22,12 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.orbitara.astrology.data.withinSignDegreeLabel
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.PlanetPosition
@@ -93,9 +94,11 @@ internal fun PlanetSheet(
                         }
                         if (status != null) Mark(status, strong = story.id in upNow)
                         Text(story.name, style = OrbitaraHeroHeadline.copy(fontSize = 32.sp, lineHeight = 36.sp), color = c.ink)
-                        if (body != null) {
+                        if (body != null && sign.isNotBlank()) {
+                            // Degree only when the body has a real longitude; 0° would be invented.
+                            val degree = if (body.withinSignDegreeLabel != null) " · ${WesternSky.degree(body)}°" else ""
                             Text(
-                                text = "in $sign · ${WesternSky.degree(body)}°" + if (body.isRetrograde && story.id != "rahu" && story.id != "ketu") " · retrograde" else "",
+                                text = "in $sign$degree" + if (body.isRetrograde && story.id != "rahu" && story.id != "ketu") " · retrograde" else "",
                                 style = TodayBody.copy(fontSize = 15.sp),
                                 color = c.inkSecondary,
                             )
@@ -103,8 +106,17 @@ internal fun PlanetSheet(
                     }
                 }
                 Spacer(Modifier.height(22.dp))
-                Box {
-                    Column(if (locked) Modifier.blur(10.dp) else Modifier) {
+                // Blur is ignored below Android 12, so locked text is cut short rather than blurred.
+                if (locked) {
+                    Text(
+                        text = story.slides.firstOrNull()?.description.orEmpty(),
+                        style = TodayBody.copy(fontSize = 17.sp, lineHeight = 26.sp),
+                        color = c.inkSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Column {
                         Text(
                             text = story.slides.firstOrNull()?.description.orEmpty(),
                             style = TodayBody.copy(fontSize = 17.sp, lineHeight = 26.sp),
@@ -126,7 +138,12 @@ internal fun PlanetSheet(
                 } else {
                     TodayPrimaryPill(
                         text = "Ask about ${story.name}",
-                        onClick = { onAsk("What does ${story.name} in $sign mean for me right now?") },
+                        onClick = {
+                            onAsk(
+                                if (sign.isNotBlank()) "What does ${story.name} in $sign mean for me right now?"
+                                else "What does ${story.name} mean for me right now?"
+                            )
+                        },
                     )
                 }
                 Spacer(Modifier.height(18.dp))

@@ -1,7 +1,7 @@
 package com.orbitara.astrology.ui.void_
 
 /**
- * The voice of ORBA — with the exact, classic meditation lines from Pixel Thoughts.
+ * The voice of Orba: short, plain lines paced to slow breathing.
  */
 object VoidCopy {
 
@@ -12,42 +12,41 @@ object VoidCopy {
     )
 
     /**
-     * Exact 60-second Pixel Thoughts meditation timeline.
-     * Smoothly transitions every 6-7 seconds through deep breathing, perspective, and letting go.
+     * The 60-second timeline. Each line holds for roughly one slow breath (6 to 7 seconds).
      */
-    val PIXEL_THOUGHTS_TIMELINE = listOf(
-        TimedMessage(0.00f, 0.10f, "Take a deep breath in..."),
-        TimedMessage(0.10f, 0.20f, "...and breathe out."),
-        TimedMessage(0.20f, 0.32f, "Everything is okay."),
-        TimedMessage(0.32f, 0.44f, "Your life is okay."),
-        TimedMessage(0.44f, 0.56f, "The universe is so vast..."),
-        TimedMessage(0.56f, 0.68f, "...and this thought does not matter."),
-        TimedMessage(0.68f, 0.80f, "It is so small in comparison."),
-        TimedMessage(0.80f, 0.92f, "Life is so much more than this."),
-        TimedMessage(0.92f, 1.00f, "Peace is within you.")
+    val TIMELINE = listOf(
+        TimedMessage(0.00f, 0.10f, "Breathe in slowly."),
+        TimedMessage(0.10f, 0.20f, "And out, a little longer."),
+        TimedMessage(0.20f, 0.32f, "Let your shoulders drop."),
+        TimedMessage(0.32f, 0.44f, "This thought is one of many."),
+        TimedMessage(0.44f, 0.56f, "It can wait for a minute."),
+        TimedMessage(0.56f, 0.68f, "Notice the room around you."),
+        TimedMessage(0.68f, 0.80f, "Breathe in again."),
+        TimedMessage(0.80f, 0.92f, "And let it go."),
+        TimedMessage(0.92f, 1.00f, "You are here. That is enough.")
     )
 
     fun messageForProgress(progress: Float): String {
         val p = progress.coerceIn(0f, 1f)
-        return PIXEL_THOUGHTS_TIMELINE.firstOrNull { p >= it.startFraction && p < it.endFraction }?.text
-            ?: PIXEL_THOUGHTS_TIMELINE.last().text
+        return TIMELINE.firstOrNull { p >= it.startFraction && p < it.endFraction }?.text
+            ?: TIMELINE.last().text
     }
 
     // ═══════════════════════════════════════════════════════════
     //  Completion screen
     // ═══════════════════════════════════════════════════════════
 
-    const val COMPLETE_HEADLINE = "Your thought has dissolved\ninto the cosmos."
-    const val COMPLETE_SUBTITLE = "How are you feeling right now?"
-    const val FEELING_RELAXED = "I'M FEELING RELAXED"
-    const val ASK_ORBITARA = "ASK ORBITARA ABOUT THIS"
+    const val COMPLETE_HEADLINE = "That was your minute."
+    const val COMPLETE_SUBTITLE = "Take one more slow breath before you go."
+    const val FEELING_RELAXED = "Done"
+    const val ASK_ORBITARA = "Talk it through"
 
     // ═══════════════════════════════════════════════════════════
     //  Input screen
     // ═══════════════════════════════════════════════════════════
 
-    const val INPUT_QUESTION = "Put a stressful thought\nin the star"
-    const val INPUT_SUBTITLE = "Feeling stressed? Get your mind relaxed in 60 seconds."
-    const val INPUT_PLACEHOLDER = "What's bothering you?..."
-    const val INPUT_CONTINUE = "DONE"
+    const val INPUT_QUESTION = "Set down one thought"
+    const val INPUT_SUBTITLE = "Write what is on your mind. For the next minute, just breathe and watch it drift away."
+    const val INPUT_PLACEHOLDER = "What is on your mind?"
+    const val INPUT_CONTINUE = "Begin"
 }
