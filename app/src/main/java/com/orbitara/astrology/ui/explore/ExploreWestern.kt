@@ -1,0 +1,219 @@
+package com.orbitara.astrology.ui.explore
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.data.GeoLocationProvider
+import com.orbitara.astrology.data.LocalNatalChart
+import com.orbitara.astrology.data.PlanetaryTransitEngine
+import com.orbitara.astrology.data.UserProfile
+import com.orbitara.astrology.data.parseBirthTimeTo24Hour
+import com.orbitara.astrology.theme.OrbitaraRitual
+import com.orbitara.astrology.theme.pressable
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.floor
+
+/*
+ * The two things a reader in the US, UK, Canada or Australia expects an astrology app to
+ * know, and Orbitara did not show:
+ *
+ *  - Their big three: Sun, Moon and Rising. It is how Western astrology readers describe
+ *    themselves (dating profiles, bios, first conversations), so it belongs on the page,
+ *    not three taps deep in a chart.
+ *  - Whether Mercury is retrograde, and until when. The single most asked astrology
+ *    question in these countries.
+ *
+ * Both computed on the phone, in the Western (tropical) zodiac, with no API cost.
+ */
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Big three
+// ─────────────────────────────────────────────────────────────────────────────
+
+internal data class BigThree(
+    val sun: String,
+    val moon: String,
+    /** Null when the birth time is unknown: a noon ascendant would be a guess. */
+    val rising: String?,
+)
+
+private val SIGNS = listOf(
+    "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
+    "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
+)
+
+private fun ayanamsaAt(date: LocalDate): Double {
+    val years = (date.toEpochDay() - 10_957.5) / 365.25 // days since 2000-01-01T12:00
+    return 23.85306 + 0.0139552 * years
+}
+
+private fun westernSign(siderealDeg: Double, date: LocalDate): String {
+    val t = ((siderealDeg + ayanamsaAt(date)) % 360.0 + 360.0) % 360.0
+    return SIGNS[floor(t / 30.0).toInt().coerceIn(0, 11)]
+}
+
+/**
+ * The reader's Sun, Moon and Rising, or null when their birth details are not complete
+ * enough to say. Never a default place or date: an invented chart is worse than none.
+ */
+internal suspend fun computeBigThree(profile: UserProfile): BigThree? = withContext(Dispatchers.Default) {
+    val year = profile.birthYear.toIntOrNull() ?: return@withContext null
+    if (profile.birthPlace.isBlank()) return@withContext null
+    val date = runCatching { LocalDate.of(year, profile.birthMonth, profile.birthDay) }.getOrNull()
+        ?: return@withContext null
+    val time = parseBirthTimeTo24Hour(profile.birthTime)
+    val at = LocalDateTime.of(date, time?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: LocalTime.NOON)
+    // The offset in force on the birth day, not today's: summer time moves the rising sign.
+    val geo = runCatching { GeoLocationProvider.getCoordinates(profile.birthPlace, at) }.getOrNull()
+        ?: return@withContext null
+    val offset = runCatching { ZoneOffset.of(geo.timezoneOffset) }.getOrNull() ?: return@withContext null
+    val chart = LocalNatalChart.cast(date, time ?: "12:00", offset, geo.latitude, geo.longitude)
+        ?: return@withContext null
+    fun body(name: String) = chart.planets.firstOrNull { it.name.equals(name, ignoreCase = true) }
+    val sun = profile.zodiacSign?.name ?: body("Sun")?.let { westernSign(it.longitude, date) } ?: return@withContext null
+    val moon = body("Moon")?.let { westernSign(it.longitude, date) } ?: return@withContext null
+    val rising = if (time == null) null else body("Ascendant")?.let { westernSign(it.longitude, date) }
+    BigThree(sun = sun, moon = moon, rising = rising)
+}
+
+/**
+ * Sun, Moon, Rising as three columns of type divided by hairlines. Tapping opens the birth
+ * chart. A missing rising sign says why, instead of guessing.
+ */
+@Composable
+internal fun BigThreeRow(
+    bigThree: BigThree,
+    onOpenChart: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = rememberTodayColors()
+    Column(
+        modifier
+            .padding(horizontal = 20.dp)
+            .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenChart),
+    ) {
+        Spacer(Modifier.height(18.dp))
+        Mark("Your big three")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .semantics {
+                    contentDescription = "Your big three: Sun in ${bigThree.sun}, Moon in ${bigThree.moon}" +
+                        (bigThree.rising?.let { ", $it rising" } ?: ", rising sign needs your birth time")
+                }
+                .padding(vertical = 18.dp),
+        ) {
+            Placement("Sun", bigThree.sun, Modifier.weight(1f))
+            Divider()
+            Placement("Moon", bigThree.moon, Modifier.weight(1f))
+            Divider()
+            Placement("Rising", bigThree.rising ?: "Add birth time", Modifier.weight(1f), muted = bigThree.rising == null)
+        }
+        TodayHairline()
+    }
+}
+
+@Composable
+private fun Placement(label: String, value: String, modifier: Modifier, muted: Boolean = false) {
+    val c = rememberTodayColors()
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = label.uppercase(),
+            style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
+            color = c.inkMuted,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = value,
+            style = if (muted) TodayCaption.copy(fontSize = 13.sp) else OrbitaraRitual.copy(fontSize = 20.sp, lineHeight = 24.sp),
+            color = if (muted) c.inkMuted else c.ink,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun Divider() {
+    val c = rememberTodayColors()
+    Box(Modifier.padding(vertical = 4.dp).width(0.8.dp).fillMaxHeight().background(c.hairline))
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Mercury
+// ─────────────────────────────────────────────────────────────────────────────
+
+internal data class MercuryStatus(
+    val retrograde: Boolean,
+    /** The day it changes direction next, if within the search window. */
+    val changesOn: LocalDate?,
+)
+
+/** Direction now, and the next station, found by stepping a day at a time (max 150 days). */
+internal suspend fun mercuryStatus(): MercuryStatus = withContext(Dispatchers.Default) {
+    val zone = java.time.ZoneId.systemDefault()
+    fun retroAt(date: LocalDate): Boolean {
+        val ms = date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        return PlanetaryTransitEngine.currentPositions(PlanetaryTransitEngine.julianDay(ms))
+            .first { it.name == "Mercury" }.isRetrograde
+    }
+    val today = LocalDate.now()
+    val now = PlanetaryTransitEngine.currentPositions(PlanetaryTransitEngine.julianDay(Instant.now().toEpochMilli()))
+        .first { it.name == "Mercury" }.isRetrograde
+    var change: LocalDate? = null
+    for (d in 1..150) {
+        val day = today.plusDays(d.toLong())
+        if (retroAt(day) != now) { change = day; break }
+    }
+    MercuryStatus(retrograde = now, changesOn = change)
+}
+
+/** Month and day in the reader's own order: "Oct 13" in the US, "13 Oct" in the UK. */
+internal fun shortDate(date: LocalDate, locale: Locale = Locale.getDefault()): String {
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd")
+    return date.format(DateTimeFormatter.ofPattern(pattern, locale))
+}
+
+/** "Wednesday 23 September" / "Wednesday, September 23", as the reader's locale writes it. */
+internal fun longDate(date: LocalDate, locale: Locale = Locale.getDefault()): String {
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd")
+    return date.format(DateTimeFormatter.ofPattern(pattern, locale))
+}
+
+/** The sentence people actually search for. */
+internal fun mercuryLine(m: MercuryStatus): String = when {
+    m.retrograde && m.changesOn != null -> "Mercury is retrograde until ${shortDate(m.changesOn)}"
+    m.retrograde -> "Mercury is retrograde"
+    m.changesOn != null && m.changesOn.isBefore(LocalDate.now().plusDays(45)) ->
+        "Mercury is direct. Next retrograde starts ${shortDate(m.changesOn)}"
+    else -> "Mercury is direct"
+}
