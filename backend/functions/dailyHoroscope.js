@@ -431,6 +431,7 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     '  "mood": "one or two everyday words",',
     '  "luckyColor": "a common colour",',
     '  "luckyNumber": 7,',
+    '  "bestTime": "the best two-hour window today, written like 4–6 PM or 9–11 AM",',
     '  "focus": "three to five everyday words naming today\'s theme"',
     '}',
   ].filter(Boolean).join('\n');
@@ -439,6 +440,40 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     prompt: `Write today's ${label} horoscope.`,
     systemOverride,
   };
+}
+
+/**
+ * One reading, from whichever model can produce a complete one.
+ *
+ * 1. The normal route: the OpenRouter model ladder, which itself falls back to Gemini when
+ *    OpenRouter errors (rate limit, outage, retired model).
+ * 2. If that returned something that is not a complete reading — truncated JSON, prose, no
+ *    headline — one retry directly on Gemini with JSON output enforced.
+ *
+ * A reply that parses but is incomplete used to be stored as the day's reading for the whole
+ * sign. At most two model calls per attempt, and attempts per sign per day are capped in
+ * claimGeneration, so a bad day for one provider cannot become an unbounded bill.
+ */
+async function generateReading(deps, prompt, systemOverride) {
+  let lastRaw = null;
+  const routes = [
+    () => deps.generateOracleResponse({ prompt, systemOverride, isPremium: false, taskType: 'horoscope' }),
+  ];
+  if (typeof deps.generateWithGemini === 'function') {
+    routes.push(() => deps.generateWithGemini(prompt, systemOverride));
+  }
+  for (const route of routes) {
+    try {
+      const raw = await route();
+      const generated = parseGenerated(raw);
+      if (generated && generated.headline && generated.text) return { raw, generated };
+      lastRaw = raw || lastRaw;
+    } catch (error) {
+      console.error('[horoscope] generation route failed:', error.message);
+    }
+  }
+  if (lastRaw === null) throw new Error('No model produced a reading');
+  return { raw: lastRaw, generated: parseGenerated(lastRaw) };
 }
 
 /** Checks whether a horoscope reading or candidate is corrupted or contains prompt leaks. */
@@ -492,6 +527,7 @@ function parseGenerated(raw) {
     luckyColor: clip(parsed.luckyColor, 40),
     luckyNumber: Number.isInteger(luckyNumber) && luckyNumber > 0 && luckyNumber < 100 ? luckyNumber : 0,
     focus: clip(parsed.focus, 60),
+    bestTime: clip(parsed.bestTime, 24),
   };
 }
 
@@ -509,6 +545,7 @@ function publicShape(data) {
     luckyColor: data.luckyColor || '',
     luckyNumber: data.luckyNumber || 0,
     focus: data.focus || '',
+    bestTime: data.bestTime || '',
     scores: data.scores || null,
     ringScores: data.ringScores || null,
     generatedAtMs: data.generatedAtMs || 0,
@@ -581,15 +618,14 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
 
     // Seed text is best-effort. A missing seed produces a reading grounded in the real
     // positions instead, which is not worse; a failed seed must not cost the whole sign.
-    const seedPayload = await deps
-      .fetchProkeralaJson('/horoscope/daily', { sign, datetime: `${dateId}${SNAPSHOT_TIME}` })
-      .catch(() => null);
-    const seedText = seedPayload?.data?.daily_horoscope?.prediction || '';
+    // No per-sign provider text: it was sidereal, no longer fed to the model, and cost twelve
+    // extra paid API calls a day. With a second model route, a failed generation is retried on
+    // the next warm rather than papered over with another source's paragraph.
+    const seedText = '';
 
     const previous = await previousReading(sign, dateId, deps).catch(() => null);
     const { prompt, systemOverride } = buildPrompt(sign, dateId, planets, seedText, previous);
-    const raw = await deps.generateOracleResponse({ prompt, systemOverride, isPremium: false, taskType: 'horoscope' });
-    const generated = parseGenerated(raw);
+    const { raw, generated } = await generateReading(deps, prompt, systemOverride);
 
     // A model reply that is not the requested JSON still usually contains the reading. The
     // seed is the last resort, and if there is neither, the sign is marked failed rather than
@@ -627,6 +663,7 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
       luckyColor: generated?.luckyColor || '',
       luckyNumber: generated?.luckyNumber || 0,
       focus: generated?.focus || '',
+      bestTime: generated?.bestTime || '',
       scores: scores || null,
       ringScores: scores
         ? Object.fromEntries(
@@ -776,4 +813,6 @@ module.exports = {
   parseGenerated,
   toWestern,
   lahiriAyanamsa,
+  generateReading,
+  getSharedHoroscope,
 };

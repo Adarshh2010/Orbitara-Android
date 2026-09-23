@@ -228,6 +228,8 @@ object CosmicOracleManager {
          * E.g. ["Scrolling their page at 2am", "The shortcut", "Rehearsing it perfectly"]
          */
         val release: List<String> = emptyList(),
+        /** Best two-hour window today, e.g. "4–6 PM". Shared by every reader of the sign. */
+        val bestTime: String = "",
     )
 
     suspend fun generateCosmicWhisper(userProfile: UserProfile, transitsContext: String, context: android.content.Context? = null): String {
