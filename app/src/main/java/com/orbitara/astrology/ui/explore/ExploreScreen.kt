@@ -211,7 +211,7 @@ fun ExploreScreen(
                 mercury = mercury,
             )
             bigThree?.let { b ->
-                BigThreeRow(bigThree = b, onOpenChart = onNavigateToNatalWheel)
+                BigThreeRow(bigThree = b)
             }
 
             // ── Every tool, one grid ──
@@ -221,7 +221,7 @@ fun ExploreScreen(
             FeatureGrid(
                 features = listOfNotNull(
                     ExploreFeature("Tarot", "Draw a card", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot),
-                    ExploreFeature("Birth chart", "Your chart", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
+                    ExploreFeature("Vedic chart", "Your Kundali", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
                     if (sign != null) ExploreFeature("Compatibility", "Love and friends", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, onClick = { showCompatibility = true }) else null,
                     ExploreFeature("Palm reading", "Scan your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }),
                     ExploreFeature(
