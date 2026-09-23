@@ -705,7 +705,7 @@ function stripMarkdown(t) {
 }
 
 function stripEmoji(t) {
-  return t.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}☀-➿️‍⃣]/gu, '');
+  return t.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u2600-\u27BF\uFE0F\u200D\u20E3]/gu, '');
 }
 
 function splitSentences(p) {
