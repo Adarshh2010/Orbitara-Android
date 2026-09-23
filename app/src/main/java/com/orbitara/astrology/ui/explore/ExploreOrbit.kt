@@ -98,6 +98,7 @@ internal fun TonightCard(
     modifier: Modifier = Modifier,
     mercury: MercuryStatus? = null,
     live: LiveSky? = null,
+    userSign: String? = null,
 ) {
     val c = rememberTodayColors()
     Column(modifier.padding(horizontal = 20.dp)) {
@@ -172,6 +173,34 @@ internal fun TonightCard(
                 Text(
                     text = mercuryLine(mercury),
                     style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp),
+                    color = c.ink,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        // For you: where today's Moon falls in the reader's own chart. Changes every two or
+        // three days as the Moon moves, so the page has something new to say.
+        val moonSignNow = live?.moon?.moonSignWestern?.takeIf { it.isNotBlank() }
+            ?: planets?.firstOrNull { it.name.equals("Moon", ignoreCase = true) }?.let { WesternSky.sign(it) }
+        val forYou = moonSignNow?.let { forYouLine("Moon", it, userSign) }
+        if (forYou != null) {
+            TodayHairline()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenSky)
+                    .padding(vertical = 15.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Text(
+                    text = "FOR YOU",
+                    style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold),
+                    color = c.ink,
+                    modifier = Modifier.width(58.dp).padding(top = 4.dp),
+                )
+                Text(
+                    text = forYou,
+                    style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 23.sp),
                     color = c.ink,
                     modifier = Modifier.weight(1f),
                 )

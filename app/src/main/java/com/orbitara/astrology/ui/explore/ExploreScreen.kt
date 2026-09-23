@@ -82,6 +82,8 @@ fun ExploreScreen(
     var showPalmistry by remember { mutableStateOf(false) }
     var showCompatibility by remember { mutableStateOf(false) }
     var showSkySheet by remember { mutableStateOf(false) }
+    var liveUpNow by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var liveKnowsHorizon by remember { mutableStateOf(false) }
     var showEventsSheet by remember { mutableStateOf(false) }
 
     // ── Celestial Events state ──
@@ -202,6 +204,10 @@ fun ExploreScreen(
             }
             val livePlanets = if (hasLiveTransitData && rawPlanets.isNotEmpty()) rawPlanets else null
             val live = rememberLiveSky(userProfile.birthPlace, livePlanets)
+            LaunchedEffect(live.upNow, live.ascendant) {
+                liveUpNow = live.upNow
+                liveKnowsHorizon = live.ascendant != null
+            }
             TonightCard(
                 planets = if (hasLiveTransitData && rawPlanets.isNotEmpty()) rawPlanets else if (transitError != null) emptyList() else null,
                 unavailableReason = transitError,
@@ -212,6 +218,7 @@ fun ExploreScreen(
                 onRetry = { isRefreshing = true },
                 mercury = mercury,
                 live = live,
+                userSign = sign?.name,
             )
             bigThree?.let { b ->
                 BigThreeRow(bigThree = b)
@@ -293,13 +300,26 @@ fun ExploreScreen(
             }
         }
 
-        // Planet Story dialog overlay
+        // Planet pages: one planet at a time, swipe for the next.
         activeStoryIndex?.takeIf { liveTransitStories.isNotEmpty() }?.let { storyIndex ->
-            PlanetStoryDialog(
+            PlanetSheet(
                 stories = liveTransitStories,
-                initialIndex = storyIndex.coerceIn(0, liveTransitStories.lastIndex),
-                isPremiumUser = isPremium,
-                onDismiss = { activeStoryIndex = null }
+                planets = rawPlanets,
+                startIndex = storyIndex,
+                isPremium = isPremium,
+                userSign = sign?.name,
+                upNow = liveUpNow,
+                knowHorizon = liveKnowsHorizon,
+                onAsk = { question ->
+                    activeStoryIndex = null
+                    SubscriptionManager.autoSubmitQuestion.value = question
+                    onNavigateToAsk()
+                },
+                onUnlock = {
+                    activeStoryIndex = null
+                    SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Planetary Story"))
+                },
+                onDismiss = { activeStoryIndex = null },
             )
         }
 
