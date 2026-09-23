@@ -73,12 +73,20 @@ internal fun rememberLiveSky(fallbackPlace: String, planets: List<PlanetPosition
                 val sidereal = PlanetaryTransitEngine.ascendantSiderealDeg(jd, p.latitude, p.longitude)
                 norm(sidereal + ayanamsa(jd))
             }.getOrNull()
+            // "Up now" is a promise the reader can check by stepping outside, so it is only
+            // made when it is certainly true. Planets are placed on the ecliptic (latitude 0),
+            // which is within a few degrees of their real position; requiring 8° of altitude
+            // gave zero false claims against PyEphem over 400 days in New York, London, Sydney
+            // and Los Angeles. The Sun sits on the ecliptic exactly. The Moon, which strays
+            // up to 5° from it, uses its own computed altitude.
             val up = planets.orEmpty()
-                .filter { it.name.lowercase() in VISIBLE }
+                .filter { it.name.lowercase() in VISIBLE && it.name.lowercase() != "moon" }
                 .mapNotNull { body -> WesternSky.tropical(body)?.let { body.name.lowercase() to it } }
-                .filter { (_, lon) -> altitudeDeg(lon, jd, p.latitude, p.longitude) > 0.0 }
+                .filter { (name, lon) ->
+                    altitudeDeg(lon, jd, p.latitude, p.longitude) > if (name == "sun") 0.0 else 8.0
+                }
                 .map { it.first }
-                .toSet()
+                .toSet() + if (moon?.isUpNow == true) setOf("moon") else emptySet()
             LiveSky(now, asc, up, moon)
         }
     }

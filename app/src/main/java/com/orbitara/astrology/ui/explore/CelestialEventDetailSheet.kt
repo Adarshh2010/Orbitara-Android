@@ -152,6 +152,8 @@ fun CelestialEventDetailSheet(
                         CosmicEventsRepository.EventType.OPPOSITION -> Icons.AutoMirrored.Rounded.CompareArrows
                         CosmicEventsRepository.EventType.SUPERMOON -> Icons.Rounded.Brightness7
                         CosmicEventsRepository.EventType.EQUINOX -> Icons.Rounded.Balance
+                        CosmicEventsRepository.EventType.FULL_MOON -> Icons.Rounded.NightsStay
+                        CosmicEventsRepository.EventType.RETROGRADE -> Icons.Rounded.Replay
                     }
                     Box(
                         modifier = Modifier

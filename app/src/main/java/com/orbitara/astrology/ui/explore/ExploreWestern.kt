@@ -93,15 +93,35 @@ internal suspend fun computeBigThree(profile: UserProfile): BigThree? = withCont
     val time = parseBirthTimeTo24Hour(profile.birthTime)
     val at = LocalDateTime.of(date, time?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: LocalTime.NOON)
     // The offset in force on the birth day, not today's: summer time moves the rising sign.
-    val geo = runCatching { GeoLocationProvider.getCoordinates(profile.birthPlace, at) }.getOrNull()
-        ?: return@withContext null
-    val offset = runCatching { ZoneOffset.of(geo.timezoneOffset) }.getOrNull() ?: return@withContext null
-    val chart = LocalNatalChart.cast(date, time ?: "12:00", offset, geo.latitude, geo.longitude)
+    // The ephemeris chart first: it is exact, and it is the same chart (cached) that the
+    // Profile and chart screens already fetch, so this usually costs no extra request. The
+    // on-phone cast is the fallback; its Moon is good to about a degree, which is right for
+    // all but people born within a couple of hours of the Moon changing sign.
+    val chart = runCatching { com.orbitara.astrology.data.getNatalChartData(profile) }.getOrNull()
+        ?.takeIf { c -> c.planets.any { it.name.equals("Moon", ignoreCase = true) && it.longitude != 0.0 } }
+        ?: run {
+            val geo = runCatching { GeoLocationProvider.getCoordinates(profile.birthPlace, at) }.getOrNull()
+                ?: return@withContext null
+            val offset = runCatching { ZoneOffset.of(geo.timezoneOffset) }.getOrNull() ?: return@withContext null
+            LocalNatalChart.cast(date, time ?: "12:00", offset, geo.latitude, geo.longitude)
+        }
         ?: return@withContext null
     fun body(name: String) = chart.planets.firstOrNull { it.name.equals(name, ignoreCase = true) }
     val sun = profile.zodiacSign?.name ?: body("Sun")?.let { westernSign(it.longitude, date) } ?: return@withContext null
     val moon = body("Moon")?.let { westernSign(it.longitude, date) } ?: return@withContext null
-    val rising = if (time == null) null else body("Ascendant")?.let { westernSign(it.longitude, date) }
+    val rising = if (time == null) null else {
+        body("Ascendant")?.takeIf { it.longitude != 0.0 }?.let { westernSign(it.longitude, date) }
+            ?: run {
+                // Some ephemeris responses omit the Ascendant; it is spherical trigonometry
+                // over the birth moment and place, so work it out here instead.
+                val geo = runCatching { GeoLocationProvider.getCoordinates(profile.birthPlace, at) }.getOrNull()
+                val offset = geo?.let { g -> runCatching { ZoneOffset.of(g.timezoneOffset) }.getOrNull() }
+                if (geo == null || offset == null) null
+                else LocalNatalChart.cast(date, time, offset, geo.latitude, geo.longitude)
+                    ?.planets?.firstOrNull { it.name.equals("Ascendant", ignoreCase = true) }
+                    ?.let { westernSign(it.longitude, date) }
+            }
+    }
     BigThree(sun = sun, moon = moon, rising = rising)
 }
 

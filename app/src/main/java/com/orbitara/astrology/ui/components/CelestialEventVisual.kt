@@ -88,6 +88,8 @@ fun CelestialEventVisual(
                 EventType.CONJUNCTION -> drawConjunction(pulse, rotationPhase)
                 EventType.OPPOSITION -> drawOpposition(pulse)
                 EventType.EQUINOX -> drawEquinox(pulse, rotationPhase)
+                EventType.FULL_MOON -> drawSupermoon(pulse)
+                EventType.RETROGRADE -> drawConjunction(pulse, rotationPhase)
             }
         }
     }
