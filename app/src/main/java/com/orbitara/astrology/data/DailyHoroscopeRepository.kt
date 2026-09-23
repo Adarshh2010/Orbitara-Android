@@ -106,9 +106,26 @@ object DailyHoroscopeRepository {
             invalidateCache(context, sign)
         }
 
+        // The shared reading is the only source of today's text. Every reader of a sign sees the
+        // same reading, and the server generates it once per sign per day.
+        //
+        // There used to be a second source here: when the backend was slow, the phone asked a
+        // model directly with its own prompt. That made two Pisces readers' days disagree, cost an
+        // AI call per device, and bypassed every rate limit and cache the backend enforces.
         val fetched = fetch(sign, dateKey)?.takeIf { !isCorruptedOrPromptLeak(it.text) }
-            ?: generateSharedSignHoroscope(context, sign, date)?.takeIf { !isCorruptedOrPromptLeak(it.text) }
-            ?: PreGeneratedContent.dailyHoroscopeForSign(sign, date)
+        if (fetched == null) {
+            // Not ready yet, or offline. Show the curated general reading, labelled as such, for
+            // this moment only. It is deliberately NOT cached: caching it made the canned text
+            // "today's reading" for the rest of the day and the real one was never fetched.
+            val general = PreGeneratedContent.dailyHoroscopeForSign(sign, date)
+            return withLocalScoreFallback(
+                general.copy(
+                    isGeneralGuidance = true,
+                    headline = general.headline.ifBlank { PreGeneratedContent.defaultHeadlineForSign(sign) },
+                ),
+                sign,
+            )
+        }
 
         val cleanHeadline = if (isCorruptedOrPromptLeak(fetched.headline) || fetched.headline.isNullOrBlank()) {
             PreGeneratedContent.defaultHeadlineForSign(sign)
@@ -141,48 +158,20 @@ object DailyHoroscopeRepository {
     }
 
     /**
-     * Preloads and ensures today's horoscope is cached in parallel for all 12 zodiac signs.
-     * Guaranteed to run at midnight (12:00 AM local time) and on app resume/launch so
-     * looking up or switching between signs never experiences any lag or network delay.
+     * Keeps this reader's own sign ready for today and tomorrow.
+     *
+     * Replaces a preload of all twelve signs for two days — 24 requests on every launch, every
+     * Home visit and every daily notification — against a rate limit shared with the rest of the
+     * app. A reader only ever sees their own sign; warming tomorrow as well is what makes the
+     * reading turn over at local midnight with nothing to wait for. At most two requests per
+     * reader per day, and none once both are cached.
      */
-    suspend fun preloadAll12Signs(context: Context, date: LocalDate = LocalDate.now()) = withContext(Dispatchers.IO) {
-        val dateKey = dateKeyOf(date)
-        coroutineScope {
-            zodiacSigns.map { zodiac ->
-                async {
-                    val signName = zodiac.name
-                    val existing = cached(context, signName, dateKey)
-                    if (existing == null) {
-                        val fetched = fetch(signName, dateKey)?.takeIf { !isCorruptedOrPromptLeak(it.text) }
-                            ?: generateSharedSignHoroscope(context, signName, date)?.takeIf { !isCorruptedOrPromptLeak(it.text) }
-                            ?: PreGeneratedContent.dailyHoroscopeForSign(signName, date)
-
-                        val cleanHeadline = if (isCorruptedOrPromptLeak(fetched.headline) || fetched.headline.isNullOrBlank()) {
-                            PreGeneratedContent.defaultHeadlineForSign(signName)
-                        } else {
-                            fetched.headline
-                        }
-
-                        val finalReading = withLocalScoreFallback(fetched.copy(headline = cleanHeadline), signName)
-                        UserManager.saveDailyHoroscope(context, signName, dateKey, finalReading)
-                        inMemoryCache[cacheKey(signName, dateKey)] = finalReading
-                    } else {
-                        inMemoryCache[cacheKey(signName, dateKey)] = existing
-                    }
-                }
-            }.awaitAll()
-        }
-    }
-
-    /**
-     * Pre-warms and caches all 12 signs for both today and tomorrow.
-     * Guarantees that at 12:00 AM (midnight) local time, tomorrow's reading is
-     * ALREADY cached on disk and in RAM for instant, zero-delay rollover!
-     */
-    suspend fun preloadAll12SignsForWindow(context: Context) = withContext(Dispatchers.IO) {
+    suspend fun warmOwnReadingWindow(context: Context) = withContext(Dispatchers.IO) {
+        val profile = UserManager.loadProfile(context) ?: return@withContext
+        if (profile.zodiacSign == null) return@withContext
         val today = LocalDate.now()
-        preloadAll12Signs(context, today)
-        preloadAll12Signs(context, today.plusDays(1))
+        runCatching { reading(context, profile, today) }
+        runCatching { reading(context, profile, today.plusDays(1)) }
     }
 
     /**
@@ -231,66 +220,6 @@ object DailyHoroscopeRepository {
                 ?: return@withContext null
             parsePayload(json.toString())
         }
-
-    /**
-     * Shared horoscope generation per zodiac sign: ensures all users of the same sign
-     * receive the identical daily reading.
-     */
-    private suspend fun generateSharedSignHoroscope(
-        context: Context,
-        sign: String,
-        date: LocalDate
-    ): DailyHoroscopeResult? = withContext(Dispatchers.IO) {
-        val selectedLang = UserManager.getSelectedLanguage(context)
-
-        val prompt = """
-            You are a master astrologer writing the official daily horoscope for the zodiac sign $sign on $date.
-            All individuals born under $sign worldwide will read this exact daily prediction today.
-            Selected Language: $selectedLang
-            
-            CRITICAL WRITING RULES:
-            1. REAL, PRACTICAL PREDICTIONS: Specific predictions covering Career opportunities, Personal relationships, Financial decisions, and Physical vitality.
-            2. MULTILINGUAL OUTPUT: Generate the entire reading in natural, authentic $selectedLang.
-            3. VOICE: Direct, warm, authoritative, and focused on today's practical timing.
-            4. FORMAT: Return strictly a valid JSON object with NO markdown formatting, NO backticks, NO emojis, and NO conversational preamble.
-            
-            Schema:
-            {
-              "headline": "Bold, punchy 3-5 word daily headline for $sign today",
-              "text": "Detailed, highly authentic 4-5 sentence daily prediction for $sign today.",
-              "why": "Astrological explanation connecting today's planetary movements to daily events.",
-              "todo": "One actionable mindfulness practice or grounding behavioral focus for today.",
-              "mood": "Favorable 2-3 word auspicious status",
-              "luckyColor": "Favorable color",
-              "luckyNumber": 7,
-              "focus": "Core domain of the day",
-              "ringScores": {
-                "love": 0.82,
-                "mind": 0.78,
-                "career": 0.85
-              },
-              "scores": {
-                "relationship": 0.82,
-                "mind": 0.78,
-                "career": 0.85,
-                "finances": 0.80,
-                "health": 0.84,
-                "family": 0.79
-              }
-            }
-        """.trimIndent()
-
-        val raw = BackendApiClient.fallbackToDirectGemini(prompt, AstrologerPersona.IDENTITY_AND_SAFETY)
-            ?: return@withContext null
-
-        val jsonClean = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-        val parsed = parsePayload(jsonClean)
-        if (parsed != null && !isCorruptedOrPromptLeak(parsed.text)) {
-            parsed
-        } else {
-            null
-        }
-    }
 
     fun sanitizeText(raw: String): String {
         var clean = raw.trim()

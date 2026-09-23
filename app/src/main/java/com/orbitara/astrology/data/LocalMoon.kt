@@ -82,9 +82,19 @@ data class LocalMoonSky(
     val moonset: LocalTime?,
     /** Sidereal (Lahiri) rashi the Moon occupies, matching the rest of the app. */
     val moonRashi: String,
+    /**
+     * Western (tropical) sign the Moon is in, in English — what a reader in the US, UK or
+     * Australia means by "the Moon is in Scorpio". Home shows this one.
+     */
+    val moonSignWestern: String = "",
 )
 
 object LocalMoon {
+
+    private val WESTERN_SIGNS = listOf(
+        "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
+        "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
+    )
 
     private const val SYNODIC_MONTH = 29.530588853
 
@@ -149,6 +159,7 @@ object LocalMoon {
             moonrise = rise,
             moonset = set,
             moonRashi = RASHI_NAMES[rashiIndex],
+            moonSignWestern = WESTERN_SIGNS[floor(moonLon / 30.0).toInt().coerceIn(0, 11)],
         )
     }
 

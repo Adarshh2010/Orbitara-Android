@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity() {
         // Preload and cache daily horoscope readings for all 12 signs in background on startup (today + tomorrow window)
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching {
-                com.orbitara.astrology.data.DailyHoroscopeRepository.preloadAll12SignsForWindow(applicationContext)
+                com.orbitara.astrology.data.DailyHoroscopeRepository.warmOwnReadingWindow(applicationContext)
             }
         }
 

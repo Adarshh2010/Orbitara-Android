@@ -49,6 +49,7 @@ import com.orbitara.astrology.ui.home.today.TodayLargeHeader
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.utils.rememberTodayKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -121,17 +122,34 @@ fun HomeScreen(
         )
     }
     LaunchedEffect(sign.name, dateKey) {
-        launch(Dispatchers.IO) {
-            runCatching { DailyHoroscopeRepository.preloadAll12SignsForWindow(context) }
-        }
         if (reading == null) {
             val fetched = withTimeoutOrNull(9_000) {
                 runCatching { DailyHoroscopeRepository.reading(context, userProfile) }.getOrNull()
             }
-            // Never leave the hero empty: the curated offline reading is the last resort.
+            // Never leave the hero empty: the curated general reading is the last resort, and it
+            // is labelled as general on the card.
             reading = fetched
                 ?: DailyHoroscopeRepository.cached(context, sign.name, dateKey)
-                ?: PreGeneratedContent.dailyHoroscope(userProfile, today)
+                ?: PreGeneratedContent.dailyHoroscope(userProfile, today).copy(isGeneralGuidance = true)
+        }
+        // Tomorrow's shared reading, fetched once now so the card turns over at local midnight
+        // with nothing to wait for. Served from cache on every later visit.
+        launch(Dispatchers.IO) {
+            runCatching { DailyHoroscopeRepository.reading(context, userProfile, today.plusDays(1)) }
+        }
+    }
+
+    // If today's shared reading was not ready, look again a few times in the background and
+    // swap it in when it lands. Bounded: three tries per visit, spaced out.
+    LaunchedEffect(reading?.isGeneralGuidance, dateKey) {
+        if (reading?.isGeneralGuidance != true) return@LaunchedEffect
+        repeat(3) { attempt ->
+            delay(20_000L * (attempt + 1))
+            val fresh = runCatching { DailyHoroscopeRepository.reading(context, userProfile) }.getOrNull()
+            if (fresh != null && !fresh.isGeneralGuidance) {
+                reading = fresh
+                return@LaunchedEffect
+            }
         }
     }
 
@@ -242,7 +260,23 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     StaggeredReveal(index = 1) {
-                        HoroscopeCard(signName = sign.name, dateLabel = shortDate, reading = reading)
+                        HoroscopeCard(
+                            signName = sign.name,
+                            dateLabel = shortDate,
+                            reading = reading,
+                            onShare = {
+                                reading?.let { r ->
+                                    com.orbitara.astrology.utils.ShareUtils.shareReading(
+                                        context = context,
+                                        title = r.headline.ifBlank { "${sign.name} today" },
+                                        body = r.text,
+                                        userName = userProfile.name,
+                                        provenance = listOfNotNull(r.why.takeIf { it.isNotBlank() }),
+                                        avatarId = userProfile.avatarId,
+                                    )
+                                }
+                            },
+                        )
                     }
                     StaggeredReveal(index = 2) {
                         MoonCard(sky = moonSky, hasLocalHorizon = hasLocalHorizon)

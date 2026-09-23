@@ -65,6 +65,7 @@ fun HoroscopeCard(
     dateLabel: String,
     reading: CosmicOracleManager.DailyHoroscopeResult?,
     modifier: Modifier = Modifier,
+    onShare: (() -> Unit)? = null,
 ) {
     val c = rememberTodayColors()
     val motion = LocalMotionPreferences.current
@@ -125,7 +126,16 @@ fun HoroscopeCard(
             overflow = TextOverflow.Ellipsis,
         )
 
-        if (reading.why.isNotBlank()) {
+        if (reading.isGeneralGuidance) {
+            // Said plainly, once. The general reading is real writing about the sign, but it is
+            // not today's reading and must never be mistaken for it.
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "A general reading for $signName. Today's will appear here as soon as it's ready.",
+                style = TodayCaption.copy(fontStyle = FontStyle.Italic),
+                color = c.inkMuted,
+            )
+        } else if (reading.why.isNotBlank()) {
             Spacer(Modifier.height(16.dp))
             ReceiptLine(text = reading.why)
         }
@@ -135,7 +145,7 @@ fun HoroscopeCard(
             enter = fadeIn(tween(260, delayMillis = 60)) + expandVertically(),
             exit = fadeOut(tween(160)) + shrinkVertically(),
         ) {
-            ReadingDetails(reading)
+            ReadingDetails(reading, onShare = onShare?.takeIf { !reading.isGeneralGuidance })
         }
 
         Spacer(Modifier.height(18.dp))
@@ -185,7 +195,10 @@ private fun ReceiptLine(text: String) {
 }
 
 @Composable
-private fun ReadingDetails(reading: CosmicOracleManager.DailyHoroscopeResult) {
+private fun ReadingDetails(
+    reading: CosmicOracleManager.DailyHoroscopeResult,
+    onShare: (() -> Unit)?,
+) {
     val c = rememberTodayColors()
     Column(Modifier.fillMaxWidth()) {
         Spacer(Modifier.height(22.dp))
@@ -232,6 +245,11 @@ private fun ReadingDetails(reading: CosmicOracleManager.DailyHoroscopeResult) {
                     }
                 }
             }
+        }
+
+        if (onShare != null) {
+            Spacer(Modifier.height(22.dp))
+            TodaySecondaryPill(text = "Share today's reading", onClick = onShare)
         }
     }
 }
