@@ -21,3 +21,7 @@ with its source and licence, so the app is safe at Play review and for later aud
 - res/raw/sky_charts.json: star positions (to magnitude 5.2) and constellation lines from d3-celestial
   (github.com/ofrohn/d3-celestial, BSD-3-Clause; stars from the Yale Bright Star / Hipparcos catalogues),
   projected onto each plate using the three anchor stars from Stellarium's Hevelius sky culture.
+
+## Explore feature plates
+- engraving_{hounds,dove,hercules,unicorn,phoenix,dolphin,lyra}(_ink).webp: Canes Venatici, Columba, Hercules,
+  Monoceros, Phoenix, Delphinus and Lyra from the same Hevelius atlas (public domain), same processing as above.
