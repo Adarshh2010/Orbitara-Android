@@ -24,8 +24,7 @@ const aiService = require('./src/services/aiService');
 const astrologyService = require('./src/services/astrologyService');
 const budgetService = require('./src/services/budgetService');
 const compatibilityReportService = require('./src/services/compatibilityReportService');
-const yearForecastService = require('./src/services/yearForecastService');
-const compatibilityDossierService = require('./src/services/compatibilityDossierService');
+const reportWritingService = require('./src/services/reportWritingService');
 const pricing = require('./src/pricing');
 
 const app = express();
@@ -318,149 +317,23 @@ app.get('/compatibility-reports', verifyAuthenticatedRequest, apiLimiter, async 
   }
 });
 
-// ── Year Forecast 2027 ─────────────────────────────────────────────────────
+// ── Paid report writing: "Your 2027" and Compatibility ─────────────────────
 //
-// Generates a deeply personalised 2027 year forecast using the user's full
-// natal chart. The result is cached in Firestore permanently — re-opens
-// return the same text at zero cost. See yearForecastService.js for the
-// prompt design and cost math.
-
-app.post('/year-forecast-2027', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (req, res) => {
-  const uid = req.user.uid;
+// The phone sends the calculated facts; GPT-4o writes the prose once and it is cached
+// forever at users/{uid}/reportWriting/{id}. Access is decided here, not by the client:
+// year2027 needs account.forecast2027Unlocked; compatibility needs the couple unlocked, or
+// consumes one allowance and unlocks the couple atomically before generating. mode
+// "status" never generates, consumes or charges. See reportWritingService.js.
+app.post('/report-writing', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (req, res) => {
   if (req.user.isService) {
     return res.status(403).json({ error: 'User token required' });
   }
-
-  const body = req.body || {};
-  const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
-
-  const subject = {
-    name: str(body.name, 60) || 'Seeker',
-    sunSign: str(body.sunSign, 30),
-    sunDegree: str(body.sunDegree, 20),
-    moonSign: str(body.moonSign, 30),
-    moonDegree: str(body.moonDegree, 20),
-    ascSign: str(body.ascSign, 30),
-    ascDegree: str(body.ascDegree, 20),
-    nakshatra: str(body.nakshatra, 40),
-    personalYearNumber: Math.max(1, Math.min(9, Number(body.personalYearNumber) || 1)),
-    birthDate: str(body.birthDate, 40),
-    houses: Array.isArray(body.houses)
-      ? body.houses.slice(0, 15).map((h) => ({
-          planet: str(h?.planet, 30),
-          sign: str(h?.sign, 30),
-          house: Math.max(1, Math.min(12, Number(h?.house) || 1)),
-          degree: str(h?.degree, 20),
-        }))
-      : [],
-  };
-
-  if (!subject.sunSign) {
-    return res.status(400).json({ error: 'Sun sign is required' });
-  }
-
-  const reportId = yearForecastService.reportIdFor(
-    subject.sunSign,
-    subject.moonSign,
-    subject.ascSign,
-    Number(body.birthDay) || 0,
-    Number(body.birthMonth) || 0,
-    Number(body.birthYear) || 0,
-  );
-
   try {
-    // Check if already generated and paid
-    const stored = await yearForecastService.loadForecast(uid, reportId);
-    const alreadyPaid = stored?.paid === true && typeof stored?.forecastJson === 'string' && stored.forecastJson.trim();
-
-    if (!alreadyPaid) {
-      // Verify the user has the year forecast entitlement
-      const account = await questionService.getAccountState(uid);
-      if (!account.forecast2027Unlocked) {
-        return res.status(402).json({ error: 'Year forecast not unlocked', account });
-      }
-    }
-
-    const result = await yearForecastService.generateForecast({
-      uid, reportId, subject,
-    });
-
-    if (!alreadyPaid) {
-      await yearForecastService.markPaid(uid, reportId);
-    }
-
-    return res.json({
-      reportId: result.reportId,
-      forecast: result.text,
-      cached: result.cached,
-    });
+    const result = await reportWritingService.handleReportWriting({ uid: req.user.uid, body: req.body || {} });
+    return res.status(result.status).json(result.body);
   } catch (error) {
-    console.error('Year forecast generation failed:', error.message);
-    return res.status(503).json({ error: 'The forecast service is temporarily unavailable' });
-  }
-});
-
-// ── Compatibility Dossier (LLM-personalised) ─────────────────────────────
-//
-// Generates personalised prose sections for the 30-page compatibility dossier.
-// Cached in Firestore permanently. The client overlays this onto the template.
-
-app.post('/compatibility-dossier', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (req, res) => {
-  const uid = req.user.uid;
-  if (req.user.isService) {
-    return res.status(403).json({ error: 'User token required' });
-  }
-
-  const body = req.body || {};
-  const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
-
-  const subject = {
-    userName: str(body.userName, 60) || 'You',
-    partnerName: str(body.partnerName, 60) || 'Them',
-    userSign: str(body.userSign, 30),
-    partnerSign: str(body.partnerSign, 30),
-    userElement: str(body.userElement, 20) || 'Fire',
-    partnerElement: str(body.partnerElement, 20) || 'Fire',
-    userMoon: str(body.userMoon, 30),
-    partnerMoon: str(body.partnerMoon, 30),
-    userVenus: str(body.userVenus, 30),
-    partnerVenus: str(body.partnerVenus, 30),
-    aspect: str(body.aspect, 40),
-    overall: Math.max(0, Math.min(100, Number(body.overall) || 0)),
-    verdict: str(body.verdict, 60),
-    facets: Array.isArray(body.facets)
-      ? body.facets.slice(0, 8).map((f) => ({
-          label: str(f?.label, 30),
-          score: Math.max(0, Math.min(100, Number(f?.score) || 0)),
-          note: str(f?.note, 200),
-        }))
-      : [],
-  };
-
-  if (!subject.userSign || !subject.partnerSign) {
-    return res.status(400).json({ error: 'Both signs are required' });
-  }
-
-  const dossierId = compatibilityDossierService.dossierIdFor(
-    subject.userName,
-    subject.partnerName,
-    subject.userSign,
-    subject.partnerSign,
-  );
-
-  try {
-    const result = await compatibilityDossierService.generateDossier({
-      uid, dossierId, subject,
-    });
-
-    return res.json({
-      dossierId: result.dossierId,
-      dossier: result.text,
-      cached: result.cached,
-    });
-  } catch (error) {
-    console.error('Compatibility dossier generation failed:', error.message);
-    return res.status(503).json({ error: 'The dossier service is temporarily unavailable' });
+    console.error('Report writing failed:', error.message);
+    return res.status(503).json({ error: 'The report writing service is temporarily unavailable' });
   }
 });
 
@@ -1028,7 +901,9 @@ registerDailyHoroscopeRoutes(app, horoscopeDeps);
 exports.api = onRequest({
   region: 'us-central1',
   memory: '1GiB',
-  timeoutSeconds: 60,
+  // 180 s: /report-writing runs up to three GPT-4o calls in parallel (about 100 s each,
+  // with one retry inside a 140 s budget). Every other route answers well inside this.
+  timeoutSeconds: 180,
   minInstances: 0,
   maxInstances: 200,
   concurrency: 80,
