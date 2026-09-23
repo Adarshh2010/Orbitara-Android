@@ -66,7 +66,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
     val isProcessing = purchaseState.result is PurchaseResult.InProgress &&
         purchaseState.surface == AnalyticsManager.PaywallSurface.YearForecast
     val unlockCta = PricingFormatter.ctaWithPrice(
-        "Unlock Your 2027", forecastPackage, PricingFormatter.FALLBACK_YEAR_FORECAST_PRICE,
+        "Unlock Your 2027", forecastPackage, null, // no guessed currency before the store answers
     )
 
     var selectedStock by remember { mutableStateOf(PosterStock.Ivory) }
