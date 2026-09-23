@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.premium
 
+import com.orbitara.astrology.ui.components.OrbitaraGlyphs
+
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.animation.*
@@ -420,7 +422,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 horizontalArrangement = Arrangement.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Stars,
+                                    imageVector = OrbitaraGlyphs.Orbit,
                                     contentDescription = null,
                                     tint = Color(0xFF14140F),
                                     modifier = Modifier.size(22.dp)

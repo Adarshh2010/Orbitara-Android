@@ -504,16 +504,6 @@ private fun AnimatedPencilIllustration(
         label = "aura_pulse"
     )
 
-    // Stardust twinkle alpha
-    val sparkleAlpha by infinite.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1700, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "sparkle_twinkle"
-    )
 
     Canvas(modifier = modifier) {
         val w = size.width
@@ -660,39 +650,6 @@ private fun AnimatedPencilIllustration(
             )
         }
 
-        // 3. Stardust sparkles floating around the pencil tip
-        val tipDistance = 58.dp.toPx()
-        val tipAngleRad = Math.toRadians((38.0 + tiltAngle)).toFloat()
-        val tipX = cx + Math.sin(tipAngleRad.toDouble()).toFloat() * tipDistance
-        val tipY = cy + Math.cos(tipAngleRad.toDouble()).toFloat() * tipDistance
-
-        // Tip golden stardust burst
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(AccentGold.copy(alpha = 0.9f * sparkleAlpha), Color.Transparent),
-                center = Offset(tipX, tipY),
-                radius = 8.dp.toPx()
-            ),
-            radius = 8.dp.toPx(),
-            center = Offset(tipX, tipY)
-        )
-
-        // Celestial 4-pointed stars near the tip
-        drawSparkleStar(cx = tipX + 16.dp.toPx(), cy = tipY - 10.dp.toPx(), radius = 5.dp.toPx(), alpha = sparkleAlpha)
-        drawSparkleStar(cx = tipX - 18.dp.toPx(), cy = tipY + 6.dp.toPx(), radius = 4.dp.toPx(), alpha = 1f - sparkleAlpha * 0.6f)
-        drawSparkleStar(cx = tipX + 6.dp.toPx(), cy = tipY + 18.dp.toPx(), radius = 3.dp.toPx(), alpha = sparkleAlpha * 0.8f)
     }
 }
 
-private fun DrawScope.drawSparkleStar(cx: Float, cy: Float, radius: Float, alpha: Float) {
-    val starColor = AccentGold.copy(alpha = alpha.coerceIn(0f, 1f))
-    val starPath = Path().apply {
-        moveTo(cx, cy - radius)
-        quadraticTo(cx, cy, cx + radius, cy)
-        quadraticTo(cx, cy, cx, cy + radius)
-        quadraticTo(cx, cy, cx - radius, cy)
-        quadraticTo(cx, cy, cx, cy - radius)
-        close()
-    }
-    drawPath(path = starPath, color = starColor)
-}

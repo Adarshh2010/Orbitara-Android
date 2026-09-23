@@ -1691,7 +1691,7 @@ private fun YearForecastCallout(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.AutoAwesome,
+            imageVector = OrbitaraGlyphs.Orbit,
             contentDescription = null,
             tint = AccentGold,
             modifier = Modifier.size(CosmicIconSize.Medium.dp),

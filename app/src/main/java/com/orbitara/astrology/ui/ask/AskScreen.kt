@@ -46,7 +46,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.data.PartnerManager

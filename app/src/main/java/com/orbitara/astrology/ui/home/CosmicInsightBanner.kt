@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.home
 
+import com.orbitara.astrology.ui.components.OrbitaraGlyphs
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
@@ -387,7 +388,7 @@ fun CosmicInsightBanner(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = OrbitaraGlyphs.Orbit,
                         contentDescription = null,
                         tint = AccentGold,
                         modifier = Modifier.size(14.dp)
