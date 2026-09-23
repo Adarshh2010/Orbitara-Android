@@ -101,67 +101,75 @@ object AspectEngine {
     }
 
     /**
-     * Calculates the traditional astrological dignity of a planet in its sign.
+     * The traditional (Jyotish) sign dignity of a planet: "Exalted", "Own sign", "Debilitated",
+     * or "Exalted, own sign" for Mercury in Virgo. Returns an empty string when the planet has
+     * no classical dignity in that sign, and for Uranus, Neptune, Pluto and chart points, so
+     * callers should show nothing rather than a label.
+     *
+     * Rahu and Ketu use the most widely followed rule (Rahu exalted in Taurus, debilitated in
+     * Scorpio; Ketu the reverse).
      */
     fun getPlanetDignity(planet: PlanetPosition): String {
-        val name = planet.name.lowercase()
-        val rasi = planet.rasiName.lowercase()
+        val name = planet.name.trim().lowercase()
+        val rasi = planet.rasiName.trim().lowercase()
+        fun inSign(vararg signs: String): Boolean = signs.any { rasi.contains(it) }
+        val exalted = "Exalted"
+        val own = "Own sign"
+        val debilitated = "Debilitated"
         return when (name) {
             "sun" -> when {
-                rasi.contains("aries") -> "Exalted (Supreme Power)"
-                rasi.contains("leo") -> "Domicile (Own Throne)"
-                rasi.contains("libra") -> "Debilitated (Challenged)"
-                rasi.contains("sagittarius") || rasi.contains("pisces") -> "Friendly"
-                else -> "Neutral"
+                inSign("aries") -> exalted
+                inSign("leo") -> own
+                inSign("libra") -> debilitated
+                else -> ""
             }
             "moon" -> when {
-                rasi.contains("taurus") -> "Exalted (Deep Serenity)"
-                rasi.contains("cancer") -> "Domicile (Pure Intuition)"
-                rasi.contains("scorpio") -> "Debilitated (Emotional Depths)"
-                rasi.contains("gemini") || rasi.contains("leo") -> "Friendly"
-                else -> "Neutral"
+                inSign("taurus") -> exalted
+                inSign("cancer") -> own
+                inSign("scorpio") -> debilitated
+                else -> ""
             }
             "mars" -> when {
-                rasi.contains("capricorn") -> "Exalted (Master Strategist)"
-                rasi.contains("aries") || rasi.contains("scorpio") -> "Domicile (Raw Drive)"
-                rasi.contains("cancer") -> "Debilitated (Internalized Heat)"
-                else -> "Neutral"
+                inSign("capricorn") -> exalted
+                inSign("aries", "scorpio") -> own
+                inSign("cancer") -> debilitated
+                else -> ""
             }
             "mercury" -> when {
-                rasi.contains("virgo") -> "Exalted & Domicile (Sharp Intellect)"
-                rasi.contains("gemini") -> "Domicile (Quick Mind)"
-                rasi.contains("pisces") -> "Debilitated (Poetic Confusion)"
-                else -> "Neutral"
+                inSign("virgo") -> "Exalted, own sign"
+                inSign("gemini") -> own
+                inSign("pisces") -> debilitated
+                else -> ""
             }
             "jupiter" -> when {
-                rasi.contains("cancer") -> "Exalted (Boundless Grace)"
-                rasi.contains("sagittarius") || rasi.contains("pisces") -> "Domicile (Wisdom King)"
-                rasi.contains("capricorn") -> "Debilitated (Restricted Growth)"
-                else -> "Neutral"
+                inSign("cancer") -> exalted
+                inSign("sagittarius", "pisces") -> own
+                inSign("capricorn") -> debilitated
+                else -> ""
             }
             "venus" -> when {
-                rasi.contains("pisces") -> "Exalted (Divine Devotion)"
-                rasi.contains("taurus") || rasi.contains("libra") -> "Domicile (Refined Art)"
-                rasi.contains("virgo") -> "Debilitated (Overcritical Love)"
-                else -> "Neutral"
+                inSign("pisces") -> exalted
+                inSign("taurus", "libra") -> own
+                inSign("virgo") -> debilitated
+                else -> ""
             }
             "saturn" -> when {
-                rasi.contains("libra") -> "Exalted (True Justice)"
-                rasi.contains("capricorn") || rasi.contains("aquarius") -> "Domicile (Master Builder)"
-                rasi.contains("aries") -> "Debilitated (Impatient Lessons)"
-                else -> "Neutral"
+                inSign("libra") -> exalted
+                inSign("capricorn", "aquarius") -> own
+                inSign("aries") -> debilitated
+                else -> ""
             }
             "rahu" -> when {
-                rasi.contains("taurus") || rasi.contains("gemini") -> "Exalted"
-                rasi.contains("scorpio") || rasi.contains("sagittarius") -> "Debilitated"
-                else -> "Active Shadow"
+                inSign("taurus") -> exalted
+                inSign("scorpio") -> debilitated
+                else -> ""
             }
             "ketu" -> when {
-                rasi.contains("scorpio") || rasi.contains("sagittarius") -> "Exalted"
-                rasi.contains("taurus") || rasi.contains("gemini") -> "Debilitated"
-                else -> "Spiritual Detachment"
+                inSign("scorpio") -> exalted
+                inSign("taurus") -> debilitated
+                else -> ""
             }
-            else -> "Active Placement"
+            else -> ""
         }
     }
 

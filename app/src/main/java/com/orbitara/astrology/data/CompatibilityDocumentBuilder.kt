@@ -86,16 +86,30 @@ object CompatibilityDocumentBuilder {
         val sorted = profile.keyAspects.sortedBy { it.orbDeg }
         val easy = sorted.filter { it.aspectName in EASY }
         val hard = sorted.filter { it.aspectName in HARD }
-        val uSunR = PlacementInterpretations.sun(uSun?.sign ?: "Aries")
-        val pSunR = PlacementInterpretations.sun(pSun?.sign ?: "Taurus")
-        val uMoonR = PlacementInterpretations.moon(uMoon?.sign ?: "Leo")
-        val pMoonR = PlacementInterpretations.moon(pMoon?.sign ?: "Cancer")
-        val uMercR = PlacementInterpretations.mercury(uMerc?.sign ?: "Virgo")
-        val pMercR = PlacementInterpretations.mercury(pMerc?.sign ?: "Libra")
-        val uVenusR = PlacementInterpretations.venus(uVenus?.sign ?: "Libra")
-        val pVenusR = PlacementInterpretations.venus(pVenus?.sign ?: "Scorpio")
-        val uMarsR = PlacementInterpretations.mars(uMars?.sign ?: "Aries")
-        val pMarsR = PlacementInterpretations.mars(pMars?.sign ?: "Taurus")
+        // No invented fallback signs. A missing placement reads as an empty sign, which
+        // PlacementInterpretations maps to its unknown-sign entry, and every section that
+        // interprets it declares requiredData, so the validator blocks the document anyway.
+        val uSunR = PlacementInterpretations.sun(uSun?.sign.orEmpty())
+        val pSunR = PlacementInterpretations.sun(pSun?.sign.orEmpty())
+        val uMoonR = PlacementInterpretations.moon(uMoon?.sign.orEmpty())
+        val pMoonR = PlacementInterpretations.moon(pMoon?.sign.orEmpty())
+        val uMercR = PlacementInterpretations.mercury(uMerc?.sign.orEmpty())
+        val pMercR = PlacementInterpretations.mercury(pMerc?.sign.orEmpty())
+        val uVenusR = PlacementInterpretations.venus(uVenus?.sign.orEmpty())
+        val pVenusR = PlacementInterpretations.venus(pVenus?.sign.orEmpty())
+        val uMarsR = PlacementInterpretations.mars(uMars?.sign.orEmpty())
+        val pMarsR = PlacementInterpretations.mars(pMars?.sign.orEmpty())
+
+        /** "Sun in Leo", or just "Sun" when the placement is missing. */
+        fun inSign(body: String, p: CompatibilitySynastryEngine.PlanetPlacement?): String =
+            p?.let { "$body in ${it.sign}" } ?: body
+
+        /** Chapter subtitle naming both signs, or null (omitted) when either is missing. */
+        fun pairSubtitle(
+            body: String,
+            a: CompatibilitySynastryEngine.PlanetPlacement?,
+            b: CompatibilitySynastryEngine.PlanetPlacement?,
+        ): String? = if (a != null && b != null) "$body: $you (${a.sign}) and $them (${b.sign})" else null
 
         val maxEl = maxOf(profile.combinedElements.fire, profile.combinedElements.earth, profile.combinedElements.air, profile.combinedElements.water)
         val domElement = when (maxEl) {
@@ -115,9 +129,9 @@ object CompatibilityDocumentBuilder {
         // ── 1. Executive Synthesis & Cosmic Match (Page 2) ───────────────────
         sections.add(ReportDocument.Section(
             id = "executive-synthesis",
-            eyebrow = "Chapter One • Executive Synthesis",
-            title = "The Gravitational Signature",
-            subtitle = "Composite Harmony: ${profile.overallScore}% • ${profile.coreResonance}",
+            eyebrow = "Chapter One • Summary",
+            title = "The Overview",
+            subtitle = "Sun-sign score: ${profile.overallScore} / 100 • ${profile.coreResonance}",
             startsOnNewPage = true,
             blocks = listOf(
                 Block.Paragraph(
@@ -125,23 +139,25 @@ object CompatibilityDocumentBuilder {
                     lead = true,
                 ),
                 Block.DataTable(
-                    header = "Dynamic Factor" to "Orbital Signature",
+                    header = "Measure" to "Result",
                     rows = listOf(
-                        "Overall Resonance" to "${profile.overallScore}% Alignment",
-                        "Core Dynamic" to profile.gravitationalArchetype.substringBefore(" •").trim(),
-                        "Measured Cross-Aspects" to "${profile.keyAspects.size} within classical orb",
-                        "Harmonic Aspects" to "${easy.size} supportive · ${hard.size} dynamic growth",
-                        "Elemental Balance" to "${profile.combinedElements.fire} Fire · ${profile.combinedElements.earth} Earth · ${profile.combinedElements.air} Air · ${profile.combinedElements.water} Water",
+                        "Sun-sign score" to "${profile.overallScore} / 100",
+                        "Signs scored (Western)" to scoredSigns(profile),
+                        "Element balance" to profile.gravitationalArchetype.substringBefore(" •").trim(),
+                        "Measured cross-aspects" to "${profile.keyAspects.size} within orb",
+                        "Easy and hard aspects" to "${easy.size} easy · ${hard.size} hard",
+                        "Element count" to "${profile.combinedElements.fire} Fire · ${profile.combinedElements.earth} Earth · ${profile.combinedElements.air} Air · ${profile.combinedElements.water} Water",
                     ),
                     monoValue = true,
                 ),
                 Block.Paragraph(
-                    "When $you and $them meet, your mutual atmosphere carries immediate gravitational density. What distinguishes your connection is not superficial infatuation, but an underlying alignment of fundamental values and complementary nervous systems. While spontaneous chemistry is undeniable, the lasting architecture of your bond lies in your shared capacity for psychological depth.",
+                    "The score above is the same one the free compatibility check shows. It compares your two Western sun signs: the angle between them, their elements and their modalities. It does not use birth times. " +
+                        "The chapters that follow go further. They use where the Sun, Moon, Mercury, Venus, Mars, Jupiter and Saturn were on each of your birth dates, measured in the sidereal zodiac. Sidereal signs often sit one sign earlier than Western ones, so a chapter may name a different Sun sign from the one in your profile. Both are correct in their own system.",
                 ),
                 Block.Callout(
-                    eyebrow = "Core Relationship Mandate",
-                    title = "The Architecture of Your Union",
-                    body = "Friction in this partnership is not evidence of incompatibility; it is the natural friction of two complete worlds negotiating a shared orbit. By learning each other's native celestial language, every point of tension becomes an invitation to deeper devotion and mutual respect.",
+                    eyebrow = "How to read this",
+                    title = "Friction is not a verdict",
+                    body = "Friction between you does not mean you are incompatible. It shows where you each work differently. The chapters that follow say where that is likely to show up and what tends to help.",
                 ),
             ),
             importance = ReportDocument.Section.Importance.CORE,
@@ -150,16 +166,16 @@ object CompatibilityDocumentBuilder {
         // ── 2. Core Identity & Shared Purpose (Page 3) ────────────────────────
         sections.add(ReportDocument.Section(
             id = "core-dynamic",
-            eyebrow = "Chapter Two • Bedrock Alignment",
+            eyebrow = "Chapter Two • The Sun",
             title = "Core Identity & Shared Purpose",
-            subtitle = "Sun Dynamics: $you (${uSun?.sign ?: "Aries"}) & $them (${pSun?.sign ?: "Taurus"})",
+            subtitle = pairSubtitle("Sun (sidereal)", uSun, pSun),
             startsOnNewPage = true,
             blocks = listOf(
                 Block.Paragraph(
                     "Your Sun signs describe who each of you is at the core — the non-negotiable truth of what you need from a life, how you make decisions under pressure, and what you are ultimately unwilling to compromise away.",
                     lead = true,
                 ),
-                Block.SubHeading("$you — Sun in ${uSun?.sign ?: "Aries"}"),
+                Block.SubHeading("$you — ${inSign("Sun", uSun)}"),
                 Block.Paragraph(
                     uSunR.essence,
                     lead = true,
@@ -170,7 +186,7 @@ object CompatibilityDocumentBuilder {
                 Block.Paragraph(
                     "Core inner need: " + uSunR.need + " " + uSunR.whatHelps,
                 ),
-                Block.SubHeading("$them — Sun in ${pSun?.sign ?: "Taurus"}"),
+                Block.SubHeading("$them — ${inSign("Sun", pSun)}"),
                 Block.Paragraph(
                     pSunR.essence,
                     lead = true,
@@ -182,12 +198,12 @@ object CompatibilityDocumentBuilder {
                     "Core inner need: " + pSunR.need + " " + pSunR.whatHelps,
                 ),
                 Block.Paragraph(
-                    "Where your bedrock identities meet: " + elementRelation(uSun?.sign ?: "Aries", pSun?.sign ?: "Taurus", you, them, "what you each want out of a shared life."),
+                    "Where your core identities meet: " + elementRelation(uSun?.sign.orEmpty(), pSun?.sign.orEmpty(), you, them, "what you each want out of a shared life."),
                 ),
                 Block.Callout(
                     eyebrow = "Where You Meet",
-                    title = "Bedrock Compatibility",
-                    body = elementRelation(uSun?.sign ?: "Aries", pSun?.sign ?: "Taurus", you, them, "what you each want out of a shared life"),
+                    title = "Core compatibility",
+                    body = elementRelation(uSun?.sign.orEmpty(), pSun?.sign.orEmpty(), you, them, "what you each want out of a shared life"),
                 ),
             ),
             importance = ReportDocument.Section.Importance.CORE,
@@ -197,7 +213,7 @@ object CompatibilityDocumentBuilder {
         // ── 3. Your Superpowers & Easy Harmonies (Page 4) ────────────────────
         val sec3Blocks = mutableListOf<Block>(
             Block.Paragraph(
-                "Every great partnership possesses areas where connection flows on autopilot without either of you having to manage it. These innate merits are your relationship's emotional reserve fund — the ease that restores you after demanding seasons.",
+                "Every relationship has areas that work without either of you having to manage them. That ease is what gets you through the harder stretches.",
                 lead = true,
             ),
         )
@@ -224,44 +240,44 @@ object CompatibilityDocumentBuilder {
             }
         } else {
             sec3Blocks.add(
-                Block.Paragraph("Your mutual temperaments provide a quiet, self-regulating balance where everyday moments feel easy and unforced.")
+                Block.Paragraph("None of the measured contacts between your charts are easy ones (trines or sextiles). That does not mean nothing comes easily between you. It means your ease will come from habits you build rather than from a planetary contact.")
             )
             sec3Blocks.add(
-                Block.Paragraph("You both share an instinct for patience, allowing mutual trust to deepen naturally across each passing season.")
+                Block.Paragraph("Pay attention to the moments that go well without effort, and name them. Knowing what already works makes it easier to protect.")
             )
         }
         sec3Blocks.add(
             Block.Checklist(
-                title = "STRENGTHS TO CHERISH",
+                title = "STRENGTHS TO NOTICE",
                 items = if (easy.isNotEmpty()) {
                     easy.take(5).map { "${it.planetA}–${it.planetB} (${it.aspectName.lowercase()}): ${shortGift(it)}" }
                 } else {
                     listOf(
-                        "Complementary temperaments that encourage mutual intellectual and emotional growth.",
-                        "Instinctive loyalty and deep psychological resonance when facing outside challenges.",
-                        "A shared sense of humor and mutual encouragement that lightens everyday stress.",
-                        "Steadfast resilience and natural teamwork when navigating major life transitions.",
+                        "Write down three things that go well between you without effort.",
+                        "Notice which shared activities leave you both in a better mood.",
+                        "Say out loud what you appreciate, when you notice it.",
+                        "Keep doing the small routines that already work.",
                     )
                 },
             )
         )
         sec3Blocks.add(
             Block.Paragraph(
-                "Name these gifts to one another out loud. Strengths that go uncelebrated quietly turn into unspoken expectations; actively appreciating them turns everyday routines into acts of romantic devotion.",
+                "Name these strengths to each other out loud. Strengths nobody mentions slowly turn into expectations. Noticing them keeps them feeling like a choice.",
             )
         )
         sec3Blocks.add(
             Block.Callout(
-                eyebrow = "The Fuel of Gratitude",
-                title = "Cherishing Your Natural Ease",
-                body = "Recognizing where you click effortlessly gives you the emotional patience required to handle the more complex chapters of joint life with warmth and grace.",
+                eyebrow = "Why it matters",
+                title = "Notice what works",
+                body = "Knowing where things are easy gives you patience for the parts of life together that are harder.",
             )
         )
         sections.add(ReportDocument.Section(
             id = "shared-merits",
             eyebrow = "Chapter Three • Natural Strengths",
-            title = "Your Superpowers & Easy Harmonies",
-            subtitle = "Innate Merits and What Flows Effortlessly",
+            title = "What Comes Easily",
+            subtitle = "The contacts between your charts that tend to help",
             startsOnNewPage = true,
             blocks = sec3Blocks,
             importance = ReportDocument.Section.Importance.CORE,
@@ -270,16 +286,16 @@ object CompatibilityDocumentBuilder {
         // ── 4. Emotional Resonance & Inner Sanctuary (Page 5) ────────────────
         sections.add(ReportDocument.Section(
             id = "emotional-sanctuary",
-            eyebrow = "Chapter Four • Inner Sanctuary",
-            title = "Emotional Resonance & Vulnerability",
-            subtitle = "Moon Dynamics: $you (Moon in ${uMoon?.sign ?: "Leo"}) & $them (Moon in ${pMoon?.sign ?: "Cancer"})",
+            eyebrow = "Chapter Four • The Moon",
+            title = "Feelings & Vulnerability",
+            subtitle = pairSubtitle("Moon (sidereal)", uMoon, pMoon),
             startsOnNewPage = true,
             blocks = listOf(
                 Block.Paragraph(
-                    "The Moon governs your emotional instincts, your nervous system's recovery needs, what soothes you when you feel overwhelmed, and what makes you feel truly cherished and safe.",
+                    "The Moon describes your emotional instincts: what soothes you when you feel overwhelmed, and what makes you feel cared for and safe. Without birth times, each Moon sign is taken at noon on the birth date. The Moon changes sign every two to three days, so if either of you was born near a change, the true sign may be the neighbouring one.",
                     lead = true,
                 ),
-                Block.SubHeading("$you — Moon in ${uMoon?.sign ?: "Leo"}"),
+                Block.SubHeading("$you — ${inSign("Moon", uMoon)}"),
                 Block.Paragraph(
                     uMoonR.essence,
                     lead = true,
@@ -290,7 +306,7 @@ object CompatibilityDocumentBuilder {
                 Block.Paragraph(
                     "What $you needs when stressed: " + uMoonR.need + " " + uMoonR.whatHelps,
                 ),
-                Block.SubHeading("$them — Moon in ${pMoon?.sign ?: "Cancer"}"),
+                Block.SubHeading("$them — ${inSign("Moon", pMoon)}"),
                 Block.Paragraph(
                     pMoonR.essence,
                     lead = true,
@@ -303,12 +319,12 @@ object CompatibilityDocumentBuilder {
                 ),
                 Block.Paragraph(
                     "Where your emotional worlds meet: " +
-                    elementRelation(uMoon?.sign ?: "Leo", pMoon?.sign ?: "Cancer", you, them, "what each of you does in the hours after feeling overwhelmed or hurt."),
+                    elementRelation(uMoon?.sign.orEmpty(), pMoon?.sign.orEmpty(), you, them, "what each of you does in the hours after feeling overwhelmed or hurt."),
                 ),
                 Block.Callout(
-                    eyebrow = "Sanctuary Protocol",
-                    title = "Nurturing Vulnerability",
-                    body = "When your partner is emotionally activated, resist the impulse to debate immediately. Offering five minutes of unhurried presence, a gentle embrace, or validation disarms their nervous system faster than logic ever can.",
+                    eyebrow = "When one of you is upset",
+                    title = "Listen first",
+                    body = "When your partner is upset, don't argue the point straight away. A few unhurried minutes, a hug, or simply saying you understand usually helps more than logic does.",
                 ),
             ),
             importance = ReportDocument.Section.Importance.CORE,
@@ -318,16 +334,16 @@ object CompatibilityDocumentBuilder {
         // ── 5. Communication & Intellectual Spark (Page 6) ───────────────────
         sections.add(ReportDocument.Section(
             id = "communication-rhythm",
-            eyebrow = "Chapter Five • Mental Wavelengths",
+            eyebrow = "Chapter Five • Mercury",
             title = "How You Talk, Listen & Understand",
-            subtitle = "Mercury Influence: $you (${uMerc?.sign ?: "Virgo"}) & $them (${pMerc?.sign ?: "Libra"})",
+            subtitle = pairSubtitle("Mercury (sidereal)", uMerc, pMerc),
             startsOnNewPage = true,
             blocks = listOf(
                 Block.Paragraph(
-                    "Mercury governs how you translate complex feelings into spoken words, how fast you speak, how much you edit internally, and whether you process thoughts out loud or in quiet reflection.",
+                    "Mercury describes how you put feelings into words, how fast you speak, how much you edit internally, and whether you process thoughts out loud or in quiet reflection.",
                     lead = true,
                 ),
-                Block.SubHeading("$you — Mercury in ${uMerc?.sign ?: "Virgo"}"),
+                Block.SubHeading("$you — ${inSign("Mercury", uMerc)}"),
                 Block.Paragraph(
                     uMercR.essence,
                     lead = true,
@@ -338,7 +354,7 @@ object CompatibilityDocumentBuilder {
                 Block.Paragraph(
                     "Mental needs: " + uMercR.need + " " + uMercR.whatHelps,
                 ),
-                Block.SubHeading("$them — Mercury in ${pMerc?.sign ?: "Libra"}"),
+                Block.SubHeading("$them — ${inSign("Mercury", pMerc)}"),
                 Block.Paragraph(
                     pMercR.essence,
                     lead = true,
@@ -351,12 +367,12 @@ object CompatibilityDocumentBuilder {
                 ),
                 Block.Paragraph(
                     "Where your communication styles meet: " +
-                    elementRelation(uMerc?.sign ?: "Virgo", pMerc?.sign ?: "Libra", you, them, "how information, feedback, and sensitive feelings get exchanged."),
+                    elementRelation(uMerc?.sign.orEmpty(), pMerc?.sign.orEmpty(), you, them, "how information, feedback, and sensitive feelings get exchanged."),
                 ),
                 Block.Callout(
-                    eyebrow = "The Translation Bridge",
-                    title = "The Golden Question",
-                    body = "When something lands awkwardly, pause and ask: \"What did you mean by that?\" before responding to what you thought you heard. This simple habit prevents 90% of misunderstandings before they start.",
+                    eyebrow = "One habit",
+                    title = "Ask before you answer",
+                    body = "When something lands awkwardly, pause and ask: \"What did you mean by that?\" before responding to what you thought you heard. This one habit heads off a lot of misunderstandings.",
                 ),
             ),
             importance = ReportDocument.Section.Importance.CORE,
@@ -366,47 +382,47 @@ object CompatibilityDocumentBuilder {
         // ── 6. Physical Chemistry, Passion & Drive (Page 7) ─────────────────
         sections.add(ReportDocument.Section(
             id = "passion-and-chemistry",
-            eyebrow = "Chapter Six • Vitality & Romance",
+            eyebrow = "Chapter Six • Venus and Mars",
             title = "Physical Chemistry, Passion & Drive",
-            subtitle = "Venus & Mars Synastry Dynamics",
+            subtitle = "How each of you shows affection and desire",
             startsOnNewPage = true,
             blocks = listOf(
                 Block.Paragraph(
-                    "Venus and Mars orchestrate the magnetic polarity between you: how affection is demonstrated, how desire ignites, how you flirt, and how you sustain vibrant physical intimacy across years of shared life.",
+                    "Venus and Mars describe how each of you shows affection and what drives you: how you flirt, what you want, and how you keep desire going over the years.",
                     lead = true,
                 ),
                 Block.SubHeading("Affection & Romance (Venus)"),
                 Block.Paragraph(
-                    "$you (Venus in ${uVenus?.sign ?: "Libra"}): " +
+                    "$you (${inSign("Venus", uVenus)}): " +
                     uVenusR.essence + " " + uVenusR.inDailyLife,
                 ),
                 Block.Paragraph(
-                    "$them (Venus in ${pVenus?.sign ?: "Scorpio"}): " +
+                    "$them (${inSign("Venus", pVenus)}): " +
                     pVenusR.essence + " " + pVenusR.inDailyLife,
                 ),
                 Block.Paragraph(
                     "Romantic dynamic: " +
-                    elementRelation(uVenus?.sign ?: "Libra", pVenus?.sign ?: "Scorpio", you, them, "how romantic tenderness is offered and received.") +
+                    elementRelation(uVenus?.sign.orEmpty(), pVenus?.sign.orEmpty(), you, them, "how romantic tenderness is offered and received.") +
                     " " + uVenusR.whatHelps,
                 ),
                 Block.SubHeading("Drive, Vitality & Chemistry (Mars)"),
                 Block.Paragraph(
-                    "$you (Mars in ${uMars?.sign ?: "Aries"}): " +
+                    "$you (${inSign("Mars", uMars)}): " +
                     uMarsR.essence + " " + uMarsR.inDailyLife,
                 ),
                 Block.Paragraph(
-                    "$them (Mars in ${pMars?.sign ?: "Taurus"}): " +
+                    "$them (${inSign("Mars", pMars)}): " +
                     pMarsR.essence + " " + pMarsR.inDailyLife,
                 ),
                 Block.Paragraph(
                     "Physical chemistry: " +
-                    elementRelation(uMars?.sign ?: "Aries", pMars?.sign ?: "Taurus", you, them, "physical pursuit, initiative, and sensual enthusiasm.") +
+                    elementRelation(uMars?.sign.orEmpty(), pMars?.sign.orEmpty(), you, them, "physical pursuit, initiative, and sensual enthusiasm.") +
                     " " + uMarsR.whatHelps,
                 ),
                 Block.Callout(
-                    eyebrow = "Sacred Spark",
-                    title = "Fanning the Sacred Flame",
-                    body = "Guard your private romantic time fiercely. Shared adventure, spontaneous gestures, and expressing unfiltered desire sustain the sensual magnetism that drew your two souls together in the first place.",
+                    eyebrow = "Keeping it alive",
+                    title = "Protect time for each other",
+                    body = "Guard your time alone together. Shared plans, small unplanned gestures and saying plainly what you want keep the attraction going.",
                 ),
             ),
             importance = ReportDocument.Section.Importance.CORE,
@@ -416,7 +432,7 @@ object CompatibilityDocumentBuilder {
         // ── 7. Navigating Differences & De-Escalation (Page 8) ───────────────
         val sec7Blocks = mutableListOf<Block>(
             Block.Paragraph(
-                "Every lasting couple encounters friction. The couples who flourish are not those who never disagree; they are the ones who repair swiftly, de-escalate with maturity, and treat conflicts as collaborative problem-solving.",
+                "Every couple disagrees. What matters is how quickly you repair, how you calm things down, and whether you treat a problem as something to solve together.",
                 lead = true,
             ),
         )
@@ -424,7 +440,7 @@ object CompatibilityDocumentBuilder {
             val topHard = hard.first()
             sec7Blocks.add(
                 Block.Paragraph(
-                    "Your central growth dynamic stems from ${topHard.planetA} ${topHard.aspectName.lowercase()} ${topHard.planetB}: ${topHard.interpretation}",
+                    "Your main point of tension is ${topHard.planetA} ${topHard.aspectName.lowercase()} ${topHard.planetB}: ${topHard.interpretation}",
                 )
             )
             sec7Blocks.add(
@@ -434,7 +450,7 @@ object CompatibilityDocumentBuilder {
                 val secondHard = hard[1]
                 sec7Blocks.add(
                     Block.Paragraph(
-                        "A secondary point of dynamic tension occurs with ${secondHard.planetA} ${secondHard.aspectName.lowercase()} ${secondHard.planetB}: ${secondHard.interpretation}",
+                        "A second point of tension is ${secondHard.planetA} ${secondHard.aspectName.lowercase()} ${secondHard.planetB}: ${secondHard.interpretation}",
                     )
                 )
                 sec7Blocks.add(
@@ -443,7 +459,7 @@ object CompatibilityDocumentBuilder {
             }
         } else {
             sec7Blocks.add(
-                Block.Paragraph("Your charts display remarkable structural harmony, meaning differences arise from subtle daily habits rather than incompatible worldviews.")
+                Block.Paragraph("None of the measured contacts between your charts are hard ones (squares or oppositions). Your disagreements are more likely to come from daily habits than from a basic clash in outlook.")
             )
             sec7Blocks.add(
                 Block.Paragraph("When friction appears, keeping discussions focused on tangible needs rather than general critiques preserves your easy rapport.")
@@ -451,12 +467,12 @@ object CompatibilityDocumentBuilder {
         }
         sec7Blocks.add(
             Block.Paragraph(
-                repairMismatch(uMars?.sign ?: "Aries", pMars?.sign ?: "Taurus", you, them),
+                repairMismatch(uMars?.sign.orEmpty(), pMars?.sign.orEmpty(), you, them),
             )
         )
         sec7Blocks.add(
             Block.Checklist(
-                title = "GROWTH EDGES TO NAVIGATE CONSCIOUSLY",
+                title = "WHERE TENSION MAY SHOW UP",
                 items = if (hard.isNotEmpty()) {
                     hard.take(4).map { "${it.planetA}–${it.planetB} (${it.aspectName.lowercase()}): ${shortFriction(it)}" }
                 } else {
@@ -471,16 +487,16 @@ object CompatibilityDocumentBuilder {
         )
         sec7Blocks.add(
             Block.Callout(
-                eyebrow = "The Three-Step Repair Protocol",
-                title = "De-Escalation in Real Time",
+                eyebrow = "Three steps",
+                title = "Calming an argument down",
                 body = "Step 1: Either partner may call a pause without the other interpreting it as abandonment. Step 2: Whoever calls the pause names a specific return time (e.g., 30 minutes, after dinner). Step 3: Return to the discussion as teammates sitting on the same side of the table.",
             )
         )
         sections.add(ReportDocument.Section(
             id = "navigating-differences",
-            eyebrow = "Chapter Seven • De-Escalation Protocol",
-            title = "Navigating Differences with Grace",
-            subtitle = "Turning Friction into Deeper Devotion",
+            eyebrow = "Chapter Seven • Disagreements",
+            title = "Handling Differences",
+            subtitle = "Where you are likely to clash, and how to repair",
             startsOnNewPage = true,
             blocks = sec7Blocks,
             importance = ReportDocument.Section.Importance.CORE,
@@ -489,13 +505,13 @@ object CompatibilityDocumentBuilder {
         // ── 8. Long-Term Foundations & Loyalty (Page 9) ───────────────────
         sections.add(ReportDocument.Section(
             id = "longterm-foundations",
-            eyebrow = "Chapter Eight • Enduring Bond",
+            eyebrow = "Chapter Eight • Elements and pacing",
             title = "Long-Term Foundations & Loyalty",
             subtitle = "Elemental Temperament & Shared Longevity",
             startsOnNewPage = true,
             blocks = listOf(
                 Block.Paragraph(
-                    "Enduring love requires more than emotional electricity; it requires structural integrity, shared values around home and resources, and absolute, unwavering mutual reliability.",
+                    "Lasting relationships need more than chemistry. They need shared values about home and money, and being able to count on each other.",
                     lead = true,
                 ),
                 Block.SubHeading("Elemental Temperament ($domElement Dominant)"),
@@ -503,7 +519,7 @@ object CompatibilityDocumentBuilder {
                     elDyn.essence + " " + elDyn.inDailyLife,
                 ),
                 Block.Paragraph(
-                    "Maintaining constitutional stability: " + elDyn.need + " " + elDyn.whatHelps,
+                    "What keeps it steady: " + elDyn.need + " " + elDyn.whatHelps,
                 ),
                 Block.SubHeading("Modality & Shared Pacing"),
                 Block.Paragraph(
@@ -516,7 +532,7 @@ object CompatibilityDocumentBuilder {
                     missingElementNote(profile.combinedElements, you, them),
                 ),
                 Block.PullQuote(
-                    "Two complete souls do not lose their individuality in love; they build an enduring temple that protects both of their dreams.",
+                    "Staying together is less about never changing and more about making room for each other's plans.",
                 ),
             ),
             importance = ReportDocument.Section.Importance.CORE,
@@ -526,39 +542,39 @@ object CompatibilityDocumentBuilder {
         // ── 9. Your Future Together & Horizons (Page 10) ────────────────────
         sections.add(ReportDocument.Section(
             id = "future-horizons",
-            eyebrow = "Chapter Nine • Cosmic Horizons",
-            title = "Your Future Together & Key Milestones",
-            subtitle = "2026–2027 Planetary Horizons",
+            eyebrow = "Chapter Nine • Looking ahead",
+            title = "Planning Your Future Together",
+            subtitle = "What to plan for, without predictions",
             startsOnNewPage = true,
             blocks = listOf(
                 Block.Paragraph(
-                    "As planetary transits unfold across 2026 and 2027, your union enters an expansive phase favoring collaborative projects, shared travel, and deepened domestic harmony.",
+                    "This report does not forecast dates or transits for the two of you. It is built from your birth charts only. What it can do is point to the areas worth planning around.",
                     lead = true,
                 ),
                 Block.Paragraph(
-                    "With your combined celestial signature grounded in ${uSun?.sign ?: "Aries"} and ${pSun?.sign ?: "Taurus"}, this upcoming two-year cycle invites you to build tangible manifestations of your shared vision.",
+                    "Look back at the chapters on communication and on disagreements. The habits that help there are worth building now, while things are calm, rather than in the middle of a hard month.",
                 ),
                 Block.Paragraph(
-                    "Planetary tailwinds especially reward joint financial planning, upgrading your shared physical environment, and embarking on adventures that broaden your mutual perspectives.",
+                    "A simple way to start: once a year, talk together about money, where you want to live, work, and time with family and friends. Talking about these early means fewer surprises later.",
                 ),
                 Block.TwoUp(
-                    leftTitle = "COSMIC HORIZONS",
+                    leftTitle = "WORTH PLANNING TOGETHER",
                     leftItems = listOf(
-                        "Joint creative, business, or lifestyle endeavors.",
-                        "Exploring new travel horizons and shared bucket-list goals.",
-                        "Deepening emotional intimacy through intentional presence.",
+                        "Shared projects, at home or at work.",
+                        "Travel and other goals you both want.",
+                        "Regular time with just the two of you.",
                     ),
-                    rightTitle = "HABITS TO EVOLVE",
+                    rightTitle = "HABITS TO CHANGE",
                     rightItems = listOf(
-                        "Releasing lingering scores from earlier chapters.",
-                        "Cultivating unhurried patience during demanding seasons.",
-                        "Prioritizing undistracted, screen-free quality time.",
+                        "Letting go of old arguments.",
+                        "Being patient in busy seasons.",
+                        "Putting phones away when you talk.",
                     ),
                 ),
                 Block.Callout(
-                    eyebrow = "Future Vision",
-                    title = "The Shared Horizon",
-                    body = "Take time this season to reflect on your shared 5-year vision. When two minds hold the same horizon in focus, everyday decisions become purposeful, harmonious, and joyful.",
+                    eyebrow = "Try this",
+                    title = "A five-year conversation",
+                    body = "Spend an evening talking about where you each want to be in five years. You don't need to agree on everything. Knowing makes everyday decisions easier.",
                 ),
             ),
             importance = ReportDocument.Section.Importance.CORE,
@@ -567,13 +583,13 @@ object CompatibilityDocumentBuilder {
         // ── 10. Practical Playbook & Heart-to-Heart Inquiries (Page 11) ───────
         sections.add(ReportDocument.Section(
             id = "practical-playbook",
-            eyebrow = "Chapter Ten • Daily Field Guide",
-            title = "Practical Playbook & Inquiries",
-            subtitle = "Daily Rituals to Cherish & Questions to Ask Each Other",
+            eyebrow = "Chapter Ten • In practice",
+            title = "Habits & Questions",
+            subtitle = "Things to do, things to avoid, and questions to ask",
             startsOnNewPage = true,
             blocks = listOf(
                 Block.Paragraph(
-                    "Astrology is most valuable when translated into tangible daily practices that make your partner feel cherished, understood, and deeply respected.",
+                    "The most useful part of any reading is what you do with it. Here are small, practical habits that help your partner feel understood and respected.",
                     lead = true,
                 ),
                 Block.TwoUp(
@@ -607,19 +623,24 @@ object CompatibilityDocumentBuilder {
                 .fileName(ReportDocument.Kind.COMPATIBILITY, you, them),
             cover = ReportDocument.Cover(
                 title = "$you & $them",
-                subtitle = "A Bespoke 12-Page Field Guide to Your Sacred Connection",
+                subtitle = "A compatibility report for $you and $them",
                 subjectLine = "$you · $them",
                 dateLine = "$userBirthLabel  ·  $partnerBirthLabel",
-                eyebrow = "Orbitara Compatibility Blueprint",
+                eyebrow = "Orbitara Compatibility Report",
             ),
-            frameNote = "Sidereal positions, Lahiri ayanamsa. Cast with precision for $you and $them.",
+            frameNote = "Chapters use sidereal positions (Lahiri ayanamsa) at noon UTC on each birth date. " +
+                "The headline score uses Western sun signs, the same as the free compatibility check.",
             provenance = listOf(
-                "Planetary positions were computed using Orbitara's high-precision orbital ephemeris " +
-                    "and Lahiri ayanamsa routines based on the birth details on file.",
+                "Planet positions were calculated for 12:00 UTC on each birth date with Orbitara's " +
+                    "built-in ephemeris, then converted to sidereal signs with the Lahiri ayanamsa. " +
+                    "No birth times were used, so there are no houses or rising signs.",
+                "The headline score (${profile.overallScore} / 100) is the same sun-sign score the free " +
+                    "compatibility check shows: the angle between your Western sun signs " +
+                    "(${scoredSigns(profile)}), their elements and their modalities.",
                 "Cross-aspects between the two charts were measured with classical astrological orbs: " +
                     "conjunction and opposition 8°, trine 8°, square 7°, sextile 6°.",
-                "Interpretations synthesize both natal charts into an actionable, empowering, and " +
-                    "tailored relationship field guide for $you and $them.",
+                "The written interpretations are general descriptions of each placement and contact, " +
+                    "combined for $you and $them.",
             ),
             sections = sections,
         )
@@ -912,4 +933,11 @@ object CompatibilityDocumentBuilder {
     }
 
     private fun fmt(v: Double): String = String.format("%.1f", v)
+
+    /** "Leo and Libra", the Western signs the headline score used; empty parts are dropped. */
+    private fun scoredSigns(profile: CompatibilitySynastryEngine.SynastryProfile): String =
+        listOf(profile.scoreUserSign, profile.scorePartnerSign)
+            .filter { it.isNotBlank() }
+            .joinToString(" and ")
+            .ifBlank { "not recorded" }
 }

@@ -167,32 +167,14 @@ object CompatibilityReportService {
             generatedAt = System.currentTimeMillis(),
         )
 
-        val (uDay, uMonth, uYear) = parseDateParts(userBirthDate)
-        val (pDay, pMonth, pYear) = parseDateParts(partnerBirthDate)
-
-        val synastryProfile = CompatibilitySynastryEngine.buildProfile(
-            userName = baseData.userName,
-            partnerName = baseData.partnerName,
-            userYear = uYear,
-            userMonth = uMonth,
-            userDay = uDay,
-            partnerYear = pYear,
-            partnerMonth = pMonth,
-            partnerDay = pDay,
-            fallbackUserSign = userSign,
-            fallbackPartnerSign = partnerSign,
-        )
-
-        val pages = CompatibilityDossierBuilder.build30Pages(synastryProfile, baseData)
-        return baseData.copy(dossierPages = pages)
+        // The dossier pages are no longer written here. Nothing renders them: the PDF is
+        // built by CompatibilityDocumentBuilder from the computed charts. Writing ~30 pages of
+        // template prose (and, in assemblePersonalized, paying a model to rewrite them) only
+        // bloated every saved report.
+        return baseData
     }
 
-    /**
-     * Suspend variant that builds the full report and then upgrades the dossier
-     * pages with LLM-personalised content from the backend.
-     *
-     * Falls back to template-only pages on any failure.
-     */
+    /** Kept for its callers; identical to [assemble]. It used to add a model call whose output was never shown. */
     suspend fun assemblePersonalized(
         userName: String,
         partnerName: String,
@@ -214,30 +196,8 @@ object CompatibilityReportService {
             aiInsight = aiInsight,
         )
 
-        if (baseReport.dossierPages.isEmpty()) return baseReport
-
-        // Build the synastry profile to pass to the personalised dossier
-        val (uDay, uMonth, uYear) = parseDateParts(userBirthDate)
-        val (pDay, pMonth, pYear) = parseDateParts(partnerBirthDate)
-        val synastryProfile = CompatibilitySynastryEngine.buildProfile(
-            userName = userName,
-            partnerName = partnerName,
-            userYear = uYear,
-            userMonth = uMonth,
-            userDay = uDay,
-            partnerYear = pYear,
-            partnerMonth = pMonth,
-            partnerDay = pDay,
-            fallbackUserSign = userSign,
-            fallbackPartnerSign = partnerSign,
-        )
-
-        return try {
-            val personalizedPages = CompatibilityDossierBuilder.buildPersonalized(synastryProfile, baseReport)
-            baseReport.copy(dossierPages = personalizedPages)
-        } catch (_: Exception) {
-            baseReport
-        }
+        // No model call: its output (dossierPages) was never shown to the reader.
+        return baseReport
     }
 
     /** Creates a rich sample report for previews and demonstrations. */

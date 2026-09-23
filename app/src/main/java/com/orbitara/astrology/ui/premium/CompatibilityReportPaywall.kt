@@ -105,7 +105,11 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
         )
     }
 
-    LaunchedEffect(purchaseResult) {
+    // Celebrate only a purchase made from this paywall. The purchase state is shared across
+    // surfaces, so without this check a subscription or 2027 forecast purchase would unlock
+    // and celebrate the compatibility report (mirrors YearForecastPaywall).
+    LaunchedEffect(purchaseResult, purchaseState.surface) {
+        if (purchaseState.surface != AnalyticsManager.PaywallSurface.CompatibilityReport) return@LaunchedEffect
         if (purchaseResult is PurchaseResult.Success) {
             isPurchasedLocally = true
             showCelebration = true

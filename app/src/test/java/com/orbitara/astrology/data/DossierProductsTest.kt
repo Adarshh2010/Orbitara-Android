@@ -10,7 +10,7 @@ import org.junit.Test
 class DossierProductsTest {
 
     @Test
-    fun `compatibility report dossier generates exactly 30 substantial pages`() {
+    fun `compatibility report assembles from the two readers without template dossier pages`() {
         val reading = CompatibilityEngine.read(
             userSign = "Scorpio",
             partnerSign = "Cancer",
@@ -32,28 +32,10 @@ class DossierProductsTest {
         )
 
         assertNotNull(report)
-        val pages = report.dossierPages
-        assertEquals("Dossier must contain exactly 30 pages", 30, pages.size)
-        assertEquals("Total pages in renderer must be 12", 12, CompatibilityPrintRenderer.TOTAL_PAGES)
-
-        // Verify each page has valid metadata and content
-        pages.forEachIndexed { index, page ->
-            val pageNum = index + 1
-            assertEquals(pageNum, page.pageNumber)
-            assertTrue("Page $pageNum title should not be blank", page.title.isNotBlank())
-            assertTrue("Page $pageNum leadParagraph should not be blank", page.leadParagraph.isNotBlank())
-        }
-
-        // Verify Page 30 closing reflection quote matches product philosophy
-        val page30 = pages[29]
-        assertEquals(30, page30.pageNumber)
-        val expectedQuote = "This relationship doesn't need to fit a perfect pattern to be meaningful. The useful part is knowing where you naturally understand each other — and where a little more intention can change everything."
-        assertEquals(expectedQuote, page30.footerQuote)
-        assertEquals(5, page30.discoveries.size)
-        assertEquals(3, page30.thingsToDo.size)
-        assertEquals(3, page30.thingsToAvoid.size)
-        assertEquals("ONE CONVERSATION WORTH HAVING", page30.calloutTitle)
-        assertNotNull(page30.calloutBody)
+        assertEquals("Aria", report.userName)
+        assertEquals("Julian", report.partnerName)
+        // The PDF is written by CompatibilityDocumentBuilder; no template pages are stored.
+        assertTrue(report.dossierPages.isEmpty())
     }
 
     @Test

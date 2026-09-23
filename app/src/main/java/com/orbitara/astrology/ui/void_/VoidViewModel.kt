@@ -76,9 +76,12 @@ class VoidViewModel : ViewModel() {
     fun thoughtAsAskPrompt(): String {
         val cleanProblem = thoughtText.trim()
         return if (cleanProblem.isNotBlank()) {
-            "$cleanProblem\n\nWhat is the astrological insight and solution for this, and why is this happening right now?"
+            "Something has been on my mind:\n\n$cleanProblem\n\n" +
+                "Help me think this through calmly. Keep it kind and plain. " +
+                "If my chart is relevant, use it briefly; if not, leave astrology out."
         } else {
-            "Why am I experiencing emotional heaviness right now, and what is the best astrological solution to navigate it?"
+            "I've been feeling heavy lately. Help me think this through calmly. " +
+                "Keep it kind and plain. If my chart is relevant, use it briefly; if not, leave astrology out."
         }
     }
 }

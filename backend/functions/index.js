@@ -604,6 +604,10 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, a
     const tzOffset = req.headers['x-timezone-offset'];
     let account = await questionService.getAccountState(uid, tzOffset);
     
+    // Declared out here: the vision routing below reads it for every user, and a
+    // `const` inside the Pro branch was out of scope there (a ReferenceError on every
+    // image reading).
+    let dailyCount = 0;
     if (account.isPremium) {
       // Orbitara Pro subscribers have palmistry included under fair use (30/day anti-abuse cap)
       const aiLimitCheck = await checkDailyAiLimit(uid, tzOffset);
@@ -613,6 +617,7 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, a
           account
         });
       }
+      dailyCount = aiLimitCheck.currentCount;
     } else {
       // Free users spend 1 question from their wallet (never subject to Pro 30 daily cap)
       const spent = await questionService.spendQuestions(uid, QUESTION_COST, 'PALMISTRY', requestId, tzOffset);
@@ -621,21 +626,21 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, a
 
     // Build a vision-capable prompt when an image is provided, otherwise text-only
     const systemOverride = [
-      'You are a master palmist performing a professional palm reading.',
-      userName ? `The seeker\'s name is ${userName}.` : '',
-      'Analyze the palm image and return ONLY a JSON object with these exact fields:',
+      'You read palms in the traditional way, for reflection and fun.',
+      userName ? `The person's first name is ${userName}.` : '',
+      'Look at the palm photo and return ONLY a JSON object with these exact fields:',
       '{',
-      '  "isValidPalm": true/false (is this actually a palm image?),',
-      '  "healthScore": 0-99,',
-      '  "loveScore": 0-99,',
-      '  "wealthScore": 0-99,',
-      '  "wisdomScore": 0-99,',
-      '  "lifeLine": "2-3 sentences about the life line",',
-      '  "heartLine": "2-3 sentences about the heart line",',
-      '  "headLine": "2-3 sentences about the head line",',
-      '  "mounts": "2-3 sentences about the mounts"',
+      '  "isValidPalm": true/false (is this clearly a photo of a human palm?),',
+      '  "lifeLine": "2-3 sentences on the life line",',
+      '  "heartLine": "2-3 sentences on the heart line",',
+      '  "headLine": "2-3 sentences on the head line",',
+      '  "mounts": "2-3 sentences on the mounts"',
       '}',
-      'Be mystical but precise. If the image is not a palm, set isValidPalm to false and leave other fields empty.',
+      'For each field, first describe what you can actually see in the photo (length, depth, curve, breaks, forks, how full the mounts look), then give the traditional palmistry meaning of that feature.',
+      'Write in plain, grounded, friendly English. Short sentences. No mystical language, no hype, no predictions of specific events.',
+      'Never make health, medical, lifespan or death claims. Do not give scores, percentages or ratings.',
+      'If a line is not clearly visible in the photo, say so plainly instead of inventing detail.',
+      'If the image is not a palm, set isValidPalm to false and leave the other fields as empty strings.',
     ].filter(Boolean).join('\n');
 
     let responseText;
@@ -653,7 +658,7 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, a
         uid,
         isPremium: account.isPremium,
         plan: account.premiumPlan || 'monthly',
-        dailyCount: aiLimitCheck.currentCount
+        dailyCount
       });
       modelTier = visionRouting.tier;
 
@@ -683,7 +688,7 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, a
           model: visionRouting.modelId,
           messages,
           max_tokens: pricing.MAX_OUTPUT_TOKENS.standard,
-          temperature: 0.7,
+          temperature: 0.4,
         }),
         signal: AbortSignal.timeout(45_000),
       });
@@ -743,10 +748,6 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, a
     if (parsed) {
       return res.json({
         isValidPalm: Boolean(parsed.isValidPalm),
-        healthScore: Math.min(99, Math.max(0, Number(parsed.healthScore) || 0)),
-        loveScore: Math.min(99, Math.max(0, Number(parsed.loveScore) || 0)),
-        wealthScore: Math.min(99, Math.max(0, Number(parsed.wealthScore) || 0)),
-        wisdomScore: Math.min(99, Math.max(0, Number(parsed.wisdomScore) || 0)),
         lifeLine: String(parsed.lifeLine || ''),
         heartLine: String(parsed.heartLine || ''),
         headLine: String(parsed.headLine || ''),
