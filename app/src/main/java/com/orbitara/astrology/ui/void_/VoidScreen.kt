@@ -52,56 +52,32 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.StarfieldBackground
-import com.orbitara.astrology.ui.components.VideoBackground
+import com.orbitara.astrology.ui.components.sky.EngravedSky
+import com.orbitara.astrology.ui.components.sky.SkyPlacement
+import com.orbitara.astrology.ui.components.sky.SkyPlate
+import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
+import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
 import com.orbitara.astrology.utils.HapticFeedbackType
-import com.orbitara.astrology.utils.LocalMotionPolicy
+import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
 
-// ═══════════════════════════════════════════════════════════
-//  Pixelthoughts-Inspired Design Palette
-// ═══════════════════════════════════════════════════════════
-
-/** The iconic dark navy sky — radial gradient from bottom */
-private val SkyDark = Color(0xFF090A0F)
-private val SkyMid = Color(0xFF1B2735)
-
-/** Star body colour — light grey/white */
-private val StarBody = Color(0xFFDDDDDD)
-private val StarBodyLight = Color(0xFFCCCCCC)
-
-/** The tomato/orange glow around the star */
-private val StarGlowOuter = Color(0xFFFF6347) // tomato
-private val StarGlowInner = Color(0xFFFFA500) // orange
-
-/** Copper/brown button — #A7582C */
-private val CopperButton = Color(0xFFA7582C)
-private val CopperButtonHover = Color(0xFF8C4822)
-
-/** Message text white */
-private val MessageWhite = Color(0xFFFFFFFF)
-
-/** Muted text */
-private val MutedText = Color(0xFFCECECF)
-
 /**
- * ORBA — the full-screen emotional reset experience,
- * inspired by the visual language of Pixel Thoughts.
+ * Orba: a full-screen, 60-second reset.
  *
- * ## Architecture
+ * Three phases, driven by [VoidViewModel.Phase]:
  *
- * Three visual phases, driven by [VoidViewModel.Phase]:
+ * 1. **INPUT**: the user writes one thought; a plain disc waits in the middle.
+ * 2. **IMMERSIVE**: for 60 seconds the disc shrinks and fades while short breathing lines change.
+ * 3. **COMPLETE**: a calm landing with one primary action.
  *
- * 1. **INPUT** — dark sky, glowing star, white text input at bottom, copper DONE button.
- * 2. **IMMERSIVE** — 60-second star-shrink animation with phased messages.
- * 3. **COMPLETE** — calm landing with choices.
+ * Colours come from the theme, so it reads on the warm light canvas and the near-black dark one.
  *
  * ## Privacy
  *
  * The thought text never leaves this composable's memory. It is not persisted,
  * not logged, not sent to analytics. The only way it leaves is if the user
- * explicitly taps "Save to Journal" or "Look Closer" (which routes to Ask).
+ * explicitly taps "Talk it through" (which routes to Ask).
  */
 @Composable
 fun VoidScreen(
@@ -179,37 +155,29 @@ fun VoidScreen(
         } catch (_: Exception) {}
     }
 
-    val motionPolicy = LocalMotionPolicy.current
+    val palette = OrbitaraTheme.colors
+    val motion = LocalMotionPreferences.current
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .drawBehind {
-                // Pixelthoughts background: radial gradient ellipse at bottom
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(SkyMid, SkyDark),
-                        center = Offset(size.width / 2f, size.height),
-                        radius = size.height * 1.2f,
-                    )
-                )
-            }
-            .systemBarsPadding()
+            .background(palette.canvas)
     ) {
-        if (motionPolicy.allowVideoBackground) {
-            VideoBackground(
-                rawResId = CosmicVideo.MOON_VOID,
-                modifier = Modifier.fillMaxSize(),
-                overlayColor = CosmicVideo.MOON_VOID_SCRIM
-            )
-        } else {
-            StarfieldBackground(modifier = Modifier.fillMaxSize())
-        }
+        EngravedSky(
+            plate = SkyPlate.CASSIOPEIA,
+            placement = SkyPlacement.Low,
+            intensity = 0.45f,
+        )
 
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+        ) {
         AnimatedContent(
             targetState = vm.phase,
             transitionSpec = {
-                fadeIn(tween(800)) togetherWith fadeOut(tween(600))
+                fadeIn(tween(motion.duration(800))) togetherWith fadeOut(tween(motion.duration(600)))
             },
             label = "void_phase",
         ) { phase ->
@@ -267,22 +235,23 @@ fun VoidScreen(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 16.dp, end = 8.dp)
-                    .alpha(0.5f),
+                    .alpha(0.7f),
             ) {
                 Icon(
                     imageVector = if (vm.isAudioMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                     contentDescription = if (vm.isAudioMuted) "Unmute" else "Mute",
-                    tint = LabelTertiary,
+                    tint = palette.textMuted,
                     modifier = Modifier.size(20.dp),
                 )
             }
+        }
         }
     }
 }
 
 // ═══════════════════════════════════════════════════════════
-//  Phase 1: INPUT — Pixelthoughts-style layout
-//  Title at top, glowing star in center, input + DONE at bottom
+//  Phase 1: INPUT
+//  Title at top, a quiet disc in the centre, input and Begin at the bottom
 // ═══════════════════════════════════════════════════════════
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -294,6 +263,7 @@ private fun VoidInputPhase(
 ) {
     val focusRequester = remember { FocusRequester() }
     val haptic = rememberHapticFeedback()
+    val palette = OrbitaraTheme.colors
 
     LaunchedEffect(Unit) {
         delay(500)
@@ -330,8 +300,8 @@ private fun VoidInputPhase(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
-                contentDescription = "Exit Orba",
-                tint = LabelTertiary.copy(alpha = 0.5f),
+                contentDescription = "Close Orba",
+                tint = palette.textMuted,
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -348,40 +318,42 @@ private fun VoidInputPhase(
             label = "star_offset_kb"
         )
 
-        // ── Title text & Motive Subheading (top area) ──
+        // ── Title and subtitle (top area) ──
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .padding(top = if (isKeyboardOpen) 36.dp else 64.dp, start = 24.dp, end = 24.dp),
+                .padding(top = if (isKeyboardOpen) 36.dp else 64.dp, start = 28.dp, end = 28.dp),
         ) {
             Text(
                 text = VoidCopy.INPUT_QUESTION,
                 style = TextStyle(
                     fontFamily = OrbitaraSerifFamily,
-                    fontSize = if (isKeyboardOpen) 22.sp else 28.sp,
+                    fontSize = if (isKeyboardOpen) 24.sp else 32.sp,
                     fontWeight = FontWeight.Normal,
-                    color = MutedText.copy(alpha = 0.90f),
-                    lineHeight = if (isKeyboardOpen) 28.sp else 36.sp,
+                    color = palette.textPrimary,
+                    lineHeight = if (isKeyboardOpen) 30.sp else 38.sp,
                     textAlign = TextAlign.Center,
                 ),
             )
-            Spacer(modifier = Modifier.height(if (isKeyboardOpen) 4.dp else 8.dp))
-            Text(
-                text = VoidCopy.INPUT_SUBTITLE,
-                style = TextStyle(
-                    fontFamily = OrbitaraSansFamily,
-                    fontSize = if (isKeyboardOpen) 12.sp else 14.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = StardustGold.copy(alpha = 0.90f),
-                    letterSpacing = 0.2.sp,
-                    textAlign = TextAlign.Center,
-                ),
-            )
+            if (!isKeyboardOpen) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = VoidCopy.INPUT_SUBTITLE,
+                    style = TextStyle(
+                        fontFamily = OrbitaraSansFamily,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = palette.textSecondary,
+                        lineHeight = 22.sp,
+                        textAlign = TextAlign.Center,
+                    ),
+                )
+            }
         }
 
-        // ── Glowing Star (center) ──
+        // ── The disc (centre) ──
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
@@ -393,8 +365,8 @@ private fun VoidInputPhase(
                 },
             contentAlignment = Alignment.Center
         ) {
-            PixelThoughtsStar(
-                size = 220f,
+            OrbaDisc(
+                size = 200f,
                 hasText = vm.thoughtText.isNotBlank(),
             )
         }
@@ -409,17 +381,16 @@ private fun VoidInputPhase(
                 .navigationBarsPadding()
                 .padding(bottom = if (isKeyboardOpen) 8.dp else 24.dp),
         ) {
-            // White rounded input field
             BasicTextField(
                 value = vm.thoughtText,
                 onValueChange = { if (it.length <= 400) vm.thoughtText = it },
                 textStyle = TextStyle(
                     fontFamily = OrbitaraSansFamily,
                     fontSize = 16.sp,
-                    color = Color.Black,
+                    color = palette.textPrimary,
                     textAlign = TextAlign.Start,
                 ),
-                cursorBrush = SolidColor(Color.Black.copy(alpha = 0.6f)),
+                cursorBrush = SolidColor(palette.accentGold),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(
@@ -432,8 +403,9 @@ private fun VoidInputPhase(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(Color.White)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.card)
+                            .border(0.8.dp, palette.separator, RoundedCornerShape(14.dp))
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                     ) {
                         if (vm.thoughtText.isEmpty()) {
@@ -442,7 +414,7 @@ private fun VoidInputPhase(
                                 style = TextStyle(
                                     fontFamily = OrbitaraSansFamily,
                                     fontSize = 16.sp,
-                                    color = Color.Black.copy(alpha = 0.4f),
+                                    color = palette.textMuted,
                                 ),
                             )
                         }
@@ -451,44 +423,25 @@ private fun VoidInputPhase(
                 },
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // Copper DONE button
+            // The one primary action. Shown once there is something to set down.
             AnimatedVisibility(
                 visible = vm.thoughtText.isNotBlank(),
-                enter = fadeIn(tween(300)) + scaleIn(tween(300), initialScale = 0.9f),
+                enter = fadeIn(tween(300)),
                 exit = fadeOut(tween(200)),
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(15.dp))
-                        .background(CopperButton)
-                        .border(1.dp, CopperButton, RoundedCornerShape(15.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onContinue,
-                        )
-                        .padding(horizontal = 40.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = VoidCopy.INPUT_CONTINUE,
-                        style = TextStyle(
-                            fontFamily = OrbitaraSansFamily,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = Color.White,
-                            letterSpacing = 2.sp,
-                        ),
-                    )
-                }
+                TodayPrimaryPill(
+                    text = VoidCopy.INPUT_CONTINUE,
+                    onClick = onContinue,
+                    modifier = Modifier.widthIn(min = 160.dp),
+                )
             }
 
             if (!isKeyboardOpen) {
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Attribution — "Inspired by pixelthoughts.co"
+                // Credit for the idea this exercise is based on.
                 Text(
                     text = "Inspired by pixelthoughts.co",
                     style = TextStyle(
@@ -496,7 +449,7 @@ private fun VoidInputPhase(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Normal,
                         fontStyle = FontStyle.Italic,
-                        color = Color.White.copy(alpha = 0.35f),
+                        color = palette.textMuted,
                         textAlign = TextAlign.Center,
                     ),
                 )
@@ -506,126 +459,78 @@ private fun VoidInputPhase(
 }
 
 // ═══════════════════════════════════════════════════════════
-//  Glowing Star Composable
-//  Draws the iconic Pixelthoughts-style glowing celestial orb
+//  The disc shown while the user writes: the same plain disc the
+//  60-second exercise uses, so nothing jumps when it begins.
 // ═══════════════════════════════════════════════════════════
 
 @Composable
-private fun PixelThoughtsStar(
+private fun OrbaDisc(
     size: Float,
     hasText: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
+    val palette = OrbitaraTheme.colors
+    val motion = LocalMotionPreferences.current
 
-    // Gentle breathing animation
-    val infiniteTransition = rememberInfiniteTransition(label = "star_breath")
-    val breathScale by infiniteTransition.animateFloat(
-        initialValue = 0.97f,
-        targetValue = 1.03f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "star_breath_scale"
+    // One slow breath, held still when motion is reduced.
+    val breathScale: Float = if (motion.allowAmbientMotion) {
+        val transition = rememberInfiniteTransition(label = "orba_disc_breath")
+        val value by transition.animateFloat(
+            initialValue = 0.985f,
+            targetValue = 1.015f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(5000, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "orba_disc_breath_scale"
+        )
+        value
+    } else {
+        1f
+    }
+
+    // The ring firms up once the user has written something.
+    val ringStrength by animateFloatAsState(
+        targetValue = if (hasText) 1f else 0.45f,
+        animationSpec = tween(motion.duration(800), easing = EaseOutCubic),
+        label = "orba_disc_ring"
     )
 
-    // Glow pulse
-    val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.6f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "star_glow_alpha"
-    )
-
-    // Star becomes visible (with glow) when text is entered
-    val starGlowAnimated by animateFloatAsState(
-        targetValue = if (hasText) 1f else 0f,
-        animationSpec = tween(800, easing = EaseOutCubic),
-        label = "star_glow_visible"
-    )
+    val discFill = if (palette.isDark) palette.cardElevated else palette.card
+    val ring = palette.accentGold
 
     Canvas(
         modifier = modifier
-            .size((size * 1.8f).dp)
+            .size((size * 1.4f).dp)
             .graphicsLayer {
                 scaleX = breathScale
                 scaleY = breathScale
             }
     ) {
-        val canvasSize = this.size
-        val cx = canvasSize.width / 2f
-        val cy = canvasSize.height / 2f
-        val starRadius = (size / 2f) * density.density
+        val cx = this.size.width / 2f
+        val cy = this.size.height / 2f
+        val radius = (size / 2f) * density.density
+        val center = Offset(cx, cy)
 
-        // Outer tomato glow (50px spread equivalent)
-        val outerGlowRadius = starRadius * 1.65f
+        drawCircle(color = discFill, radius = radius, center = center)
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    StarGlowOuter.copy(alpha = 0.45f * glowAlpha * starGlowAnimated),
-                    StarGlowOuter.copy(alpha = 0.15f * glowAlpha * starGlowAnimated),
-                    Color.Transparent,
-                ),
-                center = Offset(cx, cy),
-                radius = outerGlowRadius,
-            ),
-            radius = outerGlowRadius,
-            center = Offset(cx, cy),
+            color = ring.copy(alpha = 0.6f * ringStrength),
+            radius = radius,
+            center = center,
+            style = Stroke(width = 1f * density.density),
         )
-
-        // Inner orange glow (30px spread equivalent)
-        val innerGlowRadius = starRadius * 1.35f
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    StarGlowInner.copy(alpha = 0.5f * glowAlpha * starGlowAnimated),
-                    StarGlowInner.copy(alpha = 0.2f * glowAlpha * starGlowAnimated),
-                    Color.Transparent,
-                ),
-                center = Offset(cx, cy),
-                radius = innerGlowRadius,
-            ),
-            radius = innerGlowRadius,
-            center = Offset(cx, cy),
-        )
-
-        // Core star body — multi-stop radial to simulate the CSS inset shadows
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFFEEEEEE), // bright center
-                    StarBody,          // mid tone
-                    StarBodyLight,     // edge
-                ),
-                center = Offset(cx - starRadius * 0.15f, cy - starRadius * 0.1f),
-                radius = starRadius,
-            ),
-            radius = starRadius,
-            center = Offset(cx, cy),
-        )
-
-        // Subtle inner shadow overlay for depth
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.Transparent,
-                    Color(0x15000000),
-                ),
-                center = Offset(cx + starRadius * 0.2f, cy + starRadius * 0.2f),
-                radius = starRadius * 0.9f,
-            ),
-            radius = starRadius,
-            center = Offset(cx, cy),
+            color = ring.copy(alpha = 0.18f * ringStrength),
+            radius = radius * 1.35f,
+            center = center,
+            style = Stroke(width = 0.8f * density.density),
         )
     }
 }
 
 // ═══════════════════════════════════════════════════════════
-//  Phase 2: IMMERSIVE (the 60-second star-shrink experience)
+//  Phase 2: IMMERSIVE (the 60-second exercise)
 // ═══════════════════════════════════════════════════════════
 
 @Composable
@@ -634,40 +539,41 @@ private fun VoidImmersivePhase(
     onComplete: () -> Unit,
     onEarlyExit: () -> Unit,
 ) {
-    // The single timeline: 0 → 1 over 60 seconds
-    val progress = remember { Animatable(0f) }
+    val palette = OrbitaraTheme.colors
+    val motion = LocalMotionPreferences.current
+
+    // The single timeline: 0 to 1 over 60 seconds.
+    //
+    // Driven by the frame clock rather than a tween: a tween is scaled by the system's
+    // animator duration setting, so with animations turned off it would finish instantly and
+    // skip the whole minute. Frame deltas are capped so a pause (app in background, where no
+    // frames arrive) holds the timer instead of jumping ahead.
+    var progress by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(Unit) {
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(
-                durationMillis = 60_000,
-                easing = LinearEasing,
-            ),
-        )
-        // Experience complete
+        var last = withFrameMillis { it }
+        var elapsed = 0L
+        while (elapsed < 60_000L) {
+            val now = withFrameMillis { it }
+            elapsed += (now - last).coerceIn(0L, 100L)
+            last = now
+            progress = (elapsed / 60_000f).coerceAtMost(1f)
+            vm.progress = progress
+        }
         onComplete()
     }
 
-    // Update VM progress for external consumers
-    LaunchedEffect(progress.value) {
-        vm.progress = progress.value
-    }
-
-    val currentMessage = remember(progress.value) {
-        VoidCopy.messageForProgress(progress.value)
-    }
+    val currentMessage = VoidCopy.messageForProgress(progress)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // The Canvas experience — moving stars & star shrink & dissolution
         VoidExperience(
             thoughtText = vm.thoughtText,
-            progress = progress.value,
-            isNight = true,
+            progress = progress,
+            isNight = palette.isDark,
             modifier = Modifier.fillMaxSize(),
         )
 
-        // Phased message copy — centered on screen, above the star
+        // Breathing lines, below the disc.
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
@@ -677,7 +583,7 @@ private fun VoidImmersivePhase(
             AnimatedContent(
                 targetState = currentMessage,
                 transitionSpec = {
-                    fadeIn(tween(900)) togetherWith fadeOut(tween(600))
+                    fadeIn(tween(motion.duration(900))) togetherWith fadeOut(tween(motion.duration(600)))
                 },
                 label = "void_message_anim"
             ) { msg ->
@@ -685,9 +591,9 @@ private fun VoidImmersivePhase(
                     text = msg,
                     style = TextStyle(
                         fontFamily = OrbitaraSerifFamily,
-                        fontSize = 24.sp,
+                        fontSize = 26.sp,
                         fontWeight = FontWeight.Normal,
-                        color = Color.White.copy(alpha = 0.9f),
+                        color = palette.textPrimary,
                         lineHeight = 34.sp,
                         textAlign = TextAlign.Center,
                     ),
@@ -696,23 +602,19 @@ private fun VoidImmersivePhase(
             }
         }
 
-        // Subtle close × — top left, very dim
-        Text(
-            text = "×",
-            style = TextStyle(
-                fontSize = 24.sp,
-                color = LabelTertiary.copy(alpha = 0.35f),
-            ),
+        IconButton(
+            onClick = onEarlyExit,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 16.dp, top = 16.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onEarlyExit,
-                )
-                .padding(8.dp),
-        )
+                .padding(top = 8.dp, start = 4.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "End early",
+                tint = palette.textMuted,
+                modifier = Modifier.size(22.dp),
+            )
+        }
     }
 }
 
@@ -726,6 +628,7 @@ private fun VoidCompletePhase(
     onLeave: () -> Unit,
     onLookCloser: () -> Unit,
 ) {
+    val palette = OrbitaraTheme.colors
     val entrance = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         entrance.animateTo(1f, tween(1200, easing = EaseOutCubic))
@@ -739,20 +642,19 @@ private fun VoidCompletePhase(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Main completion headline
         Text(
             text = VoidCopy.COMPLETE_HEADLINE,
             style = TextStyle(
                 fontFamily = OrbitaraSerifFamily,
-                fontSize = 28.sp,
+                fontSize = 32.sp,
                 fontWeight = FontWeight.Normal,
-                color = AccentIvory,
-                lineHeight = 38.sp,
+                color = palette.textPrimary,
+                lineHeight = 40.sp,
                 textAlign = TextAlign.Center,
             ),
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         Text(
             text = VoidCopy.COMPLETE_SUBTITLE,
@@ -760,81 +662,26 @@ private fun VoidCompletePhase(
                 fontFamily = OrbitaraSansFamily,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Normal,
-                color = LabelSecondary,
+                color = palette.textSecondary,
+                lineHeight = 22.sp,
                 textAlign = TextAlign.Center,
             ),
         )
 
         Spacer(modifier = Modifier.height(48.dp))
 
-        // Option 1: "I'm feeling relaxed" — copper button (Pixelthoughts style)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.85f)
-                .clip(RoundedCornerShape(16.dp))
-                .background(CopperButton)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onLeave,
-                )
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = VoidCopy.FEELING_RELAXED,
-                style = TextStyle(
-                    fontFamily = OrbitaraSansFamily,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    letterSpacing = 1.5.sp,
-                ),
-            )
-        }
+        TodayPrimaryPill(
+            text = VoidCopy.FEELING_RELAXED,
+            onClick = onLeave,
+            modifier = Modifier.fillMaxWidth(0.7f),
+        )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // Option 2: "Ask Orbitara about this" — luminous glass button
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.85f)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color.White.copy(alpha = 0.08f))
-                .border(1.dp, AccentGold.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onLookCloser,
-                )
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = VoidCopy.ASK_ORBITARA,
-                style = TextStyle(
-                    fontFamily = OrbitaraSansFamily,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AccentGold,
-                    letterSpacing = 1.2.sp,
-                ),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(36.dp))
-
-        // Attribution
-        Text(
-            text = "Inspired by pixelthoughts.co",
-            style = TextStyle(
-                fontFamily = OrbitaraSansFamily,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Normal,
-                fontStyle = FontStyle.Italic,
-                color = Color.White.copy(alpha = 0.3f),
-                textAlign = TextAlign.Center,
-            ),
+        TodaySecondaryPill(
+            text = VoidCopy.ASK_ORBITARA,
+            onClick = onLookCloser,
+            modifier = Modifier.fillMaxWidth(0.7f),
         )
     }
 }
