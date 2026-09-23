@@ -105,17 +105,6 @@ fun OrbitalProgress(
             }
         }
 
-        val planet = point(p)
-        val glow = 9.dp.toPx()
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(gold.copy(alpha = 0.45f), Color.Transparent),
-                center = planet,
-                radius = glow,
-            ),
-            radius = glow,
-            center = planet,
-        )
-        drawCircle(color = gold, radius = 3.6.dp.toPx(), center = planet)
+        drawCircle(color = gold, radius = 3.6.dp.toPx(), center = point(p))
     }
 }

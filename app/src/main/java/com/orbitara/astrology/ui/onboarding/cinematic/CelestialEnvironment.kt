@@ -122,11 +122,10 @@ fun CelestialEnvironment(
 
         drawRect(canvas)
         drawMoon(isDark, canvas, ink, skyP, camX)
-        drawNebula(isDark, gold, blue, journeyP, d, t.roll, t.pitch)
+        drawDepth(isDark, blue, journeyP)
         drawStars(stars, isDark, ink, gold, camX, camY, d, t.roll, t.pitch, ambient)
         drawConstellation(isDark, ink, gold, skyP, camX, camY, t.roll, t.pitch)
         drawOrbitAndPlanet(isDark, gold, j, journeyP, travel, imp)
-        drawPulse(gold, imp)
         drawGroundVignette(isDark, canvas)
     }
 }
@@ -176,6 +175,19 @@ private val CONSTELLATION_POINTS = listOf(
 )
 private val CONSTELLATION_SEGMENTS = listOf(0 to 1, 1 to 2, 2 to 3, 3 to 4, 4 to 0, 2 to 5, 5 to 6)
 
+/**
+ * One still, barely-there gradient for depth — the sky is darker overhead than at the horizon.
+ * Replaces two drifting coloured blobs (the "aurora" look nearly every generated app ships with).
+ */
+private fun DrawScope.drawDepth(isDark: Boolean, blue: Color, p: Float) {
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.Transparent, blue.copy(alpha = if (isDark) 0.05f + 0.02f * p else 0.03f)),
+        ),
+    )
+}
+
+@Suppress("unused")
 private fun DrawScope.drawNebula(isDark: Boolean, gold: Color, blue: Color, p: Float, d: Float, roll: Float, pitch: Float) {
     val w = size.width
     val h = size.height
@@ -232,15 +244,14 @@ private fun DrawScope.drawStars(
         var y = s.y * h + camY * s.depth + pitch * 34f * s.depth * density
         y = ((y % h) + h) % h
 
-        val twinkle = if (ambient) 0.6f + 0.4f * sin(d * TWO_PI * 120f + s.phase) else 0.85f
+        // Steady light. Twinkling points are the single most common tell of a generated app;
+        // depth here comes from parallax alone.
+        val twinkle = 0.85f
         val base = if (isDark) 0.22f + 0.58f * s.depth else 0.08f + 0.20f * s.depth
         val color = if (s.warm) gold else ink
         val r = s.radiusDp * density
         val c = Offset(x, y)
 
-        if (isDark && s.depth >= 1f) {
-            drawCircle(color.copy(alpha = 0.10f * twinkle), radius = r * 3.2f, center = c)
-        }
         drawCircle(color.copy(alpha = (base * twinkle).coerceIn(0f, 1f)), radius = r, center = c)
     }
 }
@@ -354,11 +365,12 @@ private fun DrawScope.drawOrbitAndPlanet(
     val pos = onOrbit(angle)
     val depthScale = 1f + 0.22f * sin(angle * PI.toFloat() / 180f)
     val r = w * 0.04f * depthScale
-    val glowR = r * 3.4f
+    // Small and quiet; on Continue the orbit and planet brighten slightly — no burst.
+    val glowR = r * 2.2f
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                gold.copy(alpha = (if (isDark) 0.26f else 0.18f) + 0.24f * pulse),
+                gold.copy(alpha = (if (isDark) 0.12f else 0.08f) + 0.10f * pulse),
                 Color.Transparent,
             ),
             center = pos,
