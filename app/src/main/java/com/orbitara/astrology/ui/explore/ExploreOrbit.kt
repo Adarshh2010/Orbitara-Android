@@ -79,9 +79,9 @@ import kotlin.math.sin
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * The first thing on Explore: where the planets are right now, drawn as Orbitara's orbit
- * ring, with the three that matter most in words beside it and the next sky event under.
- * Tapping the top opens the full table; tapping the event row opens every event.
+ * The first thing on Explore, printed straight onto the page between two rules: the orbit
+ * ring of where the planets are right now, the three placements that matter most in words,
+ * and the next sky event on one line. No card around it; the rules are enough.
  */
 @Composable
 internal fun TonightCard(
@@ -95,21 +95,23 @@ internal fun TonightCard(
     modifier: Modifier = Modifier,
 ) {
     val c = rememberTodayColors()
-    TodayCard(modifier = modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+    val day = remember { DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()) }
+    Column(modifier.padding(horizontal = 20.dp)) {
+        TodayHairline()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .pressable(scaleTo = 0.99f, role = Role.Button, onClick = { if (planets.isNullOrEmpty()) onRetry() else onOpenSky() })
-                .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 16.dp),
+                .padding(vertical = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OrbitRing(planets = planets.orEmpty(), modifier = Modifier.size(124.dp))
-            Spacer(Modifier.width(18.dp))
+            OrbitRing(planets = planets.orEmpty(), modifier = Modifier.size(136.dp))
+            Spacer(Modifier.width(22.dp))
             Column(Modifier.weight(1f)) {
                 Mark("Tonight")
                 Spacer(Modifier.height(8.dp))
                 when {
-                    planets == null && unavailableReason == null -> SkeletonLines(lines = 3, lineHeight = 14, lastLineFraction = 0.6f)
+                    planets == null && unavailableReason == null -> SkeletonLines(lines = 3, lineHeight = 16, lastLineFraction = 0.6f)
                     planets.isNullOrEmpty() -> {
                         Text(
                             text = unavailableReason ?: "The sky couldn't be worked out just now.",
@@ -123,55 +125,52 @@ internal fun TonightCard(
                         val ordered = remember(planets) { WesternSky.ordered(planets) }
                         ordered.take(3).forEach { p ->
                             Text(
-                                text = buildString {
-                                    append(WesternSky.displayName(p.name))
-                                    append(" in ")
-                                    append(WesternSky.sign(p))
-                                    if (p.isRetrograde) append(", retrograde")
-                                },
-                                style = OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 24.sp),
+                                text = WesternSky.displayName(p.name) + " in " + WesternSky.sign(p),
+                                style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 26.sp),
                                 color = c.ink,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("All planets", style = TodayCaption.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = c.inkSecondary)
-                            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = c.inkSecondary, modifier = Modifier.size(16.dp))
-                        }
+                        Text("All planets  \u2192", style = TodayCaption.copy(fontSize = 13.sp), color = c.inkSecondary)
                     }
                 }
             }
         }
         if (nextEvent != null) {
-            TodayHairline(Modifier.padding(horizontal = 18.dp))
+            TodayHairline()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenEvents)
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                    .semantics { contentDescription = "Next in the sky: ${nextEvent.title}. $eventCount events coming up." }
+                    .padding(vertical = 15.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                DateBlock(nextEvent.date)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = nextEvent.title,
-                        style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-                        color = c.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = eventWhen(nextEvent) + if (eventCount > 1) " · ${eventCount - 1} more coming" else "",
-                        style = TodayCaption.copy(fontSize = 12.sp),
-                        color = c.inkMuted,
-                    )
-                }
-                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = c.inkMuted, modifier = Modifier.size(18.dp))
+                Text(
+                    text = nextEvent.date.format(day).uppercase(),
+                    style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium),
+                    color = c.inkMuted,
+                    modifier = Modifier.width(58.dp),
+                )
+                Text(
+                    text = nextEvent.title,
+                    style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp),
+                    color = c.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = eventWhen(nextEvent).replaceFirstChar { it.lowercase() } + "  \u2192",
+                    style = TodayCaption.copy(fontSize = 12.sp),
+                    color = c.inkMuted,
+                )
             }
         }
+        TodayHairline()
     }
 }
 
@@ -329,9 +328,9 @@ internal object FeaturePlates {
 /** Three columns. Every feature in one place, each with its figure, name and what it does. */
 @Composable
 internal fun FeatureGrid(features: List<ExploreFeature>, modifier: Modifier = Modifier) {
-    Column(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
         features.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 row.forEach { f -> FeatureTile(f, Modifier.weight(1f)) }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -343,33 +342,42 @@ internal fun FeatureGrid(features: List<ExploreFeature>, modifier: Modifier = Mo
 private fun FeatureTile(f: ExploreFeature, modifier: Modifier) {
     val c = rememberTodayColors()
     val ink = if (c.isDark) Color(0xFFEDE3D0) else Color(0xFF4A3828)
-    val shape = RoundedCornerShape(22.dp)
     Column(
         modifier = modifier
-            .clip(shape)
-            .background(c.cardTop)
-            .border(0.8.dp, c.hairline, shape)
             .pressable(role = Role.Button, onClick = f.onClick)
             .semantics { contentDescription = f.title + ", " + f.hint + if (f.isPro) ", Pro" else "" }
-            .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 14.dp),
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1.05f)) {
+        // The figure stands on the caption like a print on a museum wall: bottom-aligned, so
+        // every caption in a row sits on the same line whatever the figure's shape.
+        Box(Modifier.fillMaxWidth().aspectRatio(1.1f), contentAlignment = Alignment.BottomCenter) {
             Image(
                 painter = painterResource(if (c.isDark) f.night else f.day),
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(ink),
                 contentScale = ContentScale.Fit,
-                alpha = if (c.isDark) 0.80f else 0.88f,
-                modifier = Modifier.fillMaxSize().padding(4.dp),
+                alignment = Alignment.BottomCenter,
+                alpha = if (c.isDark) 0.9f else 0.92f,
+                modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp),
             )
-            if (f.isPro) {
-                Box(Modifier.align(Alignment.TopEnd)) { Mark("Pro") }
-            }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(f.title, style = TodayBody.copy(fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = (-0.1).sp, fontWeight = FontWeight.SemiBold), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(2.dp))
-        Text(f.hint, style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp), color = c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = f.title,
+            style = OrbitaraRitual.copy(fontSize = 15.sp, lineHeight = 20.sp),
+            color = c.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = f.hint + if (f.isPro) " \u00B7 Pro" else "",
+            style = TodayCaption.copy(fontSize = 11.sp, lineHeight = 15.sp),
+            color = c.inkMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -394,43 +402,40 @@ internal fun SignsRow(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         order.forEach { index ->
             val sign = signs[index]
             val mine = sign.name.equals(userSignName, ignoreCase = true)
             val plate = remember(sign.name) { SkyPlate.forSign(sign.name) }
-            val shape = RoundedCornerShape(20.dp)
             Column(
                 modifier = Modifier
-                    .width(108.dp)
-                    .clip(shape)
-                    .background(c.cardTop)
-                    .border(if (mine) 1.2.dp else 0.8.dp, if (mine) c.ink.copy(alpha = 0.55f) else c.hairline, shape)
+                    .width(96.dp)
                     .pressable(role = Role.Button, onClick = { onOpen(index) })
-                    .semantics { contentDescription = sign.name + if (mine) ", your sign" else "" }
-                    .padding(10.dp),
+                    .semantics { contentDescription = sign.name + if (mine) ", your sign" else "" },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.fillMaxWidth().aspectRatio(1.15f), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().aspectRatio(1.1f), contentAlignment = Alignment.BottomCenter) {
                     if (plate != null) {
                         Image(
                             painter = painterResource(if (c.isDark) plate.night else plate.day),
                             contentDescription = null,
                             colorFilter = ColorFilter.tint(ink),
                             contentScale = ContentScale.Fit,
-                            alpha = if (c.isDark) 0.78f else 0.85f,
+                            alignment = Alignment.BottomCenter,
+                            alpha = if (c.isDark) 0.88f else 0.9f,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(sign.name, style = OrbitaraRitual.copy(fontSize = 15.sp, lineHeight = 19.sp), color = c.ink, maxLines = 1)
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = if (mine) "YOU" else sign.dateRange,
                     style = TodayCaption.copy(
-                        fontSize = if (mine) 10.sp else 11.sp,
+                        fontSize = 10.sp,
                         letterSpacing = if (mine) 1.4.sp else 0.sp,
                         fontWeight = if (mine) FontWeight.SemiBold else FontWeight.Normal,
                     ),
@@ -438,6 +443,10 @@ internal fun SignsRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (mine) {
+                    Spacer(Modifier.height(5.dp))
+                    Box(Modifier.width(22.dp).height(1.dp).background(c.ink))
+                }
             }
         }
     }
@@ -449,7 +458,7 @@ internal fun ExploreLabel(text: String, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
     Text(
         text = text,
-        style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 26.sp),
+        style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
         color = c.ink,
         modifier = modifier.padding(horizontal = 20.dp),
     )

@@ -117,13 +117,6 @@ internal fun ExploreHeader(dateLine: String, modifier: Modifier = Modifier) {
             style = OrbitaraHeroHeadline.copy(fontSize = 40.sp, lineHeight = 44.sp),
             color = c.ink,
         )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "The sky tonight, readings, and everything you can ask of it.",
-            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
-            color = c.inkSecondary,
-            modifier = Modifier.widthIn(max = 320.dp),
-        )
     }
 }
 
