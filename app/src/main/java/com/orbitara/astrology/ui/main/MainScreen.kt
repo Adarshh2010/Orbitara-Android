@@ -201,7 +201,6 @@ fun MainScreen(
                         MainDestination.Ask -> AskScreen(
                             userProfile = userProfile,
                             onNavigateToOrba = onNavigateToVoid,
-                            onNavigateToJournal = { goToDestination(MainDestination.Journal) },
                         )
                         MainDestination.Journal -> JournalScreen(
                             onNavigateBack = { goToDestination(MainDestination.Home) },
@@ -213,6 +212,7 @@ fun MainScreen(
                             onNavigateToTarot = onNavigateToTarot,
                             onNavigateToNatalWheel = onNavigateToNatalWheel,
                             onNavigateToOrba = onNavigateToVoid,
+                            onNavigateToJournal = { goToDestination(MainDestination.Journal) },
                         )
                         MainDestination.Profile -> ProfileScreen(
                             userProfile = userProfile,
