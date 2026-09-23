@@ -196,7 +196,7 @@ fun AdminPanelScreen(
                     // 2027 Year-Ahead Dossier
                     IosListRow(
                         title = "2027 Year-Ahead Dossier",
-                        subtitle = "20-Page Vector PDF Keepsake ($14.99)",
+                        subtitle = "Your 2027 PDF",
                         trailingContent = {
                             IosSwitch(
                                 checked = hasForecast2027,
@@ -269,7 +269,7 @@ fun AdminPanelScreen(
                 IosGroupedCard {
                     IosListRow(
                         title = "2027 Year-Ahead Dossier Studio",
-                        subtitle = "20-Page preview, stock selector & export",
+                        subtitle = "Preview, stock selector & export",
                         trailingContent = {
                             Button(
                                 onClick = {
@@ -285,7 +285,7 @@ fun AdminPanelScreen(
                     IosRowDivider()
                     IosListRow(
                         title = "Compatibility Blueprint Studio",
-                        subtitle = "Synastry 4-page keepsake preview & paywall",
+                        subtitle = "Synastry keepsake preview & paywall",
                         trailingContent = {
                             Button(
                                 onClick = {
@@ -422,7 +422,7 @@ fun AdminPanelScreen(
                             if (isGeneratingPdf) {
                                 CircularProgressIndicator(color = Color(0xFF14140F), modifier = Modifier.size(20.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Generating 8-Page Vector PDF...", color = Color(0xFF14140F), fontWeight = FontWeight.Bold)
+                                Text("Generating PDF…", color = Color(0xFF14140F), fontWeight = FontWeight.Bold)
                             } else {
                                 Icon(imageVector = Icons.Rounded.PictureAsPdf, contentDescription = null, tint = Color(0xFF14140F))
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -470,7 +470,7 @@ fun AdminPanelScreen(
                                     isGeneratingCompatPdf = false
                                     if (file != null && file.exists()) {
                                         haptic.play(HapticFeedbackType.Success)
-                                        Toast.makeText(context, "Generated 4-page PDF (${file.length() / 1024} KB): ${file.name}", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, "Generated PDF (${file.length() / 1024} KB): ${file.name}", Toast.LENGTH_LONG).show()
                                         DownloadSaver.share(context, file, title = "$uName & $pName Compatibility Blueprint")
                                     } else {
                                         Toast.makeText(context, "Compatibility PDF generation failed", Toast.LENGTH_SHORT).show()
@@ -483,7 +483,7 @@ fun AdminPanelScreen(
                             if (isGeneratingCompatPdf) {
                                 CircularProgressIndicator(color = LabelPrimary, modifier = Modifier.size(20.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Generating 4-Page Vector PDF...", color = LabelPrimary, fontWeight = FontWeight.Bold)
+                                Text("Generating PDF…", color = LabelPrimary, fontWeight = FontWeight.Bold)
                             } else {
                                 Icon(imageVector = Icons.Rounded.PictureAsPdf, contentDescription = null, tint = LabelPrimary)
                                 Spacer(modifier = Modifier.width(8.dp))

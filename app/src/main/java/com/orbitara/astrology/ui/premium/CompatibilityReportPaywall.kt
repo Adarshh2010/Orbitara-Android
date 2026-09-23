@@ -539,7 +539,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                             FeatureBadge(
                                 modifier = Modifier.weight(1f),
                                 icon = Icons.AutoMirrored.Rounded.MenuBook,
-                                title = "12 Archival Pages",
+                                title = "Printable report",
                                 subtitle = "Printable dossier"
                             )
                             FeatureBadge(
@@ -1043,7 +1043,7 @@ private fun CompatibilityCelebrationOverlay(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Your complete 12-page bespoke relationship field guide is ready. Take your time with it — it contains deep observations, real-world conflict repair scripts, and daily practices for your partnership.",
+                text = "Your relationship field guide is ready. Take your time with it — it contains deep observations, real-world conflict repair scripts, and daily practices for your partnership.",
                 style = MaterialTheme.typography.bodyMedium.copy(
                     color = AccentIvoryMuted,
                     lineHeight = 20.sp
@@ -1060,7 +1060,7 @@ private fun CompatibilityCelebrationOverlay(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     CelebrationFeatureRow(
-                        title = "12-Page Archival Field Guide",
+                        title = "Your relationship field guide",
                         desc = "300 DPI vector typography, exact synastry ephemerides & Vesica Piscis mandala"
                     )
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 0.8.dp)
