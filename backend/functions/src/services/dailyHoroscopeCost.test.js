@@ -1,0 +1,144 @@
+'use strict';
+
+/**
+ * End-to-end cost guarantees for the shared daily horoscope.
+ *
+ * These drive getSharedHoroscope — claim, transit snapshot, generation, persistence — against
+ * an in-memory Firestore and count every model call. The business rule under test:
+ * one generation per sign per day, whoever asks and however often.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { getSharedHoroscope, ZODIAC_SIGNS } = require('../../dailyHoroscope');
+
+function fakeDb() {
+  const store = new Map();
+  const ref = (path) => ({
+    path,
+    async get() {
+      const d = store.get(path);
+      return { exists: d !== undefined, data: () => (d === undefined ? undefined : { ...d }) };
+    },
+    async set(data, options) {
+      store.set(path, options && options.merge ? { ...(store.get(path) || {}), ...data } : { ...data });
+    },
+  });
+  return {
+    store,
+    collection: (name) => ({ doc: (id) => ref(`${name}/${id}`) }),
+    async runTransaction(fn) {
+      const writes = [];
+      const tx = { get: (r) => r.get(), set: (r, d, o) => writes.push([r, d, o]) };
+      const result = await fn(tx);
+      for (const [r, d, o] of writes) await r.set(d, o);
+      return result;
+    },
+  };
+}
+
+const PLANETS = {
+  data: {
+    planet_position: [
+      { name: 'Moon', longitude: 212, rasi: { name: 'Vrischika' } },
+      { name: 'Jupiter', longitude: 95, rasi: { name: 'Karka' } },
+      { name: 'Saturn', longitude: 335, rasi: { name: 'Meena' }, is_retrograde: true },
+    ],
+  },
+};
+
+const GOOD = JSON.stringify({
+  headline: 'A message worth sending',
+  text: 'The Moon sits in your 9th house today. Plans feel bigger than your calendar. A work email may need a clearer answer than you want to give. Someone close could use a call back this evening. Careful with late decisions tonight.',
+  embrace: ['Ask for advice'],
+  release: ['Scrolling in bed'],
+  why: 'Moon in your 9th house: learning and advice.',
+  todo: 'Text one person you learn from.',
+  mood: 'curious',
+  luckyColor: 'teal',
+  luckyNumber: 9,
+  bestTime: '4–6 PM',
+  focus: 'learning and plans',
+});
+
+function deps({ openRouter, gemini } = {}) {
+  const calls = { openRouter: 0, gemini: 0, prokerala: 0 };
+  return {
+    calls,
+    db: fakeDb(),
+    fetchProkeralaJson: async (path) => {
+      calls.prokerala += 1;
+      return path === '/planet-position' ? PLANETS : null;
+    },
+    generateOracleResponse: async () => {
+      calls.openRouter += 1;
+      return openRouter ? openRouter() : GOOD;
+    },
+    generateWithGemini: async () => {
+      calls.gemini += 1;
+      return gemini ? gemini() : GOOD;
+    },
+  };
+}
+
+const DATE = '2026-09-23';
+
+test('one generation per sign: a thousand Pisces readers cost one model call', async () => {
+  const d = deps();
+  const first = await getSharedHoroscope('pisces', DATE, d);
+  for (let i = 0; i < 25; i += 1) {
+    const again = await getSharedHoroscope('pisces', DATE, d);
+    assert.equal(again.text, first.text);
+    assert.equal(again.luckyNumber, first.luckyNumber);
+    assert.equal(again.luckyColor, first.luckyColor);
+    assert.equal(again.bestTime, first.bestTime);
+    assert.deepEqual(again.scores, first.scores);
+  }
+  assert.equal(d.calls.openRouter, 1);
+  assert.equal(d.calls.gemini, 0);
+});
+
+test('the whole zodiac costs exactly 12 generations a day, however often it is read', async () => {
+  const d = deps();
+  for (let round = 0; round < 3; round += 1) {
+    for (const sign of ZODIAC_SIGNS) await getSharedHoroscope(sign, DATE, d);
+  }
+  assert.equal(d.calls.openRouter, 12);
+  // The sky is the only provider call: fetched once, shared by all twelve signs.
+  assert.equal(d.calls.prokerala, 1);
+});
+
+test('every field a reader sees is stored once and served identically', async () => {
+  const d = deps();
+  const r = await getSharedHoroscope('leo', DATE, d);
+  assert.equal(r.headline, 'A message worth sending');
+  assert.equal(r.bestTime, '4–6 PM');
+  assert.equal(r.luckyNumber, 9);
+  assert.deepEqual(r.embrace, ['Ask for advice']);
+  assert.ok(r.scores && typeof r.scores.relationship === 'number', 'percentages come from the shared sky');
+});
+
+test('an incomplete OpenRouter reply falls back to Gemini once', async () => {
+  const d = deps({ openRouter: () => '{"text": "cut off mid'.concat('') });
+  const r = await getSharedHoroscope('aries', DATE, d);
+  assert.equal(r.headline, 'A message worth sending');
+  assert.equal(d.calls.openRouter, 1);
+  assert.equal(d.calls.gemini, 1);
+});
+
+test('an OpenRouter outage falls back to Gemini', async () => {
+  const d = deps({ openRouter: () => { throw new Error('429 rate limited'); } });
+  const r = await getSharedHoroscope('taurus', DATE, d);
+  assert.ok(r && r.text);
+  assert.equal(d.calls.gemini, 1);
+});
+
+test('when every model fails, readers are not turned into a retry storm', async () => {
+  const fail = () => { throw new Error('provider down'); };
+  const d = deps({ openRouter: fail, gemini: fail });
+  assert.equal(await getSharedHoroscope('virgo', DATE, d), null);
+  const callsAfterFailure = d.calls.openRouter + d.calls.gemini;
+  for (let i = 0; i < 50; i += 1) {
+    assert.equal(await getSharedHoroscope('virgo', DATE, d), null);
+  }
+  assert.equal(d.calls.openRouter + d.calls.gemini, callsAfterFailure, 'backoff: no new model calls');
+});

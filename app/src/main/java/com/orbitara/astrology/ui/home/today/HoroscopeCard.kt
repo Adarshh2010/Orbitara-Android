@@ -1,6 +1,17 @@
 package com.orbitara.astrology.ui.home.today
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import kotlin.math.roundToInt
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -140,6 +151,11 @@ fun HoroscopeCard(
             ReceiptLine(text = reading.why)
         }
 
+        if (!reading.isGeneralGuidance && reading.categoryScores.isNotEmpty()) {
+            Spacer(Modifier.height(22.dp))
+            TodayAtAGlance(reading.categoryScores)
+        }
+
         AnimatedVisibility(
             visible = expanded,
             enter = fadeIn(tween(260, delayMillis = 60)) + expandVertically(),
@@ -227,6 +243,7 @@ private fun ReadingDetails(
             if (reading.mood.isNotBlank()) add("Mood" to reading.mood)
             if (reading.luckyColor.isNotBlank()) add("Colour" to reading.luckyColor)
             if (reading.luckyNumber > 0) add("Number" to reading.luckyNumber.toString())
+            if (reading.bestTime.isNotBlank()) add("Best time" to reading.bestTime)
         }
         if (stats.isNotEmpty()) {
             Spacer(Modifier.height(22.dp))
@@ -267,6 +284,73 @@ private fun TendencyColumn(title: String, items: List<String>, modifier: Modifie
                 color = c.ink,
                 modifier = Modifier.padding(bottom = 6.dp),
             )
+        }
+    }
+}
+
+/** The five life areas shown on Home, keyed by the names the server scores them under. */
+private val GLANCE_AREAS = listOf(
+    "relationship" to "Love",
+    "career" to "Work",
+    "finances" to "Money",
+    "health" to "Health",
+    "mind" to "Mind",
+)
+
+/**
+ * Today at a glance: five percentages from the shared reading, each with a thin bar that grows
+ * in once. Tabular figures so the numbers sit in a straight line; one merged TalkBack sentence
+ * instead of fifteen separate stops.
+ */
+@Composable
+private fun TodayAtAGlance(scores: Map<String, Float>) {
+    val c = rememberTodayColors()
+    val motion = LocalMotionPreferences.current
+    val items = GLANCE_AREAS.mapNotNull { (key, label) -> scores[key]?.let { label to it.coerceIn(0f, 1f) } }
+    if (items.isEmpty()) return
+
+    val grow = remember { Animatable(if (motion.reduceMotion) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!motion.reduceMotion) {
+            grow.animateTo(1f, tween(1000, delayMillis = 250, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Today at a glance: " +
+                    items.joinToString { "${it.first} ${(it.second * 100).roundToInt()} percent" }
+            },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items.forEach { (label, value) ->
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "${(value * 100).roundToInt()}%",
+                    style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                    color = c.ink,
+                )
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(c.inkMuted.copy(alpha = 0.18f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(value * grow.value)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(c.gold),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(label, style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted)
+            }
         }
     }
 }

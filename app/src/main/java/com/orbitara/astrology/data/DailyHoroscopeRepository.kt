@@ -346,6 +346,7 @@ object DailyHoroscopeRepository {
             headline = headline,
             embrace = embrace,
             release = release,
+            bestTime = payload["bestTime"]?.jsonPrimitive?.contentOrNull.orEmpty().take(24),
         )
     }
 
@@ -377,11 +378,10 @@ object DailyHoroscopeRepository {
         result: DailyHoroscopeResult,
         signName: String,
     ): DailyHoroscopeResult {
-        val local = LocalEnergyScores.forSign(signName)
-        if (local.isEmpty()) return result
-        val merged = local + result.categoryScores
-        if (merged == result.categoryScores) return result
-        return result.copy(categoryScores = merged)
+        // Percentages come from the shared reading only. Filling gaps from LocalEnergyScores
+        // computed them on each phone from its own clock, so two readers of the same sign could
+        // see different numbers for the same day. No shared scores means no bars, not local ones.
+        return result
     }
 
     /**

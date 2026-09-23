@@ -232,6 +232,7 @@ object UserManager {
                 release = jsonObj.optJSONArray("release")?.let { arr ->
                     List(arr.length()) { idx -> arr.optString(idx) }.filter { it.isNotBlank() }
                 } ?: emptyList(),
+                bestTime = jsonObj.optString("bestTime", ""),
             )
         } catch (e: Exception) {
             null
@@ -263,6 +264,7 @@ object UserManager {
             if (result.headline.isNotBlank()) put("headline", result.headline)
             if (result.embrace.isNotEmpty()) put("embrace", org.json.JSONArray(result.embrace))
             if (result.release.isNotEmpty()) put("release", org.json.JSONArray(result.release))
+            if (result.bestTime.isNotBlank()) put("bestTime", result.bestTime)
         }.toString()
         val lang = getSelectedLanguage(context)
         getPrefs(context).edit().putString("horoscope_v2_${signName}_${dateKey}_$lang", jsonStr).apply()

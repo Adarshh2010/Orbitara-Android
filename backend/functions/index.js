@@ -985,7 +985,18 @@ const horoscopeDeps = {
   verifyAuthenticatedRequest,
   perUserLimiter: apiLimiter,
   fetchProkeralaJson: astrologyService.fetchProkeralaJson,
-  generateOracleResponse: aiService.generateOracleResponse
+  generateOracleResponse: aiService.generateOracleResponse,
+  // Second route for the daily reading: Gemini with JSON output enforced, used when the
+  // first route returns something that is not a complete reading.
+  generateWithGemini: (prompt, systemOverride) => aiService.callGemini({
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    systemInstruction: { parts: [{ text: systemOverride }] },
+    generationConfig: {
+      temperature: 0.7,
+      maxOutputTokens: pricing.MAX_OUTPUT_TOKENS.horoscope || 900,
+      responseMimeType: 'application/json',
+    },
+  }, 'daily-horoscope-json'),
 };
 
 registerDailyHoroscopeRoutes(app, horoscopeDeps);
