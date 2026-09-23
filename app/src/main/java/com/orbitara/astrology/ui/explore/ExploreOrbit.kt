@@ -37,6 +37,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -94,6 +97,7 @@ internal fun TonightCard(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     mercury: MercuryStatus? = null,
+    live: LiveSky? = null,
 ) {
     val c = rememberTodayColors()
     Column(modifier.padding(horizontal = 20.dp)) {
@@ -105,10 +109,15 @@ internal fun TonightCard(
                 .padding(vertical = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OrbitRing(planets = planets.orEmpty(), modifier = Modifier.size(136.dp))
+            OrbitRing(
+                planets = planets.orEmpty(),
+                ascendant = live?.ascendant,
+                upNow = live?.upNow.orEmpty(),
+                modifier = Modifier.size(136.dp),
+            )
             Spacer(Modifier.width(22.dp))
             Column(Modifier.weight(1f)) {
-                Mark("Tonight")
+                Mark(live?.let { momentLabel(it.now) } ?: "Tonight")
                 Spacer(Modifier.height(8.dp))
                 when {
                     planets == null && unavailableReason == null -> SkeletonLines(lines = 3, lineHeight = 16, lastLineFraction = 0.6f)
@@ -123,7 +132,7 @@ internal fun TonightCard(
                     }
                     else -> {
                         val ordered = remember(planets) { WesternSky.ordered(planets) }
-                        ordered.take(3).forEach { p ->
+                        ordered.take(2).forEach { p ->
                             Text(
                                 text = WesternSky.displayName(p.name) + " in " + WesternSky.sign(p),
                                 style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 26.sp),
@@ -131,6 +140,13 @@ internal fun TonightCard(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                        }
+                        live?.moon?.let { m ->
+                            Text(moonLine(m), style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp), color = c.inkSecondary)
+                        }
+                        if (live?.ascendant != null) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(upNowLine(live.upNow), style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp), color = c.inkSecondary)
                         }
                         Spacer(Modifier.height(8.dp))
                         Text("All planets  \u2192", style = TodayCaption.copy(fontSize = 13.sp), color = c.inkSecondary)
@@ -187,7 +203,7 @@ internal fun TonightCard(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = eventWhen(nextEvent).replaceFirstChar { it.lowercase() } + "  \u2192",
+                    text = (live?.let { liveWhen(nextEvent, it.now) } ?: eventWhen(nextEvent).replaceFirstChar { it.lowercase() }) + "  \u2192",
                     style = TodayCaption.copy(fontSize = 12.sp),
                     color = c.inkMuted,
                 )
@@ -198,11 +214,21 @@ internal fun TonightCard(
 }
 
 /**
- * The zodiac as a ring: twelve divisions, Aries at the left like a chart, and each planet
- * at its real Western longitude. The planets travel into place once when it first appears.
+ * The zodiac as a ring, turned to this reader's horizon at this minute.
+ *
+ * Like a birth chart for right now: the sign rising in the east sits at nine o'clock and the
+ * horizon runs straight across. The ring turns a quarter of a degree a minute, one full turn
+ * a day, so opening Explore at breakfast and again at night shows a different sky. Planets
+ * above the horizon are drawn solid; those below it, faint. Before the location is known the
+ * ring is drawn with Aries at nine o'clock and every planet solid.
  */
 @Composable
-internal fun OrbitRing(planets: List<PlanetPosition>, modifier: Modifier = Modifier) {
+internal fun OrbitRing(
+    planets: List<PlanetPosition>,
+    modifier: Modifier = Modifier,
+    ascendant: Double? = null,
+    upNow: Set<String> = emptySet(),
+) {
     val c = rememberTodayColors()
     val motion = LocalMotionPreferences.current
     val measurer = rememberTextMeasurer()
@@ -212,20 +238,31 @@ internal fun OrbitRing(planets: List<PlanetPosition>, modifier: Modifier = Modif
             settle.animateTo(1f, tween(1400, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
         }
     }
+    // Continuous rotation: each new minute moves the ring by the shortest way round, so the
+    // daily wrap from 359° to 0° never spins it backwards.
+    val turn = remember { Animatable(ascendant?.toFloat() ?: 0f) }
+    LaunchedEffect(ascendant) {
+        val target = ascendant?.toFloat() ?: return@LaunchedEffect
+        val delta = ((target - turn.value) % 360f + 540f) % 360f - 180f
+        if (motion.reduceMotion) turn.snapTo(turn.value + delta)
+        else turn.animateTo(turn.value + delta, tween(if (abs(delta) > 20f) 1200 else 900, easing = CubicBezierEasing(0.33f, 0f, 0.2f, 1f)))
+    }
     val bodies = remember(planets) {
         WesternSky.ordered(planets).mapNotNull { p -> WesternSky.tropical(p)?.let { p to it } }
     }
+    val knowHorizon = ascendant != null
     val glyphStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 11.sp, color = c.ink)
     val sunMoonStyle = glyphStyle.copy(fontSize = 13.sp)
-    Canvas(modifier.semantics { contentDescription = "Where the planets are tonight" }) {
+    Canvas(modifier.semantics { contentDescription = "Where the planets are right now" }) {
         val r = size.minDimension / 2f
         val center = Offset(size.width / 2f, size.height / 2f)
         val hair = 0.8.dp.toPx()
-        // Rings and the twelve sign divisions.
+        val asc = turn.value.toDouble()
+        fun at(lon: Double) = angleFor(lon - asc)
         drawCircle(c.ink.copy(alpha = 0.55f), r - hair, center, style = Stroke(hair))
         drawCircle(c.ink.copy(alpha = 0.22f), r * 0.62f, center, style = Stroke(hair))
         for (i in 0 until 12) {
-            val a = angleFor(i * 30.0)
+            val a = at(i * 30.0)
             drawLine(
                 c.ink.copy(alpha = 0.22f),
                 center + Offset(cos(a) * r * 0.62f, -sin(a) * r * 0.62f),
@@ -233,25 +270,26 @@ internal fun OrbitRing(planets: List<PlanetPosition>, modifier: Modifier = Modif
                 hair,
             )
         }
-        // Planets: a point on the outer ring and the glyph just inside it. Bodies within a few
-        // degrees of each other step inward so their glyphs never sit on top of one another.
+        if (knowHorizon) {
+            // The horizon: a rule straight across, a little past the ring on both sides.
+            drawLine(c.ink.copy(alpha = 0.45f), Offset(center.x - r - 4.dp.toPx(), center.y), Offset(center.x + r + 4.dp.toPx(), center.y), hair)
+        }
         val placed = mutableListOf<Double>()
         bodies.forEach { (p, lon) ->
             val crowd = placed.count { abs(((it - lon + 540) % 360) - 180) < 9 }
             placed += lon
-            // Travel in from Aries on first show.
-            val shown = lon * settle.value
-            val a = angleFor(shown)
-            val onRing = center + Offset(cos(a) * (r - hair), -sin(a) * (r - hair))
             val key = p.name.lowercase()
+            val lit = !knowHorizon || key in upNow
+            val alpha = if (lit) 1f else 0.38f
+            val a = at(asc + (lon - asc) * settle.value)
+            val onRing = center + Offset(cos(a) * (r - hair), -sin(a) * (r - hair))
             val big = key == "sun" || key == "moon"
-            drawCircle(c.ink, if (big) 2.6.dp.toPx() else 1.8.dp.toPx(), onRing)
+            drawCircle(c.ink, if (big) 2.6.dp.toPx() else 1.8.dp.toPx(), onRing, alpha = alpha)
             val gr = r * (0.80f - 0.13f * crowd).coerceAtLeast(0.30f)
-            val at = center + Offset(cos(a) * gr, -sin(a) * gr)
+            val g = center + Offset(cos(a) * gr, -sin(a) * gr)
             val layout = measurer.measure(WesternSky.symbol(p.name), if (big) sunMoonStyle else glyphStyle)
-            drawText(layout, topLeft = at - Offset(layout.size.width / 2f, layout.size.height / 2f), alpha = settle.value)
+            drawText(layout, topLeft = g - Offset(layout.size.width / 2f, layout.size.height / 2f), alpha = settle.value * alpha)
         }
-        // A small open circle at the centre: the observer.
         drawCircle(c.ink.copy(alpha = 0.55f), 2.2.dp.toPx(), center, style = Stroke(hair))
     }
 }
@@ -351,10 +389,14 @@ internal object FeaturePlates {
 /** Three columns. Every feature in one place, each with its figure, name and what it does. */
 @Composable
 internal fun FeatureGrid(features: List<ExploreFeature>, modifier: Modifier = Modifier) {
+    val motion = LocalMotionPreferences.current
+    // Once per app session the figures arrive one after another, reading order.
+    val play = remember { !motion.reduceMotion && !ExploreEntrance.played }
+    LaunchedEffect(Unit) { ExploreEntrance.played = true }
     Column(modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
-        features.chunked(3).forEach { row ->
+        features.chunked(3).forEachIndexed { rowIndex, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                row.forEach { f -> FeatureTile(f, Modifier.weight(1f)) }
+                row.forEachIndexed { col, f -> FeatureTile(f, Modifier.weight(1f), order = if (play) rowIndex * 3 + col else -1) }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -362,11 +404,27 @@ internal fun FeatureGrid(features: List<ExploreFeature>, modifier: Modifier = Mo
 }
 
 @Composable
-private fun FeatureTile(f: ExploreFeature, modifier: Modifier) {
+private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1) {
     val c = rememberTodayColors()
     val ink = if (c.isDark) Color(0xFFEDE3D0) else Color(0xFF4A3828)
+    val appear = remember { Animatable(if (order < 0) 1f else 0f) }
+    LaunchedEffect(order) {
+        if (order >= 0) {
+            kotlinx.coroutines.delay(120L + order * 60L)
+            appear.animateTo(1f, tween(520, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
+        }
+    }
+    // Depth: the figure sits a little behind its caption, drifting against the scroll by a
+    // few pixels depending on where the tile is on screen.
+    val window = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val y = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     Column(
         modifier = modifier
+            .onGloballyPositioned { y.floatValue = it.positionInWindow().y }
+            .graphicsLayer {
+                alpha = appear.value
+                translationY = (1f - appear.value) * 14.dp.toPx()
+            }
             .pressable(role = Role.Button, onClick = f.onClick)
             .semantics { contentDescription = f.title + ", " + f.hint + if (f.isPro) ", Pro" else "" }
             .padding(vertical = 4.dp),
@@ -382,7 +440,13 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier) {
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.BottomCenter,
                 alpha = if (c.isDark) 0.9f else 0.92f,
-                modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 3.dp)
+                    .graphicsLayer {
+                        val centre = window.dp.toPx() / 2f
+                        translationY = ((y.floatValue - centre) * -0.035f).coerceIn(-10.dp.toPx(), 10.dp.toPx())
+                    },
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -414,6 +478,8 @@ internal fun SignsRow(
     signs: List<ZodiacSign>,
     userSignName: String?,
     onOpen: (Int) -> Unit,
+    moonSign: String? = null,
+    sunSign: String? = null,
 ) {
     val c = rememberTodayColors()
     val ink = if (c.isDark) Color(0xFFEDE3D0) else Color(0xFF4A3828)
@@ -455,17 +521,32 @@ internal fun SignsRow(
                 Spacer(Modifier.height(10.dp))
                 Text(sign.name, style = OrbitaraRitual.copy(fontSize = 15.sp, lineHeight = 19.sp), color = c.ink, maxLines = 1)
                 Spacer(Modifier.height(2.dp))
+                val moonHere = sign.name.equals(moonSign, ignoreCase = true)
+                val season = sign.name.equals(sunSign, ignoreCase = true)
                 Text(
-                    text = if (mine) "YOU" else sign.dateRange,
+                    text = when {
+                        mine -> "YOU"
+                        moonHere -> "\u263D Moon here now"
+                        season -> "\u2609 In season"
+                        else -> sign.dateRange
+                    },
                     style = TodayCaption.copy(
                         fontSize = 10.sp,
                         letterSpacing = if (mine) 1.4.sp else 0.sp,
                         fontWeight = if (mine) FontWeight.SemiBold else FontWeight.Normal,
                     ),
-                    color = if (mine) c.ink else c.inkMuted,
+                    color = if (mine || moonHere || season) c.ink else c.inkMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (mine && (moonHere || season)) {
+                    Text(
+                        text = if (moonHere) "\u263D Moon here now" else "\u2609 In season",
+                        style = TodayCaption.copy(fontSize = 10.sp),
+                        color = c.ink,
+                        maxLines = 1,
+                    )
+                }
                 if (mine) {
                     Spacer(Modifier.height(5.dp))
                     Box(Modifier.width(22.dp).height(1.dp).background(c.ink))
@@ -485,4 +566,9 @@ internal fun ExploreLabel(text: String, modifier: Modifier = Modifier) {
         color = c.ink,
         modifier = modifier.padding(horizontal = 20.dp),
     )
+}
+
+/** Whether the tool figures have already made their entrance this session. */
+internal object ExploreEntrance {
+    @Volatile var played: Boolean = false
 }
