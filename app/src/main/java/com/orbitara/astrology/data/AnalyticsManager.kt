@@ -332,6 +332,7 @@ object AnalyticsManager {
         Subscription("subscription"),
         NatalChart("natal_chart"),
         CompatibilityReport("compatibility_report"),
+        YearForecast("year_forecast_2027"),
         CreditPack("credit_pack"),
 
         // Deliberately no `Tarot` entry. Tarot sells the subscription — same product, same

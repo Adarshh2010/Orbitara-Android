@@ -112,6 +112,10 @@ class BillingManager(context: Context) {
      * localised store price, not a hardcoded "$5".
      */
     private val _compatibilityReportPackage = MutableStateFlow<Package?>(null)
+
+    /** The one-time "Your 2027" report, resolved from RevenueCat, for its localised price. */
+    private val _forecast2027Package = MutableStateFlow<Package?>(null)
+    val forecast2027Package: StateFlow<Package?> = _forecast2027Package.asStateFlow()
     val compatibilityReportPackage: StateFlow<Package?> = _compatibilityReportPackage.asStateFlow()
 
     /**
@@ -341,6 +345,8 @@ class BillingManager(context: Context) {
                     findPackage(offerings, SubscriptionManager.NATAL_CHART_PRODUCT_ID)
                 _compatibilityReportPackage.value =
                     findPackage(offerings, SubscriptionManager.COMPAT_REPORT_PRODUCT_ID)
+                _forecast2027Package.value =
+                    findPackage(offerings, SubscriptionManager.FORECAST_2027_PRODUCT_ID)
                 if (com.orbitara.astrology.BuildConfig.DEBUG) {
                     android.util.Log.d("BillingManager",
                         "Resolved: natalChart=${_natalChartPackage.value?.product?.id ?: "NULL"} " +
@@ -444,6 +450,52 @@ class BillingManager(context: Context) {
                 override fun onError(error: PurchasesError, userCancelled: Boolean) {
                     reportPurchaseFailure(
                         SubscriptionManager.NATAL_CHART_PRODUCT_ID, error, userCancelled
+                    )
+                }
+            }
+        )
+    }
+
+    /**
+     * Buy the one-time "Your 2027" report.
+     *
+     * The paywall used to call [SubscriptionManager.unlockForecast2027] straight from its
+     * button: a $14.99 report granted to anyone who tapped, with no checkout at all. It now
+     * goes through the store like the natal chart, and the unlock follows the receipt.
+     */
+    fun purchaseForecast2027() {
+        val surface = AnalyticsManager.PaywallSurface.YearForecast
+        val activity = currentActivity()
+        if (activity == null) {
+            failBeforeCheckout(surface, "Couldn't open checkout. Please reopen the app and try again.")
+            return
+        }
+        val pkg = _forecast2027Package.value
+        if (pkg == null) {
+            refreshOfferings()
+            failBeforeCheckout(surface, "Your 2027 isn't available for purchase right now. Please try again shortly.")
+            return
+        }
+
+        beginPurchase(surface)
+        AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+        Purchases.sharedInstance.purchase(
+            purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
+            callback = object : PurchaseCallback {
+                override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
+                    handleCustomerInfo(customerInfo)
+                    // Same reasoning as the natal chart: a completed transaction is paid for,
+                    // even if RevenueCat's view of it lags by a moment.
+                    SubscriptionManager.activateForecast2027()
+                    CloudBackupManager.autoSync(appContext)
+                    _purchaseState.value = _purchaseState.value.copy(
+                        result = PurchaseResult.Success("Your 2027 is unlocked — yours to keep.")
+                    )
+                }
+
+                override fun onError(error: PurchasesError, userCancelled: Boolean) {
+                    reportPurchaseFailure(
+                        SubscriptionManager.FORECAST_2027_PRODUCT_ID, error, userCancelled
                     )
                 }
             }
@@ -666,6 +718,18 @@ class BillingManager(context: Context) {
             .firstNotNullOfOrNull { id -> customerInfo.entitlements[id] }
         if (chartEntitlement?.isActive == true) {
             SubscriptionManager.activateNatalChart()
+        }
+
+        // "Your 2027" is a non-consumable one-time product. It is granted from the verified
+        // transaction list (or an entitlement, if the dashboard attaches one), so a reinstall
+        // restores it. Only ever grants, like the chart.
+        val ownsForecast = customerInfo.nonSubscriptionTransactions.any {
+            it.productIdentifier.substringBefore(':') == SubscriptionManager.FORECAST_2027_PRODUCT_ID
+        } || customerInfo.entitlements.active.values.any {
+            it.productIdentifier.substringBefore(':') == SubscriptionManager.FORECAST_2027_PRODUCT_ID
+        }
+        if (ownsForecast) {
+            SubscriptionManager.activateForecast2027()
         }
 
         // Extra compatibility reports are consumables, so they never appear as an active
