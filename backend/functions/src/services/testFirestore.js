@@ -95,6 +95,13 @@ function createFirestoreFake(seed = {}) {
           data: () => (data === undefined ? undefined : { ...data }),
         };
       },
+      // A plain (non-transactional) write, as `ref.set(data, {merge})` does in production.
+      async set(data, options) {
+        stats.writes += 1;
+        const existing = store.get(path);
+        const base = options && options.merge && existing !== undefined ? { ...existing } : {};
+        store.set(path, materialize(base, data, new Date('2026-09-05T00:00:00.000Z')));
+      },
     };
   }
 

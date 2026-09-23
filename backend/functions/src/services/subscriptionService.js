@@ -4,7 +4,8 @@ const {
   PRO_MONTHLY_PRODUCT,
   PRO_ANNUAL_PRODUCT,
   COMPATIBILITY_PRODUCT,
-  NATAL_CHART_PRODUCT
+  NATAL_CHART_PRODUCT,
+  FORECAST_2027_PRODUCT
 } = require('../constants');
 const { grantQuestions, initializeUserDocSafe } = require('./questionService');
 
@@ -143,6 +144,14 @@ async function reconcileRevenueCatUser(uid) {
             });
           }
         });
+      } else if (pId === FORECAST_2027_PRODUCT) {
+        // One-time unlock of "Your 2027". Idempotent: setting true twice is a no-op.
+        await db.runTransaction(async (t) => {
+          t.update(userRef, {
+            forecast2027Unlocked: true,
+            updatedAt: FieldValue.serverTimestamp()
+          });
+        });
       } else if (pId === NATAL_CHART_PRODUCT) {
         await db.runTransaction(async (t) => {
            t.update(userRef, {
@@ -166,6 +175,20 @@ async function reconcileRevenueCatUser(uid) {
     await db.runTransaction(async (t) => {
       t.update(userRef, {
         natalChartUnlocked: true,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+    });
+  }
+
+  const FORECAST_2027_ENTITLEMENT_IDS = (process.env.FORECAST_2027_ENTITLEMENT_ID || 'forecast_2027')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (findEntitlement(subscriber.entitlements, FORECAST_2027_ENTITLEMENT_IDS)) {
+    await db.runTransaction(async (t) => {
+      t.update(userRef, {
+        forecast2027Unlocked: true,
         updatedAt: FieldValue.serverTimestamp()
       });
     });

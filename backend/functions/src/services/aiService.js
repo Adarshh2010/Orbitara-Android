@@ -107,7 +107,19 @@ function openRouterCandidates(modelId) {
   return won ? [won, ...ladder.filter((m) => m !== won)] : ladder;
 }
 
-async function callOpenRouter(modelId, prompt, systemOverride, maxTokens = 1500) {
+/**
+ * `options` is optional and every field in it defaults to the historical behaviour, so the
+ * four-argument callers are unchanged:
+ *   - temperature (default 0.7)
+ *   - jsonMode: sends `response_format: {type: 'json_object'}` (default false)
+ *   - timeoutMs (default 45 000)
+ *   - returnUsage: resolves to `{ text, usage }` instead of the text, where `usage` is
+ *     OpenRouter's `{ prompt_tokens, completion_tokens }` or null when it sent none.
+ */
+async function callOpenRouter(modelId, prompt, systemOverride, maxTokens = 1500, options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const temperature = Number.isFinite(opts.temperature) ? opts.temperature : 0.7;
+  const timeoutMs = Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0 ? opts.timeoutMs : 45_000;
   const openrouterKey = process.env.OPENROUTER_API_KEY;
   if (!openrouterKey) throw new Error('OpenRouter API Key missing');
 
@@ -133,9 +145,10 @@ async function callOpenRouter(modelId, prompt, systemOverride, maxTokens = 1500)
         model: candidate,
         messages,
         max_tokens: maxTokens,
-        temperature: 0.7
+        temperature,
+        ...(opts.jsonMode ? { response_format: { type: 'json_object' } } : {}),
       }),
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
 
     // 404 means the id does not exist; 400 is how OpenRouter reports an invalid model
@@ -164,6 +177,13 @@ async function callOpenRouter(modelId, prompt, systemOverride, maxTokens = 1500)
     if (openRouterResolved[modelId] !== candidate) {
       console.log(`[openrouter] tier '${modelId}' resolved to '${candidate}'`);
       openRouterResolved[modelId] = candidate;
+    }
+    if (opts.returnUsage) {
+      const u = data.usage;
+      const usage = u && Number.isFinite(u.prompt_tokens) && Number.isFinite(u.completion_tokens)
+        ? { prompt_tokens: u.prompt_tokens, completion_tokens: u.completion_tokens }
+        : null;
+      return { text: text.trim(), usage };
     }
     return text.trim();
   }
