@@ -12,6 +12,7 @@ with its source and licence, so the app is safe at Play review and for later aud
 - Source: Johannes Hevelius, *Firmamentum Sobiescianum sive Uranographia* (Gdańsk, 1690). Public domain.
 - Scans: U.S. Naval Observatory / Space Telescope Science Institute (U.S. government works), as cleaned for the
   Stellarium Hevelius sky culture by Mark Crossley; taken from github.com/mdoege/Hevelius-Stellarium.
+- Required credit line (show in the app's About/credits): "Hevelius images courtesy of U.S. Naval Observatory and the Space Telescope Science Institute."
 - Processing: converted to single-channel alpha masks (night: figure light; day: engraved line ink), 720px, WebP.
 - paper_grain.webp: generated noise tile, original.
 

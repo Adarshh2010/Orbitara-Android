@@ -81,20 +81,23 @@ enum class ReportPage(
 class ReportTheme(
     val stock: PosterStock,
     val page: ReportPage,
-    val accentPrimary: Int = stock.accent,
-    val accentSecondary: Int = if (stock == PosterStock.Ivory) 0xFF9C4A57.toInt() else 0xFFD98FA0.toInt(),
+    val accentPrimary: Int = if (stock == PosterStock.Ivory) IVORY_ACCENT else NIGHT_ACCENT,
+    /** The "care" accent: a muted brick on Ivory, a dusty rose on Midnight. Never bright. */
+    val accentSecondary: Int = if (stock == PosterStock.Ivory) 0xFF8E4B40.toInt() else 0xFFC28E84.toInt(),
 ) {
-    val paper: Int get() = stock.paper
-    val ink: Int get() = stock.ink
-    val subtle: Int get() = stock.subtle
+    // The report palette is tuned for long reading and differs slightly from the poster's
+    // PosterStock values: warmer paper, softer ink, never pure black or pure white.
     val onLight: Boolean get() = stock == PosterStock.Ivory
+    val paper: Int get() = if (onLight) IVORY_PAPER else NIGHT_PAPER
+    val ink: Int get() = if (onLight) IVORY_INK else NIGHT_INK
+    val subtle: Int get() = if (onLight) IVORY_SUBTLE else NIGHT_SUBTLE
 
-    /** Hairline rules and box borders. Deliberately low contrast; structure, not decoration. */
-    val rule: Int get() = blend(ink, paper, if (onLight) 0.78f else 0.72f)
+    /** Hairline rules. Deliberately low contrast; structure, not decoration. */
+    val rule: Int get() = blend(ink, paper, if (onLight) 0.80f else 0.76f)
 
-    /** Fill for callout and card backgrounds. */
-    val cardFill: Int get() = blend(accentPrimary, paper, 0.94f)
-    val cardFillWarn: Int get() = blend(accentSecondary, paper, 0.94f)
+    /** Barely-there wash behind callouts and cards; the hairline does the marking. */
+    val cardFill: Int get() = blend(accentPrimary, paper, if (onLight) 0.965f else 0.955f)
+    val cardFillWarn: Int get() = blend(accentSecondary, paper, if (onLight) 0.965f else 0.955f)
 
     // ── Type ──────────────────────────────────────────────────────────────────
     //
@@ -105,15 +108,22 @@ class ReportTheme(
     val serif: Typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
     val serifBold: Typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
     val serifItalic: Typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
-    val sans: Typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-    val sansBold: Typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+
+    /** Cormorant Garamond (platform serif if unavailable): titles, headings, pull quotes. */
+    val display: Typeface = ReportArt.display()
+
+    /** DM Sans (platform sans if unavailable): eyebrows, labels, folios. */
+    val sans: Typeface = ReportArt.sans()
+    val sansBold: Typeface = Typeface.create(sans, Typeface.BOLD)
 
     private val s: Float get() = page.scale
 
-    val sizeDisplay: Float get() = 40f * s
-    val sizeTitle: Float get() = 26f * s
-    val sizeSection: Float get() = 19f * s
-    val sizeSub: Float get() = 15f * s
+    // Display sizes run a step larger than the old serif scale: Cormorant's small x-height
+    // sets optically smaller than the body serif at the same point size.
+    val sizeDisplay: Float get() = 46f * s
+    val sizeTitle: Float get() = 28f * s
+    val sizeSection: Float get() = 22f * s
+    val sizeSub: Float get() = 16.5f * s
     val sizeLead: Float get() = 13f * s
     val sizeBody: Float get() = 11f * s
     val sizeSmall: Float get() = 9.5f * s
@@ -147,9 +157,12 @@ class ReportTheme(
     fun bodyPaint(color: Int = ink): Paint = paint(sizeBody, serif, color)
     fun leadPaint(): Paint = paint(sizeLead, serif, blend(ink, paper, 0.06f))
     fun eyebrowPaint(color: Int = accentPrimary): Paint =
-        paint(sizeMicro, sansBold, color, letterSpacingEm = 0.18f)
-    fun sectionPaint(): Paint = paint(sizeSection, serifBold, ink)
-    fun subPaint(): Paint = paint(sizeSub, serifBold, ink)
+        paint(sizeMicro, sans, color, letterSpacingEm = 0.22f)
+    fun sectionPaint(): Paint = paint(sizeSection, display, ink)
+    fun subPaint(): Paint = paint(sizeSub, display, ink)
+    fun pullQuotePaint(): Paint = paint(sizeLead * 1.42f, display, blend(ink, accentPrimary, 0.35f))
+    fun displayPaint(size: Float, color: Int = ink, align: Paint.Align = Paint.Align.LEFT): Paint =
+        paint(size, display, color, align = align)
     fun smallPaint(color: Int = subtle): Paint = paint(sizeSmall, sans, color)
     fun italicPaint(color: Int = subtle): Paint = paint(sizeBody, serifItalic, color)
 
@@ -166,6 +179,15 @@ class ReportTheme(
     }
 
     companion object {
+        private val IVORY_PAPER = 0xFFF5EFE3.toInt()
+        private val IVORY_INK = 0xFF1C1915.toInt()
+        private val IVORY_SUBTLE = 0xFF6A6152.toInt()
+        private val IVORY_ACCENT = 0xFF8A6A25.toInt()
+        private val NIGHT_PAPER = 0xFF0E0F14.toInt()
+        private val NIGHT_INK = 0xFFEDE6D8.toInt()
+        private val NIGHT_SUBTLE = 0xFF9C958A.toInt()
+        private val NIGHT_ACCENT = 0xFFC9A45C.toInt()
+
         /** Mix [a] toward [b] by [t] in 0..1. */
         fun blend(a: Int, b: Int, t: Float): Int {
             val u = t.coerceIn(0f, 1f)
