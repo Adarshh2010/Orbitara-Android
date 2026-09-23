@@ -1705,7 +1705,7 @@ private fun YearForecastCallout(onClick: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "28-page master annual guide · Real ephemeris · $14.99",
+                text = "Your year, month by month, from the real sky",
                 style = MaterialTheme.typography.bodySmall,
                 color = LabelSecondary,
             )
@@ -1748,7 +1748,7 @@ private fun CompatibilityReportCallout(onClick: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "30-page bespoke relationship blueprint · $9.99",
+                text = "Two charts read together, as a keepsake PDF",
                 style = MaterialTheme.typography.bodySmall,
                 color = LabelSecondary,
             )
