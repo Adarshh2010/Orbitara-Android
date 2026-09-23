@@ -63,6 +63,7 @@ fun ExploreScreen(
     onNavigateToTarot: () -> Unit = {},
     onNavigateToNatalWheel: () -> Unit = {},
     onNavigateToOrba: () -> Unit = {},
+    onNavigateToJournal: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val sign = userProfile.zodiacSign
@@ -224,44 +225,73 @@ fun ExploreScreen(
                 BigThreeRow(bigThree = b)
             }
 
-            // ── Every tool, one grid ──
-            Spacer(Modifier.height(40.dp))
-            ExploreLabel("Readings and tools")
-            Spacer(Modifier.height(22.dp))
-            FeatureGrid(
-                features = listOfNotNull(
-                    ExploreFeature("Tarot", "Draw a card", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot),
-                    ExploreFeature("Vedic chart", "Your Kundali", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
-                    if (sign != null) ExploreFeature("Compatibility", "Love and friends", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, onClick = { showCompatibility = true }) else null,
-                    ExploreFeature("Palm reading", "Scan your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }),
-                    ExploreFeature(
-                        "Numerology", "Life path", FeaturePlates.numerology.first, FeaturePlates.numerology.second, isPro = true,
-                        onClick = {
-                            if (isPremium) showSoulMetrics = true
-                            else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology"))
-                        },
+            // ── The tools, in four plain groups ──
+            // Four questions a reader arrives with: what does my chart say, what about us,
+            // give me a reading, and help me slow down. Each group says in one line what it
+            // is for, and every feature sits under its own engraved figure.
+            val intimacyTool = ExploreFeature(
+                "Intimacy", "How you love", FeaturePlates.intimacy.first, FeaturePlates.intimacy.second, isPro = true,
+                onClick = {
+                    haptic.play(HapticFeedbackType.Medium)
+                    if (isPremium) {
+                        SubscriptionManager.autoSubmitQuestion.value = "What is my biggest vulnerability in intimacy?"
+                        SubscriptionManager.autoCategory.value = "Love"
+                        onNavigateToAsk()
+                    } else {
+                        SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy Inquiry"))
+                    }
+                },
+            )
+            val groups = listOf(
+                ExploreGroup(
+                    title = "Your chart",
+                    line = "What the sky looked like when you were born, and what the year ahead holds.",
+                    features = listOf(
+                        ExploreFeature("Vedic chart", "Your Kundali", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
+                        ExploreFeature(
+                            "Year ahead", "2027 forecast", FeaturePlates.yearAhead.first, FeaturePlates.yearAhead.second,
+                            onClick = { SubscriptionManager.showForecast2027Paywall.value = true },
+                        ),
                     ),
-                    ExploreFeature(
-                        "Year ahead", "2027 forecast", FeaturePlates.yearAhead.first, FeaturePlates.yearAhead.second,
-                        onClick = { SubscriptionManager.showForecast2027Paywall.value = true },
+                ),
+                ExploreGroup(
+                    title = "Love and connection",
+                    line = "How you fit with the people who matter to you.",
+                    features = listOfNotNull(
+                        if (sign != null) ExploreFeature("Compatibility", "Love and friends", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, onClick = { showCompatibility = true }) else null,
+                        intimacyTool,
                     ),
-                    ExploreFeature(
-                        "Intimacy", "How you love", FeaturePlates.intimacy.first, FeaturePlates.intimacy.second, isPro = true,
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Medium)
-                            if (isPremium) {
-                                SubscriptionManager.autoSubmitQuestion.value = "What is my biggest vulnerability in intimacy?"
-                                SubscriptionManager.autoCategory.value = "Love"
-                                onNavigateToAsk()
-                            } else {
-                                SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy Inquiry"))
-                            }
-                        },
+                ),
+                ExploreGroup(
+                    title = "Readings",
+                    line = "Cards, palms and numbers, for when you want a different angle.",
+                    features = listOf(
+                        ExploreFeature("Tarot", "Draw a card", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot),
+                        ExploreFeature("Palm reading", "Scan your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }),
+                        ExploreFeature(
+                            "Numerology", "Life path", FeaturePlates.numerology.first, FeaturePlates.numerology.second, isPro = true,
+                            onClick = {
+                                if (isPremium) showSoulMetrics = true
+                                else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology"))
+                            },
+                        ),
                     ),
-                    ExploreFeature("Orba", "60-second reset", FeaturePlates.orba.first, FeaturePlates.orba.second, onClick = onNavigateToOrba),
-                    ExploreFeature("Sound", "Calm frequencies", FeaturePlates.sound.first, FeaturePlates.sound.second, onClick = { showSoundSanctuary = true }),
+                ),
+                ExploreGroup(
+                    title = "Orbitara Wellness",
+                    line = "Quiet places to rest your mind. No charts, no predictions.",
+                    wellness = true,
+                    features = listOf(
+                        ExploreFeature("Orba", "A 60-second reset", FeaturePlates.orba.first, FeaturePlates.orba.second, onClick = onNavigateToOrba),
+                        ExploreFeature("Sound", "Calm frequencies", FeaturePlates.sound.first, FeaturePlates.sound.second, onClick = { showSoundSanctuary = true }),
+                        ExploreFeature("Journal", "Write it down", FeaturePlates.journal.first, FeaturePlates.journal.second, onClick = onNavigateToJournal),
+                    ),
                 ),
             )
+            groups.forEach { group ->
+                Spacer(Modifier.height(40.dp))
+                ExploreGroupSection(group)
+            }
 
             // ── The twelve signs ──
             Spacer(Modifier.height(44.dp))
