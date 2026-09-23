@@ -200,6 +200,8 @@ fun ExploreScreen(
             val mercury by produceState<MercuryStatus?>(initialValue = null, todayKey) {
                 value = runCatching { mercuryStatus() }.getOrNull()
             }
+            val livePlanets = if (hasLiveTransitData && rawPlanets.isNotEmpty()) rawPlanets else null
+            val live = rememberLiveSky(userProfile.birthPlace, livePlanets)
             TonightCard(
                 planets = if (hasLiveTransitData && rawPlanets.isNotEmpty()) rawPlanets else if (transitError != null) emptyList() else null,
                 unavailableReason = transitError,
@@ -209,6 +211,7 @@ fun ExploreScreen(
                 onOpenEvents = { showEventsSheet = true },
                 onRetry = { isRefreshing = true },
                 mercury = mercury,
+                live = live,
             )
             bigThree?.let { b ->
                 BigThreeRow(bigThree = b)
@@ -261,6 +264,9 @@ fun ExploreScreen(
                 signs = zodiacSigns,
                 userSignName = sign?.name,
                 onOpen = { selectedZodiacIndex = it },
+                moonSign = live.moon?.moonSignWestern?.takeIf { it.isNotBlank() }
+                    ?: livePlanets?.firstOrNull { it.name.equals("Moon", ignoreCase = true) }?.let { WesternSky.sign(it) },
+                sunSign = livePlanets?.firstOrNull { it.name.equals("Sun", ignoreCase = true) }?.let { WesternSky.sign(it) },
             )
 
             Spacer(modifier = Modifier.height(130.dp))
