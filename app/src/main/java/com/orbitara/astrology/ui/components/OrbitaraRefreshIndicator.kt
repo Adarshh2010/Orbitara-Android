@@ -230,7 +230,7 @@ fun OrbitaraRefreshIndicator(
         contentAlignment = Alignment.Center
     ) {
         androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(id = com.orbitara.astrology.R.drawable.real_moon_hd),
+            painter = androidx.compose.ui.res.painterResource(id = com.orbitara.astrology.R.drawable.planet_moon),
             contentDescription = null,
             modifier = Modifier
                 .fillMaxSize()

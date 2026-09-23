@@ -38,6 +38,7 @@ import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.OrbitaraComparisonContent
 import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.ui.components.iosPressable
+import com.orbitara.astrology.ui.onboarding.cinematic.CinematicContinueButton
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlin.math.cos
@@ -133,7 +134,9 @@ fun TestimonialsScreen(
             .fillMaxSize()
             .background(OrbitaraTheme.colors.canvas)
     ) {
-        StarfieldBackground(modifier = Modifier.fillMaxSize())
+        if (isDark) {
+            StarfieldBackground(modifier = Modifier.fillMaxSize())
+        }
 
         Column(
             modifier = Modifier
@@ -144,41 +147,55 @@ fun TestimonialsScreen(
                 .padding(bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // ── Top Navigation Bar ──
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = {
-                        haptic.play(HapticFeedbackType.Selection)
-                        onNavigateBack()
-                    },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = LabelPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.weight(1f))
-
+            if (onContinue != null) {
+                // Clear the top Onboarding progress bar (height ~52.dp below status bar)
+                Spacer(modifier = Modifier.height(58.dp))
                 Text(
                     text = "SEEKER TRANSFORMATIONS",
                     style = OrbitaraEyebrow,
                     color = AccentGold.copy(alpha = 0.85f),
                     fontSize = 10.sp,
-                    letterSpacing = 1.4.sp
+                    letterSpacing = 1.4.sp,
+                    textAlign = TextAlign.Center,
                 )
+                Spacer(modifier = Modifier.height(6.dp))
+            } else {
+                // ── Top Navigation Bar for Standalone invocation ──
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Selection)
+                            onNavigateBack()
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back",
+                            tint = LabelPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
 
-                Spacer(modifier = Modifier.weight(1f))
+                    Spacer(modifier = Modifier.weight(1f))
 
-                Spacer(modifier = Modifier.size(36.dp))
+                    Text(
+                        text = "SEEKER TRANSFORMATIONS",
+                        style = OrbitaraEyebrow,
+                        color = AccentGold.copy(alpha = 0.85f),
+                        fontSize = 10.sp,
+                        letterSpacing = 1.4.sp
+                    )
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    Spacer(modifier = Modifier.size(36.dp))
+                }
             }
 
             Spacer(modifier = Modifier.height(2.dp))
@@ -407,13 +424,6 @@ fun TestimonialsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(start = 4.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = AccentGold.copy(alpha = 0.75f),
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = story.keyInsight,
                                     style = OrbitaraTechnical,
@@ -465,9 +475,10 @@ fun TestimonialsScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             // ── Primary Action Button ──
-            GoldenButton(
+            CinematicContinueButton(
                 text = if (onContinue != null) "See what the stars say about me" else "Explore my chart",
                 onClick = {
+                    haptic.play(HapticFeedbackType.Selection)
                     if (onContinue != null) onContinue() else onUnlockPro()
                 },
                 modifier = Modifier.fillMaxWidth()

@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -28,7 +30,12 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.onboarding.cinematic.CinematicContinueButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.ui.components.iosPressable
-import com.orbitara.astrology.utils.HapticFeedbackType
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.orbitara.astrology.ui.onboarding.cinematic.OrbitaraMotion
+import com.orbitara.astrology.ui.onboarding.cinematic.LocalCelestialImpulse
+import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
 
 @Composable
@@ -37,11 +44,13 @@ fun CosmicFocusScreen(
     onFocusSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val celestialImpulse = LocalCelestialImpulse.current
+    val haptic = rememberHapticFeedback()
     var showTitle by remember { mutableStateOf(false) }
     // Selectable immediately. Same reason as ProfessionalStatusScreen: a list that is on
     // screen but not yet composed swallows the first tap.
     var showList by remember { mutableStateOf(true) }
-    var selectedOptions by remember { mutableStateOf(setOf("Love & that one person")) }
+    var selectedOptions by remember { mutableStateOf(emptySet<String>()) }
 
     LaunchedEffect(Unit) {
         delay(200)
@@ -58,14 +67,17 @@ fun CosmicFocusScreen(
         "Work, ambition & next steps"
     )
 
+    val isDark = OrbitaraTheme.colors.isDark
+
     Box(modifier = modifier.fillMaxSize()) {
-        StarfieldBackground()
+        if (isDark) {
+            StarfieldBackground()
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding()
                 .padding(horizontal = 20.dp),
         ) {
             Spacer(modifier = Modifier.height(72.dp))
@@ -85,13 +97,6 @@ fun CosmicFocusScreen(
                         text = "What's on your mind lately?",
                         style = MaterialTheme.typography.displaySmall,
                         color = LabelPrimary,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Be honest — where does your brain drift when you should be sleeping?",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LabelSecondary,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -116,82 +121,141 @@ fun CosmicFocusScreen(
                             animationSpec = tween(400, delayMillis = index * 80)
                         )
                     ) {
-                        val cardScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.025f else 1f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMedium,
-                            ),
-                            label = "scale_$index",
-                        )
-                        val shape = RoundedCornerShape(14.dp)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .graphicsLayer {
-                                    scaleX = cardScale
-                                    scaleY = cardScale
-                                }
-                                .clip(shape)
-                                .background(if (isSelected) AccentGold.copy(alpha = 0.12f) else CardBackgroundSubtle)
-                                .border(
-                                    1.dp,
-                                    if (isSelected) AccentGold else SeparatorColor.copy(alpha = 0.35f),
-                                    shape
-                                )
-                                .iosPressable(hapticType = HapticFeedbackType.Selection) {
-                                    selectedOptions = if (isSelected) {
-                                        selectedOptions - option
-                                    } else {
-                                        selectedOptions + option
-                                    }
-                                }
-                                .padding(horizontal = 20.dp, vertical = 18.dp),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = option,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = if (isSelected) LabelPrimary else LabelSecondary,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                    fontSize = 16.sp,
-                                    modifier = Modifier.weight(1f)
-                                )
+                        FocusChoiceCard(
+                            option = option,
+                            isSelected = isSelected,
+                            onToggle = {
+                                haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
                                 if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = AccentGold,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    selectedOptions = selectedOptions - option
+                                } else {
+                                    selectedOptions = selectedOptions + option
+                                    celestialImpulse()
                                 }
-                            }
-                        }
+                            },
+                        )
                     }
                 }
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(96.dp))
             }
+        }
 
-            AnimatedVisibility(
-                visible = selectedOptions.isNotEmpty(),
-                enter = fadeIn(tween(300)) + slideInVertically(initialOffsetY = { it / 2 }),
-                exit = fadeOut(tween(300)) + slideOutVertically(targetOffsetY = { it / 2 })
-            ) {
-                Column {
-                    CinematicContinueButton(
-                        text = "Read my mind",
-                        onClick = {
-                            onFocusSelected(selectedOptions.joinToString(", "))
-                            onNext()
-                        }
+        // Pinned Bottom Continue Button with Gradient Scrim
+        val scrimCanvas = if (isDark) SystemDarkBackground else Color(0xFFFAF7F2)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            scrimCanvas.copy(alpha = 0.88f),
+                            scrimCanvas,
+                        )
                     )
-                    Spacer(modifier = Modifier.height(32.dp))
-                }
+                )
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 14.dp),
+        ) {
+            CinematicContinueButton(
+                text = "Read my mind",
+                onClick = {
+                    onFocusSelected(selectedOptions.joinToString(", "))
+                    onNext()
+                },
+                enabled = selectedOptions.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FocusChoiceCard(
+    option: String,
+    isSelected: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val reduceMotion = LocalMotionPreferences.current.reduceMotion
+    val palette = OrbitaraTheme.colors
+    val isDark = palette.isDark
+
+    val targetScale = when {
+        isPressed -> 0.975f
+        isSelected -> 1.015f
+        else -> 1f
+    }
+    val cardScale by animateFloatAsState(
+        targetValue = targetScale,
+        animationSpec = if (reduceMotion) snap() else OrbitaraMotion.responsive(),
+        label = "choice_scale",
+    )
+
+    val targetBg = when {
+        isSelected -> AccentGold.copy(alpha = if (isDark) 0.16f else 0.20f)
+        isDark -> Color(0xFF141624)
+        else -> palette.cardElevated
+    }
+    val bgColor by animateColorAsState(
+        targetValue = targetBg,
+        animationSpec = if (reduceMotion) snap() else tween(OrbitaraMotion.Quick),
+        label = "choice_bg",
+    )
+
+    val targetBorder = when {
+        isSelected -> AccentGold
+        isDark -> SeparatorColor.copy(alpha = 0.35f)
+        else -> SeparatorColor
+    }
+    val borderColor by animateColorAsState(
+        targetValue = targetBorder,
+        animationSpec = if (reduceMotion) snap() else tween(OrbitaraMotion.Quick),
+        label = "choice_border",
+    )
+
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
+            .clip(shape)
+            .background(bgColor)
+            .border(1.dp, borderColor, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onToggle,
+            )
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = option,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (isSelected) LabelPrimary else LabelSecondary,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                fontSize = 16.sp,
+                modifier = Modifier.weight(1f),
+            )
+            if (isSelected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = AccentGold,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
     }

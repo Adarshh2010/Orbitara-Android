@@ -100,7 +100,7 @@ fun CelestialEnvironment(
         pulse.animateTo(0f, tween(1100, easing = OrbitaraMotion.EaseEnter))
     }
 
-    val tilt = rememberDeviceTilt(enabled = isDark && ambient)
+    val tilt = rememberDeviceTilt(enabled = ambient)
     val stars = remember { buildStars(seed = 2071) }
 
     Canvas(modifier = modifier.clearAndSetSemantics { }) {
@@ -112,8 +112,8 @@ fun CelestialEnvironment(
         val skyP = (j / max(1, skyStage).toFloat()).coerceIn(0f, 1f)
         val travel = abs(stage - j).coerceIn(0f, 1f)
 
-        val canvas = SystemDarkBackground
-        val ink = AccentIvory
+        val canvas = if (isDark) SystemDarkBackground else Color(0xFFFAF7F2)
+        val ink = if (isDark) AccentIvory else Color(0xFF1C1917)
         val gold = AccentGold
         val blue = AccentBlue
 
@@ -122,9 +122,9 @@ fun CelestialEnvironment(
 
         drawRect(canvas)
         drawMoon(isDark, canvas, ink, skyP, camX)
-        drawNebula(isDark, gold, blue, journeyP, d)
+        drawNebula(isDark, gold, blue, journeyP, d, t.roll, t.pitch)
         drawStars(stars, isDark, ink, gold, camX, camY, d, t.roll, t.pitch, ambient)
-        drawConstellation(isDark, ink, gold, skyP, camX, camY)
+        drawConstellation(isDark, ink, gold, skyP, camX, camY, t.roll, t.pitch)
         drawOrbitAndPlanet(isDark, gold, j, journeyP, travel, imp)
         drawPulse(gold, imp)
         drawGroundVignette(isDark, canvas)
@@ -176,12 +176,15 @@ private val CONSTELLATION_POINTS = listOf(
 )
 private val CONSTELLATION_SEGMENTS = listOf(0 to 1, 1 to 2, 2 to 3, 3 to 4, 4 to 0, 2 to 5, 5 to 6)
 
-private fun DrawScope.drawNebula(isDark: Boolean, gold: Color, blue: Color, p: Float, d: Float) {
+private fun DrawScope.drawNebula(isDark: Boolean, gold: Color, blue: Color, p: Float, d: Float, roll: Float, pitch: Float) {
     val w = size.width
     val h = size.height
     val sway = sin(d * TWO_PI * 3f)
 
-    val warmCenter = Offset(w * (0.80f - 0.32f * p) + sway * w * 0.02f, h * (0.20f + 0.12f * p))
+    val warmCenter = Offset(
+        w * (0.80f - 0.32f * p) + sway * w * 0.02f + roll * 14f * density,
+        h * (0.20f + 0.12f * p) + pitch * 10f * density
+    )
     val warmRadius = w * 0.9f
     drawCircle(
         brush = Brush.radialGradient(
@@ -193,7 +196,10 @@ private fun DrawScope.drawNebula(isDark: Boolean, gold: Color, blue: Color, p: F
         center = warmCenter,
     )
 
-    val coolCenter = Offset(w * (0.10f + 0.26f * p), h * (0.80f - 0.20f * p) - sway * h * 0.015f)
+    val coolCenter = Offset(
+        w * (0.10f + 0.26f * p) + roll * 10f * density,
+        h * (0.80f - 0.20f * p) - sway * h * 0.015f + pitch * 8f * density
+    )
     val coolRadius = w * 0.95f
     drawCircle(
         brush = Brush.radialGradient(
@@ -221,9 +227,9 @@ private fun DrawScope.drawStars(
     val w = size.width
     val h = size.height
     for (s in stars) {
-        var x = s.x * w - camX * s.depth - d * w * s.driftCycles + roll * 14f * s.depth * density
+        var x = s.x * w - camX * s.depth - d * w * s.driftCycles + roll * 42f * s.depth * density
         x = ((x % w) + w) % w
-        var y = s.y * h + camY * s.depth + pitch * 10f * s.depth * density
+        var y = s.y * h + camY * s.depth + pitch * 34f * s.depth * density
         y = ((y % h) + h) % h
 
         val twinkle = if (ambient) 0.6f + 0.4f * sin(d * TWO_PI * 120f + s.phase) else 0.85f
@@ -246,12 +252,17 @@ private fun DrawScope.drawConstellation(
     skyP: Float,
     camX: Float,
     camY: Float,
+    roll: Float,
+    pitch: Float,
 ) {
     val w = size.width
     val h = size.height
     fun point(i: Int): Offset {
         val (px, py) = CONSTELLATION_POINTS[i]
-        return Offset(px * w - camX * 0.35f, py * h + camY * 0.35f)
+        return Offset(
+            px * w - camX * 0.35f + roll * 18f * density,
+            py * h + camY * 0.35f + pitch * 14f * density
+        )
     }
 
     val revealed = skyP * CONSTELLATION_SEGMENTS.size

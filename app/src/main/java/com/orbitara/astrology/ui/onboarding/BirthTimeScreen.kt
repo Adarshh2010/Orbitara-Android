@@ -83,12 +83,17 @@ fun BirthTimeScreen(
         return String.format(java.util.Locale.US, "%02d:%02d", hour24, selectedMinute)
     }
 
+    val isDark = OrbitaraTheme.colors.isDark
+    val bgCanvas = if (isDark) SystemDarkBackground else Color(0xFFFAF7F2)
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(com.orbitara.astrology.ui.onboarding.cinematic.onboardingGround(SystemDarkBackground))
+            .background(com.orbitara.astrology.ui.onboarding.cinematic.onboardingGround(bgCanvas))
     ) {
-        StarfieldBackground(modifier = Modifier.fillMaxSize())
+        if (isDark) {
+            StarfieldBackground(modifier = Modifier.fillMaxSize())
+        }
 
         Column(
             modifier = Modifier
@@ -99,43 +104,43 @@ fun BirthTimeScreen(
                 .verticalScroll(scrollState),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(modifier = Modifier.height(52.dp))
+            Spacer(modifier = Modifier.height(58.dp))
 
             // Eyebrow
             Text(
                 text = "TIME OF ARRIVAL",
                 style = OrbitaraEyebrow,
                 color = AccentGold,
-                letterSpacing = 1.6.sp,
-                fontSize = 11.sp,
+                letterSpacing = 1.4.sp,
+                fontSize = 10.5.sp,
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             // Primary Title
             Text(
                 text = "When did you take your first breath?",
                 fontFamily = OrbitaraSerifFamily,
-                fontSize = 30.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Normal,
                 color = LabelPrimary,
-                lineHeight = 36.sp,
+                lineHeight = 30.sp,
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             // Subtitle
             Text(
                 text = "Your exact birth time calculates your Rising sign and the twelve houses of your sky.",
                 fontFamily = OrbitaraSansFamily,
-                fontSize = 15.sp,
+                fontSize = 12.5.sp,
                 color = LabelSecondary,
-                lineHeight = 22.sp,
+                lineHeight = 17.sp,
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // ── Tactile Analog Clock Picker ──
             AnimatedVisibility(
@@ -206,7 +211,7 @@ fun BirthTimeScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(96.dp))
         }
 
         // ── Pinned Bottom Continue Button with Gradient Scrim ──
@@ -218,8 +223,8 @@ fun BirthTimeScreen(
                     Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            SystemDarkBackground.copy(alpha = 0.88f),
-                            SystemDarkBackground,
+                            bgCanvas.copy(alpha = 0.88f),
+                            bgCanvas,
                         )
                     )
                 )
@@ -230,7 +235,6 @@ fun BirthTimeScreen(
                 text = "Continue",
                 onClick = {
                     haptic.play(HapticFeedbackType.Selection)
-                    com.orbitara.astrology.utils.SoundEffectEngine.playWhoosh()
                     onTimeCollected(getTimeString())
                     onNext()
                 },

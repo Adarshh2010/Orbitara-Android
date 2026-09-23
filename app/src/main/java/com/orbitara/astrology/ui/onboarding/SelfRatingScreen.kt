@@ -2,9 +2,16 @@ package com.orbitara.astrology.ui.onboarding
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import com.orbitara.astrology.ui.onboarding.cinematic.LocalCelestialImpulse
+import com.orbitara.astrology.ui.onboarding.cinematic.OrbitaraMotion
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -228,6 +235,7 @@ fun SelfRatingScreen(
 ) {
     val haptic = rememberHapticFeedback()
     val motion = LocalMotionPreferences.current
+    val celestialImpulse = LocalCelestialImpulse.current
 
     // Continuous position in notch units, 0f..10f. Kept separate from the settled integer so the
     // thumb can track a finger between notches without the copy flickering between two levels.
@@ -327,6 +335,7 @@ fun SelfRatingScreen(
                     rawPosition = value
                     if (value.roundToInt() != previous) {
                         haptic.play(HapticFeedbackType.Selection)
+                        celestialImpulse()
                     }
                 },
                 onDraggingChange = { dragging = it },
@@ -349,46 +358,19 @@ fun SelfRatingScreen(
                 transitionSpec = {
                     val enter = motion.duration(110)
                     val exit = motion.duration(60)
-                    (fadeIn(tween(enter)) + slideInVertically(tween(enter)) { it / 10 })
-                        .togetherWith(fadeOut(tween(exit)))
-                        .using(SizeTransform(clip = false))
+                    ContentTransform(
+                        targetContentEnter = fadeIn(tween(enter)) + slideInVertically(tween(enter)) { it / 10 },
+                        initialContentExit = fadeOut(tween(exit)),
+                        sizeTransform = SizeTransform(clip = false),
+                    )
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 175.dp),
                 label = "self_rating_level",
             ) { data ->
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = data.title,
-                        fontFamily = OrbitaraSerifFamily,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 26.sp,
-                        lineHeight = 31.sp,
-                        color = LabelPrimary,
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Text(
-                        text = data.recognition,
-                        fontFamily = OrbitaraSerifFamily,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 18.sp,
-                        lineHeight = 27.sp,
-                        color = LabelSecondary,
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Text(
-                        text = data.next,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LabelTertiary,
-                        lineHeight = 18.sp,
-                    )
-                }
+                RatingInsightCard(data = data)
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(96.dp))
         }
 
         // Pinned Bottom Button Dock (Never requires scrolling)
@@ -629,4 +611,74 @@ private fun magnetise(value: Float): Float {
     val once = f * f * (3f - 2f * f)
     val twice = once * once * (3f - 2f * once)
     return base + twice
+}
+
+@Composable
+private fun RatingInsightCard(
+    data: SelfRatingLevel,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val reduceMotion = LocalMotionPreferences.current.reduceMotion
+    val palette = OrbitaraTheme.colors
+    val isDark = palette.isDark
+
+    val cardScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.985f else 1f,
+        animationSpec = if (reduceMotion) snap() else OrbitaraMotion.responsive(),
+        label = "rating_card_scale",
+    )
+
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
+            .clip(shape)
+            .background(
+                if (isDark) Color(0xFF141624).copy(alpha = 0.85f)
+                else palette.cardElevated.copy(alpha = 0.90f)
+            )
+            .border(
+                1.dp,
+                AccentGold.copy(alpha = if (isDark) 0.28f else 0.18f),
+                shape
+            )
+            .padding(20.dp),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = data.title,
+                fontFamily = OrbitaraSerifFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 26.sp,
+                lineHeight = 31.sp,
+                color = LabelPrimary,
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = data.recognition,
+                fontFamily = OrbitaraSerifFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 18.sp,
+                lineHeight = 27.sp,
+                color = LabelSecondary,
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Text(
+                text = data.next,
+                style = MaterialTheme.typography.bodySmall,
+                color = LabelTertiary,
+                lineHeight = 18.sp,
+            )
+        }
+    }
 }

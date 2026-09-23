@@ -168,7 +168,7 @@ fun AnalogClockPicker(
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         // Analog Clock Face Touch Canvas
         Box(

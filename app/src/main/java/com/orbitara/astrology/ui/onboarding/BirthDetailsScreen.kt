@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -49,6 +50,9 @@ fun BirthDetailsScreen(
     onDetailsCollected: (name: String, day: Int, month: Int, year: String, gender: String, time: String, place: String) -> Unit = { _, _, _, _, _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
+    val palette = OrbitaraTheme.colors
+    val isDark = palette.isDark
+
     val initialFirst = remember(initialName) { initialName.split(" ").firstOrNull().orEmpty() }
     val initialLast = remember(initialName) {
         val parts = initialName.split(" ")
@@ -90,7 +94,6 @@ fun BirthDetailsScreen(
         if (selectedMonth in 1..12 && selectedDay in 1..31) {
             delay(350)
             showZodiacReveal = true
-            com.orbitara.astrology.utils.SoundEffectEngine.playChime()
             delay(600)
             showPercentages = true
         }
@@ -108,18 +111,19 @@ fun BirthDetailsScreen(
     val days = (1..31).toList()
 
     Box(modifier = modifier.fillMaxSize()) {
-        StarfieldBackground()
+        if (isDark) {
+            StarfieldBackground()
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding()
                 .imePadding()
                 .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Spacer(modifier = Modifier.height(40.dp))
+            Spacer(modifier = Modifier.height(58.dp))
 
             // Header
             AnimatedVisibility(
@@ -298,20 +302,46 @@ fun BirthDetailsScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(36.dp))
-
-                    CinematicContinueButton(
-                        text = "Continue",
-                        onClick = {
-                            val fullName = "$firstName $lastName".trim()
-                            onDetailsCollected(fullName, selectedDay, selectedMonth, selectedYear, selectedGender, "", "")
-                            onNext()
-                        },
-                        enabled = zodiacSign != null && firstName.isNotBlank() && lastName.isNotBlank() && selectedYear.isNotBlank() && isValidCalendarDate(selectedDay, selectedMonth, selectedYear.toIntOrNull()),
-                    )
-
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(100.dp))
                 }
+            }
+        }
+
+        // Fixed docked Continue button on top so user never has to scroll
+        AnimatedVisibility(
+            visible = showForm,
+            enter = fadeIn(tween(400)) + slideInVertically(
+                initialOffsetY = { it / 2 },
+                animationSpec = tween(400, easing = FastOutSlowInEasing),
+            ),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                (if (isDark) SystemDarkBackground else Color(0xFFFAF7F2)).copy(alpha = 0.88f),
+                                if (isDark) SystemDarkBackground else Color(0xFFFAF7F2),
+                            )
+                        )
+                    )
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+            ) {
+                CinematicContinueButton(
+                    text = "Continue",
+                    onClick = {
+                        val fullName = "$firstName $lastName".trim()
+                        onDetailsCollected(fullName, selectedDay, selectedMonth, selectedYear, selectedGender, "", "")
+                        onNext()
+                    },
+                    enabled = zodiacSign != null && firstName.isNotBlank() && lastName.isNotBlank() && selectedYear.isNotBlank() && isValidCalendarDate(selectedDay, selectedMonth, selectedYear.toIntOrNull()),
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

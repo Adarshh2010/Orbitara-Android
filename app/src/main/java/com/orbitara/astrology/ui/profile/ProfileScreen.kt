@@ -282,8 +282,8 @@ fun ProfileScreen(
                                 size = 80.dp,
                                 userName = userProfile.name,
                                 onClick = {
-                                    adminTapCount++
-                                    if (adminTapCount >= 5) {
+                                    if (com.orbitara.astrology.BuildConfig.DEBUG) adminTapCount++
+                                    if (com.orbitara.astrology.BuildConfig.DEBUG && adminTapCount >= 5) {
                                         haptic.play(HapticFeedbackType.Success)
                                         showAdminPanel = true
                                         adminTapCount = 0
@@ -870,22 +870,25 @@ fun ProfileScreen(
                                 showAppearanceDialog = true
                             }
                         )
-                        IosRowDivider(startIndent = 58.dp)
-                        IosListRow(
-                            title = "Admin & QA Testing Panel",
-                            subtitle = "Force Pro, Question Grants & Streak Overrides",
-                            leadingContent = {
-                                IosIconBadge(
-                                    backgroundColor = Color(0xFF5E5CE6),
-                                    icon = Icons.Rounded.Build,
-                                    contentDescription = "Admin Panel"
-                                )
-                            },
-                            onClick = {
-                                haptic.play(HapticFeedbackType.Light)
-                                showAdminPanel = true
-                            }
-                        )
+                        // QA tools exist only in debug builds; release users never see them.
+                        if (com.orbitara.astrology.BuildConfig.DEBUG) {
+                            IosRowDivider(startIndent = 58.dp)
+                            IosListRow(
+                                title = "Admin & QA Testing Panel",
+                                subtitle = "Force Pro, Question Grants & Streak Overrides",
+                                leadingContent = {
+                                    IosIconBadge(
+                                        backgroundColor = Color(0xFF5E5CE6),
+                                        icon = Icons.Rounded.Build,
+                                        contentDescription = "Admin Panel"
+                                    )
+                                },
+                                onClick = {
+                                    haptic.play(HapticFeedbackType.Light)
+                                    showAdminPanel = true
+                                }
+                            )
+                        }
                         IosRowDivider(startIndent = 58.dp)
                         IosListRow(
                             title = "Notifications",

@@ -72,6 +72,13 @@ object OrbitaraMotion {
  */
 val LocalCinematicOnboarding = staticCompositionLocalOf { false }
 
+/**
+ * Triggers a pulse in the shared celestial sky.
+ *
+ * Bumped whenever an onboarding choice or control interaction connects physically to the cosmos.
+ */
+val LocalCelestialImpulse = staticCompositionLocalOf<() -> Unit> { {} }
+
 /** The step's own ground colour, or transparent when the shared world is drawing behind it. */
 @Composable
 @ReadOnlyComposable

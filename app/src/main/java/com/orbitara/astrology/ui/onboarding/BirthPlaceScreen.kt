@@ -42,8 +42,12 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.CitySuggestion
 import com.orbitara.astrology.data.GeoCoordinates
 import com.orbitara.astrology.data.GeoLocationProvider
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MapStyleOptions
+import com.google.maps.android.compose.*
+import kotlin.math.abs
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.onboarding.cinematic.CelestialCoordinateLock
 import com.orbitara.astrology.ui.onboarding.cinematic.CinematicContinueButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.ui.components.iosPressable
@@ -189,11 +193,13 @@ fun BirthPlaceScreen(
             .fillMaxSize()
             .background(
                 com.orbitara.astrology.ui.onboarding.cinematic.onboardingGround(
-                    if (isDark) Color(0xFF080808) else SystemDarkBackground
+                    if (isDark) Color(0xFF080808) else Color(0xFFFAF7F2)
                 )
             )
     ) {
-        StarfieldBackground(modifier = Modifier.fillMaxSize())
+        if (isDark) {
+            StarfieldBackground(modifier = Modifier.fillMaxSize())
+        }
 
         Column(
             modifier = Modifier
@@ -203,7 +209,7 @@ fun BirthPlaceScreen(
                 .padding(bottom = 96.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(modifier = Modifier.height(52.dp))
+            Spacer(modifier = Modifier.height(60.dp))
 
             // Eyebrow
             Text(
@@ -227,16 +233,7 @@ fun BirthPlaceScreen(
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "Your geographic coordinates fix your exact rising sign and celestial houses.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = LabelSecondary,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // ── TOP SEARCH BAR ──
             val searchShape = RoundedCornerShape(14.dp)
@@ -566,6 +563,7 @@ fun BirthPlaceScreen(
                         lineHeight = 18.sp,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
+                    Spacer(modifier = Modifier.height(96.dp))
                 }
             }
         }
@@ -579,8 +577,8 @@ fun BirthPlaceScreen(
                     Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            if (isDark) Color(0xFF080808).copy(alpha = 0.92f) else SystemDarkBackground.copy(alpha = 0.88f),
-                            if (isDark) Color(0xFF080808) else SystemDarkBackground,
+                            if (isDark) Color(0xFF080808).copy(alpha = 0.92f) else Color(0xFFFAF7F2).copy(alpha = 0.88f),
+                            if (isDark) Color(0xFF080808) else Color(0xFFFAF7F2),
                         )
                     )
                 )
@@ -591,7 +589,6 @@ fun BirthPlaceScreen(
                 text = "Continue",
                 onClick = {
                     haptic.play(HapticFeedbackType.Selection)
-                    com.orbitara.astrology.utils.SoundEffectEngine.playWhoosh()
                     keyboardController?.hide()
                     onPlaceCollected(selectedPlace)
                     onNext()
@@ -681,16 +678,180 @@ private fun SelectedPlaceCard(
                 )
             }
 
-            // ── Celestial Coordinate Lock into Sky ──
+            // ── Official Google Map Container ──
             Spacer(modifier = Modifier.height(16.dp))
             val effectiveCoords = coordinates ?: com.orbitara.astrology.data.OFFLINE_CITIES_BACKUP.firstOrNull {
                 it.name.contains(cityName, ignoreCase = true)
             }?.let { GeoCoordinates(it.latitude, it.longitude, it.timezoneOffset) }
 
-            CelestialCoordinateLock(
-                coordinates = effectiveCoords,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            val latLng = remember(effectiveCoords) {
+                if (effectiveCoords != null) LatLng(effectiveCoords.latitude, effectiveCoords.longitude)
+                else LatLng(28.6139, 77.2090)
+            }
+
+            val cameraPositionState = rememberCameraPositionState(key = latLng.toString()) {
+                position = CameraPosition.fromLatLngZoom(latLng, 11.5f)
+            }
+            LaunchedEffect(latLng) {
+                cameraPositionState.position = CameraPosition.fromLatLngZoom(latLng, 11.5f)
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (isDark) Color(0xFF0C0B0A) else Color(0xFFEFE9DC))
+                    .border(
+                        0.8.dp,
+                        if (isDark) StardustGold.copy(alpha = 0.30f) else SeparatorColor,
+                        RoundedCornerShape(16.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                GoogleMap(
+                    modifier = Modifier.fillMaxSize(),
+                    cameraPositionState = cameraPositionState,
+                    uiSettings = remember {
+                        MapUiSettings(
+                            zoomControlsEnabled = false,
+                            compassEnabled = false,
+                            myLocationButtonEnabled = false,
+                            mapToolbarEnabled = false,
+                            scrollGesturesEnabled = false,
+                            zoomGesturesEnabled = false,
+                            rotationGesturesEnabled = false,
+                            tiltGesturesEnabled = false,
+                        )
+                    },
+                    properties = remember(isDark) {
+                        MapProperties(
+                            mapStyleOptions = if (isDark) MapStyleOptions(DARK_MAP_STYLE_JSON) else null
+                        )
+                    }
+                ) {
+                    Marker(
+                        state = remember(latLng) { MarkerState(position = latLng) },
+                        title = cityName,
+                    )
+                }
+
+                // Subtle luxury gradient vignette for editorial polish
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Black.copy(alpha = 0.12f),
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.25f)
+                                )
+                            )
+                        )
+                )
+            }
+
+            // ── Astrological Precision Coordinates Bar (Increases Trust & Credibility) ──
+            if (effectiveCoords != null) {
+                val latDir = if (effectiveCoords.latitude >= 0) "N" else "S"
+                val lonDir = if (effectiveCoords.longitude >= 0) "E" else "W"
+                val latFormatted = String.format(java.util.Locale.US, "%.4f° %s", abs(effectiveCoords.latitude), latDir)
+                val lonFormatted = String.format(java.util.Locale.US, "%.4f° %s", abs(effectiveCoords.longitude), lonDir)
+                val tzFormatted = remember(effectiveCoords.timezoneOffset) {
+                    val raw = effectiveCoords.timezoneOffset
+                    if (raw.isBlank()) null
+                    else if (raw.startsWith("UTC") || raw.startsWith("GMT")) raw
+                    else "UTC $raw"
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isDark) Color(0xFF141312) else CardBackgroundSubtle)
+                        .border(
+                            0.7.dp,
+                            if (isDark) StardustGold.copy(alpha = 0.28f) else SeparatorColor,
+                            RoundedCornerShape(12.dp)
+                        )
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "LATITUDE",
+                            style = OrbitaraEyebrow,
+                            fontSize = 9.sp,
+                            color = AccentGold.copy(alpha = 0.85f),
+                            letterSpacing = 1.2.sp
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = latFormatted,
+                            fontFamily = OrbitaraSansFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = LabelPrimary
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .width(0.8.dp)
+                            .height(22.dp)
+                            .background(if (isDark) StardustGold.copy(alpha = 0.22f) else SeparatorColor)
+                    )
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "LONGITUDE",
+                            style = OrbitaraEyebrow,
+                            fontSize = 9.sp,
+                            color = AccentGold.copy(alpha = 0.85f),
+                            letterSpacing = 1.2.sp
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = lonFormatted,
+                            fontFamily = OrbitaraSansFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = LabelPrimary
+                        )
+                    }
+
+                    if (tzFormatted != null) {
+                        Box(
+                            modifier = Modifier
+                                .width(0.8.dp)
+                                .height(22.dp)
+                                .background(if (isDark) StardustGold.copy(alpha = 0.22f) else SeparatorColor)
+                        )
+
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "TIME ZONE",
+                                style = OrbitaraEyebrow,
+                                fontSize = 9.sp,
+                                color = AccentGold.copy(alpha = 0.85f),
+                                letterSpacing = 1.2.sp
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = tzFormatted,
+                                fontFamily = OrbitaraSansFamily,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = LabelPrimary
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -733,3 +894,17 @@ private fun CityChip(
         }
     }
 }
+
+private const val DARK_MAP_STYLE_JSON = """
+[
+  {"elementType": "geometry", "stylers": [{"color": "#121110"}]},
+  {"elementType": "labels.icon", "stylers": [{"visibility": "off"}]},
+  {"elementType": "labels.text.fill", "stylers": [{"color": "#c4beaf"}]},
+  {"elementType": "labels.text.stroke", "stylers": [{"color": "#121110"}]},
+  {"featureType": "administrative", "elementType": "geometry", "stylers": [{"color": "#3a3633"}]},
+  {"featureType": "poi", "elementType": "labels.text.fill", "stylers": [{"color": "#8f897e"}]},
+  {"featureType": "road", "elementType": "geometry.fill", "stylers": [{"color": "#23201d"}]},
+  {"featureType": "road", "elementType": "labels.text.fill", "stylers": [{"color": "#9e978a"}]},
+  {"featureType": "water", "elementType": "geometry", "stylers": [{"color": "#080706"}]}
+]
+"""
