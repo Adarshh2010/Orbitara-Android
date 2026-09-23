@@ -226,13 +226,137 @@ function usablePlanets(planetPositions) {
     }));
 }
 
+function julianDayFromDateId(dateId) {
+  return Date.parse(`${dateId}T12:00:00Z`) / 86400000.0 + 2440587.5;
+}
+
+const ORBITAL_ELEMENTS = {
+  mercury: { a: 0.38709927, aDot: 0.00000037, e: 0.20563593, eDot: 0.00001906, inc: 7.00497902, incDot: -0.00594749, meanLong: 252.25032350, meanLongDot: 149472.67411175, longPeri: 77.45779628, longPeriDot: 0.16047689, longNode: 48.33076593, longNodeDot: -0.12534081 },
+  venus: { a: 0.72333566, aDot: 0.00000390, e: 0.00677672, eDot: -0.00004107, inc: 3.39467605, incDot: -0.00078890, meanLong: 181.97909950, meanLongDot: 58517.81538729, longPeri: 131.60246718, longPeriDot: 0.00268329, longNode: 76.67984255, longNodeDot: -0.27769418 },
+  earth: { a: 1.00000261, aDot: 0.00000562, e: 0.01671123, eDot: -0.00004392, inc: -0.00001531, incDot: -0.01294668, meanLong: 100.46457166, meanLongDot: 35999.37244981, longPeri: 102.93768193, longPeriDot: 0.32327364, longNode: 0.0, longNodeDot: 0.0 },
+  mars: { a: 1.52371034, aDot: 0.00001847, e: 0.09339410, eDot: 0.00007882, inc: 1.84969142, incDot: -0.00813131, meanLong: -4.55343205, meanLongDot: 19140.30268499, longPeri: -23.94362959, longPeriDot: 0.44441088, longNode: 49.55953891, longNodeDot: -0.29257343 },
+  jupiter: { a: 5.20288700, aDot: -0.00011607, e: 0.04838624, eDot: -0.00013253, inc: 1.30439695, incDot: -0.00183714, meanLong: 34.39644051, meanLongDot: 3034.74612775, longPeri: 14.72847983, longPeriDot: 0.21252668, longNode: 100.47390909, longNodeDot: 0.20469106 },
+  saturn: { a: 9.53667594, aDot: -0.00125060, e: 0.05386179, eDot: -0.00050991, inc: 2.48599187, incDot: 0.00193609, meanLong: 49.95424423, meanLongDot: 1222.49362201, longPeri: 92.59887831, longPeriDot: -0.41897216, longNode: 113.66242448, longNodeDot: -0.28867794 }
+};
+
+function solveKepler(meanAnomalyRad, e) {
+  let eA = meanAnomalyRad;
+  for (let i = 0; i < 12; i++) {
+    const delta = (eA - e * Math.sin(eA) - meanAnomalyRad) / (1.0 - e * Math.cos(eA));
+    eA -= delta;
+    if (Math.abs(delta) < 1e-10) break;
+  }
+  return eA;
+}
+
+function helioCoords(orbit, jd) {
+  const t = (jd - 2451545.0) / 36525.0;
+  const a = orbit.a + orbit.aDot * t;
+  const e = orbit.e + orbit.eDot * t;
+  const inc = (orbit.inc + orbit.incDot * t) * Math.PI / 180.0;
+  const meanLong = orbit.meanLong + orbit.meanLongDot * t;
+  const longPeri = orbit.longPeri + orbit.longPeriDot * t;
+  const node = (orbit.longNode + orbit.longNodeDot * t) * Math.PI / 180.0;
+
+  const argPeri = (longPeri - (orbit.longNode + orbit.longNodeDot * t)) * Math.PI / 180.0;
+  let meanAnomaly = (meanLong - longPeri) % 360.0;
+  if (meanAnomaly > 180.0) meanAnomaly -= 360.0;
+  if (meanAnomaly < -180.0) meanAnomaly -= 360.0;
+
+  const eA = solveKepler(meanAnomaly * Math.PI / 180.0, e);
+  const xOrb = a * (Math.cos(eA) - e);
+  const yOrb = a * Math.sqrt(1.0 - e * e) * Math.sin(eA);
+
+  const cosArg = Math.cos(argPeri), sinArg = Math.sin(argPeri);
+  const cosNode = Math.cos(node), sinNode = Math.sin(node);
+  const cosInc = Math.cos(inc), sinInc = Math.sin(inc);
+
+  return {
+    x: (cosArg * cosNode - sinArg * sinNode * cosInc) * xOrb + (-sinArg * cosNode - cosArg * sinNode * cosInc) * yOrb,
+    y: (cosArg * sinNode + sinArg * cosNode * cosInc) * xOrb + (-sinArg * sinNode + cosArg * cosNode * cosInc) * yOrb,
+    z: (sinArg * sinInc) * xOrb + (cosArg * sinInc) * yOrb
+  };
+}
+
+function geoLon(orbit, jd) {
+  const planet = helioCoords(orbit, jd);
+  const earth = helioCoords(ORBITAL_ELEMENTS.earth, jd);
+  let v = Math.atan2(planet.y - earth.y, planet.x - earth.x) * 180.0 / Math.PI;
+  return ((v % 360.0) + 360.0) % 360.0;
+}
+
+function calcSunLon(jd) {
+  const D = jd - 2451545.0;
+  const g = (((357.529 + 0.98560028 * D) % 360.0) + 360.0) % 360.0;
+  const q = (((280.459 + 0.98564736 * D) % 360.0) + 360.0) % 360.0;
+  const radG = g * Math.PI / 180.0;
+  return (((q + 1.915 * Math.sin(radG) + 0.020 * Math.sin(2 * radG)) % 360.0) + 360.0) % 360.0;
+}
+
+function calcMoonLon(jd) {
+  const D = jd - 2451545.0;
+  const L0 = (((218.316 + 13.176396 * D) % 360.0) + 360.0) % 360.0;
+  const M  = (((134.963 + 13.064993 * D) % 360.0) + 360.0) % 360.0;
+  const F  = (((93.272  + 13.229350 * D) % 360.0) + 360.0) % 360.0;
+  const Ds = (((297.85  + 12.190749 * D) % 360.0) + 360.0) % 360.0;
+  const rM = M * Math.PI / 180.0;
+  const rF = F * Math.PI / 180.0;
+  const rDs = Ds * Math.PI / 180.0;
+  const v = L0
+    + 6.289 * Math.sin(rM)
+    - 1.274 * Math.sin(2 * rDs - rM)
+    + 0.658 * Math.sin(2 * rDs)
+    - 0.214 * Math.sin(2 * rM)
+    - 0.110 * Math.sin(rDs)
+    + 0.060 * Math.sin(rF);
+  return ((v % 360.0) + 360.0) % 360.0;
+}
+
+function calculateSiderealPlanets(dateId) {
+  const jd = julianDayFromDateId(dateId);
+  const ayanamsa = lahiriAyanamsa(dateId);
+  const bodies = [
+    { name: 'Sun', trop: calcSunLon(jd) },
+    { name: 'Moon', trop: calcMoonLon(jd) },
+    { name: 'Mercury', trop: geoLon(ORBITAL_ELEMENTS.mercury, jd) },
+    { name: 'Venus', trop: geoLon(ORBITAL_ELEMENTS.venus, jd) },
+    { name: 'Mars', trop: geoLon(ORBITAL_ELEMENTS.mars, jd) },
+    { name: 'Jupiter', trop: geoLon(ORBITAL_ELEMENTS.jupiter, jd) },
+    { name: 'Saturn', trop: geoLon(ORBITAL_ELEMENTS.saturn, jd) },
+  ];
+  const t = (jd - 2451545.0) / 36525.0;
+  const rahuTrop = (((125.044555 - 1934.1361849 * t + 0.0020762 * t * t) % 360.0) + 360.0) % 360.0;
+  bodies.push({ name: 'Rahu', trop: rahuTrop });
+  bodies.push({ name: 'Ketu', trop: (rahuTrop + 180.0) % 360.0 });
+
+  return bodies.map((b) => {
+    let isRetrograde = false;
+    if (b.name === 'Rahu' || b.name === 'Ketu') {
+      isRetrograde = true;
+    } else if (ORBITAL_ELEMENTS[b.name.toLowerCase()]) {
+      const lonTomorrow = geoLon(ORBITAL_ELEMENTS[b.name.toLowerCase()], jd + 0.5);
+      const diff = ((lonTomorrow - b.trop + 540) % 360) - 180;
+      isRetrograde = diff < 0;
+    }
+    const siderealLon = (((b.trop - ayanamsa) % 360.0) + 360.0) % 360.0;
+    const signIndex = Math.floor(siderealLon / 30);
+    return {
+      name: b.name,
+      longitude: Math.round(siderealLon * 100) / 100,
+      signIndex,
+      rasi: WESTERN_SIGN[signIndex],
+      retrograde: isRetrograde,
+    };
+  });
+}
+
 /**
  * Today's sky, fetched once and shared by all twelve signs.
  *
  * Written to Firestore before it is used so that the twelve generations triggered by the
  * scheduler — or by twelve unlucky users at midnight — make one ephemeris call between them
- * rather than twelve. Returns null when the provider is unreachable; callers degrade to a
- * reading with no score data rather than inventing positions.
+ * rather than twelve. Falls back to pure astronomical calculation if the remote provider
+ * is unreachable or out of credits.
  */
 async function transitSnapshot(dateId, deps) {
   const ref = deps.db.collection('dailyTransits').doc(dateId);
@@ -241,22 +365,33 @@ async function transitSnapshot(dateId, deps) {
     return existing.data().planets;
   }
 
-  const payload = await deps.fetchProkeralaJson('/planet-position', {
-    ayanamsa: 1,
-    datetime: `${dateId}${SNAPSHOT_TIME}`,
-    coordinates: SNAPSHOT_COORDINATES,
-  });
-  const positions = payload?.data?.planet_position;
-  if (!Array.isArray(positions) || positions.length === 0) return null;
+  let planets = null;
+  try {
+    const payload = await deps.fetchProkeralaJson('/planet-position', {
+      ayanamsa: 1,
+      datetime: `${dateId}${SNAPSHOT_TIME}`,
+      coordinates: SNAPSHOT_COORDINATES,
+    });
+    const positions = payload?.data?.planet_position;
+    if (Array.isArray(positions) && positions.length > 0) {
+      planets = usablePlanets(positions);
+    }
+  } catch (err) {
+    console.warn('[horoscope] Prokerala planet-position failed:', err.message);
+  }
 
-  const planets = usablePlanets(positions);
-  if (planets.length === 0) return null;
+  // Astronomical ephemeris fallback if remote provider is unavailable or exhausted
+  if (!Array.isArray(planets) || planets.length === 0) {
+    planets = calculateSiderealPlanets(dateId);
+  }
 
-  await ref.set({
-    planets,
-    dateId,
-    fetchedAtMs: Date.now(),
-  });
+  if (planets && planets.length > 0) {
+    await ref.set({
+      planets,
+      dateId,
+      fetchedAtMs: Date.now(),
+    });
+  }
   return planets;
 }
 
@@ -385,7 +520,8 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     `Today's planetary ruler is ${ruler}; let it colour ${focus}.`,
     '',
     'HOW TO WRITE (this matters more than what you say):',
-    '- Short sentences. Around 12 words. One idea per sentence.',
+    '- Short sentences. Around 12 to 16 words. One idea per sentence.',
+    '- The "text" field must be strictly between 70 and 100 words in length.',
     '- Everyday words only. Write "money" not "financial abundance", "job" not "career path",',
     '  "hard day" not "period of adversity", "talk to" not "communicate with".',
     '- A 14-year-old and a 60-year-old must both understand it on the first read.',
@@ -423,7 +559,7 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     'Reply with strictly this JSON object and nothing else:',
     '{',
     '  "headline": "3 to 6 plain words naming what is specific about today. Never use: alignment, energy, cosmic, serene, luminous, radiant, harmony, journey, abundance.",',
-    '  "text": "5 to 6 short sentences, 70 to 100 words. First: how the day is likely to feel and why (the Moon). Then one concrete work or money situation. Then one about the people close to them. End with the caution, tied to a time of day.",',
+    '  "text": "Strictly 70 to 100 words across 5 to 7 detailed sentences. Do not write fewer than 70 words. First: how the day is likely to feel and why (the Moon). Then one concrete work or money situation with specific details. Then one about the people close to them. End with the caution, tied to a time of day.",',
     '  "embrace": ["2 to 4 words, a concrete behaviour", "another", "another"],',
     '  "release": ["2 to 4 words, a concrete habit to drop today", "another", "another"],',
     '  "why": "The one planet or house behind it, and what that means in plain words. 1 sentence, 20 words maximum.",',
