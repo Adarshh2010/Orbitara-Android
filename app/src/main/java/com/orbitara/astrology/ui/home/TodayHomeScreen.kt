@@ -157,6 +157,9 @@ fun HomeScreen(
     var refreshToken by remember { mutableIntStateOf(0) }
     var moonSky by remember(dateKey) { mutableStateOf<LocalMoonSky?>(null) }
     var hasLocalHorizon by remember { mutableStateOf(false) }
+    var moonLat by remember { mutableStateOf(0.0) }
+    var moonLon by remember { mutableStateOf(0.0) }
+    var showMoonHistory by remember { mutableStateOf(false) }
     LaunchedEffect(dateKey, refreshToken) {
         val located = withTimeoutOrNull(4_000) {
             runCatching { ObserverLocation.current(userProfile.birthPlace) }.getOrNull()
@@ -164,6 +167,8 @@ fun HomeScreen(
         val latitude = located?.latitude ?: userProfile.latitude
         val longitude = located?.longitude ?: userProfile.longitude
         hasLocalHorizon = latitude != null && longitude != null
+        moonLat = latitude ?: 0.0
+        moonLon = longitude ?: 0.0
         moonSky = withContext(Dispatchers.Default) {
             // Phase and illumination are the same everywhere on Earth; only rise and set need
             // a real horizon, and those are hidden when there isn't one.
@@ -191,7 +196,7 @@ fun HomeScreen(
         RecommendedQuestions.forToday(
             dayOfYear = today.dayOfYear,
             isPremium = isPremium,
-            count = 6,
+            count = 8,
             gender = userProfile.gender,
         )
     }
@@ -251,6 +256,10 @@ fun HomeScreen(
                         greeting = greeting,
                         avatarId = userProfile.avatarId,
                         userName = userProfile.name,
+                        isDark = colors.isDark,
+                        onToggleTheme = { dark ->
+                            com.orbitara.astrology.theme.ThemePreferences.toggleFromUser(context, dark)
+                        },
                         onProfile = onNavigateToProfile,
                     )
                 }
@@ -279,7 +288,12 @@ fun HomeScreen(
                         )
                     }
                     StaggeredReveal(index = 2) {
-                        MoonCard(sky = moonSky, hasLocalHorizon = hasLocalHorizon)
+                        MoonCard(
+                            sky = moonSky,
+                            hasLocalHorizon = hasLocalHorizon,
+                            onOpenHistory = { showMoonHistory = true },
+                            onAskImpact = ask,
+                        )
                     }
                     StaggeredReveal(index = 3) {
                         DailyQuestionCard(questions = questions, onAsk = ask)
@@ -290,5 +304,17 @@ fun HomeScreen(
             }
         }
         TodayCompactBar(progress = compactProgress, modifier = Modifier.align(Alignment.TopCenter))
+    }
+
+    if (showMoonHistory) {
+        com.orbitara.astrology.ui.home.today.MoonHistorySheet(
+            latitude = moonLat,
+            longitude = moonLon,
+            onDismiss = { showMoonHistory = false },
+            onAskImpact = { question ->
+                showMoonHistory = false
+                ask(question)
+            },
+        )
     }
 }

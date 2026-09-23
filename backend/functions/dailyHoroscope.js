@@ -468,13 +468,77 @@ const HOUSE_IN_DAILY_LIFE = {
 const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th'];
 
 /** Yesterday's headline and advice for this sign, so today's can deliberately differ. */
+/**
+ * The last three days of this sign's reading, newest first, so today's can avoid repeating
+ * them. Three reads per generation, twelve generations a day: 36 document reads, no model cost.
+ */
 async function previousReading(sign, dateId, deps) {
-  const d = new Date(`${dateId}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - 1);
-  const snap = await deps.db.collection('dailyHoroscopes').doc(docId(d.toISOString().slice(0, 10), sign)).get();
-  const data = snap.exists ? snap.data() : null;
-  if (!data || data.status !== 'ready') return null;
-  return { headline: data.headline || '', todo: data.todo || '', opening: String(data.text || '').split('. ')[0] };
+  const days = [1, 2, 3].map((back) => {
+    const d = new Date(`${dateId}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - back);
+    return d.toISOString().slice(0, 10);
+  });
+  const snaps = await Promise.all(days.map((day) =>
+    deps.db.collection('dailyHoroscopes').doc(docId(day, sign)).get().catch(() => null)));
+  const ready = snaps
+    .map((snap) => (snap && snap.exists ? snap.data() : null))
+    .filter((data) => data && data.status === 'ready');
+  if (ready.length === 0) return null;
+  const latest = ready[0];
+  const distinct = (key) => [...new Set(ready.map((d) => String(d[key] || '').trim()).filter(Boolean))];
+  return {
+    headline: latest.headline || '',
+    todo: latest.todo || '',
+    opening: String(latest.text || '').split('. ')[0],
+    recentTodos: distinct('todo'),
+    recentMoods: distinct('mood'),
+    recentColors: distinct('luckyColor'),
+  };
+}
+
+/** Colours anyone can picture. The model picks from these; anything else is mapped onto them. */
+const SIMPLE_COLOURS = [
+  'Red', 'Blue', 'Green', 'Yellow', 'Orange', 'Purple', 'Pink', 'White',
+  'Black', 'Grey', 'Brown', 'Gold', 'Silver', 'Navy', 'Cream', 'Teal',
+];
+
+/** One-word moods a reader in any country understands. */
+const SIMPLE_MOODS = [
+  'Calm', 'Hopeful', 'Focused', 'Busy', 'Playful', 'Restless', 'Steady', 'Cheerful',
+  'Thoughtful', 'Confident', 'Curious', 'Patient', 'Lively', 'Relaxed', 'Brave', 'Warm',
+];
+
+function simpleColour(value) {
+  const v = String(value || '').toLowerCase();
+  if (!v) return '';
+  if (/gr[ae]y/.test(v)) return 'Grey';
+  const hit = SIMPLE_COLOURS.find((c) => new RegExp(`\\b${c.toLowerCase()}\\b`).test(v));
+  if (hit) return hit;
+  const near = [
+    [/crimson|scarlet|ruby|maroon|burgundy|coral/, 'Red'],
+    [/azure|sky|cobalt|sapphire|indigo|cyan/, 'Blue'],
+    [/emerald|olive|sage|mint|jade|lime/, 'Green'],
+    [/lemon|mustard|amber|saffron/, 'Yellow'],
+    [/peach|apricot|tangerine|rust|copper/, 'Orange'],
+    [/violet|lavender|lilac|plum|mauve|magenta/, 'Purple'],
+    [/rose|blush|fuchsia/, 'Pink'],
+    [/ivory|pearl|beige|champagne/, 'Cream'],
+    [/turquoise|aqua/, 'Teal'],
+    [/charcoal|ebony|jet/, 'Black'],
+    [/tan|chocolate|bronze|sand/, 'Brown'],
+  ].find(([re]) => re.test(v));
+  return near ? near[1] : '';
+}
+
+function simpleMood(value) {
+  const words = String(value || '').trim().split(/[\s,/&-]+/).filter(Boolean);
+  if (words.length === 0) return '';
+  const known = words
+    .map((w) => SIMPLE_MOODS.find((m) => m.toLowerCase() === w.toLowerCase()))
+    .find(Boolean);
+  if (known) return known;
+  const first = words[0].replace(/[^A-Za-z]/g, '');
+  return first ? first.charAt(0).toUpperCase() + first.slice(1).toLowerCase() : '';
 }
 
 function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
@@ -502,7 +566,13 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     ? [
         `Yesterday this sign read: headline "${previous.headline}", advice "${previous.todo}", opening "${previous.opening}".`,
         'Do not reuse that headline, that advice, or that opening. Today must read as a different day.',
-      ].join('\n')
+        (previous.recentTodos || []).length
+          ? `Recent "todo" lines, do not repeat or rephrase any of them: ${previous.recentTodos.map((t) => `"${t}"`).join('; ')}.`
+          : '',
+        (previous.recentMoods || []).length || (previous.recentColors || []).length
+          ? `Recent moods (${(previous.recentMoods || []).join(', ') || 'none'}) and colours (${(previous.recentColors || []).join(', ') || 'none'}): pick different ones today.`
+          : '',
+      ].filter(Boolean).join('\n')
     : '';
 
   // The provider's own daily text is kept only as a last-resort fallback (see
@@ -520,16 +590,20 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     `Today's planetary ruler is ${ruler}; let it colour ${focus}.`,
     '',
     'HOW TO WRITE (this matters more than what you say):',
-    '- Short sentences. Around 12 to 16 words. One idea per sentence.',
+    '- Write it like a real daily horoscope someone reads with their morning coffee: warm,',
+    '  clear, and about the day ahead. Open with how today is likely to feel.',
+    '- Simple English for readers everywhere, including people who speak English as a second',
+    '  language. Short sentences, around 8 to 14 words. One idea per sentence.',
+    '- No idioms or slang: no "hit the ground running", "the ball is in your court", "go with the',
+    '  flow", "on the same page". Say the plain thing instead.',
     '- The "text" field must be strictly between 70 and 100 words in length.',
     '- Everyday words only. Write "money" not "financial abundance", "job" not "career path",',
     '  "hard day" not "period of adversity", "talk to" not "communicate with".',
-    '- A 14-year-old and a 60-year-old must both understand it on the first read.',
-    '- Write natural, warm English for readers in the US, UK, Canada and Australia. Western',
-    '  astrology only: no Vedic terms (no rashi, nakshatra, dasha, Sanskrit sign names).',
+    '- A 12-year-old and a 70-year-old must both understand it on the first read.',
+    '- Western astrology only: no Vedic terms (no rashi, nakshatra, dasha, Sanskrit sign names).',
     '- These words are banned: journey, realm, tapestry, embark, delve, navigate, profound,',
     '  testament, myriad, resonate, elevate, unleash, harness, cosmic dance, divine timing,',
-    '  trust the process, the universe is telling you.',
+    '  trust the process, the universe is telling you, energy, vibes, manifest.',
     '- Never start a sentence with "As", "Indeed", "Moreover", or "Remember that".',
     '- When you name a planet or a house, say what it means straight after, in plain words.',
     '- Say something the reader can act on. Vague encouragement is worth nothing to them.',
@@ -563,9 +637,9 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     '  "embrace": ["2 to 4 words, a concrete behaviour", "another", "another"],',
     '  "release": ["2 to 4 words, a concrete habit to drop today", "another", "another"],',
     '  "why": "The one planet or house behind it, and what that means in plain words. 1 sentence, 20 words maximum.",',
-    '  "todo": "One thing to actually do today, doable in under fifteen minutes. 1 sentence, 15 words maximum. Start with a verb.",',
-    '  "mood": "one or two everyday words",',
-    '  "luckyColor": "a common colour",',
+    '  "todo": "One small, specific thing to do today that takes 10 minutes or less. 12 words maximum. Start with a verb. Plain words, no astrology terms. Example: Text one friend you have not spoken to this month.",',
+    `  "mood": "exactly one simple word, ideally one of: ${SIMPLE_MOODS.join(', ')}",`,
+    `  "luckyColor": "exactly one of: ${SIMPLE_COLOURS.join(', ')}",`,
     '  "luckyNumber": 7,',
     '  "bestTime": "the best two-hour window today, written like 4–6 PM or 9–11 AM",',
     '  "focus": "three to five everyday words naming today\'s theme"',
@@ -659,8 +733,8 @@ function parseGenerated(raw) {
     release: parseList(parsed.release),
     why: clip(parsed.why, 220),
     todo: clip(parsed.todo, 200),
-    mood: clip(parsed.mood, 40),
-    luckyColor: clip(parsed.luckyColor, 40),
+    mood: simpleMood(clip(parsed.mood, 40)),
+    luckyColor: simpleColour(clip(parsed.luckyColor, 40)),
     luckyNumber: Number.isInteger(luckyNumber) && luckyNumber > 0 && luckyNumber < 100 ? luckyNumber : 0,
     focus: clip(parsed.focus, 60),
     bestTime: clip(parsed.bestTime, 24),
@@ -947,6 +1021,9 @@ module.exports = {
   isServableDate,
   buildPrompt,
   parseGenerated,
+  previousReading,
+  simpleColour,
+  simpleMood,
   toWestern,
   lahiriAyanamsa,
   generateReading,

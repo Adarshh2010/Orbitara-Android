@@ -154,16 +154,10 @@ fun WelcomeScreen(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CelestialThemeSwitch(
+                com.orbitara.astrology.ui.home.today.DayNightToggle(
                     isDark = isDark,
-                    onToggle = { newIsDark ->
-                        val targetMode = if (newIsDark) ThemeMode.CELESTIAL_OBSIDIAN else ThemeMode.SOLAR_PARCHMENT
-                        ThemePreferences.setThemeMode(context, targetMode)
-                    },
-                    showLabel = false,
-                    showReflection = false,
-                    width = 54.dp,
-                    height = 28.dp
+                    // Same behaviour as Home: holds until the next day/night boundary.
+                    onToggle = { newIsDark -> ThemePreferences.toggleFromUser(context, newIsDark) },
                 )
             }
 

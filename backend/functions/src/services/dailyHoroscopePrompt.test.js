@@ -59,3 +59,56 @@ test('the prompt is Western and names no Sanskrit signs', () => {
   assert.match(systemOverride, /Western tropical zodiac/);
   assert.doesNotMatch(systemOverride, /Vrischika|Meena|sidereal/);
 });
+
+test('mood and colour are kept to simple words anyone can picture', () => {
+  const { simpleColour, simpleMood } = require('../../dailyHoroscope');
+  assert.equal(simpleColour('Deep sapphire'), 'Blue');
+  assert.equal(simpleColour('rose gold'), 'Gold');
+  assert.equal(simpleColour('Charcoal grey'), 'Grey');
+  assert.equal(simpleColour('Lavender'), 'Purple');
+  assert.equal(simpleColour('Ultraviolet shimmer'), 'Purple');
+  assert.equal(simpleColour(''), '');
+  assert.equal(simpleMood('Quietly hopeful'), 'Hopeful');
+  assert.equal(simpleMood('calm'), 'Calm');
+  assert.equal(simpleMood('reflective, open'), 'Reflective');
+});
+
+test('parsed readings carry the simplified mood and colour', () => {
+  const parsed = parseGenerated(JSON.stringify({
+    headline: 'A good day to finish things',
+    text: 'Today feels steady and clear.',
+    mood: 'serenely confident',
+    luckyColor: 'Emerald',
+  }));
+  assert.equal(parsed.mood, 'Confident');
+  assert.equal(parsed.luckyColor, 'Green');
+});
+
+test('the prompt lists the last three days of advice so the todo never repeats', () => {
+  const { systemOverride } = buildPrompt('pisces', '2026-09-23', planets, '', {
+    headline: 'Slow start, strong finish',
+    todo: 'Reply to one message you have left unread.',
+    opening: 'Today starts slow',
+    recentTodos: ['Reply to one message you have left unread.', 'Take a ten minute walk after lunch.'],
+    recentMoods: ['Calm'],
+    recentColors: ['Blue'],
+  });
+  assert.match(systemOverride, /Take a ten minute walk after lunch/);
+  assert.match(systemOverride, /pick different ones today/);
+  assert.match(systemOverride, /12 words maximum/);
+  assert.match(systemOverride, /No idioms or slang/);
+});
+
+test('previousReading reads the last three days and skips missing ones', async () => {
+  const { previousReading } = require('../../dailyHoroscope');
+  const store = {
+    '2026-09-22_pisces': { status: 'ready', headline: 'H1', todo: 'Todo one', text: 'Open one. Rest.', mood: 'Calm', luckyColor: 'Blue' },
+    '2026-09-20_pisces': { status: 'ready', headline: 'H3', todo: 'Todo three', text: 'Open three.', mood: 'Busy', luckyColor: 'Red' },
+  };
+  const deps = { db: { collection: () => ({ doc: (id) => ({ get: async () => ({ exists: !!store[id], data: () => store[id] }) }) }) } };
+  const prev = await previousReading('pisces', '2026-09-23', deps);
+  assert.equal(prev.headline, 'H1');
+  assert.deepEqual(prev.recentTodos, ['Todo one', 'Todo three']);
+  assert.deepEqual(prev.recentMoods, ['Calm', 'Busy']);
+  assert.deepEqual(prev.recentColors, ['Blue', 'Red']);
+});

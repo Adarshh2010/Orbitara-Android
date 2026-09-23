@@ -19,7 +19,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.Role
+import com.orbitara.astrology.theme.pressable
+import com.orbitara.astrology.utils.HapticFeedbackType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -182,10 +188,36 @@ fun MoonCard(
     sky: LocalMoonSky?,
     hasLocalHorizon: Boolean,
     modifier: Modifier = Modifier,
+    onOpenHistory: () -> Unit = {},
+    onAskImpact: (String) -> Unit = {},
 ) {
     val c = rememberTodayColors()
-    TodayCard(modifier = modifier) {
-        TodayEyebrow("Tonight's moon")
+    TodayCard(
+        modifier = modifier.then(
+            if (sky != null) {
+                Modifier.pressable(
+                    scaleTo = 0.985f,
+                    haptic = HapticFeedbackType.Light,
+                    role = Role.Button,
+                    onClick = onOpenHistory,
+                )
+            } else {
+                Modifier
+            },
+        ),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TodayEyebrow("Tonight's moon", Modifier.weight(1f))
+            if (sky != null) {
+                Text("Last 7 nights", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = c.inkMuted,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
         Spacer(Modifier.height(18.dp))
 
         if (sky == null) {
@@ -236,6 +268,12 @@ fun MoonCard(
 
         Spacer(Modifier.height(22.dp))
         LunarCycleTrack(ageDays = sky.ageDays)
+
+        Spacer(Modifier.height(20.dp))
+        TodaySecondaryPill(
+            text = "How does this Moon affect me?",
+            onClick = { onAskImpact(moonImpactQuestion(sky)) },
+        )
 
         if (hasLocalHorizon && (sky.moonrise != null || sky.moonset != null)) {
             Spacer(Modifier.height(18.dp))
@@ -324,6 +362,13 @@ private fun RiseSetCell(label: String, time: LocalTime?, modifier: Modifier = Mo
         Spacer(Modifier.height(4.dp))
         Text(formatted, style = TodayBody.copy(fontWeight = FontWeight.Medium), color = c.ink)
     }
+}
+
+/** The question sent to the astrologer, in the words a person would use. */
+fun moonImpactQuestion(sky: LocalMoonSky): String = buildString {
+    append("Tonight's Moon is ${sky.phaseName.lowercase()}")
+    if (sky.moonSignWestern.isNotBlank()) append(" in ${sky.moonSignWestern}")
+    append(". How does it affect me, and what should I do with it?")
 }
 
 /** 1-based day of the lunar cycle, as people count it ("day 1" is the new moon). */
