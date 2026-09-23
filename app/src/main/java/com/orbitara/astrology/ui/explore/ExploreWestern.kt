@@ -106,25 +106,23 @@ internal suspend fun computeBigThree(profile: UserProfile): BigThree? = withCont
 }
 
 /**
- * Sun, Moon, Rising as three columns of type divided by hairlines, labelled as Western so
- * it is never confused with the Vedic chart. A missing rising sign says why, instead of
- * guessing.
+ * Sun, Moon, Rising as three columns of type divided by hairlines. Tapping opens the birth
+ * chart. A missing rising sign says why, instead of guessing.
  */
 @Composable
 internal fun BigThreeRow(
     bigThree: BigThree,
+    onOpenChart: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = rememberTodayColors()
-    // Not a link: the birth chart in Orbitara is the Vedic chart, whose signs differ from
-    // these for most people. Sending a reader from "Sun in Leo" to "Sun in Cancer" would
-    // read as an error, so the two stay separate and each says which system it uses.
-    Column(modifier.padding(horizontal = 20.dp)) {
+    Column(
+        modifier
+            .padding(horizontal = 20.dp)
+            .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenChart),
+    ) {
         Spacer(Modifier.height(18.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Mark("Your big three") }
-            Mark("Western zodiac")
-        }
+        Mark("Your big three")
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -218,4 +216,43 @@ internal fun mercuryLine(m: MercuryStatus): String = when {
     m.changesOn != null && m.changesOn.isBefore(LocalDate.now().plusDays(45)) ->
         "Mercury is direct. Next retrograde starts ${shortDate(m.changesOn)}"
     else -> "Mercury is direct"
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// For you: whole-sign houses from the reader's Sun sign
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Plain-English meaning of each house, as the daily horoscope uses them. */
+private val HOUSE_MEANING = listOf(
+    "you: how you come across and how you start things",
+    "money, what you own and what you value",
+    "messages, neighbours, siblings and short trips",
+    "home, family and rest",
+    "love, fun and creativity",
+    "work routines, health and daily habits",
+    "partners and one-to-one relationships",
+    "shared money, intimacy and deep change",
+    "travel, study and big ideas",
+    "career, reputation and public life",
+    "friends, groups and hopes for the future",
+    "rest, solitude and what you keep to yourself",
+)
+
+private fun ordinal(n: Int) = when (n) {
+    1 -> "1st"; 2 -> "2nd"; 3 -> "3rd"; else -> "${n}th"
+}
+
+/** House number (1–12) a sign falls in, counted from the reader's own sign. */
+internal fun houseFrom(userSign: String, sign: String): Int? {
+    val u = SIGNS.indexOfFirst { it.equals(userSign, ignoreCase = true) }
+    val s = SIGNS.indexOfFirst { it.equals(sign, ignoreCase = true) }
+    if (u < 0 || s < 0) return null
+    return ((s - u + 12) % 12) + 1
+}
+
+/** "the Moon is in your 4th house today: home, family and rest." */
+internal fun forYouLine(bodyName: String, sign: String, userSign: String?): String? {
+    val house = userSign?.let { houseFrom(it, sign) } ?: return null
+    val body = if (bodyName.equals("Sun", true) || bodyName.equals("Moon", true)) "The $bodyName" else bodyName
+    return "$body is in your ${ordinal(house)} house: ${HOUSE_MEANING[house - 1]}."
 }
