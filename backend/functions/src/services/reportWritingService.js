@@ -175,6 +175,33 @@ const signStay = (v, p) => {
   };
 };
 
+/**
+ * Optional details about the reader, used to tailor emphasis and examples. Absent or empty
+ * returns undefined, which canonicalJson drops, so reports written without it keep their id.
+ * Present, it is part of the facts and therefore of the report id: a different reader is a
+ * different document.
+ */
+function readerFacts(v) {
+  if (v === undefined || v === null) return undefined;
+  obj(v, 'facts.reader');
+  const out = {};
+  if (v.age !== undefined && v.age !== null) {
+    const age = Number(v.age);
+    if (!Number.isInteger(age) || age < 13 || age > 110) fail('facts.reader.age', 'must be a whole number from 13 to 110');
+    out.age = age;
+  }
+  const gender = text(v.gender, 'facts.reader.gender', 20);
+  if (gender) out.gender = gender;
+  const goal = text(v.goal, 'facts.reader.goal', 60);
+  if (goal) out.goal = goal;
+  if (v.lifeScore !== undefined && v.lifeScore !== null) {
+    const ls = Number(v.lifeScore);
+    if (!Number.isInteger(ls) || ls < 0 || ls > 10) fail('facts.reader.lifeScore', 'must be a whole number from 0 to 10');
+    out.lifeScore = ls;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 function validateYearFacts(f) {
   obj(f, 'facts');
   const houseBasis = f.houseBasis === 'rising' || f.houseBasis === 'sun' ? f.houseBasis : fail('facts.houseBasis', 'must be "rising" or "sun"');
@@ -232,6 +259,7 @@ function validateYearFacts(f) {
     }),
     yearHits: list(f.yearHits, 'facts.yearHits', 24, skyEvent),
     months,
+    reader: readerFacts(f.reader),
   };
 }
 
@@ -258,6 +286,7 @@ function validateCompatFacts(f) {
   }
   return {
     locale: locale(f.locale),
+    reader: readerFacts(f.reader),
     user: person(f.user, 'facts.user', { requireName: false }),
     partner: person(f.partner, 'facts.partner', { requireName: true }),
     score: Math.round(score),
@@ -488,6 +517,21 @@ function nullNotes(kind, facts) {
   return notes;
 }
 
+/**
+ * Tailoring instructions when the facts carry a reader object. Deliberately generic: the
+ * values themselves stay in the fenced data block, never in the system message.
+ */
+function readerNotes(facts) {
+  if (!facts || !facts.reader) return [];
+  return [
+    'ABOUT THE READER: the data has a "reader" object (any of: age, gender, goal, lifeScore, a 0 to 10 self-rating of how life feels right now). Use it to tailor emphasis and examples, never to change a fact:',
+    '- goal: make the chapters and moves closest to it the most concrete (for a career goal, the work sections and work lines get the sharpest, most practical detail; for love, the relationship ones; for money, the money ones).',
+    '- age: pick everyday examples that fit that stage of life (study and first jobs, building a career or family, later-life change).',
+    '- lifeScore: low (0 to 4) means steadier, gentler pacing and small doable steps; high (8 to 10) means build on momentum.',
+    '- Never state these details outright ("as a 29-year-old", "because your goal is career", "with a life score of 6"), never mention the score, and do not assume anything about the reader from gender beyond pronouns and wording.',
+  ];
+}
+
 /** The two messages for one part. The facts only ever travel in the user message, fenced as data. */
 function buildPrompt(kind, facts, part) {
   const context = kind === 'year2027'
@@ -507,6 +551,7 @@ function buildPrompt(kind, facts, part) {
     '',
     ...context,
     ...nullNotes(kind, facts),
+    ...readerNotes(facts),
     '',
     'THIS PART',
     part.instructions,

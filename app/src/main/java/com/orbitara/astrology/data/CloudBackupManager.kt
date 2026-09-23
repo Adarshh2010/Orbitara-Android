@@ -141,6 +141,7 @@ object CloudBackupManager {
                 backupData["profile_gender"] = profile.gender
                 backupData["profile_prof_status"] = profile.professionalStatus
                 backupData["profile_coreFocus"] = profile.coreFocus
+                if (profile.lifeScore in 0..10) backupData["profile_lifeScore"] = profile.lifeScore
             }
 
             // Journal entries are user-authored content — the one thing in this app a
@@ -188,6 +189,7 @@ object CloudBackupManager {
                 val gender = doc.getString("profile_gender") ?: ""
                 val profStatus = doc.getString("profile_prof_status") ?: ""
                 val coreFocus = doc.getString("profile_coreFocus") ?: ""
+                val lifeScore = doc.getLong("profile_lifeScore")?.toInt()?.takeIf { it in 0..10 } ?: -1
 
                 if (!name.isNullOrEmpty()) {
                     val profile = UserProfile(
@@ -200,7 +202,8 @@ object CloudBackupManager {
                         zodiacSign = if (birthMonth in 1..12 && birthDay in 1..31) getZodiacByMonth(birthMonth, birthDay) else null,
                         gender = gender,
                         professionalStatus = profStatus,
-                        coreFocus = coreFocus
+                        coreFocus = coreFocus,
+                        lifeScore = lifeScore,
                     )
                     UserManager.saveProfile(context, profile)
                     restoredProfile = true

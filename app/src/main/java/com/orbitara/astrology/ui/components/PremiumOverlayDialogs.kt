@@ -54,6 +54,7 @@ fun PremiumOverlayDialogs() {
         modifier = Modifier
             .fillMaxSize()
             .zIndex(100f) // ensure it renders on top of everything
+            .blockTouchesBelow()
     ) {
             PremiumScreen(
                 onDismiss = { SubscriptionManager.showPaywallDialog.value = false }
@@ -68,6 +69,7 @@ fun PremiumOverlayDialogs() {
         modifier = Modifier
             .fillMaxSize()
             .zIndex(104f)
+            .blockTouchesBelow()
     ) {
         BuyCreditsScreen(
             onDismiss = { showCreditsScreen = false },
@@ -88,6 +90,7 @@ fun PremiumOverlayDialogs() {
         modifier = Modifier
             .fillMaxSize()
             .zIndex(101f)
+            .blockTouchesBelow()
     ) {
         NatalChartUnlockScreen(
             onDismiss = { SubscriptionManager.showNatalChartUnlock.value = false }
@@ -104,6 +107,7 @@ fun PremiumOverlayDialogs() {
         modifier = Modifier
             .fillMaxSize()
             .zIndex(102f)
+            .blockTouchesBelow()
     ) {
         CompatibilityReportPaywall(
             onDismiss = { SubscriptionManager.showCompatibilityPaywall.value = false }
@@ -118,6 +122,7 @@ fun PremiumOverlayDialogs() {
         modifier = Modifier
             .fillMaxSize()
             .zIndex(103f)
+            .blockTouchesBelow()
     ) {
         YearForecastPaywall(
             onDismiss = { SubscriptionManager.showForecast2027Paywall.value = false }
@@ -132,6 +137,7 @@ fun PremiumOverlayDialogs() {
         modifier = Modifier
             .fillMaxSize()
             .zIndex(150f)
+            .blockTouchesBelow()
     ) {
         com.orbitara.astrology.ui.premium.ProCelebrationScreen(
             onDismiss = { SubscriptionManager.showProCelebrationScreen.value = false }

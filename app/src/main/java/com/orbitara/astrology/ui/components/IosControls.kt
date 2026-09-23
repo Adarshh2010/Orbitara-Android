@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -754,4 +755,20 @@ fun IosGlassPillButton(
     }
 }
 
-
+/**
+ * Makes a full-screen overlay a hit target for its whole area, so a tap on empty space inside
+ * it lands on the overlay instead of falling through to the screen underneath.
+ *
+ * Compose only hit-tests siblings below a layer when nothing in that layer claims the pointer.
+ * A plain Box with a background claims nothing, so the Explore tiles behind a tool page used to
+ * receive taps made on the page's blank areas. This listener claims the gesture and consumes
+ * nothing: scrolling, buttons and text fields inside the overlay behave exactly as before.
+ * Apply it to the overlay's full-size root, before its content.
+ */
+fun Modifier.blockTouchesBelow(): Modifier = this.pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            awaitPointerEvent()
+        }
+    }
+}

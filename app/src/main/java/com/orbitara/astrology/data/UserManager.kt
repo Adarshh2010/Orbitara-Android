@@ -25,6 +25,7 @@ object UserManager {
     private const val KEY_CORE_FOCUS = "profile_core_focus"
     private const val KEY_LATITUDE = "profile_latitude"
     private const val KEY_LONGITUDE = "profile_longitude"
+    private const val KEY_LIFE_SCORE = "profile_life_score"
 
     /**
      * Cached prefs handle.
@@ -102,6 +103,11 @@ object UserManager {
             putString(KEY_AVATAR_ID, profile.avatarId)
             putString(KEY_PROF_STATUS, profile.professionalStatus)
             putString(KEY_CORE_FOCUS, profile.coreFocus)
+            // Written only when the profile actually carries a score. Most callers build a
+            // UserProfile without one (the nav key, the birth-details editor, a cloud restore
+            // from an older backup), and treating their -1 as "clear it" would silently erase
+            // the user's own onboarding answer on the first profile edit.
+            if (profile.lifeScore in 0..10) putInt(KEY_LIFE_SCORE, profile.lifeScore)
             if (profile.latitude != null) putFloat(KEY_LATITUDE, profile.latitude.toFloat()) else remove(KEY_LATITUDE)
             if (profile.longitude != null) putFloat(KEY_LONGITUDE, profile.longitude.toFloat()) else remove(KEY_LONGITUDE)
             apply()
@@ -150,6 +156,7 @@ object UserManager {
             gender = gender,
             professionalStatus = runCatching { prefs.getString(KEY_PROF_STATUS, "") }.getOrDefault("") ?: "",
             coreFocus = runCatching { prefs.getString(KEY_CORE_FOCUS, "") }.getOrDefault("") ?: "",
+            lifeScore = runCatching { prefs.getInt(KEY_LIFE_SCORE, -1) }.getOrDefault(-1).takeIf { it in 0..10 } ?: -1,
             latitude = lat,
             longitude = lon,
             avatarId = avatarId,
@@ -504,8 +511,23 @@ object UserManager {
             gender = gender,
             professionalStatus = professionalStatus,
             coreFocus = coreFocus,
+            lifeScore = selfRating.takeIf { it in 0..10 } ?: -1,
         )
     }
+
+    /**
+     * Stores the onboarding self-rating (0–10) on the profile. Values outside 0..10 mean
+     * "not answered" and are ignored, so this can never overwrite a real answer with nothing.
+     */
+    fun saveLifeScore(context: Context, score: Int) {
+        if (score !in 0..10) return
+        runCatching { getPrefs(context).edit().putInt(KEY_LIFE_SCORE, score).apply() }
+    }
+
+    /** The stored 0–10 self-rating, or -1 when the user never gave one. */
+    fun getLifeScore(context: Context): Int =
+        runCatching { getPrefs(context).getInt(KEY_LIFE_SCORE, -1) }.getOrDefault(-1)
+            .takeIf { it in 0..10 } ?: -1
 
     fun promoteCompleteOnboardingDraft(context: Context): UserProfile? {
         val profile = loadOnboardingDraft(context)?.toCompleteProfileOrNull() ?: return null

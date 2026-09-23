@@ -355,10 +355,13 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (
   // sent, so every answer was written without the chart the model is told to cite. It is
   // context, not authority: the server's persona, safety floor and model choice sit around
   // it and cannot be overridden by it.
+  // 20,000: a full chart context (profile, Western and Vedic placements, dasha, transit
+  // windows, rules and persona) is about 16,000 characters. The app clips at 12,000 until this
+  // is deployed, so raising the server first is backward compatible.
   const clientContext = typeof req.body?.systemOverride === 'string'
-    ? req.body.systemOverride.slice(0, 12000)
+    ? req.body.systemOverride.slice(0, 20000)
     : '';
-  if (typeof req.body?.systemOverride === 'string' && req.body.systemOverride.length > 12000) {
+  if (typeof req.body?.systemOverride === 'string' && req.body.systemOverride.length > 20000) {
     return res.status(400).json({ error: 'Context too long' });
   }
   // The last few turns, for follow-up questions. Bounded here as well as in the prompt.
@@ -501,6 +504,7 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, a
     const systemOverride = [
       'You read palms in the traditional way, for reflection and fun.',
       userName ? `The person's first name is ${userName}.` : '',
+      aiService.buildPalmReaderLine(req.body?.reader),
       'Look at the palm photo and return ONLY a JSON object with these exact fields:',
       '{',
       '  "isValidPalm": true/false (is this clearly a photo of a human palm?),',
@@ -593,6 +597,9 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, a
         modelOverride: routing.modelId,
         taskType: 'chat',
         userProfile: account,
+        // The palm reply is a JSON object, not a chat answer: the Ask answer contract
+        // (verdict first, one practical step) would fight that format.
+        answerContract: false,
       });
       await budgetService.recordSpend({
         uid,

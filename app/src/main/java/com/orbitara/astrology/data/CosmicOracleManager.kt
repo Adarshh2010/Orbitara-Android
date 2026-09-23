@@ -574,12 +574,20 @@ object CosmicOracleManager {
               * Hinglish example: ["Shaadi ka sahi time kab hai?", "Mera jeevansathi kaisa hoga?", "Job switch kab karu?"]
         """.trimIndent()
 
-        val ageStr = try {
-            val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-            val by = userProfile.birthYear.toIntOrNull() ?: currentYear
-            val a = currentYear - by
-            if (a in 1..120) "($a years old)" else ""
-        } catch (e: Exception) { "" }
+        // Exact age from the full birth date when it is known, so a reader born in December is
+        // not a year older in the prompt for most of the year.
+        val ageYears: Int? = try {
+            val by = userProfile.birthYear.trim().toIntOrNull()
+            if (by == null) null else {
+                val today = java.time.LocalDate.now()
+                val birth = runCatching {
+                    java.time.LocalDate.of(by, userProfile.birthMonth, userProfile.birthDay)
+                }.getOrNull()
+                val a = if (birth != null) java.time.Period.between(birth, today).years else today.year - by
+                a.takeIf { it in 1..120 }
+            }
+        } catch (e: Exception) { null }
+        val ageStr = ageYears?.let { "($it years old)" } ?: ""
 
         // Locale.US pins the digits. This date of birth is written into the prompt the
         // model reads, not onto the screen: on an ar-EG or ne-NP device the default
@@ -609,13 +617,30 @@ object CosmicOracleManager {
             }
         } else "Not specified"
         val signStr = if (userProfile.zodiacSign != null) userProfile.zodiacSign.name else "Unknown"
-        val elementStr = if (userProfile.zodiacSign != null) userProfile.zodiacSign.element else "Cosmic Energy"
+        val elementStr = if (userProfile.zodiacSign != null) userProfile.zodiacSign.element else "Unknown"
 
         val todayDate = java.time.LocalDate.now().toString()
 
-        val focus = if (userProfile.coreFocus.isNotEmpty()) userProfile.coreFocus else "Self-Discovery"
+        val focus = if (userProfile.coreFocus.isNotEmpty()) userProfile.coreFocus else "Not specified"
         val profession = if (userProfile.professionalStatus.isNotEmpty()) userProfile.professionalStatus else "Not specified"
+        val genderStr = userProfile.gender.trim().takeIf { it.isNotEmpty() } ?: "Not specified"
+        // The profile handed to Ask is usually rebuilt from the navigation key, which does not
+        // carry the self-rating, so fall back to the stored value.
+        val lifeScore = userProfile.lifeScore.takeIf { it in 0..10 }
+            ?: context?.let { UserManager.getLifeScore(it) }?.takeIf { it in 0..10 }
+        val lifeScoreStr = lifeScore?.let { "$it/10 (their own onboarding rating of how life feels right now)" }
+            ?: "Not given"
         val liveTransits = AstrologyApiClient.getLiveTransitsSummary(userProfile)
+        val westernBlock = buildWesternBigThreeBlock(userProfile, context)
+
+        // One short example sentence the model can pattern on. Built only from fields the
+        // user actually gave, so it never models personalisation around an invented fact.
+        val personalisationExample = buildString {
+            append("for a ")
+            if (ageYears != null) append("$ageYears-year-old") else append("reader")
+            if (userProfile.coreFocus.isNotBlank()) append(" whose goal is ${userProfile.coreFocus.trim().lowercase()}")
+            append(", ...")
+        }
 
         // The natal chart and dasha the persona already claims the model receives.
         //
@@ -640,6 +665,7 @@ object CosmicOracleManager {
             val p = PartnerManager.getPartner(context)
             if (p != null) {
                 """
+                Relationship: in a relationship with ${p.name}.
                 Verified Partner Profile (Committed Relationship):
                 Partner Name: ${p.name}
                 Partner DOB: ${p.birthDay}/${p.birthMonth}/${p.birthYear}
@@ -651,11 +677,11 @@ object CosmicOracleManager {
                 """.trimIndent()
             } else {
                 """
-                Partner Status: NO PARTNER SAVED IN PROFILE.
-                CRITICAL LOVE & RELATIONSHIP RULE:
-                - If the user asks about their partner, relationship compatibility, crush, or marriage, do NOT guess or give generic answers.
-                - Instead, respond in a friendly, clingy, and playful touchy tone: "Why hide your partner from me? How can I see what's really happening between your stars without their chart? Add their name and birth date below so we can check your real connection & chart compatibility!"
-                - Follow-ups must include ["Add partner details", "When will I meet someone?", "Check love timeline"].
+                Relationship: no partner saved in the app.
+                LOVE & RELATIONSHIP RULE:
+                - For marriage timing, when they will meet someone, or what kind of partner suits them, answer straight from the user's own chart below.
+                - For a question about a specific person's compatibility, never guess that person's chart. Say what the user's own chart shows about how they love, then add one short sentence that adding the partner's name and birth date in the app gives a real compatibility read.
+                - Include "Add partner details" as one of the follow-ups only in that second case.
                 """.trimIndent()
             }
         } else ""
@@ -765,24 +791,29 @@ object CosmicOracleManager {
             """.trimIndent()
         }
 
+        // Order matters. /ask accepts at most 12,000 characters of context and the transport
+        // clips anything longer from the END (BackendApiClient.MAX_SYSTEM_OVERRIDE_CHARS). With a
+        // full chart this prompt runs past that, and it used to be the answer-shape, language and
+        // core rules at the tail that were cut — which is why answers ran long. The reader's data
+        // and the rules that govern the answer now come first, the long persona text last.
         return """
-            ${AstrologerPersona.IDENTITY_AND_SAFETY}
-            ${AstrologerPersona.VOICE}
-            ${AstrologerPersona.PLAIN_LANGUAGE}
-
-            $followUpBlock
-
-            Be flexible — respond naturally to any topic, even a non-astrological one, gently
-            weaving in grounded guidance. Never use fear-based language and never guarantee a future.
-
             Verified User Profile:
             Name: $userName $ageStr
+            Gender: $genderStr
             DOB: $dobFormatted | Time: $timeStr | Place: $placeStr
-            Sign: $signStr ($elementStr)
-            Category: $category | Focus: $focus | Job: $profession
-            Today: $todayDate | Transits: $liveTransits
+            Western Sun sign (tropical): $signStr ($elementStr)
+            Category: $category | Goal: $focus | Work status: $profession
+            Life score: $lifeScoreStr
+            Today: $todayDate | Sky now (Vedic sidereal): $liveTransits
+            $westernBlock
             $chartBlock
             $partnerBlock
+
+            PERSONALISATION (use it, never recite it):
+            - Shape every answer to this reader's age, gender, goal, work status, life score and relationship above. Frame advice the way you would $personalisationExample
+            - Never list or read back their profile ("As a 29-year-old Leo who..."). Let it change what you say, not what you announce.
+            - A low life score (0-4) means be steadier and more practical; a high one (8-10) means build on momentum. Never mention the number itself.
+            - Western (tropical) and Vedic (sidereal) signs can differ by one sign. When you name a sign, say which system it is from only if both appear above and they differ; for everyday sign questions ("my sign", "my rising") use the Western big three.
 
             Core Rules:
             1. Rely ONLY on the verified profile above. Never invent or assume missing birth details. If a field is missing, gracefully explain what additional information would improve accuracy if asked.
@@ -790,12 +821,70 @@ object CosmicOracleManager {
             1c. TIMING RULE: When giving timing for events or transits, name the month, year, or a realistic date range / window (e.g. "between October and December 2026", "around mid-2027", "from late April to May"). NEVER state an exact pinpoint calendar day (e.g. do not say "on October 14th"). Only provide timing when the user's question or the planetary transit genuinely calls for it ("do this if needed only"); never force dates or timing into answers where it isn't relevant.
             2. PURE HUMAN FEEL: Be direct, warm, and conversational. Speak like a real human being, never like an AI. No filler ("As an astrologer..."), clichés, markdown formatting, or emojis. Banned words: "cosmic", "celestial", "alignment", "energies", "universe", "journey". NEVER use emojis in chat answers or follow-up chips.
             3. Build naturally on the conversation.
-            4. The PLAIN LANGUAGE rules above outrank everything else here. If being specific and being simple ever pull against each other, stay specific and find the simpler word — never drop the specifics to sound smooth.
+            4. The PLAIN LANGUAGE rules outrank everything else here. If being specific and being simple ever pull against each other, stay specific and find the simpler word — never drop the specifics to sound smooth.
+            5. STRAIGHT ANSWER: the first sentence is the answer to exactly what was asked (a verdict — yes, no, likely, unlikely — or the most likely timeframe when one is asked). Then the chart reason, then one practical step. No preamble, no restating the question, no list of possibilities, no disclaimer unless the question is about health, legal matters or money.
             $langInstruction
             $shapeBlock
 
-            Response Flow: Direct insight -> Astrological context (if relevant) -> Practical advice.
+            Response Flow: Direct answer -> Chart reason -> One practical step.
+
+            $followUpBlock
+
+            Be flexible — respond naturally to any topic, even a non-astrological one, gently
+            weaving in grounded guidance. Never use fear-based language and never guarantee a future.
+
+            ${AstrologerPersona.IDENTITY_AND_SAFETY}
+            ${AstrologerPersona.VOICE}
+            ${AstrologerPersona.PLAIN_LANGUAGE}
         """.trimIndent()
+    }
+
+    /**
+     * The reader's Western (tropical) Sun, Moon and Rising for the prompt, or an empty string.
+     *
+     * Derived from the same cached chart as [buildChartAndDashaBlock] — no network — by adding
+     * the ayanamsa back to each sidereal longitude, which is how Explore's big three is labelled
+     * and computed. Rising is emitted only with a known birth time; the Moon only when the chart
+     * has a real longitude for it. Anything missing is simply absent, never guessed.
+     */
+    private fun buildWesternBigThreeBlock(
+        userProfile: UserProfile,
+        context: android.content.Context?,
+    ): String {
+        if (context == null) return ""
+        val chart = try {
+            ChartCacheManager.getChart(context, userProfile)
+        } catch (e: Exception) {
+            null
+        } ?: return ""
+        val year = userProfile.birthYear.trim().toIntOrNull() ?: return ""
+        val birthDate = runCatching {
+            java.time.LocalDate.of(year, userProfile.birthMonth, userProfile.birthDay)
+        }.getOrNull() ?: return ""
+        val ayanamsa = runCatching {
+            PlanetaryTransitEngine.ayanamsaAt(com.orbitara.astrology.data.reports.WesternCharts.jdOf(birthDate, 12.0))
+        }.getOrNull() ?: return ""
+
+        fun tropicalSign(name: String): String? = chart.getPlanet(name)
+            ?.longitude
+            ?.takeIf { it != 0.0 && it.isFinite() }
+            ?.let { com.orbitara.astrology.data.reports.WesternCharts.signOf(it + ayanamsa) }
+
+        val sun = tropicalSign("Sun") ?: userProfile.zodiacSign?.name ?: return ""
+        val moon = tropicalSign("Moon")
+        val rising = if (userProfile.hasUnknownBirthTime()) null else tropicalSign("Ascendant")
+
+        return buildString {
+            append("Western big three (tropical): Sun $sun")
+            append(if (moon != null) ", Moon $moon" else ", Moon unknown")
+            append(
+                when {
+                    rising != null -> ", Rising $rising"
+                    userProfile.hasUnknownBirthTime() -> ", Rising unknown (no birth time)"
+                    else -> ", Rising unknown"
+                }
+            )
+        }
     }
 
     /**
@@ -832,7 +921,7 @@ object CosmicOracleManager {
 
         return buildString {
             appendLine()
-            appendLine("Verified Natal Chart (computed, sidereal Lahiri):")
+            appendLine("Verified Natal Chart — Vedic (sidereal, Lahiri):")
             append(chart.getSummary())
             if (dashaLines.isNotBlank()) {
                 appendLine()
@@ -935,7 +1024,18 @@ object CosmicOracleManager {
      * telling the user the scan could not be completed.
      */
     suspend fun analyzePalmImage(bitmap: Bitmap, userProfile: UserProfile): PalmReadingResult? {
-        return BackendApiClient.analyzePalm(bitmap, userProfile.name)
+        val age: Int? = runCatching {
+            val by = userProfile.birthYear.trim().toInt()
+            val birth = java.time.LocalDate.of(by, userProfile.birthMonth, userProfile.birthDay)
+            java.time.Period.between(birth, java.time.LocalDate.now()).years
+        }.getOrNull()?.takeIf { it in 13..110 }
+        return BackendApiClient.analyzePalm(
+            bitmap,
+            userProfile.name,
+            age = age,
+            gender = userProfile.gender,
+            goal = userProfile.coreFocus,
+        )
     }
 
     suspend fun generateOnboardingHook(userProfile: UserProfile, context: android.content.Context? = null): String {

@@ -9,12 +9,34 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.theme.pressable
+import com.orbitara.astrology.ui.components.CosmicStreakFlame
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.profile.StreakRoadmapScreen
+import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.LocalMotionPreferences
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -24,7 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -89,6 +110,9 @@ fun HomeScreen(
 
     val context = LocalContext.current
     val colors = rememberTodayColors()
+    val motion = LocalMotionPreferences.current
+    val streak by StreakManager.streakState.collectAsState()
+    var showRoadmap by remember { mutableStateOf(false) }
     val dateKey = rememberTodayKey()
     val today = remember(dateKey) { LocalDate.now() }
 
@@ -236,7 +260,9 @@ fun HomeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(if (colors.isDark) Color.Transparent else OrbitaraTheme.colors.canvas),
+            // Always the opaque canvas, in both themes. Dark mode used to leave this
+            // transparent and rely on whatever was drawn underneath.
+            .background(OrbitaraTheme.colors.canvas),
     ) {
         com.orbitara.astrology.ui.home.today.HomeBackdrop(signName = sign.name, scroll = scroll)
         OrbitaraPullToRefreshBox(
@@ -252,6 +278,7 @@ fun HomeScreen(
             ) {
                 Spacer(Modifier.height(20.dp))
                 StaggeredReveal(index = 0) {
+                  Box(Modifier.fillMaxWidth()) {
                     TodayLargeHeader(
                         dateLine = dateLine,
                         greeting = greeting,
@@ -263,11 +290,27 @@ fun HomeScreen(
                         },
                         onProfile = onNavigateToProfile,
                     )
+                    // The streak sits centred on the switch/avatar row (40dp tall).
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .height(40.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        HomeStreakMark(
+                            current = streak.currentStreak,
+                            recoverable = streak.recoverableStreak,
+                            onClick = { showRoadmap = true },
+                        )
+                    }
+                  }
                 }
-                Spacer(Modifier.height(50.dp))
+                Spacer(Modifier.height(44.dp))
+                // One continuous page, not a stack of boxes: each section is open type on the
+                // canvas, separated by a hairline and generous space.
                 Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    verticalArrangement = Arrangement.Top,
                 ) {
                     StaggeredReveal(index = 1) {
                         HoroscopeCard(
@@ -288,6 +331,7 @@ fun HomeScreen(
                             },
                         )
                     }
+                    SectionBreak()
                     StaggeredReveal(index = 2) {
                         MoonCard(
                             sky = moonSky,
@@ -296,12 +340,14 @@ fun HomeScreen(
                             onAskImpact = ask,
                         )
                     }
+                    SectionBreak()
                     StaggeredReveal(index = 3) {
                         DailyQuestionCard(
                             questions = questions,
                             onAsk = ask,
                             gender = userProfile.gender,
                             dayOfYear = today.dayOfYear,
+                            goal = userProfile.coreFocus,
                         )
                     }
                 }
@@ -310,6 +356,17 @@ fun HomeScreen(
             }
         }
         TodayCompactBar(progress = compactProgress, modifier = Modifier.align(Alignment.TopCenter))
+
+        // The streak roadmap, as the old Home opened it: a full-screen sheet from below.
+        // It registers its own BackHandler.
+        AnimatedVisibility(
+            visible = showRoadmap,
+            enter = if (motion.reduceMotion) fadeIn(tween(120)) else slideInVertically(tween(360)) { it } + fadeIn(tween(200)),
+            exit = if (motion.reduceMotion) fadeOut(tween(90)) else slideOutVertically(tween(280)) { it } + fadeOut(tween(200)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            StreakRoadmapScreen(onClose = { showRoadmap = false })
+        }
     }
 
     if (showMoonHistory) {
@@ -321,6 +378,54 @@ fun HomeScreen(
                 showMoonHistory = false
                 ask(question)
             },
+        )
+    }
+}
+
+/** Space, a hairline, space: the only thing between sections on Today. */
+@Composable
+private fun SectionBreak() {
+    Spacer(Modifier.height(40.dp))
+    TodayHairline()
+    Spacer(Modifier.height(32.dp))
+}
+
+/**
+ * The streak at the top of Today: the flame and the day count from StreakManager, nothing
+ * else. Tapping it opens the streak roadmap. When a broken streak can still be restored, the
+ * count reads "Restore N" in gold so the offer is visible without an alert.
+ */
+@Composable
+private fun HomeStreakMark(
+    current: Int,
+    recoverable: Int,
+    onClick: () -> Unit,
+) {
+    val c = rememberTodayColors()
+    val canRestore = recoverable > 0
+    val label = if (canRestore) "Restore $recoverable" else current.toString()
+    val description = when {
+        canRestore -> "Restore your $recoverable day streak"
+        current == 1 -> "1 day streak. Open your streak"
+        else -> "$current day streak. Open your streak"
+    }
+    Row(
+        modifier = Modifier
+            .pressable(scaleTo = 0.92f, haptic = HapticFeedbackType.Light, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CosmicStreakFlame(size = 22.dp, isActive = current > 0 || canRestore)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = TodayBody.copy(
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = if (canRestore) c.gold else c.ink,
         )
     }
 }

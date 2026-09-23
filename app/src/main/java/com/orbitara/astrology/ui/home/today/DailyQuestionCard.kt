@@ -82,6 +82,8 @@ fun DailyQuestionCard(
     modifier: Modifier = Modifier,
     gender: String = "",
     dayOfYear: Int = LocalDate.now().dayOfYear,
+    /** The onboarding goal; the topic list opens on the area it matches. */
+    goal: String = "",
 ) {
     val c = rememberTodayColors()
     val motion = LocalMotionPreferences.current
@@ -92,7 +94,7 @@ fun DailyQuestionCard(
     var shuffle by remember { mutableIntStateOf(Random.nextInt(0, 997)) }
     var topicSeed by remember { mutableIntStateOf(Random.nextInt(0, 997)) }
     var spins by remember { mutableIntStateOf(0) }
-    var topic by rememberSaveable { mutableStateOf(InsightCategory.SELF) }
+    var topic by rememberSaveable { mutableStateOf(RecommendedQuestions.categoryForGoal(goal)) }
     var expanded by remember(topic, topicSeed) { mutableStateOf(false) }
 
     val featured = questions.getOrNull(if (questions.isEmpty()) 0 else shuffle % questions.size)
@@ -122,7 +124,8 @@ fun DailyQuestionCard(
         label = "shuffle_spin",
     )
 
-    TodayCard(modifier = modifier) {
+    // A quiet prompt on the open page, not a boxed widget.
+    Column(modifier = modifier.fillMaxWidth()) {
         // ── Header: title and shuffle ──
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { TodayEyebrow("Ask the astrologer") }
@@ -171,7 +174,7 @@ fun DailyQuestionCard(
                 Column {
                     Text(
                         text = "“${card.question}”",
-                        style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 31.sp),
+                        style = OrbitaraRitual.copy(fontSize = 26.sp, lineHeight = 35.sp),
                         color = c.ink,
                     )
                     Spacer(Modifier.height(10.dp))
@@ -369,10 +372,10 @@ private fun TopicChip(
     }
 }
 
-/** Matches TodayCard's default content padding. */
-private val CardInset = 22.dp
+/** Matches Today's page inset (TodayHomeScreen pads the flow by 24dp). */
+private val CardInset = 24.dp
 
-/** Lets a scrolling row run under the card's padding to its edges. */
+/** Lets the topic row scroll under the page's side padding, out to the screen edges. */
 private fun Modifier.bleed(inset: Dp): Modifier = layout { measurable, constraints ->
     val px = inset.roundToPx()
     val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + px * 2))

@@ -88,8 +88,10 @@ fun HoroscopeCard(
     )
 
     val interactive = reading != null
-    TodayCard(
+    // Open type on the canvas, not a card: the reading is the page.
+    Column(
         modifier = modifier
+            .fillMaxWidth()
             .then(
                 if (interactive) {
                     Modifier
@@ -112,25 +114,25 @@ fun HoroscopeCard(
             TodayEyebrow("Today · $signName", Modifier.weight(1f))
             TodayEyebrow(dateLabel, color = c.inkMuted)
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
 
         if (reading == null) {
             SkeletonLines(lines = 2, lastLineFraction = 0.55f, lineHeight = 22)
             Spacer(Modifier.height(18.dp))
             SkeletonLines(lines = 4)
-            return@TodayCard
+            return@Column
         }
 
         val headline = reading.headline.ifBlank { reading.focus }.ifBlank { "Your day, read from the sky" }
         Text(
             text = headline,
-            style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 36.sp),
+            style = OrbitaraHeroHeadline.copy(fontSize = 38.sp, lineHeight = 44.sp),
             color = c.ink,
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(18.dp))
         Text(
             text = reading.text,
-            style = TodayBody,
+            style = TodayBody.copy(fontSize = 17.sp, lineHeight = 27.sp),
             color = c.inkSecondary,
             maxLines = if (expanded) Int.MAX_VALUE else 4,
             overflow = TextOverflow.Ellipsis,
@@ -144,9 +146,9 @@ fun HoroscopeCard(
         // Lean into / Let go of: the two short lists people actually screenshot. Always
         // visible, set as two columns of plain type with a hairline between them.
         if (!reading.isGeneralGuidance && (reading.embrace.isNotEmpty() || reading.release.isNotEmpty())) {
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(28.dp))
             TodayHairline()
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(22.dp))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -155,7 +157,7 @@ fun HoroscopeCard(
                 TendencyColumn("Lean into", reading.embrace, Modifier.weight(1f))
                 Box(
                     Modifier
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 20.dp)
                         .width(0.8.dp)
                         .fillMaxHeight()
                         .background(c.hairline),
