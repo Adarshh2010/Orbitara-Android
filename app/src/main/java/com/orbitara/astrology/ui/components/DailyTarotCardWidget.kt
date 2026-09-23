@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -98,7 +97,7 @@ fun DailyTarotCardWidget(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = OrbitaraGlyphs.Orbit,
                         contentDescription = null,
                         tint = AccentGold,
                         modifier = Modifier.size(16.dp)

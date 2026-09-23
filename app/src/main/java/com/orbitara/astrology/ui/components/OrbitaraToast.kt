@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
@@ -160,7 +159,7 @@ fun OrbitaraToastCard(
             Color(0xFFD1E7DD)
         )
         OrbitaraToastType.Cosmic -> Triple(
-            Icons.Rounded.AutoAwesome,
+            OrbitaraGlyphs.Orbit,
             AccentGold,
             if (isDark) Color(0xFF332B1A) else Color(0xFFFFF3CD)
         )

@@ -360,17 +360,6 @@ fun SacredTarotHeroIllustration(isDark: Boolean) {
         }
         drawCircle(color = tarotGold, radius = 4.dp.toPx(), center = Offset(cx, cy))
 
-        // 5. Floating Celestial Sparkles around the card
-        val sparkles = listOf(
-            Offset(cx - cardW * 0.65f, cy - cardH * 0.4f),
-            Offset(cx + cardW * 0.70f, cy - cardH * 0.25f),
-            Offset(cx - cardW * 0.60f, cy + cardH * 0.35f),
-            Offset(cx + cardW * 0.65f, cy + cardH * 0.45f)
-        )
-        sparkles.forEachIndexed { i, pt ->
-            val sPulse = if (i % 2 == 0) starGlow else (1.7f - starGlow)
-            drawCircle(color = tarotGold, radius = 2.dp.toPx() * sPulse, center = pt)
-        }
     }
 }
 

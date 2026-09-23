@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.premium
 
+import com.orbitara.astrology.ui.components.OrbitaraGlyphs
+
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.animation.*
@@ -542,7 +544,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                             )
                             FeatureBadge(
                                 modifier = Modifier.weight(1f),
-                                icon = Icons.Rounded.Stars,
+                                icon = OrbitaraGlyphs.Orbit,
                                 title = "Exact Synastry",
                                 subtitle = "Aspect geometry"
                             )
