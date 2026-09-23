@@ -2,6 +2,7 @@ package com.orbitara.astrology.ui.explore
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -413,11 +414,43 @@ internal object FeaturePlates {
     val intimacy = R.drawable.engraving_dove to R.drawable.engraving_dove_ink
     val orba = R.drawable.engraving_dolphin to R.drawable.engraving_dolphin_ink
     val sound = R.drawable.engraving_lyra to R.drawable.engraving_lyra_ink
+    val journal = R.drawable.engraving_pegasus to R.drawable.engraving_pegasus_ink
+}
+
+/** One Explore group: a name, one line on what it is for, and its features. */
+internal data class ExploreGroup(
+    val title: String,
+    val line: String,
+    val features: List<ExploreFeature>,
+    /** Wellness moves at a slower, breathing tempo than the astrology groups. */
+    val wellness: Boolean = false,
+)
+
+@Composable
+internal fun ExploreGroupSection(group: ExploreGroup) {
+    val c = rememberTodayColors()
+    Column {
+        Text(
+            text = group.title,
+            style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
+            color = c.ink,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = group.line,
+            style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp),
+            color = c.inkMuted,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        Spacer(Modifier.height(18.dp))
+        FeatureGrid(group.features, breathe = group.wellness)
+    }
 }
 
 /** Three columns. Every feature in one place, each with its figure, name and what it does. */
 @Composable
-internal fun FeatureGrid(features: List<ExploreFeature>, modifier: Modifier = Modifier) {
+internal fun FeatureGrid(features: List<ExploreFeature>, modifier: Modifier = Modifier, breathe: Boolean = false) {
     val motion = LocalMotionPreferences.current
     // Once per app session the figures arrive one after another, reading order.
     val play = remember { !motion.reduceMotion && !ExploreEntrance.played }
@@ -425,7 +458,7 @@ internal fun FeatureGrid(features: List<ExploreFeature>, modifier: Modifier = Mo
     Column(modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
         features.chunked(3).forEachIndexed { rowIndex, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                row.forEachIndexed { col, f -> FeatureTile(f, Modifier.weight(1f), order = if (play) rowIndex * 3 + col else -1) }
+                row.forEachIndexed { col, f -> FeatureTile(f, Modifier.weight(1f), order = if (play) rowIndex * 3 + col else -1, breathe = breathe) }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -433,7 +466,7 @@ internal fun FeatureGrid(features: List<ExploreFeature>, modifier: Modifier = Mo
 }
 
 @Composable
-private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1) {
+private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1, breathe: Boolean = false) {
     val c = rememberTodayColors()
     val ink = if (c.isDark) Color(0xFFEDE3D0) else Color(0xFF4A3828)
     val appear = remember { Animatable(if (order < 0) 1f else 0f) }
@@ -446,6 +479,20 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1) 
     // Depth: the figure sits a little behind its caption, drifting against the scroll by a
     // few pixels depending on where the tile is on screen.
     val window = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val motionPrefs = LocalMotionPreferences.current
+    val breath: androidx.compose.runtime.State<Float> = if (breathe && motionPrefs.allowAmbientMotion) {
+        androidx.compose.animation.core.rememberInfiniteTransition(label = "wellness_breath").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                tween(3500, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                androidx.compose.animation.core.RepeatMode.Reverse,
+            ),
+            label = "wellness_breath_phase",
+        )
+    } else {
+        remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    }
     val y = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     Column(
         modifier = modifier
@@ -475,6 +522,10 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1) 
                     .graphicsLayer {
                         val centre = window.dp.toPx() / 2f
                         translationY = ((y.floatValue - centre) * -0.035f).coerceIn(-10.dp.toPx(), 10.dp.toPx())
+                        // Wellness breathes: a 7-second in-and-out, the pace of a slow breath.
+                        val b = 1f + 0.025f * breath.value
+                        scaleX = b
+                        scaleY = b
                     },
             )
         }
