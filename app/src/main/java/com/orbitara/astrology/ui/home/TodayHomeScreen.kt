@@ -238,6 +238,7 @@ fun HomeScreen(
             .fillMaxSize()
             .background(if (colors.isDark) Color.Transparent else OrbitaraTheme.colors.canvas),
     ) {
+        com.orbitara.astrology.ui.home.today.HomeBackdrop(signName = sign.name, scroll = scroll)
         OrbitaraPullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { isRefreshing = true },
@@ -263,7 +264,7 @@ fun HomeScreen(
                         onProfile = onNavigateToProfile,
                     )
                 }
-                Spacer(Modifier.height(26.dp))
+                Spacer(Modifier.height(50.dp))
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -296,7 +297,12 @@ fun HomeScreen(
                         )
                     }
                     StaggeredReveal(index = 3) {
-                        DailyQuestionCard(questions = questions, onAsk = ask)
+                        DailyQuestionCard(
+                            questions = questions,
+                            onAsk = ask,
+                            gender = userProfile.gender,
+                            dayOfYear = today.dayOfYear,
+                        )
                     }
                 }
                 // Clearance for the floating tab bar.

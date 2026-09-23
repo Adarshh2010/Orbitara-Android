@@ -334,7 +334,7 @@ private fun TodayAtAGlance(scores: Map<String, Float>) {
                             .fillMaxWidth(value * grow.value)
                             .fillMaxHeight()
                             .clip(CircleShape)
-                            .background(c.gold),
+                            .background(TodayPalette.area(label, c.isDark)),
                     )
                 }
                 Spacer(Modifier.height(6.dp))
