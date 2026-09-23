@@ -91,10 +91,11 @@ async function resolveModelForUser({ uid, isPremium, plan = 'monthly', welcomeEl
     return { modelId: pricing.STANDARD_MODEL, tier: 'standard', budgetRemainingUsd: 0 };
   }
 
-  // As per Canonical Rules:
-  // Question 1-5 of the Pro user's daily allowance: GPT-4o (DEEP_MODEL)
-  // Question 6-30: GPT-4o mini (STANDARD_MODEL)
-  if (dailyCount <= 5) {
+  // Questions 1–PRO_DAILY_DEEP_QUESTIONS of a Pro member's day: DEEP_MODEL (GPT-4o).
+  // The rest of the day, up to the fair-use cap: STANDARD_MODEL (GPT-4o mini).
+  // Free users: their first FREE_WELCOME_PREMIUM_READINGS questions ever on DEEP_MODEL
+  // (claimWelcomeReading), then STANDARD_MODEL.
+  if (dailyCount <= pricing.PRO_DAILY_DEEP_QUESTIONS) {
     return {
       modelId: pricing.DEEP_MODEL,
       tier: 'premium',

@@ -750,6 +750,7 @@ class AskViewModel : ViewModel() {
                     metered = !isPremium,
                     requestId = userMessage.id,
                     structuredResponse = true,
+                    history = recentTurns(_messages.value, userMessage.id),
                 )
 
                 // A blank answer is a failure, not a reading. `generateAskResponse` throws for
@@ -916,4 +917,31 @@ class AskViewModel : ViewModel() {
             )
         }
     }
+}
+
+/**
+ * The last few (question, answer) pairs before [currentId], oldest first.
+ *
+ * An answer arrives as several "cosmos" bubbles; they are joined back into one. Notices,
+ * the current question and anything after it are left out. Kept to three turns: enough
+ * for "and when?" to mean something, small enough not to swell every request.
+ */
+internal fun recentTurns(messages: List<ChatMessage>, currentId: String, maxTurns: Int = 3): List<Pair<String, String>> {
+    val cut = messages.indexOfFirst { it.id == currentId }.let { if (it < 0) messages.size else it }
+    val turns = mutableListOf<Pair<String, String>>()
+    var q: String? = null
+    val a = StringBuilder()
+    for (m in messages.subList(0, cut)) {
+        if (m.type != MessageType.TEXT) continue
+        if (m.sender == "user") {
+            if (q != null && a.isNotBlank()) turns += q to a.toString().trim()
+            q = m.text
+            a.clear()
+        } else if (q != null) {
+            if (a.isNotEmpty()) a.append(' ')
+            a.append(m.text)
+        }
+    }
+    if (q != null && a.isNotBlank()) turns += q to a.toString().trim()
+    return turns.takeLast(maxTurns)
 }

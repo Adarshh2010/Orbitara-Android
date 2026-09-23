@@ -194,6 +194,8 @@ object BackendApiClient {
         metered: Boolean = false,
         requestId: String = UUID.randomUUID().toString(),
         surfaceErrors: Boolean = false,
+        /** Recent (question, answer) turns, oldest first, so follow-ups keep their context. */
+        history: List<Pair<String, String>> = emptyList(),
     ): String? = withContext(Dispatchers.IO) {
         // /ask rejects systemOverride > 12_000 characters with a 400, and this used to collapse
         // into the same generic REQUEST_FAILED card as a timeout. Clamping at the transport
@@ -233,6 +235,19 @@ object BackendApiClient {
             put("depth", if (deepAnalysis) "deep" else "brief")
             put("metered", metered)
             put("requestId", requestId)
+            // The reader's chart context. It was built on every question and never sent, so
+            // the server answered without the chart it tells the model to cite.
+            boundedSystemOverride?.let { put("systemOverride", it) }
+            if (history.isNotEmpty()) {
+                put("history", JSONArray().apply {
+                    history.takeLast(4).forEach { (q, a) ->
+                        put(JSONObject().apply {
+                            put("q", q.take(300))
+                            put("a", a.take(500))
+                        })
+                    }
+                })
+            }
         }
 
         // Checked before the request is sent, not after the 401 comes back, so the reason is

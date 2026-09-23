@@ -114,6 +114,7 @@ object CosmicOracleManager {
         metered: Boolean = true,
         requestId: String = java.util.UUID.randomUUID().toString(),
         structuredResponse: Boolean = false,
+        history: List<Pair<String, String>> = emptyList(),
     ): String {
         val fullSystemPrompt = buildDeepProfileContext(
             userProfile,
@@ -134,7 +135,8 @@ object CosmicOracleManager {
             deepAnalysis = deepAnalysis,
             metered = metered,
             requestId = requestId,
-            throwExceptions = true
+            throwExceptions = true,
+            history = history,
         )
     }
 
@@ -458,7 +460,8 @@ object CosmicOracleManager {
         deepAnalysis: Boolean = false,
         metered: Boolean = false,
         requestId: String = java.util.UUID.randomUUID().toString(),
-        throwExceptions: Boolean = false
+        throwExceptions: Boolean = false,
+        history: List<Pair<String, String>> = emptyList(),
     ): String {
         return withContext(Dispatchers.IO) {
             // askCosmos signals gating by *throwing*, and this is the boundary that has to
@@ -493,6 +496,7 @@ object CosmicOracleManager {
                     metered = metered,
                     requestId = requestId,
                     surfaceErrors = throwExceptions,
+                    history = history,
                 )?.takeIf { it.isNotBlank() } ?: fallbackResponse
                 enforceVoice(answer, category)
             } catch (e: PremiumRequiredException) {
@@ -532,7 +536,8 @@ object CosmicOracleManager {
         deepAnalysis: Boolean = false,
         metered: Boolean = false,
         requestId: String = java.util.UUID.randomUUID().toString(),
-        throwExceptions: Boolean = false
+        throwExceptions: Boolean = false,
+        history: List<Pair<String, String>> = emptyList(),
     ): String {
         return generateGeminiResponseRaw(
             prompt,
@@ -543,7 +548,8 @@ object CosmicOracleManager {
             deepAnalysis,
             metered,
             requestId,
-            throwExceptions
+            throwExceptions,
+            history,
         )
     }
 

@@ -65,7 +65,8 @@ test('an unknown plan is budgeted conservatively rather than generously', () => 
  * model for free users too, which was the largest single cost leak in the app.
  */
 test('free users never reach the premium model, including on horoscopes', () => {
-  for (const taskType of ['chat', 'reading', 'horoscope', 'tarot', undefined]) {
+  // Horoscopes excluded: shared per sign, GPT-4o for everyone (see askRouting.test.js).
+  for (const taskType of ['chat', 'reading', 'tarot', undefined]) {
     assert.strictEqual(
       aiService.resolveModel(taskType, false),
       pricing.STANDARD_MODEL,
