@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.orbitara.astrology.ui.components.blockTouchesBelow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -280,7 +281,10 @@ internal fun ExploreToolPage(
     Box(
         Modifier
             .fillMaxSize()
-            .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas),
+            .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas)
+            // The page sits over Explore. Without this, a tap on blank space here reached the
+            // Explore tile underneath it and opened a second feature behind this one.
+            .blockTouchesBelow(),
     ) {
         com.orbitara.astrology.ui.components.sky.EngravedSky(
             plate = SkyPlate.ARGO,

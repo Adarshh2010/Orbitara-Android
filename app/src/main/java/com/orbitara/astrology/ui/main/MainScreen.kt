@@ -217,7 +217,8 @@ fun MainScreen(
                         MainDestination.Profile -> ProfileScreen(
                             userProfile = userProfile,
                             onLogout = onLogout,
-                            onNavigateToAsk = { goToDestination(MainDestination.Ask) }
+                            onNavigateToAsk = { goToDestination(MainDestination.Ask) },
+                            onNavigateToJournal = { goToDestination(MainDestination.Journal) },
                         )
                     }
                 }

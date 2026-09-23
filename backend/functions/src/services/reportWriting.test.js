@@ -478,3 +478,57 @@ test('callOpenRouter keeps its old behaviour and adds json mode and usage on req
     else delete process.env.OPENROUTER_API_KEY;
   }
 });
+
+// ── Reader tailoring ─────────────────────────────────────────────────────────
+
+test('an optional reader is validated, bounded, and part of the report id', () => {
+  const { service } = harness({});
+  const plain = service.validateFacts('year2027', yearFacts());
+  assert.equal(plain.reader, undefined);
+  const withEmpty = service.validateFacts('year2027', yearFacts({ reader: {} }));
+  assert.equal(service.reportIdFor('year2027', 1, withEmpty), service.reportIdFor('year2027', 1, plain),
+    'an empty reader does not change the id of an existing report');
+
+  const f = service.validateFacts('year2027', yearFacts({ reader: { age: 29, gender: 'Male', goal: 'Career', lifeScore: 6 } }));
+  assert.deepEqual(f.reader, { age: 29, gender: 'Male', goal: 'Career', lifeScore: 6 });
+  assert.notEqual(service.reportIdFor('year2027', 1, f), service.reportIdFor('year2027', 1, plain));
+  const other = service.validateFacts('year2027', yearFacts({ reader: { age: 29, gender: 'Male', goal: 'Love', lifeScore: 6 } }));
+  assert.notEqual(service.reportIdFor('year2027', 1, other), service.reportIdFor('year2027', 1, f));
+
+  const bounded = service.validateFacts('compatibility', compatFacts({ reader: { gender: 'g'.repeat(50), goal: 'z'.repeat(200) } }));
+  assert.equal(bounded.reader.gender.length, 20);
+  assert.equal(bounded.reader.goal.length, 60);
+
+  const bad = [
+    { reader: 'career' },
+    { reader: { age: 12 } },
+    { reader: { age: 111 } },
+    { reader: { age: 29.5 } },
+    { reader: { lifeScore: 11 } },
+    { reader: { lifeScore: -1 } },
+    { reader: { gender: 5 } },
+  ];
+  for (const extra of bad) {
+    assert.throws(() => service.validateFacts('year2027', yearFacts(extra)), service.FactsError, JSON.stringify(extra));
+  }
+});
+
+test('the prompt tailors to the reader without copying their details into the system message', () => {
+  const { service } = harness({});
+  const [main] = service.partsFor('year2027');
+  const plain = service.buildPrompt('year2027', service.validateFacts('year2027', yearFacts()), main);
+  assert.doesNotMatch(plain.system, /ABOUT THE READER/);
+
+  const facts = service.validateFacts('year2027', yearFacts({ reader: { age: 29, goal: 'Launch my studio', lifeScore: 3 } }));
+  const p = service.buildPrompt('year2027', facts, main);
+  assert.match(p.system, /ABOUT THE READER/);
+  assert.match(p.system, /for a career goal, the work sections/);
+  assert.match(p.system, /never mention the score/);
+  assert.doesNotMatch(p.system, /Launch my studio/, 'client text stays in the data block');
+  assert.match(p.user, /Launch my studio/);
+  assert.match(p.user, /"lifeScore":3/);
+
+  const [c1] = service.partsFor('compatibility');
+  const cp = service.buildPrompt('compatibility', service.validateFacts('compatibility', compatFacts({ reader: { age: 40 } })), c1);
+  assert.match(cp.system, /ABOUT THE READER/);
+});

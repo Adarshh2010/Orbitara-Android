@@ -178,6 +178,56 @@ private fun phaseShadowPath(center: Offset, r: Float, fraction: Float): Path {
 }
 
 /**
+ * The Moon as an almanac engraving, for the light theme: a fine ink circle, the lit part left
+ * as bare paper, and the unlit part shaded with parallel hatching, the way a printed plate
+ * would show it. Same geometry and the same one-time phase sweep as [MoonPhaseDisc]; nothing
+ * moves once it has settled.
+ */
+@Composable
+fun EngravedMoonDisc(
+    illuminatedFraction: Float,
+    isWaxing: Boolean,
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val c = rememberTodayColors()
+    val motion = LocalMotionPreferences.current
+    val target = illuminatedFraction.coerceIn(0f, 1f)
+    val fraction = remember { Animatable(if (motion.reduceMotion) target else 0f) }
+    LaunchedEffect(target, motion.reduceMotion) {
+        if (motion.reduceMotion) fraction.snapTo(target)
+        else fraction.animateTo(target, tween(1700, easing = EaseSettle))
+    }
+    Canvas(modifier = modifier.size(size).clearAndSetSemantics { }) {
+        val r = this.size.minDimension / 2f - 6.dp.toPx()
+        val center = this.center
+        val shadow = phaseShadowPath(center, r, fraction.value)
+        val gap = 3.2.dp.toPx()
+        val hatch = 0.8.dp.toPx()
+        withTransform({ if (!isWaxing) scale(-1f, 1f, pivot = center) }) {
+            clipPath(shadow) {
+                // Diagonal hatching across the disc's bounding box, clipped to the shadow.
+                var t = -2f * r
+                while (t <= 2f * r) {
+                    drawLine(
+                        color = c.ink.copy(alpha = 0.55f),
+                        start = Offset(center.x + t - r, center.y + r),
+                        end = Offset(center.x + t + r, center.y - r),
+                        strokeWidth = hatch,
+                    )
+                    t += gap
+                }
+            }
+            // The terminator, drawn as a soft ink edge.
+            drawPath(shadow, color = c.ink.copy(alpha = 0.18f), style = Stroke(width = 1.dp.toPx()))
+        }
+        drawCircle(c.ink.copy(alpha = 0.8f), radius = r, center = center, style = Stroke(width = 1.1.dp.toPx()))
+        // A second, fainter ring: the printer's rule around the plate.
+        drawCircle(c.gold.copy(alpha = 0.55f), radius = r + 4.dp.toPx(), center = center, style = Stroke(width = 0.7.dp.toPx()))
+    }
+}
+
+/**
  * Tonight's Moon, read from the sky above the user rather than from a table.
  *
  * [sky] is null while it is being computed; [hasLocalHorizon] is false when no real location
@@ -192,8 +242,9 @@ fun MoonCard(
     onAskImpact: (String) -> Unit = {},
 ) {
     val c = rememberTodayColors()
-    TodayCard(
-        modifier = modifier.then(
+    // Open on the canvas like the reading above it; the whole section is still one tap target.
+    Column(
+        modifier = modifier.fillMaxWidth().then(
             if (sky != null) {
                 Modifier.pressable(
                     scaleTo = 0.985f,
@@ -231,7 +282,7 @@ fun MoonCard(
                 Spacer(Modifier.width(20.dp))
                 SkeletonLines(lines = 3, modifier = Modifier.weight(1f))
             }
-            return@TodayCard
+            return@Column
         }
 
         val waxing = if (sky.isWaxing) "growing" else "shrinking"
@@ -247,7 +298,7 @@ fun MoonCard(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = sky.phaseName,
-                    style = OrbitaraHeroHeadline.copy(fontSize = 26.sp, lineHeight = 31.sp),
+                    style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 35.sp),
                     color = c.ink,
                 )
                 Spacer(Modifier.height(6.dp))
@@ -288,8 +339,8 @@ fun MoonCard(
 }
 
 /**
- * In dark mode the Moon sits directly in the sky. In light mode it is seen through a small
- * night window — a pale moon on parchment has no contrast and reads as a grey blob.
+ * In dark mode the real photographed Moon sits directly on the night canvas. In light mode a
+ * pale photo on parchment has no contrast, so the Moon is drawn instead, as an engraving.
  */
 @Composable
 private fun MoonWindow(sky: LocalMoonSky) {
@@ -298,17 +349,7 @@ private fun MoonWindow(sky: LocalMoonSky) {
     if (c.isDark) {
         MoonPhaseDisc(illuminatedFraction = fraction, isWaxing = sky.isWaxing, size = 104.dp)
     } else {
-        Box(
-            modifier = Modifier
-                .size(112.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(listOf(Color(0xFF1C1E2A), c.night)),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            MoonPhaseDisc(illuminatedFraction = fraction, isWaxing = sky.isWaxing, size = 84.dp)
-        }
+        EngravedMoonDisc(illuminatedFraction = fraction, isWaxing = sky.isWaxing, size = 104.dp)
     }
 }
 
@@ -316,6 +357,7 @@ private fun MoonWindow(sky: LocalMoonSky) {
 @Composable
 private fun LunarCycleTrack(ageDays: Double, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
+    val canvasColor = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas
     val position = (ageDays / SYNODIC_MONTH_DAYS).toFloat().coerceIn(0f, 1f)
     Column(modifier = modifier.fillMaxWidth()) {
         Canvas(
@@ -327,20 +369,22 @@ private fun LunarCycleTrack(ageDays: Double, modifier: Modifier = Modifier) {
             val stroke = 1.2.dp.toPx()
             drawLine(c.inkMuted.copy(alpha = 0.28f), Offset(0f, y), Offset(size.width, y), stroke, StrokeCap.Round)
             drawLine(c.gold.copy(alpha = 0.75f), Offset(0f, y), Offset(size.width * position, y), stroke, StrokeCap.Round)
+            // Quarter ticks, like a ruler; the full moon's is a little taller.
             listOf(0f, 0.25f, 0.5f, 0.75f, 1f).forEach { f ->
-                drawCircle(
-                    color = if (f <= position) c.gold else c.inkMuted.copy(alpha = 0.45f),
-                    radius = if (f == 0.5f) 2.6.dp.toPx() else 1.8.dp.toPx(),
-                    center = Offset(size.width * f, y),
+                val half = if (f == 0.5f) 5.dp.toPx() else 3.dp.toPx()
+                val x = (size.width * f).coerceIn(stroke / 2f, size.width - stroke / 2f)
+                drawLine(
+                    color = if (f <= position) c.gold else c.inkMuted.copy(alpha = 0.5f),
+                    start = Offset(x, y - half),
+                    end = Offset(x, y + half),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
                 )
             }
-            val dot = Offset(size.width * position, y)
-            drawCircle(
-                brush = Brush.radialGradient(listOf(c.gold.copy(alpha = 0.45f), Color.Transparent), dot, 10.dp.toPx()),
-                radius = 10.dp.toPx(),
-                center = dot,
-            )
-            drawCircle(c.gold, radius = 4.dp.toPx(), center = dot)
+            // Tonight: an open ring on the line, cut out of the canvas behind it.
+            val here = Offset(size.width * position, y)
+            drawCircle(canvasColor, radius = 5.dp.toPx(), center = here)
+            drawCircle(c.gold, radius = 4.5.dp.toPx(), center = here, style = Stroke(width = 1.4.dp.toPx()))
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
