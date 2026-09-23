@@ -93,9 +93,9 @@ internal fun TonightCard(
     onOpenEvents: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    mercury: MercuryStatus? = null,
 ) {
     val c = rememberTodayColors()
-    val day = remember { DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()) }
     Column(modifier.padding(horizontal = 20.dp)) {
         TodayHairline()
         Row(
@@ -138,6 +138,29 @@ internal fun TonightCard(
                 }
             }
         }
+        if (mercury != null) {
+            TodayHairline()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenSky)
+                    .padding(vertical = 15.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "\u263F",
+                    style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 22.sp),
+                    color = c.ink,
+                    modifier = Modifier.width(58.dp),
+                )
+                Text(
+                    text = mercuryLine(mercury),
+                    style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp),
+                    color = c.ink,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
         if (nextEvent != null) {
             TodayHairline()
             Row(
@@ -149,7 +172,7 @@ internal fun TonightCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = nextEvent.date.format(day).uppercase(),
+                    text = shortDate(nextEvent.date).uppercase(),
                     style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium),
                     color = c.inkMuted,
                     modifier = Modifier.width(58.dp),

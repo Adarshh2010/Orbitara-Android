@@ -99,7 +99,7 @@ fun ExploreScreen(
     val todayKey = com.orbitara.astrology.utils.rememberTodayKey()
 
     val todayDateString = remember(todayKey) {
-        java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("MMMM d, yyyy"))
+        longDate(java.time.LocalDate.now())
     }
 
     var liveTransitStories by remember { mutableStateOf<List<PlanetTransitStory>>(emptyList()) }
@@ -194,6 +194,12 @@ fun ExploreScreen(
             val upcoming = remember(celestialEvents) {
                 celestialEvents.filter { it.isActive || it.isUpcoming }.sortedBy { it.date }
             }
+            val bigThree by produceState<BigThree?>(initialValue = null, userProfile) {
+                value = runCatching { computeBigThree(userProfile) }.getOrNull()
+            }
+            val mercury by produceState<MercuryStatus?>(initialValue = null, todayKey) {
+                value = runCatching { mercuryStatus() }.getOrNull()
+            }
             TonightCard(
                 planets = if (hasLiveTransitData && rawPlanets.isNotEmpty()) rawPlanets else if (transitError != null) emptyList() else null,
                 unavailableReason = transitError,
@@ -202,7 +208,11 @@ fun ExploreScreen(
                 onOpenSky = { showSkySheet = true },
                 onOpenEvents = { showEventsSheet = true },
                 onRetry = { isRefreshing = true },
+                mercury = mercury,
             )
+            bigThree?.let { b ->
+                BigThreeRow(bigThree = b, onOpenChart = onNavigateToNatalWheel)
+            }
 
             // ── Every tool, one grid ──
             Spacer(Modifier.height(40.dp))
@@ -212,8 +222,8 @@ fun ExploreScreen(
                 features = listOfNotNull(
                     ExploreFeature("Tarot", "Draw a card", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot),
                     ExploreFeature("Birth chart", "Your chart", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
-                    if (sign != null) ExploreFeature("Compatibility", "You and them", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, onClick = { showCompatibility = true }) else null,
-                    ExploreFeature("Palm", "Scan your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }),
+                    if (sign != null) ExploreFeature("Compatibility", "Love and friends", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, onClick = { showCompatibility = true }) else null,
+                    ExploreFeature("Palm reading", "Scan your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }),
                     ExploreFeature(
                         "Numerology", "Life path", FeaturePlates.numerology.first, FeaturePlates.numerology.second, isPro = true,
                         onClick = {
