@@ -81,6 +81,8 @@ fun ExploreScreen(
     var showSoundSanctuary by remember { mutableStateOf(false) }
     var showPalmistry by remember { mutableStateOf(false) }
     var showCompatibility by remember { mutableStateOf(false) }
+    var showSkySheet by remember { mutableStateOf(false) }
+    var showEventsSheet by remember { mutableStateOf(false) }
 
     // ── Celestial Events state ──
     val celestialEvents = remember { CosmicEventsRepository.displayEvents() }
@@ -185,69 +187,46 @@ fun ExploreScreen(
             ) {
             Spacer(Modifier.height(20.dp))
             ExploreHeader(dateLine = todayDateString, modifier = Modifier.entrance(0, entrance))
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(24.dp))
 
-            // ── I. The sky now ──
-            ExploreChapter("I", "The sky now", "Where the planets are, and what's coming up.")
-            SkyNowCard(
-                planets = if (hasLiveTransitData && rawPlanets.isNotEmpty()) rawPlanets else null,
-                unavailableReason = transitError,
-                onRetry = { isRefreshing = true },
-                onSelect = { p ->
-                    val idx = liveTransitStories.indexOfFirst { it.id == p.name.lowercase() }
-                    if (idx >= 0) activeStoryIndex = idx
-                },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            if (celestialEvents.isNotEmpty()) {
-                Spacer(Modifier.height(24.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Coming up",
-                        style = com.orbitara.astrology.ui.home.today.TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                        color = OrbitaraTheme.colors.textPrimary,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    FeatureInfoBadge(onClick = { activeFeatureDetail = ExploreFeatureCatalog.CELESTIAL_EVENTS })
-                }
-                Spacer(Modifier.height(12.dp))
-                EventsStrip(
-                    events = celestialEvents,
-                    isUnread = { UserManager.isCelestialEventUnread(context, it.id) },
-                    onOpen = { event ->
-                        UserManager.markCelestialEventRead(context, event.id)
-                        selectedCelestialEvent = event
-                    },
-                )
+            // ── Tonight: the orbit ring and the next sky event ──
+            val upcoming = remember(celestialEvents) {
+                celestialEvents.filter { it.isActive || it.isUpcoming }.sortedBy { it.date }
             }
+            TonightCard(
+                planets = if (hasLiveTransitData && rawPlanets.isNotEmpty()) rawPlanets else if (transitError != null) emptyList() else null,
+                unavailableReason = transitError,
+                nextEvent = upcoming.firstOrNull(),
+                eventCount = upcoming.size,
+                onOpenSky = { showSkySheet = true },
+                onOpenEvents = { showEventsSheet = true },
+                onRetry = { isRefreshing = true },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
 
-            // ── II. Readings ──
-            Spacer(Modifier.height(40.dp))
-            ExploreChapter("II", "Readings", "Cards, the year ahead, and the questions that matter.")
-            TarotFeature(
-                onDraw = onNavigateToTarot,
-                onInfo = { activeFeatureDetail = ExploreFeatureCatalog.TAROT },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            // ── Every tool, one grid ──
+            Spacer(Modifier.height(30.dp))
+            ExploreLabel("Readings and tools")
             Spacer(Modifier.height(12.dp))
-            ForecastFeature(
-                year = 2027,
-                hasAccess = SubscriptionManager.hasForecast2027Access,
-                onOpen = { SubscriptionManager.showForecast2027Paywall.value = true },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            Spacer(Modifier.height(12.dp))
-            ToolList(
-                tools = listOf(
-                    ExploreTool(
-                        title = "Intimacy inquiry",
-                        subtitle = "The honest truth about how you love and connect",
-                        glyph = ToolGlyph.Vector(Icons.Outlined.FavoriteBorder),
-                        isPro = true,
-                        onInfo = { activeFeatureDetail = ExploreFeatureCatalog.INTIMACY },
+            FeatureGrid(
+                features = listOfNotNull(
+                    ExploreFeature("Tarot", "Draw a card", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot),
+                    ExploreFeature("Birth chart", "Your chart", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
+                    if (sign != null) ExploreFeature("Compatibility", "You and them", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, onClick = { showCompatibility = true }) else null,
+                    ExploreFeature("Palm", "Scan your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }),
+                    ExploreFeature(
+                        "Numerology", "Life path", FeaturePlates.numerology.first, FeaturePlates.numerology.second, isPro = true,
+                        onClick = {
+                            if (isPremium) showSoulMetrics = true
+                            else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology"))
+                        },
+                    ),
+                    ExploreFeature(
+                        "Year ahead", "2027 forecast", FeaturePlates.yearAhead.first, FeaturePlates.yearAhead.second,
+                        onClick = { SubscriptionManager.showForecast2027Paywall.value = true },
+                    ),
+                    ExploreFeature(
+                        "Intimacy", "How you love", FeaturePlates.intimacy.first, FeaturePlates.intimacy.second, isPro = true,
                         onClick = {
                             haptic.play(HapticFeedbackType.Medium)
                             if (isPremium) {
@@ -259,83 +238,16 @@ fun ExploreScreen(
                             }
                         },
                     ),
+                    ExploreFeature("Orba", "60-second reset", FeaturePlates.orba.first, FeaturePlates.orba.second, onClick = onNavigateToOrba),
+                    ExploreFeature("Sound", "Calm frequencies", FeaturePlates.sound.first, FeaturePlates.sound.second, onClick = { showSoundSanctuary = true }),
                 ),
-                modifier = Modifier.padding(horizontal = 16.dp),
             )
 
-            // ── III. Know yourself ──
-            Spacer(Modifier.height(40.dp))
-            ExploreChapter("III", "Know yourself", "The chart you were born under, and what it says.")
-            ToolList(
-                tools = listOfNotNull(
-                    ExploreTool(
-                        title = "Birth chart",
-                        subtitle = "Every planet, sign and house at the moment you were born",
-                        glyph = ToolGlyph.Wheel,
-                        onInfo = { activeFeatureDetail = ExploreFeatureCatalog.NATAL_CHART },
-                        onClick = onNavigateToNatalWheel,
-                    ),
-                    ExploreTool(
-                        title = "Numerology",
-                        subtitle = "Your life path number and what it means for you",
-                        glyph = ToolGlyph.Vector(Icons.Outlined.Numbers),
-                        isPro = true,
-                        onInfo = { activeFeatureDetail = ExploreFeatureCatalog.NUMEROLOGY },
-                        onClick = {
-                            if (isPremium) showSoulMetrics = true
-                            else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology"))
-                        },
-                    ),
-                    ExploreTool(
-                        title = "Palm reading",
-                        subtitle = "Scan your palm to read your heart, head and life lines",
-                        glyph = ToolGlyph.Vector(Icons.Outlined.BackHand),
-                        onInfo = { activeFeatureDetail = ExploreFeatureCatalog.PALMISTRY },
-                        onClick = { showPalmistry = true },
-                    ),
-                    if (sign != null) ExploreTool(
-                        title = "Compatibility",
-                        subtitle = "How your chart fits with someone else's",
-                        glyph = ToolGlyph.Vector(Icons.Outlined.People),
-                        onClick = { showCompatibility = true },
-                    ) else null,
-                ),
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-
-            // ── IV. Rest ──
-            Spacer(Modifier.height(40.dp))
-            ExploreChapter("IV", "Rest", "For when the day is loud.")
-            ToolList(
-                tools = listOf(
-                    ExploreTool(
-                        title = "Orba",
-                        subtitle = "A sixty-second reset for a busy mind",
-                        glyph = ToolGlyph.Vector(Icons.Outlined.Spa),
-                        onInfo = { activeFeatureDetail = ExploreFeatureCatalog.ORBA },
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Selection)
-                            onNavigateToOrba()
-                        },
-                    ),
-                    ExploreTool(
-                        title = "Sound Sanctuary",
-                        subtitle = "Calming sound frequencies for rest and focus",
-                        glyph = ToolGlyph.Vector(Icons.Outlined.Headphones),
-                        onInfo = { activeFeatureDetail = ExploreFeatureCatalog.SOUND_SANCTUARY },
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Selection)
-                            showSoundSanctuary = true
-                        },
-                    ),
-                ),
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-
-            // ── V. The twelve signs ──
-            Spacer(Modifier.height(40.dp))
-            ExploreChapter("V", "The twelve signs", "Tap any sign to read about it.")
-            SignsGrid(
+            // ── The twelve signs ──
+            Spacer(Modifier.height(30.dp))
+            ExploreLabel("The twelve signs")
+            Spacer(Modifier.height(12.dp))
+            SignsRow(
                 signs = zodiacSigns,
                 userSignName = sign?.name,
                 onOpen = { selectedZodiacIndex = it },
@@ -427,7 +339,7 @@ fun ExploreScreen(
 
         androidx.activity.compose.BackHandler(
             enabled = activeFeatureDetail != null || showSoulMetrics || showSoundSanctuary ||
-                showPalmistry || showCompatibility ||
+                showPalmistry || showCompatibility || showSkySheet || showEventsSheet ||
                 selectedZodiacIndex >= 0 || activeStoryIndex != null ||
                 selectedCelestialEvent != null
         ) {
@@ -437,6 +349,8 @@ fun ExploreScreen(
                 showSoundSanctuary -> showSoundSanctuary = false
                 showPalmistry -> showPalmistry = false
                 showCompatibility -> showCompatibility = false
+                showSkySheet -> showSkySheet = false
+                showEventsSheet -> showEventsSheet = false
                 showSoulMetrics -> showSoulMetrics = false
                 activeStoryIndex != null -> activeStoryIndex = null
                 selectedZodiacIndex >= 0 -> selectedZodiacIndex = -1
@@ -457,6 +371,56 @@ fun ExploreScreen(
                     onNavigateToAsk()
                 }
             )
+        }
+
+        if (showSkySheet) {
+            androidx.compose.material3.ModalBottomSheet(
+                onDismissRequest = { showSkySheet = false },
+                sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = OrbitaraTheme.colors.canvas,
+            ) {
+                Column(Modifier.padding(bottom = 28.dp).verticalScroll(rememberScrollState())) {
+                    ExploreLabel("The sky now")
+                    Spacer(Modifier.height(14.dp))
+                    SkyNowCard(
+                        planets = if (hasLiveTransitData && rawPlanets.isNotEmpty()) rawPlanets else null,
+                        unavailableReason = transitError,
+                        onRetry = { isRefreshing = true },
+                        onSelect = { p ->
+                            val idx = liveTransitStories.indexOfFirst { it.id == p.name.lowercase() }
+                            if (idx >= 0) {
+                                showSkySheet = false
+                                activeStoryIndex = idx
+                            }
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+            }
+        }
+
+        if (showEventsSheet) {
+            androidx.compose.material3.ModalBottomSheet(
+                onDismissRequest = { showEventsSheet = false },
+                sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = OrbitaraTheme.colors.canvas,
+            ) {
+                Column(Modifier.padding(bottom = 28.dp).verticalScroll(rememberScrollState())) {
+                    ExploreLabel("Coming up in the sky")
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.padding(horizontal = 20.dp)) {
+                        EventsList(
+                            events = celestialEvents.filter { it.isActive || it.isUpcoming }.sortedBy { it.date },
+                            isUnread = { UserManager.isCelestialEventUnread(context, it.id) },
+                            onOpen = { event ->
+                                UserManager.markCelestialEventRead(context, event.id)
+                                showEventsSheet = false
+                                selectedCelestialEvent = event
+                            },
+                        )
+                    }
+                }
+            }
         }
 
         AnimatedVisibility(
