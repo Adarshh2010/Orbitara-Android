@@ -61,7 +61,9 @@ test('ladders contain no duplicate rungs', () => {
 test('free users never reach the premium model through the fallback router', () => {
   // resolveModel is the path taken when budgetService has not already resolved a
   // model. Premium routing here would bypass the budget ledger entirely.
-  for (const taskType of ['chat', 'reading', 'horoscope', 'vision', 'anything']) {
+  // 'horoscope' is excluded on purpose: the daily reading is shared per sign (12 calls a
+  // day for the whole app) and is written by DEEP_MODEL for every reader.
+  for (const taskType of ['chat', 'reading', 'vision', 'anything']) {
     assert.strictEqual(
       aiService.resolveModel(taskType, false),
       pricing.STANDARD_MODEL,

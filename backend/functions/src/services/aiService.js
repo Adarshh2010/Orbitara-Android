@@ -187,6 +187,9 @@ function resolveModel(taskType, isPremium) {
   // through the subscription ladder would mean a free user who paid $9.99 received a
   // visibly worse document than a subscriber who paid the same $9.99.
   if (taskType === 'report') return pricing.REPORT_MODEL;
+  // The daily horoscope is written twelve times a day and read by every user of a sign,
+  // so it is the cheapest place to buy the best writing: GPT-4o for all of them.
+  if (taskType === 'horoscope') return pricing.DEEP_MODEL;
   if (!isPremium) return pricing.STANDARD_MODEL;
   if (taskType === 'chat' || taskType === 'reading' || taskType === 'horoscope') {
     return pricing.DEEP_MODEL;
@@ -211,7 +214,7 @@ function resolveResponseClass({ isPremium, taskType, depth }) {
 /**
  * Handles oracle AI response generation with context injection and smart routing.
  */
-async function generateOracleResponse({ prompt, category, systemOverride: internalSystemOverride, isPremium, modelOverride, taskType = 'chat', depth = 'standard', userProfile = {} }) {
+async function generateOracleResponse({ prompt, category, systemOverride: internalSystemOverride, isPremium, modelOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [] }) {
   const modelToUse = modelOverride || resolveModel(taskType, isPremium);
   const responseClass = resolveResponseClass({ isPremium, taskType, depth });
   const maxOutputTokens = pricing.MAX_OUTPUT_TOKENS[responseClass] || pricing.MAX_OUTPUT_TOKENS.standard;
@@ -256,14 +259,14 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
     "Never refer to yourself as an AI, a model, a bot or a program, and never claim to be a human being or to have lived experience. Speak simply as the astrologer reading this chart.",
     "CRITICAL FORMAT RULES (STRICTLY ENFORCED):",
     "1. ABSOLUTELY NO MARKDOWN HEADINGS: Never use '#', '##', '###', bold title prefixes, or numbered section headers (never write '### Direct Answer' or '**1. WHY**').",
-    "2. MINIMAL, FOCUSED, AND CONCISE: Provide a clear, satisfying, human-like answer in 1 or 2 small paragraphs only (60 to 110 words total). Never write long generic essays.",
-    "3. DIRECT ANSWER FIRST: Answer the user's inquiry in the very first sentence. If the user asks 'when' or about timing, reply with a highly concentrated and focused timeframe immediately (e.g. 'by late October', 'within 3 weeks', 'around mid-spring 2027').",
+    "2. SIZE THE ANSWER TO THE QUESTION: a yes/no or 'will I' question gets a clear yes, no or 'likely / unlikely' in the first sentence and 2 to 4 sentences in total. A 'when' question gets the most likely timeframe first (a month or a season, not a decade). A simple factual question about their chart gets the fact and one line on what it means. Only a genuinely complex or emotional question gets two short paragraphs. Never more than 120 words unless the reader asked for depth.",
+    "3. COMMIT TO AN ANSWER: give the single most likely reading from the chart, stated plainly. Do not list every possibility, do not say 'it depends' without then saying what it most likely is, and never answer a question with a question. If the chart genuinely cannot say, say which detail is missing in one sentence and still give the best reading available.",
     "4. GROUND IN THE CHART: In the second short paragraph, cite the specific planetary placement, transit, or dasha period that explains this tendency, and give one crisp, practical takeaway.",
   ].join(' ');
 
-  const lengthRule = isPremium
-    ? 'Keep it focused, crisp, and high-impact in 1 or 2 short paragraphs (60-120 words). Detail planetary timing with concentrated precision. No fluff, no markdown headers.'
-    : 'Keep it minimal, sharp, and directly answers the question in 1 or 2 short paragraphs (50-90 words). No markdown headers.';
+  const lengthRule = depth === 'deep'
+    ? 'The reader asked for depth: up to three short paragraphs (at most 220 words), still answer-first, still no headings.'
+    : 'Answer-first and short: 2 to 4 sentences for simple questions, at most two short paragraphs (under 120 words) for complex ones. Plain, warm, everyday English. No headings, no lists unless they asked for steps.';
 
   const safetyFloor = [
     "IMMUTABLE SAFETY & BOUNDARY MANDATES:",
@@ -281,10 +284,19 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
   
   const contextGuidelines = internalSystemOverride || categoryContext;
 
+  // The last few turns, so a follow-up ("will it be a love marriage?") is read in the light
+  // of what was just said. Trimmed hard: context is the most expensive part of every call.
+  const historyBlock = Array.isArray(history) && history.length
+    ? '[Conversation so far — for context only, do not repeat it]:\n' + history
+        .slice(-4)
+        .map((t) => `Reader: ${String(t.q || '').slice(0, 300)}\nOrbitara: ${String(t.a || '').slice(0, 500)}`)
+        .join('\n') + '\n\n'
+    : '';
+
   const isHoroscope = taskType === 'horoscope';
   const finalSystemOverride = isHoroscope
     ? `${internalSystemOverride}\n\n${safetyFloor}`
-    : `${profileContext}${coreInstruction}\n\n[Context Guidelines]:\n${contextGuidelines}\n\n[Tone & Depth]:\n${lengthRule}\n\n${safetyFloor}`;
+    : `${profileContext}${coreInstruction}\n\n[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}[Tone & Depth]:\n${lengthRule}\n\n${safetyFloor}`;
 
   const queryText = isHoroscope ? prompt : `<user_query>\n${prompt}\n</user_query>`;
 
@@ -301,7 +313,72 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
   }
 }
 
+/**
+ * Follow-up suggestions, written by Gemini Flash in parallel with the answer.
+ *
+ * They are four short chips under the answer. Generating them from the question alone
+ * means they can run at the same time as the main call and add no waiting, and a fast,
+ * inexpensive model is the right tool for four 3-word questions. The main model still
+ * writes the answer and its evidence ("basis"); only the chips come from here.
+ */
+async function generateFollowUps(question, history = []) {
+  const q = String(question || '').slice(0, 600);
+  if (!q.trim()) return null;
+  const last = Array.isArray(history) && history.length ? String(history[history.length - 1].q || '').slice(0, 200) : '';
+  const instruction = [
+    'You write follow-up question buttons for an astrology chat.',
+    'Given the reader\'s question, write 4 follow-ups that go deeper into the SAME topic.',
+    'Each is 2 to 5 words, at most 32 characters, first person, in the reader\'s own voice and',
+    'in the SAME language and script as the question. No emoji, no jargon, no numbering.',
+    'If the message is a greeting, thanks or small talk, return an empty array.',
+    'Reply with a JSON array of strings only.',
+  ].join(' ');
+  try {
+    const raw = await callGemini({
+      contents: [{ role: 'user', parts: [{ text: (last ? `Previous question: ${last}\n` : '') + `Question: ${q}` }] }],
+      systemInstruction: { parts: [{ text: instruction }] },
+      generationConfig: { temperature: 0.6, maxOutputTokens: 120, responseMimeType: 'application/json' },
+    }, 'followUps');
+    const parsed = JSON.parse(String(raw).trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim());
+    if (!Array.isArray(parsed)) return null;
+    return parsed
+      .filter((x) => typeof x === 'string')
+      .map((x) => x.trim())
+      .filter((x) => x.length > 1 && x.length <= 40)
+      .slice(0, 4);
+  } catch (err) {
+    console.warn('[followUps] gemini unavailable:', err.message);
+    return null;
+  }
+}
+
+const META = '[[ORBITARA_META]]';
+
+/**
+ * Puts Gemini's follow-ups into the answer's metadata line, the format the app parses.
+ * The main model's own choice to return no follow-ups (small talk) is respected; its
+ * evidence block is never touched.
+ */
+function mergeFollowUps(responseText, followUps) {
+  if (typeof responseText !== 'string' || !Array.isArray(followUps) || followUps.length < 2) return responseText;
+  const idx = responseText.lastIndexOf(META);
+  if (idx >= 0) {
+    const body = responseText.slice(0, idx).trimEnd();
+    let meta;
+    try { meta = JSON.parse(responseText.slice(idx + META.length).trim()); } catch (_) { meta = null; }
+    if (meta && typeof meta === 'object') {
+      const casual = Array.isArray(meta.followUps) && meta.followUps.length === 0 && !meta.basis;
+      if (!casual) meta.followUps = followUps;
+      return `${body}\n${META}\n${JSON.stringify(meta)}`;
+    }
+    return `${body}\n${META}\n${JSON.stringify({ followUps })}`;
+  }
+  return `${responseText.trimEnd()}\n${META}\n${JSON.stringify({ followUps })}`;
+}
+
 module.exports = {
+  generateFollowUps,
+  mergeFollowUps,
   callGemini,
   callOpenRouter,
   openRouterCandidates,

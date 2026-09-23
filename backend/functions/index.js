@@ -476,6 +476,24 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (
   const depth = req.body?.depth === 'deep';
   
   if (!prompt || prompt.length > 6000) return res.status(400).json({ error: 'Invalid prompt' });
+
+  // The reader's chart context, built on the phone from their verified chart (placements,
+  // dasha, transits, partner, language and answer-shape rules). It was being built and never
+  // sent, so every answer was written without the chart the model is told to cite. It is
+  // context, not authority: the server's persona, safety floor and model choice sit around
+  // it and cannot be overridden by it.
+  const clientContext = typeof req.body?.systemOverride === 'string'
+    ? req.body.systemOverride.slice(0, 12000)
+    : '';
+  if (typeof req.body?.systemOverride === 'string' && req.body.systemOverride.length > 12000) {
+    return res.status(400).json({ error: 'Context too long' });
+  }
+  // The last few turns, for follow-up questions. Bounded here as well as in the prompt.
+  const history = Array.isArray(req.body?.history)
+    ? req.body.history.slice(-4)
+        .filter((t) => t && typeof t.q === 'string' && typeof t.a === 'string')
+        .map((t) => ({ q: t.q.slice(0, 300), a: t.a.slice(0, 500) }))
+    : [];
   if (metered && !/^[0-9a-f-]{36}$/i.test(requestId)) return res.status(400).json({ error: 'Invalid request id' });
 
   try {
@@ -517,18 +535,23 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (
       dailyCount,
     });
     const category = typeof req.body?.category === 'string' ? req.body.category.trim() : '';
-    const responseText = await aiService.generateOracleResponse({
+    // Follow-up chips from Gemini Flash, started now so they finish alongside the answer.
+    const followUpsPromise = aiService.generateFollowUps(prompt, history).catch(() => null);
+    const rawResponse = await aiService.generateOracleResponse({
       prompt,
       category,
+      systemOverride: clientContext || undefined,
+      history,
       isPremium: account.isPremium,
       modelOverride: routing.modelId,
       depth: depth ? 'deep' : 'standard',
       taskType: 'chat',
       userProfile: account.profile || {},
     });
+    const responseText = aiService.mergeFollowUps(rawResponse, await followUpsPromise);
 
     const completionStats = {
-      inputTokens: budgetService.estimateTokens(prompt),
+      inputTokens: budgetService.estimateTokens(prompt + clientContext + JSON.stringify(history)),
       outputTokens: budgetService.estimateTokens(responseText),
     };
 
