@@ -81,8 +81,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
 @OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The previous Home, kept intact for reference and quick rollback. Not called anywhere:
+ * [HomeScreen] in TodayHomeScreen.kt replaced it.
+ */
 @Composable
-fun HomeScreen(
+internal fun LegacyHomeScreen(
     userProfile: UserProfile,
     onAskQuestion: () -> Unit,
     onNavigateToVoid: () -> Unit,
@@ -2198,7 +2202,7 @@ private fun CosmicWeatherCard(icon: androidx.compose.ui.graphics.vector.ImageVec
  * move is to ask for the missing piece.
  */
 @Composable
-private fun MissingBirthDateRecovery(modifier: Modifier = Modifier) {
+internal fun MissingBirthDateRecovery(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
