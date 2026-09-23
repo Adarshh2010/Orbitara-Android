@@ -271,7 +271,42 @@ function transitLinesForSign(sign, planets) {
     .join('; ');
 }
 
-function buildPrompt(sign, dateId, planets, prokeralaText) {
+/**
+ * What a house means in daily life, in the words a reader would use.
+ *
+ * The Moon's house from the sign is the one input that changes every two to three days, so it
+ * is what makes Tuesday's reading different from Monday's. Handing the model "house 7" alone
+ * produced textbook sentences; handing it the everyday meaning produces ones a person
+ * recognises from their own week.
+ */
+const HOUSE_IN_DAILY_LIFE = {
+  1: 'your body, energy and how you come across to people',
+  2: 'money in hand, spending, food and what you value',
+  3: 'messages, calls, short trips, siblings and neighbours',
+  4: 'home, family, rest and feeling settled',
+  5: 'fun, romance, children and creative work',
+  6: 'daily work, chores, health habits and small problems to fix',
+  7: 'your partner, close one-to-one relationships and agreements',
+  8: 'shared money, debts, private matters and things that change you',
+  9: 'learning, travel, beliefs and advice from mentors',
+  10: 'your job, reputation, bosses and public role',
+  11: 'friends, groups, networks and long-term hopes',
+  12: 'sleep, solitude, endings, hidden worries and letting go',
+};
+
+const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th'];
+
+/** Yesterday's headline and advice for this sign, so today's can deliberately differ. */
+async function previousReading(sign, dateId, deps) {
+  const d = new Date(`${dateId}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  const snap = await deps.db.collection('dailyHoroscopes').doc(docId(d.toISOString().slice(0, 10), sign)).get();
+  const data = snap.exists ? snap.data() : null;
+  if (!data || data.status !== 'ready') return null;
+  return { headline: data.headline || '', todo: data.todo || '', opening: String(data.text || '').split('. ')[0] };
+}
+
+function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
   const weekday = new Date(`${dateId}T00:00:00Z`).getUTCDay();
   const [ruler, focus] = WEEKDAY_FOCUS[weekday];
   const label = SIGN_LABEL[sign];
@@ -279,6 +314,25 @@ function buildPrompt(sign, dateId, planets, prokeralaText) {
   const transitBlock = planets
     ? `Real sidereal positions for ${dateId} (Lahiri): ${transitLinesForSign(sign, planets)}.`
     : 'No verified transit data is available for this date.';
+
+  const signIndex = ZODIAC_SIGNS.indexOf(sign);
+  const moon = Array.isArray(planets) ? planets.find((p) => p.name.toLowerCase() === 'moon') : null;
+  const moonHouse = moon ? houseFrom(signIndex, moon.signIndex) : null;
+  const moonBlock = moon
+    ? [
+        `WHAT IS NEW TODAY: the Moon is in ${moon.rasi || ZODIAC_SIGNS[moon.signIndex]}, the ${ORDINAL[moonHouse]} house from ${label}.`,
+        `For ${label} that lights up ${HOUSE_IN_DAILY_LIFE[moonHouse]}.`,
+        'The Moon changes sign every two to three days and sets the mood of the day. Build the reading around it;',
+        'use the slower planets only as background.',
+      ].join('\n')
+    : '';
+
+  const avoid = previous && (previous.headline || previous.todo)
+    ? [
+        `Yesterday this sign read: headline "${previous.headline}", advice "${previous.todo}", opening "${previous.opening}".`,
+        'Do not reuse that headline, that advice, or that opening. Today must read as a different day.',
+      ].join('\n')
+    : '';
 
   const seed = prokeralaText
     ? `A published prediction for ${label} today reads: "${prokeralaText}"`
@@ -288,9 +342,11 @@ function buildPrompt(sign, dateId, planets, prokeralaText) {
     `You are writing the daily horoscope for ${label} on ${dateId}.`,
     '',
     transitBlock,
+    moonBlock,
     seed,
+    avoid,
     '',
-    `Today's planetary ruler is ${ruler}. Lead with ${focus}.`,
+    `Today's planetary ruler is ${ruler}; let it colour ${focus}.`,
     '',
     'HOW TO WRITE (this matters more than what you say):',
     '- Short sentences. Around 12 words. One idea per sentence.',
@@ -304,6 +360,12 @@ function buildPrompt(sign, dateId, planets, prokeralaText) {
     '- Never start a sentence with "As", "Indeed", "Moreover", or "Remember that".',
     '- When you name a planet or a house, say what it means straight after, in plain words.',
     '- Say something the reader can act on. Vague encouragement is worth nothing to them.',
+    '- Describe situations people actually have: a message they have been putting off, a bill,',
+    '  a tired evening, a colleague waiting for an answer, a friend who needs a call back.',
+    '- Speak in likelihoods, not certainties: "you may", "a good day to", "likely". Never promise',
+    '  money, love, a job or any outcome.',
+    '- Include one honest caution. A reading that is only good news is not believed.',
+    '- Mention a time of day at least once (morning, afternoon, evening) so the day has a shape.',
     '',
     'RULES:',
     `1. Every ${label} reads this, so write to the sign, not to one person. Never use a name,`,
@@ -323,12 +385,12 @@ function buildPrompt(sign, dateId, planets, prokeralaText) {
     // share sheet, which both read it alone, still get a complete short reading.
     'Reply with strictly this JSON object and nothing else:',
     '{',
-    '  "headline": "A bold, punchy, poetic daily headline (3 to 6 words)",',
-    '  "text": "Detailed, authentic daily horoscope narrative covering career, personal connections, finances, and energy.",',
-    '  "embrace": ["Positive habit 1", "Positive habit 2", "Positive habit 3"],',
-    '  "release": ["Shadow habit 1", "Shadow habit 2", "Shadow habit 3"],',
+    '  "headline": "3 to 6 plain words naming what is specific about today. Never use: alignment, energy, cosmic, serene, luminous, radiant, harmony, journey, abundance.",',
+    '  "text": "5 to 6 short sentences, 70 to 100 words. First: how the day is likely to feel and why (the Moon). Then one concrete work or money situation. Then one about the people close to them. End with the caution, tied to a time of day.",',
+    '  "embrace": ["2 to 4 words, a concrete behaviour", "another", "another"],',
+    '  "release": ["2 to 4 words, a concrete habit to drop today", "another", "another"],',
     '  "why": "The one planet or house behind it, and what that means in plain words. 1 sentence, 20 words maximum.",',
-    '  "todo": "One thing to actually do today. 1 sentence, 15 words maximum. Start with a verb.",',
+    '  "todo": "One thing to actually do today, doable in under fifteen minutes. 1 sentence, 15 words maximum. Start with a verb.",',
     '  "mood": "one or two everyday words",',
     '  "luckyColor": "a common colour",',
     '  "luckyNumber": 7,',
@@ -479,7 +541,8 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
       .catch(() => null);
     const seedText = seedPayload?.data?.daily_horoscope?.prediction || '';
 
-    const { prompt, systemOverride } = buildPrompt(sign, dateId, planets, seedText);
+    const previous = await previousReading(sign, dateId, deps).catch(() => null);
+    const { prompt, systemOverride } = buildPrompt(sign, dateId, planets, seedText, previous);
     const raw = await deps.generateOracleResponse({ prompt, systemOverride, isPremium: false, taskType: 'horoscope' });
     const generated = parseGenerated(raw);
 
@@ -507,7 +570,12 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
       sign,
       dateId,
       status: 'ready',
+      // headline / embrace / release were parsed and served by publicShape but never
+      // written, so every reader got a blank headline and empty lists.
+      headline: generated?.headline || '',
       text,
+      embrace: generated?.embrace || [],
+      release: generated?.release || [],
       why: generated?.why || '',
       todo: generated?.todo || '',
       mood: generated?.mood || '',
@@ -659,4 +727,6 @@ module.exports = {
   scoresForSign,
   houseFrom,
   isServableDate,
+  buildPrompt,
+  parseGenerated,
 };
