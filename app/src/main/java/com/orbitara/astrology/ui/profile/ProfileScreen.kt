@@ -236,6 +236,12 @@ fun ProfileScreen(
 
     val isDarkProfile = OrbitaraTheme.colors.isDark
     Box(modifier = modifier.fillMaxSize().background(if (!isDarkProfile) OrbitaraTheme.colors.canvas else Color.Transparent)) {
+        com.orbitara.astrology.ui.components.sky.EngravedSky(
+            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.CASSIOPEIA,
+            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderEnd,
+            intensity = 0.9f,
+            scrollPx = { profileScrollState.value },
+        )
         if (showAdminPanel) {
             AdminPanelScreen(onBack = { showAdminPanel = false }, modifier = Modifier.fillMaxSize())
         } else if (showStreakRoadmap) {

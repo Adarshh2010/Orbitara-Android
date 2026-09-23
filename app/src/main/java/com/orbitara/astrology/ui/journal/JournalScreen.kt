@@ -84,6 +84,11 @@ fun JournalScreen(
 
     val isDarkJournal = OrbitaraTheme.colors.isDark
     Box(modifier = modifier.fillMaxSize().background(if (!isDarkJournal) OrbitaraTheme.colors.canvas else Color.Transparent)) {
+        com.orbitara.astrology.ui.components.sky.EngravedSky(
+            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.PEGASUS,
+            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderEnd,
+            intensity = 0.9f,
+        )
         com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { isRefreshing = true },

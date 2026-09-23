@@ -25,6 +25,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -140,6 +141,29 @@ fun HoroscopeCard(
             ReceiptLine(text = reading.why)
         }
 
+        // Lean into / Let go of: the two short lists people actually screenshot. Always
+        // visible, set as two columns of plain type with a hairline between them.
+        if (!reading.isGeneralGuidance && (reading.embrace.isNotEmpty() || reading.release.isNotEmpty())) {
+            Spacer(Modifier.height(22.dp))
+            TodayHairline()
+            Spacer(Modifier.height(18.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+            ) {
+                TendencyColumn("Lean into", reading.embrace, Modifier.weight(1f))
+                Box(
+                    Modifier
+                        .padding(horizontal = 16.dp)
+                        .width(0.8.dp)
+                        .fillMaxHeight()
+                        .background(c.hairline),
+                )
+                TendencyColumn("Let go of", reading.release, Modifier.weight(1f))
+            }
+        }
+
         if (!reading.isGeneralGuidance && reading.categoryScores.isNotEmpty()) {
             Spacer(Modifier.height(22.dp))
             TodayAtAGlance(reading.categoryScores)
@@ -216,17 +240,6 @@ private fun ReadingDetails(
             Text(reading.todo, style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium), color = c.ink)
         }
 
-        if (reading.embrace.isNotEmpty() || reading.release.isNotEmpty()) {
-            Spacer(Modifier.height(22.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                if (reading.embrace.isNotEmpty()) {
-                    TendencyColumn("Lean into", reading.embrace, Modifier.weight(1f))
-                }
-                if (reading.release.isNotEmpty()) {
-                    TendencyColumn("Let go of", reading.release, Modifier.weight(1f))
-                }
-            }
-        }
 
         val stats = buildList {
             if (reading.mood.isNotBlank()) add("Mood" to reading.mood)

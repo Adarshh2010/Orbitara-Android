@@ -239,6 +239,12 @@ fun ExploreScreen(
 
     val isDarkExplore = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
     Box(modifier = modifier.fillMaxSize().background(if (!isDarkExplore) OrbitaraTheme.colors.canvas else Color.Transparent)) {
+        com.orbitara.astrology.ui.components.sky.EngravedSky(
+            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.ARGO,
+            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderStart,
+            intensity = 0.9f,
+            scrollPx = { scrollState.value },
+        )
         com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { isRefreshing = true },

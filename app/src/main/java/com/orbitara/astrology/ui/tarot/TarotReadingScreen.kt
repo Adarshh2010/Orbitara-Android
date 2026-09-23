@@ -131,7 +131,7 @@ fun TarotReadingScreen(
             modifier = Modifier.fillMaxSize(),
             overlayColor = CosmicVideo.COSMIC_DEEP_SCRIM
         )
-        com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
+        com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize(), plate = com.orbitara.astrology.ui.components.sky.SkyPlate.DRACO)
 
         Column(
             modifier = Modifier
