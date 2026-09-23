@@ -89,7 +89,6 @@ fun HoroscopeCard(
 
     val interactive = reading != null
     TodayCard(
-        ambientGlow = true,
         modifier = modifier
             .then(
                 if (interactive) {

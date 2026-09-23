@@ -96,16 +96,8 @@ fun MoonPhaseDisc(
         else fraction.animateTo(target, tween(1700, easing = EaseSettle))
     }
 
-    val halo: State<Float> = if (motion.allowAmbientMotion) {
-        rememberInfiniteTransition(label = "moon_halo").animateFloat(
-            initialValue = 0.75f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(5_500), RepeatMode.Reverse),
-            label = "moon_halo_breath",
-        )
-    } else {
-        remember { mutableFloatStateOf(0.9f) }
-    }
+    // A still, faint halo: the scattered light a bright Moon really has. It does not breathe.
+    val halo: State<Float> = remember { mutableFloatStateOf(0.6f) }
 
     Canvas(modifier = modifier.size(size).clearAndSetSemantics { }) {
         val r = this.size.minDimension / 2f
