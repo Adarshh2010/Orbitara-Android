@@ -215,7 +215,7 @@ fun MoonCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.semantics(mergeDescendants = true) {
                 contentDescription = "Tonight's moon: ${sky.phaseName}, ${sky.illuminatedPercent} percent lit and $waxing" +
-                    if (sky.moonRashi.isNotBlank()) ", in ${sky.moonRashi}" else ""
+                    if (sky.moonSignWestern.isNotBlank()) ", in ${sky.moonSignWestern}" else ""
             },
         ) {
             MoonWindow(sky)
@@ -232,9 +232,9 @@ fun MoonCard(
                     style = TodayCaption.copy(fontSize = 14.sp),
                     color = c.inkSecondary,
                 )
-                if (sky.moonRashi.isNotBlank()) {
+                if (sky.moonSignWestern.isNotBlank()) {
                     Text(
-                        text = "Moon in ${sky.moonRashi}",
+                        text = "Moon in ${sky.moonSignWestern}",
                         style = TodayCaption.copy(fontSize = 14.sp),
                         color = c.inkSecondary,
                     )

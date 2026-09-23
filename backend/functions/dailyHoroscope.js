@@ -136,6 +136,42 @@ const WEEKDAY_FOCUS = [
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/**
+ * Western (tropical) positions for the reading.
+ *
+ * Orbitara's readers are mostly in the US, UK, Canada and Australia, where a "Pisces" is a
+ * tropical Pisces (Feb 19 – Mar 20) — the sign the app assigns from their birthday. The
+ * ephemeris snapshot is fetched sidereal (Lahiri) because the natal chart uses it, and the two
+ * zodiacs sit ~24° apart, so scoring or describing the day from sidereal signs put the Moon in
+ * the wrong sign — and named it in Sanskrit — for every one of those readers.
+ *
+ * Tropical = sidereal + ayanamsa. Same Lahiri model as the app's own engine
+ * (PlanetaryTransitEngine.ayanamsaDeg): 23°51'11" at J2000, ~50.24"/year.
+ */
+const WESTERN_SIGN = [
+  'Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo',
+  'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces',
+];
+
+function lahiriAyanamsa(dateId) {
+  const years = (Date.parse(`${dateId}T12:00:00Z`) - Date.parse('2000-01-01T12:00:00Z')) / (365.25 * 86400000);
+  return 23.85306 + 0.0139552 * years;
+}
+
+function toWestern(planets, dateId) {
+  if (!Array.isArray(planets)) return planets;
+  const ayanamsa = lahiriAyanamsa(dateId);
+  return planets.map((p) => {
+    const longitude = (((Number(p.longitude) || 0) + ayanamsa) % 360 + 360) % 360;
+    const signIndex = Math.floor(longitude / 30);
+    return { ...p, longitude, signIndex, rasi: WESTERN_SIGN[signIndex], sign: WESTERN_SIGN[signIndex] };
+  });
+}
+
+/** Failed generations back off, and a sign gets a bounded number of attempts per day. */
+const FAILED_BACKOFF_MS = 10 * 60 * 1000;
+const MAX_ATTEMPTS_PER_DAY = 4;
+
 function utcDateId(offsetDays = 0) {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + offsetDays);
@@ -312,7 +348,7 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
   const label = SIGN_LABEL[sign];
 
   const transitBlock = planets
-    ? `Real sidereal positions for ${dateId} (Lahiri): ${transitLinesForSign(sign, planets)}.`
+    ? `Planet positions for ${dateId}, Western tropical zodiac: ${transitLinesForSign(sign, planets)}.`
     : 'No verified transit data is available for this date.';
 
   const signIndex = ZODIAC_SIGNS.indexOf(sign);
@@ -334,9 +370,9 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
       ].join('\n')
     : '';
 
-  const seed = prokeralaText
-    ? `A published prediction for ${label} today reads: "${prokeralaText}"`
-    : '';
+  // The provider's own daily text is kept only as a last-resort fallback (see
+  // getSharedHoroscope), not fed to the model: it is written for the sidereal zodiac.
+  const seed = '';
 
   const systemOverride = [
     `You are writing the daily horoscope for ${label} on ${dateId}.`,
@@ -352,8 +388,9 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     '- Short sentences. Around 12 words. One idea per sentence.',
     '- Everyday words only. Write "money" not "financial abundance", "job" not "career path",',
     '  "hard day" not "period of adversity", "talk to" not "communicate with".',
-    '- A 14-year-old and a 60-year-old must both understand it on the first read. Most readers',
-    '  are reading English as a second language. Assume that.',
+    '- A 14-year-old and a 60-year-old must both understand it on the first read.',
+    '- Write natural, warm English for readers in the US, UK, Canada and Australia. Western',
+    '  astrology only: no Vedic terms (no rashi, nakshatra, dasha, Sanskrit sign names).',
     '- These words are banned: journey, realm, tapestry, embark, delve, navigate, profound,',
     '  testament, myriad, resonate, elevate, unleash, harness, cosmic dance, divine timing,',
     '  trust the process, the universe is telling you.',
@@ -498,7 +535,14 @@ async function claimGeneration(ref, sign, dateId, db) {
     if (data?.status === 'generating' && now - Number(data.leaseAtMs || 0) < LEASE_MS) {
       return { busy: true };
     }
-    tx.set(ref, { sign, dateId, status: 'generating', leaseAtMs: now }, { merge: true });
+    // Every claim is a paid AI call. Without a limit, a provider outage turned every user
+    // request into another failed generation for the same document.
+    const attempts = Number(data?.attempts || 0);
+    if (data?.status === 'failed') {
+      if (attempts >= MAX_ATTEMPTS_PER_DAY) return { unavailable: true };
+      if (now - Number(data.failedAtMs || 0) < FAILED_BACKOFF_MS) return { unavailable: true };
+    }
+    tx.set(ref, { sign, dateId, status: 'generating', leaseAtMs: now, attempts: attempts + 1 }, { merge: true });
     return { claimed: true };
   });
 }
@@ -515,6 +559,7 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
 
   const claim = await claimGeneration(ref, sign, dateId, deps.db);
   if (claim.ready) return publicShape(claim.ready);
+  if (claim.unavailable) return null;
 
   if (claim.busy) {
     if (!wait) return null;
@@ -531,7 +576,7 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
 
   // This caller holds the lease.
   try {
-    const planets = await transitSnapshot(dateId, deps).catch(() => null);
+    const planets = toWestern(await transitSnapshot(dateId, deps).catch(() => null), dateId);
     const scores = scoresForSign(sign, planets);
 
     // Seed text is best-effort. A missing seed produces a reading grounded in the real
@@ -729,4 +774,6 @@ module.exports = {
   isServableDate,
   buildPrompt,
   parseGenerated,
+  toWestern,
+  lahiriAyanamsa,
 };

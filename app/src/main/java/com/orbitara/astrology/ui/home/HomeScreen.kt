@@ -201,7 +201,7 @@ internal fun LegacyHomeScreen(
         // Preload and cache daily readings for all 12 signs for today & tomorrow
         scope.launch {
             runCatching {
-                DailyHoroscopeRepository.preloadAll12SignsForWindow(context)
+                DailyHoroscopeRepository.warmOwnReadingWindow(context)
             }
         }
 
