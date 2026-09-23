@@ -14,3 +14,10 @@ with its source and licence, so the app is safe at Play review and for later aud
   Stellarium Hevelius sky culture by Mark Crossley; taken from github.com/mdoege/Hevelius-Stellarium.
 - Processing: converted to single-channel alpha masks (night: figure light; day: engraved line ink), 720px, WebP.
 - paper_grain.webp: generated noise tile, original.
+
+## Engraved sky (all screens)
+- Plates for Cygnus (Ask), Pegasus (Journal), Argo Navis (Explore), Cassiopeia (Profile), Draco (Tarot) and
+  Orion (all other screens), same source and processing as the zodiac engravings above.
+- res/raw/sky_charts.json: star positions (to magnitude 5.2) and constellation lines from d3-celestial
+  (github.com/ofrohn/d3-celestial, BSD-3-Clause; stars from the Yale Bright Star / Hipparcos catalogues),
+  projected onto each plate using the three anchor stars from Stellarium's Hevelius sky culture.

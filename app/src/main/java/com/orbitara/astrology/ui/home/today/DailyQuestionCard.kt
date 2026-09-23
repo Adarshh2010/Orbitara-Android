@@ -72,8 +72,8 @@ import kotlin.random.Random
  *   reads as the same menu twice.
  * - Every question is sent straight to the astrologer, no retyping. Intimacy is Pro.
  *
- * Each topic has its own pigment (TodayPalette): a dot on its chip and the arrow on its
- * questions. That is the only colour on the card, which is what keeps it from looking loud.
+ * Black and white on purpose: the selected topic is a solid ink pill, everything else is
+ * outlined type. The page's colour comes from the sky behind it, not from the controls.
  */
 @Composable
 fun DailyQuestionCard(
@@ -87,18 +87,20 @@ fun DailyQuestionCard(
     val motion = LocalMotionPreferences.current
     val isPremium = SubscriptionManager.isPremiumUser.value
 
-    // A new order every visit; the button reshuffles on demand.
-    var shuffle by rememberSaveable { mutableIntStateOf(Random.nextInt(0, 997)) }
+    // A new order every time Home is opened, every time a topic is chosen, and on the button.
+    // Plain remember, not rememberSaveable: coming back to the tab should feel fresh.
+    var shuffle by remember { mutableIntStateOf(Random.nextInt(0, 997)) }
+    var topicSeed by remember { mutableIntStateOf(Random.nextInt(0, 997)) }
     var spins by remember { mutableIntStateOf(0) }
     var topic by rememberSaveable { mutableStateOf(InsightCategory.SELF) }
-    var expanded by rememberSaveable(topic, shuffle) { mutableStateOf(false) }
+    var expanded by remember(topic, topicSeed) { mutableStateOf(false) }
 
     val featured = questions.getOrNull(if (questions.isEmpty()) 0 else shuffle % questions.size)
     val topics = remember { InsightCategory.entries.toList() }
-    val topicQuestions = remember(topic, shuffle, gender, dayOfYear) {
+    val topicQuestions = remember(topic, topicSeed, gender, dayOfYear) {
         RecommendedQuestions.questionsForCategory(
             category = topic,
-            dayOfYear = dayOfYear + shuffle * 53,
+            dayOfYear = dayOfYear + topicSeed * 53,
             gender = gender,
         ).take(10)
     }
@@ -130,6 +132,7 @@ fun DailyQuestionCard(
                     .clip(CircleShape)
                     .pressable(role = Role.Button, onClick = {
                         shuffle = (shuffle + 1 + Random.nextInt(0, 5)) % 997
+                        topicSeed = (topicSeed + 1 + Random.nextInt(0, 5)) % 997
                         spins += 1
                     })
                     .semantics { contentDescription = "Shuffle questions" },
@@ -207,6 +210,7 @@ fun DailyQuestionCard(
                             )
                         } else {
                             topic = category
+                            topicSeed = Random.nextInt(0, 997)
                         }
                     },
                 )
@@ -226,7 +230,6 @@ fun DailyQuestionCard(
             },
             label = "topic_questions",
         ) { (category, list, open) ->
-            val tint = TodayPalette.category(category, c.isDark)
             Column {
                 val shown = if (open) list else list.take(5)
                 shown.forEachIndexed { i, question ->
@@ -249,7 +252,7 @@ fun DailyQuestionCard(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
-                            tint = tint,
+                            tint = c.inkMuted,
                             modifier = Modifier.size(17.dp),
                         )
                     }
@@ -308,26 +311,22 @@ fun DailyQuestionCard(
     }
 }
 
-/** Topic name with its pigment dot, under the featured question. */
+/** Which part of life the featured question is about. */
 @Composable
 private fun TopicTag(category: InsightCategory) {
     val c = rememberTodayColors()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(TodayPalette.category(category, c.isDark)),
-        )
-        Spacer(Modifier.width(7.dp))
-        Text(
-            text = category.displayName,
-            style = TodayCaption.copy(fontWeight = FontWeight.Medium),
-            color = c.inkMuted,
-        )
-    }
+    Text(
+        text = category.displayName.uppercase(),
+        style = TodayCaption.copy(fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 1.4.sp),
+        color = c.inkMuted,
+    )
 }
 
+/**
+ * Black and white only. The selected topic is printed solid (ink fill, paper text), the
+ * rest are outlined: the same pill language as the primary button, so the card has one
+ * vocabulary instead of a rainbow.
+ */
 @Composable
 private fun TopicChip(
     category: InsightCategory,
@@ -336,44 +335,34 @@ private fun TopicChip(
     onClick: () -> Unit,
 ) {
     val c = rememberTodayColors()
-    val tint = TodayPalette.category(category, c.isDark)
     val fill by animateColorAsState(
-        if (selected) tint.copy(alpha = if (c.isDark) 0.20f else 0.13f) else androidx.compose.ui.graphics.Color.Transparent,
+        if (selected) c.primaryFill else androidx.compose.ui.graphics.Color.Transparent,
+        tween(220),
         label = "chip_fill",
     )
-    val edge by animateColorAsState(
-        if (selected) tint.copy(alpha = if (c.isDark) 0.75f else 0.65f) else c.hairline.copy(alpha = if (c.isDark) 0.7f else 1f),
-        label = "chip_edge",
-    )
+    val text by animateColorAsState(if (selected) c.primaryInk else c.inkSecondary, tween(220), label = "chip_text")
     Row(
         modifier = Modifier
             .height(38.dp)
             .clip(CircleShape)
             .background(fill)
-            .border(0.8.dp, edge, CircleShape)
+            .border(0.8.dp, if (selected) androidx.compose.ui.graphics.Color.Transparent else c.hairline.copy(alpha = if (c.isDark) 0.8f else 1f), CircleShape)
             .pressable(role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected }
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(tint),
-        )
-        Spacer(Modifier.width(8.dp))
         Text(
             text = category.displayName,
             style = TodayBody.copy(fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
-            color = if (selected) c.ink else c.inkSecondary,
+            color = text,
         )
         if (locked) {
             Spacer(Modifier.width(6.dp))
             Icon(
                 imageVector = Icons.Rounded.Lock,
                 contentDescription = "Pro",
-                tint = c.gold,
+                tint = c.inkMuted,
                 modifier = Modifier.size(12.dp),
             )
         }

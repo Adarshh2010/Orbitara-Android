@@ -516,6 +516,12 @@ fun AskScreen(
 
     val isDarkAsk = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
     Box(modifier = modifier.fillMaxSize().background(if (!isDarkAsk) OrbitaraTheme.colors.canvas else Color.Transparent)) {
+        // The swan, centred where the conversation starts; faint so bubbles stay the subject.
+        com.orbitara.astrology.ui.components.sky.EngravedSky(
+            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS,
+            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.Center,
+            intensity = 0.75f,
+        )
         val isKeyboardOpen = WindowInsets.isImeVisible
 
         com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
