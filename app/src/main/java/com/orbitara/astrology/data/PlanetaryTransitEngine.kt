@@ -511,6 +511,50 @@ object PlanetaryTransitEngine {
     internal fun toSidereal(tropicalDeg: Double, jd: Double): Double =
         norm360(tropicalDeg - ayanamsaDeg(jd))
 
+    // ── Tropical (Western) access ─────────────────────────────────────────────
+    //
+    // The paid Western reports ("Your 2027", compatibility) work in the tropical zodiac, the
+    // frame every longitude above is computed in before [toSidereal] shifts it. These expose
+    // that tropical value directly, from the same series, so the reports never re-derive it.
+
+    /** The seven bodies the Western reports use, in traditional order. */
+    val WESTERN_BODIES: List<String> =
+        listOf("Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn")
+
+    /** Tropical ecliptic longitude of [name] at [jd], or null for an unknown body. */
+    fun tropicalLongitudeOf(name: String, jd: Double): Double? = when (name) {
+        "Sun" -> sunLongitude(jd)
+        "Moon" -> moonLongitude(jd)
+        "Mercury" -> geocentricLongitude(Orbits.MERCURY, jd)
+        "Venus" -> geocentricLongitude(Orbits.VENUS, jd)
+        "Mars" -> geocentricLongitude(Orbits.MARS, jd)
+        "Jupiter" -> geocentricLongitude(Orbits.JUPITER, jd)
+        "Saturn" -> geocentricLongitude(Orbits.SATURN, jd)
+        else -> null
+    }
+
+    /** Tropical longitudes of Sun, Moon, Mercury, Venus, Mars, Jupiter and Saturn at [jd]. */
+    fun tropicalLongitudes(jd: Double): Map<String, Double> {
+        val out = LinkedHashMap<String, Double>()
+        for (name in WESTERN_BODIES) {
+            tropicalLongitudeOf(name, jd)?.let { out[name] = it }
+        }
+        return out
+    }
+
+    /**
+     * Tropical daily motion of [name] at [jd], in degrees per day; negative = retrograde.
+     * Centred difference across one day, as in [currentPositions]. 0 for an unknown body.
+     */
+    fun tropicalSpeed(name: String, jd: Double): Double {
+        val ahead = tropicalLongitudeOf(name, jd + 0.5) ?: return 0.0
+        val behind = tropicalLongitudeOf(name, jd - 0.5) ?: return 0.0
+        return norm360(ahead - behind + 180.0) - 180.0
+    }
+
+    /** Lahiri ayanamsa at [jd], in degrees: tropical = sidereal + this. */
+    fun ayanamsaAt(jd: Double): Double = ayanamsaDeg(jd)
+
     // ── Public API ────────────────────────────────────────────────────────────
 
     /**

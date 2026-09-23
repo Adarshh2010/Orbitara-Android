@@ -36,6 +36,14 @@ data class ReportDocument(
         val subjectLine: String,
         val dateLine: String,
         val eyebrow: String,
+        /**
+         * Engraving keys for the cover's hero plate (see [ReportArt.KEYS]): one for the year
+         * report (the reader's Sun sign), two for compatibility (both Sun signs, drawn facing).
+         * Unknown keys draw nothing.
+         */
+        val plates: List<String> = emptyList(),
+        /** Small label/value facts set in a row on the cover, e.g. "Sun" to "Leo". */
+        val stats: List<Pair<String, String>> = emptyList(),
     )
 
     /**
@@ -55,6 +63,8 @@ data class ReportDocument(
         val importance: Importance = Importance.STANDARD,
         val startsOnNewPage: Boolean = false,
         val requiredData: List<String> = emptyList(),
+        /** Engraving key drawn faintly behind the top of this section's opening page. */
+        val plate: String? = null,
     ) {
         enum class Importance { CORE, STANDARD, SUPPORTING }
 
@@ -78,6 +88,8 @@ data class ReportDocument(
         val out = mutableListOf<Block>()
         for ((i, s) in sections.withIndex()) {
             if (s.startsOnNewPage && i != 0) out.add(Block.PageBreak)
+            // Zero-height; flowBlocks pins it to whichever page the heading lands on.
+            if (ReportArt.hasPlate(s.plate)) out.add(Block.Plate(s.plate!!))
             out.add(Block.Heading(s.title, eyebrow = s.eyebrow, subtitle = s.subtitle))
             out.addAll(s.blocks)
             if (i != sections.lastIndex) out.add(Block.Space(18f))
