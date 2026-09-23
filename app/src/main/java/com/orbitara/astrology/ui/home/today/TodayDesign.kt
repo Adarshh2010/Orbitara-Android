@@ -83,7 +83,7 @@ fun rememberTodayColors(): TodayColors {
             TodayColors(
                 cardTop = p.cardElevated.copy(alpha = 0.88f),
                 cardBottom = p.card.copy(alpha = 0.80f),
-                hairline = p.accentGold.copy(alpha = 0.16f),
+                hairline = Color(0xFFEDE3D0).copy(alpha = 0.12f),
                 ink = p.textPrimary,
                 inkSecondary = p.textSecondary,
                 inkMuted = p.textMuted,
