@@ -109,6 +109,8 @@ fun ProfileScreen(
     var isSyncing by remember { mutableStateOf(false) }
 
     var adminTapCount by remember { mutableIntStateOf(0) }
+    val avatarTapScope = rememberCoroutineScope()
+    var avatarTapJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var showAdminPanel by remember { mutableStateOf(false) }
     var showStreakRoadmap by remember { mutableStateOf(false) }
     var showPrintStudio by remember { mutableStateOf(false) }
@@ -286,14 +288,23 @@ fun ProfileScreen(
                                 size = 80.dp,
                                 userName = userProfile.name,
                                 onClick = {
-                                    if (com.orbitara.astrology.BuildConfig.DEBUG) adminTapCount++
-                                    if (com.orbitara.astrology.BuildConfig.DEBUG && adminTapCount >= 5) {
+                                    // One tap changes the avatar. Five quick taps open the hidden
+                                    // admin panel for allowed accounts; the picker waits a moment so
+                                    // the taps are not swallowed by it.
+                                    adminTapCount++
+                                    avatarTapJob?.cancel()
+                                    if (adminTapCount >= 5 && com.orbitara.astrology.utils.AdminAccess.allowed()) {
+                                        adminTapCount = 0
                                         haptic.play(HapticFeedbackType.Success)
                                         showAdminPanel = true
-                                        adminTapCount = 0
                                     } else {
                                         haptic.play(HapticFeedbackType.Selection)
-                                        showAvatarPickerSheet = true
+                                        avatarTapJob = avatarTapScope.launch {
+                                            kotlinx.coroutines.delay(380)
+                                            if (adminTapCount == 1) showAvatarPickerSheet = true
+                                            kotlinx.coroutines.delay(1200)
+                                            adminTapCount = 0
+                                        }
                                     }
                                 }
                             )
@@ -878,25 +889,6 @@ fun ProfileScreen(
                                 showNotificationsDialog = true
                             }
                         )
-                        // QA tools exist only in debug builds; release users never see them.
-                        if (com.orbitara.astrology.BuildConfig.DEBUG) {
-                            IosRowDivider(startIndent = 58.dp)
-                            IosListRow(
-                                title = "Admin & QA Testing Panel",
-                                subtitle = "Force Pro, Question Grants & Streak Overrides",
-                                leadingContent = {
-                                    IosIconBadge(
-                                        backgroundColor = Color(0xFF5E5CE6),
-                                        icon = Icons.Rounded.Build,
-                                        contentDescription = "Admin Panel"
-                                    )
-                                },
-                                onClick = {
-                                    haptic.play(HapticFeedbackType.Light)
-                                    showAdminPanel = true
-                                }
-                            )
-                        }
                         IosRowDivider(startIndent = 58.dp)
                         IosListRow(
                             title = "Birth details",

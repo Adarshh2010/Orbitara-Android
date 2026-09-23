@@ -46,6 +46,9 @@ val natalChartEntitlementIds =
     localProperties.getProperty("NATAL_CHART_ENTITLEMENT_ID") ?: "natal_chart"
 val backendUrl = localProperties.getProperty("BACKEND_URL") ?: "NO_BACKEND_URL"
 val backendApiKey = localProperties.getProperty("BACKEND_API_KEY") ?: "NO_API_KEY"
+// Accounts that may open the hidden admin panel (5 taps on the Profile avatar) in release
+// builds. Comma-separated emails, kept in local.properties so it never enters git.
+val adminEmails = localProperties.getProperty("ADMIN_EMAILS") ?: ""
 fun quoteBuildConfig(value: String) = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 /**
@@ -168,6 +171,7 @@ android {
             buildConfigField("String", "ASTROLOGY_CLIENT_SECRET", quoteBuildConfig(astrologyClientSecret))
             buildConfigField("String", "REVENUECAT_API_KEY", quoteBuildConfig(revenueCatApiKey))
             buildConfigField("String", "PREMIUM_ENTITLEMENT_ID", quoteBuildConfig(premiumEntitlementIds))
+            buildConfigField("String", "ADMIN_EMAILS", quoteBuildConfig(adminEmails))
             buildConfigField("String", "NATAL_CHART_ENTITLEMENT_ID", quoteBuildConfig(natalChartEntitlementIds))
             buildConfigField("String", "BACKEND_URL", quoteBuildConfig(backendUrl))
             buildConfigField("String", "BACKEND_API_KEY", quoteBuildConfig(backendApiKey))
@@ -185,6 +189,7 @@ android {
             buildConfigField("String", "ASTROLOGY_CLIENT_SECRET", quoteBuildConfig("NO_API_KEY"))
             buildConfigField("String", "REVENUECAT_API_KEY", quoteBuildConfig(revenueCatApiKey))
             buildConfigField("String", "PREMIUM_ENTITLEMENT_ID", quoteBuildConfig(premiumEntitlementIds))
+            buildConfigField("String", "ADMIN_EMAILS", quoteBuildConfig(adminEmails))
             buildConfigField("String", "NATAL_CHART_ENTITLEMENT_ID", quoteBuildConfig(natalChartEntitlementIds))
             // Production authenticates with App Check and a Firebase ID token. The
             // transitional shared key is intentionally absent from the shipped APK.
