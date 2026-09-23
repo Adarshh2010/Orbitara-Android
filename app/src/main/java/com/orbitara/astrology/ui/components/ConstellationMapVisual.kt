@@ -19,17 +19,16 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.orbitara.astrology.theme.AccentBlue
 import com.orbitara.astrology.theme.AccentGold
-import com.orbitara.astrology.theme.AccentIvory
-import com.orbitara.astrology.theme.AccentPurple
-import kotlin.math.sin
+import com.orbitara.astrology.theme.OrbitaraTheme
+import com.orbitara.astrology.utils.LocalMotionPreferences
 
 /**
- * Astronomical Constellation Map Visual.
+ * A small engraved star chart of a zodiac constellation.
  *
- * Renders real constellation stars, magnitude-based star nodes with diffraction spikes,
- * and animated connecting celestial hairlines over an atmospheric nebula ground.
+ * Quiet by design: gold hairlines and plain star points on the page's own canvas, no glow,
+ * no twinkle, no diffraction spikes. The lines draw in once when the sign changes, and appear
+ * immediately when the system asks for reduced motion.
  */
 @Composable
 fun ConstellationMapVisual(
@@ -38,131 +37,71 @@ fun ConstellationMapVisual(
     height: Dp = 150.dp
 ) {
     val constellation = remember(signName) { getConstellationData(signName) }
+    val gold = OrbitaraTheme.colors.accentGold
+    val reduceMotion = LocalMotionPreferences.current.reduceMotion
 
-    val infiniteTransition = rememberInfiniteTransition(label = "ConstellationTwinkle")
-    val twinklePhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * Math.PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "StarTwinkle"
-    )
-
-    // Animated line draw progress on first view
-    val lineProgress = remember { Animatable(0f) }
-    LaunchedEffect(signName) {
-        lineProgress.snapTo(0f)
-        lineProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing)
-        )
+    // One calm draw-in of the lines on first view; no looping animation.
+    val lineProgress = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(signName, reduceMotion) {
+        if (reduceMotion) {
+            lineProgress.snapTo(1f)
+        } else {
+            lineProgress.snapTo(0f)
+            lineProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing)
+            )
+        }
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFF161528),
-                        Color(0xFF0D0C18),
-                        Color(0xFF080710)
-                    )
-                )
-            )
-            .border(0.75.dp, AccentGold.copy(alpha = 0.25f), RoundedCornerShape(16.dp)),
+            .height(height),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             val w = this.size.width
             val h = this.size.height
 
-            // ── 1. Faint Background Nebula Cloud ──
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        AccentPurple.copy(alpha = 0.18f),
-                        AccentBlue.copy(alpha = 0.08f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.5f, h * 0.5f),
-                    radius = w * 0.65f
-                )
-            )
-
-            // Convert normalized coordinates (0..1) to canvas space
             val starPoints = constellation.stars.map { star ->
                 Offset(star.x * w, star.y * h)
             }
 
-            // ── 2. Connecting Constellation Hairlines ──
+            // Engraved hairlines between stars.
             val progress = lineProgress.value
             constellation.lines.forEach { (fromIdx, toIdx) ->
                 if (fromIdx in starPoints.indices && toIdx in starPoints.indices) {
                     val p1 = starPoints[fromIdx]
                     val p2 = starPoints[toIdx]
-
                     val currentP2 = Offset(
                         x = p1.x + (p2.x - p1.x) * progress,
                         y = p1.y + (p2.y - p1.y) * progress
                     )
-
                     drawLine(
-                        color = AccentGold.copy(alpha = 0.45f * progress),
+                        color = gold.copy(alpha = 0.55f * progress),
                         start = p1,
                         end = currentP2,
-                        strokeWidth = 1.2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()), 0f)
+                        strokeWidth = 0.8.dp.toPx(),
+                        cap = StrokeCap.Round
                     )
                 }
             }
 
-            // ── 3. Star Nodes & Diffraction Crosshairs ──
+            // Plain star points, sized by brightness. The brightest star gets a thin
+            // engraved ring instead of a glow.
             constellation.stars.forEachIndexed { i, star ->
                 val pt = starPoints[i]
-                val twinkle = (sin(twinklePhase.toDouble() + (i * 1.8)).toFloat() * 0.25f) + 0.75f
-                val baseRadius = (star.magnitudeSize * 1.5f).dp.toPx()
-
-                // Star Glow Halo
-                drawCircle(
-                    color = star.tint.copy(alpha = 0.25f * twinkle),
-                    radius = baseRadius * 2.5f,
-                    center = pt
-                )
-
-                // Diffraction spikes for major alpha stars
+                val radius = (star.magnitudeSize * 0.85f).dp.toPx()
+                drawCircle(color = gold, radius = radius, center = pt)
                 if (star.isAlpha) {
-                    val spikeLen = baseRadius * 3.2f * twinkle
-                    drawLine(
-                        color = star.tint.copy(alpha = 0.65f * twinkle),
-                        start = Offset(pt.x - spikeLen, pt.y),
-                        end = Offset(pt.x + spikeLen, pt.y),
-                        strokeWidth = 0.9.dp.toPx()
-                    )
-                    drawLine(
-                        color = star.tint.copy(alpha = 0.65f * twinkle),
-                        start = Offset(pt.x, pt.y - spikeLen),
-                        end = Offset(pt.x, pt.y + spikeLen),
-                        strokeWidth = 0.9.dp.toPx()
+                    drawCircle(
+                        color = gold.copy(alpha = 0.6f),
+                        radius = radius * 2.2f,
+                        center = pt,
+                        style = Stroke(width = 0.7.dp.toPx())
                     )
                 }
-
-                // Core Star Node
-                drawCircle(
-                    color = star.tint.copy(alpha = 0.95f),
-                    radius = baseRadius,
-                    center = pt
-                )
-                drawCircle(
-                    color = Color.White,
-                    radius = baseRadius * 0.55f,
-                    center = pt
-                )
             }
         }
     }
@@ -271,16 +210,71 @@ private fun getConstellationData(signName: String): ConstellationData {
             lines = listOf(0 to 1, 1 to 2, 2 to 3, 3 to 4, 4 to 0, 1 to 5, 4 to 6)
         )
 
-        else -> ConstellationData(
+        "virgo" -> ConstellationData(
             stars = listOf(
-                ConstellationStar(0.20f, 0.30f, 2.4f),
-                ConstellationStar(0.38f, 0.22f, 2.8f),
-                ConstellationStar(0.55f, 0.45f, 3.6f, isAlpha = true),
-                ConstellationStar(0.72f, 0.35f, 2.6f),
-                ConstellationStar(0.82f, 0.65f, 2.4f),
-                ConstellationStar(0.45f, 0.72f, 2.8f)
+                ConstellationStar(0.40f, 0.82f, 3.6f, isAlpha = true), // Spica
+                ConstellationStar(0.45f, 0.50f, 2.8f), // Porrima
+                ConstellationStar(0.26f, 0.44f, 2.2f), // Zaniah
+                ConstellationStar(0.10f, 0.34f, 2.2f), // Zavijava
+                ConstellationStar(0.60f, 0.40f, 2.4f), // Minelauva
+                ConstellationStar(0.74f, 0.18f, 2.6f), // Vindemiatrix
+                ConstellationStar(0.62f, 0.64f, 2.2f)  // Heze
             ),
-            lines = listOf(0 to 1, 1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 2)
+            lines = listOf(3 to 2, 2 to 1, 1 to 4, 4 to 5, 1 to 0, 4 to 6, 6 to 0)
         )
+
+        "libra" -> ConstellationData(
+            stars = listOf(
+                ConstellationStar(0.55f, 0.20f, 3.2f, isAlpha = true), // Zubeneschamali
+                ConstellationStar(0.28f, 0.46f, 3.0f), // Zubenelgenubi
+                ConstellationStar(0.76f, 0.50f, 2.4f), // Zubenelhakrabi
+                ConstellationStar(0.22f, 0.80f, 2.6f), // Brachium
+                ConstellationStar(0.70f, 0.82f, 2.2f)  // Upsilon Librae
+            ),
+            lines = listOf(0 to 1, 0 to 2, 1 to 2, 1 to 3, 2 to 4)
+        )
+
+        "capricorn" -> ConstellationData(
+            stars = listOf(
+                ConstellationStar(0.12f, 0.24f, 2.4f), // Algedi
+                ConstellationStar(0.20f, 0.34f, 2.8f), // Dabih
+                ConstellationStar(0.44f, 0.76f, 2.4f), // Omega Capricorni
+                ConstellationStar(0.68f, 0.62f, 2.2f),
+                ConstellationStar(0.88f, 0.30f, 3.2f, isAlpha = true), // Deneb Algedi
+                ConstellationStar(0.76f, 0.34f, 2.4f)  // Nashira
+            ),
+            lines = listOf(0 to 1, 1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 1)
+        )
+
+        "aquarius" -> ConstellationData(
+            stars = listOf(
+                ConstellationStar(0.30f, 0.26f, 3.2f, isAlpha = true), // Sadalsuud
+                ConstellationStar(0.50f, 0.20f, 3.0f), // Sadalmelik
+                ConstellationStar(0.60f, 0.30f, 2.2f), // Sadachbia
+                ConstellationStar(0.67f, 0.24f, 2.2f),
+                ConstellationStar(0.72f, 0.36f, 2.0f),
+                ConstellationStar(0.46f, 0.82f, 2.8f), // Skat
+                ConstellationStar(0.56f, 0.60f, 2.2f),
+                ConstellationStar(0.12f, 0.36f, 2.2f)  // Albali
+            ),
+            lines = listOf(7 to 0, 0 to 1, 1 to 2, 2 to 3, 3 to 4, 1 to 6, 6 to 5)
+        )
+
+        "pisces" -> ConstellationData(
+            stars = listOf(
+                ConstellationStar(0.48f, 0.85f, 3.0f, isAlpha = true), // Alrescha
+                ConstellationStar(0.66f, 0.76f, 2.0f),
+                ConstellationStar(0.80f, 0.60f, 2.2f), // Circlet
+                ConstellationStar(0.90f, 0.55f, 2.0f),
+                ConstellationStar(0.94f, 0.66f, 2.0f),
+                ConstellationStar(0.84f, 0.72f, 2.0f),
+                ConstellationStar(0.36f, 0.55f, 2.0f),
+                ConstellationStar(0.24f, 0.22f, 2.6f)
+            ),
+            lines = listOf(0 to 1, 1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 2, 0 to 6, 6 to 7)
+        )
+
+        // Unknown sign name: draw nothing rather than an invented pattern.
+        else -> ConstellationData(stars = emptyList(), lines = emptyList())
     }
 }

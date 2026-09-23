@@ -605,7 +605,7 @@ fun DimensionalAstrolabe(
                                             fontSize = 13.sp
                                         )
                                         Text(
-                                            text = "${planet.degree} · House ${planet.house} · ${dignity.split("(").firstOrNull()?.trim() ?: "Direct"}",
+                                            text = listOfNotNull(planet.degree.ifBlank { null }, "House ${planet.house}", dignity.split("(").firstOrNull()?.trim()?.ifBlank { null }).joinToString(" · "),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = pColor,
                                             fontSize = 10.sp,

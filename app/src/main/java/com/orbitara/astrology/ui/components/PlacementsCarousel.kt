@@ -52,10 +52,6 @@ fun PlacementsCarousel(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    SubtleCelestialHalo(
-                        sizeDp = 64.dp,
-                        haloColor = Color.White
-                    )
                     CelestialNode(
                         planet = planet,
                         size = 50.dp,
