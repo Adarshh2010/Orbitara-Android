@@ -574,9 +574,9 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
 
                         val canUseAllowance = SubscriptionManager.canOpenCompatibilityReport
                         val unlockLabel = when {
-                            canUseAllowance -> "Open Dossier (Included in Allowance)"
-                            !price.isNullOrBlank() && price != PricingFormatter.PRICE_PENDING -> "Unlock Compatibility Dossier • $price"
-                            else -> "Unlock Compatibility Dossier • $9.99"
+                            canUseAllowance -> "Open report (included)"
+                            !price.isNullOrBlank() && price != PricingFormatter.PRICE_PENDING -> "Unlock Compatibility Report • $price"
+                            else -> "Unlock Compatibility Report"
                         }
 
                         // High-converting gold unlock CTA
