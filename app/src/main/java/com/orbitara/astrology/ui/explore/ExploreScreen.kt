@@ -171,7 +171,8 @@ fun ExploreScreen(
         com.orbitara.astrology.ui.components.sky.EngravedSky(
             plate = com.orbitara.astrology.ui.components.sky.SkyPlate.ARGO,
             placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderStart,
-            intensity = 0.9f,
+            // Half strength: the page's own engravings are the subject here.
+            intensity = 0.5f,
             scrollPx = { scrollState.value },
         )
         com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
@@ -201,13 +202,12 @@ fun ExploreScreen(
                 onOpenSky = { showSkySheet = true },
                 onOpenEvents = { showEventsSheet = true },
                 onRetry = { isRefreshing = true },
-                modifier = Modifier.padding(horizontal = 16.dp),
             )
 
             // ── Every tool, one grid ──
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(40.dp))
             ExploreLabel("Readings and tools")
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(22.dp))
             FeatureGrid(
                 features = listOfNotNull(
                     ExploreFeature("Tarot", "Draw a card", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot),
@@ -244,9 +244,9 @@ fun ExploreScreen(
             )
 
             // ── The twelve signs ──
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(44.dp))
             ExploreLabel("The twelve signs")
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(22.dp))
             SignsRow(
                 signs = zodiacSigns,
                 userSignName = sign?.name,
