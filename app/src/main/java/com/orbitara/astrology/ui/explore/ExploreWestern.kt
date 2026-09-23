@@ -126,23 +126,28 @@ internal suspend fun computeBigThree(profile: UserProfile): BigThree? = withCont
 }
 
 /**
- * Sun, Moon, Rising as three columns of type divided by hairlines. Tapping opens the birth
- * chart. A missing rising sign says why, instead of guessing.
+ * Sun, Moon, Rising as three columns of type divided by hairlines, labelled as Western so
+ * it is never confused with the Vedic chart. A missing rising sign says why, instead of
+ * guessing.
  */
 @Composable
 internal fun BigThreeRow(
     bigThree: BigThree,
-    onOpenChart: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenChart: (() -> Unit)? = null,
 ) {
     val c = rememberTodayColors()
-    Column(
-        modifier
-            .padding(horizontal = 20.dp)
-            .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenChart),
-    ) {
+    // Not a link: the birth chart in Orbitara is the Vedic chart, whose signs differ from
+    // these for most people. Sending a reader from "Sun in Leo" to "Sun in Cancer" would
+    // read as an error, so the two stay separate and each says which system it uses.
+    val baseModifier = modifier.padding(horizontal = 20.dp)
+    val clickModifier = if (onOpenChart != null) baseModifier.pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenChart) else baseModifier
+    Column(clickModifier) {
         Spacer(Modifier.height(18.dp))
-        Mark("Your big three")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Mark("Your big three") }
+            Mark("Western zodiac")
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()

@@ -70,7 +70,8 @@ fun NatalWheelScreen(
                 chartResult = result
             } else {
                 val fallbackChart = LocalNatalChart.castForProfile(userProfile)
-                chartResult = NatalChartResult.Success(fallbackChart)
+                // Only a chart cast from their own details; otherwise keep the reason.
+                chartResult = if (fallbackChart.planets.isNotEmpty()) NatalChartResult.Success(fallbackChart) else result
             }
         }
     }
@@ -172,7 +173,21 @@ fun NatalWheelScreen(
                         .height(420.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = LabelPrimary, modifier = Modifier.size(32.dp))
+                    if (chartResult == null) {
+                        CircularProgressIndicator(color = LabelPrimary, modifier = Modifier.size(32.dp))
+                    } else {
+                        Text(
+                            text = if (chartResult == NatalChartResult.UnresolvedBirthPlace)
+                                "We couldn't find your birth place on the map. Check its spelling in Profile and your chart will draw."
+                            else
+                                "Add your birth date and place in Profile and your chart will draw here.",
+                            color = OrbitaraTheme.colors.textSecondary,
+                            fontSize = 15.sp,
+                            lineHeight = 22.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 32.dp),
+                        )
+                    }
                 }
             } else {
                 AnimatedVisibility(

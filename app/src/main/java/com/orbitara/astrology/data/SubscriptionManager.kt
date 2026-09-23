@@ -338,9 +338,22 @@ object SubscriptionManager {
     val hasForecast2027Access: Boolean
         get() = forecast2027Unlocked.value
 
+    /**
+     * Test-build shortcut only. In a release build the report unlocks from a store receipt,
+     * via [activateForecast2027]; this used to be what the paywall's buy button called.
+     */
     fun unlockForecast2027(context: Context) {
+        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
         forecast2027Unlocked.value = true
         getPrefs(context).edit().putBoolean(writeKey(KEY_FORECAST_2027_UNLOCKED), true).apply()
+    }
+
+    /** Grant "Your 2027" after a verified purchase. Never revokes. */
+    internal fun activateForecast2027() {
+        if (!forecast2027Unlocked.value) {
+            forecast2027Unlocked.value = true
+            persist()
+        }
     }
 
     /**

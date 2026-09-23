@@ -55,9 +55,37 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
 
     val isUnlocked = SubscriptionManager.hasForecast2027Access
 
+    // Checkout goes through the store; the report unlocks from the receipt, never the tap.
+    val billingManager = SubscriptionManager.billingManager
+    val forecastPackage by billingManager?.forecast2027Package?.collectAsState(initial = null)
+        ?: remember { mutableStateOf(null) }
+    val purchaseState by billingManager?.purchaseState?.collectAsState(initial = BillingManager.PurchaseState())
+        ?: remember { mutableStateOf(BillingManager.PurchaseState()) }
+    val isProcessing = purchaseState.result is PurchaseResult.InProgress &&
+        purchaseState.surface == AnalyticsManager.PaywallSurface.YearForecast
+    val unlockCta = PricingFormatter.ctaWithPrice(
+        "Unlock Your 2027", forecastPackage, PricingFormatter.FALLBACK_YEAR_FORECAST_PRICE,
+    )
+
     var selectedStock by remember { mutableStateOf(PosterStock.Ivory) }
     var isDownloading by remember { mutableStateOf(false) }
     var showCelebration by remember { mutableStateOf(false) }
+
+    // Celebrate the receipt, not the tap; say plainly when checkout did not go through.
+    LaunchedEffect(purchaseState.result) {
+        if (purchaseState.surface != AnalyticsManager.PaywallSurface.YearForecast) return@LaunchedEffect
+        when (val r = purchaseState.result) {
+            is PurchaseResult.Success -> if (SubscriptionManager.hasForecast2027Access) {
+                showCelebration = true
+                billingManager?.consumePurchaseResult()
+            }
+            is PurchaseResult.Error -> {
+                Toast.makeText(context, r.message, Toast.LENGTH_LONG).show()
+                billingManager?.consumePurchaseResult()
+            }
+            else -> Unit
+        }
+    }
 
     androidx.activity.compose.BackHandler {
         if (showCelebration) {
@@ -81,51 +109,21 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
         }
     }
 
-    // Start with the instant template, then overlay LLM-personalised content
-    var forecastData by remember {
-        mutableStateOf(YearForecast2027Engine.generate(userProfile, natalChart))
+    // Name and birth date for the report. Everything written about 2027 is computed by the
+    // document builder from the real sky; nothing here calls a model.
+    val forecastData = remember(userProfile, natalChart) {
+        YearForecast2027Engine.generate(userProfile, natalChart)
     }
 
-    LaunchedEffect(userProfile, natalChart) {
-        if (natalChart.planets.isNotEmpty()) {
-            val personalized = YearForecast2027Engine.generatePersonalized(userProfile, natalChart)
-            forecastData = personalized
-        }
+    // The report is as long as its content: count its real pages instead of promising 28.
+    val previewPages by produceState(initialValue = 1, forecastData) {
+        value = withContext(Dispatchers.Default) {
+            runCatching { YearForecastPrintRenderer.pageCount(forecastData) }.getOrDefault(1)
+        }.coerceAtLeast(1)
     }
 
-    val pagerState = rememberPagerState(pageCount = { YearForecastPrintRenderer.TOTAL_PAGES })
+    val pagerState = rememberPagerState(pageCount = { previewPages })
 
-    // Page titles for preview indicators (28 pages)
-    val pageTitles = listOf(
-        "Cover & Solar Return",
-        "Your 2027 at a Glance",
-        "The Big Theme of Your Year",
-        "What You're Growing Into",
-        "What to Leave Behind",
-        "Your Personal Priorities",
-        "Love & Relationships",
-        "Career, Vocation & Purpose",
-        "Money, Resources & Planning",
-        "Your Energy & Pace",
-        "January: The Winter Threshold",
-        "February: The Eclipse Awakening",
-        "March: The Vernal Spark",
-        "April: The Aries Crucible",
-        "May: The Taurus Sanctuary",
-        "June: Solstice Elevation",
-        "July: The Leo Ingress",
-        "August: The Great Eclipse",
-        "September: The Virgo Discernment",
-        "October: The Libra Mirror",
-        "November: The Scorpio Alchemy",
-        "December: Solstice Culmination",
-        "2027 Chronos Calendar Matrix",
-        "When to Push / When to Pause",
-        "Actionable Quarterly Checklists",
-        "Your Three Biggest Opportunities",
-        "What to Watch: The Four Traps",
-        "Year in Review & Sovereign Seal"
-    )
 
     Box(
         modifier = Modifier
@@ -171,7 +169,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                         )
                     )
                     Text(
-                        text = "28-Page Master Annual Guide",
+                        text = "Your year, month by month",
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = OrbitaraTheme.colors.textSecondary
                         )
@@ -260,7 +258,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                     if (currentPreview != null) {
                         Image(
                             bitmap = currentPreview.asImageBitmap(),
-                            contentDescription = pageTitles.getOrElse(pageIdx) { "Forecast Page ${pageIdx + 1}" },
+                            contentDescription = "Page ${pageIdx + 1} of your 2027",
                             modifier = Modifier
                                 .fillMaxSize()
                                 .then(if (isPageLocked) Modifier.blur(14.dp) else Modifier),
@@ -303,7 +301,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 }
                                 Spacer(modifier = Modifier.height(14.dp))
                                 Text(
-                                    text = pageTitles.getOrElse(pageIdx) { "Forecast Page ${pageIdx + 1}" },
+                                    text = "Page ${pageIdx + 1} of your 2027",
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         color = Color.White,
                                         fontWeight = FontWeight.Bold
@@ -312,7 +310,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Page $pageNum of ${YearForecastPrintRenderer.TOTAL_PAGES} • Archival Vector Document",
+                                    text = "Unlocks with Your 2027",
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = Color.White.copy(alpha = 0.8f)
                                     ),
@@ -331,7 +329,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "${pageNum}/${YearForecastPrintRenderer.TOTAL_PAGES}",
+                            text = "${pageNum}/$previewPages",
                             style = MaterialTheme.typography.labelSmall.copy(color = Color.White)
                         )
                     }
@@ -346,7 +344,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Page ${pagerState.currentPage + 1} of ${YearForecastPrintRenderer.TOTAL_PAGES}  •  ${pageTitles.getOrElse(pagerState.currentPage) { "Forecast" }}",
+                    text = "Page ${pagerState.currentPage + 1} of $previewPages",
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = OrbitaraTheme.colors.textSecondary,
                         letterSpacing = 0.5.sp,
@@ -363,7 +361,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(fraction = (pagerState.currentPage + 1).toFloat() / YearForecastPrintRenderer.TOTAL_PAGES)
+                            .fillMaxWidth(fraction = (pagerState.currentPage + 1).toFloat() / previewPages)
                             .fillMaxHeight()
                             .background(AccentGold)
                     )
@@ -387,10 +385,10 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
-                            ValuePill("28 Pages", "Master Guide")
-                            ValuePill("12 Months", "11 Insights Each")
-                            ValuePill("Chronos", "Eclipse Matrix")
-                            ValuePill("Quarterly", "Action Checklists")
+                            ValuePill("12 Months", "Your sky, dated")
+                            ValuePill("Retrogrades", "Exact windows")
+                            ValuePill("Eclipses", "Verified dates")
+                            ValuePill("Four", "Checkpoints")
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
@@ -411,9 +409,9 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                     )
                                 )
                                 .iosPressable {
-                                    haptic.play(HapticFeedbackType.Success)
-                                    SubscriptionManager.unlockForecast2027(context)
-                                    showCelebration = true
+                                    if (isProcessing) return@iosPressable
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    billingManager?.purchaseForecast2027()
                                 },
                             contentAlignment = Alignment.Center
                         ) {
@@ -429,7 +427,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Unlock 2027 Dossier • $14.99",
+                                    text = if (isProcessing) "Opening checkout…" else unlockCta,
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         color = Color(0xFF14140F),
                                         fontWeight = FontWeight.Bold,
@@ -441,7 +439,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                     } else {
                         // Unlocked State: Direct Download & Share actions
                         Text(
-                            text = "• 2027 Dossier Unlocked & Ready",
+                            text = "Your 2027 is unlocked",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = AccentGold
@@ -474,7 +472,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                                 Toast.makeText(context, "Saved to Downloads: ${res.displayName}", Toast.LENGTH_LONG).show()
                                             }
                                             is SaveResult.NeedsShareFallback -> {
-                                                DownloadSaver.share(context, res.file, title = "2027 Celestial Year-Ahead Dossier")
+                                                DownloadSaver.share(context, res.file, title = "Your 2027")
                                             }
                                             is SaveResult.Failed -> {
                                                 Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
@@ -513,7 +511,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                             DownloadSaver.share(
                                                 context = context,
                                                 file = file,
-                                                title = "2027 Celestial Year-Ahead Dossier"
+                                                title = "Your 2027"
                                             )
                                         }
                                     }
@@ -568,7 +566,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                     Toast.makeText(context, "Saved to Downloads: ${res.displayName}", Toast.LENGTH_LONG).show()
                                 }
                                 is SaveResult.NeedsShareFallback -> {
-                                    DownloadSaver.share(context, res.file, title = "2027 Celestial Year-Ahead Dossier")
+                                    DownloadSaver.share(context, res.file, title = "Your 2027")
                                 }
                                 is SaveResult.Failed -> {
                                     Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
@@ -720,7 +718,7 @@ private fun YearForecastCelebrationOverlay(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Your complete 28-page master annual guide is ready. Take your time with it — it contains dedicated monthly playbooks, quarterly decision timing, and strategic opportunity frontiers.",
+                text = "Your 2027 is ready. Every date in it was calculated from the real sky and your birth chart: take it a month at a time.",
                 style = MaterialTheme.typography.bodyMedium.copy(
                     color = AccentIvoryMuted,
                     lineHeight = 20.sp
@@ -740,18 +738,18 @@ private fun YearForecastCelebrationOverlay(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     CelebrationFeatureRow(
-                        title = "28-Page Master Annual Guide",
-                        desc = "300 DPI vector typography, Solar Return Mandala & Chronos Matrix"
+                        title = "What actually happens in 2027",
+                        desc = "Every ingress, retrograde window and eclipse, calculated rather than copied"
                     )
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 0.8.dp)
                     CelebrationFeatureRow(
-                        title = "Dedicated 12 Monthly Guides",
-                        desc = "11 Practical elements per month: focus, love, career, and practical moves"
+                        title = "Twelve months, read for you",
+                        desc = "What each month is good for, and what to do with it"
                     )
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 0.8.dp)
                     CelebrationFeatureRow(
-                        title = "Quarterly Actionable Compass",
-                        desc = "Checklists for Q1-Q4, when to push/pause, and 4 subtle traps to avoid"
+                        title = "Priorities and checkpoints",
+                        desc = "Three priorities in order, four checkpoints, and what to watch for"
                     )
                 }
             }

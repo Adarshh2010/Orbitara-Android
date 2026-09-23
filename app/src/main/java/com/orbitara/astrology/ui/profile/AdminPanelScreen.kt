@@ -386,7 +386,7 @@ fun AdminPanelScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Synthesizes the complete 8-page 2027 Celestial Dossier at 300 DPI directly on this device and triggers Android share/save verification.",
+                            text = "Builds the 2027 report at 300 DPI directly on this device and triggers Android share/save verification.",
                             style = MaterialTheme.typography.bodySmall,
                             color = LabelSecondary
                         )
@@ -409,7 +409,7 @@ fun AdminPanelScreen(
                                     isGeneratingPdf = false
                                     if (file != null && file.exists()) {
                                         haptic.play(HapticFeedbackType.Success)
-                                        Toast.makeText(context, "Generated 8-page PDF (${file.length() / 1024} KB): ${file.name}", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, "Generated PDF (${file.length() / 1024} KB): ${file.name}", Toast.LENGTH_LONG).show()
                                         DownloadSaver.share(context, file, title = "2027 Celestial Year-Ahead Dossier")
                                     } else {
                                         Toast.makeText(context, "PDF generation failed", Toast.LENGTH_SHORT).show()
