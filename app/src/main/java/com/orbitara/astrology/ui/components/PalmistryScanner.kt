@@ -884,11 +884,8 @@ private fun LivePalmCameraViewfinder(
                 modifier = Modifier
                     .size(64.dp)
                     .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(AccentPurple, Color(0xFF6B2FB8))
-                        )
-                    )
+                    // A plain camera shutter: white disc, white ring.
+                    .background(Color.White.copy(alpha = 0.92f))
                     .border(2.5.dp, Color.White.copy(alpha = 0.85f), CircleShape)
                     .iosPressable(hapticType = HapticFeedbackType.Medium) {
                         imageCapture.takePicture(
@@ -995,20 +992,9 @@ private fun IdleContent(errorMessage: String?, onScan: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            AccentPurple,
-                            AccentBlue
-                        )
-                    )
-                )
-                .border(
-                    width = 0.8.dp,
-                    color = StardustGold.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(14.dp)
-                )
+                .clip(RoundedCornerShape(26.dp))
+                // Solid ink, the same primary button as the rest of the app.
+                .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.textPrimary)
                 .iosPressable(hapticType = HapticFeedbackType.Medium) { onScan() },
             contentAlignment = Alignment.Center,
         ) {
@@ -1016,11 +1002,11 @@ private fun IdleContent(errorMessage: String?, onScan: () -> Unit) {
                 Icon(
                     Icons.Rounded.PhotoCamera,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas,
                     modifier = Modifier.size(20.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Scan Hand with Camera", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Scan your palm", color = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
         }
 

@@ -838,9 +838,7 @@ private fun AnalyzingPane(lines: List<String>, index: Int) {
                     .fillMaxWidth(progress)
                     .height(2.dp)
                     .clip(RoundedCornerShape(1.dp))
-                    .background(
-                        Brush.horizontalGradient(listOf(AccentPurple, EnergyLove)),
-                    ),
+                    .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.textPrimary),
             )
         }
     }
@@ -1005,15 +1003,8 @@ private fun ReadyPane(
                 .fillMaxWidth()
                 .height(48.dp)
                 .clip(RoundedCornerShape(100.dp))
-                .background(
-                    if (hasAllowance) {
-                        Brush.horizontalGradient(listOf(EnergyLove, AccentPurple))
-                    } else {
-                        Brush.horizontalGradient(
-                            listOf(Color(0xFFF59E0B), Color(0xFFD97706), Color(0xFFE11D48))
-                        )
-                    }
-                )
+                // Solid ink, the same primary button as the rest of the app.
+                .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.textPrimary)
                 .iosPressable(hapticType = HapticFeedbackType.Medium) { onShowReport() },
             contentAlignment = Alignment.Center,
         ) {
@@ -1022,7 +1013,7 @@ private fun ReadyPane(
                     Icon(
                         imageVector = Icons.Rounded.Lock,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas,
                         modifier = Modifier.size(15.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1030,7 +1021,7 @@ private fun ReadyPane(
                 Text(
                     text = ctaTitle,
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
+                    color = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -1356,14 +1347,14 @@ private fun PdfPageRenderer(
                         modifier = Modifier
                             .height(44.dp)
                             .clip(RoundedCornerShape(100.dp))
-                            .background(Brush.horizontalGradient(listOf(EnergyLove, AccentPurple)))
+                            .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.textPrimary)
                             .clickable { onUnlock() },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = if (!compatPrice.isNullOrBlank()) "Unlock Full Report • $compatPrice" else "Unlock Full Report",
                             style = MaterialTheme.typography.labelLarge,
-                            color = Color.White,
+                            color = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 22.dp)
                         )
