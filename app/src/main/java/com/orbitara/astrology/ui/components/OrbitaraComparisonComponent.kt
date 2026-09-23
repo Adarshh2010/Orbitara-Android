@@ -133,7 +133,7 @@ fun OrbitaraComparisonContent(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "The mathematical and philosophical difference between genuine astronomical physics and text-prediction bots.",
+            text = "Every position is calculated from the real sky before a single word is written about it.",
             style = MaterialTheme.typography.bodySmall,
             color = LabelSecondary,
             textAlign = TextAlign.Center,
@@ -159,14 +159,14 @@ fun OrbitaraComparisonContent(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "99.8%",
+                        text = "Calculated",
                         style = OrbitaraNumeric,
                         color = AccentGold,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Ephemeris Precision",
+                        text = "Not looked up",
                         style = MaterialTheme.typography.labelSmall,
                         color = LabelSecondary,
                         fontSize = 9.sp
@@ -175,14 +175,14 @@ fun OrbitaraComparisonContent(
                 Box(modifier = Modifier.height(20.dp).width(0.5.dp).background(SeparatorColor))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "NASA JPL",
+                        text = "JPL",
                         style = OrbitaraNumeric,
                         color = LabelPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Horizons Engine",
+                        text = "Orbital elements",
                         style = MaterialTheme.typography.labelSmall,
                         color = LabelSecondary,
                         fontSize = 9.sp
@@ -191,14 +191,14 @@ fun OrbitaraComparisonContent(
                 Box(modifier = Modifier.height(20.dp).width(0.5.dp).background(SeparatorColor))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "100%",
+                        text = "Yours",
                         style = OrbitaraNumeric,
                         color = AccentGold,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Private Sanctuary",
+                        text = "Delete it any time",
                         style = MaterialTheme.typography.labelSmall,
                         color = LabelSecondary,
                         fontSize = 9.sp
