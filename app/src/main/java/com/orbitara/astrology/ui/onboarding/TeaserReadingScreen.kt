@@ -198,7 +198,7 @@ fun TeaserReadingScreen(
                                             Text(
                                                 text = insight.label,
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = AccentIvory,
+                                                color = LabelPrimary,
                                                 fontWeight = FontWeight.Medium,
                                             )
                                         }
@@ -241,7 +241,7 @@ fun TeaserReadingScreen(
                         Text(
                             text = "PREMIUM",
                             style = MaterialTheme.typography.labelSmall,
-                            color = AccentIvory,
+                            color = LabelSecondary,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
 

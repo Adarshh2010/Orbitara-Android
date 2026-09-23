@@ -15,6 +15,7 @@ import com.orbitara.astrology.data.AuthManager
 import com.orbitara.astrology.data.PaywallContext
 import com.orbitara.astrology.data.UserManager
 import androidx.compose.foundation.background
+import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.SystemDarkBackground
 
 import com.orbitara.astrology.ui.community.TestimonialsScreen
@@ -153,7 +154,7 @@ fun OnboardingScreen(
     // content over it and would otherwise each need the treatment repeated, and applying it once
     // means the texture does not re-seed or shift as the user moves between steps — it reads as
     // one continuous surface the flow moves across, which is the point.
-    Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
+    Box(modifier = modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
         // One continuous sky for the whole journey. It is never re-created between steps: the
         // camera moves through it as currentPage changes.
         CelestialEnvironment(
@@ -211,7 +212,10 @@ fun OnboardingScreen(
             goToPrevious()
         }
 
-        CompositionLocalProvider(LocalCinematicOnboarding provides true) {
+        CompositionLocalProvider(
+            LocalCinematicOnboarding provides true,
+            com.orbitara.astrology.ui.onboarding.cinematic.LocalCelestialImpulse provides { worldImpulse += 1 },
+        ) {
         AnimatedContent(
             targetState = currentPage,
             transitionSpec = {

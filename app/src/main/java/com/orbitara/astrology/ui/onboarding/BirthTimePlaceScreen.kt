@@ -234,18 +234,7 @@ fun BirthTimePlaceScreen(
                     lineHeight = 38.sp,
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Poetic Astronomical Subtitle
-                Text(
-                    text = "Your chart is drawn from the sky above your first breath.",
-                    fontFamily = OrbitaraSerifFamily,
-                    fontSize = 17.sp,
-                    color = LabelSecondary,
-                    lineHeight = 24.sp,
-                )
-
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // ── Selected City Presentation / Search Field ──
                 if (!isEditingPlace && birthPlace.isNotBlank()) {
@@ -431,7 +420,6 @@ fun BirthTimePlaceScreen(
                         if (now - lastContinueClick >= 350L) {
                             lastContinueClick = now
                             haptic.play(HapticFeedbackType.Selection)
-                            com.orbitara.astrology.utils.SoundEffectEngine.playWhoosh()
                             keyboardController?.hide()
                             onTimePlaceCollected(getTimeString(), birthPlace)
                             onNext()

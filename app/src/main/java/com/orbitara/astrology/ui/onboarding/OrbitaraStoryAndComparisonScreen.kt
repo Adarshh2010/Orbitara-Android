@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.SystemDarkBackground
 import com.orbitara.astrology.ui.components.BrandStorySection
 import com.orbitara.astrology.ui.components.ConnectingCosmicDust
@@ -40,9 +41,11 @@ fun OrbitaraStoryAndComparisonScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SystemDarkBackground)
+            .background(OrbitaraTheme.colors.canvas)
     ) {
-        StarfieldBackground()
+        if (OrbitaraTheme.colors.isDark) {
+            StarfieldBackground()
+        }
 
         Column(
             modifier = Modifier

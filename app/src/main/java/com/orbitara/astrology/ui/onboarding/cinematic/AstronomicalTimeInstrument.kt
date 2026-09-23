@@ -317,7 +317,7 @@ fun AstronomicalTimeInstrument(
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         // ── Main Dial Surface ──
         if (!showStandardPicker) {

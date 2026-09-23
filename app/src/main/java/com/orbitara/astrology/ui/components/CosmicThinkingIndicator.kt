@@ -115,7 +115,7 @@ fun AuthenticMoonLoader(size: androidx.compose.ui.unit.Dp = 40.dp) {
     )
 
     Image(
-        painter = painterResource(id = R.drawable.real_moon_hd),
+        painter = painterResource(id = R.drawable.planet_moon),
         contentDescription = "Loading...",
         modifier = Modifier
             .size(size)
