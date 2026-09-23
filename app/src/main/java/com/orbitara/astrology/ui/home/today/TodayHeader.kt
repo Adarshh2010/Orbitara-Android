@@ -23,24 +23,41 @@ import com.orbitara.astrology.theme.OrbitaraHeroHeadline
 import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.ui.components.UserAvatarView
 
-/** Large title: the date, a greeting, and the way to the user's own profile. */
+/**
+ * Top of Today: the day/night switch and the profile, on one line and centred on each other,
+ * then the date and the greeting as a large title.
+ */
 @Composable
 fun TodayLargeHeader(
     dateLine: String,
     greeting: String,
     avatarId: String,
     userName: String,
+    isDark: Boolean,
+    onToggleTheme: (Boolean) -> Unit,
     onProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = rememberTodayColors()
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Column(Modifier.weight(1f)) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DayNightToggle(isDark = isDark, onToggle = onToggleTheme)
+            Spacer(Modifier.weight(1f))
+            UserAvatarView(
+                avatarId = avatarId,
+                size = 40.dp,
+                userName = userName,
+                borderColor = c.hairline,
+                onClick = onProfile,
+            )
+        }
+        Spacer(Modifier.height(22.dp))
+        Column(Modifier.padding(horizontal = 24.dp)) {
             TodayEyebrow(dateLine, color = c.inkMuted)
             Spacer(Modifier.height(8.dp))
             Text(
@@ -50,13 +67,6 @@ fun TodayLargeHeader(
                 modifier = Modifier.semantics { heading() },
             )
         }
-        UserAvatarView(
-            avatarId = avatarId,
-            size = 42.dp,
-            userName = userName,
-            borderColor = c.hairline,
-            onClick = onProfile,
-        )
     }
 }
 

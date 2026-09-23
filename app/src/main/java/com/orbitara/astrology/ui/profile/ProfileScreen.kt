@@ -136,8 +136,6 @@ fun ProfileScreen(
 
     /** Shown after a successful correction, since the change is not instantly visible here. */
     var birthDetailsSavedNotice by remember { mutableStateOf(false) }
-    var showAppearanceDialog by remember { mutableStateOf(false) }
-    val currentThemeMode by ThemePreferences.themeModeState.collectAsState()
     var showNotificationsDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var pendingLanguageToConfirm by remember { mutableStateOf<String?>(null) }
@@ -856,18 +854,22 @@ fun ProfileScreen(
                 Box(modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)) {
                     IosGroupedCard {
                         IosListRow(
-                            title = "Appearance & Theme",
-                            subtitle = currentThemeMode.title,
+                            title = "Notifications",
+                            subtitle = when (enabledSlotCount) {
+                                0 -> "All muted"
+                                DailyNotificationManager.SLOTS.size -> "All moments on"
+                                else -> "$enabledSlotCount of ${DailyNotificationManager.SLOTS.size} moments on"
+                            },
                             leadingContent = {
                                 IosIconBadge(
-                                    backgroundColor = Color(0xFFC8A96E),
-                                    icon = Icons.Rounded.NightsStay,
-                                    contentDescription = "Appearance"
+                                    backgroundColor = Color(0xFFFF3B30),
+                                    icon = Icons.Rounded.Notifications,
+                                    contentDescription = "Notifications"
                                 )
                             },
                             onClick = {
                                 haptic.play(HapticFeedbackType.Light)
-                                showAppearanceDialog = true
+                                showNotificationsDialog = true
                             }
                         )
                         // QA tools exist only in debug builds; release users never see them.
@@ -889,26 +891,6 @@ fun ProfileScreen(
                                 }
                             )
                         }
-                        IosRowDivider(startIndent = 58.dp)
-                        IosListRow(
-                            title = "Notifications",
-                            subtitle = when (enabledSlotCount) {
-                                0 -> "All muted"
-                                DailyNotificationManager.SLOTS.size -> "All moments on"
-                                else -> "$enabledSlotCount of ${DailyNotificationManager.SLOTS.size} moments on"
-                            },
-                            leadingContent = {
-                                IosIconBadge(
-                                    backgroundColor = Color(0xFFFF3B30),
-                                    icon = Icons.Rounded.Notifications,
-                                    contentDescription = "Notifications"
-                                )
-                            },
-                            onClick = {
-                                haptic.play(HapticFeedbackType.Light)
-                                showNotificationsDialog = true
-                            }
-                        )
                         IosRowDivider(startIndent = 58.dp)
                         IosListRow(
                             title = "Birth details",
@@ -1290,12 +1272,6 @@ fun ProfileScreen(
     // Transits" — backed by `var x by remember { mutableStateOf(true) }` and nothing else.
     // They persisted nothing, were read by nothing, and cancelled no alarm. A user who
     // turned notifications off watched the switch move and then kept receiving all five
-    if (showAppearanceDialog) {
-        com.orbitara.astrology.ui.components.CelestialAppearanceDialog(
-            onDismissRequest = { showAppearanceDialog = false },
-            currentThemeMode = currentThemeMode
-        )
-    }
 
     // daily pushes. A control that visibly does nothing is worse than no control: it spends
     // the user's trust and then leaves them with no remaining option but the OS-level mute,

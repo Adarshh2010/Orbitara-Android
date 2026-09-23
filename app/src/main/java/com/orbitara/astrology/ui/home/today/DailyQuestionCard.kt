@@ -1,12 +1,9 @@
 package com.orbitara.astrology.ui.home.today
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,34 +11,37 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.RecommendedQuestions
 import com.orbitara.astrology.theme.OrbitaraRitual
 import com.orbitara.astrology.theme.pressable
-import com.orbitara.astrology.utils.LocalMotionPreferences
 
 /**
- * One question worth asking today, and a way to ask anything else.
+ * Today's featured question, a shelf of ready questions from other parts of life, and a way to
+ * ask anything else.
  *
- * A single question rather than a grid of six: a grid asks the user to choose, a single well-
- * written question asks them to reflect — and the second is what makes someone tap. "Another"
- * cycles through today's set without leaving the card.
+ * The featured question carries the card; the shelf underneath is for the user who already
+ * knows what they want to ask about (love, work, pressure...) and should reach it in one tap.
+ * Every tap goes straight to the astrologer with the question filled in.
  *
- * [onAsk] receives the question text, or "" for the open-ended "ask anything" row.
+ * [onAsk] receives the question text, or "" for the open-ended row.
  */
 @Composable
 fun DailyQuestionCard(
@@ -50,54 +50,60 @@ fun DailyQuestionCard(
     modifier: Modifier = Modifier,
 ) {
     val c = rememberTodayColors()
-    val motion = LocalMotionPreferences.current
-    var index by rememberSaveable { mutableIntStateOf(0) }
-    val current = questions.getOrNull(if (questions.isEmpty()) 0 else index % questions.size)
+    val featured = questions.firstOrNull()
+    val more = questions.drop(1)
 
     TodayCard(modifier = modifier) {
         TodayEyebrow("A question for today")
         Spacer(Modifier.height(14.dp))
 
-        if (current != null) {
-            AnimatedContent(
-                targetState = current,
-                transitionSpec = {
-                    if (motion.reduceMotion) {
-                        fadeIn(tween(120)) togetherWith fadeOut(tween(90))
-                    } else {
-                        (fadeIn(tween(320, delayMillis = 90)) + slideInVertically(tween(420)) { it / 6 }) togetherWith
-                            (fadeOut(tween(160)) + slideOutVertically(tween(260)) { -it / 8 })
-                    }
-                },
-                label = "daily_question",
-            ) { card ->
-                androidx.compose.foundation.layout.Column {
-                    Text(
-                        text = "“${card.question}”",
-                        style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 31.sp),
-                        color = c.ink,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = card.category.displayName,
-                        style = TodayCaption.copy(fontWeight = FontWeight.Medium),
-                        color = c.inkMuted,
-                    )
-                }
-            }
-
+        if (featured != null) {
+            Text(
+                text = "“${featured.question}”",
+                style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 31.sp),
+                color = c.ink,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = featured.category.displayName,
+                style = TodayCaption.copy(fontWeight = FontWeight.Medium),
+                color = c.inkMuted,
+            )
             Spacer(Modifier.height(20.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TodayPrimaryPill(text = "Ask this", onClick = { onAsk(current.question) })
-                if (questions.size > 1) {
-                    Spacer(Modifier.width(10.dp))
-                    TodaySecondaryPill(text = "Another", onClick = { index += 1 })
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-            TodayHairline()
+            TodayPrimaryPill(text = "Ask this", onClick = { onAsk(featured.question) })
         }
 
+        if (more.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            Text(
+                text = "More to ask",
+                style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
+                color = c.ink,
+            )
+            Spacer(Modifier.height(12.dp))
+            // The shelf bleeds to the card's edges so tiles scroll under them rather than
+            // being cut off at the padding, and the first tile still lines up with the text.
+            Row(
+                modifier = Modifier
+                    .layout { measurable, constraints ->
+                        val bleed = CardInset.roundToPx()
+                        val placeable = measurable.measure(
+                            constraints.copy(maxWidth = constraints.maxWidth + bleed * 2)
+                        )
+                        layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
+                    }
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = CardInset),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                more.forEach { card ->
+                    QuestionTile(card = card, onClick = { onAsk(card.question) })
+                }
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+        TodayHairline()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -116,6 +122,58 @@ fun DailyQuestionCard(
                 contentDescription = null,
                 tint = c.gold,
                 modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/** Matches TodayCard's default content padding. */
+private val CardInset = 22.dp
+
+/** One ready question: its area of life on top, the question below, the whole tile tappable. */
+@Composable
+private fun QuestionTile(
+    card: RecommendedQuestions.QuestionCard,
+    onClick: () -> Unit,
+) {
+    val c = rememberTodayColors()
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier
+            .width(196.dp)
+            .height(132.dp)
+            .clip(shape)
+            .border(0.8.dp, c.hairline.copy(alpha = if (c.isDark) 0.55f else 1f), shape)
+            .pressable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "Ask: ${card.question}" }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Text(
+            text = card.category.displayName.uppercase(),
+            style = TodayCaption.copy(fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.2.sp),
+            color = c.gold,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = card.question,
+            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 21.sp),
+            color = c.ink,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Ask",
+                style = TodayCaption.copy(fontWeight = FontWeight.SemiBold),
+                color = c.inkSecondary,
+            )
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = null,
+                tint = c.inkSecondary,
+                modifier = Modifier.size(13.dp),
             )
         }
     }

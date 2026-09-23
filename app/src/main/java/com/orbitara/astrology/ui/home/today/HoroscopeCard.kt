@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -136,16 +135,7 @@ fun HoroscopeCard(
             overflow = TextOverflow.Ellipsis,
         )
 
-        if (reading.isGeneralGuidance) {
-            // Said plainly, once. The general reading is real writing about the sign, but it is
-            // not today's reading and must never be mistaken for it.
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "A general reading for $signName. Today's will appear here as soon as it's ready.",
-                style = TodayCaption.copy(fontStyle = FontStyle.Italic),
-                color = c.inkMuted,
-            )
-        } else if (reading.why.isNotBlank()) {
+        if (!reading.isGeneralGuidance && reading.why.isNotBlank()) {
             Spacer(Modifier.height(16.dp))
             ReceiptLine(text = reading.why)
         }
@@ -203,7 +193,7 @@ private fun ReceiptLine(text: String) {
         Spacer(Modifier.width(10.dp))
         Text(
             text = text,
-            style = TodayCaption.copy(fontStyle = FontStyle.Italic),
+            style = TodayCaption,
             color = c.inkMuted,
         )
     }

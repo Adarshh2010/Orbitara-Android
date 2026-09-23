@@ -77,6 +77,23 @@ enum class ThemeMode(val storageKey: String, val title: String, val subtitle: St
 object ThemePreferences {
     private const val PREFS_NAME = "orbitara_theme_prefs"
     private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_OVERRIDE_DARK = "override_dark"
+    private const val KEY_OVERRIDE_UNTIL = "override_until_ms"
+    private const val KEY_MIGRATED_TO_AUTO = "migrated_to_auto_v1"
+
+    /** Local hours that count as day: 7:00 to 18:59. Outside them the app is dark. */
+    private val DAY_HOURS = 7..18
+
+    /**
+     * A user's tap on the day/night toggle, held until the next sunrise/sunset boundary
+     * (7:00 or 19:00 local), after which the theme follows the clock again. Null when the clock
+     * is in charge. A tap no longer switches the app into a fixed mode forever — that silently
+     * turned automatic switching off for good, and there is no setting left to turn it back on.
+     */
+    data class ThemeOverride(val dark: Boolean, val untilMillis: Long)
+
+    private val _overrideState = MutableStateFlow<ThemeOverride?>(null)
+    val overrideState: StateFlow<ThemeOverride?> = _overrideState.asStateFlow()
 
     private val _themeModeState = MutableStateFlow(ThemeMode.CIRCADIAN)
     val themeModeState: StateFlow<ThemeMode> = _themeModeState.asStateFlow()
@@ -93,9 +110,23 @@ object ThemePreferences {
     fun init(context: Context) {
         if (initialized) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        // Appearance is automatic now (Profile's appearance picker is gone). Anyone who had
+        // picked a fixed mode is moved to automatic once, or they could never leave it.
+        if (!prefs.getBoolean(KEY_MIGRATED_TO_AUTO, false)) {
+            prefs.edit()
+                .putString(KEY_THEME_MODE, ThemeMode.CIRCADIAN.storageKey)
+                .putBoolean(KEY_MIGRATED_TO_AUTO, true)
+                .apply()
+        }
         val savedKey = prefs.getString(KEY_THEME_MODE, ThemeMode.CIRCADIAN.storageKey)
         val mode = ThemeMode.fromKey(savedKey)
         _themeModeState.value = mode
+        val until = prefs.getLong(KEY_OVERRIDE_UNTIL, 0L)
+        _overrideState.value = if (until > System.currentTimeMillis()) {
+            ThemeOverride(prefs.getBoolean(KEY_OVERRIDE_DARK, true), until)
+        } else {
+            null
+        }
         val dark = isDarkActive(mode, isDarkCached)
         isDarkCached = dark
         isDarkState.value = dark
@@ -116,11 +147,55 @@ object ThemePreferences {
         prefs.edit().putString(KEY_THEME_MODE, mode.storageKey).apply()
     }
 
+    /** What the clock alone says right now. */
+    fun clockSaysDark(): Boolean =
+        Calendar.getInstance().get(Calendar.HOUR_OF_DAY) !in DAY_HOURS
+
+    /** The next local 7:00 or 19:00 — where automatic switching would flip the theme. */
+    fun nextBoundaryMillis(nowMillis: Long = System.currentTimeMillis()): Long {
+        val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        val hour = cal.get(Calendar.HOUR_OF_DAY)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        when {
+            hour < DAY_HOURS.first -> cal.set(Calendar.HOUR_OF_DAY, DAY_HOURS.first)
+            hour <= DAY_HOURS.last -> cal.set(Calendar.HOUR_OF_DAY, DAY_HOURS.last + 1)
+            else -> {
+                cal.add(Calendar.DAY_OF_YEAR, 1)
+                cal.set(Calendar.HOUR_OF_DAY, DAY_HOURS.first)
+            }
+        }
+        return cal.timeInMillis
+    }
+
+    /**
+     * The day/night toggle. Holds the user's choice until the next boundary, then hands back
+     * to the clock. Choosing what the clock already says simply clears any override.
+     */
+    fun toggleFromUser(context: Context, dark: Boolean) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val override = if (dark == clockSaysDark()) null else ThemeOverride(dark, nextBoundaryMillis())
+        _overrideState.value = override
+        _themeModeState.value = ThemeMode.CIRCADIAN
+        prefs.edit()
+            .putString(KEY_THEME_MODE, ThemeMode.CIRCADIAN.storageKey)
+            .putBoolean(KEY_OVERRIDE_DARK, override?.dark ?: dark)
+            .putLong(KEY_OVERRIDE_UNTIL, override?.untilMillis ?: 0L)
+            .apply()
+        isDarkCached = dark
+        isDarkState.value = dark
+    }
+
     fun isDarkActive(mode: ThemeMode, isSystemInDark: Boolean): Boolean {
         val dark = when (mode) {
             ThemeMode.CIRCADIAN -> {
-                val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-                hour !in 7..18 // 7 AM to 6:59 PM is Day (Solar Parchment); 7 PM to 6:59 AM is Night
+                val override = _overrideState.value
+                if (override != null && System.currentTimeMillis() < override.untilMillis) {
+                    override.dark
+                } else {
+                    clockSaysDark()
+                }
             }
             ThemeMode.SOLAR_PARCHMENT -> false
             ThemeMode.CELESTIAL_OBSIDIAN -> true
@@ -213,8 +288,17 @@ fun CosmicPathTheme(
     }
 
     val themeMode by ThemePreferences.themeModeState.collectAsState()
+    val override by ThemePreferences.overrideState.collectAsState()
     val isSystemDark = isSystemInDarkTheme()
-    val isDark = remember(themeMode, isSystemDark) {
+    // Automatic appearance used to be decided once, at launch: an app left open through 7 PM
+    // stayed in daylight colours until it was restarted. A minute tick re-checks the clock.
+    val minuteTick by androidx.compose.runtime.produceState(0) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            value += 1
+        }
+    }
+    val isDark = remember(themeMode, isSystemDark, override, minuteTick) {
         val dark = ThemePreferences.isDarkActive(themeMode, isSystemDark)
         ThemePreferences.isDarkState.value = dark
         dark
