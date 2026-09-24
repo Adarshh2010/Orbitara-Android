@@ -283,6 +283,21 @@ object BackendApiClient {
                     call = client.newCall(buildRequest(jsonBody)).execute()
                 }
             }
+            // The app believed this account was Pro (a debug entitlement, or a subscription
+            // that lapsed mid-session) but the server does not. For a question the reader typed,
+            // retry once as a free question from their allowance instead of failing the chat.
+            if (call.code == 403 && !metered && surfaceErrors &&
+                category !in setOf("compat_insight", "transit_notification", "streak_reveal")
+            ) {
+                val peek = runCatching { call.peekBody(2048).string() }.getOrDefault("")
+                if (peek.contains("Premium entitlement required", ignoreCase = true)) {
+                    call.close()
+                    AnalyticsManager.logBreadcrumb("ask /ask 403 for a client-side Pro; retrying metered")
+                    jsonBody.put("metered", true)
+                    jsonBody.put("depth", "brief")
+                    call = client.newCall(buildRequest(jsonBody)).execute()
+                }
+            }
             call.use { response ->
                 val responseBody = response.body?.let(::readBounded)
                 val json = responseBody?.let { runCatching { JSONObject(it) }.getOrNull() }
