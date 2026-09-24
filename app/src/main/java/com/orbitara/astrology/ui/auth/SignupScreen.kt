@@ -50,8 +50,8 @@ fun SignupScreen(
 
     // Shared completion for any successful Google sign-up (Credential Manager or legacy picker).
     suspend fun onGoogleSuccess() {
-        CloudBackupManager.restoreFromCloudIfAvailable(context)
         onSignupSuccess()
+        CloudBackupManager.autoSync(context)
     }
 
     val legacyGoogleLauncher = rememberLauncherForActivityResult(

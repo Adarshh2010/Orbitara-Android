@@ -304,35 +304,14 @@ object AuthManager {
 
         val credentialManager = CredentialManager.create(activity)
 
-        // Pass 1: accounts already authorized for this app (fastest, no extra taps).
-        //         Skipped on signup, where by definition there is no authorized account
-        //         yet and this pass can only fail.
-        // Pass 2: every Google account on the device.
-        // Pass 3: the explicit "Sign in with Google" button flow, which still works on
-        //         devices where the bottom-sheet variants return no credential.
-        // If all of them come back empty, or Google has put the prompt on its cancel
-        // cool-down, the UI falls back to the classic full-screen account picker.
-        //
-        // Auto-select is off on every pass. On a shared device it would sign the user
-        // straight into whichever account the Credential Manager cached last, with no
-        // picker and no way to notice. The one extra tap is not negotiable.
-        val authorizedOnlyPass = GetGoogleIdOption.Builder()
-            .setFilterByAuthorizedAccounts(true)
-            .setServerClientId(webClientId)
-            .setAutoSelectEnabled(false)
-            .build()
-
+        // Show all available accounts for explicit button clicks
         val allAccountsPass = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(false)
             .setServerClientId(webClientId)
             .setAutoSelectEnabled(false)
             .build()
 
-        val attempts = if (isSignup) {
-            listOf(allAccountsPass, GetSignInWithGoogleOption.Builder(webClientId).build())
-        } else {
-            listOf(authorizedOnlyPass, allAccountsPass, GetSignInWithGoogleOption.Builder(webClientId).build())
-        }
+        val attempts = listOf(allAccountsPass, GetSignInWithGoogleOption.Builder(webClientId).build())
 
         var lastFailure: AuthResult.Error? = null
         var needsLegacyPicker = false
@@ -348,77 +327,78 @@ object AuthManager {
                     val result = credentialManager.getCredential(activity, request)
                     val credential = result.credential
 
-                    val idToken = if (
-                        credential is CustomCredential &&
-                        (
-                            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL ||
-                                // The GetSignInWithGoogleOption flow returns its own credential type.
-                                credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_SIWG_CREDENTIAL
-                            )
-                    ) {
-                        GoogleIdTokenCredential.createFrom(credential.data).idToken
-                    } else {
-                        null
-                    }
+                    val idToken = extractIdToken(credential)
 
                     if (idToken.isNullOrBlank()) {
                         Log.w(TAG, "Attempt ${index + 1} returned no Google id token (type=${credential.type})")
+                        needsLegacyPicker = true
                         lastFailure = AuthResult.Error(GENERIC_GOOGLE_ERROR)
                         continue@attemptsLoop
                     }
 
                     return firebaseSignInWithGoogleToken(idToken, isSignup)
                 } catch (e: GetCredentialCancellationException) {
-                    if (isCooldownOrReauth(e)) {
-                        // "[16] Account reauth failed" / too many cancelled prompts. Google
-                        // throttles the bottom sheet for a while; the classic picker is not
-                        // throttled, so hand over to it instead of silently doing nothing.
-                        Log.w(TAG, "Credential Manager throttled or reauth failed: ${e.message}")
-                        logSigningDiagnostics(activity, e, "reauth/cool-down from Credential Manager")
+                    Log.w(TAG, "Credential Manager cancellation on attempt ${index + 1}: ${e.message}")
+                    // If throttled, reauth, or cancelled on provider side, fall back to legacy picker
+                    if (isCooldownOrReauth(e) || index == 0) {
                         needsLegacyPicker = true
                         break@attemptsLoop
                     }
-                    // An explicit dismiss is a real user decision; never retry past it.
                     return AuthResult.Cancelled
                 } catch (e: GetCredentialInterruptedException) {
                     if (interruptedRetries++ < 1) {
                         Log.w(TAG, "Attempt ${index + 1} interrupted, retrying once")
                         continue
                     }
+                    needsLegacyPicker = true
                     lastFailure = AuthResult.Error(GENERIC_GOOGLE_ERROR)
                     continue@attemptsLoop
                 } catch (e: NoCredentialException) {
-                    // Credential Manager found nothing to offer. On many real devices this
-                    // fires even when a Google account IS present (older Play Services,
-                    // some OEM ROMs). Try the next pass, then the classic picker.
                     Log.w(TAG, "No credential on attempt ${index + 1}: ${e.message}")
                     needsLegacyPicker = true
                     continue@attemptsLoop
                 } catch (e: GetCredentialException) {
                     Log.e(TAG, "GetCredentialException on attempt ${index + 1}: ${e.type} | ${e.message}", e)
                     if (isDeveloperConfigError(e)) {
-                        // Every other pass fails the same way; stop and say why.
                         logSigningDiagnostics(activity, e, "developer console / fingerprint mismatch")
                         return AuthResult.Error(CONFIG_ERROR)
                     }
+                    needsLegacyPicker = true
                     lastFailure = AuthResult.Error(describeCredentialError(e))
                     continue@attemptsLoop
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Google Sign-In exception on attempt ${index + 1}: ${e.message}", e)
+                    needsLegacyPicker = true
                     lastFailure = AuthResult.Error(GENERIC_GOOGLE_ERROR)
                     continue@attemptsLoop
                 }
             }
         }
 
-        // The bottom sheet had nothing to offer, or is throttled. The classic picker
-        // reliably lists on-device accounts and offers "Add account" inline; the UI
-        // launches it through its ActivityResultLauncher.
         if (needsLegacyPicker) return AuthResult.NeedsLegacyFallback
 
         return lastFailure ?: AuthResult.Error(GENERIC_GOOGLE_ERROR)
+    }
+
+    private fun extractIdToken(credential: androidx.credentials.Credential): String? {
+        if (credential is GoogleIdTokenCredential) {
+            return credential.idToken.takeIf { it.isNotBlank() }
+        }
+        if (credential is CustomCredential) {
+            if (credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL ||
+                credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_SIWG_CREDENTIAL
+            ) {
+                val parsed = runCatching { GoogleIdTokenCredential.createFrom(credential.data).idToken }.getOrNull()
+                if (!parsed.isNullOrBlank()) return parsed
+            }
+            val raw = credential.data.getString("com.google.android.libraries.identity.googleid.BUNDLE_KEY_ID_TOKEN")
+                ?: credential.data.getString("id_token")
+                ?: credential.data.getString("google_id_token")
+            if (!raw.isNullOrBlank()) return raw
+        }
+        return null
     }
 
     private fun isCooldownOrReauth(e: GetCredentialException): Boolean {
@@ -474,7 +454,8 @@ object AuthManager {
                 } else {
                     auth.signInWithCredential(authCredential).await()
                 }
-            } catch (collision: FirebaseAuthUserCollisionException) {
+            } catch (linkError: Exception) {
+                Log.w(TAG, "Link with credential failed (${linkError.message}), falling back to direct signInWithCredential")
                 auth.signInWithCredential(authCredential).await()
             }
 
@@ -579,8 +560,8 @@ object AuthManager {
                 firebaseSignInWithGoogleToken(idToken, isSignup)
             }
         } catch (e: ApiException) {
-            // 12501 = the person closed the picker; 16 = cancelled by the system.
-            if (e.statusCode == 12501 || e.statusCode == 16) {
+            // 12501 = user explicitly closed/dismissed the account picker
+            if (e.statusCode == 12501) {
                 AuthResult.Cancelled
             } else {
                 Log.e(TAG, "Legacy Google Sign-In failed: code=${e.statusCode} ${e.message}", e)
@@ -602,6 +583,7 @@ object AuthManager {
     private fun describeLegacyError(statusCode: Int): String = when (statusCode) {
         10 -> CONFIG_ERROR
         7 -> "Network issue during Google Sign-In. Please check your connection and try again."
+        16 -> "Sign-in was interrupted. Please select your account again or try email sign-in."
         else -> GENERIC_GOOGLE_ERROR
     }
 

@@ -173,10 +173,19 @@ object CloudBackupManager {
                 return false
             }
 
-            val doc = firestore.collection("users").document(user.uid)
+            var doc = firestore.collection("users").document(user.uid)
                 .collection("backups").document("latest")
                 .get()
                 .await()
+
+            if (!doc.exists() || doc.getString("profile_name").isNullOrBlank()) {
+                val rootDoc = runCatching {
+                    firestore.collection("users").document(user.uid).get().await()
+                }.getOrNull()
+                if (rootDoc != null && rootDoc.exists() && !rootDoc.getString("profile_name").isNullOrBlank()) {
+                    doc = rootDoc
+                }
+            }
 
             if (doc.exists()) {
                 val name = doc.getString("profile_name")
