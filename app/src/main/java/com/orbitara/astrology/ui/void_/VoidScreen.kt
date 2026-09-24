@@ -157,12 +157,27 @@ fun VoidScreen(
 
     val palette = OrbitaraTheme.colors
     val motion = LocalMotionPreferences.current
+    val showVideo = !motion.reduceMotion
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(palette.canvas)
     ) {
+        if (showVideo) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (palette.isDark) 0.45f else 0.25f)
+            ) {
+                com.orbitara.astrology.ui.components.CosmicVideoLoopPlayer(
+                    videoResId = com.orbitara.astrology.R.raw.wellness_sky_loop,
+                    modifier = Modifier.fillMaxSize(),
+                    shape = androidx.compose.ui.graphics.RectangleShape,
+                )
+            }
+        }
+
         EngravedSky(
             plate = SkyPlate.CASSIOPEIA,
             placement = SkyPlacement.Low,
@@ -245,6 +260,21 @@ fun VoidScreen(
                 )
             }
         }
+        }
+
+        if (showVideo) {
+            Text(
+                text = "Sky: ESO/B. Tafreshi (CC BY 4.0)",
+                style = TextStyle(
+                    fontFamily = OrbitaraSansFamily,
+                    fontSize = 10.sp,
+                    color = palette.textMuted.copy(alpha = 0.5f),
+                ),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 6.dp),
+            )
         }
     }
 }

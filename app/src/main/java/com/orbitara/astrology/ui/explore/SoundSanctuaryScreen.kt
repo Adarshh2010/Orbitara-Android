@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -118,6 +119,7 @@ fun SoundSanctuaryScreen(
     val palette = OrbitaraTheme.colors
     val c = rememberTodayColors()
     val motion = LocalMotionPreferences.current
+    val showVideo = !motion.reduceMotion
 
     var selectedTone by remember { mutableStateOf(TONES[0]) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -230,6 +232,20 @@ fun SoundSanctuaryScreen(
                 onClick = {},
             )
     ) {
+        if (showVideo) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (palette.isDark) 0.45f else 0.25f)
+            ) {
+                com.orbitara.astrology.ui.components.CosmicVideoLoopPlayer(
+                    videoResId = com.orbitara.astrology.R.raw.wellness_sky_loop,
+                    modifier = Modifier.fillMaxSize(),
+                    shape = androidx.compose.ui.graphics.RectangleShape,
+                )
+            }
+        }
+
         EngravedSky(
             plate = SkyPlate.DRACO,
             placement = SkyPlacement.HeaderEnd,
@@ -444,6 +460,19 @@ fun SoundSanctuaryScreen(
                 style = TodayCaption,
                 color = c.inkMuted,
             )
+            if (showVideo) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Sky: ESO/B. Tafreshi (CC BY 4.0)",
+                    style = TextStyle(
+                        fontFamily = com.orbitara.astrology.theme.OrbitaraSansFamily,
+                        fontSize = 10.sp,
+                        color = c.inkMuted.copy(alpha = 0.6f),
+                        textAlign = TextAlign.Center,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Spacer(Modifier.height(40.dp))
         }
     }
