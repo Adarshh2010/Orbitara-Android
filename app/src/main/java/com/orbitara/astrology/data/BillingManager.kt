@@ -118,6 +118,10 @@ class BillingManager(context: Context) {
     val forecast2027Package: StateFlow<Package?> = _forecast2027Package.asStateFlow()
     val compatibilityReportPackage: StateFlow<Package?> = _compatibilityReportPackage.asStateFlow()
 
+    /** One extra change of "your person" (consumable), for its localised store price. */
+    private val _partnerChangePackage = MutableStateFlow<Package?>(null)
+    val partnerChangePackage: StateFlow<Package?> = _partnerChangePackage.asStateFlow()
+
     /**
      * Resolved credit-pack packages, keyed by [CreditPack.productId].
      *
@@ -347,6 +351,8 @@ class BillingManager(context: Context) {
                     findPackage(offerings, SubscriptionManager.COMPAT_REPORT_PRODUCT_ID)
                 _forecast2027Package.value =
                     findPackage(offerings, SubscriptionManager.FORECAST_2027_PRODUCT_ID)
+                _partnerChangePackage.value =
+                    findPackage(offerings, SubscriptionManager.PARTNER_CHANGE_PRODUCT_ID)
                 if (com.orbitara.astrology.BuildConfig.DEBUG) {
                     android.util.Log.d("BillingManager",
                         "Resolved: natalChart=${_natalChartPackage.value?.product?.id ?: "NULL"} " +
@@ -559,6 +565,64 @@ class BillingManager(context: Context) {
     }
 
     /**
+     * Buy one extra change of "your person".
+     *
+     * Consumable, like [purchaseCompatibilityReport]. The grant is server-side only: the
+     * backend's RevenueCat reconciliation adds one `partnerChangeCredits` per transaction,
+     * idempotently. So after the store confirms, this reconciles, re-reads the partner state,
+     * and only then reports success, so the page can open the edit with the credit in hand.
+     */
+    fun purchasePartnerChange() {
+        val surface = AnalyticsManager.PaywallSurface.PartnerChange
+        val activity = currentActivity()
+        if (activity == null) {
+            failBeforeCheckout(surface, "Couldn't open checkout. Please reopen the app and try again.")
+            return
+        }
+        val pkg = _partnerChangePackage.value
+        if (pkg == null) {
+            refreshOfferings()
+            failBeforeCheckout(surface, "This isn't available right now. Please try again shortly.")
+            return
+        }
+
+        beginPurchase(surface)
+        AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+        Purchases.sharedInstance.purchase(
+            purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
+            callback = object : PurchaseCallback {
+                override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
+                    handleCustomerInfo(customerInfo)
+                    scope.launch {
+                        BackendApiClient.refreshAccountState(reconcilePurchases = true)
+                        com.orbitara.astrology.data.partner.YourPerson.refresh(appContext)
+                        val delivered =
+                            com.orbitara.astrology.data.partner.YourPerson.credits.value > 0 ||
+                                com.orbitara.astrology.data.partner.YourPerson.changesLeft.value > 0
+                        _purchaseState.value = _purchaseState.value.copy(
+                            result = if (delivered) {
+                                PurchaseResult.Success("One more change is yours.")
+                            } else {
+                                PurchaseResult.Success(
+                                    "Your purchase went through. We're still confirming it, " +
+                                        "so give it a moment before you save.",
+                                    deliveryPending = true,
+                                )
+                            }
+                        )
+                    }
+                }
+
+                override fun onError(error: PurchasesError, userCancelled: Boolean) {
+                    reportPurchaseFailure(
+                        SubscriptionManager.PARTNER_CHANGE_PRODUCT_ID, error, userCancelled
+                    )
+                }
+            }
+        )
+    }
+
+    /**
      * Apply a verified RevenueCat entitlement to local state.
      *
      * The SDK result updates the immediate UI. Credits and durable purchase state are
@@ -745,7 +809,17 @@ class BillingManager(context: Context) {
                 }
                 .map { it.transactionIdentifier }
         )
-        scope.launch { BackendApiClient.refreshAccountState(reconcilePurchases = true) }
+        // Partner changes are consumables granted only by the server's reconciliation, so
+        // when the customer holds any, the partner state is re-read once that has run.
+        val holdsPartnerChange = customerInfo.nonSubscriptionTransactions.any {
+            it.productIdentifier.substringBefore(':') == SubscriptionManager.PARTNER_CHANGE_PRODUCT_ID
+        }
+        scope.launch {
+            BackendApiClient.refreshAccountState(reconcilePurchases = true)
+            if (holdsPartnerChange) {
+                com.orbitara.astrology.data.partner.YourPerson.refresh(appContext)
+            }
+        }
     }
 
     fun launchBillingFlow(activity: Activity) {

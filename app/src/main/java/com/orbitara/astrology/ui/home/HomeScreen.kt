@@ -1080,12 +1080,11 @@ internal fun LegacyHomeScreen(
                                                 haptic.play(HapticFeedbackType.Selection)
                                                 SubscriptionManager.autoSubmitQuestion.value = question
                                                 SubscriptionManager.autoCategory.value = when (selectedInsightCategory) {
-                                                    com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.LOVE,
-                                                    com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.INTIMACY -> "Love"
+                                                    com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.LOVE -> "Love"
+                                                    com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.INTIMACY -> "Intimacy"
                                                     com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.WORK -> "Career"
                                                     com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.PRESSURE -> "Career"
-                                                    com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.SPIRITUALITY -> "Spirituality"
-                                                    else -> "Astrology"
+                                                    else -> "Growth"
                                                 }
                                                 onAskQuestion()
                                             }

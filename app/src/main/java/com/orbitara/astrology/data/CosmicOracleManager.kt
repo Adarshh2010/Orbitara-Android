@@ -661,27 +661,22 @@ object CosmicOracleManager {
         // might narrate around.
         val chartBlock = buildChartAndDashaBlock(userProfile, context)
 
+        // "Your person" (YourPerson), not the compatibility tool's partner: the two are kept
+        // separate. Only a date of birth is known for them, so their placements are cast for
+        // that day with no birth time: no rising sign, no houses, and a Moon only when it kept
+        // one sign all day.
         val partnerBlock = if (context != null) {
-            val p = PartnerManager.getPartner(context)
-            if (p != null) {
-                """
-                Relationship: in a relationship with ${p.name}.
-                Verified Partner Profile (Committed Relationship):
-                Partner Name: ${p.name}
-                Partner DOB: ${p.birthDay}/${p.birthMonth}/${p.birthYear}
-                Partner Sign: ${p.zodiacSign?.name ?: "Unknown"} (${p.zodiacSign?.element ?: "Unknown"})
-                (User has permanently locked in this partner)
-                Relationship Guidance Instructions:
-                - Address questions regarding love, relationship, or marriage with ${p.name} using their exact Sun sign (${p.zodiacSign?.name ?: "Unknown"}), element (${p.zodiacSign?.element ?: "Unknown"}), and mutual planetary harmony with the user's chart.
-                - Give deeply insightful, emotionally resonant, and culturally authentic advice on their bond.
-                """.trimIndent()
+            com.orbitara.astrology.data.partner.YourPerson.load(context)
+            val person = com.orbitara.astrology.data.partner.YourPerson.current.value
+            val personChart = com.orbitara.astrology.data.partner.YourPerson.chartOf(person)
+            if (person != null && personChart != null) {
+                buildYourPersonBlock(userProfile, person, personChart)
             } else {
                 """
-                Relationship: no partner saved in the app.
+                Relationship: the reader has not added their person in the app.
                 LOVE & RELATIONSHIP RULE:
                 - For marriage timing, when they will meet someone, or what kind of partner suits them, answer straight from the user's own chart below.
-                - For a question about a specific person's compatibility, never guess that person's chart. Say what the user's own chart shows about how they love, then add one short sentence that adding the partner's name and birth date in the app gives a real compatibility read.
-                - Include "Add partner details" as one of the follow-ups only in that second case.
+                - For a question about a specific person, never guess that person's chart. Say what the user's own chart shows about how they love, then add one short sentence that adding that person's name and date of birth under "Your person" gives a read of the two of them.
                 """.trimIndent()
             }
         } else ""
@@ -884,6 +879,57 @@ object CosmicOracleManager {
                     else -> ", Rising unknown"
                 }
             )
+        }
+    }
+
+    /**
+     * The "Your person" block for the Ask prompt: their name and date of birth, their Western
+     * placements calculated from that date alone, and the strongest contacts between the two
+     * charts (both cast from the birth date, as in the compatibility facts). Pure arithmetic,
+     * no network.
+     */
+    private fun buildYourPersonBlock(
+        userProfile: UserProfile,
+        person: com.orbitara.astrology.data.partner.YourPerson.Person,
+        personChart: com.orbitara.astrology.data.reports.WesternChart,
+    ): String {
+        val dob = String.format(java.util.Locale.US, "%02d/%02d/%04d", person.day, person.month, person.year)
+        fun sign(body: String): String = personChart.placements[body]?.sign ?: "unknown"
+        val moonLine = personChart.moon?.sign?.let { "Moon $it" }
+            ?: "Moon not certain (it changed sign that day; never name their Moon sign)"
+
+        val userChart = userProfile.birthYear.trim().toIntOrNull()
+            ?.let { y -> runCatching { java.time.LocalDate.of(y, userProfile.birthMonth, userProfile.birthDay) }.getOrNull() }
+            ?.let { d -> runCatching { com.orbitara.astrology.data.reports.WesternCharts.castDate(userProfile.name.trim(), d) }.getOrNull() }
+        val contacts = if (userChart == null) emptyList() else runCatching {
+            com.orbitara.astrology.data.reports.CompatibilityFactsBuilder
+                .build(userChart, personChart, "en")
+                .aspects
+                .take(6)
+        }.getOrDefault(emptyList())
+
+        return buildString {
+            appendLine("Your person (calculated from their date of birth; no birth time):")
+            appendLine("Name: ${person.name} | DOB: $dob (DD/MM/YYYY)")
+            appendLine(
+                "Their Western (tropical) placements: Sun ${sign("Sun")}, $moonLine, " +
+                    "Venus ${sign("Venus")}, Mars ${sign("Mars")}"
+            )
+            appendLine("Their birth time is not known: never state or imply their rising sign, houses, a house overlay, or an exact Moon degree.")
+            if (contacts.isNotEmpty()) {
+                appendLine("Key contacts between the reader's chart and ${person.name}'s (Western, both cast from the birth dates):")
+                for (a in contacts) {
+                    val tone = when (a.tone) {
+                        com.orbitara.astrology.data.reports.Tone.GOOD -> "easy"
+                        com.orbitara.astrology.data.reports.Tone.CARE -> "needs care"
+                        com.orbitara.astrology.data.reports.Tone.NEUTRAL -> "neutral"
+                    }
+                    appendLine("- Reader's ${a.userBody} ${a.aspect} ${person.name}'s ${a.partnerBody} (orb ${a.orb}°, ${a.theme}, $tone)")
+                }
+            }
+            appendLine("Relationship guidance:")
+            appendLine("- For love questions about ${person.name}, use their name and only the placements and contacts above. Never invent another placement for them.")
+            append("- Be warm and honest about the two of them. No percentages or scores.")
         }
     }
 

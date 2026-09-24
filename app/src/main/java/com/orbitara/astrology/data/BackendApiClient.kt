@@ -91,6 +91,21 @@ data class CompatibilityConsumeResult(
     val account: AccountState?,
 )
 
+/** Outcome of a `/partner` call ("your person"). */
+sealed interface PartnerCallResult {
+    /** 2xx, with the server's `{ partner, changesLeft, nextFreeChangeAt, credits }`. */
+    data class Ok(val json: JSONObject) : PartnerCallResult
+
+    /** 402 `change_limit`: both free changes are used and no bought change is left. */
+    data class LimitReached(val json: JSONObject?) : PartnerCallResult
+
+    /** Refused for another reason: 400 invalid input, 401/403 not signed in. */
+    data class Rejected(val code: Int) : PartnerCallResult
+
+    /** No backend, no network, or a server error. */
+    data object Unavailable : PartnerCallResult
+}
+
 /**
  * Backend API client for secure server-side API calls.
  * Falls back to direct API calls if backend is unavailable.
@@ -981,6 +996,55 @@ object BackendApiClient {
             }
         } catch (_: Exception) {
             null
+        }
+    }
+
+    /** GET /partner: the saved person and the change window. */
+    suspend fun fetchPartner(): PartnerCallResult = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext PartnerCallResult.Unavailable
+        try {
+            val request = Request.Builder()
+                .url("$BACKEND_URL/partner")
+                .withStandardHeaders()
+                .get()
+                .build()
+            client.newCall(request).execute().use { response -> partnerResult(response) }
+        } catch (_: Exception) {
+            PartnerCallResult.Unavailable
+        }
+    }
+
+    /** POST /partner: save "your person". The server enforces the change limit. */
+    suspend fun savePartner(name: String, day: Int, month: Int, year: Int): PartnerCallResult =
+        withContext(Dispatchers.IO) {
+            if (!isBackendAvailable()) return@withContext PartnerCallResult.Unavailable
+            try {
+                val body = JSONObject()
+                    .put("name", name)
+                    .put("day", day)
+                    .put("month", month)
+                    .put("year", year)
+                    .toString()
+                    .toRequestBody("application/json".toMediaType())
+                val request = Request.Builder()
+                    .url("$BACKEND_URL/partner")
+                    .withStandardHeaders()
+                    .post(body)
+                    .build()
+                client.newCall(request).execute().use { response -> partnerResult(response) }
+            } catch (_: Exception) {
+                PartnerCallResult.Unavailable
+            }
+        }
+
+    private fun partnerResult(response: okhttp3.Response): PartnerCallResult {
+        val json = response.body?.let(::readBounded)?.let { runCatching { JSONObject(it) }.getOrNull() }
+        return when {
+            response.isSuccessful && json != null -> PartnerCallResult.Ok(json)
+            response.code == 402 -> PartnerCallResult.LimitReached(json)
+            response.code == 400 || response.code == 401 || response.code == 403 ->
+                PartnerCallResult.Rejected(response.code)
+            else -> PartnerCallResult.Unavailable
         }
     }
 

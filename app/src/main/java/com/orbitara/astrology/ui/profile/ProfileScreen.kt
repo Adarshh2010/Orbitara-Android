@@ -32,6 +32,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import com.orbitara.astrology.ui.natal.PlanetPlacementSheet
 import com.orbitara.astrology.ui.natal.HousePlacementSheet
+import com.orbitara.astrology.ui.components.ImageCreditsSheet
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -130,6 +131,7 @@ fun ProfileScreen(
     var showPrintStudio by remember { mutableStateOf(false) }
     var selectedChartStyle by remember { mutableStateOf("cosmic") }
     var showMethodology by remember { mutableStateOf(false) }
+    var showImageCredits by remember { mutableStateOf(false) }
 
     /**
      * Confirmed coordinates for the birth place, or null if it never resolved.
@@ -267,6 +269,7 @@ fun ProfileScreen(
         showSetPartnerScreen ||
         showPrintStudio ||
         showMethodology ||
+        showImageCredits ||
         showMakeItMakeSense ||
         selectedPlanet != null ||
         selectedHouse != null ||
@@ -283,6 +286,7 @@ fun ProfileScreen(
             showMakeItMakeSense -> showMakeItMakeSense = false
             showPrintStudio -> showPrintStudio = false
             showMethodology -> showMethodology = false
+            showImageCredits -> showImageCredits = false
             showSetPartnerScreen -> showSetPartnerScreen = false
             showAdminPanel -> showAdminPanel = false
             showStreakRoadmap -> showStreakRoadmap = false
@@ -837,11 +841,11 @@ fun ProfileScreen(
                         },
                         onClick = { showCompatibilityOverlay = true },
                     )
-                    val existingPartner = remember(partnerRefreshTrigger) { PartnerManager.getPartner(context) }
+                    val yourPerson by com.orbitara.astrology.data.partner.YourPerson.current
                     ProfileRow(
                         title = "Your person",
-                        value = existingPartner?.name?.takeIf { it.isNotBlank() } ?: "Not added",
-                        onClick = { showSetPartnerScreen = true },
+                        value = yourPerson?.name?.takeIf { it.isNotBlank() } ?: "Not added",
+                        onClick = { com.orbitara.astrology.data.partner.YourPerson.openEditor("profile") },
                     )
                     ProfileRow(
                         title = "Your 2027 report",
@@ -977,6 +981,10 @@ fun ProfileScreen(
                         onClick = { showMethodology = true },
                     )
                     ProfileRow(
+                        title = "Image credits",
+                        onClick = { showImageCredits = true },
+                    )
+                    ProfileRow(
                         title = "Help and support",
                         onClick = { showSupportDialog = true },
                     )
@@ -987,6 +995,9 @@ fun ProfileScreen(
                 }
                 if (showMethodology) {
                     CalculationMethodologySheet(onDismiss = { showMethodology = false })
+                }
+                if (showImageCredits) {
+                    ImageCreditsSheet(onDismiss = { showImageCredits = false })
                 }
 
                 // ── Account ──

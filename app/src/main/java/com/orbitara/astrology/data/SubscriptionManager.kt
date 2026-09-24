@@ -193,6 +193,13 @@ object SubscriptionManager {
     const val COMPAT_REPORT_PRODUCT_ID = "orbitara_compatibility_report"
     const val FORECAST_2027_PRODUCT_ID = "orbitara_forecast_2027"
 
+    /**
+     * One extra change of "your person" (consumable). Free changes are 2 per rolling 15 days;
+     * each purchase adds one more. Granted server-side by /sync-purchases reconciliation as
+     * `partnerChangeCredits`; the client only refreshes. Price comes from the store.
+     */
+    const val PARTNER_CHANGE_PRODUCT_ID = "orbitara_partner_change"
+
     // ─────────────────────────────────────────────────────────────────────────────
     //  REMOVED: const val PREMIUM_COMPATIBILITY_REPORTS = 2
     //

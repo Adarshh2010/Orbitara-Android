@@ -25,6 +25,7 @@ const astrologyService = require('./src/services/astrologyService');
 const budgetService = require('./src/services/budgetService');
 const compatibilityReportService = require('./src/services/compatibilityReportService');
 const reportWritingService = require('./src/services/reportWritingService');
+const partnerService = require('./src/services/partnerService');
 const pricing = require('./src/pricing');
 
 const app = express();
@@ -241,6 +242,41 @@ app.post('/consume-compatibility-report', verifyAuthenticatedRequest, apiLimiter
     res.json(result);
   } catch (error) {
     res.status(503).json({ error: 'Compatibility report unavailable' });
+  }
+});
+
+/**
+ * "Your person": the one partner kept for love questions. Separate from the
+ * compatibility report, which has its own partner input.
+ *
+ * GET returns `{ partner, changesLeft, nextFreeChangeAt, credits }`. POST saves
+ * `{ name, day, month, year }` under the rule in partnerService: the first person and
+ * re-saving the same person are free, then 2 real changes per rolling 15 days, then one
+ * bought change credit each; otherwise 402 `change_limit`.
+ */
+app.get('/partner', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (req, res) => {
+  if (req.user?.isService) return res.status(403).json({ error: 'User account required' });
+  try {
+    res.json(await partnerService.getPartnerState(req.user.uid));
+  } catch (error) {
+    console.error('Partner read failed:', error.message);
+    res.status(503).json({ error: 'Partner unavailable' });
+  }
+});
+
+app.post('/partner', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (req, res) => {
+  if (req.user?.isService) return res.status(403).json({ error: 'User account required' });
+  const checked = partnerService.validatePartnerInput(req.body);
+  if (!checked.ok) return res.status(400).json({ error: checked.error });
+  try {
+    const result = await partnerService.setPartner(req.user.uid, checked.value);
+    if (!result.ok) {
+      return res.status(402).json(result);
+    }
+    res.json(result);
+  } catch (error) {
+    console.error('Partner save failed:', error.message);
+    res.status(503).json({ error: 'Partner unavailable' });
   }
 });
 

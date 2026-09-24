@@ -110,10 +110,12 @@ fun DailyQuestionCard(
     val sendNow: (String, InsightCategory) -> Unit = { question, category ->
         SubscriptionManager.autoSubmitQuestion.value = question
         SubscriptionManager.autoCategory.value = when (category) {
-            InsightCategory.LOVE, InsightCategory.INTIMACY -> "Love"
+            // Tab names from AskQuestionBank.askTabs, so the question lands on a real tab.
+            // Intimacy has its own (Pro) tab and never asks for "your person".
+            InsightCategory.LOVE -> "Love"
+            InsightCategory.INTIMACY -> "Intimacy"
             InsightCategory.WORK, InsightCategory.PRESSURE -> "Career"
-            InsightCategory.SPIRITUALITY -> "Spirituality"
-            else -> "Astrology"
+            else -> "Growth"
         }
         onAsk("")
     }

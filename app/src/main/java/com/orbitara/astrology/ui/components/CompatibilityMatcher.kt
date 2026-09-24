@@ -19,8 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.orbitara.astrology.data.PartnerManager
-import com.orbitara.astrology.data.PartnerProfile
+import com.orbitara.astrology.data.CompatibilityReportSubject
 import com.orbitara.astrology.data.PartnerQuestionsPool
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -157,12 +156,13 @@ fun CompatibilityMatcher(
     var stage by rememberSaveable(stateSaver = CompatibilityStageSaver) {
         mutableStateOf(CompatibilityStage.INPUT)
     }
-    val existingPartner = remember { PartnerManager.getPartner(context) }
-    var partnerName by rememberSaveable { mutableStateOf(existingPartner?.name ?: "") }
+    // The partner is entered here, for this reading only. It is never taken from or written
+    // to "Your person": the founder keeps the two completely separate.
+    var partnerName by rememberSaveable { mutableStateOf("") }
     // -1 until a month is chosen: a pre-selected January would be a birth date nobody entered.
-    var partnerMonthIndex by rememberSaveable { mutableIntStateOf(existingPartner?.birthMonth?.let { (it - 1).coerceIn(0, 11) } ?: -1) }
-    var partnerDay by rememberSaveable { mutableStateOf(existingPartner?.birthDay?.takeIf { it > 0 }?.toString().orEmpty()) }
-    var partnerYear by rememberSaveable { mutableStateOf(existingPartner?.birthYear ?: "") }
+    var partnerMonthIndex by rememberSaveable { mutableIntStateOf(-1) }
+    var partnerDay by rememberSaveable { mutableStateOf("") }
+    var partnerYear by rememberSaveable { mutableStateOf("") }
     var insightText by rememberSaveable { mutableStateOf("") }
     var statusIndex by rememberSaveable { mutableIntStateOf(0) }
     var awaitingUnlock by rememberSaveable { mutableStateOf(false) }
@@ -243,6 +243,20 @@ fun CompatibilityMatcher(
         }
     }
 
+    /**
+     * Hands the partner entered here to the report paywall, which reads nothing else. An
+     * incomplete date clears the holder, so the paywall asks for it instead of guessing.
+     */
+    fun passSubjectToReport() {
+        val d = partnerDay.toIntOrNull()
+        val y = partnerYear.trim().toIntOrNull()
+        if (d != null && y != null && partnerMonthIndex in 0..11) {
+            CompatibilityReportSubject.set(partnerName, d, partnerMonthIndex + 1, y)
+        } else {
+            CompatibilityReportSubject.clear()
+        }
+    }
+
     fun openSavedReport(saved: SavedReport) {
         haptic.play(HapticFeedbackType.Medium)
         partnerName = saved.partnerName
@@ -261,21 +275,9 @@ fun CompatibilityMatcher(
             partnerYear = pYear
         }
         insightText = saved.aiInsight
-        val month = partnerMonthIndex + 1
-        // Remembered as the partner only when the saved date is complete. No stand-in day or
-        // year: a default would become a birth date the user never gave.
-        if (pDay != null && month in 1..12) {
-            PartnerManager.savePartner(
-                context,
-                PartnerProfile(
-                    name = saved.partnerName,
-                    birthDay = pDay,
-                    birthMonth = month,
-                    birthYear = partnerYear,
-                    zodiacSign = getZodiacByMonth(month, pDay)
-                )
-            )
-        }
+        // Only a complete saved date reaches the report. No stand-in day or year: a default
+        // would become a birth date the user never gave.
+        passSubjectToReport()
         SubscriptionManager.showCompatibilityPaywall.value = true
     }
 
@@ -343,10 +345,14 @@ fun CompatibilityMatcher(
             when (SubscriptionManager.consumeCompatibilityReportAuthoritative()) {
                 SubscriptionManager.CompatibilityConsumeStatus.CONSUMED -> {
                     haptic.play(HapticFeedbackType.Success)
+                    passSubjectToReport()
                     SubscriptionManager.showCompatibilityPaywall.value = true
                 }
                 SubscriptionManager.CompatibilityConsumeStatus.NO_ALLOWANCE -> {
-                    if (!paywallOpen) SubscriptionManager.showCompatibilityPaywall.value = true
+                    if (!paywallOpen) {
+                        passSubjectToReport()
+                        SubscriptionManager.showCompatibilityPaywall.value = true
+                    }
                 }
                 SubscriptionManager.CompatibilityConsumeStatus.TEMPORARY_FAILURE -> {
                     errorMessage = accessUnavailableMessage
@@ -365,18 +371,7 @@ fun CompatibilityMatcher(
         haptic.play(HapticFeedbackType.Medium)
         errorMessage = null
 
-        val day = partnerDay.toIntOrNull() ?: partnerDayValue
-        val year = partnerYear.trim()
-        PartnerManager.savePartner(
-            context,
-            PartnerProfile(
-                name = partnerName.trim().ifBlank { "Partner" },
-                birthDay = day,
-                birthMonth = partnerMonthIndex + 1,
-                birthYear = year,
-                zodiacSign = getZodiacByMonth(partnerMonthIndex + 1, day)
-            )
-        )
+        passSubjectToReport()
         CompatibilityReportService.saveReport(context, reportData)
         savedReports = CompatibilityReportService.loadReports(context)
         SubscriptionManager.showCompatibilityPaywall.value = true
@@ -416,7 +411,7 @@ fun CompatibilityMatcher(
                     CompatibilityStage.INPUT -> MatcherInput(
                         partnerName = partnerName,
                         onPartnerNameChange = { partnerName = it },
-                        existingPartnerName = existingPartner?.name,
+                        existingPartnerName = null,
                         monthLabel = monthsList.getOrNull(partnerMonthIndex) ?: "Month",
                         dayLabel = partnerDay,
                         yearLabel = partnerYear,
@@ -460,18 +455,6 @@ fun CompatibilityMatcher(
                                     errorMessage = null
                                     statusIndex = 0
                                     insightText = ""
-                                    if (PartnerManager.getPartner(context) == null) {
-                                        PartnerManager.savePartner(
-                                            context,
-                                            PartnerProfile(
-                                                name = partnerName.trim(),
-                                                birthDay = day,
-                                                birthMonth = partnerMonthIndex + 1,
-                                                birthYear = year.toString(),
-                                                zodiacSign = getZodiacByMonth(partnerMonthIndex + 1, day)
-                                            )
-                                        )
-                                    }
                                     stage = CompatibilityStage.ANALYZING
                                 }
                             }
@@ -498,6 +481,7 @@ fun CompatibilityMatcher(
 
                     CompatibilityStage.REPORT -> {
                         LaunchedEffect(Unit) {
+                            passSubjectToReport()
                             SubscriptionManager.showCompatibilityPaywall.value = true
                             stage = CompatibilityStage.READY
                         }

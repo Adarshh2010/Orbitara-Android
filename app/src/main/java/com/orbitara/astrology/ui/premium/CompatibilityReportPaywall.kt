@@ -135,11 +135,20 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
     var selectedStock by remember { mutableStateOf(if (isDarkTheme) PosterStock.Midnight else PosterStock.Ivory) }
     var isDownloading by remember { mutableStateOf(false) }
     var showCelebration by remember { mutableStateOf(false) }
+    var restoreRequested by remember { mutableStateOf(false) }
 
-    // Resolve user profile and partner profile fresh on display
+    ReportRestoreFeedback(
+        restoreRequested = restoreRequested,
+        onFinished = { restoreRequested = false },
+    )
+
+    // The user's profile, fresh on display. The partner comes ONLY from the compatibility
+    // tool (CompatibilityReportSubject), never from "Your person": the founder keeps the
+    // report and "your person" completely separate.
     val paywallVisible by SubscriptionManager.showCompatibilityPaywall
     val userProfile = remember(paywallVisible) { UserManager.loadProfile(context) }
-    val partnerProfile = remember(paywallVisible) { PartnerManager.getPartner(context) }
+    val partnerProfile by CompatibilityReportSubject.current
+    val hasPartner = partnerProfile != null
 
     val actualUserName = userProfile?.name?.takeIf { it.isNotBlank() } ?: "You"
     val actualPartnerName = partnerProfile?.name?.takeIf { it.isNotBlank() } ?: "Partner"
@@ -147,9 +156,9 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
     val userDay = userProfile?.birthDay?.takeIf { it in 1..31 } ?: 0
     val userMonth = userProfile?.birthMonth?.takeIf { it in 1..12 } ?: 0
     val userYear = userProfile?.birthYear?.trim()?.toIntOrNull() ?: 0
-    val partnerDay = partnerProfile?.birthDay?.takeIf { it in 1..31 } ?: 0
-    val partnerMonth = partnerProfile?.birthMonth?.takeIf { it in 1..12 } ?: 0
-    val partnerYear = partnerProfile?.birthYear?.trim()?.toIntOrNull() ?: 0
+    val partnerDay = partnerProfile?.day?.takeIf { it in 1..31 } ?: 0
+    val partnerMonth = partnerProfile?.month?.takeIf { it in 1..12 } ?: 0
+    val partnerYear = partnerProfile?.year?.takeIf { it > 0 } ?: 0
 
     val userHasBirthDate = userDay > 0 && userMonth > 0 && userYear > 0
     val partnerHasBirthDate = partnerDay > 0 && partnerMonth > 0 && partnerYear > 0
@@ -387,11 +396,22 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
         }
     }
 
+    // The reader's own constellation, engraved and quiet behind the pages.
+    val skyPlate = remember(userProfile) {
+        userProfile?.zodiacSign?.name?.let { SkyPlate.forSign(it) } ?: SkyPlate.CASSIOPEIA
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(OrbitaraTheme.colors.canvas)
     ) {
+        EngravedSky(
+            plate = skyPlate,
+            placement = SkyPlacement.HeaderEnd,
+            intensity = 0.45f
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -430,7 +450,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "COMPATIBILITY",
+                        text = "FOR THE TWO OF YOU",
                         style = OrbitaraEyebrow,
                         color = tc.gold,
                         maxLines = 1,
@@ -438,7 +458,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "$actualUserName & $actualPartnerName",
+                        text = if (hasPartner) "$actualUserName & $actualPartnerName" else "Compatibility report",
                         style = MaterialTheme.typography.serifDisplayMedium.copy(
                             fontSize = 20.sp,
                             lineHeight = 24.sp
@@ -447,6 +467,17 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    // Both Sun signs, calculated from the two birth dates.
+                    val signsLine = ready?.facts?.let { f -> "${f.user.sun.sign} and ${f.partner.sun.sign}" }
+                    if (signsLine != null) {
+                        Text(
+                            text = signsLine,
+                            style = TodayCaption.copy(fontSize = 12.sp),
+                            color = tc.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 // Paper: light or dark stock for the PDF.
@@ -485,7 +516,62 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                 }
             }
 
-            if (chartState == CompatChartState.MissingDates || chartState == CompatChartState.Failed) {
+            if (!hasPartner) {
+                // Nothing to build without a partner, and nothing is guessed or borrowed from
+                // "Your person". Send the reader to the tool where the partner is entered.
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 28.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Who is this report for?",
+                        style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 24.sp, lineHeight = 30.sp),
+                        color = tc.ink,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Add their name and birth date in Compatibility. " +
+                            "We'll read your two charts together, then bring you back here.",
+                        style = TodayBody,
+                        color = tc.inkSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(22.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(tc.primaryFill)
+                            .iosPressable {
+                                haptic.play(HapticFeedbackType.Medium)
+                                CompatibilityReportSubject.openToolRequested.value = true
+                                DeepLinkRouter.pendingTab.value = DeepLinkTab.Explore
+                                onDismiss()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Open Compatibility",
+                            style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+                            color = tc.primaryInk
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    TodaySecondaryPill(
+                        text = "Not now",
+                        onClick = onDismiss,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else if (chartState == CompatChartState.MissingDates || chartState == CompatChartState.Failed) {
                 // Say plainly what is missing; offer no purchase for a report we cannot build.
                 val missingLine = when {
                     chartState == CompatChartState.Failed -> "This report couldn't be worked out."
@@ -624,7 +710,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                                         }
                                         Spacer(modifier = Modifier.height(12.dp))
                                         Text(
-                                            text = "Unlock to read the rest",
+                                            text = "The rest is about the two of you",
                                             style = TodayBody.copy(fontWeight = FontWeight.SemiBold),
                                             color = tc.ink,
                                             textAlign = TextAlign.Center
@@ -638,6 +724,14 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                                         )
                                     }
                                 }
+                            }
+
+                            if (!coupleUnlocked && !isPageLocked && pageDoc != null) {
+                                ReportFreePageTag(
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(10.dp)
+                                )
                             }
 
                             if (pageDoc != null) {
@@ -702,17 +796,39 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
-                        .padding(top = 16.dp, bottom = 14.dp),
+                        .padding(top = 14.dp, bottom = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (!coupleUnlocked) {
+                        // The strongest real contact between the two charts, said plainly.
+                        val strongest = ready?.facts?.aspects?.firstOrNull()
+                        val contactCount = ready?.facts?.aspects?.size ?: 0
+                        if (strongest != null) {
+                            Text(
+                                text = "Your ${strongest.userBody} and $actualPartnerName's " +
+                                    "${strongest.partnerBody} ${compatAspectPhrase(strongest.aspect)}.",
+                                style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 19.sp, lineHeight = 25.sp),
+                                color = tc.ink,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                        }
                         Text(
-                            text = "Chapters on the two of you: attraction, feelings, how you talk, love, " +
-                                "where you rub and how to repair it, the long run, things to do together, " +
-                                "and a letter to you both. Worked out from both birth dates.",
+                            text = if (contactCount > 0) {
+                                "The report reads all $contactCount contacts between your charts: attraction, " +
+                                    "feelings, how you talk, where you rub and how to repair it, and the long run."
+                            } else {
+                                "Chapters on the two of you: attraction, feelings, how you talk, love, " +
+                                    "where you rub and how to repair it, and the long run. Worked out from both birth dates."
+                            },
                             style = TodayCaption,
                             color = tc.inkSecondary,
                             textAlign = TextAlign.Center,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (doc != null && totalPages > 1) {
@@ -726,7 +842,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         val canUseAllowance = SubscriptionManager.canOpenCompatibilityReport
                         val busy = isProcessing || writing == CompatWriting.Writing
@@ -796,6 +912,15 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
+
+                        ReportLegalRow(
+                            onRestore = {
+                                haptic.play(HapticFeedbackType.Light)
+                                restoreRequested = true
+                                billingManager?.restorePurchases()
+                            },
+                            restoreEnabled = !busy
+                        )
                     } else {
                         when (writing) {
                             CompatWriting.Writing -> {
@@ -1066,6 +1191,16 @@ private fun CelebrationFeatureRow(title: String, desc: String) {
             color = tc.inkSecondary
         )
     }
+}
+
+/** How two placements relate, in a few plain words. */
+private fun compatAspectPhrase(aspect: String): String = when (aspect.lowercase()) {
+    "conjunct" -> "sit together"
+    "sextile" -> "form a sextile"
+    "square" -> "form a square"
+    "trine" -> "form a trine"
+    "opposite" -> "sit opposite each other"
+    else -> "are in contact"
 }
 
 private fun monthName(month: Int): String {
