@@ -10,6 +10,13 @@ object UserFriendlyErrorFormatter {
         val lower = rawError.lowercase()
 
         return when {
+            // Google Sign-In specific messages
+            lower.contains("no account found for this google account") ->
+                "No account found for this Google account. Please create an account first."
+
+            lower.contains("signing sha-1") || lower.contains("firebase console") || lower.contains("configuration error") ->
+                rawError
+
             // Authentication Errors
             lower.contains("no account found") || lower.contains("user-not-found") || lower.contains("user_not_found") ->
                 "No account found with this email. Please tap 'Sign Up' to create your profile."
@@ -27,14 +34,9 @@ object UserFriendlyErrorFormatter {
                 "This account was registered with Google. Please tap 'Continue with Google'."
 
             lower.contains("sha-1") || lower.contains("sha1") || lower.contains("developer error") ||
-                lower.contains("developer console") || lower.contains("10:") || lower.contains("16:") ||
-                lower.contains("28444") || lower.contains("not configured for this build") ||
-                lower.contains("isn't configured for this build") ->
-                if (com.orbitara.astrology.BuildConfig.DEBUG) {
-                    "Google Sign-In isn't set up for this build yet. Check logcat for GOOGLE_SIGNIN_CONFIG: it names the SHA-1 to add in Firebase."
-                } else {
-                    "Google sign-in isn't available right now. Please continue with email; your account works exactly the same."
-                }
+                lower.contains("developer console") || lower.contains("10:") || lower.contains("28444") ||
+                lower.contains("not configured for this build") || lower.contains("isn't configured for this build") ->
+                rawError
 
             lower.contains("no google account") || lower.contains("no credential") ||
                 lower.contains("type_no_credential") ->

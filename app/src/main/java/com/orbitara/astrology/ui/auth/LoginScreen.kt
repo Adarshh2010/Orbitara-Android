@@ -110,7 +110,7 @@ fun LoginScreen(
         ActivityResultContracts.StartActivityForResult(),
     ) { activityResult ->
         scope.launch {
-            when (val result = AuthManager.handleLegacyGoogleResult(activityResult.data)) {
+            when (val result = AuthManager.handleLegacyGoogleResult(activityResult.data, isSignup = false)) {
                 is AuthResult.Success -> onGoogleSuccess()
                 is AuthResult.Cancelled -> {}
                 is AuthResult.NeedsLegacyFallback -> {
