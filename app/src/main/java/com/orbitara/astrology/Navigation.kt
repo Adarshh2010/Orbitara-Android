@@ -36,7 +36,7 @@ fun MainNavigation() {
     var savedProfile by remember { mutableStateOf(try { UserManager.loadProfile(context) } catch (_: Throwable) { null }) }
 
     LaunchedEffect(Unit) {
-        if (savedProfile == null && AuthManager.isLoggedIn()) {
+        if (savedProfile == null && (AuthManager.isLoggedIn() || com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null)) {
             isCheckingBackup = true
             // A cold start on a signed-in device with no local profile is the one moment
             // the cloud backup is the only copy of the user's data. Give the read enough

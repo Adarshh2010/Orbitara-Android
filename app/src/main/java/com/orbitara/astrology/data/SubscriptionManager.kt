@@ -657,21 +657,37 @@ object SubscriptionManager {
         // RevenueCat; nobody loses a purchase, because no purchase was ever stored here.
         runCatching {
             if (loadedScope != scope) {
+                val legacyQuestions = if (prefs.contains(KEY_QUESTIONS_REMAINING)) {
+                    prefs.getInt(KEY_QUESTIONS_REMAINING, FREE_STARTING_QUESTIONS)
+                } else FREE_STARTING_QUESTIONS
+
+                val legacyIsPremium = if (prefs.contains(KEY_IS_PREMIUM)) {
+                    prefs.getBoolean(KEY_IS_PREMIUM, false)
+                } else false
+
+                val legacyNatalChart = if (prefs.contains(KEY_NATAL_CHART_UNLOCKED)) {
+                    prefs.getBoolean(KEY_NATAL_CHART_UNLOCKED, false)
+                } else false
+
+                val legacyForecast2027 = if (prefs.contains(KEY_FORECAST_2027_UNLOCKED)) {
+                    prefs.getBoolean(KEY_FORECAST_2027_UNLOCKED, false)
+                } else false
+
                 questionsRemaining.intValue = runCatching {
-                    prefs.getInt("${scope}__$KEY_QUESTIONS_REMAINING", FREE_STARTING_QUESTIONS)
-                }.getOrDefault(FREE_STARTING_QUESTIONS).coerceAtLeast(0)
+                    prefs.getInt("${scope}__$KEY_QUESTIONS_REMAINING", legacyQuestions)
+                }.getOrDefault(legacyQuestions).coerceAtLeast(0)
 
                 isPremiumUser.value = runCatching {
-                    prefs.getBoolean("${scope}__$KEY_IS_PREMIUM", false)
-                }.getOrDefault(false)
+                    prefs.getBoolean("${scope}__$KEY_IS_PREMIUM", legacyIsPremium)
+                }.getOrDefault(legacyIsPremium)
 
                 natalChartUnlocked.value = runCatching {
-                    prefs.getBoolean("${scope}__$KEY_NATAL_CHART_UNLOCKED", false)
-                }.getOrDefault(false)
+                    prefs.getBoolean("${scope}__$KEY_NATAL_CHART_UNLOCKED", legacyNatalChart)
+                }.getOrDefault(legacyNatalChart)
 
                 forecast2027Unlocked.value = runCatching {
-                    prefs.getBoolean("${scope}__$KEY_FORECAST_2027_UNLOCKED", false)
-                }.getOrDefault(false)
+                    prefs.getBoolean("${scope}__$KEY_FORECAST_2027_UNLOCKED", legacyForecast2027)
+                }.getOrDefault(legacyForecast2027)
 
                 // Never restored: Deep Reading starts off in every session and on every visit
                 // to Ask; only a tap on the switch turns it on.
