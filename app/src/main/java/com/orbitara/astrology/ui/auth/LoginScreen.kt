@@ -22,6 +22,7 @@ import com.orbitara.astrology.data.AuthResult
 import com.orbitara.astrology.data.CloudBackupManager
 import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.data.UserProfile
+import com.orbitara.astrology.data.getZodiacByMonth
 import kotlinx.coroutines.launch
 
 @Composable
@@ -55,17 +56,45 @@ fun LoginScreen(
 
     suspend fun finishSuccessfulLogin() {
         CloudBackupManager.restoreFromCloudIfAvailable(context)
-        val profile = UserManager.loadProfile(context)
+        var profile = UserManager.loadProfile(context)
             ?: UserManager.promoteCompleteOnboardingDraft(context)
+
+        if (profile == null) {
+            val user = AuthManager.getCurrentUser()
+            if (user != null) {
+                val displayName = user.displayName?.takeIf { it.isNotBlank() }
+                    ?: user.email?.substringBefore('@')?.replaceFirstChar { it.uppercase() }
+                    ?: "Cosmic Traveler"
+
+                val draft = UserManager.loadOnboardingDraft(context)
+                val fallbackProfile = UserProfile(
+                    name = draft?.name?.takeIf { it.isNotBlank() } ?: displayName,
+                    birthDay = draft?.birthDay?.takeIf { it in 1..31 } ?: 1,
+                    birthMonth = draft?.birthMonth?.takeIf { it in 1..12 } ?: 1,
+                    birthYear = draft?.birthYear?.takeIf { it.isNotBlank() } ?: "2000",
+                    birthTime = draft?.birthTime?.takeIf { it.isNotBlank() } ?: "12:00",
+                    birthPlace = draft?.birthPlace?.takeIf { it.isNotBlank() } ?: "New Delhi, India",
+                    zodiacSign = getZodiacByMonth(
+                        draft?.birthMonth?.takeIf { it in 1..12 } ?: 1,
+                        draft?.birthDay?.takeIf { it in 1..31 } ?: 1
+                    ),
+                    gender = draft?.gender?.takeIf { it.isNotBlank() } ?: "Other",
+                    professionalStatus = draft?.professionalStatus?.takeIf { it.isNotBlank() } ?: "Seeker",
+                    coreFocus = draft?.coreFocus?.takeIf { it.isNotBlank() } ?: "Self Growth",
+                    lifeScore = draft?.selfRating?.takeIf { it in 0..10 } ?: 7,
+                )
+                UserManager.saveProfile(context, fallbackProfile)
+                CloudBackupManager.autoSync(context)
+                profile = fallbackProfile
+            }
+        }
 
         if (profile != null) {
             onLoginSuccess(profile)
         } else if (CloudBackupManager.isUploadBlocked(context)) {
             errorMessage = "You're signed in, but your saved chart couldn't be loaded. Check your connection and try again."
         } else {
-            // The user authenticated successfully but has no cloud or local profile.
-            // Pop the login screen so they fall back to the onboarding flow to create one.
-            onBack()
+            errorMessage = "Sign-in succeeded, but profile could not be loaded. Please try again."
         }
     }
 

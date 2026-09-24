@@ -28,7 +28,8 @@ service cloud.firestore {
         'updatedAt', 'streak', 'unlockedMilestones', 'journal',
         'profile_name', 'profile_birthDay', 'profile_birthMonth',
         'profile_birthYear', 'profile_birthTime', 'profile_birthPlace',
-        'profile_gender', 'profile_prof_status', 'profile_coreFocus'
+        'profile_gender', 'profile_prof_status', 'profile_coreFocus',
+        'profile_lifeScore'
       ]);
     }
 
