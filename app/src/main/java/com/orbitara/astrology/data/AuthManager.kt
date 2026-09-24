@@ -382,25 +382,9 @@ object AuthManager {
                 ?: return AuthResult.Error("Google Sign-In completed but no user session was created. Please try again.")
 
             val isNewUser = result.additionalUserInfo?.isNewUser == true
-
-            if (isSignup) {
-                // If user tapped Sign Up with Google, but this account ALREADY exists:
-                if (!isNewUser) {
-                    auth.signOut()
-                    return AuthResult.Error("An account with this Google email already exists. Please log in instead.")
-                }
+            if (isNewUser) {
                 AnalyticsManager.logSignUp("google")
             } else {
-                // If user tapped Log In with Google, but no account exists:
-                if (isNewUser) {
-                    try {
-                        user.delete().await()
-                    } catch (delEx: Exception) {
-                        Log.w(TAG, "Failed to delete unexpected new user during login", delEx)
-                    }
-                    auth.signOut()
-                    return AuthResult.Error("No account found with this email. Please sign up first.")
-                }
                 AnalyticsManager.logLogin("google")
             }
             onAuthenticated(user)
