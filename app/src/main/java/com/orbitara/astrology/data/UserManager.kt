@@ -9,9 +9,12 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import java.time.LocalDate
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.decodeFromString
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 object UserManager {
+    private val _profileFlow = MutableStateFlow<UserProfile?>(null)
+    val profileFlow = _profileFlow.asStateFlow()
     private const val PREFS_NAME = "cosmic_prefs"
     private const val KEY_NAME = "profile_name"
     private const val KEY_BIRTH_DAY = "profile_birth_day"
@@ -117,6 +120,7 @@ object UserManager {
             FirebaseFirestore.getInstance().collection("users").document(uid)
                 .collection("userdata").document("natalChart").delete()
         }
+        _profileFlow.value = profile
         CloudBackupManager.autoSync(context)
     }
 
@@ -160,7 +164,11 @@ object UserManager {
             latitude = lat,
             longitude = lon,
             avatarId = avatarId,
-        )
+        ).also { loaded ->
+            if (_profileFlow.value == null) {
+                _profileFlow.value = loaded
+            }
+        }
     }.getOrNull()
 
     fun updateAvatarId(context: Context, avatarId: String) {

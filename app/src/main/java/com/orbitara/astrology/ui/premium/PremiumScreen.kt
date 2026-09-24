@@ -331,7 +331,7 @@ fun PremiumScreen(
                 val visiblePlans = ProPlan.entries.filter { !offeringsLoaded || packages[it] != null }
                 if (visiblePlans.isEmpty()) {
                     Text(
-                        text = "Plans couldn't load from Google Play. Check your connection, then tap the button below to try again.",
+                        text = "Plans couldn't load. Check your connection, then tap the button below to try again.",
                         style = TodayCaption,
                         color = c.inkMuted,
                     )
@@ -399,7 +399,7 @@ fun PremiumScreen(
                             localError = if (offeringsLoaded) {
                                 "Prices are unavailable right now. Check connection and retry."
                             } else {
-                                "Connecting to Google Play. Please try again in a moment."
+                                "Connecting to the store. Please try again in a moment."
                             }
                             billing?.refreshOfferings()
                         } else {
@@ -414,7 +414,7 @@ fun PremiumScreen(
                 Text(
                     text = when {
                         selectedPriceLabel == null ->
-                            if (offeringsLoaded) "Prices couldn't load from Google Play." else "Getting prices from Google Play…"
+                            if (offeringsLoaded) "Prices couldn't load." else "Getting prices…"
                         trial != null -> "$trial, then $selectedPriceLabel"
                         else -> selectedPriceLabel
                     },
@@ -423,38 +423,13 @@ fun PremiumScreen(
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "Renews automatically. Cancel anytime in Google Play.",
+                    text = "Renews automatically. Cancel anytime.",
                     style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp),
                     color = c.inkMuted,
                     textAlign = TextAlign.Center,
                 )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FooterLink(text = "Restore purchases", enabled = !isProcessing) {
-                        localError = null
-                        val manager = billing
-                        if (manager == null) {
-                            localError = "The store isn't available right now."
-                        } else {
-                            restoreRequested = true
-                            manager.restorePurchases()
-                        }
-                    }
-                    FooterLink(text = "Terms") { showTerms = true }
-                    FooterLink(text = "Privacy") { showTerms = true }
-                }
             }
         }
-    }
-
-    if (showTerms) {
-        TermsAndPrivacySheet(
-            palette = PaywallPalette.Pro,
-            onDismiss = { showTerms = false }
-        )
     }
 }
 

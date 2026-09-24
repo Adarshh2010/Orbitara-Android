@@ -12,6 +12,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -120,29 +121,38 @@ fun EngravedSky(
     }
     val tint = remember(ink) { ColorFilter.tint(ink) }
 
-    Canvas(
-        modifier = modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                val scrolled = scrollPx?.invoke() ?: 0
-                translationY = -scrolled * 0.33f
-                alpha = if (scrollPx == null) 1f
-                else (1f - scrolled / fadeOutAfterDp.dp.toPx()).coerceIn(0f, 1f)
-                // Pivot far above and to the left: a small rotation reads as the sky turning.
-                transformOrigin = TransformOrigin(-0.4f, -0.9f)
-                rotationZ = -1f + 2f * swing.value
-            },
-    ) {
-        if (wash != null) {
-            drawRect(
-                Brush.verticalGradient(
-                    0f to wash,
-                    0.42f to wash.copy(alpha = wash.alpha * 0.35f),
-                    0.75f to Color.Transparent,
-                ),
-            )
+    Box(modifier = modifier.fillMaxSize()) {
+        if (wash != null || grainBrush != null) {
+            Canvas(Modifier.fillMaxSize()) {
+                if (wash != null) {
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to wash,
+                            0.42f to wash.copy(alpha = wash.alpha * 0.35f),
+                            0.75f to Color.Transparent,
+                        ),
+                    )
+                }
+                grainBrush?.let {
+                    drawRect(it, alpha = if (dark) 0.035f else 0.05f, blendMode = if (dark) BlendMode.Screen else BlendMode.Multiply)
+                }
+            }
         }
-        val c = chart ?: return@Canvas
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val scrolled = scrollPx?.invoke() ?: 0
+                    translationY = -scrolled * 0.33f
+                    alpha = if (scrollPx == null) 1f
+                    else (1f - scrolled / fadeOutAfterDp.dp.toPx()).coerceIn(0f, 1f)
+                    // Pivot far above and to the left: a small rotation reads as the sky turning.
+                    transformOrigin = TransformOrigin(-0.4f, -0.9f)
+                    rotationZ = -1f + 2f * swing.value
+                },
+        ) {
+            val c = chart ?: return@Canvas
         val p = reveal.value
         val w = size.width
         val pw = w * placement.widthFraction
@@ -208,9 +218,6 @@ fun EngravedSky(
             n += 3
         }
 
-        // 5. Paper grain, whole page.
-        grainBrush?.let {
-            drawRect(it, alpha = if (dark) 0.035f else 0.05f, blendMode = if (dark) BlendMode.Screen else BlendMode.Multiply)
         }
     }
 }

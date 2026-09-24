@@ -94,8 +94,11 @@ fun MainScreen(
         AnalyticsManager.logScreenView(selectedDestination.analyticsName, "MainScreen")
     }
 
-    LaunchedEffect(userProfile) {
-        CosmicOracleManager.initialize(userProfile)
+    val liveProfile by com.orbitara.astrology.data.UserManager.profileFlow.collectAsState()
+    val effectiveProfile = liveProfile ?: userProfile
+
+    LaunchedEffect(effectiveProfile) {
+        CosmicOracleManager.initialize(effectiveProfile)
     }
 
     /**
@@ -204,14 +207,14 @@ fun MainScreen(
                 tabStateHolder.SaveableStateProvider(key = destination.name) {
                     when (destination) {
                         MainDestination.Home -> HomeScreen(
-                            userProfile = userProfile,
+                            userProfile = effectiveProfile,
                             onAskQuestion = { goToDestination(MainDestination.Ask) },
                             onNavigateToVoid = onNavigateToVoid,
                             onNavigateToTarot = onNavigateToTarot,
                             onNavigateToProfile = { goToDestination(MainDestination.Profile) },
                         )
                         MainDestination.Ask -> AskScreen(
-                            userProfile = userProfile,
+                            userProfile = effectiveProfile,
                             onNavigateToOrba = onNavigateToVoid,
                         )
                         MainDestination.Journal -> JournalScreen(
@@ -219,7 +222,7 @@ fun MainScreen(
                             onNavigateToAsk = { goToDestination(MainDestination.Ask) }
                         )
                         MainDestination.Explore -> ExploreScreen(
-                            userProfile = userProfile,
+                            userProfile = effectiveProfile,
                             onNavigateToAsk = { goToDestination(MainDestination.Ask) },
                             onNavigateToTarot = onNavigateToTarot,
                             onNavigateToNatalWheel = onNavigateToNatalWheel,
@@ -227,7 +230,7 @@ fun MainScreen(
                             onNavigateToJournal = { goToDestination(MainDestination.Journal) },
                         )
                         MainDestination.Profile -> ProfileScreen(
-                            userProfile = userProfile,
+                            userProfile = effectiveProfile,
                             onLogout = onLogout,
                             onNavigateToAsk = { goToDestination(MainDestination.Ask) },
                             onNavigateToJournal = { goToDestination(MainDestination.Journal) },

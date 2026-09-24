@@ -389,4 +389,33 @@ object CompatibilityReportService {
     /** Whether any reports have been saved. */
     fun hasReports(context: Context): Boolean =
         prefs(context).getString(KEY_REPORTS, null)?.let { it != "[]" && it.isNotBlank() } == true
+
+    /** Deletes a saved report. */
+    fun deleteReport(context: Context, saved: SavedReport) {
+        val existing = loadReports(context).toMutableList()
+        existing.removeAll {
+            it.partnerName.equals(saved.partnerName, ignoreCase = true) &&
+                (it.generatedAt == saved.generatedAt || it.partnerBirthDate == saved.partnerBirthDate)
+        }
+        val array = JSONArray()
+        for (report in existing) {
+            val obj = JSONObject().apply {
+                put("userName", report.userName)
+                put("partnerName", report.partnerName)
+                put("userSign", report.userSign)
+                put("partnerSign", report.partnerSign)
+                put("userBirthDate", report.userBirthDate)
+                put("partnerBirthDate", report.partnerBirthDate)
+                put("overall", report.overall)
+                put("verdict", report.verdict)
+                put("aspect", report.aspect)
+                put("aiInsight", report.aiInsight)
+                put("generatedAt", report.generatedAt)
+            }
+            array.put(obj)
+        }
+        prefs(context).edit()
+            .putString(KEY_REPORTS, array.toString())
+            .apply()
+    }
 }

@@ -46,36 +46,11 @@ import com.orbitara.astrology.ui.premium.design.TermsAndPrivacySheet
  */
 @Composable
 internal fun ReportLegalRow(
-    onRestore: () -> Unit,
+    onRestore: () -> Unit = {},
     modifier: Modifier = Modifier,
     restoreEnabled: Boolean = true,
 ) {
-    val tc = rememberTodayColors()
-    var showTerms by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ReportTextLink(
-            label = "Restore purchases",
-            enabled = restoreEnabled,
-            onClick = onRestore,
-        )
-        Text(text = "·", style = TodayCaption, color = tc.inkMuted)
-        ReportTextLink(
-            label = "Terms & Privacy",
-            onClick = { showTerms = true },
-        )
-    }
-
-    if (showTerms) {
-        TermsAndPrivacySheet(
-            palette = PaywallPalette.Chart,
-            onDismiss = { showTerms = false },
-        )
-    }
+    // Restore purchases, Terms and Policies removed from paywalls per user requirements
 }
 
 @Composable
