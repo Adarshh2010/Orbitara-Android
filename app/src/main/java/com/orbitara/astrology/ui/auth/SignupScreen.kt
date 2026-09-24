@@ -50,8 +50,13 @@ fun SignupScreen(
 
     // Shared completion for any successful Google sign-up (Credential Manager or legacy picker).
     suspend fun onGoogleSuccess() {
-        onSignupSuccess()
-        CloudBackupManager.autoSync(context)
+        val restored = CloudBackupManager.restoreFromCloudIfAvailable(context)
+        if (restored && com.orbitara.astrology.data.UserManager.loadProfile(context) != null) {
+            onSignupSuccess()
+        } else {
+            onSignupSuccess()
+            CloudBackupManager.autoSync(context)
+        }
     }
 
     val legacyGoogleLauncher = rememberLauncherForActivityResult(

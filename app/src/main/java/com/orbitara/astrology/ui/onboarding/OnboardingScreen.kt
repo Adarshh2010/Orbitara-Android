@@ -139,14 +139,21 @@ fun OnboardingScreen(
     }
 
     val finishOnboarding: () -> Unit = {
-        // Before the completion callback, which saves the profile and triggers the cloud
-        // backup: that way the backup already carries the score.
-        UserManager.saveLifeScore(context, selfRating)
-        onOnboardingComplete(
-            userName, birthDay, birthMonth,
-            birthYear, birthTime, birthPlace,
-            gender, professionalStatus, coreFocus,
-        )
+        val existing = UserManager.loadProfile(context)
+        if (existing == null) {
+            UserManager.saveLifeScore(context, selfRating)
+            onOnboardingComplete(
+                userName, birthDay, birthMonth,
+                birthYear, birthTime, birthPlace,
+                gender, professionalStatus, coreFocus,
+            )
+        } else {
+            onOnboardingComplete(
+                existing.name, existing.birthDay, existing.birthMonth,
+                existing.birthYear, existing.birthTime, existing.birthPlace,
+                existing.gender, existing.professionalStatus, existing.coreFocus,
+            )
+        }
         AnalyticsManager.logOnboardingCompleted(resumedFromDraft = draft != null)
         UserManager.clearOnboardingDraft(context)
     }
