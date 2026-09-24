@@ -56,45 +56,20 @@ fun LoginScreen(
 
     suspend fun finishSuccessfulLogin() {
         CloudBackupManager.restoreFromCloudIfAvailable(context)
-        var profile = UserManager.loadProfile(context)
+        val profile = UserManager.loadProfile(context)
             ?: UserManager.promoteCompleteOnboardingDraft(context)
 
-        if (profile == null) {
-            val user = AuthManager.getCurrentUser()
-            if (user != null) {
-                val displayName = user.displayName?.takeIf { it.isNotBlank() }
-                    ?: user.email?.substringBefore('@')?.replaceFirstChar { it.uppercase() }
-                    ?: "Cosmic Traveler"
-
-                val draft = UserManager.loadOnboardingDraft(context)
-                val fallbackProfile = UserProfile(
-                    name = draft?.name?.takeIf { it.isNotBlank() } ?: displayName,
-                    birthDay = draft?.birthDay?.takeIf { it in 1..31 } ?: 1,
-                    birthMonth = draft?.birthMonth?.takeIf { it in 1..12 } ?: 1,
-                    birthYear = draft?.birthYear?.takeIf { it.isNotBlank() } ?: "2000",
-                    birthTime = draft?.birthTime?.takeIf { it.isNotBlank() } ?: "12:00",
-                    birthPlace = draft?.birthPlace?.takeIf { it.isNotBlank() } ?: "New Delhi, India",
-                    zodiacSign = getZodiacByMonth(
-                        draft?.birthMonth?.takeIf { it in 1..12 } ?: 1,
-                        draft?.birthDay?.takeIf { it in 1..31 } ?: 1
-                    ),
-                    gender = draft?.gender?.takeIf { it.isNotBlank() } ?: "Other",
-                    professionalStatus = draft?.professionalStatus?.takeIf { it.isNotBlank() } ?: "Seeker",
-                    coreFocus = draft?.coreFocus?.takeIf { it.isNotBlank() } ?: "Self Growth",
-                    lifeScore = draft?.selfRating?.takeIf { it in 0..10 } ?: 7,
-                )
-                UserManager.saveProfile(context, fallbackProfile)
-                CloudBackupManager.autoSync(context)
-                profile = fallbackProfile
+        when {
+            profile != null -> onLoginSuccess(profile)
+            CloudBackupManager.isUploadBlocked(context) ->
+                errorMessage = "You're signed in, but we couldn't load your chart. Check your connection and try again."
+            else -> {
+                // A real account whose birth details were never saved (onboarding was left
+                // early). Never invent a birth date, time or place: those would be uploaded
+                // and every reading built on them would be false. Go back to onboarding,
+                // which finishes straight away once they've entered their details.
+                onBack()
             }
-        }
-
-        if (profile != null) {
-            onLoginSuccess(profile)
-        } else if (CloudBackupManager.isUploadBlocked(context)) {
-            errorMessage = "You're signed in, but your saved chart couldn't be loaded. Check your connection and try again."
-        } else {
-            errorMessage = "Sign-in succeeded, but profile could not be loaded. Please try again."
         }
     }
 
