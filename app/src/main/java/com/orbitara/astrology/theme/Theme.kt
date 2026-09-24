@@ -321,8 +321,14 @@ fun CosmicPathTheme(
 
             activity?.window?.let { window ->
                 val barColor = palette.canvas.toArgb()
-                window.statusBarColor = barColor
-                window.navigationBarColor = barColor
+                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(barColor))
+                window.statusBarColor = android.graphics.Color.TRANSPARENT
+                window.navigationBarColor = android.graphics.Color.TRANSPARENT
+                
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    window.isNavigationBarContrastEnforced = false
+                    window.isStatusBarContrastEnforced = false
+                }
                 
                 // Enable edge-to-edge
                 WindowCompat.setDecorFitsSystemWindows(window, false)

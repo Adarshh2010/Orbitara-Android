@@ -272,25 +272,8 @@ fun PartnerChangePaywall(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    FooterLink("Restore purchases") {
-                        restoreTapped = true
-                        message = null
-                        billing?.restorePurchases()
-                    }
-                    FooterLink("Terms") { showTerms = true }
-                    FooterLink("Privacy") { showTerms = true }
-                }
                 Spacer(Modifier.height(32.dp))
             }
-        }
-
-        if (showTerms) {
-            TermsAndPrivacySheet(palette = PaywallPalette.Relationship, onDismiss = { showTerms = false })
         }
     }
 }

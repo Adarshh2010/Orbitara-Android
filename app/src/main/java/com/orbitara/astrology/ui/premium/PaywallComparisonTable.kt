@@ -395,7 +395,7 @@ fun PaywallComparisonTable(
 
         // Reassuring Trust Caption
         Text(
-            text = "14 days free on Annual, 7 on Monthly. Cancel any time from Google Play — no email, no retention call.",
+            text = "14 days free on Annual, 7 on Monthly. Cancel any time — no email, no retention call.",
             style = MaterialTheme.typography.labelSmall,
             color = palette.textSecondary,
             fontSize = 11.sp,

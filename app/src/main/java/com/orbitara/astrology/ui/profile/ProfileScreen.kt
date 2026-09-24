@@ -21,10 +21,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -86,19 +90,23 @@ fun ProfileScreen(
     onNavigateToJournal: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val liveProfileUpdates by UserManager.profileFlow.collectAsState()
+    var localProfile by remember(userProfile) { mutableStateOf(userProfile) }
+    val effectiveUserProfile = liveProfileUpdates ?: localProfile
+
     val context = LocalContext.current
     val haptic = rememberHapticFeedback()
     val coroutineScope = rememberCoroutineScope()
     val entrance = rememberEntranceProgress()
-    val sign = userProfile.zodiacSign
+    val sign = effectiveUserProfile.zodiacSign
     // Shared with the data layer so the avatar cannot disagree with the header about how a name
     // is read. The inline version here silently produced one initial for "Adarsh  upadhyay".
-    val initials = com.orbitara.astrology.data.initialsFor(userProfile.name)
+    val initials = com.orbitara.astrology.data.initialsFor(effectiveUserProfile.name)
         
     var chartData by remember { mutableStateOf<NatalChartData?>(null) }
     var showEditNameDialog by remember { mutableStateOf(false) }
     var showAvatarPickerSheet by remember { mutableStateOf(false) }
-    var currentAvatarId by remember(userProfile.avatarId) { mutableStateOf(userProfile.avatarId) }
+    var currentAvatarId by remember(effectiveUserProfile.avatarId) { mutableStateOf(effectiveUserProfile.avatarId) }
 
     /**
      * Why there is no chart, when there is no chart.
@@ -141,9 +149,9 @@ fun ProfileScreen(
      * unresolved place has to read as absent, never as somewhere else.
      */
     var birthCoordinates by remember { mutableStateOf<CitySuggestion?>(null) }
-    LaunchedEffect(userProfile.birthPlace) {
+    LaunchedEffect(effectiveUserProfile.birthPlace) {
         birthCoordinates = runCatching {
-            GeoLocationProvider.searchCities(userProfile.birthPlace, limit = 1).firstOrNull()
+            GeoLocationProvider.searchCities(effectiveUserProfile.birthPlace, limit = 1).firstOrNull()
         }.getOrNull()
     }
 
@@ -191,14 +199,14 @@ fun ProfileScreen(
         CloudBackupManager.autoSync(context)
     }
 
-    LaunchedEffect(userProfile, chartAttempt) {
-        // Cleared up front rather than left in place: keyed on userProfile, so anything
+    LaunchedEffect(effectiveUserProfile, chartAttempt) {
+        // Cleared up front rather than left in place: keyed on effectiveUserProfile, so anything
         // still on screen here belongs to a different set of birth details.
         chartData = null
         chartFailure = null
         chartPhase = NatalChartPhase.CheckingSaved
 
-        val cached = ChartCacheManager.getChart(context, userProfile)
+        val cached = ChartCacheManager.getChart(context, effectiveUserProfile)
         if (cached != null && cached.planets.isNotEmpty() && cached.ascendant != "Unknown") {
             chartData = cached
             return@LaunchedEffect
@@ -206,17 +214,12 @@ fun ProfileScreen(
 
         // A thrown exception is a failed cast like any other, and is reported as one. It
         // must never be answered with a chart.
-        //
-        // The phase callback drives the loading state's caption. It reports the step that has
-        // actually begun — never a percentage, and never on a timer: the three steps here are a
-        // Firestore read, a geocode and a metered ephemeris call, none of which has a knowable
-        // duration, and inventing one is how a progress bar ends up sitting at 95%.
-        val result = runCatching { getNatalChart(userProfile) { phase -> chartPhase = phase } }
+        val result = runCatching { getNatalChart(effectiveUserProfile) { phase -> chartPhase = phase } }
             .getOrElse { NatalChartResult.ServiceUnavailable }
 
         if (result is NatalChartResult.Success) {
             chartData = result.chart
-            ChartCacheManager.saveChart(context, userProfile, result.chart)
+            ChartCacheManager.saveChart(context, effectiveUserProfile, result.chart)
         } else {
             chartFailure = result
         }
@@ -231,30 +234,31 @@ fun ProfileScreen(
 
     // Western Sun, Moon and Rising, from the same computation Explore uses. Null until it
     // resolves, and stays null when the birth details cannot support it.
-    val bigThree by produceState<BigThree?>(initialValue = null, userProfile) {
-        value = runCatching { computeBigThree(userProfile) }.getOrNull()
+    val bigThree by produceState<BigThree?>(initialValue = null, effectiveUserProfile) {
+        value = runCatching { computeBigThree(effectiveUserProfile) }.getOrNull()
     }
-    val birthDateText = remember(userProfile.birthDay, userProfile.birthMonth, userProfile.birthYear) {
-        val y = userProfile.birthYear.toIntOrNull()
+    val birthDateText = remember(effectiveUserProfile.birthDay, effectiveUserProfile.birthMonth, effectiveUserProfile.birthYear) {
+        val y = effectiveUserProfile.birthYear.toIntOrNull()
         if (y == null) {
             null
         } else {
             runCatching {
-                java.time.LocalDate.of(y, userProfile.birthMonth, userProfile.birthDay)
+                java.time.LocalDate.of(y, effectiveUserProfile.birthMonth, effectiveUserProfile.birthDay)
                     .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG))
             }.getOrNull()
         }
     }
-    val birthTimeKnown = !userProfile.hasUnknownBirthTime()
+    val birthTimeKnown = !effectiveUserProfile.hasUnknownBirthTime()
     val missingBirthDetails: List<String> = buildList {
         if (birthDateText == null) add("date of birth")
         if (!birthTimeKnown) add("birth time")
-        if (userProfile.birthPlace.isBlank()) add("birth place")
+        if (effectiveUserProfile.birthPlace.isBlank()) add("birth place")
     }
     var showCompatibilityOverlay by remember { mutableStateOf(false) }
+    var showSavedCompatibilityOverlay by remember { mutableStateOf(false) }
     var showJournalOverlay by remember { mutableStateOf(false) }
     // Re-read when an overlay closes, so a reading saved or an entry written there is counted.
-    val savedCompatibilityCount = remember(showCompatibilityOverlay) {
+    val savedCompatibilityCount = remember(showCompatibilityOverlay, showSavedCompatibilityOverlay) {
         runCatching { CompatibilityReportService.loadReports(context).size }.getOrDefault(0)
     }
     val journalEntryCount = remember(showJournalOverlay) {
@@ -275,10 +279,12 @@ fun ProfileScreen(
         selectedHouse != null ||
         showPlacements ||
         showCompatibilityOverlay ||
+        showSavedCompatibilityOverlay ||
         showJournalOverlay
 
     BackHandler(enabled = hasActiveProfileOverlay) {
         when {
+            showSavedCompatibilityOverlay -> showSavedCompatibilityOverlay = false
             showCompatibilityOverlay -> showCompatibilityOverlay = false
             showJournalOverlay -> showJournalOverlay = false
             selectedPlanet != null -> selectedPlanet = null
@@ -294,8 +300,7 @@ fun ProfileScreen(
         }
     }
 
-    val isDarkProfile = OrbitaraTheme.colors.isDark
-    Box(modifier = modifier.fillMaxSize().background(if (!isDarkProfile) OrbitaraTheme.colors.canvas else Color.Transparent)) {
+    Box(modifier = modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
         com.orbitara.astrology.ui.components.sky.EngravedSky(
             plate = com.orbitara.astrology.ui.components.sky.SkyPlate.CASSIOPEIA,
             placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderEnd,
@@ -408,9 +413,9 @@ fun ProfileScreen(
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = userProfile.name.ifBlank { "Add your name" },
+                            text = effectiveUserProfile.name.ifBlank { "Add your name" },
                             style = OrbitaraRitual.copy(fontSize = 30.sp, lineHeight = 36.sp),
-                            color = if (userProfile.name.isBlank()) tc.inkMuted else tc.ink,
+                            color = if (effectiveUserProfile.name.isBlank()) tc.inkMuted else tc.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
@@ -515,12 +520,12 @@ fun ProfileScreen(
                     )
                     ProfileRow(
                         title = "Time of birth",
-                        value = if (birthTimeKnown) userProfile.birthTime.trim() else "Not added",
+                        value = if (birthTimeKnown) effectiveUserProfile.birthTime.trim() else "Not added",
                         onClick = { showFixedBirthDetailsAlert = true },
                     )
                     ProfileRow(
                         title = "Place of birth",
-                        value = userProfile.birthPlace.trim().ifEmpty { "Not added" },
+                        value = effectiveUserProfile.birthPlace.trim().ifEmpty { "Not added" },
                         onClick = { showFixedBirthDetailsAlert = true },
                     )
                     if (missingBirthDetails.isNotEmpty()) {
@@ -832,14 +837,23 @@ fun ProfileScreen(
                         title = "Your library",
                         caption = "Readings and reports you have saved.",
                     )
+                    val savedReports = remember(showCompatibilityOverlay, showSavedCompatibilityOverlay) {
+                        CompatibilityReportService.loadReports(context)
+                    }
                     ProfileRow(
                         title = "Compatibility readings",
-                        value = when (savedCompatibilityCount) {
+                        value = when (savedReports.size) {
                             0 -> "None yet"
                             1 -> "1 saved"
-                            else -> "$savedCompatibilityCount saved"
+                            else -> "${savedReports.size} saved"
                         },
-                        onClick = { showCompatibilityOverlay = true },
+                        onClick = {
+                            if (savedReports.isEmpty()) {
+                                showCompatibilityOverlay = true
+                            } else {
+                                showSavedCompatibilityOverlay = true
+                            }
+                        },
                     )
                     val yourPerson by com.orbitara.astrology.data.partner.YourPerson.current
                     ProfileRow(
@@ -879,7 +893,7 @@ fun ProfileScreen(
                     ProfileSectionHeader(title = "Membership")
                     ProfileRow(
                         title = if (isPremiumMember) "Orbitara Pro" else "Free plan",
-                        subtitle = if (isPremiumMember) "Manage or cancel in Google Play" else "Upgrade to Pro",
+                        subtitle = if (isPremiumMember) "Manage or cancel your subscription" else "Upgrade to Pro",
                         value = if (isPremiumMember) "Active" else null,
                         onClick = {
                             if (isPremiumMember) {
@@ -922,26 +936,6 @@ fun ProfileScreen(
                             onClick = { showCompatibilityOverlay = true },
                         )
                     }
-                    ProfileRow(
-                        title = "Restore purchases",
-                        subtitle = "Bring back anything bought on this Google account",
-                        showChevron = false,
-                        onClick = {
-                            val billing = SubscriptionManager.billingManager
-                            if (billing != null) {
-                                billing.refreshEntitlements()
-                                OrbitaraToastController.showSuccess(
-                                    "Checking Google Play",
-                                    "Anything you own will reappear in a moment.",
-                                )
-                            } else {
-                                OrbitaraToastController.showWarning(
-                                    "Google Play is not available",
-                                    "Try again when you are online.",
-                                )
-                            }
-                        },
-                    )
                     ProfileRow(
                         title = "Invite friends",
                         subtitle = "You both get ${ReferralManager.rewardQuestions} free questions",
@@ -1045,25 +1039,22 @@ fun ProfileScreen(
     // an action, rather than a refusal.
     if (showFixedBirthDetailsAlert) {
         BirthDetailsEditorDialog(
-            userProfile = userProfile,
+            userProfile = effectiveUserProfile,
             onDismiss = { showFixedBirthDetailsAlert = false },
             onSave = { day, month, year, time, place ->
-                // saveProfile already clears the chart cache, deletes the server-side
-                // natalChart document and re-syncs, so a corrected date cannot leave a
-                // chart computed from the old one behind.
-                UserManager.saveProfile(
-                    context,
-                    userProfile.copy(
-                        birthDay = day,
-                        birthMonth = month,
-                        birthYear = year,
-                        birthTime = time,
-                        birthPlace = place,
-                        zodiacSign = if (month in 1..12 && day in 1..31) {
-                            com.orbitara.astrology.data.getZodiacByMonth(month, day)
-                        } else null,
-                    )
+                val newZodiac = if (month in 1..12 && day in 1..31) {
+                    com.orbitara.astrology.data.getZodiacByMonth(month, day)
+                } else null
+                val updated = effectiveUserProfile.copy(
+                    birthDay = day,
+                    birthMonth = month,
+                    birthYear = year,
+                    birthTime = time,
+                    birthPlace = place,
+                    zodiacSign = newZodiac,
                 )
+                localProfile = updated
+                UserManager.saveProfile(context, updated)
                 AnalyticsManager.logFeatureUsed("birth_details_corrected")
                 showFixedBirthDetailsAlert = false
                 birthDetailsSavedNotice = true
@@ -1072,10 +1063,6 @@ fun ProfileScreen(
     }
 
     // Confirmation that the correction landed, and that readings will refresh.
-    //
-    // Needed because the change is not visible on this screen until the profile propagates
-    // up through the navigation key, which takes a moment. Without it the dialog closes and
-    // nothing appears to have happened, which reads as a failed save.
     if (birthDetailsSavedNotice) {
         AlertDialog(
             onDismissRequest = { birthDetailsSavedNotice = false },
@@ -1083,8 +1070,7 @@ fun ProfileScreen(
             title = { Text("Birth details updated", color = LabelPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    text = "Your chart is being recalculated. Today's reading and your " +
-                        "natal chart will refresh the next time you open them.",
+                    text = "Your birth details have been updated. Your chart and daily horoscope have been refreshed.",
                     color = LabelSecondary,
                     style = MaterialTheme.typography.bodyMedium,
                     lineHeight = 20.sp
@@ -1099,7 +1085,7 @@ fun ProfileScreen(
     }
 
     if (showEditNameDialog) {
-        var editedName by remember(userProfile.name) { mutableStateOf(userProfile.name) }
+        var editedName by remember(effectiveUserProfile.name) { mutableStateOf(effectiveUserProfile.name) }
         AlertDialog(
             onDismissRequest = { showEditNameDialog = false },
             containerColor = SystemDarkElevated,
@@ -1145,8 +1131,10 @@ fun ProfileScreen(
                 TextButton(
                     onClick = {
                         val trimmed = editedName.trim()
-                        if (trimmed.isNotEmpty() && trimmed != userProfile.name) {
-                            UserManager.saveProfile(context, userProfile.copy(name = trimmed))
+                        if (trimmed.isNotEmpty() && trimmed != effectiveUserProfile.name) {
+                            val updated = effectiveUserProfile.copy(name = trimmed)
+                            localProfile = updated
+                            UserManager.saveProfile(context, updated)
                             AnalyticsManager.logFeatureUsed("name_updated")
                         }
                         showEditNameDialog = false
@@ -1599,13 +1587,28 @@ fun ProfileScreen(
             // ExploreToolPage blocks touches to the page underneath on its own.
             ExploreToolPage(title = "Compatibility", onClose = { showCompatibilityOverlay = false }) {
                 CompatibilityMatcher(
-                    userProfile = userProfile,
+                    userProfile = effectiveUserProfile,
                     onNavigateToAsk = {
                         showCompatibilityOverlay = false
                         onNavigateToAsk()
                     },
                 )
             }
+        }
+
+        AnimatedVisibility(
+            visible = showSavedCompatibilityOverlay,
+            enter = slideInVertically(initialOffsetY = { it / 8 }) + fadeIn(),
+            exit = slideOutVertically(targetOffsetY = { it / 8 }) + fadeOut(),
+        ) {
+            SavedCompatibilityScreen(
+                userProfile = effectiveUserProfile,
+                onClose = { showSavedCompatibilityOverlay = false },
+                onAddNewReading = {
+                    showSavedCompatibilityOverlay = false
+                    showCompatibilityOverlay = true
+                },
+            )
         }
 
         AnimatedVisibility(
@@ -2211,29 +2214,24 @@ private fun BirthDetailsEditorDialog(
 
     val dayInt = day.toIntOrNull() ?: 0
     val monthInt = month.toIntOrNull() ?: 0
-    val yearInt = year.toIntOrNull() ?: 0
+    val rawYearInt = year.toIntOrNull() ?: 0
+    val fullYearInt = if (rawYearInt in 20..99 && year.length <= 2) 1900 + rawYearInt
+        else if (rawYearInt in 0..19 && year.length == 2) 2000 + rawYearInt
+        else rawYearInt
 
     // A real calendar date, not three numbers in plausible ranges.
-    val isDateValid = remember(dayInt, monthInt, yearInt) {
-        if (yearInt < 1900 || yearInt > java.time.LocalDate.now().year) {
+    val isDateValid = remember(dayInt, monthInt, fullYearInt) {
+        if (fullYearInt < 1900 || fullYearInt > java.time.LocalDate.now().year) {
             false
         } else {
             try {
-                java.time.LocalDate.of(yearInt, monthInt, dayInt)
+                java.time.LocalDate.of(fullYearInt, monthInt, dayInt)
                 true
             } catch (e: Exception) {
                 false
             }
         }
     }
-
-    // Only offer to save something that differs. An unchanged "save" would still clear the
-    // chart cache and delete the server-side chart document for no reason.
-    val hasChanges = dayInt != userProfile.birthDay ||
-        monthInt != userProfile.birthMonth ||
-        year != userProfile.birthYear ||
-        time != userProfile.birthTime ||
-        place != userProfile.birthPlace
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -2285,12 +2283,11 @@ private fun BirthDetailsEditorDialog(
                     )
                 }
 
-                // Says which value is wrong rather than only disabling the button. A greyed
-                // Save with no explanation is the most common way a form dead-ends.
-                if (day.isNotEmpty() && month.isNotEmpty() && year.length == 4 && !isDateValid) {
+                // Says which value is wrong rather than only disabling the button.
+                if (day.isNotEmpty() && month.isNotEmpty() && year.isNotEmpty() && !isDateValid) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "That is not a real date. Check the day and month.",
+                        text = "That is not a real date. Check the day, month, and year.",
                         style = MaterialTheme.typography.labelSmall,
                         color = DestructiveRed,
                     )
@@ -2328,12 +2325,12 @@ private fun BirthDetailsEditorDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = isDateValid && hasChanges,
-                onClick = { onSave(dayInt, monthInt, year, time.trim(), place.trim()) }
+                enabled = isDateValid,
+                onClick = { onSave(dayInt, monthInt, fullYearInt.toString(), time.trim(), place.trim()) }
             ) {
                 Text(
                     text = "Save",
-                    color = if (isDateValid && hasChanges) AccentGold else LabelQuaternary,
+                    color = if (isDateValid) AccentGold else LabelQuaternary,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -2600,4 +2597,262 @@ private fun joinWithAnd(items: List<String>): String = when (items.size) {
     0 -> ""
     1 -> items[0]
     else -> items.dropLast(1).joinToString(", ") + " and " + items.last()
+}
+
+@Composable
+private fun SavedCompatibilityScreen(
+    userProfile: UserProfile,
+    onClose: () -> Unit,
+    onAddNewReading: () -> Unit,
+) {
+    val context = LocalContext.current
+    val c = rememberTodayColors()
+    val haptic = rememberHapticFeedback()
+    var savedReports by remember {
+        mutableStateOf(CompatibilityReportService.loadReports(context))
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(OrbitaraTheme.colors.canvas)
+            .blockTouchesBelow(),
+    ) {
+        com.orbitara.astrology.ui.components.sky.EngravedSky(
+            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.ARGO,
+            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.Low,
+            intensity = 0.5f,
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
+            // Header Bar with Back button, Title, and Right Plus (+) Icon
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = c.ink,
+                    )
+                }
+                Text(
+                    text = "Compatibility readings",
+                    style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
+                    color = c.ink,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp),
+                )
+                // Plus (+) icon in the top right corner
+                IconButton(
+                    onClick = {
+                        haptic.play(HapticFeedbackType.Medium)
+                        onAddNewReading()
+                    },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(c.ink.copy(alpha = 0.08f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "New compatibility reading",
+                            tint = c.ink,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            if (savedReports.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = "No saved readings yet",
+                        style = OrbitaraRitual.copy(fontSize = 20.sp),
+                        color = c.ink,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Match your chart with someone to see chemistry, trust, and your keepsake PDF report.",
+                        style = TodayBody,
+                        color = c.inkSecondary,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(modifier = Modifier.height(24.dp))
+                    TodayPrimaryPill(
+                        text = "Calculate compatibility",
+                        onClick = onAddNewReading,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp),
+                    contentPadding = PaddingValues(bottom = 120.dp),
+                ) {
+                    item {
+                        Text(
+                            text = "SAVED REPORTS & KEEPSAKE PDFS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = c.inkMuted,
+                            letterSpacing = 1.2.sp,
+                            modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
+                        )
+                    }
+
+                    items(savedReports, key = { "${it.partnerName}_${it.generatedAt}" }) { report ->
+                        SavedCompatibilityReportRow(
+                            report = report,
+                            onOpen = {
+                                val parts = report.partnerBirthDate.split(" ")
+                                val pDay = parts.firstOrNull()?.toIntOrNull() ?: 1
+                                val monthsList = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+                                val pMonthName = parts.getOrNull(1) ?: "Jan"
+                                val idx = monthsList.indexOfFirst { pMonthName.startsWith(it, ignoreCase = true) }.coerceAtLeast(0)
+                                val pYear = parts.getOrNull(2)?.toIntOrNull() ?: 2000
+                                CompatibilityReportSubject.set(report.partnerName, pDay, idx + 1, pYear)
+                                SubscriptionManager.showCompatibilityPaywall.value = true
+                            },
+                            onDelete = {
+                                CompatibilityReportService.deleteReport(context, report)
+                                savedReports = CompatibilityReportService.loadReports(context)
+                                if (savedReports.isEmpty()) {
+                                    onAddNewReading()
+                                }
+                            },
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(20.dp))
+                        TodaySecondaryPill(
+                            text = "+ New compatibility reading",
+                            onClick = onAddNewReading,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedCompatibilityReportRow(
+    report: SavedReport,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val c = rememberTodayColors()
+    val dateStr = remember(report.generatedAt) {
+        if (report.generatedAt > 0) {
+            java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.getDefault())
+                .format(java.util.Date(report.generatedAt))
+        } else ""
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(c.ink.copy(alpha = 0.04f))
+            .border(1.dp, c.hairline, RoundedCornerShape(16.dp))
+            .clickable(onClick = onOpen)
+            .padding(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${report.userName.ifBlank { "You" }} & ${report.partnerName.ifBlank { "Partner" }}",
+                    style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+                    color = c.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "${report.userSign} + ${report.partnerSign} · ${report.aspect}" +
+                        if (dateStr.isNotBlank()) " · $dateStr" else "",
+                    style = TodayCaption.copy(fontSize = 12.sp),
+                    color = c.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(c.gold.copy(alpha = 0.15f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = "PDF REPORT",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
+                            color = c.gold,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Tap to view & export",
+                        style = TodayCaption.copy(fontSize = 11.sp),
+                        color = c.inkSecondary,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = "${report.overall}",
+                    style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 28.sp),
+                    color = c.gold,
+                )
+                Text(
+                    text = "SCORE",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 1.sp),
+                    color = c.inkMuted,
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Delete report",
+                    tint = c.inkMuted.copy(alpha = 0.6f),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
 }
