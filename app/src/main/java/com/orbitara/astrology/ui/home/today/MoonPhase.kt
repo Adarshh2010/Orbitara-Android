@@ -344,13 +344,8 @@ fun MoonCard(
  */
 @Composable
 private fun MoonWindow(sky: LocalMoonSky) {
-    val c = rememberTodayColors()
     val fraction = sky.illuminatedFraction.toFloat()
-    if (c.isDark) {
-        MoonPhaseDisc(illuminatedFraction = fraction, isWaxing = sky.isWaxing, size = 104.dp)
-    } else {
-        EngravedMoonDisc(illuminatedFraction = fraction, isWaxing = sky.isWaxing, size = 104.dp)
-    }
+    MoonPhaseDisc(illuminatedFraction = fraction, isWaxing = sky.isWaxing, size = 104.dp)
 }
 
 /** Where tonight falls in the 29.5-day cycle: new → full → new. */
