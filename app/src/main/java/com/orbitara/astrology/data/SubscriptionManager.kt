@@ -666,9 +666,9 @@ object SubscriptionManager {
                     prefs.getBoolean("${scope}__$KEY_FORECAST_2027_UNLOCKED", false)
                 }.getOrDefault(false)
 
-                deepAnalysisEnabled.value = runCatching {
-                    prefs.getBoolean("${scope}__$KEY_DEEP_ANALYSIS", false)
-                }.getOrDefault(false)
+                // Never restored: Deep Reading starts off in every session and on every visit
+                // to Ask; only a tap on the switch turns it on.
+                deepAnalysisEnabled.value = false
 
                 loadedScope = scope
             }

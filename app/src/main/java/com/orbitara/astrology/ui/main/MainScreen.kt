@@ -66,6 +66,12 @@ fun MainScreen(
 
     var isProgrammaticScroll by remember { mutableStateOf(false) }
 
+    // Deep Reading is off every time the reader arrives on a tab, by swipe or by tap. Only a
+    // tap on the switch in the Ask header turns it on (Pro only; a free tap opens the paywall).
+    LaunchedEffect(pagerState.currentPage) {
+        SubscriptionManager.setDeepAnalysisEnabled(false)
+    }
+
     // Synchronize manual pager swipe gestures to selected destination & analytics
     LaunchedEffect(pagerState.currentPage) {
         if (isProgrammaticScroll) return@LaunchedEffect

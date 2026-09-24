@@ -12,16 +12,16 @@ test('daily horoscope is written by GPT-4o for everyone', () => {
   assert.equal(pricing.DEEP_MODEL, 'openai/gpt-4o');
 });
 
-test('free readers get GPT-4o for their first ten questions, then GPT-4o mini', () => {
-  assert.equal(pricing.FREE_WELCOME_PREMIUM_READINGS, 10);
+test('Ask model follows the Deep Reading switch: Pro + deep -> GPT-4o, else GPT-4o mini', async () => {
   assert.equal(pricing.STANDARD_MODEL, 'openai/gpt-4o-mini');
-});
-
-test('pro questions 1-10 of the day are GPT-4o, 11+ GPT-4o mini', async () => {
-  const q10 = await resolveModelForUser({ uid: 'p', isPremium: true, dailyCount: 10 });
-  const q11 = await resolveModelForUser({ uid: 'p', isPremium: true, dailyCount: 11 });
-  assert.equal(q10.modelId, pricing.DEEP_MODEL);
-  assert.equal(q11.modelId, pricing.STANDARD_MODEL);
+  const proDeep = await resolveModelForUser({ uid: 'p', isPremium: true, deep: true, dailyCount: 25 });
+  const proPlain = await resolveModelForUser({ uid: 'p', isPremium: true, deep: false, dailyCount: 1 });
+  const freeDeep = await resolveModelForUser({ uid: 'f', isPremium: false, deep: true });
+  const freePlain = await resolveModelForUser({ uid: 'f', isPremium: false });
+  assert.equal(proDeep.modelId, pricing.DEEP_MODEL);
+  assert.equal(proPlain.modelId, pricing.STANDARD_MODEL);
+  assert.equal(freeDeep.modelId, pricing.STANDARD_MODEL, 'a free account can never reach GPT-4o through Ask');
+  assert.equal(freePlain.modelId, pricing.STANDARD_MODEL);
 });
 
 test('Gemini follow-ups replace the model\'s, evidence is kept', () => {

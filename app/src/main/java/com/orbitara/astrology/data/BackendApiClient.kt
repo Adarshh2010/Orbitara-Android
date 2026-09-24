@@ -120,7 +120,7 @@ object BackendApiClient {
      * a full planet-position chart at a few KB.
      */
     private const val MAX_RESPONSE_BYTES = 1 * 1024 * 1024
-    private const val MAX_SYSTEM_OVERRIDE_CHARS = 12_000
+    private const val MAX_SYSTEM_OVERRIDE_CHARS = 20_000
 
     /**
      * Read at most [MAX_RESPONSE_BYTES] from a response body.
@@ -214,7 +214,10 @@ object BackendApiClient {
             }
 
         if (!isBackendAvailable()) {
-            val direct = fallbackToDirectGemini(prompt, boundedSystemOverride)
+            // Only a developer build without a backend URL may talk to Gemini directly. A real
+            // build always goes through the server, so a broken server shows as broken instead
+            // of being papered over by a different model with none of the reader's context rules.
+            val direct = if (BuildConfig.DEBUG) fallbackToDirectGemini(prompt, boundedSystemOverride) else null
             if (direct != null) return@withContext direct
             if (surfaceErrors) {
                 throw AskNetworkException(IllegalStateException("BACKEND_URL is not configured"))
@@ -256,20 +259,31 @@ object BackendApiClient {
         // it also spends the daily rate-limit budget and shows the user a network error for what
         // is really a missing account.
         if (surfaceErrors && FirebaseAuthTokenProvider.token() == null) {
-            val direct = fallbackToDirectGemini(prompt, boundedSystemOverride)
-            if (direct != null) return@withContext direct
             throw AskSignInRequiredException()
         }
 
-        val request = Request.Builder()
+        suspend fun buildRequest(body: JSONObject) = Request.Builder()
             .url("$BACKEND_URL/ask")
             .withStandardHeaders()
             .addHeader("content-type", "application/json")
-            .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
         try {
-            client.newCall(request).execute().use { response ->
+            var call = client.newCall(buildRequest(jsonBody)).execute()
+            // A server deployed before the context limit was raised answers 400 "Context too
+            // long" above 12,000 characters. Retry once at that size: the answer rules and the
+            // reader's details sit first in the context, so only persona text is trimmed.
+            if (call.code == 400 && (boundedSystemOverride?.length ?: 0) > 12_000) {
+                val peek = runCatching { call.peekBody(2048).string() }.getOrDefault("")
+                if (peek.contains("Context too long", ignoreCase = true)) {
+                    call.close()
+                    AnalyticsManager.logBreadcrumb("ask /ask 400 context too long; retrying at 12000")
+                    jsonBody.put("systemOverride", boundedSystemOverride!!.take(12_000))
+                    call = client.newCall(buildRequest(jsonBody)).execute()
+                }
+            }
+            call.use { response ->
                 val responseBody = response.body?.let(::readBounded)
                 val json = responseBody?.let { runCatching { JSONObject(it) }.getOrNull() }
                 json?.optJSONObject("account")?.let(::applyAccountState)
@@ -278,9 +292,7 @@ object BackendApiClient {
                 when (response.code) {
                     403 -> throw PremiumRequiredException()
                     401 -> {
-                        AnalyticsManager.logBreadcrumb("ask /ask http=401")
-                        val direct = fallbackToDirectGemini(prompt, boundedSystemOverride)
-                        if (direct != null) return@withContext direct
+                        AnalyticsManager.logBreadcrumb("ask /ask http=401 ${backendError ?: ""}")
                         if (surfaceErrors) throw AskAuthConfigurationException(401, backendError)
                         return@withContext null
                     }
@@ -293,24 +305,23 @@ object BackendApiClient {
                         }
                         throw AskClientRequestException(response.code, backendError)
                     }
-                    return@withContext fallbackToDirectGemini(prompt, boundedSystemOverride)
+                    return@withContext null
                 }
                 val answer = json?.optString("responseText", "")?.takeIf { it.isNotBlank() }
-                if (answer != null) return@withContext answer
-                val direct = fallbackToDirectGemini(prompt, boundedSystemOverride)
-                if (direct != null) return@withContext direct
+                if (answer != null) {
+                    json?.optString("model")?.takeIf { it.isNotBlank() }?.let {
+                        AnalyticsManager.logBreadcrumb("ask answered by $it (deep=$deepAnalysis)")
+                    }
+                    return@withContext answer
+                }
                 if (surfaceErrors) throw AskUpstreamException(502, "Empty response from /ask")
                 return@withContext null
             }
         } catch (e: PremiumRequiredException) {
             throw e
         } catch (e: AskBackendException) {
-            val direct = fallbackToDirectGemini(prompt, boundedSystemOverride)
-            if (direct != null) return@withContext direct
             throw e
         } catch (e: Exception) {
-            val direct = fallbackToDirectGemini(prompt, boundedSystemOverride)
-            if (direct != null) return@withContext direct
             if (surfaceErrors) throw AskNetworkException(e)
             return@withContext null
         }
