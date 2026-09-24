@@ -16,6 +16,7 @@ object UserManager {
     private val _profileFlow = MutableStateFlow<UserProfile?>(null)
     val profileFlow = _profileFlow.asStateFlow()
     private const val PREFS_NAME = "cosmic_prefs"
+    private const val PREFS_MIRROR_NAME = "cosmic_prefs_mirror"
     private const val KEY_NAME = "profile_name"
     private const val KEY_BIRTH_DAY = "profile_birth_day"
     private const val KEY_BIRTH_MONTH = "profile_birth_month"
@@ -115,6 +116,25 @@ object UserManager {
             if (profile.longitude != null) putFloat(KEY_LONGITUDE, profile.longitude.toFloat()) else remove(KEY_LONGITUDE)
             apply()
         }
+        // Mirror copy in plain prefs to prevent Keystore corruption/upgrade wipes
+        runCatching {
+            context.getSharedPreferences(PREFS_MIRROR_NAME, Context.MODE_PRIVATE).edit().apply {
+                putString(KEY_NAME, normalizeName(profile.name))
+                putInt(KEY_BIRTH_DAY, profile.birthDay)
+                putInt(KEY_BIRTH_MONTH, profile.birthMonth)
+                putString(KEY_BIRTH_YEAR, profile.birthYear)
+                putString(KEY_BIRTH_TIME, profile.birthTime)
+                putString(KEY_BIRTH_PLACE, profile.birthPlace)
+                putString(KEY_GENDER, profile.gender)
+                putString(KEY_AVATAR_ID, profile.avatarId)
+                putString(KEY_PROF_STATUS, profile.professionalStatus)
+                putString(KEY_CORE_FOCUS, profile.coreFocus)
+                if (profile.lifeScore in 0..10) putInt(KEY_LIFE_SCORE, profile.lifeScore)
+                if (profile.latitude != null) putFloat(KEY_LATITUDE, profile.latitude.toFloat()) else remove(KEY_LATITUDE)
+                if (profile.longitude != null) putFloat(KEY_LONGITUDE, profile.longitude.toFloat()) else remove(KEY_LONGITUDE)
+                apply()
+            }
+        }
         ChartCacheManager.clearCache(context)
         FirebaseAuth.getInstance().currentUser?.uid?.let { uid ->
             FirebaseFirestore.getInstance().collection("users").document(uid)
@@ -125,8 +145,20 @@ object UserManager {
     }
 
     fun loadProfile(context: Context): UserProfile? = runCatching {
-        val prefs = getPrefs(context)
-        val name = runCatching { prefs.getString(KEY_NAME, null) }.getOrNull() ?: return@runCatching null
+        var prefs = getPrefs(context)
+        var name = runCatching { prefs.getString(KEY_NAME, null) }.getOrNull()
+        
+        // If encrypted prefs failed or were cleared by a Keystore reset, recover from mirror
+        if (name.isNullOrBlank()) {
+            val mirror = context.getSharedPreferences(PREFS_MIRROR_NAME, Context.MODE_PRIVATE)
+            val mirrorName = runCatching { mirror.getString(KEY_NAME, null) }.getOrNull()
+            if (!mirrorName.isNullOrBlank()) {
+                prefs = mirror
+                name = mirrorName
+            } else {
+                return@runCatching null
+            }
+        }
         
         val birthDay = runCatching { prefs.getInt(KEY_BIRTH_DAY, 0) }.getOrDefault(0)
         val birthMonth = runCatching { prefs.getInt(KEY_BIRTH_MONTH, 0) }.getOrDefault(0)
