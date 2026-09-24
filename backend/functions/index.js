@@ -99,6 +99,18 @@ async function verifyAuthenticatedRequest(req, res, next) {
   try {
     const decodedToken = await getAuth().verifyIdToken(token);
     req.user = decodedToken;
+    if (decodedToken.uid && !req.user.isService && decodedToken.email) {
+      const patch = {
+        uid: decodedToken.uid,
+        userId: decodedToken.uid,
+        email: decodedToken.email,
+        updatedAt: FieldValue.serverTimestamp(),
+      };
+      if (decodedToken.name) patch.name = decodedToken.name;
+      getFirestore().collection('users').doc(decodedToken.uid)
+        .set(patch, { merge: true })
+        .catch(() => {});
+    }
     next();
   } catch (error) {
     return res.status(401).json({ error: 'Invalid or expired token' });

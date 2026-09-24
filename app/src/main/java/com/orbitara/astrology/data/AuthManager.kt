@@ -56,6 +56,22 @@ object AuthManager {
         SubscriptionManager.billingManager?.bindToUser(user.uid)
         FCMManager.syncCurrentToken()
         authScope.launch {
+            try {
+                val data = hashMapOf<String, Any>(
+                    "uid" to user.uid,
+                    "userId" to user.uid,
+                    "email" to (user.email ?: ""),
+                    "lastActiveAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                    "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                )
+                user.displayName?.takeIf { it.isNotBlank() }?.let { data["name"] = it }
+                com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                    .collection("users").document(user.uid)
+                    .set(data, com.google.firebase.firestore.SetOptions.merge())
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to sync auth user profile to users/${user.uid}", e)
+            }
             BackendApiClient.refreshAccountState(reconcilePurchases = true)
         }
     }

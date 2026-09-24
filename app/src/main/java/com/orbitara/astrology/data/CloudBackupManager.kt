@@ -158,6 +158,28 @@ object CloudBackupManager {
                 .set(backupData)
                 .await()
 
+            // Also keep root users/{uid} document updated with identity & stats so the
+            // dashboard / console displays email, name, streak, pro, and credits like Supabase.
+            val rootDocData = hashMapOf<String, Any>(
+                "uid" to user.uid,
+                "userId" to user.uid,
+                "email" to (user.email ?: ""),
+                "streak" to streak,
+                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+            )
+            user.displayName?.takeIf { it.isNotBlank() }?.let { rootDocData["name"] = it }
+            if (profile != null) {
+                rootDocData["name"] = profile.name
+                rootDocData["zodiacSign"] = profile.zodiacSign?.name ?: ""
+                rootDocData["gender"] = profile.gender
+                rootDocData["birthDate"] = "${profile.birthYear}-${profile.birthMonth.toString().padStart(2, '0')}-${profile.birthDay.toString().padStart(2, '0')}"
+                rootDocData["birthPlace"] = profile.birthPlace
+            }
+
+            firestore.collection("users").document(user.uid)
+                .set(rootDocData, com.google.firebase.firestore.SetOptions.merge())
+                .await()
+
             true
         } catch (e: Exception) {
             Log.w(TAG, "Cloud sync failed", e)

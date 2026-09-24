@@ -97,12 +97,15 @@ async function reconcileRevenueCatUser(uid) {
 
   // We run this first to ensure doc exists
   await db.runTransaction(async (t) => {
-    await initializeUserDocSafe(t, userRef);
+    const existing = await initializeUserDocSafe(t, userRef);
+    const manualProActive = existing.manualPro === true || existing.premiumProductId === 'admin_override';
+    const effectiveIsPro = isPro || manualProActive;
+
     t.update(userRef, {
-      isPremium: isPro,
-      premiumExpiresAtMs: Number.isFinite(premiumExpiresAtMs) ? premiumExpiresAtMs : 0,
-      premiumProductId,
-      premiumPlan,
+      isPremium: effectiveIsPro,
+      premiumExpiresAtMs: manualProActive ? (existing.premiumExpiresAtMs || 0) : (Number.isFinite(premiumExpiresAtMs) ? premiumExpiresAtMs : 0),
+      premiumProductId: manualProActive ? (existing.premiumProductId || 'admin_override') : premiumProductId,
+      premiumPlan: manualProActive ? (existing.premiumPlan || 'admin_override') : premiumPlan,
       updatedAt: FieldValue.serverTimestamp()
     });
   });
