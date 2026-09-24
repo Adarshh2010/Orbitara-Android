@@ -92,42 +92,25 @@ object AuthManager {
         if (cleanEmail.isBlank() || password.isBlank()) {
             return AuthResult.Error("Please enter both your email and password.")
         }
-
-        // Check if user exists in Firebase Auth before attempting sign in
-        try {
-            val methods = auth.fetchSignInMethodsForEmail(cleanEmail).await().signInMethods
-            if (methods.isNullOrEmpty()) {
-                return AuthResult.Error("No account found with this email. Please sign up first.")
-            }
-        } catch (e: Exception) {
-            // In case email enumeration protection is on, fall through to signInWithEmailAndPassword
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+            return AuthResult.Error(BAD_EMAIL)
         }
 
-        return suspendCancellableCoroutine { continuation ->
-            auth.signInWithEmailAndPassword(cleanEmail, password)
-                .addOnSuccessListener {
-                    if (!continuation.isActive) return@addOnSuccessListener
-                    val user = auth.currentUser
-                    if (user != null) {
-                        AnalyticsManager.logLogin("email")
-                        onAuthenticated(user)
-                        continuation.resume(AuthResult.Success)
-                    } else {
-                        continuation.resume(AuthResult.Error("Authentication succeeded but no user is available. Please try again."))
-                    }
-                }
-                .addOnFailureListener { e ->
-                    if (!continuation.isActive) return@addOnFailureListener
-                    Log.e(TAG, "Email sign-in failed", e)
-                    val message = when (e) {
-                        is FirebaseAuthInvalidUserException ->
-                            "No account found with this email. Please sign up first."
-                        is FirebaseAuthInvalidCredentialsException ->
-                            "Incorrect password. If you signed up with Google, use 'Continue with Google' instead."
-                        else -> e.message ?: "Authentication failed"
-                    }
-                    continuation.resume(AuthResult.Error(message))
-                }
+        // No fetchSignInMethodsForEmail pre-check. With Firebase's email-enumeration
+        // protection (on by default for new projects) it always returns an empty list,
+        // which told every real user "no account found". Firebase's own answer is the truth.
+        return try {
+            auth.signInWithEmailAndPassword(cleanEmail, password).await()
+            val user = auth.currentUser
+                ?: return AuthResult.Error(GENERIC_EMAIL_ERROR)
+            AnalyticsManager.logLogin("email")
+            onAuthenticated(user)
+            AuthResult.Success
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Email sign-in failed", e)
+            AuthResult.Error(describeEmailError(e, isSignup = false))
         }
     }
 
@@ -136,55 +119,55 @@ object AuthManager {
         if (cleanEmail.isBlank() || password.isBlank()) {
             return AuthResult.Error("Please enter both your email and password.")
         }
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+            return AuthResult.Error(BAD_EMAIL)
+        }
         if (password.length < 6) {
             return AuthResult.Error("Please choose a stronger password with at least 6 characters.")
         }
 
-        // Pre-check if email already exists
-        try {
-            val methods = auth.fetchSignInMethodsForEmail(cleanEmail).await().signInMethods
-            if (!methods.isNullOrEmpty()) {
-                return AuthResult.Error("An account with this email already exists. Please log in instead.")
-            }
-        } catch (e: Exception) {
-            // Proceed to creation which will catch collisions
-        }
-
-        return suspendCancellableCoroutine { continuation ->
+        return try {
             val anonymousUser = auth.currentUser?.takeIf { it.isAnonymous }
-            val task = if (anonymousUser != null) {
-                anonymousUser.linkWithCredential(
-                    EmailAuthProvider.getCredential(cleanEmail, password)
-                )
+            if (anonymousUser != null) {
+                // Upgrading the anonymous session keeps the questions already used.
+                anonymousUser.linkWithCredential(EmailAuthProvider.getCredential(cleanEmail, password)).await()
             } else {
-                auth.createUserWithEmailAndPassword(cleanEmail, password)
+                auth.createUserWithEmailAndPassword(cleanEmail, password).await()
             }
-
-            task
-                .addOnSuccessListener {
-                    if (!continuation.isActive) return@addOnSuccessListener
-                    val user = auth.currentUser
-                    if (user != null) {
-                        AnalyticsManager.logSignUp("email")
-                        onAuthenticated(user)
-                        continuation.resume(AuthResult.Success)
-                    } else {
-                        continuation.resume(AuthResult.Error("Account created but sign-in did not complete. Please log in."))
-                    }
-                }
-                .addOnFailureListener { e ->
-                    if (!continuation.isActive) return@addOnFailureListener
-                    Log.e(TAG, "Email sign-up failed", e)
-                    val message = when (e) {
-                        is FirebaseAuthUserCollisionException ->
-                            "An account with this email already exists. Please log in instead."
-                        is FirebaseAuthWeakPasswordException ->
-                            "Please choose a stronger password with at least 6 characters."
-                        else -> e.message ?: "Signup failed"
-                    }
-                    continuation.resume(AuthResult.Error(message))
-                }
+            val user = auth.currentUser
+                ?: return AuthResult.Error("Your account was created. Please log in to continue.")
+            AnalyticsManager.logSignUp("email")
+            onAuthenticated(user)
+            AuthResult.Success
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Email sign-up failed", e)
+            AuthResult.Error(describeEmailError(e, isSignup = true))
         }
+    }
+
+    private const val BAD_EMAIL = "That email doesn't look quite right. Please check it and try again."
+    private const val GENERIC_EMAIL_ERROR = "Something went wrong. Please try again in a moment."
+
+    private fun describeEmailError(e: Exception, isSignup: Boolean): String = when {
+        e is FirebaseNetworkException ->
+            "Network issue. Please check your connection and try again."
+        e is com.google.firebase.FirebaseTooManyRequestsException ->
+            "Too many attempts. Please wait a minute and try again."
+        e is FirebaseAuthUserCollisionException ->
+            "An account with this email already exists. Please log in instead."
+        e is FirebaseAuthWeakPasswordException ->
+            "Please choose a stronger password with at least 6 characters."
+        e is FirebaseAuthInvalidUserException && e.errorCode == "ERROR_USER_DISABLED" ->
+            "This account has been disabled. Please contact support."
+        e is FirebaseAuthInvalidUserException && !isSignup ->
+            "We couldn't find an Orbitara account with that email. New here? Go back and slide to begin."
+        e is FirebaseAuthInvalidCredentialsException && !isSignup ->
+            "That email and password don't match. If you joined with Google, tap Continue with Google."
+        e is FirebaseAuthInvalidCredentialsException ->
+            BAD_EMAIL
+        else -> GENERIC_EMAIL_ERROR
     }
 
     /**
@@ -288,6 +271,18 @@ object AuthManager {
 
     private const val CONFIG_ERROR =
         "Google Sign-In isn't configured for this build (developer console)."
+    private const val GOOGLE_UNAVAILABLE =
+        "Google sign-in isn't available right now. Please use email for now; it only takes a moment."
+    private const val NO_ACCOUNT_FOR_GOOGLE =
+        "There's no Orbitara account for this Google account yet. Go back and slide to begin to create yours; it only takes a minute."
+
+    /** Release users get a calm sentence; debug builds get the fingerprint to fix. */
+    private fun configMessage(detail: String, context: Context?): String {
+        if (!com.orbitara.astrology.BuildConfig.DEBUG) return GOOGLE_UNAVAILABLE
+        val sha1 = context?.let { runCatching { signingSha1(it) }.getOrNull() } ?: "unknown"
+        return "Google Sign-In configuration error: $detail (signing SHA-1 $sha1). See logcat GOOGLE_SIGNIN_CONFIG."
+    }
+
     private const val GENERIC_GOOGLE_ERROR =
         "We couldn't finish signing you in with Google. Please try again in a moment."
 
@@ -314,9 +309,8 @@ object AuthManager {
         }
 
         if (webClientId.isBlank()) {
-            val sha1 = signingSha1(activity) ?: "unknown"
             logSigningDiagnostics(activity, null, "default_web_client_id is missing: check app/google-services.json")
-            return AuthResult.Error("Google Sign-In configuration error: default_web_client_id is missing. (Signing SHA-1: $sha1)")
+            return AuthResult.Error(configMessage("default_web_client_id is missing", activity))
         }
 
         val credentialManager = CredentialManager.create(activity)
@@ -343,7 +337,20 @@ object AuthManager {
 
             return firebaseSignInWithGoogleToken(idToken, isSignup)
         } catch (e: GetCredentialCancellationException) {
-            // User tapped outside or pressed back: cleanly cancel without opening a second picker
+            val details = e.message.orEmpty().lowercase()
+            if (details.contains("too many") || details.contains("temporarily blocked")) {
+                // Google's cool-down after several dismissed sheets. The classic picker is
+                // not throttled, so this is the one case where a second screen is right.
+                Log.w(TAG, "Credential Manager cool-down: ${e.message}")
+                return AuthResult.NeedsLegacyFallback
+            }
+            if (details.contains("[16]") || details.contains("reauth")) {
+                // Not the person's choice: Google refused the account for this app. On a
+                // Play install this is almost always the Play App Signing SHA-1.
+                logSigningDiagnostics(activity, e, "reauth failed [16] after account pick")
+                return AuthResult.Error(configMessage("account reauth failed [16]", activity))
+            }
+            // The person tapped outside or pressed back: stay quiet, open nothing else.
             Log.d(TAG, "Credential Manager dismissed by user: ${e.message}")
             return AuthResult.Cancelled
         } catch (e: NoCredentialException) {
@@ -355,19 +362,16 @@ object AuthManager {
             return AuthResult.Error("Google Sign-In was interrupted. Please try again.")
         } catch (e: GetCredentialException) {
             Log.e(TAG, "GetCredentialException: ${e.type} | ${e.message}", e)
-            val sha1 = signingSha1(activity) ?: "unknown"
-            logSigningDiagnostics(activity, e, "developer console / fingerprint mismatch")
             if (isDeveloperConfigError(e)) {
-                return AuthResult.Error(
-                    "Google Sign-In configuration error: Signing SHA-1 ($sha1) is not registered in Firebase Console. Please add it to Firebase > Project Settings."
-                )
+                logSigningDiagnostics(activity, e, "developer console / fingerprint mismatch")
+                return AuthResult.Error(configMessage("SHA-1 not registered for this build", activity))
             }
             return AuthResult.Error(describeCredentialError(e, activity))
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Google Sign-In unexpected exception: ${e.message}", e)
-            return AuthResult.Error(e.message ?: GENERIC_GOOGLE_ERROR)
+            return AuthResult.Error(GENERIC_GOOGLE_ERROR)
         }
     }
 
@@ -434,20 +438,23 @@ object AuthManager {
     private suspend fun firebaseSignInWithGoogleToken(idToken: String, isSignup: Boolean): AuthResult {
         val authCredential = GoogleAuthProvider.getCredential(idToken, null)
         return try {
-            val anonymousUser = auth.currentUser?.takeIf { it.isAnonymous }
-            val result = try {
-                if (anonymousUser != null) {
+            // Log in never links the anonymous session: linking would quietly turn a
+            // brand-new Google account into an Orbitara account, and isNewUser is not
+            // reliable after a link. Sign up links it so questions already used carry over.
+            val anonymousUser = auth.currentUser?.takeIf { it.isAnonymous && isSignup }
+            val result = if (anonymousUser != null) {
+                try {
                     anonymousUser.linkWithCredential(authCredential).await()
-                } else {
+                } catch (collision: FirebaseAuthUserCollisionException) {
+                    // This Google account already has an Orbitara account: just sign in.
                     auth.signInWithCredential(authCredential).await()
                 }
-            } catch (linkError: Exception) {
-                Log.w(TAG, "Link with credential failed (${linkError.message}), falling back to direct signInWithCredential")
+            } else {
                 auth.signInWithCredential(authCredential).await()
             }
 
             val user = auth.currentUser
-                ?: return AuthResult.Error("Google Sign-In completed but no user session was created. Please try again.")
+                ?: return AuthResult.Error(GENERIC_GOOGLE_ERROR)
 
             val isNewUser = result.additionalUserInfo?.isNewUser == true
 
@@ -456,12 +463,15 @@ object AuthManager {
             // but this Google account did not exist in Firebase, do NOT create an empty/dummy profile.
             // Tell the user no account was found and advise them to create an account.
             if (!isSignup && isNewUser) {
+                // Only ever the empty record Firebase made a moment ago for this attempt.
                 try {
                     user.delete().await()
                 } catch (e: Exception) {
-                    auth.signOut()
+                    Log.w(TAG, "Could not remove the empty account made by a login attempt", e)
                 }
-                return AuthResult.Error("No account found for this Google account. Please create an account first.")
+                auth.signOut()
+                diagnosticsContext?.let { clearGoogleCredentialState(it) }
+                return AuthResult.Error(NO_ACCOUNT_FOR_GOOGLE)
             }
 
             if (isNewUser) {
@@ -481,25 +491,24 @@ object AuthManager {
             AuthResult.Error("Network issue during Google Sign-In. Please check your connection and try again.")
         } catch (e: FirebaseAuthException) {
             Log.e(TAG, "Firebase signInWithCredential failed: ${e.errorCode}", e)
-            val sha1 = diagnosticsContext?.let { signingSha1(it) } ?: "unknown"
             when (e.errorCode) {
                 "ERROR_OPERATION_NOT_ALLOWED" -> {
                     diagnosticsContext?.let { logSigningDiagnostics(it, e, "Google provider disabled in Firebase Authentication") }
-                    AuthResult.Error("Google Sign-In is disabled in Firebase Authentication console. Please enable it.")
+                    AuthResult.Error(configMessage("Google provider disabled in Firebase Authentication", diagnosticsContext))
                 }
                 "ERROR_INVALID_CREDENTIAL" -> {
                     diagnosticsContext?.let { logSigningDiagnostics(it, e, "id token rejected: web client id mismatch or SHA-1 missing") }
-                    AuthResult.Error("Google Sign-In credential rejected (Signing SHA-1: $sha1). Please verify Firebase Console configuration.")
+                    AuthResult.Error(configMessage("id token rejected", diagnosticsContext))
                 }
                 "ERROR_USER_DISABLED" ->
                     AuthResult.Error("This account has been disabled. Please contact support.")
-                else -> AuthResult.Error(e.message ?: GENERIC_GOOGLE_ERROR)
+                else -> AuthResult.Error(GENERIC_GOOGLE_ERROR)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Firebase signInWithCredential failed", e)
-            AuthResult.Error(e.message ?: GENERIC_GOOGLE_ERROR)
+            AuthResult.Error(GENERIC_GOOGLE_ERROR)
         }
     }
 
@@ -557,13 +566,13 @@ object AuthManager {
             val account = GoogleSignIn.getSignedInAccountFromIntent(data).await()
             val idToken = account?.idToken
             if (idToken.isNullOrBlank()) {
-                AuthResult.Error("Google Sign-In did not return a valid account. Please try again.")
+                AuthResult.Error(GENERIC_GOOGLE_ERROR)
             } else {
                 firebaseSignInWithGoogleToken(idToken, isSignup)
             }
         } catch (e: ApiException) {
             // 12501 = user explicitly closed/dismissed the account picker
-            if (e.statusCode == 12501) {
+            if (e.statusCode == 12501 || e.statusCode == 16) {
                 AuthResult.Cancelled
             } else {
                 Log.e(TAG, "Legacy Google Sign-In failed: code=${e.statusCode} ${e.message}", e)
@@ -582,28 +591,23 @@ object AuthManager {
         }
     }
 
-    private fun describeLegacyError(statusCode: Int, context: Context?): String {
-        val sha1 = context?.let { signingSha1(it) } ?: "unknown"
-        return when (statusCode) {
-            10 -> "Google Sign-In configuration error (Code 10): Signing SHA-1 ($sha1) is not registered in Firebase Console. Please add it to Firebase > Project Settings."
-            7 -> "Network issue during Google Sign-In. Please check your connection and try again."
-            16 -> "Sign-in was interrupted. Please select your account again or try email sign-in."
-            12500 -> "Google Sign-In internal error (Code 12500): Check if Google Play Services is updated and Signing SHA-1 ($sha1) is in Firebase."
-            else -> GENERIC_GOOGLE_ERROR
-        }
+    private fun describeLegacyError(statusCode: Int, context: Context?): String = when (statusCode) {
+        10 -> configMessage("legacy picker status 10", context)
+        12500 -> configMessage("legacy picker status 12500 (consent screen, support email or SHA-1)", context)
+        7 -> "Network issue during Google Sign-In. Please check your connection and try again."
+        else -> GENERIC_GOOGLE_ERROR
     }
 
     private fun describeCredentialError(e: GetCredentialException, context: Context?): String {
         val details = "${e.type} ${e.message.orEmpty()}".lowercase()
-        val sha1 = context?.let { signingSha1(it) } ?: "unknown"
         return when {
-            details.contains("developer") || details.contains("10:") || details.contains("28444") ->
-                "Google Sign-In configuration error: Signing SHA-1 ($sha1) is not registered in Firebase Console. Please add it to Firebase > Project Settings."
+            details.contains("developer") || details.contains("28444") ->
+                configMessage("developer console error", context)
             details.contains("network") || details.contains("timeout") ->
                 "Network issue during Google Sign-In. Please check your connection and try again."
-            details.contains("provider") || details.contains("play services") ->
-                "Google Play Services needs an update before Google Sign-In can run."
-            else -> e.message?.takeIf { it.isNotBlank() } ?: GENERIC_GOOGLE_ERROR
+            details.contains("play services") ->
+                "Please update Google Play Services, then try again."
+            else -> GENERIC_GOOGLE_ERROR
         }
     }
 

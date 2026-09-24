@@ -11,8 +11,10 @@ object UserFriendlyErrorFormatter {
 
         return when {
             // Google Sign-In specific messages
-            lower.contains("no account found for this google account") ->
-                "No account found for this Google account. Please create an account first."
+            lower.contains("orbitara account") || lower.contains("google sign-in isn't available") ||
+                lower.contains("email and password don't match") || lower.contains("doesn't look quite right") ||
+                lower.contains("too many attempts") ->
+                rawError
 
             lower.contains("signing sha-1") || lower.contains("firebase console") || lower.contains("configuration error") ->
                 rawError
