@@ -16,7 +16,7 @@ class MainScreenTest {
   fun setup() {
     composeTestRule.setContent {
       BottomNavBar(
-          selectedIndex = 0,
+          selectedDestination = MainDestination.Home,
           onItemSelected = {}
       )
     }

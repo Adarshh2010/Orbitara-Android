@@ -223,7 +223,7 @@ fun FeatureInfoSheet(
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
-                .padding(top = 8.dp, bottom = 32.dp)
+                .padding(top = 8.dp, bottom = 44.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

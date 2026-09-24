@@ -73,7 +73,7 @@ internal fun PlanetSheet(
             val body = planets.firstOrNull { it.name.equals(story.id, ignoreCase = true) }
             val locked = story.isPremium && !isPremium
             val sign = body?.let { WesternSky.sign(it) } ?: ""
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 44.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
                         painter = painterResource(story.backgroundImageRes),

@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -102,13 +103,14 @@ fun ZodiacDetailSheet(
                 scrollPx = { scrollState.value },
             )
 
+            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState)
-                    .navigationBarsPadding()
                     .padding(horizontal = 24.dp)
-                    .padding(top = 10.dp, bottom = 32.dp),
+                    .padding(top = 10.dp, bottom = navBarBottom + 148.dp),
             ) {
                 Box(
                     modifier = Modifier
@@ -193,8 +195,25 @@ fun ZodiacDetailSheet(
                     style = TodayCaption,
                     color = c.inkMuted,
                 )
+            }
 
-                Spacer(modifier = Modifier.height(28.dp))
+            // Fixed floating action button docked perfectly above the BottomNavBar
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.Transparent,
+                                OrbitaraTheme.colors.canvas.copy(alpha = 0.92f),
+                                OrbitaraTheme.colors.canvas,
+                            )
+                        )
+                    )
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 14.dp, bottom = navBarBottom + 86.dp)
+            ) {
                 TodayPrimaryPill(
                     text = "Ask about ${sign.name}",
                     onClick = {

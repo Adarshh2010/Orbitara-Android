@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -447,15 +448,26 @@ private fun EditBody(
     Spacer(Modifier.height(28.dp))
     Text("Their birthday", style = TodayCaption, color = c.inkMuted)
     Spacer(Modifier.height(8.dp))
-    Text(
-        text = date?.let { formatDate(it) } ?: "Choose a date",
-        style = fieldStyle,
-        color = if (date != null) c.ink else c.inkMuted.copy(alpha = 0.6f),
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .pressable(onClick = onPickDate)
             .padding(vertical = 6.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = date?.let { formatDate(it) } ?: "Choose a date",
+            style = fieldStyle,
+            color = if (date != null) c.ink else c.inkMuted.copy(alpha = 0.6f),
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = Icons.Rounded.KeyboardArrowDown,
+            contentDescription = "Choose a date",
+            tint = c.inkMuted,
+            modifier = Modifier.size(24.dp),
+        )
+    }
     TodayHairline()
     Spacer(Modifier.height(10.dp))
     Text(
@@ -677,6 +689,14 @@ private fun BirthdayWheelSheet(
     LaunchedEffect(daysInMonth) { if (day > daysInMonth) day = daysInMonth }
 
     var visible by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun dismissWithSlide(action: () -> Unit = onDismiss) {
+        visible = false
+        scope.launch {
+            kotlinx.coroutines.delay(260)
+            action()
+        }
+    }
     LaunchedEffect(Unit) { visible = true }
 
     Box(
@@ -698,7 +718,7 @@ private fun BirthdayWheelSheet(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = onDismiss,
+                        onClick = { dismissWithSlide() },
                     ),
             )
         }
@@ -729,7 +749,7 @@ private fun BirthdayWheelSheet(
                         color = c.inkSecondary,
                         modifier = Modifier
                             .clip(CircleShape)
-                            .pressable(onClick = onDismiss)
+                            .pressable(onClick = { dismissWithSlide() })
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                     )
                     Text(
@@ -752,7 +772,7 @@ private fun BirthdayWheelSheet(
                                 when {
                                     picked == null -> sheetError = "That date doesn't exist."
                                     picked.isAfter(today) -> sheetError = "That date is still to come."
-                                    else -> onDone(picked)
+                                    else -> dismissWithSlide { onDone(picked) }
                                 }
                             })
                             .padding(horizontal = 16.dp, vertical = 12.dp),
