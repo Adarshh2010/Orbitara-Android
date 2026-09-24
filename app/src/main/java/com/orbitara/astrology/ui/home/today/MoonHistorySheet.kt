@@ -77,13 +77,22 @@ fun MoonHistorySheet(
                 .padding(horizontal = 24.dp)
                 .navigationBarsPadding(),
         ) {
-            TodayEyebrow("The Moon this week")
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "The last 7 nights",
-                style = OrbitaraHeroHeadline.copy(fontSize = 28.sp, lineHeight = 34.sp),
-                color = c.ink,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    TodayEyebrow("The Moon this week")
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "The last 7 nights",
+                        style = OrbitaraHeroHeadline.copy(fontSize = 28.sp, lineHeight = 34.sp),
+                        color = c.ink,
+                    )
+                }
+                com.orbitara.astrology.ui.components.CelestialMoonIllustration(size = 80.dp)
+            }
             Spacer(Modifier.height(20.dp))
 
             if (nights.isEmpty()) {

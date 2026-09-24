@@ -1,6 +1,6 @@
 package com.orbitara.astrology.ui.components
 
-import android.net.Uri
+import android.view.TextureView
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.RawRes
@@ -18,17 +18,17 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.datasource.RawResourceDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
 
 /**
  * High-performance, battery-friendly video loop player.
  *
- * Plays cinematic stock MP4 videos (such as NASA SDO coronal loops and ESO nebula
- * 3D drifts) seamlessly in a loop without any UI controller, audio, or lag.
+ * Plays cinematic bundled MP4 videos seamlessly in a loop without any UI controller,
+ * audio, or lag, utilizing TextureView to support Compose alpha and shape clipping.
  */
 @Composable
 fun CosmicVideoLoopPlayer(
@@ -42,10 +42,11 @@ fun CosmicVideoLoopPlayer(
 
     val exoPlayer = remember(videoResId) {
         ExoPlayer.Builder(context).build().apply {
-            val rawUri = Uri.parse("android.resource://${context.packageName}/$videoResId")
+            val rawUri = RawResourceDataSource.buildRawResourceUri(videoResId)
             val mediaItem = MediaItem.fromUri(rawUri)
             setMediaItem(mediaItem)
             repeatMode = Player.REPEAT_MODE_ALL
+            videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
             volume = 0f
             prepare()
             playWhenReady = true
@@ -77,14 +78,12 @@ fun CosmicVideoLoopPlayer(
     ) {
         AndroidView(
             factory = { ctx ->
-                PlayerView(ctx).apply {
-                    player = exoPlayer
-                    useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                TextureView(ctx).apply {
                     layoutParams = FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
+                    exoPlayer.setVideoTextureView(this)
                 }
             },
             modifier = Modifier.matchParentSize()

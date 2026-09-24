@@ -168,7 +168,7 @@ fun VoidScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha(if (palette.isDark) 0.45f else 0.25f)
+                    .alpha(if (palette.isDark) 0.65f else 0.35f)
             ) {
                 com.orbitara.astrology.ui.components.CosmicVideoLoopPlayer(
                     videoResId = com.orbitara.astrology.R.raw.wellness_sky_loop,
