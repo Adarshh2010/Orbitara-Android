@@ -55,18 +55,27 @@ const apiLimiter = rateLimit({
 // Global rate limiter removed; applied per-route after authentication
 
 // Middleware to verify Firebase App Check tokens if enforced
+// App Check, in two stages (backend/DEPLOY_FIREBASE.md step 4):
+//  - APPCHECK_REQUIRED !== 'true' (today): monitor only. Tokens are verified and failures are
+//    logged, but the request goes through. This is what lets the app work before the Play
+//    Integrity provider is registered.
+//  - APPCHECK_REQUIRED === 'true': enforce; a missing or invalid token is a 401.
+// Enforcing unconditionally (as this did since 13 Sep) refused every /ask, /palmistry and
+// report request from any build without a registered App Check provider: "chat not working".
 async function verifyAppCheck(req, res, next) {
-  // Only bypass App Check locally in the Firebase Emulator
   if (process.env.FUNCTIONS_EMULATOR === 'true') return next();
+  const enforce = process.env.APPCHECK_REQUIRED === 'true';
   const appCheckToken = req.header('X-Firebase-AppCheck');
   if (!appCheckToken) {
+    if (!enforce) return next();
     return res.status(401).json({ error: 'App Check token missing' });
   }
   try {
     await getAppCheck().verifyToken(appCheckToken);
     return next();
   } catch (err) {
-    console.error('App Check verification failed:', err.message);
+    console.error(`App Check verification failed (${enforce ? 'enforced' : 'monitor'}):`, err.message);
+    if (!enforce) return next();
     return res.status(401).json({ error: 'Invalid App Check token' });
   }
 }
@@ -131,6 +140,32 @@ async function checkDailyAiLimit(uid, isPremiumOrTz, maybeTz) {
     console.error('Daily AI limit check error:', e.message);
     // Allow through if Firestore transaction fails to prevent blocking paying users
     return { allowed: true, currentCount: 0, maxLimit };
+  }
+}
+
+/**
+ * A few short, app-initiated readings a free account may request without spending a
+ * question: the one-line compatibility insight, a transit notification's wording and the
+ * day-30 streak reveal. They are small, GPT-4o mini, and capped per day, so they can never
+ * become a free chat. Anything else unmetered from a free account is still a 403.
+ */
+const FREE_SYSTEM_CATEGORIES = new Set(['compat_insight', 'transit_notification', 'streak_reveal']);
+const FREE_SYSTEM_DAILY_CAP = 8;
+
+async function claimFreeSystemReading(uid, tz) {
+  const db = getFirestore();
+  const ref = db.collection('users').doc(uid).collection('daily_limits').doc(getLocalDateId(tz));
+  try {
+    return await db.runTransaction(async (t) => {
+      const doc = await t.get(ref);
+      const n = doc.exists ? (Number(doc.data().systemCount) || 0) : 0;
+      if (n >= FREE_SYSTEM_DAILY_CAP) return false;
+      t.set(ref, { systemCount: n + 1, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      return true;
+    });
+  } catch (e) {
+    console.error('Free system reading check error:', e.message);
+    return false;
   }
 }
 
@@ -358,12 +393,11 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (
   // 20,000: a full chart context (profile, Western and Vedic placements, dasha, transit
   // windows, rules and persona) is about 16,000 characters. The app clips at 12,000 until this
   // is deployed, so raising the server first is backward compatible.
+  // Clipped, never refused: the app puts the answer rules and the reader first, so a clip
+  // only trims the persona text at the end. A 400 here used to fail the whole question.
   const clientContext = typeof req.body?.systemOverride === 'string'
     ? req.body.systemOverride.slice(0, 20000)
     : '';
-  if (typeof req.body?.systemOverride === 'string' && req.body.systemOverride.length > 20000) {
-    return res.status(400).json({ error: 'Context too long' });
-  }
   // The last few turns, for follow-up questions. Bounded here as well as in the prompt.
   const history = Array.isArray(req.body?.history)
     ? req.body.history.slice(-4)
@@ -395,19 +429,21 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (
       const spent = await questionService.spendQuestions(uid, QUESTION_COST, 'ASK', requestId, tzOffset);
       if (!spent) return res.status(402).json({ error: 'Insufficient credits', account });
     } else if (!account.isPremium) {
-      return res.status(403).json({ error: 'Premium entitlement required', account });
+      const cat = typeof req.body?.category === 'string' ? req.body.category.trim() : '';
+      const allowed = FREE_SYSTEM_CATEGORIES.has(cat) && await claimFreeSystemReading(uid, tzOffset);
+      if (!allowed) return res.status(403).json({ error: 'Premium entitlement required', account });
     }
 
-    // Subscribers get the premium model until their plan's derived budget is spent,
-    // then the standard model — never a refusal. Free users get the standard model,
-    // except for their first few readings: `welcomeEligible` spends the bounded
-    // first-impression allowance so that the readings a new user actually judges the
-    // product on are the best ones we can produce. See pricing.FREE_WELCOME_PREMIUM_READINGS.
+    // One rule, set by the Deep Reading switch in the Ask header: a Pro member with Deep
+    // Reading on gets GPT-4o; every other question gets GPT-4o mini. A free user cannot turn
+    // Deep Reading on (the app opens the paywall), and a deep request from a free account is
+    // ignored here too.
+    const deepAllowed = depth && account.isPremium === true;
     const routing = await budgetService.resolveModelForUser({
       uid,
       isPremium: account.isPremium,
       plan: account.premiumPlan || 'monthly',
-      welcomeEligible: metered,
+      deep: deepAllowed,
       dailyCount,
     });
     const category = typeof req.body?.category === 'string' ? req.body.category.trim() : '';
@@ -420,7 +456,7 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (
       history,
       isPremium: account.isPremium,
       modelOverride: routing.modelId,
-      depth: depth ? 'deep' : 'standard',
+      depth: deepAllowed ? 'deep' : 'standard',
       taskType: 'chat',
       userProfile: account.profile || {},
     });
@@ -438,8 +474,11 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (
     });
 
     account = await questionService.getAccountState(uid, tzOffset);
-    return res.json({ responseText, modelTier: routing.tier, account });
+    return res.json({ responseText, modelTier: routing.tier, model: routing.modelId, account });
   } catch (error) {
+    // The cause, in the function logs. This catch used to swallow it, which is why a broken
+    // chat left nothing to read in `firebase functions:log`.
+    console.error('[ask] failed:', error && error.message, error && error.stack ? error.stack.split('\n')[1] : '');
     if (metered) {
        await questionService.grantQuestions(uid, QUESTION_COST, 'ASK_REFUND', `${requestId}_refund`).catch(() => {});
     }
@@ -531,10 +570,12 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, a
       // matters more here than anywhere else: an image adds ~1k input tokens to
       // every call, so an unrouted palm reading is the most expensive request in
       // the app.
+      // Palm reading is a Pro feature for Pro members: GPT-4o vision for them, mini otherwise.
       const visionRouting = await budgetService.resolveModelForUser({
         uid,
         isPremium: account.isPremium,
         plan: account.premiumPlan || 'monthly',
+        deep: account.isPremium === true,
         dailyCount
       });
       modelTier = visionRouting.tier;
@@ -588,6 +629,7 @@ app.post('/palmistry', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, a
         uid,
         isPremium: account.isPremium,
         plan: account.premiumPlan || 'monthly',
+        deep: account.isPremium === true,
       });
       modelTier = routing.tier;
       responseText = await aiService.generateOracleResponse({

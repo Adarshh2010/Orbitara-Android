@@ -132,15 +132,20 @@ fun StreakRoadmapScreen(
         showMysteryDialog = true
         scope.launch {
             if (userProfile != null) {
-                val prompt = "Based on ${userProfile.name}'s birth profile (Zodiac: ${userProfile.zodiacSign?.name}, Birthplace: ${userProfile.birthPlace}), reveal a deep, secret cosmic truth about their destiny, karmic strength, and soul calling in 3 short, inspiring paragraphs."
-                mysteryText = com.orbitara.astrology.data.CosmicOracleManager.generateAskResponse(
-                    prompt,
-                    userProfile,
-                    "Astrology",
-                    true,
-                    PreGeneratedContent.hiddenMystery(userProfile),
-                    metered = false
-                )
+                val prompt = "Thirty days in a row: write ${userProfile.name.ifBlank { "this reader" }} a short reward reading from their chart. " +
+                    "Three short paragraphs: a strength they probably underuse, a pattern worth noticing in how they handle people, " +
+                    "and one thing to try this month. Warm, specific to their placements, plain words, no mystical filler."
+                mysteryText = runCatching {
+                    com.orbitara.astrology.data.CosmicOracleManager.generateAskResponse(
+                        prompt,
+                        userProfile,
+                        "streak_reveal",
+                        false,
+                        "",
+                        metered = false,
+                    )
+                }.getOrNull()?.takeIf { it.isNotBlank() }
+                    ?: "We couldn't reach Orbitara just now. Open this again in a moment and your reading will be here."
             }
             isFetchingMystery = false
         }

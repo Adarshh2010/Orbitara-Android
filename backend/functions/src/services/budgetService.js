@@ -83,31 +83,18 @@ async function claimWelcomeReading(uid) {
  * the scheduled horoscope generator must never burn a user's first impression on a
  * reading they did not ask for and may never open.
  */
-async function resolveModelForUser({ uid, isPremium, plan = 'monthly', welcomeEligible = false, dailyCount = 0 }) {
-  if (!isPremium) {
-    if (welcomeEligible && await claimWelcomeReading(uid)) {
-      return { modelId: pricing.DEEP_MODEL, tier: 'welcome', budgetRemainingUsd: 0 };
-    }
-    return { modelId: pricing.STANDARD_MODEL, tier: 'standard', budgetRemainingUsd: 0 };
+/**
+ * The Ask model, decided by the Deep Reading switch alone:
+ *   Pro + Deep Reading on  -> DEEP_MODEL (GPT-4o)
+ *   everything else        -> STANDARD_MODEL (GPT-4o mini)
+ * Pro's daily fair-use cap is enforced separately in /ask. `uid`, `plan` and `dailyCount`
+ * stay in the signature for callers and logging.
+ */
+async function resolveModelForUser({ uid, isPremium, plan = 'monthly', deep = false, dailyCount = 0 }) {
+  if (isPremium && deep) {
+    return { modelId: pricing.DEEP_MODEL, tier: 'deep', budgetRemainingUsd: 100 };
   }
-
-  // Questions 1–PRO_DAILY_DEEP_QUESTIONS of a Pro member's day: DEEP_MODEL (GPT-4o).
-  // The rest of the day, up to the fair-use cap: STANDARD_MODEL (GPT-4o mini).
-  // Free users: their first FREE_WELCOME_PREMIUM_READINGS questions ever on DEEP_MODEL
-  // (claimWelcomeReading), then STANDARD_MODEL.
-  if (dailyCount <= pricing.PRO_DAILY_DEEP_QUESTIONS) {
-    return {
-      modelId: pricing.DEEP_MODEL,
-      tier: 'premium',
-      budgetRemainingUsd: 100, // UX compatibility: no longer constrained by USD budget
-    };
-  }
-
-  return {
-    modelId: pricing.STANDARD_MODEL,
-    tier: 'standard_fair_use',
-    budgetRemainingUsd: 0,
-  };
+  return { modelId: pricing.STANDARD_MODEL, tier: isPremium ? 'premium_standard' : 'standard', budgetRemainingUsd: 0 };
 }
 
 /** Records the estimated cost of a completed call. Never throws. */

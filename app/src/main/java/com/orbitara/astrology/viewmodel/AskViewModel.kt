@@ -743,8 +743,9 @@ class AskViewModel : ViewModel() {
                     userProfile,
                     categorySnapshot,
                     deepAnalysis,
-                    // Use the offline fallback when the API returns null/fails, so the chat stays functional
-                    PreGeneratedContent.askResponse(categorySnapshot),
+                    // No canned stand-in: an answer is either written for this reader or the
+                    // chat says it could not reach the astrologer and offers a retry.
+                    "",
                     context,
                     if (deepAnalysis) AnswerShape.DEEP_CHAT else AnswerShape.BRIEF_CHAT,
                     metered = !isPremium,

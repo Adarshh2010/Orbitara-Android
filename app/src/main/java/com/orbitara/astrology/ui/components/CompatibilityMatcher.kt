@@ -317,6 +317,7 @@ fun CompatibilityMatcher(
                         "the two signs, their elements and the angle between them. Name one real " +
                         "strength and one thing they will have to work at. No emojis.",
                     "",
+                    category = "compat_insight",
                 )
             }
         }
