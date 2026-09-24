@@ -82,6 +82,14 @@ fun ExploreScreen(
     var showSoundSanctuary by remember { mutableStateOf(false) }
     var showPalmistry by remember { mutableStateOf(false) }
     var showCompatibility by remember { mutableStateOf(false) }
+    // "Open Compatibility" from the report paywall when no partner was entered yet.
+    val openCompatRequested by com.orbitara.astrology.data.CompatibilityReportSubject.openToolRequested
+    LaunchedEffect(openCompatRequested) {
+        if (openCompatRequested) {
+            showCompatibility = true
+            com.orbitara.astrology.data.CompatibilityReportSubject.openToolRequested.value = false
+        }
+    }
     var showSkySheet by remember { mutableStateOf(false) }
     var liveUpNow by remember { mutableStateOf<Set<String>>(emptySet()) }
     var liveKnowsHorizon by remember { mutableStateOf(false) }
@@ -315,6 +323,7 @@ fun ExploreScreen(
             visible = selectedZodiac != null,
             enter = fadeIn(),
             exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
         ) {
             selectedZodiac?.let { zSign ->
                 ZodiacDetailSheet(
@@ -427,6 +436,7 @@ fun ExploreScreen(
             visible = showSoulMetrics,
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
             exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+            modifier = Modifier.fillMaxSize(),
         ) {
             SoulMetricsScreen(
                 userProfile = userProfile,

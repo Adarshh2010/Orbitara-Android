@@ -51,7 +51,7 @@ import com.orbitara.astrology.data.*
 import com.orbitara.astrology.data.PartnerManager
 import com.orbitara.astrology.data.PartnerProfile
 import com.orbitara.astrology.data.PartnerQuestionsPool
-import com.orbitara.astrology.ui.partner.SetPartnerScreen
+import com.orbitara.astrology.data.partner.YourPerson
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.R
 import kotlin.math.abs
@@ -245,9 +245,19 @@ fun AskScreen(
     val askState by viewModel.askState.collectAsState()
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val cooldownRemaining by viewModel.cooldownRemaining.collectAsState()
-    var showSetPartnerScreen by remember { mutableStateOf(false) }
+    // "Not sure what to ask?" (the popup above the composer) and the full question library.
+    var showNotSurePopup by rememberSaveable { mutableStateOf(false) }
+    var libraryTopicName by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val hasActiveAskOverlay = showSetPartnerScreen ||
+    // Love reads both charts, so it needs "your person". When someone reaches for Love without
+    // one, the editor opens and Love continues (with the question they tapped, if any) the
+    // moment a person is saved.
+    var awaitingPersonForLove by rememberSaveable { mutableStateOf(false) }
+    var pendingLoveQuestion by rememberSaveable { mutableStateOf<String?>(null) }
+    val yourPerson = YourPerson.current.value
+    val personEditorOpen = YourPerson.editorOpen.value
+
+    val hasActiveAskOverlay = showNotSurePopup ||
         showConsultationWizard ||
         showSuggestedSheet ||
         showOutOfQuestionsSheet ||
@@ -258,7 +268,7 @@ fun AskScreen(
     BackHandler(enabled = hasActiveAskOverlay) {
         when {
             showVoiceRecordingSheet -> showVoiceRecordingSheet = false
-            showSetPartnerScreen -> showSetPartnerScreen = false
+            showNotSurePopup -> showNotSurePopup = false
             showConsultationWizard -> showConsultationWizard = false
             showSuggestedSheet -> showSuggestedSheet = false
             showOutOfQuestionsSheet -> showOutOfQuestionsSheet = false
@@ -267,7 +277,6 @@ fun AskScreen(
         }
     }
 
-    var partnerProfile by remember { mutableStateOf(PartnerManager.getPartner(context)) }
 
     // Word count — computed from input so it stays current without extra state
     val wordCount = remember(inputQuery) {
@@ -279,18 +288,19 @@ fun AskScreen(
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
-    val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name, partnerProfile) {
+    val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name, yourPerson) {
         if (chatMessages.isEmpty()) {
+            val bankTopic = AskQuestionBank.topicForTab(selectedCategory)
             if (selectedCategory.equals("Love", ignoreCase = true) || selectedCategory.equals("Partner", ignoreCase = true)) {
-                if (partnerProfile != null) {
-                    PartnerQuestionsPool.getShuffledQuestions(partnerName = partnerProfile?.name, count = 6)
+                // Love's questions are about your person, by name. Without one, the empty state
+                // above already asks for them; chips that are not questions would only be sent.
+                if (yourPerson != null) {
+                    AskQuestionBank.shuffled(AskQuestionBank.Topic.LOVE, yourPerson.name, 6)
                 } else {
-                    listOf(
-                        "Add your person to explore your connection",
-                        "Who holds your heart? Connect your charts",
-                        "See how your two souls align and grow together"
-                    )
+                    emptyList()
                 }
+            } else if (bankTopic != null && !(bankTopic.isPro && !isPremium)) {
+                AskQuestionBank.shuffled(bankTopic, yourPerson?.name, 5)
             } else {
                 val catEnum = QuickQuestionsPool.QuestionCategory.fromString(selectedCategory)
                 if (catEnum != null) {
@@ -298,10 +308,10 @@ fun AskScreen(
                         userProfile = userProfile,
                         count = 5,
                         category = catEnum,
-                        partnerName = partnerProfile?.name
+                        partnerName = yourPerson?.name
                     )
                 } else {
-                    QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 5, partnerName = partnerProfile?.name)
+                    QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 5, partnerName = yourPerson?.name)
                 }
             }
         } else {
@@ -350,14 +360,18 @@ fun AskScreen(
         keyboardController?.hide()
         focusManager.clearFocus()
 
-        val isLoveQuery = selectedCategory.equals("Love", ignoreCase = true) || 
-                          selectedCategory.equals("Partner", ignoreCase = true) || 
-                          selectedCategory.equals("Compatibility", ignoreCase = true) ||
+        // Read from the view model, not the composed value: a routed question switches the tab
+        // and submits in the same frame, before this composition has seen the new category.
+        val liveCategory = viewModel.selectedCategory.value
+        val isLoveQuery = liveCategory.equals("Love", ignoreCase = true) ||
+                          liveCategory.equals("Partner", ignoreCase = true) ||
+                          liveCategory.equals("Compatibility", ignoreCase = true) ||
                           isLoveOrPartnerQuestion(questionText)
-        if (isLoveQuery && partnerProfile == null) {
+        if (isLoveQuery && YourPerson.current.value == null) {
             haptic.play(HapticFeedbackType.Medium)
-            snackbarMessage = "Add your person first to ask about your love & bond."
-            showSetPartnerScreen = true
+            awaitingPersonForLove = true
+            pendingLoveQuestion = questionText.trim()
+            YourPerson.openEditor("love")
             return
         }
 
@@ -372,7 +386,7 @@ fun AskScreen(
             return
         }
 
-        AnalyticsManager.logQuestionAsked(selectedCategory, questionText.length)
+        AnalyticsManager.logQuestionAsked(liveCategory, questionText.length)
 
         UserManager.appendChatHistory(context, questionText)
 
@@ -386,8 +400,86 @@ fun AskScreen(
         // item or fought the effect that was already doing it properly.
     }
 
+    /**
+     * Opens Love, or asks for "your person" first when there is none yet. [question], if given,
+     * is sent in Love once the person is saved.
+     */
+    fun openLove(question: String?) {
+        if (YourPerson.current.value == null) {
+            haptic.play(HapticFeedbackType.Medium)
+            awaitingPersonForLove = true
+            pendingLoveQuestion = question
+            YourPerson.openEditor("love")
+            return
+        }
+        viewModel.setCategory("Love")
+        if (!question.isNullOrBlank()) submitQuestion(question)
+    }
+
+    /**
+     * Every tapped question from the popup, the library and the chips comes through here:
+     * switch to the tab its topic belongs to, then send it there.
+     */
+    fun askFromBank(question: String, topic: AskQuestionBank.Topic) {
+        showNotSurePopup = false
+        libraryTopicName = null
+        if (topic.isPro && !isPremium) {
+            SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy"))
+            return
+        }
+        if (askState != AskState.IDLE) {
+            snackbarMessage = "One moment. Let this answer finish first."
+            return
+        }
+        if (topic == AskQuestionBank.Topic.LOVE) {
+            openLove(question)
+            return
+        }
+        viewModel.setCategory(topic.askCategory)
+        submitQuestion(question)
+    }
+
+    // A person was saved while Love was waiting for one: carry on into Love.
+    LaunchedEffect(yourPerson) {
+        if (yourPerson != null && awaitingPersonForLove) {
+            awaitingPersonForLove = false
+            val pending = pendingLoveQuestion
+            pendingLoveQuestion = null
+            viewModel.setCategory("Love")
+            if (!pending.isNullOrBlank()) submitQuestion(pending)
+        }
+    }
+
+    // The editor was closed without saving anyone: forget the pending Love question.
+    LaunchedEffect(personEditorOpen) {
+        if (!personEditorOpen && awaitingPersonForLove && YourPerson.current.value == null) {
+            // Give the save a frame to land before deciding nothing was saved.
+            delay(300)
+            if (YourPerson.current.value == null) {
+                awaitingPersonForLove = false
+                pendingLoveQuestion = null
+            }
+        }
+    }
+
+    // "Not sure what to ask?" appears on its own on the first Ask visit, then at most once in
+    // any three hours. The short wait keeps a half-finished swipe past the Ask tab from counting
+    // as a visit, and it stays away when a question is already on its way in.
+    LaunchedEffect(Unit) {
+        delay(700)
+        val arrivingQuestion = SubscriptionManager.autoSubmitQuestion.value.isNotEmpty() ||
+            SubscriptionManager.prefillQuestion.value.isNotEmpty()
+        if (!arrivingQuestion && !hasActiveAskOverlay && !personEditorOpen &&
+            viewModel.askState.value == AskState.IDLE && AskPromptSchedule.shouldShow(context)
+        ) {
+            AskPromptSchedule.markShown(context)
+            keyboardController?.hide()
+            showNotSurePopup = true
+        }
+    }
+
     LaunchedEffect(SubscriptionManager.autoSubmitQuestion.value, SubscriptionManager.autoCategory.value) {
-        val autoCategory = SubscriptionManager.autoCategory.value
+        val autoCategory = AskQuestionBank.tabFor(SubscriptionManager.autoCategory.value)
         val autoQuery = SubscriptionManager.autoSubmitQuestion.value
         
         if (autoCategory.isNotEmpty()) {
@@ -397,6 +489,10 @@ fun AskScreen(
             if (isLocked) {
                     viewModel.setCategory("Astrology") // fallback, shouldn't happen with unlocked UI but keep safe
                     SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate(autoCategory))
+            } else if (autoCategory == "Intimacy" && !isPremium) {
+                SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy"))
+            } else if (autoCategory == "Love") {
+                openLove(autoQuery.ifEmpty { null })
             } else {
                 viewModel.setCategory(autoCategory)
                 if (autoQuery.isNotEmpty()) {
@@ -669,8 +765,9 @@ fun AskScreen(
                     modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
                 )
 
-                // ── Category Tabs (5 Core Pillars) ──
-                val categories = listOf("Love", "Career", "Money", "Future", "Health")
+                // ── Category Tabs ──
+                // The same names the question bank routes to, and the `category` sent to /ask.
+                val categories = AskQuestionBank.askTabs
                 
                 Row(
                     modifier = Modifier
@@ -694,10 +791,14 @@ fun AskScreen(
                                 shape = RoundedCornerShape(CosmicRadius.Large.dp)
                             )
                             .cosmicPressable {
-                                if (category == "Love" && partnerProfile == null) {
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    snackbarMessage = "Add your person first to ask about your love & bond."
-                                    showSetPartnerScreen = true
+                                if (category == "Love") {
+                                    openLove(null)
+                                    return@cosmicPressable
+                                }
+                                if (category == "Intimacy" && !isPremium) {
+                                    SubscriptionManager.showPaywall(
+                                        com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy")
+                                    )
                                     return@cosmicPressable
                                 }
                                 viewModel.setCategory(category)
@@ -717,19 +818,18 @@ fun AskScreen(
                 }
 
                 // Dedicated Partner Pill — Tapping allows changing/updating your person anytime
-                if (partnerProfile != null) {
+                if (yourPerson != null) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(CosmicRadius.Large.dp))
-                            .background(Color(0xFFFF2D55).copy(alpha = 0.15f))
                             .border(
-                                width = 1.dp,
-                                color = Color(0xFFFF2D55).copy(alpha = 0.6f),
+                                width = 0.8.dp,
+                                color = OrbitaraTheme.colors.accentGold.copy(alpha = 0.55f),
                                 shape = RoundedCornerShape(CosmicRadius.Large.dp)
                             )
                             .cosmicPressable {
                                 haptic.play(HapticFeedbackType.Selection)
-                                showSetPartnerScreen = true
+                                YourPerson.openEditor()
                             }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
@@ -738,14 +838,14 @@ fun AskScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Favorite,
                                 contentDescription = null,
-                                tint = Color(0xFFFF2D55),
+                                tint = OrbitaraTheme.colors.accentGold,
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = partnerProfile?.name.orEmpty(),
+                                text = AskQuestionBank.firstName(yourPerson.name).orEmpty(),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = AccentIvory,
+                                color = OrbitaraTheme.colors.textPrimary,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -797,13 +897,12 @@ fun AskScreen(
                                 // AstrologerPersona.DIRECT_IDENTITY_RULE.
                                 // Greet the user by name like Nebula does — it makes the
                                 // empty state feel personal rather than generic.
-                            if (selectedCategory == "Love" && partnerProfile == null) {
-                                val rose = Color(0xFFFF2D55)
+                            if (selectedCategory == "Love" && yourPerson == null) {
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
-                                    text = "WHO HOLDS YOUR HEART?",
+                                    text = "WHO'S ON YOUR MIND?",
                                     style = OrbitaraEyebrow,
-                                    color = rose,
+                                    color = OrbitaraTheme.colors.accentGold,
                                     fontSize = 12.sp,
                                     letterSpacing = 2.sp,
                                     textAlign = TextAlign.Center
@@ -821,7 +920,7 @@ fun AskScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "To explore how your two hearts connect, add your person's details to reveal where you click effortlessly and how your bond deepens.",
+                                    text = "Love questions read both your charts. Tell us who they are and we'll keep them close.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = LabelSecondary,
                                     textAlign = TextAlign.Center,
@@ -829,31 +928,10 @@ fun AskScreen(
                                     lineHeight = 22.sp
                                 )
                                 Spacer(modifier = Modifier.height(24.dp))
-                                Button(
-                                    onClick = {
-                                        haptic.play(HapticFeedbackType.Medium)
-                                        showSetPartnerScreen = true
-                                    },
-                                    shape = RoundedCornerShape(24.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = rose),
-                                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Favorite,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "Add Your Person",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
-                                }
+                                com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
+                                    text = "Add your person",
+                                    onClick = { openLove(null) },
+                                )
                             } else {
                                 Spacer(modifier = Modifier.height(16.dp))
                                 val firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty()
@@ -1171,31 +1249,25 @@ fun AskScreen(
                                 scaleY = helpScale
                             }
                             .clip(CircleShape)
-                            .background(
-                                androidx.compose.ui.graphics.Brush.radialGradient(
-                                    colors = listOf(
-                                        AccentGold.copy(alpha = 0.22f),
-                                        AccentGold.copy(alpha = 0.08f)
-                                    )
-                                )
-                            )
-                            .border(0.8.dp, AccentGold.copy(alpha = 0.45f), CircleShape)
+                            .border(0.8.dp, OrbitaraTheme.colors.accentGold.copy(alpha = 0.55f), CircleShape)
                             .clickable(
                                 interactionSource = helpInteraction,
-                                indication = null
+                                indication = null,
+                                onClickLabel = "Question ideas"
                             ) {
-                                haptic.play(HapticFeedbackType.Medium)
+                                haptic.play(HapticFeedbackType.Light)
                                 keyboardController?.hide()
-                                showSuggestedSheet = true
+                                focusManager.clearFocus()
+                                showNotSurePopup = true
                             },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "?",
                             style = TextStyle(
-                                color = AccentGold,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
+                                color = OrbitaraTheme.colors.accentGold,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Medium,
                                 fontFamily = OrbitaraSerifFamily,
                             )
                         )
@@ -1460,18 +1532,38 @@ fun AskScreen(
             )
         }
 
-        if (showSetPartnerScreen) {
-            SetPartnerScreen(
-                onNavigateBack = { showSetPartnerScreen = false },
-                onPartnerLockedIn = {
-                    partnerProfile = PartnerManager.getPartner(context)
-                    showSetPartnerScreen = false
-                    if (partnerProfile != null) {
-                        viewModel.setCategory("Love")
-                    } else if (selectedCategory == "Love") {
-                        viewModel.setCategory("Career")
-                    }
-                }
+        // ── "Not sure what to ask?" and the question library ──
+        val popupBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 86.dp + 70.dp
+        AskNotSurePopup(
+            visible = showNotSurePopup,
+            personName = yourPerson?.name,
+            isPremium = isPremium,
+            initialTopic = AskQuestionBank.topicForTab(selectedCategory),
+            bottomPadding = popupBottom,
+            onDismiss = { showNotSurePopup = false },
+            onPick = { question, topic -> askFromBank(question, topic) },
+            onMore = { topic ->
+                showNotSurePopup = false
+                libraryTopicName = topic.name
+            },
+        )
+
+        libraryTopicName?.let { topicName ->
+            val topic = AskQuestionBank.Topic.entries.firstOrNull { it.name == topicName }
+                ?: AskQuestionBank.Topic.LOVE
+            AskQuestionLibrary(
+                personName = yourPerson?.name,
+                isPremium = isPremium,
+                initialTopic = topic,
+                onDismiss = { libraryTopicName = null },
+                onPick = { question, picked -> askFromBank(question, picked) },
+                onLockedTopic = {
+                    // Close the library first: it is its own window and would cover the paywall.
+                    libraryTopicName = null
+                    SubscriptionManager.showPaywall(
+                        com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy")
+                    )
+                },
             )
         }
 

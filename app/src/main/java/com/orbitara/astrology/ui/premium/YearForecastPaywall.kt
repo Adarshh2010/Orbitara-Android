@@ -135,6 +135,12 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
     var selectedStock by remember { mutableStateOf(if (isDarkTheme) PosterStock.Midnight else PosterStock.Ivory) }
     var isDownloading by remember { mutableStateOf(false) }
     var showCelebration by remember { mutableStateOf(false) }
+    var restoreRequested by remember { mutableStateOf(false) }
+
+    ReportRestoreFeedback(
+        restoreRequested = restoreRequested,
+        onFinished = { restoreRequested = false },
+    )
 
     // Celebrate the receipt, not the tap; say plainly when checkout did not go through.
     LaunchedEffect(purchaseState.result) {
@@ -272,11 +278,25 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
         }
     }
 
+    // The reader's own constellation, engraved and quiet behind the pages.
+    val skyPlate = remember(userProfile) {
+        userProfile.zodiacSign?.name?.let { SkyPlate.forSign(it) } ?: SkyPlate.ARGO
+    }
+    val firstName = remember(userProfile) {
+        userProfile.name.trim().substringBefore(' ').takeIf { it.isNotBlank() }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(OrbitaraTheme.colors.canvas)
     ) {
+        EngravedSky(
+            plate = skyPlate,
+            placement = SkyPlacement.HeaderEnd,
+            intensity = 0.45f
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -307,8 +327,13 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                     )
                 }
 
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    TodayEyebrow(text = "Year ahead")
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    TodayEyebrow(text = if (firstName != null) "Written for $firstName" else "Year ahead")
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Your 2027",
@@ -319,6 +344,17 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                         color = tc.ink,
                         maxLines = 1
                     )
+                    // The reader's Sun, from their own chart.
+                    val sunLine = ready?.facts?.chart?.sun?.sign
+                    if (sunLine != null) {
+                        Text(
+                            text = "$sunLine Sun · read from your chart",
+                            style = TodayCaption.copy(fontSize = 12.sp),
+                            color = tc.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 // Paper: light or dark stock for the PDF.
@@ -490,7 +526,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                     }
                                     Spacer(modifier = Modifier.height(14.dp))
                                     Text(
-                                        text = "Unlock to read the rest",
+                                        text = "The rest of your year is here",
                                         style = TodayBody.copy(fontWeight = FontWeight.SemiBold),
                                         color = tc.ink,
                                         textAlign = TextAlign.Center
@@ -504,6 +540,14 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                     )
                                 }
                             }
+                        }
+
+                        if (!isUnlocked && !isPageLocked && pageDoc != null) {
+                            ReportFreePageTag(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(12.dp)
+                            )
                         }
 
                         // Page number, bottom-right
@@ -566,13 +610,30 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(horizontal = 24.dp)
-                    .padding(top = 18.dp, bottom = 20.dp)
+                    .padding(top = 14.dp, bottom = 8.dp)
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (!isUnlocked) {
+                        // One real date from the reader's own year, before any price.
+                        val firstHit = ready?.facts?.yearHits?.minByOrNull { it.date }
+                        if (firstHit != null) {
+                            val hitDate = firstHit.date.format(
+                                java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.getDefault())
+                            )
+                            Text(
+                                text = "${firstHit.label.replaceFirstChar { it.uppercase() }}, exact on $hitDate.",
+                                style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 19.sp, lineHeight = 25.sp),
+                                color = tc.ink,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                        }
                         Text(
                             text = "Twelve months read for you, each with its best and gentler days, the " +
                                 "year's turning points, and a letter written to you. Worked out from " +
@@ -580,6 +641,8 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                             style = TodayCaption,
                             color = tc.inkSecondary,
                             textAlign = TextAlign.Center,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (doc != null && totalPages > 1) {
@@ -618,6 +681,23 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 modifier = Modifier.padding(horizontal = 20.dp)
                             )
                         }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "One-time purchase. Yours to keep as a PDF.",
+                            style = TodayCaption.copy(fontSize = 12.sp),
+                            color = tc.inkMuted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        ReportLegalRow(
+                            onRestore = {
+                                haptic.play(HapticFeedbackType.Light)
+                                restoreRequested = true
+                                billingManager?.restorePurchases()
+                            },
+                            restoreEnabled = !isProcessing
+                        )
                     } else {
                         when (writing) {
                             YearWriting.Writing -> {

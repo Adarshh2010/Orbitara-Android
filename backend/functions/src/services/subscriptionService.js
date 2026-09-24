@@ -5,7 +5,8 @@ const {
   PRO_ANNUAL_PRODUCT,
   COMPATIBILITY_PRODUCT,
   NATAL_CHART_PRODUCT,
-  FORECAST_2027_PRODUCT
+  FORECAST_2027_PRODUCT,
+  PARTNER_CHANGE_PRODUCT
 } = require('../constants');
 const { grantQuestions, initializeUserDocSafe } = require('./questionService');
 
@@ -139,6 +140,24 @@ async function reconcileRevenueCatUser(uid) {
               type: 'purchase',
               amount: 0,
               reason: 'COMPATIBILITY_REPORT_PURCHASE',
+              createdAt: FieldValue.serverTimestamp(),
+              idempotencyKey
+            });
+          }
+        });
+      } else if (pId === PARTNER_CHANGE_PRODUCT) {
+        // One extra change of "your person" per purchase, idempotent per transaction.
+        await db.runTransaction(async (t) => {
+          const ledgerDoc = await t.get(userRef.collection('ledger').doc(idempotencyKey));
+          if (!ledgerDoc.exists) {
+            t.update(userRef, {
+              partnerChangeCredits: FieldValue.increment(1),
+              updatedAt: FieldValue.serverTimestamp()
+            });
+            t.set(userRef.collection('ledger').doc(idempotencyKey), {
+              type: 'purchase',
+              amount: 0,
+              reason: 'PARTNER_CHANGE_PURCHASE',
               createdAt: FieldValue.serverTimestamp(),
               idempotencyKey
             });
