@@ -28,8 +28,13 @@ object UserFriendlyErrorFormatter {
 
             lower.contains("sha-1") || lower.contains("sha1") || lower.contains("developer error") ||
                 lower.contains("developer console") || lower.contains("10:") || lower.contains("16:") ||
-                lower.contains("28444") || lower.contains("not configured for this build") ->
-                "Google Sign-In isn't set up for this build yet. The app's SHA-1 fingerprint needs to be added in Firebase Console."
+                lower.contains("28444") || lower.contains("not configured for this build") ||
+                lower.contains("isn't configured for this build") ->
+                if (com.orbitara.astrology.BuildConfig.DEBUG) {
+                    "Google Sign-In isn't set up for this build yet. Check logcat for GOOGLE_SIGNIN_CONFIG: it names the SHA-1 to add in Firebase."
+                } else {
+                    "Google sign-in isn't available right now. Please continue with email; your account works exactly the same."
+                }
 
             lower.contains("no google account") || lower.contains("no credential") ||
                 lower.contains("type_no_credential") ->

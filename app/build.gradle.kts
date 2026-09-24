@@ -408,8 +408,8 @@ dependencies {
   implementation("androidx.graphics:graphics-path:1.0.1")
 
   // Credential Manager for Google Sign-In (primary, one-tap path)
-  implementation("androidx.credentials:credentials:1.3.0-rc01")
-  implementation("androidx.credentials:credentials-play-services-auth:1.3.0-rc01")
+  implementation("androidx.credentials:credentials:1.3.0")
+  implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
   implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
   // Legacy GoogleSignInClient — full-screen account picker fallback for devices
   // where Credential Manager throws NoCredentialException despite an account

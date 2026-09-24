@@ -4,12 +4,15 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialInterruptedException
 import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInClient
@@ -18,7 +21,9 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
@@ -32,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.tasks.await
 import kotlin.coroutines.resume
 
@@ -257,9 +263,33 @@ object AuthManager {
         }
     }
 
+    /** One Google sign-in at a time; a second tap while the sheet opens is ignored. */
+    private val googleSignInLock = Mutex()
+
+    /** Application context of the last sign-in, used only for diagnostics in the legacy callback. */
+    @Volatile
+    private var diagnosticsContext: Context? = null
+
+    private const val CONFIG_ERROR =
+        "Google Sign-In isn't configured for this build (developer console)."
+    private const val GENERIC_GOOGLE_ERROR =
+        "We couldn't finish signing you in with Google. Please try again in a moment."
+
     suspend fun signInWithGoogle(context: Context, isSignup: Boolean = false): AuthResult {
+        // A second tap while the first request is still opening would cancel it, which
+        // reads to the person as "nothing happened". Ignore it instead.
+        if (!googleSignInLock.tryLock()) return AuthResult.Cancelled
+        return try {
+            runGoogleSignIn(context, isSignup)
+        } finally {
+            googleSignInLock.unlock()
+        }
+    }
+
+    private suspend fun runGoogleSignIn(context: Context, isSignup: Boolean): AuthResult {
         val activity = context.findActivity()
             ?: return AuthResult.Error("Google Sign-In could not start. Please reopen the app and try again.")
+        diagnosticsContext = activity.applicationContext
 
         val webClientId = try {
             context.getString(com.orbitara.astrology.R.string.default_web_client_id)
@@ -268,7 +298,8 @@ object AuthManager {
         }
 
         if (webClientId.isBlank()) {
-            return AuthResult.Error("Google Sign-In configuration missing. Please verify google-services.json.")
+            logSigningDiagnostics(activity, null, "default_web_client_id is missing: check app/google-services.json")
+            return AuthResult.Error(CONFIG_ERROR)
         }
 
         val credentialManager = CredentialManager.create(activity)
@@ -279,11 +310,12 @@ object AuthManager {
         // Pass 2: every Google account on the device.
         // Pass 3: the explicit "Sign in with Google" button flow, which still works on
         //         devices where the bottom-sheet variants return no credential.
+        // If all of them come back empty, or Google has put the prompt on its cancel
+        // cool-down, the UI falls back to the classic full-screen account picker.
         //
         // Auto-select is off on every pass. On a shared device it would sign the user
-        // straight into whichever account the Credential Manager cached last — with no
-        // picker and no way to notice — which is how one person ends up inside another
-        // person's account. The one extra tap is not negotiable.
+        // straight into whichever account the Credential Manager cached last, with no
+        // picker and no way to notice. The one extra tap is not negotiable.
         val authorizedOnlyPass = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(true)
             .setServerClientId(webClientId)
@@ -303,65 +335,133 @@ object AuthManager {
         }
 
         var lastFailure: AuthResult.Error? = null
-        var sawNoCredential = false
+        var needsLegacyPicker = false
 
-        for ((index, option) in attempts.withIndex()) {
+        attemptsLoop@ for ((index, option) in attempts.withIndex()) {
             val request = GetCredentialRequest.Builder()
                 .addCredentialOption(option)
                 .build()
 
-            try {
-                val result = credentialManager.getCredential(activity, request)
-                val credential = result.credential
+            var interruptedRetries = 0
+            while (true) {
+                try {
+                    val result = credentialManager.getCredential(activity, request)
+                    val credential = result.credential
 
-                val idToken = if (
-                    credential is CustomCredential &&
-                    (
-                        credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL ||
-                            // The GetSignInWithGoogleOption flow returns its own credential type.
-                            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_SIWG_CREDENTIAL
-                        )
-                ) {
-                    GoogleIdTokenCredential.createFrom(credential.data).idToken
-                } else {
-                    null
+                    val idToken = if (
+                        credential is CustomCredential &&
+                        (
+                            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL ||
+                                // The GetSignInWithGoogleOption flow returns its own credential type.
+                                credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_SIWG_CREDENTIAL
+                            )
+                    ) {
+                        GoogleIdTokenCredential.createFrom(credential.data).idToken
+                    } else {
+                        null
+                    }
+
+                    if (idToken.isNullOrBlank()) {
+                        Log.w(TAG, "Attempt ${index + 1} returned no Google id token (type=${credential.type})")
+                        lastFailure = AuthResult.Error(GENERIC_GOOGLE_ERROR)
+                        continue@attemptsLoop
+                    }
+
+                    return firebaseSignInWithGoogleToken(idToken, isSignup)
+                } catch (e: GetCredentialCancellationException) {
+                    if (isCooldownOrReauth(e)) {
+                        // "[16] Account reauth failed" / too many cancelled prompts. Google
+                        // throttles the bottom sheet for a while; the classic picker is not
+                        // throttled, so hand over to it instead of silently doing nothing.
+                        Log.w(TAG, "Credential Manager throttled or reauth failed: ${e.message}")
+                        logSigningDiagnostics(activity, e, "reauth/cool-down from Credential Manager")
+                        needsLegacyPicker = true
+                        break@attemptsLoop
+                    }
+                    // An explicit dismiss is a real user decision; never retry past it.
+                    return AuthResult.Cancelled
+                } catch (e: GetCredentialInterruptedException) {
+                    if (interruptedRetries++ < 1) {
+                        Log.w(TAG, "Attempt ${index + 1} interrupted, retrying once")
+                        continue
+                    }
+                    lastFailure = AuthResult.Error(GENERIC_GOOGLE_ERROR)
+                    continue@attemptsLoop
+                } catch (e: NoCredentialException) {
+                    // Credential Manager found nothing to offer. On many real devices this
+                    // fires even when a Google account IS present (older Play Services,
+                    // some OEM ROMs). Try the next pass, then the classic picker.
+                    Log.w(TAG, "No credential on attempt ${index + 1}: ${e.message}")
+                    needsLegacyPicker = true
+                    continue@attemptsLoop
+                } catch (e: GetCredentialException) {
+                    Log.e(TAG, "GetCredentialException on attempt ${index + 1}: ${e.type} | ${e.message}", e)
+                    if (isDeveloperConfigError(e)) {
+                        // Every other pass fails the same way; stop and say why.
+                        logSigningDiagnostics(activity, e, "developer console / fingerprint mismatch")
+                        return AuthResult.Error(CONFIG_ERROR)
+                    }
+                    lastFailure = AuthResult.Error(describeCredentialError(e))
+                    continue@attemptsLoop
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Google Sign-In exception on attempt ${index + 1}: ${e.message}", e)
+                    lastFailure = AuthResult.Error(GENERIC_GOOGLE_ERROR)
+                    continue@attemptsLoop
                 }
-
-                if (idToken.isNullOrBlank()) {
-                    lastFailure = AuthResult.Error("Unable to retrieve Google credentials.")
-                    continue
-                }
-
-                return firebaseSignInWithGoogleToken(idToken, isSignup)
-            } catch (e: GetCredentialCancellationException) {
-                // An explicit dismiss is a real user decision — never retry past it.
-                return AuthResult.Cancelled
-            } catch (e: NoCredentialException) {
-                // Credential Manager found nothing to offer. On many real devices this
-                // fires even when a Google account IS present in Settings (older Play
-                // Services, some OEM ROMs, RC-channel Credential Manager bugs). Rather
-                // than dead-end the user, we remember it and fall back to the legacy
-                // full-screen GoogleSignInClient picker after the loop.
-                Log.w(TAG, "No credential on attempt ${index + 1}: ${e.message}")
-                sawNoCredential = true
-                continue
-            } catch (e: GetCredentialException) {
-                Log.e(TAG, "GetCredentialException on attempt ${index + 1}: ${e.type} | ${e.message}", e)
-                lastFailure = AuthResult.Error(describeCredentialError(e))
-                continue
-            } catch (e: Exception) {
-                Log.e(TAG, "Google Sign-In exception on attempt ${index + 1}: ${e.message}", e)
-                lastFailure = AuthResult.Error(e.message ?: "Google Sign-In failed")
-                continue
             }
         }
 
-        // Every Credential Manager pass returned NoCredentialException. Hand off to the
-        // legacy picker, which reliably lists on-device accounts and offers "Add account"
-        // inline — the UI launches it via its ActivityResultLauncher.
-        if (sawNoCredential) return AuthResult.NeedsLegacyFallback
+        // The bottom sheet had nothing to offer, or is throttled. The classic picker
+        // reliably lists on-device accounts and offers "Add account" inline; the UI
+        // launches it through its ActivityResultLauncher.
+        if (needsLegacyPicker) return AuthResult.NeedsLegacyFallback
 
-        return lastFailure ?: AuthResult.Error("Google Sign-In failed. Please try again.")
+        return lastFailure ?: AuthResult.Error(GENERIC_GOOGLE_ERROR)
+    }
+
+    private fun isCooldownOrReauth(e: GetCredentialException): Boolean {
+        val details = "${e.type} ${e.message.orEmpty()}".lowercase()
+        return details.contains("[16]") || details.contains("reauth") ||
+            details.contains("too many") || details.contains("temporarily blocked")
+    }
+
+    private fun isDeveloperConfigError(e: GetCredentialException): Boolean {
+        val details = "${e.type} ${e.message.orEmpty()}".lowercase()
+        return details.contains("28444") || details.contains("developer console") ||
+            details.contains("developer_error") || details.contains("[10]")
+    }
+
+    /**
+     * Logs the exact signing fingerprint this install runs with, so a logcat from a
+     * failed sign-in says which SHA-1 is missing from Firebase. Never shown to users.
+     */
+    private fun logSigningDiagnostics(context: Context, cause: Throwable?, reason: String) {
+        val sha1 = runCatching { signingSha1(context) }.getOrNull() ?: "unknown"
+        Log.e(
+            TAG,
+            "GOOGLE_SIGNIN_CONFIG reason=$reason package=${context.packageName} signingSha1=$sha1. " +
+                "This SHA-1 must be registered for ${context.packageName} in Firebase > Project settings " +
+                "(Play installs use the Play App Signing key), the Google provider must be enabled in " +
+                "Firebase Authentication, and the OAuth consent screen must be published.",
+            cause,
+        )
+    }
+
+    /** SHA-1 of the certificate this app is signed with, as AA:BB:... */
+    @Suppress("DEPRECATION")
+    fun signingSha1(context: Context): String? {
+        val pm = context.packageManager
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo?.apkContentsSigners
+        } else {
+            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES).signatures
+        }
+        val first = signatures?.firstOrNull() ?: return null
+        val digest = java.security.MessageDigest.getInstance("SHA-1").digest(first.toByteArray())
+        return digest.joinToString(":") { "%02X".format(it) }
     }
 
     private suspend fun firebaseSignInWithGoogleToken(idToken: String, isSignup: Boolean): AuthResult {
@@ -394,9 +494,29 @@ object AuthManager {
             AuthResult.Error(
                 "This email is already registered with a password. Please log in with your email and password."
             )
+        } catch (e: FirebaseNetworkException) {
+            Log.e(TAG, "Firebase signInWithCredential network failure", e)
+            AuthResult.Error("Network issue during Google Sign-In. Please check your connection and try again.")
+        } catch (e: FirebaseAuthException) {
+            Log.e(TAG, "Firebase signInWithCredential failed: ${e.errorCode}", e)
+            when (e.errorCode) {
+                "ERROR_OPERATION_NOT_ALLOWED" -> {
+                    diagnosticsContext?.let { logSigningDiagnostics(it, e, "Google provider disabled in Firebase Authentication") }
+                    AuthResult.Error(CONFIG_ERROR)
+                }
+                "ERROR_INVALID_CREDENTIAL" -> {
+                    diagnosticsContext?.let { logSigningDiagnostics(it, e, "id token rejected: web client id from another project?") }
+                    AuthResult.Error(CONFIG_ERROR)
+                }
+                "ERROR_USER_DISABLED" ->
+                    AuthResult.Error("This account has been disabled. Please contact support.")
+                else -> AuthResult.Error(GENERIC_GOOGLE_ERROR)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Firebase signInWithCredential failed", e)
-            AuthResult.Error(e.message ?: "Firebase auth failed")
+            AuthResult.Error(GENERIC_GOOGLE_ERROR)
         }
     }
 
@@ -433,6 +553,7 @@ object AuthManager {
      * reusing the last account on a shared device.
      */
     fun legacyGoogleSignInIntent(context: Context): Intent? {
+        diagnosticsContext = context.applicationContext
         val client = legacyClient(context) ?: return null
         // Force the picker rather than an auto-resolved cached account.
         try {
@@ -458,36 +579,41 @@ object AuthManager {
                 firebaseSignInWithGoogleToken(idToken, isSignup)
             }
         } catch (e: ApiException) {
-            // Status code 12501 = user cancelled the picker.
-            if (e.statusCode == 12501) {
+            // 12501 = the person closed the picker; 16 = cancelled by the system.
+            if (e.statusCode == 12501 || e.statusCode == 16) {
                 AuthResult.Cancelled
             } else {
                 Log.e(TAG, "Legacy Google Sign-In failed: code=${e.statusCode} ${e.message}", e)
+                if (e.statusCode == 10 || e.statusCode == 12500) {
+                    diagnosticsContext?.let {
+                        logSigningDiagnostics(it, e, "legacy picker status ${e.statusCode}")
+                    }
+                }
                 AuthResult.Error(describeLegacyError(e.statusCode))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Legacy Google Sign-In unexpected failure: ${e.message}", e)
-            AuthResult.Error(e.message ?: "Google Sign-In failed. Please try again.")
+            AuthResult.Error(GENERIC_GOOGLE_ERROR)
         }
     }
 
     private fun describeLegacyError(statusCode: Int): String = when (statusCode) {
-        10 -> "Google Sign-In isn't configured for this build. The app's SHA-1 fingerprint must be registered in Firebase Console."
+        10 -> CONFIG_ERROR
         7 -> "Network issue during Google Sign-In. Please check your connection and try again."
-        else -> "Google Sign-In failed. Please try again, or use email instead."
+        else -> GENERIC_GOOGLE_ERROR
     }
 
     private fun describeCredentialError(e: GetCredentialException): String {
         val details = "${e.type} ${e.message.orEmpty()}".lowercase()
         return when {
-            details.contains("developer") || details.contains("10:") ->
-                "Google Sign-In isn't configured for this build. The app's SHA-1 fingerprint must be registered in Firebase Console."
+            details.contains("developer") || details.contains("10:") -> CONFIG_ERROR
             details.contains("network") || details.contains("timeout") ->
                 "Network issue during Google Sign-In. Please check your connection and try again."
             details.contains("provider") || details.contains("play services") ->
                 "Google Play Services needs an update before Google Sign-In can run."
-            else ->
-                e.message ?: "Google Sign-In failed. Please try again."
+            else -> GENERIC_GOOGLE_ERROR
         }
     }
 
