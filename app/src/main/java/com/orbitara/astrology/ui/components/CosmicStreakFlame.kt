@@ -1,135 +1,241 @@
 package com.orbitara.astrology.ui.components
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.orbitara.astrology.theme.OrbitaraTheme
-import com.orbitara.astrology.utils.LocalMotionPreferences
+import kotlin.math.PI
+import kotlin.math.sin
 
 /**
- * The streak flame: a small hand-drawn flame, printed in two flat inks (ember and gold) with
- * a fine outline, like a woodcut. No gradients, no glow, no particles.
- *
- * Lit, it flickers slowly: the tip leans a little from side to side and the body breathes.
- * Reduce Motion (or a low-power device) holds it still. Unlit, it is the outline alone.
- *
- * [emberCount] is kept so existing call sites still compile; the flame no longer draws embers.
+ * Multi-layered premium celestial streak flame with soft glowing aura,
+ * golden core, white-hot nucleus, and rising stardust embers.
+ * Engineered for steady, quiet elegance with NO bouncing motion.
  */
 @Composable
 fun CosmicStreakFlame(
     modifier: Modifier = Modifier,
     size: Dp = 24.dp,
     isActive: Boolean = true,
-    @Suppress("UNUSED_PARAMETER") emberCount: Int = 4,
+    emberCount: Int = 4,
 ) {
-    val dark = OrbitaraTheme.colors.isDark
-    val motion = LocalMotionPreferences.current
+    val infiniteTransition = rememberInfiniteTransition(label = "CosmicFlameAnimation")
 
-    val ember = if (dark) Color(0xFFE08A55) else Color(0xFFB5532A)
-    val gold = if (dark) Color(0xFFEBC77E) else Color(0xFFD29A3A)
-    val outline = if (dark) Color(0xFFF1D3A8) else Color(0xFF6E3218)
-    val dormant = OrbitaraTheme.colors.textMuted
+    // Smooth lateral sway without vertical bouncing
+    val swayPhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "FlameSway",
+    )
 
-    val lean: State<Float>
-    val breathe: State<Float>
-    if (isActive && motion.allowAmbientMotion) {
-        val t = rememberInfiniteTransition(label = "streak_flame")
-        lean = t.animateFloat(
-            initialValue = -1f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(1700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "flame_lean",
-        )
-        breathe = t.animateFloat(
-            initialValue = 0.965f,
-            targetValue = 1.03f,
-            animationSpec = infiniteRepeatable(tween(1150, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "flame_breathe",
-        )
-    } else {
-        lean = remember { mutableFloatStateOf(0f) }
-        breathe = remember { mutableFloatStateOf(1f) }
+    // Gentle soft aura shimmer
+    val auraPulse by infiniteTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.65f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "AuraPulse",
+    )
+
+    // Pre-calculated ember particles
+    val embers = remember(emberCount) {
+        List(emberCount) { index ->
+            EmberParticle(
+                xRatio = 0.35f + (index * 0.12f),
+                speedFactor = 0.8f + (index * 0.25f),
+                baseSize = 1.2f + (index % 3) * 0.6f,
+            )
+        }
     }
 
-    Canvas(modifier = modifier.size(size).clearAndSetSemantics { }) {
-        val w = this.size.width
-        val h = this.size.height
-        val line = (w * 0.055f).coerceAtLeast(1.dp.toPx())
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(size).clearAndSetSemantics { }) {
+            val w = this.size.width
+            val h = this.size.height
 
-        if (!isActive) {
-            drawPath(
-                flamePath(w, h, lean = 0f, height = 0.9f, inset = 0f),
-                color = dormant,
-                style = Stroke(width = line, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            if (!isActive) {
+                drawDormantFlame(w, h)
+                return@Canvas
+            }
+
+            val centerX = w / 2f
+            val baseY = h * 0.92f
+
+            // ── 1. Atmospheric Radiant Aura ──
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFF9E44).copy(alpha = 0.30f * auraPulse),
+                        Color(0xFFFF5E36).copy(alpha = 0.10f * auraPulse),
+                        Color.Transparent,
+                    ),
+                    center = Offset(centerX, h * 0.65f),
+                    radius = w * 0.85f,
+                ),
             )
-            return@Canvas
-        }
 
-        val l = lean.value
-        val b = breathe.value
-        val outer = flamePath(w, h, lean = l, height = b, inset = 0f)
-        drawPath(outer, color = ember)
-        drawPath(flamePath(w, h, lean = -l * 0.6f, height = b * 0.62f, inset = 0.24f), color = gold)
-        drawPath(outer, color = outline, style = Stroke(width = line, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawEngravedStrokes(w, h, l, outline, line * 0.8f)
+            // Dynamic flame sway offset (steady tip, no bouncing)
+            val swayX = sin(swayPhase.toDouble()).toFloat() * (w * 0.035f)
+            val tipX = centerX + swayX
+            val tipY = h * 0.08f
+
+            // ── 2. Outer Solar Flame (Vibrant Deep Amber/Orange) ──
+            val outerFlamePath = Path().apply {
+                moveTo(centerX, baseY)
+                cubicTo(
+                    w * 0.06f, baseY * 0.82f,
+                    w * 0.12f, h * 0.42f,
+                    tipX, tipY,
+                )
+                cubicTo(
+                    w * 0.88f, h * 0.42f,
+                    w * 0.94f, baseY * 0.82f,
+                    centerX, baseY,
+                )
+                close()
+            }
+
+            drawPath(
+                path = outerFlamePath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFFFFB300), // Bright gold tip
+                        Color(0xFFFF6D00), // Solar orange
+                        Color(0xFFD84315), // Deep ember base
+                    ),
+                    startY = tipY,
+                    endY = baseY,
+                ),
+            )
+
+            // ── 3. Middle Core Flame (Luminous Champagne / Solar Heart) ──
+            scale(scaleX = 0.65f, scaleY = 0.72f, pivot = Offset(centerX, baseY)) {
+                val midTipX = centerX - swayX * 0.4f
+                val midTipY = h * 0.18f
+
+                val midFlamePath = Path().apply {
+                    moveTo(centerX, baseY)
+                    cubicTo(
+                        w * 0.18f, baseY * 0.78f,
+                        w * 0.22f, h * 0.46f,
+                        midTipX, midTipY,
+                    )
+                    cubicTo(
+                        w * 0.78f, h * 0.46f,
+                        w * 0.82f, baseY * 0.78f,
+                        centerX, baseY,
+                    )
+                    close()
+                }
+
+                drawPath(
+                    path = midFlamePath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFFFFF9C4), // Pale celestial light
+                            Color(0xFFFFEE58), // Luminous yellow
+                            Color(0xFFFF9800), // Gold base
+                        ),
+                        startY = midTipY,
+                        endY = baseY,
+                    ),
+                )
+            }
+
+            // ── 4. Inner White-Hot Nucleus ──
+            scale(scaleX = 0.32f, scaleY = 0.40f, pivot = Offset(centerX, baseY)) {
+                val innerPath = Path().apply {
+                    moveTo(centerX, baseY)
+                    cubicTo(
+                        w * 0.28f, baseY * 0.85f,
+                        w * 0.30f, h * 0.55f,
+                        centerX, h * 0.35f,
+                    )
+                    cubicTo(
+                        w * 0.70f, h * 0.55f,
+                        w * 0.72f, baseY * 0.85f,
+                        centerX, baseY,
+                    )
+                    close()
+                }
+
+                drawPath(
+                    path = innerPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFFFFFFFF),
+                            Color(0xFFFFF59D),
+                        ),
+                        startY = h * 0.35f,
+                        endY = baseY,
+                    ),
+                )
+            }
+
+            // ── 5. Rising Stardust Embers ──
+            embers.forEachIndexed { i, ember ->
+                val particleProgress = ((swayPhase * ember.speedFactor + (i * 1.5f)) % (2 * PI)).toFloat() / (2 * PI).toFloat()
+                val emberY = baseY - (particleProgress * (baseY * 1.05f))
+                val emberDrift = sin((swayPhase * 1.2f + i).toDouble()).toFloat() * (w * 0.08f)
+                val emberX = (w * ember.xRatio) + emberDrift
+                val emberAlpha = (sin(particleProgress * PI).toFloat()).coerceIn(0f, 1f)
+
+                drawCircle(
+                    color = Color(0xFFFFE082).copy(alpha = emberAlpha * 0.75f),
+                    radius = ember.baseSize.dp.toPx() * (1f - particleProgress * 0.3f),
+                    center = Offset(emberX, emberY),
+                )
+            }
+        }
     }
 }
 
-/**
- * A flame silhouette: rounded base, a waist, and a tip that leans by [lean] (-1..1).
- * [height] scales the flame from its base; [inset] narrows it (0 = full width).
- */
-private fun flamePath(w: Float, h: Float, lean: Float, height: Float, inset: Float): Path {
-    val base = h * 0.94f
-    val cx = w / 2f
-    val half = w * 0.40f * (1f - inset)
-    val tall = h * 0.86f * height
-    val tipX = cx + lean * w * 0.07f
-    val tipY = base - tall
-    return Path().apply {
-        moveTo(cx, base)
-        // Left side: round belly, then in to the tip.
-        cubicTo(cx - half * 1.05f, base, cx - half * 1.15f, base - tall * 0.42f, cx - half * 0.55f, base - tall * 0.66f)
-        cubicTo(cx - half * 0.20f, base - tall * 0.80f, tipX - half * 0.05f, base - tall * 0.88f, tipX, tipY)
-        // Right side: a small secondary tongue on the way down.
-        cubicTo(tipX + half * 0.30f, base - tall * 0.78f, cx + half * 0.95f, base - tall * 0.70f, cx + half * 0.78f, base - tall * 0.46f)
-        cubicTo(cx + half * 1.20f, base - tall * 0.30f, cx + half * 1.00f, base, cx, base)
+private fun DrawScope.drawDormantFlame(w: Float, h: Float) {
+    val centerX = w / 2f
+    val baseY = h * 0.90f
+    val dormantPath = Path().apply {
+        moveTo(centerX, baseY)
+        cubicTo(w * 0.15f, baseY * 0.82f, w * 0.20f, h * 0.45f, centerX, h * 0.20f)
+        cubicTo(w * 0.80f, h * 0.45f, w * 0.85f, baseY * 0.82f, centerX, baseY)
         close()
     }
+    drawPath(
+        path = dormantPath,
+        color = Color(0xFF3E3E48),
+    )
 }
 
-/** Two short curved hatch lines on the belly: the engraver's shading. */
-private fun DrawScope.drawEngravedStrokes(w: Float, h: Float, lean: Float, color: Color, width: Float) {
-    val cx = w / 2f
-    val shift = lean * w * 0.02f
-    val a = Path().apply {
-        moveTo(cx - w * 0.24f + shift, h * 0.70f)
-        quadraticTo(cx - w * 0.22f + shift, h * 0.82f, cx - w * 0.10f, h * 0.87f)
-    }
-    val b = Path().apply {
-        moveTo(cx - w * 0.16f + shift, h * 0.58f)
-        quadraticTo(cx - w * 0.19f + shift, h * 0.66f, cx - w * 0.15f, h * 0.72f)
-    }
-    val stroke = Stroke(width = width, cap = StrokeCap.Round)
-    drawPath(a, color = color.copy(alpha = 0.55f), style = stroke)
-    drawPath(b, color = color.copy(alpha = 0.40f), style = stroke)
-}
+private data class EmberParticle(
+    val xRatio: Float,
+    val speedFactor: Float,
+    val baseSize: Float,
+)

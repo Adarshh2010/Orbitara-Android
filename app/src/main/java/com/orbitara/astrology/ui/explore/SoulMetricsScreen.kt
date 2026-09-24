@@ -204,7 +204,8 @@ fun SoulMetricsScreen(
                 style = TodayCaption,
                 color = c.inkMuted,
             )
-            Spacer(modifier = Modifier.height(48.dp))
+            // Generous clearance so all texts and action buttons scroll completely clear of the floating navigation dock
+            Spacer(modifier = Modifier.height(140.dp))
         }
     }
 }
@@ -240,7 +241,9 @@ private fun NumberSection(result: NumberResult) {
                     lineHeight = 28.sp,
                 ),
                 color = c.inkSecondary,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .padding(bottom = 8.dp)
             )
         }
         Spacer(modifier = Modifier.height(8.dp))

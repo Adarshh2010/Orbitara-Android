@@ -84,7 +84,7 @@ fun CelestialEventDetailSheet(
                     .verticalScroll(scrollState)
                     .navigationBarsPadding()
                     .padding(horizontal = 24.dp)
-                    .padding(top = 10.dp, bottom = 32.dp)
+                    .padding(top = 10.dp, bottom = 44.dp)
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Box(
