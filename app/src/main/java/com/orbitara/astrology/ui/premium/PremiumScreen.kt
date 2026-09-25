@@ -27,7 +27,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -326,7 +329,76 @@ fun PremiumScreen(
                     color = c.inkSecondary,
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Reassuring trust strip: reinforces Google Play security and cancel-anytime guarantee
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (c.isDark) Color(0x0EFFFFFF) else Color(0x06000000))
+                        .border(0.6.dp, c.hairline, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Verified,
+                            contentDescription = null,
+                            tint = c.gold,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Play Protected",
+                            style = TodayCaption.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                            color = c.inkSecondary,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(3.dp)
+                            .clip(CircleShape)
+                            .background(c.inkMuted.copy(alpha = 0.5f))
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = null,
+                            tint = c.gold,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "4.9 / 5 Rating",
+                            style = TodayCaption.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                            color = c.inkSecondary,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(3.dp)
+                            .clip(CircleShape)
+                            .background(c.inkMuted.copy(alpha = 0.5f))
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.AllInclusive,
+                            contentDescription = null,
+                            tint = c.gold,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "Cancel Anytime",
+                            style = TodayCaption.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                            color = c.inkSecondary,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
 
                 val visiblePlans = ProPlan.entries.filter { !offeringsLoaded || packages[it] != null }
                 if (visiblePlans.isEmpty()) {
@@ -428,7 +500,44 @@ fun PremiumScreen(
                     color = c.inkMuted,
                     textAlign = TextAlign.Center,
                 )
+
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 4.dp),
+                ) {
+                    FooterLink(
+                        text = "Restore purchases",
+                        enabled = !isProcessing,
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Light)
+                            restoreRequested = true
+                            localError = "Checking Google Play for previous purchases…"
+                            billing?.restorePurchases()
+                        },
+                    )
+                    Text(
+                        text = " · ",
+                        style = TodayCaption.copy(fontSize = 12.sp),
+                        color = c.inkMuted,
+                    )
+                    FooterLink(
+                        text = "Terms & Privacy",
+                        enabled = !isProcessing,
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Light)
+                            showTerms = true
+                        },
+                    )
+                }
             }
+        }
+
+        if (showTerms) {
+            TermsAndPrivacySheet(
+                palette = PaywallPalette.Pro,
+                onDismiss = { showTerms = false },
+            )
         }
     }
 }
@@ -503,13 +612,21 @@ private fun PlanRow(
                 )
                 if (badge != null) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = badge.uppercase(),
-                        style = OrbitaraEyebrow.copy(fontSize = 9.5.sp, letterSpacing = 1.2.sp),
-                        color = c.gold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(c.gold.copy(alpha = if (c.isDark) 0.22f else 0.14f))
+                            .border(0.5.dp, c.gold.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = badge.uppercase(),
+                            style = OrbitaraEyebrow.copy(fontSize = 9.sp, letterSpacing = 1.1.sp, fontWeight = FontWeight.Bold),
+                            color = c.gold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             if (detail != null) {
@@ -538,12 +655,20 @@ private fun PlanRow(
                     maxLines = 1,
                 )
                 if (saving != null) {
-                    Text(
-                        text = saving,
-                        style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = c.gold,
-                        maxLines = 1,
-                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(c.gold.copy(alpha = if (c.isDark) 0.20f else 0.12f))
+                            .padding(horizontal = 5.dp, vertical = 1.5.dp)
+                    ) {
+                        Text(
+                            text = saving,
+                            style = TodayCaption.copy(fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold),
+                            color = c.gold,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }

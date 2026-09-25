@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.OrbitaraHeroHeadline
 import com.orbitara.astrology.theme.OrbitaraTheme
+import com.orbitara.astrology.ui.components.CelestialThemeSwitch
 import com.orbitara.astrology.ui.components.UserAvatarView
 
 /**
@@ -46,7 +47,14 @@ fun TodayLargeHeader(
                 .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DayNightToggle(isDark = isDark, onToggle = onToggleTheme)
+            CelestialThemeSwitch(
+                isDark = isDark,
+                onToggle = onToggleTheme,
+                showLabel = false,
+                showReflection = false,
+                width = 56.dp,
+                height = 30.dp,
+            )
             Spacer(Modifier.weight(1f))
             UserAvatarView(
                 avatarId = avatarId,

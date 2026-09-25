@@ -195,6 +195,10 @@ android {
             // transitional shared key is intentionally absent from the shipped APK.
             buildConfigField("String", "BACKEND_URL", quoteBuildConfig(backendUrl))
             buildConfigField("String", "BACKEND_API_KEY", quoteBuildConfig("NO_API_KEY"))
+            // Include native debug symbol table in the App Bundle so Play Console resolves native stacktraces
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

@@ -200,29 +200,46 @@ object CloudBackupManager {
                 .get()
                 .await()
 
-            if (!doc.exists() || doc.getString("profile_name").isNullOrBlank()) {
-                val rootDoc = runCatching {
-                    firestore.collection("users").document(user.uid).get().await()
-                }.getOrNull()
-                if (rootDoc != null && rootDoc.exists() && !rootDoc.getString("profile_name").isNullOrBlank()) {
-                    doc = rootDoc
-                }
+            val rootDoc = runCatching {
+                firestore.collection("users").document(user.uid).get().await()
+            }.getOrNull()
+
+            val sourceDoc = if (doc.exists() && !doc.getString("profile_name").isNullOrBlank()) {
+                doc
+            } else if (rootDoc != null && rootDoc.exists()) {
+                rootDoc
+            } else {
+                doc
             }
 
-            if (doc.exists()) {
-                val name = doc.getString("profile_name")
+            if (sourceDoc.exists()) {
+                val name = sourceDoc.getString("profile_name")
+                    ?: sourceDoc.getString("name")
+                    ?: user.displayName
                 var restoredProfile = false
-                val birthDay = doc.getLong("profile_birthDay")?.toInt() ?: 0
-                val birthMonth = doc.getLong("profile_birthMonth")?.toInt() ?: 0
-                val birthYear = doc.getString("profile_birthYear") ?: ""
-                val birthTime = doc.getString("profile_birthTime") ?: ""
-                val birthPlace = doc.getString("profile_birthPlace") ?: ""
-                val gender = doc.getString("profile_gender") ?: ""
-                val profStatus = doc.getString("profile_prof_status") ?: ""
-                val coreFocus = doc.getString("profile_coreFocus") ?: ""
-                val lifeScore = doc.getLong("profile_lifeScore")?.toInt()?.takeIf { it in 0..10 } ?: -1
+                var birthDay = sourceDoc.getLong("profile_birthDay")?.toInt() ?: 0
+                var birthMonth = sourceDoc.getLong("profile_birthMonth")?.toInt() ?: 0
+                var birthYear = sourceDoc.getString("profile_birthYear") ?: ""
 
-                if (!name.isNullOrEmpty()) {
+                // If birth date was persisted as "YYYY-MM-DD" on root users/{uid}
+                val birthDateStr = sourceDoc.getString("birthDate")
+                if ((birthDay == 0 || birthMonth == 0 || birthYear.isBlank()) && !birthDateStr.isNullOrBlank()) {
+                    val parts = birthDateStr.split("-")
+                    if (parts.size == 3) {
+                        birthYear = parts[0]
+                        birthMonth = parts[1].toIntOrNull() ?: 0
+                        birthDay = parts[2].toIntOrNull() ?: 0
+                    }
+                }
+
+                val birthTime = sourceDoc.getString("profile_birthTime") ?: "12:00"
+                val birthPlace = sourceDoc.getString("profile_birthPlace") ?: sourceDoc.getString("birthPlace") ?: ""
+                val gender = sourceDoc.getString("profile_gender") ?: sourceDoc.getString("gender") ?: ""
+                val profStatus = sourceDoc.getString("profile_prof_status") ?: ""
+                val coreFocus = sourceDoc.getString("profile_coreFocus") ?: ""
+                val lifeScore = sourceDoc.getLong("profile_lifeScore")?.toInt()?.takeIf { it in 0..10 } ?: -1
+
+                if (!name.isNullOrEmpty() && birthDay in 1..31 && birthMonth in 1..12 && birthYear.isNotBlank()) {
                     val profile = UserProfile(
                         name = name,
                         birthDay = birthDay,
@@ -230,7 +247,7 @@ object CloudBackupManager {
                         birthYear = birthYear,
                         birthTime = birthTime,
                         birthPlace = birthPlace,
-                        zodiacSign = if (birthMonth in 1..12 && birthDay in 1..31) getZodiacByMonth(birthMonth, birthDay) else null,
+                        zodiacSign = getZodiacByMonth(birthMonth, birthDay),
                         gender = gender,
                         professionalStatus = profStatus,
                         coreFocus = coreFocus,

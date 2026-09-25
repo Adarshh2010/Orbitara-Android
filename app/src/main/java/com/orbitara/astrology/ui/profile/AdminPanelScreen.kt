@@ -120,11 +120,12 @@ fun AdminPanelScreen(
                         Spacer(modifier = Modifier.height(14.dp))
 
                         GoldenButton(
-                            text = if (testModeOn) "Test Mode Is On" else "Unlock Everything (Pro + Charts + 2027)",
+                            text = if (testModeOn) "All Features Unlocked (Tap to Refresh)" else "Unlock Everything (Pro + Charts + 2027)",
                             onClick = {
                                 haptic.play(HapticFeedbackType.Success)
                                 SubscriptionManager.debugUnlockEverything()
                                 tokenInput = SubscriptionManager.questionsRemaining.intValue.toString()
+                                Toast.makeText(context, "All app functions & Pro features enabled!", Toast.LENGTH_SHORT).show()
                                 coroutineScope.launch { CloudBackupManager.syncToCloud(context) }
                             }
                         )
@@ -136,6 +137,7 @@ fun AdminPanelScreen(
                                 haptic.play(HapticFeedbackType.Warning)
                                 SubscriptionManager.debugLockEverything()
                                 tokenInput = SubscriptionManager.questionsRemaining.intValue.toString()
+                                Toast.makeText(context, "Reset to Free Account", Toast.LENGTH_SHORT).show()
                                 coroutineScope.launch { CloudBackupManager.syncToCloud(context) }
                             },
                             modifier = Modifier.fillMaxWidth(),

@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orbitara · Astrology, read honestly</title>
+<meta name="description" content="Orbitara is an astrology app built on real planetary positions and a 1690 star atlas: a daily reading, your Vedic birth chart, compatibility, tarot, palm reading, numerology and quiet wellness. In internal testing now.">
+<meta name="theme-color" content="#09090D" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F8F5EE" media="(prefers-color-scheme: light)">
+<meta property="og:title" content="Orbitara · Astrology, read honestly">
+<meta property="og:description" content="A daily reading from the real sky, your Vedic birth chart, compatibility, tarot, palm and numbers, in one quiet place.">
+<meta property="og:url" content="https://orbitara.app/">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://orbitara.app/">
+<link rel="icon" href="assets/img/mark.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/dmsans.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // Day or night before first paint: the visitor's own choice if they made one tonight or
+  // today, otherwise their local clock (06:00–18:00 is day), exactly like the app.
+  (function () {
+    var h = new Date().getHours(), auto = (h >= 6 && h < 18) ? 'light' : 'dark', t = auto;
+    try {
+      var s = JSON.parse(localStorage.getItem('orb-theme') || 'null');
+      if (s && s.until > Date.now()) t = s.theme;
+    } catch (e) {}
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="wordmark" viewBox="19.5 41 241 31.5">
+      <path fill="currentColor" d="M34.88,42.20 Q39.16,42.20 42.40,44.02 Q45.64,45.84 47.46,49.12 Q49.28,52.40 49.28,56.76 Q49.28,61.12 47.46,64.40 Q45.64,67.68 42.40,69.50 Q39.16,71.32 34.88,71.32 Q30.64,71.32 27.40,69.50 Q24.16,67.68 22.34,64.40 Q20.52,61.12 20.52,56.76 Q20.52,52.40 22.34,49.12 Q24.16,45.84 27.40,44.02 Q30.64,42.20 34.88,42.20 Z M34.88,70.12 Q38.28,70.12 40.82,68.44 Q43.36,66.76 44.78,63.76 Q46.20,60.76 46.20,56.76 Q46.20,52.76 44.78,49.76 Q43.36,46.76 40.82,45.08 Q38.28,43.40 34.88,43.40 Q31.52,43.40 28.98,45.08 Q26.44,46.76 25.02,49.76 Q23.60,52.76 23.60,56.76 Q23.60,60.76 25.02,63.76 Q26.44,66.76 28.98,68.44 Q31.52,70.12 34.88,70.12 Z M63.80,42.76 L69.44,42.76 Q71.24,42.76 72.70,43.28 Q74.16,43.80 75.16,44.78 Q76.16,45.76 76.70,47.14 Q77.24,48.52 77.24,50.28 Q77.24,52.20 76.34,53.96 Q75.44,55.72 73.90,56.82 Q72.36,57.92 70.44,57.92 Q71.12,58.20 71.92,59.06 Q72.72,59.92 73.32,60.72 Q73.32,60.72 73.86,61.50 Q74.40,62.28 75.22,63.40 Q76.04,64.52 76.88,65.60 Q77.72,66.68 78.32,67.32 Q79.12,68.20 79.92,68.88 Q80.72,69.56 81.66,69.96 Q82.60,70.36 83.76,70.36 L83.76,70.76 L81.56,70.76 Q79.72,70.76 78.38,70.20 Q77.04,69.64 76.12,68.82 Q75.20,68.00 74.56,67.24 Q74.44,67.08 73.90,66.32 Q73.36,65.56 72.62,64.50 Q71.88,63.44 71.16,62.40 Q70.44,61.36 69.92,60.62 Q69.40,59.88 69.32,59.76 Q68.56,58.76 67.64,57.92 Q66.72,57.08 65.64,57.08 L65.64,56.68 Q65.64,56.68 66.26,56.70 Q66.88,56.72 67.76,56.68 Q68.80,56.64 70.04,56.36 Q71.28,56.08 72.36,55.20 Q73.44,54.32 74.00,52.52 Q74.12,52.08 74.20,51.42 Q74.28,50.76 74.24,50.12 Q74.20,47.40 72.86,45.78 Q71.52,44.16 69.28,44.04 Q68.16,43.96 66.98,43.98 Q65.80,44.00 65.00,44.00 Q64.20,44.00 64.20,44.00 Q64.20,43.96 64.10,43.66 Q64.00,43.36 63.90,43.06 Q63.80,42.76 63.80,42.76 Z M64.32,42.76 L64.32,70.76 L61.72,70.76 L61.72,42.76 Z M61.84,67.84 L61.84,70.76 L58.64,70.76 L58.64,70.36 Q58.64,70.36 58.90,70.36 Q59.16,70.36 59.16,70.36 Q60.20,70.36 60.94,69.62 Q61.68,68.88 61.72,67.84 Z M61.84,45.68 L61.72,45.68 Q61.68,44.64 60.94,43.90 Q60.20,43.16 59.16,43.16 Q59.16,43.16 58.90,43.16 Q58.64,43.16 58.64,43.16 L58.64,42.76 L61.84,42.76 Z M64.20,67.84 L64.32,67.84 Q64.32,68.88 65.08,69.62 Q65.84,70.36 66.88,70.36 Q66.88,70.36 67.12,70.36 Q67.36,70.36 67.36,70.36 L67.36,70.76 L64.20,70.76 Z M94.44,42.76 L98.68,42.76 Q101.48,42.76 103.42,43.60 Q105.36,44.44 106.36,45.94 Q107.36,47.44 107.36,49.44 Q107.36,51.12 106.72,52.38 Q106.08,53.64 105.08,54.42 Q104.08,55.20 102.96,55.52 Q105.08,55.84 106.62,56.92 Q108.16,58.00 108.98,59.62 Q109.80,61.24 109.80,63.24 Q109.80,65.48 108.72,67.18 Q107.64,68.88 105.54,69.82 Q103.44,70.76 100.48,70.76 L96.04,70.76 Q96.04,70.76 96.06,70.40 Q96.08,70.04 96.08,69.68 Q96.08,69.32 96.08,69.32 L100.32,69.32 Q102.40,69.32 103.84,68.58 Q105.28,67.84 106.04,66.40 Q106.80,64.96 106.80,62.96 Q106.80,60.72 105.94,59.32 Q105.08,57.92 103.72,57.20 Q102.36,56.48 100.78,56.22 Q99.20,55.96 97.76,55.96 L97.76,55.60 Q98.68,55.60 99.80,55.40 Q100.92,55.20 101.96,54.60 Q103.00,54.00 103.68,52.82 Q104.36,51.64 104.36,49.72 Q104.36,47.92 103.70,46.64 Q103.04,45.36 101.74,44.70 Q100.44,44.04 98.52,44.04 L94.84,44.04 Q94.84,44.00 94.74,43.70 Q94.64,43.40 94.54,43.08 Q94.44,42.76 94.44,42.76 Z M96.40,42.76 L96.40,70.76 L93.80,70.76 L93.80,42.76 Z M93.92,67.84 L93.92,70.76 L90.72,70.76 L90.76,70.36 Q90.84,70.36 91.02,70.36 Q91.20,70.36 91.24,70.36 Q92.28,70.36 93.04,69.62 Q93.80,68.88 93.80,67.84 Z M93.92,45.68 L93.80,45.68 Q93.80,44.64 93.04,43.90 Q92.28,43.16 91.24,43.16 Q91.20,43.16 91.02,43.16 Q90.84,43.16 90.76,43.16 L90.72,42.76 L93.92,42.76 Z M124.84,42.76 L124.84,70.76 L122.24,70.76 L122.24,42.76 Z M122.36,67.84 L122.36,70.76 L119.16,70.76 L119.16,70.36 Q119.16,70.36 119.42,70.36 Q119.68,70.36 119.68,70.36 Q120.72,70.36 121.46,69.62 Q122.20,68.88 122.24,67.84 Z M122.36,45.68 L122.24,45.68 Q122.20,44.64 121.46,43.90 Q120.72,43.16 119.68,43.16 Q119.68,43.16 119.42,43.16 Q119.16,43.16 119.16,43.16 L119.16,42.76 L122.36,42.76 Z M124.72,67.84 L124.84,67.84 Q124.88,68.88 125.62,69.62 Q126.36,70.36 127.40,70.36 Q127.40,70.36 127.64,70.36 Q127.88,70.36 127.92,70.36 L127.92,70.76 L124.72,70.76 Z M124.72,45.68 L124.72,42.76 L127.92,42.76 L127.92,43.16 Q127.88,43.16 127.64,43.16 Q127.40,43.16 127.40,43.16 Q126.36,43.16 125.62,43.90 Q124.88,44.64 124.84,45.68 Z M148.96,42.88 L148.96,70.76 L146.36,70.76 L146.36,42.88 Z M159.24,42.72 L159.24,43.92 L136.08,43.92 L136.08,42.72 Z M159.24,43.80 L159.24,47.04 L158.84,47.00 L158.84,46.32 Q158.84,45.32 158.14,44.64 Q157.44,43.96 156.48,43.92 L156.48,43.80 Z M159.24,42.00 L159.24,43.16 L154.36,42.72 Q155.24,42.72 156.22,42.60 Q157.20,42.48 158.04,42.32 Q158.88,42.16 159.24,42.00 Z M146.48,67.84 L146.48,70.76 L143.28,70.76 L143.28,70.36 Q143.28,70.36 143.54,70.36 Q143.80,70.36 143.80,70.36 Q144.84,70.36 145.58,69.62 Q146.32,68.88 146.36,67.84 Z M148.84,67.84 L148.96,67.84 Q149.00,68.88 149.74,69.62 Q150.48,70.36 151.52,70.36 Q151.52,70.36 151.78,70.36 Q152.04,70.36 152.04,70.36 L152.04,70.76 L148.84,70.76 Z M138.84,43.80 L138.84,43.92 Q137.84,43.96 137.16,44.64 Q136.48,45.32 136.48,46.32 L136.48,47.00 L136.08,47.04 L136.08,43.80 Z M136.08,42.00 Q136.48,42.16 137.30,42.32 Q138.12,42.48 139.12,42.60 Q140.12,42.72 140.96,42.72 L136.08,43.16 Z M179.36,42.20 L191.20,70.52 L187.80,70.52 L178.56,46.00 Z M170.76,67.84 Q170.48,68.64 170.68,69.20 Q170.88,69.76 171.34,70.06 Q171.80,70.36 172.28,70.36 L172.64,70.36 L172.64,70.76 L164.60,70.76 L164.60,70.36 Q164.60,70.36 164.78,70.36 Q164.96,70.36 164.96,70.36 Q165.88,70.36 166.86,69.78 Q167.84,69.20 168.48,67.84 Z M179.36,42.20 L179.72,45.00 L169.68,70.64 L167.28,70.64 L177.52,46.32 Q177.52,46.32 177.74,45.82 Q177.96,45.32 178.26,44.60 Q178.56,43.88 178.78,43.20 Q179.00,42.52 179.00,42.20 Z M185.00,59.84 L185.00,61.04 L172.48,61.04 L172.48,59.84 Z M186.80,67.84 L190.08,67.84 Q190.68,69.20 191.68,69.78 Q192.68,70.36 193.60,70.36 Q193.60,70.36 193.76,70.36 Q193.92,70.36 193.92,70.36 L193.92,70.76 L184.92,70.76 L184.92,70.36 L185.28,70.36 Q186.04,70.36 186.64,69.70 Q187.24,69.04 186.80,67.84 Z M206.04,42.76 L211.68,42.76 Q213.48,42.76 214.94,43.28 Q216.40,43.80 217.40,44.78 Q218.40,45.76 218.94,47.14 Q219.48,48.52 219.48,50.28 Q219.48,52.20 218.58,53.96 Q217.68,55.72 216.14,56.82 Q214.60,57.92 212.68,57.92 Q213.36,58.20 214.16,59.06 Q214.96,59.92 215.56,60.72 Q215.56,60.72 216.10,61.50 Q216.64,62.28 217.46,63.40 Q218.28,64.52 219.12,65.60 Q219.96,66.68 220.56,67.32 Q221.36,68.20 222.16,68.88 Q222.96,69.56 223.90,69.96 Q224.84,70.36 226.00,70.36 L226.00,70.76 L223.80,70.76 Q221.96,70.76 220.62,70.20 Q219.28,69.64 218.36,68.82 Q217.44,68.00 216.80,67.24 Q216.68,67.08 216.14,66.32 Q215.60,65.56 214.86,64.50 Q214.12,63.44 213.40,62.40 Q212.68,61.36 212.16,60.62 Q211.64,59.88 211.56,59.76 Q210.80,58.76 209.88,57.92 Q208.96,57.08 207.88,57.08 L207.88,56.68 Q207.88,56.68 208.50,56.70 Q209.12,56.72 210.00,56.68 Q211.04,56.64 212.28,56.36 Q213.52,56.08 214.60,55.20 Q215.68,54.32 216.24,52.52 Q216.36,52.08 216.44,51.42 Q216.52,50.76 216.48,50.12 Q216.44,47.40 215.10,45.78 Q213.76,44.16 211.52,44.04 Q210.40,43.96 209.22,43.98 Q208.04,44.00 207.24,44.00 Q206.44,44.00 206.44,44.00 Q206.44,43.96 206.34,43.66 Q206.24,43.36 206.14,43.06 Q206.04,42.76 206.04,42.76 Z M206.56,42.76 L206.56,70.76 L203.96,70.76 L203.96,42.76 Z M204.08,67.84 L204.08,70.76 L200.88,70.76 L200.88,70.36 Q200.88,70.36 201.14,70.36 Q201.40,70.36 201.40,70.36 Q202.44,70.36 203.18,69.62 Q203.92,68.88 203.96,67.84 Z M204.08,45.68 L203.96,45.68 Q203.92,44.64 203.18,43.90 Q202.44,43.16 201.40,43.16 Q201.40,43.16 201.14,43.16 Q200.88,43.16 200.88,43.16 L200.88,42.76 L204.08,42.76 Z M206.44,67.84 L206.56,67.84 Q206.56,68.88 207.32,69.62 Q208.08,70.36 209.12,70.36 Q209.12,70.36 209.36,70.36 Q209.60,70.36 209.60,70.36 L209.60,70.76 L206.44,70.76 Z M244.92,42.20 L256.76,70.52 L253.36,70.52 L244.12,46.00 Z M236.32,67.84 Q236.04,68.64 236.24,69.20 Q236.44,69.76 236.90,70.06 Q237.36,70.36 237.84,70.36 L238.20,70.36 L238.20,70.76 L230.16,70.76 L230.16,70.36 Q230.16,70.36 230.34,70.36 Q230.52,70.36 230.52,70.36 Q231.44,70.36 232.42,69.78 Q233.40,69.20 234.04,67.84 Z M244.92,42.20 L245.28,45.00 L235.24,70.64 L232.84,70.64 L243.08,46.32 Q243.08,46.32 243.30,45.82 Q243.52,45.32 243.82,44.60 Q244.12,43.88 244.34,43.20 Q244.56,42.52 244.56,42.20 Z M250.56,59.84 L250.56,61.04 L238.04,61.04 L238.04,59.84 Z M252.36,67.84 L255.64,67.84 Q256.24,69.20 257.24,69.78 Q258.24,70.36 259.16,70.36 Q259.16,70.36 259.32,70.36 Q259.48,70.36 259.48,70.36 L259.48,70.76 L250.48,70.76 L250.48,70.36 L250.84,70.36 Q251.60,70.36 252.20,69.70 Q252.80,69.04 252.36,67.84 Z"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ============ Navigation ============ -->
+<header class="nav" id="top">
+  <a class="brand" href="#top" aria-label="Orbitara, back to top">
+    <svg class="mark mark--nav" viewBox="0 0 108 108" aria-hidden="true"><g class="mark-spin"><path class="ring-back" d="M17.28,54 A36.72,11.41 0 0 1 90.72,54"/><circle class="body" cx="54" cy="54" r="25.43"/><path class="ring-front" d="M17.28,54 A36.72,11.41 0 0 0 90.72,54"/></g></svg>
+    <svg class="wordmark" aria-hidden="true"><use href="#wordmark"/></svg>
+  </a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="#today">Today</a>
+    <a href="#features">Inside</a>
+    <a href="#precision">Accuracy</a>
+    <a href="#faq">Questions</a>
+  </nav>
+  <div class="nav-end">
+    <button class="celestial" type="button" role="switch" aria-checked="false" aria-label="Night mode">
+      <img class="celestial-day" src="assets/img/toggle_day.webp" alt="" width="360" height="181">
+      <img class="celestial-night" src="assets/img/toggle_night.webp" alt="" width="360" height="181">
+      <span class="celestial-thumb"></span>
+    </button>
+    <a class="pill pill--solid nav-cta" href="#beta">Join the beta</a>
+  </div>
+</header>
+
+<main>
+
+<!-- ============ Hero ============ -->
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-wash" aria-hidden="true"></div>
+  <canvas class="sky sky--hero" aria-hidden="true" data-placement="header-end"></canvas>
+
+  <div class="hero-inner wrap">
+    <div class="hero-copy">
+      <p class="eyebrow" data-live="date">&nbsp;</p>
+      <h1 id="hero-title" class="display">The sky,<br><span class="nowrap">read honestly.</span></h1>
+      <p class="lede">Orbitara reads the real positions of the planets against your chart and tells you what they mean for today, in plain words. A daily reading, your birth chart, love, tarot, palms and numbers, in one quiet place.</p>
+      <div class="hero-actions">
+        <a class="pill pill--solid" href="#beta">Join the beta</a>
+        <a class="pill pill--quiet" href="#today">See today's sky</a>
+      </div>
+      <p class="hero-note">In internal testing now <span class="dot">·</span> Launching in the US, UK, Canada and Australia</p>
+    </div>
+
+    <div class="hero-planet" aria-hidden="true">
+      <svg class="mark mark--hero" viewBox="0 0 108 108"><g class="mark-spin"><path class="ring-back" d="M17.28,54 A36.72,11.41 0 0 1 90.72,54"/><circle class="body" cx="54" cy="54" r="25.43"/><path class="ring-front" d="M17.28,54 A36.72,11.41 0 0 0 90.72,54"/></g></svg>
+    </div>
+  </div>
+
+  <a class="scroll-cue" href="#now" aria-label="Scroll to the live sky"><span></span></a>
+</section>
+
+<!-- ============ The sky right now ============ -->
+<section class="now wrap" id="now" aria-labelledby="now-title">
+  <div class="section-head" data-reveal>
+    <p class="numeral">I</p>
+    <p class="eyebrow">The sky right now</p>
+    <h2 id="now-title" class="h2">Calculated this second, in your browser.</h2>
+    <p class="lede lede--narrow">Not a stock image, not a guess. These are the planets where they are as you read this, worked out from NASA JPL's published orbital elements.</p>
+  </div>
+
+  <div class="ephem" data-reveal>
+    <div class="ephem-head">
+      <span>Body</span><span>Sign</span><span>Position</span><span class="ephem-motion-h">Motion</span>
+    </div>
+    <ol class="ephem-rows" data-live="bodies"></ol>
+    <p class="ephem-foot"><span data-live="stamp"></span> <span class="dot">·</span> Tropical zodiac. The app casts charts with the Swiss Ephemeris, built on JPL's DE431.</p>
+  </div>
+</section>
+
+<!-- ============ Today ============ -->
+<section class="today" id="today" aria-labelledby="today-title">
+  <div class="wrap today-grid">
+    <div class="today-copy" data-reveal>
+      <p class="numeral">II</p>
+      <p class="eyebrow">Your day</p>
+      <h2 id="today-title" class="h2">A reading you'll actually finish.</h2>
+      <p class="lede">Every morning Orbitara reads the day's sky against your chart and writes it the way a close friend would: what today asks of you, what to lean into, what to let go of. Nothing vague, and it always says which planet it's talking about.</p>
+      <p class="chips-label">Pick a sign to see today</p>
+      <div class="chips" role="radiogroup" aria-label="Zodiac sign" data-live="chips"></div>
+      <p class="fine">This sample is built live from today's real Moon. In the app, your reading comes from your full birth chart.</p>
+    </div>
+
+    <div class="phone-stage" data-reveal>
+      <div class="phone" data-live="phone">
+        <div class="phone-screen">
+          <canvas class="sky sky--phone" aria-hidden="true" data-placement="header-end"></canvas>
+          <div class="phone-wash" aria-hidden="true"></div>
+          <div class="phone-status"><span data-live="clock">9:41</span><span class="phone-status-icons" aria-hidden="true"><i></i><i></i><b></b></span></div>
+          <div class="phone-scroll">
+            <div class="phone-top">
+              <button class="celestial celestial--phone" type="button" role="switch" aria-checked="false" aria-label="Night mode">
+                <img class="celestial-day" src="assets/img/toggle_day.webp" alt="" width="360" height="181">
+                <img class="celestial-night" src="assets/img/toggle_night.webp" alt="" width="360" height="181">
+                <span class="celestial-thumb"></span>
+              </button>
+              <span class="phone-streak" aria-label="Seven day streak">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="fl" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#D9772B"/><stop offset="1" stop-color="#F2B24B"/></linearGradient></defs><path fill="url(#fl)" d="M12.6 2.2c.3 2.6-1 4.3-2.4 5.9C8.7 9.8 7 11.6 7 14.6 7 18 9.4 21 12.6 21 15.9 21 18 18.4 18 15.3c0-2.2-1-3.9-2.2-5.2.1 1.4-.4 2.6-1.4 3.2.3-3.9-.9-8.2-1.8-11.1z"/><path fill="#FBE3A6" opacity=".9" d="M12.7 12.4c.9 1.4 2.3 2.6 2.3 4.6 0 1.8-1.2 3-2.6 3s-2.6-1.1-2.6-2.7c0-1.9 1.9-2.8 2.9-4.9z"/></svg>
+                7
+              </span>
+              <img class="phone-avatar" src="assets/img/avatar.webp" alt="" width="120" height="120">
+            </div>
+            <p class="p-eyebrow" data-live="p-date">&nbsp;</p>
+            <p class="p-greet" data-live="p-greet">Good morning</p>
+            <div class="p-row"><span class="p-gold" data-live="p-tag">TODAY</span><span class="p-muted" data-live="p-day"></span></div>
+            <h3 class="p-head" data-live="p-head">&nbsp;</h3>
+            <p class="p-body" data-live="p-body">&nbsp;</p>
+            <p class="p-note"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="14.5" cy="7" r="2.1" fill="currentColor"/></svg><span data-live="p-ruler"></span></p>
+            <div class="p-split">
+              <div><p class="p-cap">Lean into</p><ul data-live="p-lean"></ul></div>
+              <div><p class="p-cap">Let go of</p><ul data-live="p-let"></ul></div>
+            </div>
+          </div>
+          <nav class="phone-tabs" aria-hidden="true">
+            <span class="on"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>Home</span>
+            <span><svg viewBox="0 0 24 24"><path d="M4.5 5.5h15v10h-9l-4 3.5v-3.5h-2z"/></svg>Ask</span>
+            <span><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17H6zM10 3.5v6l2-1.5 2 1.5v-6"/></svg>Journal</span>
+            <span><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>Explore</span>
+            <span><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>Profile</span>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ The twelve signs ============ -->
+<section class="signs" id="signs" aria-labelledby="signs-title">
+  <div class="signs-sticky">
+    <div class="wrap signs-head" data-reveal>
+      <p class="numeral">III</p>
+      <p class="eyebrow">The twelve signs</p>
+      <h2 id="signs-title" class="h2">Engraved in 1690. Still the most beautiful sky ever drawn.</h2>
+    </div>
+    <div class="signs-track" data-live="signs"></div>
+  </div>
+</section>
+
+<!-- ============ Features ============ -->
+<section class="features wrap" id="features" aria-labelledby="features-title">
+  <div class="section-head" data-reveal>
+    <p class="numeral">IV</p>
+    <p class="eyebrow">What's inside</p>
+    <h2 id="features-title" class="h2">Everything you'd open three apps for.</h2>
+    <p class="lede lede--narrow">One place for your chart, your relationships, your questions and a few quiet minutes. Each part is made with the same care.</p>
+  </div>
+  <div data-live="features"></div>
+</section>
+
+<!-- ============ Precision ============ -->
+<section class="precision" id="precision" aria-labelledby="precision-title">
+  <div class="wrap">
+    <div class="section-head" data-reveal>
+      <p class="numeral">V</p>
+      <p class="eyebrow">Accuracy</p>
+      <h2 id="precision-title" class="h2">Calculated, not guessed.</h2>
+      <p class="lede lede--narrow">An astrology app is only as honest as its sky. Here is where ours comes from.</p>
+    </div>
+    <ol class="proofs">
+      <li data-reveal><span class="proof-n">I</span><h3>NASA JPL planetary data</h3><p>Every chart is cast with the Swiss Ephemeris, built on JPL's DE431, the same planetary data used to navigate spacecraft. Positions are good to a fraction of an arcsecond.</p></li>
+      <li data-reveal><span class="proof-n">II</span><h3>Two zodiacs, each where it's strongest</h3><p>Your birth chart is Vedic, for its depth on the timing of a life. Daily readings and reports are Western, for the psychology of an ordinary Tuesday.</p></li>
+      <li data-reveal><span class="proof-n">III</span><h3>Real stars, star by star</h3><p>Every constellation is drawn from the Yale Bright Star Catalogue over Johannes Hevelius's engravings of 1690. The Moon is NASA's photograph.</p></li>
+      <li data-reveal><span class="proof-n">IV</span><h3>Readings that show their working</h3><p>Every answer names the placement it comes from, and says so plainly when a reading is general. You can always ask why.</p></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ Moon ============ -->
+<section class="moon wrap" id="moon" aria-labelledby="moon-title">
+  <div class="moon-grid">
+    <div class="moon-visual" data-reveal>
+      <canvas class="moon-canvas" width="720" height="720" role="img" data-live="moon-canvas" aria-label="Tonight's Moon"></canvas>
+    </div>
+    <div class="moon-copy" data-reveal>
+      <p class="numeral">VI</p>
+      <p class="eyebrow">Tonight's Moon</p>
+      <h2 id="moon-title" class="h2" data-live="moon-name">&nbsp;</h2>
+      <p class="lede">The Moon in Orbitara is the real one: NASA's photograph, lit the way it's lit tonight, with the phase worked out to the hour.</p>
+      <dl class="facts">
+        <div><dt>Illuminated</dt><dd data-live="moon-illum"></dd></div>
+        <div><dt>Moon in</dt><dd data-live="moon-sign"></dd></div>
+        <div><dt>Next full Moon</dt><dd data-live="moon-full"></dd></div>
+        <div><dt>Next new Moon</dt><dd data-live="moon-new"></dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Wellness ============ -->
+<section class="calm" aria-labelledby="calm-title">
+  <div class="calm-media" aria-hidden="true">
+    <video class="calm-video" src="assets/video/night_sky.mp4" poster="assets/img/night_poster.webp" muted loop playsinline preload="none"></video>
+    <div class="calm-shade"></div>
+  </div>
+  <div class="wrap calm-inner" data-reveal>
+    <p class="eyebrow eyebrow--light">Orbitara Wellness</p>
+    <h2 id="calm-title" class="calm-line">Let your shoulders drop.</h2>
+    <p class="calm-sub">Sixty seconds of breathing under a real night sky. Calm frequencies. A journal that doesn't judge. No charts, no predictions, just a quiet place when the day is loud.</p>
+  </div>
+  <p class="credit">Sky: ESO/B. Tafreshi (CC BY 4.0)</p>
+</section>
+
+<!-- ============ Beta ============ -->
+<section class="beta wrap" id="beta" aria-labelledby="beta-title">
+  <div class="beta-card" data-reveal>
+    <p class="numeral">VII</p>
+    <p class="eyebrow">Beta</p>
+    <h2 id="beta-title" class="h2">Be one of the first to hold it.</h2>
+    <p class="lede lede--narrow">Orbitara is in internal testing. We're opening the beta to a small circle first. Join a channel and you'll hear before anyone else, with early access when it opens.</p>
+    <div class="beta-actions">
+      <a class="pill pill--solid pill--icon" data-link="telegram" href="#beta" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 4.2 2.9 11.4c-.9.4-.9 1.6.1 1.9l4.6 1.4 1.8 5.5c.2.7 1.1.9 1.6.4l2.6-2.5 4.7 3.5c.6.4 1.4.1 1.6-.6l3.2-15.3c.2-.9-.7-1.6-1.6-1.3zM9.6 14.2l8.2-7.4-6.9 8.4-.3 3.3z"/></svg>
+        Join on Telegram
+      </a>
+      <a class="pill pill--quiet pill--icon" data-link="whatsapp" href="#beta" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 0 0-8.2 14.3L2.5 21.5l4.8-1.3A9.5 9.5 0 1 0 12 2.5zm0 17.3c-1.5 0-2.9-.4-4.1-1.1l-.3-.2-2.8.8.8-2.8-.2-.3A7.8 7.8 0 1 1 12 19.8zm4.3-5.8c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.4 6.4 0 0 1-3.2-2.8c-.2-.4.2-.4.7-1.2.1-.1 0-.3 0-.4l-.7-1.7c-.2-.4-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1c0 1.2.9 2.4 1 2.6.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1l-.1-.1z"/></svg>
+        Join on WhatsApp
+      </a>
+    </div>
+    <p class="fine" data-live="beta-note">Android first. Launching in the United States, the United Kingdom, Canada and Australia.</p>
+  </div>
+</section>
+
+<!-- ============ Investors ============ -->
+<section class="invest" id="invest" aria-labelledby="invest-title">
+  <div class="invest-bg" aria-hidden="true"></div>
+  <div class="wrap invest-inner" data-reveal>
+    <p class="eyebrow eyebrow--light">For investors and partners</p>
+    <h2 id="invest-title" class="invest-title">Build Orbitara with us.</h2>
+    <p class="invest-lede">Astrology is one of the most opened categories on a phone, and most of it still looks and reads like a horoscope column from 1998. Orbitara is the version made with taste and real data. We're welcoming a small group of early investors and partners who want to be part of it from the beginning.</p>
+    <ul class="invest-points">
+      <li><span>Built end to end</span>Daily readings, Vedic charts, compatibility, reports, tarot, palm, numerology and wellness, live in testing.</li>
+      <li><span>Tier 1 markets first</span>Launching in the United States, the United Kingdom, Canada and Australia.</li>
+      <li><span>Clear business model</span>A Pro subscription and one-time premium reports, sold through the store.</li>
+    </ul>
+    <a class="pill pill--ivory" data-link="invest" href="mailto:founders@orbitara.app?subject=Orbitara%20investor%20deck">Request the investor deck</a>
+  </div>
+  <p class="credit">Image: NASA, ESA, CSA, STScI</p>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="faq wrap" id="faq" aria-labelledby="faq-title">
+  <canvas class="sky sky--faq" aria-hidden="true"></canvas>
+  <div class="section-head" data-reveal>
+    <p class="numeral">VIII</p>
+    <p class="eyebrow">Questions</p>
+    <h2 id="faq-title" class="h2">Before you ask.</h2>
+  </div>
+  <div class="faq-list" data-reveal>
+    <details>
+      <summary>When does Orbitara launch?</summary>
+      <div><p>Soon. Orbitara is in internal testing right now, and we're finishing every screen before it reaches you. Once testing is complete it launches first in the United States, the United Kingdom, Canada and Australia. Join the beta channel and you'll hear the day it goes live.</p></div>
+    </details>
+    <details>
+      <summary>Is Orbitara free?</summary>
+      <div><p>You can start for free, with a daily reading and a few questions to ask. Orbitara Pro and the in-depth reports are paid, and they're worth it: priced competitively against anything else on the store. You'll always see the exact price in the app, in your own currency, before you pay for anything.</p></div>
+    </details>
+    <details>
+      <summary>Is it Vedic or Western astrology?</summary>
+      <div><p>Both, each where it's strongest. Your birth chart is Vedic (sidereal), which is especially good at the timing of a life. Your daily reading, your big three and the paid reports are Western (tropical), which speaks well to everyday feelings and choices.</p></div>
+    </details>
+    <details>
+      <summary>How accurate is it?</summary>
+      <div><p>As accurate as astronomy allows. Charts are cast with the Swiss Ephemeris, built on NASA JPL's DE431 planetary data. The one thing we can't calculate for you is your birth time, so the closer you know it, the more exact your rising sign and houses will be.</p></div>
+    </details>
+    <details>
+      <summary>Do I need my exact birth time?</summary>
+      <div><p>It helps, but it isn't required. Without it, Orbitara still reads your Sun, Moon and planets, and tells you plainly which parts of a reading need a time.</p></div>
+    </details>
+    <details>
+      <summary>Which phones does it run on?</summary>
+      <div><p>Orbitara launches on Android first. If you're on iPhone, join a beta channel and we'll tell you when it's ready for you.</p></div>
+    </details>
+    <details>
+      <summary>How do I join the beta?</summary>
+      <div><p>Join our Telegram or WhatsApp channel above. We'll post there first when beta places open, and answer your questions directly.</p></div>
+    </details>
+    <details>
+      <summary>What happens to my birth details?</summary>
+      <div><p>They're used to cast your chart and write your readings. You can delete your account, and everything stored with it, from inside the app whenever you like.</p></div>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ Footer ============ -->
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <div class="foot-lockup">
+      <svg class="mark mark--foot" viewBox="0 0 108 108" aria-hidden="true"><g class="mark-spin"><path class="ring-back" d="M17.28,54 A36.72,11.41 0 0 1 90.72,54"/><circle class="body" cx="54" cy="54" r="25.43"/><path class="ring-front" d="M17.28,54 A36.72,11.41 0 0 0 90.72,54"/></g></svg>
+      <svg class="wordmark wordmark--foot" role="img" aria-label="Orbitara"><use href="#wordmark"/></svg>
+      <span class="foot-rule" aria-hidden="true"></span>
+      <p class="foot-tag">Astrology, read honestly.</p>
+    </div>
+    <nav class="foot-links" aria-label="Footer">
+      <a href="#today">Today</a>
+      <a href="#features">Inside</a>
+      <a href="#beta">Beta</a>
+      <a href="#invest">Investors</a>
+      <a href="#faq">Questions</a>
+      <a href="mailto:support@orbitara.app">support@orbitara.app</a>
+    </nav>
+    <p class="foot-credits">Star-atlas engravings: Johannes Hevelius, <i>Firmamentum Sobiescianum sive Uranographia</i> (Gdańsk, 1690), public domain, via University of Tartu Library. Star positions: Yale Bright Star Catalogue via d3-celestial. Moon: NASA's Scientific Visualization Studio. Night sky: ESO/B. Tafreshi (CC BY 4.0). Deep field: NASA, ESA, CSA, STScI. Live positions: NASA JPL, Approximate Positions of the Planets.</p>
+    <p class="foot-legal">© <span data-live="year">2026</span> Orbitara. All rights reserved.</p>
+  </div>
+</footer>
+
+<script src="assets/sky/charts.js" defer></script>
+<script src="assets/astro.js" defer></script>
+<script src="assets/site.js" defer></script>
+</body>
+</html>

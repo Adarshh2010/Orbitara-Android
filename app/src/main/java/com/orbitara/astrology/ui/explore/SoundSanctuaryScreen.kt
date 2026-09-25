@@ -116,8 +116,7 @@ fun SoundSanctuaryScreen(
     val activity = remember(context) { context.findActivity() }
     val view = androidx.compose.ui.platform.LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val palette = OrbitaraTheme.colors
-    val c = rememberTodayColors()
+
     val motion = LocalMotionPreferences.current
     val showVideo = !motion.reduceMotion
 
@@ -221,10 +220,14 @@ fun SoundSanctuaryScreen(
         else -> "No timer · ${formatClock(elapsedSeconds)}"
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(palette.canvas)
+    com.orbitara.astrology.theme.ForceDarkTheme {
+        val palette = com.orbitara.astrology.theme.CelestialObsidianPalette
+        val c = rememberTodayColors()
+
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(palette.canvas)
             // This page sits over Explore; swallow taps so they do not reach the page underneath.
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -236,7 +239,7 @@ fun SoundSanctuaryScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha(if (palette.isDark) 0.65f else 0.35f)
+                    .alpha(0.65f)
             ) {
                 com.orbitara.astrology.ui.components.CosmicVideoLoopPlayer(
                     videoResId = com.orbitara.astrology.R.raw.wellness_sky_loop,
@@ -250,6 +253,7 @@ fun SoundSanctuaryScreen(
             plate = SkyPlate.DRACO,
             placement = SkyPlacement.HeaderEnd,
             intensity = 0.5f,
+            dark = true,
         )
 
         Column(
@@ -482,5 +486,6 @@ fun SoundSanctuaryScreen(
             onDismiss = { showPaywall = false },
             paywallContext = PaywallContext.FeatureGate("Sound: all tones")
         )
+    }
     }
 }

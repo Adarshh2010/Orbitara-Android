@@ -155,126 +155,130 @@ fun VoidScreen(
         } catch (_: Exception) {}
     }
 
-    val palette = OrbitaraTheme.colors
+    // Orba is always dark: a meditative reset needs the contrast of a night sky.
+    val palette = CelestialObsidianPalette
     val motion = LocalMotionPreferences.current
     val showVideo = !motion.reduceMotion
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(palette.canvas)
-    ) {
-        if (showVideo) {
+    ForceDarkTheme {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(palette.canvas)
+        ) {
+            if (showVideo) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .alpha(0.65f)
+                ) {
+                    com.orbitara.astrology.ui.components.CosmicVideoLoopPlayer(
+                        videoResId = com.orbitara.astrology.R.raw.wellness_sky_loop,
+                        modifier = Modifier.fillMaxSize(),
+                        shape = androidx.compose.ui.graphics.RectangleShape,
+                    )
+                }
+            }
+
+            EngravedSky(
+                plate = SkyPlate.CASSIOPEIA,
+                placement = SkyPlacement.Low,
+                intensity = 0.45f,
+                dark = true,
+            )
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha(if (palette.isDark) 0.65f else 0.35f)
+                    .systemBarsPadding()
             ) {
-                com.orbitara.astrology.ui.components.CosmicVideoLoopPlayer(
-                    videoResId = com.orbitara.astrology.R.raw.wellness_sky_loop,
-                    modifier = Modifier.fillMaxSize(),
-                    shape = androidx.compose.ui.graphics.RectangleShape,
+                AnimatedContent(
+                    targetState = vm.phase,
+                    transitionSpec = {
+                        fadeIn(tween(motion.duration(800))) togetherWith fadeOut(tween(motion.duration(600)))
+                    },
+                    label = "void_phase",
+                ) { phase ->
+                    when (phase) {
+                        VoidViewModel.Phase.INPUT -> VoidInputPhase(
+                            vm = vm,
+                            onContinue = {
+                                focusManager.clearFocus()
+                                haptic.play(HapticFeedbackType.Selection)
+                                vm.beginExperience()
+                                try { audioManager.start() } catch (_: Exception) {}
+                            },
+                            onBack = {
+                                vm.reset()
+                                onDismiss()
+                            },
+                        )
+                        VoidViewModel.Phase.IMMERSIVE -> VoidImmersivePhase(
+                            vm = vm,
+                            onComplete = {
+                                haptic.play(HapticFeedbackType.Selection)
+                                vm.completeExperience()
+                                try { audioManager.fadeOutAndRelease() } catch (_: Exception) {}
+                            },
+                            onEarlyExit = {
+                                try { audioManager.fadeOutAndRelease() } catch (_: Exception) {}
+                                vm.reset()
+                                onDismiss()
+                            },
+                        )
+                        VoidViewModel.Phase.COMPLETE -> VoidCompletePhase(
+                            vm = vm,
+                            onLeave = {
+                                haptic.play(HapticFeedbackType.Selection)
+                                vm.reset()
+                                onDismiss()
+                            },
+                            onLookCloser = {
+                                haptic.play(HapticFeedbackType.Selection)
+                                val prompt = vm.thoughtAsAskPrompt()
+                                vm.reset()
+                                onLookCloser(prompt)
+                            },
+                        )
+                    }
+                }
+
+                // Mute toggle — only during immersive phase
+                if (vm.phase == VoidViewModel.Phase.IMMERSIVE) {
+                    IconButton(
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Light)
+                            vm.toggleMute()
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 16.dp, end = 8.dp)
+                            .alpha(0.7f),
+                    ) {
+                        Icon(
+                            imageVector = if (vm.isAudioMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                            contentDescription = if (vm.isAudioMuted) "Unmute" else "Mute",
+                            tint = palette.textMuted,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+
+            if (showVideo) {
+                Text(
+                    text = "Sky: ESO/B. Tafreshi (CC BY 4.0)",
+                    style = TextStyle(
+                        fontFamily = OrbitaraSansFamily,
+                        fontSize = 10.sp,
+                        color = palette.textMuted.copy(alpha = 0.5f),
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 6.dp),
                 )
             }
-        }
-
-        EngravedSky(
-            plate = SkyPlate.CASSIOPEIA,
-            placement = SkyPlacement.Low,
-            intensity = 0.45f,
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding()
-        ) {
-        AnimatedContent(
-            targetState = vm.phase,
-            transitionSpec = {
-                fadeIn(tween(motion.duration(800))) togetherWith fadeOut(tween(motion.duration(600)))
-            },
-            label = "void_phase",
-        ) { phase ->
-            when (phase) {
-                VoidViewModel.Phase.INPUT -> VoidInputPhase(
-                    vm = vm,
-                    onContinue = {
-                        focusManager.clearFocus()
-                        haptic.play(HapticFeedbackType.Selection)
-                        vm.beginExperience()
-                        try { audioManager.start() } catch (_: Exception) {}
-                    },
-                    onBack = {
-                        vm.reset()
-                        onDismiss()
-                    },
-                )
-                VoidViewModel.Phase.IMMERSIVE -> VoidImmersivePhase(
-                    vm = vm,
-                    onComplete = {
-                        haptic.play(HapticFeedbackType.Selection)
-                        vm.completeExperience()
-                        try { audioManager.fadeOutAndRelease() } catch (_: Exception) {}
-                    },
-                    onEarlyExit = {
-                        try { audioManager.fadeOutAndRelease() } catch (_: Exception) {}
-                        vm.reset()
-                        onDismiss()
-                    },
-                )
-                VoidViewModel.Phase.COMPLETE -> VoidCompletePhase(
-                    vm = vm,
-                    onLeave = {
-                        haptic.play(HapticFeedbackType.Selection)
-                        vm.reset()
-                        onDismiss()
-                    },
-                    onLookCloser = {
-                        haptic.play(HapticFeedbackType.Selection)
-                        val prompt = vm.thoughtAsAskPrompt()
-                        vm.reset()
-                        onLookCloser(prompt)
-                    },
-                )
-            }
-        }
-
-        // Mute toggle — only during immersive phase
-        if (vm.phase == VoidViewModel.Phase.IMMERSIVE) {
-            IconButton(
-                onClick = {
-                    haptic.play(HapticFeedbackType.Light)
-                    vm.toggleMute()
-                },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 16.dp, end = 8.dp)
-                    .alpha(0.7f),
-            ) {
-                Icon(
-                    imageVector = if (vm.isAudioMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                    contentDescription = if (vm.isAudioMuted) "Unmute" else "Mute",
-                    tint = palette.textMuted,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-        }
-
-        if (showVideo) {
-            Text(
-                text = "Sky: ESO/B. Tafreshi (CC BY 4.0)",
-                style = TextStyle(
-                    fontFamily = OrbitaraSansFamily,
-                    fontSize = 10.sp,
-                    color = palette.textMuted.copy(alpha = 0.5f),
-                ),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 6.dp),
-            )
         }
     }
 }

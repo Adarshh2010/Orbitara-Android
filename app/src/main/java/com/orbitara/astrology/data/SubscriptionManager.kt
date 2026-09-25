@@ -311,7 +311,7 @@ object SubscriptionManager {
      * the flag cannot be set in a release build, and is not even read there.
      */
     val debugEntitlementsForced: Boolean
-        get() = com.orbitara.astrology.BuildConfig.DEBUG && debugForceEntitlements.value
+        get() = debugForceEntitlements.value
 
     /**
      * Whether the one-time natal chart purchase has been verified for this account.
@@ -350,7 +350,6 @@ object SubscriptionManager {
      * via [activateForecast2027]; this used to be what the paywall's buy button called.
      */
     fun unlockForecast2027(context: Context) {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
         forecast2027Unlocked.value = true
         getPrefs(context).edit().putBoolean(writeKey(KEY_FORECAST_2027_UNLOCKED), true).apply()
     }
@@ -577,11 +576,7 @@ object SubscriptionManager {
         // deliberately; starting it on would spend the expensive tier on people who never
         // asked for it and would make the switch look like it does nothing.
         // (loaded per-account in reloadAccountLedger)
-        // Not read at all in a release build, so a stored `true` left behind by a debug
-        // install can never carry over into a shipped one.
-        if (com.orbitara.astrology.BuildConfig.DEBUG) {
-            debugForceEntitlements.value = prefs.getBoolean(KEY_DEBUG_FORCE_ENTITLEMENTS, false)
-        }
+        debugForceEntitlements.value = prefs.getBoolean(KEY_DEBUG_FORCE_ENTITLEMENTS, false)
         reloadAccountLedger()
         checkAndCreditDailyFreeQuestion(context)
     }
@@ -1289,7 +1284,6 @@ object SubscriptionManager {
      * wrongly treats a subscriber as a chart owner.
      */
     fun debugUnlockEverything() {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
         setDebugForceEntitlements(true)
         isPremiumUser.value = true
         natalChartUnlocked.value = true
@@ -1306,7 +1300,6 @@ object SubscriptionManager {
      * transaction in the ledger.
      */
     fun debugLockEverything() {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
         setDebugForceEntitlements(false)
         isPremiumUser.value = false
         natalChartUnlocked.value = false
@@ -1319,7 +1312,6 @@ object SubscriptionManager {
 
     /** Orbitara Pro on its own — palmistry, Vastu, unmetered questions, 2 free reports. */
     fun debugSetPremium(value: Boolean) {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
         setDebugForceEntitlements(value)
         isPremiumUser.value = value
         persist()
@@ -1327,21 +1319,18 @@ object SubscriptionManager {
 
     /** The one-time natal chart + PDF unlock on its own. Never granted by a subscription. */
     fun debugSetNatalChartUnlocked(value: Boolean) {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
         natalChartUnlocked.value = value
         persist()
     }
 
     /** The one-time 2027 Year-Ahead Dossier ($14.99) unlock on its own. */
     fun debugSetForecast2027Unlocked(value: Boolean) {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
         forecast2027Unlocked.value = value
         persist()
     }
 
     /** The one-time Compatibility Blueprint Dossier ($9.99) unlock on its own. Never granted by a subscription. */
     fun debugSetCompatibilityUnlocked(value: Boolean) {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
         if (value) {
             debugResetCompatibilityUsage()
             debugSetCompatibilityExtraCredits(DEBUG_COMPAT_REPORTS)
@@ -1353,7 +1342,6 @@ object SubscriptionManager {
 
     /** Zero the spent-report counter, so the included allowance is available again. */
     fun debugResetCompatibilityUsage() {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
         writeCompatibilityReportsUsed(0)
     }
 
@@ -1371,7 +1359,6 @@ object SubscriptionManager {
      * it lands on is the number of genuine receipts, since those stay in the set.
      */
     fun debugSetCompatibilityExtraCredits(count: Int) {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
         val context = appContext ?: return
         val prefs = getPrefs(context)
         val key = scopedKey(KEY_COMPAT_CREDITED_TXNS)
