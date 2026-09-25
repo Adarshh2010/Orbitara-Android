@@ -361,3 +361,24 @@ fun CosmicPathTheme(
     }
 }
 
+/**
+ * Enforces the nocturnal dark theme regardless of system or daytime setting.
+ * Used for meditative and wellness spaces (Orba, Sound Sanctuary) that require
+ * high-contrast celestial starlight readability.
+ */
+@Composable
+fun ForceDarkTheme(
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(
+        LocalOrbitaraColors provides CelestialObsidianPalette,
+    ) {
+        MaterialTheme(
+            colorScheme = CosmicDarkColorScheme,
+            typography = CosmicTypography,
+            shapes = CosmicShapes,
+            content = content,
+        )
+    }
+}
+

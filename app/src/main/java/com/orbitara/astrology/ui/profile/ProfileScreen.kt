@@ -132,6 +132,7 @@ fun ProfileScreen(
     var isSyncing by remember { mutableStateOf(false) }
 
     var adminTapCount by remember { mutableIntStateOf(0) }
+    var lastAdminTapTime by remember { mutableLongStateOf(0L) }
     val avatarTapScope = rememberCoroutineScope()
     var avatarTapJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var showAdminPanel by remember { mutableStateOf(false) }
@@ -359,22 +360,30 @@ fun ProfileScreen(
                                 size = 86.dp,
                                 userName = userProfile.name,
                                 onClick = {
-                                    // One tap changes the avatar. Five quick taps open the hidden
-                                    // admin panel for allowed accounts; the picker waits a moment so
-                                    // the taps are not swallowed by it.
-                                    adminTapCount++
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastAdminTapTime > 1800L) {
+                                        adminTapCount = 1
+                                    } else {
+                                        adminTapCount++
+                                    }
+                                    lastAdminTapTime = now
+
                                     avatarTapJob?.cancel()
                                     if (adminTapCount >= 5 && com.orbitara.astrology.utils.AdminAccess.allowed()) {
                                         adminTapCount = 0
                                         haptic.play(HapticFeedbackType.Success)
+                                        android.widget.Toast.makeText(context, "Admin Mode Unlocked", android.widget.Toast.LENGTH_SHORT).show()
                                         showAdminPanel = true
                                     } else {
                                         haptic.play(HapticFeedbackType.Selection)
-                                        avatarTapJob = avatarTapScope.launch {
-                                            kotlinx.coroutines.delay(380)
-                                            if (adminTapCount == 1) showAvatarPickerSheet = true
-                                            kotlinx.coroutines.delay(1200)
-                                            adminTapCount = 0
+                                        if (adminTapCount == 1) {
+                                            avatarTapJob = avatarTapScope.launch {
+                                                kotlinx.coroutines.delay(550)
+                                                if (adminTapCount == 1) {
+                                                    showAvatarPickerSheet = true
+                                                    adminTapCount = 0
+                                                }
+                                            }
                                         }
                                     }
                                 }

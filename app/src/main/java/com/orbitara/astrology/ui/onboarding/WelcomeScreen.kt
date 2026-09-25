@@ -154,10 +154,13 @@ fun WelcomeScreen(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                com.orbitara.astrology.ui.home.today.DayNightToggle(
+                CelestialThemeSwitch(
                     isDark = isDark,
-                    // Same behaviour as Home: holds until the next day/night boundary.
                     onToggle = { newIsDark -> ThemePreferences.toggleFromUser(context, newIsDark) },
+                    showLabel = false,
+                    showReflection = false,
+                    width = 54.dp,
+                    height = 28.dp
                 )
             }
 
