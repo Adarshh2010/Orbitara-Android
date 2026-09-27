@@ -64,17 +64,67 @@ import kotlinx.coroutines.delay
 private data class SteadyTone(
     val hz: Int,
     val description: String,
+    val benefits: List<String> = emptyList(),
 )
 
 // Order matters: the first two are free, the rest are Pro.
 private val TONES = listOf(
-    SteadyTone(432, "Low and warm. A good place to start."),
-    SteadyTone(528, "A little brighter, still soft."),
-    SteadyTone(639, "Mid-range and clear."),
-    SteadyTone(741, "Higher and lighter."),
-    SteadyTone(396, "The lowest here. Deep and slow."),
-    SteadyTone(852, "High and airy."),
-    SteadyTone(963, "The highest here. Thin and bright."),
+    SteadyTone(
+        432, "Natural tuning. Calm and grounding.",
+        listOf(
+            "Helps you wind down before sleep",
+            "Good background tone while journaling or stretching",
+            "Used in sound baths for deep relaxation",
+        )
+    ),
+    SteadyTone(
+        528, "The love frequency. Warm and restorative.",
+        listOf(
+            "Can ease period cramps and body tension",
+            "Lowers stress hormones like cortisol",
+            "Often used during massage or healing sessions",
+        )
+    ),
+    SteadyTone(
+        639, "Connection tone. Open and steady.",
+        listOf(
+            "Supports emotional conversations and empathy",
+            "Good to play during couples' time or family moments",
+            "Helps rebuild trust after conflict",
+        )
+    ),
+    SteadyTone(
+        741, "Clarity tone. Clean and focused.",
+        listOf(
+            "Clears mental fog — good for study or deep work",
+            "Helps when you feel stuck on a decision",
+            "Popular for morning routines and creative blocks",
+        )
+    ),
+    SteadyTone(
+        396, "Release tone. Deep and slow.",
+        listOf(
+            "Helps let go of guilt, worry or past regret",
+            "Good before therapy or emotional processing",
+            "Creates a sense of safety and emotional grounding",
+        )
+    ),
+    SteadyTone(
+        852, "Intuition tone. High and clear.",
+        listOf(
+            "Sharpens gut feelings and inner knowing",
+            "Used during meditation to quiet overthinking",
+            "Supports decision-making from a calm place",
+        )
+    ),
+    SteadyTone(
+        963, "Awakening tone. Bright and expansive.",
+        listOf(
+            "Best for deep meditation or spiritual practice",
+            "Helps reset your energy after a heavy day",
+            "Creates a feeling of lightness and clarity",
+        )
+    ),
 )
 
 private const val FREE_TONES = 2
@@ -435,6 +485,21 @@ fun SoundSanctuaryScreen(
                             style = TodayCaption,
                             color = c.inkSecondary,
                         )
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = isSelected && tone.benefits.isNotEmpty(),
+                        ) {
+                            Column {
+                                Spacer(Modifier.height(6.dp))
+                                tone.benefits.forEach { benefit ->
+                                    Text(
+                                        text = "• $benefit",
+                                        style = TodayCaption,
+                                        color = c.inkMuted,
+                                        lineHeight = 18.sp,
+                                    )
+                                }
+                            }
+                        }
                     }
                     when {
                         isLocked -> Row(verticalAlignment = Alignment.CenterVertically) {
