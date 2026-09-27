@@ -3,6 +3,7 @@ package com.orbitara.astrology.ui.ask
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +32,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -216,7 +219,7 @@ fun AskScreen(
             "What should I focus on today?",
             "What is my lucky number for today?",
             "Is today a good day for decisions?",
-            "What cosmic energy is affecting me now?",
+            "What energy is around me right now?",
             "How do current transits impact my life?",
             "What does my moon sign say about me?",
             "What is my rising sign personality?",
@@ -760,7 +763,7 @@ fun AskScreen(
             ) {
                 AppleLargeTitle(
                     title = "Orbitara Astrologer",
-                    subtitle = "${sign.symbol} ${sign.name} Sun • Cosmic Sanctuary",
+                    subtitle = "${sign.symbol} ${sign.name} Sun",
                     serifTitle = true,
                     modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
                 )
@@ -933,12 +936,99 @@ fun AskScreen(
                                     onClick = { openLove(null) },
                                 )
                             } else {
-                                Spacer(modifier = Modifier.height(16.dp))
+                                // ── Canvas Natal Chart Wheel ──
+                                // A minimal, slowly rotating zodiac wheel
+                                // Pure astrology visual — no dots, no emojis, no AI feel
+                                val isDarkChart = OrbitaraTheme.colors.isDark
+                                val chartGold = OrbitaraTheme.colors.accentGold
+
+                                val wheelTransition = rememberInfiniteTransition(label = "wheel")
+                                val wheelAngle by wheelTransition.animateFloat(
+                                    initialValue = 0f,
+                                    targetValue = 360f,
+                                    animationSpec = infiniteRepeatable(
+                                        animation = tween(90_000, easing = LinearEasing),
+                                        repeatMode = RepeatMode.Restart
+                                    ),
+                                    label = "wheelAngle"
+                                )
+
+                                Canvas(
+                                    modifier = Modifier
+                                        .size(160.dp)
+                                        .graphicsLayer { rotationZ = wheelAngle }
+                                ) {
+                                    val center = Offset(size.width / 2f, size.height / 2f)
+                                    val outerR = size.minDimension / 2f * 0.92f
+                                    val innerR = outerR * 0.72f
+                                    val coreR = outerR * 0.22f
+
+                                    // Outer circle
+                                    drawCircle(
+                                        color = chartGold.copy(alpha = 0.25f),
+                                        radius = outerR,
+                                        center = center,
+                                        style = Stroke(width = 1.2f)
+                                    )
+                                    // Inner circle
+                                    drawCircle(
+                                        color = chartGold.copy(alpha = 0.18f),
+                                        radius = innerR,
+                                        center = center,
+                                        style = Stroke(width = 0.8f)
+                                    )
+                                    // Core dot
+                                    drawCircle(
+                                        color = chartGold.copy(alpha = 0.12f),
+                                        radius = coreR,
+                                        center = center,
+                                    )
+
+                                    // 12 house lines radiating from inner to outer ring
+                                    for (i in 0 until 12) {
+                                        val angle = Math.toRadians((i * 30.0)).toFloat()
+                                        val startX = center.x + innerR * kotlin.math.cos(angle)
+                                        val startY = center.y + innerR * kotlin.math.sin(angle)
+                                        val endX = center.x + outerR * kotlin.math.cos(angle)
+                                        val endY = center.y + outerR * kotlin.math.sin(angle)
+
+                                        drawLine(
+                                            color = chartGold.copy(alpha = if (i % 3 == 0) 0.30f else 0.12f),
+                                            start = Offset(startX, startY),
+                                            end = Offset(endX, endY),
+                                            strokeWidth = if (i % 3 == 0) 1.2f else 0.6f
+                                        )
+
+                                        // Small cusp dot at the outer end of each house line
+                                        if (i % 3 == 0) {
+                                            drawCircle(
+                                                color = chartGold.copy(alpha = 0.40f),
+                                                radius = 2.5f,
+                                                center = Offset(endX, endY)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(20.dp))
                                 val firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty()
                                 val greeting = if (firstName.isNotEmpty())
-                                    "What is calling for clarity tonight, $firstName?"
+                                    "Hey $firstName, your chart is open. What\u2019s on your mind?"
                                 else
-                                    "Speak your question into the quiet."
+                                    "Your chart is open. What\u2019s on your mind?"
+
+                                // Breathing alpha pulse on the greeting for a living feel
+                                val greetingPulse = rememberInfiniteTransition(label = "greetPulse")
+                                val greetingAlpha by greetingPulse.animateFloat(
+                                    initialValue = 0.75f,
+                                    targetValue = 1f,
+                                    animationSpec = infiniteRepeatable(
+                                        animation = tween(2200, easing = FastOutSlowInEasing),
+                                        repeatMode = RepeatMode.Reverse
+                                    ),
+                                    label = "greetAlpha"
+                                )
+
                                 Text(
                                     text = greeting,
                                     style = androidx.compose.ui.text.TextStyle(
@@ -948,11 +1038,12 @@ fun AskScreen(
                                         color = LabelPrimary
                                     ),
                                     textAlign = TextAlign.Center,
-                                    lineHeight = 30.sp
+                                    lineHeight = 30.sp,
+                                    modifier = Modifier.graphicsLayer { alpha = greetingAlpha }
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Ask about your chart, transits, compatibility, or anything on your mind.",
+                                    text = "Ask about your chart, transits, love, career — anything.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = LabelSecondary,
                                     textAlign = TextAlign.Center,
@@ -980,7 +1071,7 @@ fun AskScreen(
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = "Help me find a question",
+                                            text = "Not sure what to ask?",
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White
@@ -1088,12 +1179,13 @@ fun AskScreen(
                             modifier = Modifier
                                 .graphicsLayer {
                                     alpha = chipEntrance.value
-                                    translationY = (1f - chipEntrance.value) * 20f
-                                    scaleX = 0.9f + 0.1f * chipEntrance.value
-                                    scaleY = 0.9f + 0.1f * chipEntrance.value
+                                    translationY = (1f - chipEntrance.value) * 12f
                                 }
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(OrbitaraTheme.colors.cardElevated.copy(alpha = 0.65f))
+                                .glassmorphicBackground(
+                                    tint = if (OrbitaraTheme.colors.isDark) Color(0x40000000) else Color(0x33FFFFFF),
+                                    grainAlpha = 0.05f
+                                )
                                 .border(0.7.dp, OrbitaraTheme.colors.accentGold.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
                                 .iosPressable(hapticType = HapticFeedbackType.Light) {
                                     submitQuestion(suggestion)
@@ -1315,9 +1407,9 @@ fun AskScreen(
                                     val firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty()
                                     Text(
                                         text = if (firstName.isNotEmpty())
-                                            "Ask what is on your mind, $firstName..."
+                                            "Ask me anything, $firstName..."
                                         else
-                                            "Ask what you are holding quietly...",
+                                            "Ask me anything...",
                                         style = TextStyle(
                                             color = LabelTertiary,
                                             fontSize = 15.sp,
@@ -1367,7 +1459,7 @@ fun AskScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Mic,
-                            contentDescription = "Ask with Celestial Voice",
+                            contentDescription = "Voice input",
                             tint = AccentGold,
                             modifier = Modifier.size(19.dp)
                         )
@@ -1598,11 +1690,8 @@ private fun UserBubble(text: String) {
         horizontalArrangement = Arrangement.End
     ) {
         val isDarkUser = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
-        val userBubbleBrush = if (isDarkUser) {
-            Brush.linearGradient(listOf(Color(0xFF231C2E), Color(0xFF161220)))
-        } else {
-            Brush.linearGradient(listOf(Color(0xFFF1ECE1), Color(0xFFE8E2D5)))
-        }
+        val userBubbleBrush_start = if (isDarkUser) Color(0xFF271F32) else Color(0xFFF1ECE1)
+        val userBubbleBrush_end = if (isDarkUser) Color(0xFF161220) else Color(0xFFE8E2D5)
         val userBorderColor = if (isDarkUser) AccentGold.copy(alpha = 0.35f) else Color(0xFF9A7B38).copy(alpha = 0.35f)
 
         Box(
@@ -1610,12 +1699,17 @@ private fun UserBubble(text: String) {
                 .graphicsLayer {
                     alpha = entrance.value.coerceIn(0f, 1f)
                     translationY = (1f - entrance.value) * 16f
-                    scaleX = 0.95f + 0.05f * entrance.value
-                    scaleY = 0.95f + 0.05f * entrance.value
                     transformOrigin = TransformOrigin(1f, 1f)
                 }
                 .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp))
-                .background(userBubbleBrush)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            userBubbleBrush_start,
+                            userBubbleBrush_end
+                        )
+                    )
+                )
                 .border(
                     0.5.dp,
                     userBorderColor,
@@ -1655,8 +1749,6 @@ private fun CosmosBubble(
             .fillMaxWidth()
             .graphicsLayer {
                 alpha = entrance.value.coerceIn(0f, 1f)
-                scaleX = 0.92f + 0.08f * entrance.value
-                scaleY = 0.92f + 0.08f * entrance.value
                 transformOrigin = TransformOrigin(0f, 1f)
                 translationY = (1f - entrance.value) * 20f
             },
@@ -1679,11 +1771,47 @@ private fun CosmosBubble(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp))
-                        .background(SystemDarkGrouped)
-                        .border(0.5.dp, SeparatorColor, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp))
-                        .padding(18.dp)
                 ) {
+                    // ── Gold accent line on the left edge ──
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .width(3.dp)
+                            .matchParentSize()
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        AccentGold.copy(alpha = 0.6f),
+                                        AccentGold.copy(alpha = 0.15f),
+                                    )
+                                )
+                            )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 8.dp)
+                            .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp))
+                            .background(
+                                if (com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark)
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFF1A1726),
+                                            SystemDarkGrouped
+                                        )
+                                    )
+                                else
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFFFAF7F0),
+                                            Color(0xFFF5F0E6)
+                                        )
+                                    )
+                            )
+                            .border(0.5.dp, SeparatorColor, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp))
+                            .padding(18.dp)
+                    ) {
                     Column {
                         val cleanText = remember(msg.text) {
                             msg.text.replace("**", "").replace("## ", "").replace("### ", "").trim()
@@ -1721,7 +1849,7 @@ private fun CosmosBubble(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "SHARE READING",
+                                    text = "SHARE",
                                     style = OrbitaraEyebrow,
                                     color = AccentGold,
                                     // The evidence *titles* travel with the share, not the
@@ -1751,6 +1879,7 @@ private fun CosmosBubble(
                             Spacer(modifier = Modifier.height(12.dp))
                             ReadingBasisCard(msg.readingBasis)
                         }
+                    }
                     }
                 }
             }
@@ -1792,7 +1921,7 @@ private fun ReadingBasisCard(
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "ASTRONOMICAL PROVENANCE",
+                    text = "READING BASIS",
                     style = OrbitaraEyebrow.copy(
                         letterSpacing = 1.2.sp,
                         color = OrbitaraTheme.colors.accentGold
@@ -1865,7 +1994,7 @@ private fun ReadingBasisCard(
                         .clickable {
                             haptic.play(HapticFeedbackType.Light)
                             val shareText = buildString {
-                                appendLine("ORBITARA OBSERVATORY · ASTRONOMICAL AUDIT RECORD")
+                                appendLine("ORBITARA · READING BASIS")
                                 appendLine("Basis: ${basis.label}")
                                 basis.evidence.forEach { ev ->
                                     appendLine("• ${ev.title}: ${ev.detail}")
@@ -1875,10 +2004,10 @@ private fun ReadingBasisCard(
                             }
                             val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(android.content.Intent.EXTRA_SUBJECT, "Orbitara Ephemeris Reading Provenance")
+                                putExtra(android.content.Intent.EXTRA_SUBJECT, "Orbitara Reading")
                                 putExtra(android.content.Intent.EXTRA_TEXT, shareText)
                             }
-                            context.startActivity(android.content.Intent.createChooser(intent, "Share Astronomical Provenance"))
+                            context.startActivity(android.content.Intent.createChooser(intent, "Share reading basis"))
                         }
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                     horizontalArrangement = Arrangement.Center,
@@ -1892,7 +2021,7 @@ private fun ReadingBasisCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "EXPORT VERIFIED PROVENANCE",
+                        text = "SHARE PROVENANCE",
                         style = OrbitaraEyebrow.copy(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -2355,7 +2484,7 @@ private fun DailyQuestionDepletedSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Unlock Pro for Deep Cosmic Analysis",
+                        text = "Unlock Pro for unlimited questions",
                         style = MaterialTheme.typography.titleMedium,
                         color = SystemBlack,
                         fontWeight = FontWeight.Bold,
@@ -2435,7 +2564,7 @@ private fun DailyQuestionDepletedSheet(
 
             // Option 3: Return Tomorrow Reassurance Text
             Text(
-                text = "Or come back tomorrow when your celestial allowance renews.",
+                text = "Or come back tomorrow when your free questions reset.",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelTertiary,
                 textAlign = TextAlign.Center,
