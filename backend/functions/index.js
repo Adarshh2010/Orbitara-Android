@@ -444,7 +444,7 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (
   // Clipped, never refused: the app puts the answer rules and the reader first, so a clip
   // only trims the persona text at the end. A 400 here used to fail the whole question.
   const clientContext = typeof req.body?.systemOverride === 'string'
-    ? req.body.systemOverride.slice(0, 20000)
+    ? req.body.systemOverride.slice(0, 24000)
     : '';
   // The last few turns, for follow-up questions. Bounded here as well as in the prompt.
   const history = Array.isArray(req.body?.history)
@@ -482,10 +482,9 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (
       if (!allowed) return res.status(403).json({ error: 'Premium entitlement required', account });
     }
 
-    // One rule, set by the Deep Reading switch in the Ask header: a Pro member with Deep
-    // Reading on gets GPT-4o; every other question gets GPT-4o mini. A free user cannot turn
-    // Deep Reading on (the app opens the paywall), and a deep request from a free account is
-    // ignored here too.
+    // Quality first (Sep 2026): every question is answered by DEEP_MODEL. The Deep Reading
+    // switch now sets depth (a longer, three-part reading and a higher output ceiling) and is
+    // Pro-only; a deep request from a free account is ignored here.
     const deepAllowed = depth && account.isPremium === true;
     const routing = await budgetService.resolveModelForUser({
       uid,
@@ -495,7 +494,7 @@ app.post('/ask', verifyAuthenticatedRequest, verifyAppCheck, apiLimiter, async (
       dailyCount,
     });
     const category = typeof req.body?.category === 'string' ? req.body.category.trim() : '';
-    // Follow-up chips from Gemini Flash, started now so they finish alongside the answer.
+    // Stand-in follow-ups from Gemini Flash, used only when the main model writes fewer than three.
     const followUpsPromise = aiService.generateFollowUps(prompt, history).catch(() => null);
     const rawResponse = await aiService.generateOracleResponse({
       prompt,

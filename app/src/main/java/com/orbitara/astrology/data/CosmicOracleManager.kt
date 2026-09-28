@@ -58,7 +58,7 @@ object CosmicOracleManager {
      * the only available answer when a reader asked outright. See that file for why the
      * honest version is also the one that converts better.
      */
-    private val SAFETY_INSTRUCTION = AstrologerPersona.IDENTITY_AND_SAFETY
+    private val SAFETY_INSTRUCTION: String get() = OrbitaraPrompt.PERSONA_SHORT
 
     /**
      * Where one chat bubble ends and the next begins.
@@ -77,15 +77,12 @@ object CosmicOracleManager {
         val element = userProfile?.zodiacSign?.element ?: "Cosmic Energy"
         
         systemInstructionText = """
-            User: ${userProfile?.name ?: "a seeker"} ($sign sign, element: $element).
+            User: ${userProfile?.name ?: "a reader"} ($sign sign, element: $element).
 
-            $SAFETY_INSTRUCTION
-            ${AstrologerPersona.VOICE}
-            ${AstrologerPersona.PLAIN_LANGUAGE}
+            ${OrbitaraPrompt.PERSONA}
 
-            No markdown formatting. No emojis. Be direct, warm, grounded in their chart.
-            End with 4-5 follow-up questions as a raw JSON array on a new line. Each 2-4 words, same topic, reader's voice:
-            ["Question 1?", "Question 2?", "Question 3?", "Question 4?"]
+            End with 4 follow-up questions as a raw JSON array alone on the last line, following these rules:
+            ${OrbitaraPrompt.FOLLOW_UPS}
         """.trimIndent()
         
         isInitialized = true
@@ -377,7 +374,7 @@ object CosmicOracleManager {
                      "Make all questions sound extremely simple, conversational, and human-like, as if written by a caring astrologer. " +
                      "Reply strictly with a JSON array of 4 strings."
         
-        val systemOverride = "$SAFETY_INSTRUCTION ${AstrologerPersona.PLAIN_LANGUAGE} $deepProfile " +
+        val systemOverride = "$SAFETY_INSTRUCTION $deepProfile " +
             "Reply ONLY with a valid JSON array of 4 string questions. Write them the way the " +
             "reader would type them: first person, 4 to 9 words, everyday words, no chart jargon."
         
@@ -554,17 +551,7 @@ object CosmicOracleManager {
         structuredResponse: Boolean = false,
     ): String {
         val selectedLang = if (context != null) UserManager.getSelectedLanguage(context) else "English"
-        val langInstruction = """
-            CRITICAL MULTILINGUAL MIRROR RULE (HIGHEST PRIORITY):
-            - Always detect the exact language and script of the user's latest message.
-            - If the user writes in Hindi (हिंदी, जैसे: "मेरा करियर कैसा रहेगा?", "मेरी शादी कब होगी?"), reply entirely in authentic, fluent Hindi (Devanagari script).
-            - If the user writes in Hinglish (Hindi words in English alphabet, e.g. "Mera career kaisa rahega? Meri shadi kab hogi?"), reply entirely in natural, conversational Hinglish!
-            - If the user writes in Spanish, French, German, Tamil, Telugu, Marathi, or any other language, reply in that exact same language!
-            - If the user selected $selectedLang as their app language and asks in English, reply in $selectedLang.
-            - ABSOLUTE REQUIREMENT FOR FOLLOW-UPS: The suggested follow-up questions array MUST be generated in the EXACT SAME LANGUAGE and SCRIPT as your response!
-              * Hindi example: ["शादी का सही समय क्या है?", "जीवनसाथी कैसा मिलेगा?", "करियर में क्या बदलाव आएगा?"]
-              * Hinglish example: ["Shaadi ka sahi time kab hai?", "Mera jeevansathi kaisa hoga?", "Job switch kab karu?"]
-        """.trimIndent()
+        val langInstruction = OrbitaraPrompt.language(selectedLang)
 
         // Exact age from the full birth date when it is known, so a reader born in December is
         // not a year older in the prompt for most of the year.
@@ -636,7 +623,7 @@ object CosmicOracleManager {
 
         // The natal chart and dasha the persona already claims the model receives.
         //
-        // [AstrologerPersona.VOICE] — interpolated a few lines below — tells the model that
+        // [OrbitaraPrompt.PERSONA] — interpolated below — tells the model it reads the real chart. The old persona said
         // Orbitara "derives your ascendant, your houses, every planet's rasi and nakshatra
         // with their lords, and your Vimshottari dasha periods. None of that is estimated
         // or invented", and then instructs it to say things like "you are in a Saturn
@@ -687,44 +674,32 @@ object CosmicOracleManager {
             """
 
 
-            RESPONSE METADATA (required). After the visible answer, add $MESSAGE_BREAK_META and
-            one compact JSON object on the final line. Do not mention this metadata in the answer.
+            RESPONSE METADATA (required). After the visible answer, write $MESSAGE_BREAK_META alone
+            on its own line, then one compact JSON object on the final line. Never mention it.
 
-            For a casual greeting, thanks, banter or general feeling, return {"followUps":[]}
-            and omit basis. Do not invent astrological evidence for casual conversation.
+            Small talk, a greeting, thanks or venting: return {"followUps":[]} with no basis. Do not
+            invent astrological evidence for casual conversation. An everyday non-astrology answer
+            gets followUps but no basis.
 
-            For a normal reading:
-            {"followUps":["..."],"basis":{"label":"...","personalised":true,
+            A reading:
+            {"followUps":["...","...","...","..."],"basis":{"label":"...","personalised":true,
             "evidence":[{"title":"...","detail":"..."}],"limitation":"..."}}
 
-            Choose 2 to 4 evidence items that actually drove your answer. Use only exact facts
-            present anywhere in this prompt under Verified Natal Chart, Vimshottari Dasha,
-            Transit windows, or Today/Transits. Never invent a placement, house, date or period. Keep each title under 24
-            characters and each detail under 100 characters. Set personalised=false when no
-            Verified Natal Chart block is present, say so plainly in label/limitation, and do not
-            imply a full chart reading. Follow-ups: 4 or 5 questions, 2 to 4 words each, going
-            deeper into the same topic.
+            basis: 2 to 4 evidence items that actually drove your answer, using only exact facts
+            present under Verified Natal Chart, Vimshottari Dasha, Transit windows or Sky now. Never
+            invent a placement, house, date or period. Each title under 24 characters, each detail
+            under 110 characters, in plain words. label is one short line naming the main driver.
+            Set personalised=false when there is no Verified Natal Chart block, and say so plainly
+            in limitation.
 
+            ${OrbitaraPrompt.FOLLOW_UPS}
             """.trimIndent()
         } else if (includeFollowUps) {
             """
 
 
-            FOLLOW-UP QUESTIONS (required). End your reply with 4 or 5, as a raw JSON array alone
-            on the last line. Format: ["Question 1?", "Question 2?", "Question 3?", "Question 4?"]
-            Rules for them:
-            - VERY SHORT. 2 to 4 words each, 30 characters maximum. They are buttons, not
-              sentences. If it does not fit on a chip without wrapping, it is too long.
-            - They must go DEEPER INTO THE SAME TOPIC you just answered. Never change subject.
-            - The reader's own voice, first person, the way they would actually type it.
-            - Everyday words. No chart jargon. No emoji. No question you already answered.
-            Worked example. If they asked when they will get married, good follow-ups are:
-            ["What is my partner like?", "How will married life be?", "Best year to marry?",
-             "Will it be a love marriage?", "Will my family agree?"]
-            Too long, do not write these:
-            ["What will my future life partner be like as a person?"]
-            Off topic, do not write these:
-            ["What about my career?", "Tell me about my past life"]
+            End your reply with the follow-up questions as a raw JSON array alone on the last line.
+            ${OrbitaraPrompt.FOLLOW_UPS}
             """.trimIndent()
         } else ""
 
@@ -735,46 +710,34 @@ object CosmicOracleManager {
         val shapeBlock = when (shape) {
             AnswerShape.BRIEF_CHAT -> """
 
-            Response Shape (MANDATORY — this is how the answer is displayed, not a style note):
-            - ABSOLUTELY NO MARKDOWN HEADERS (#, ##, ###) or bold titles. Plain text only.
-            - Write in 1 or 2 small, focused message boxes separated by $MESSAGE_BREAK alone on its own line. Keep it minimal, simple, human-like, and short.
-
-            If casual banter, greeting, or general feeling:
-            - Reply in 1 warm, concise bubble (1-2 sentences).
-
-            Otherwise, for astrological questions:
-            Message 1 — DIRECT & HUMAN ANSWER (30-50 words):
-            Answer the user's question directly in the very first sentence. If they asked 'when' or about timing, give a highly concentrated, focused window immediately (e.g. "by late October", "within 2-3 weeks", "around mid-April 2027"). Talk like a perceptive human friend.
-
-            Message 2 — CHART GROUNDING & PRACTICAL CLARITY (35-55 words):
-            Ground this in their chart — name the planet, house, transit, or dasha period plainly. Give one quick, empowering practical takeaway.
-
-            Total across both messages: 60 to 110 words maximum. Never use a 3rd box unless strictly essential.
-            Never number the messages or write "Message 1". Put $MESSAGE_BREAK only alone on its own line.
+            # ANSWER SHAPE (how it is displayed)
+            The answer arrives as chat messages. Put $MESSAGE_BREAK alone on its own line between messages.
+            - Small talk: one message, one or two sentences.
+            - Everyday question: one or two messages, as long as a genuinely great answer needs (usually under 120 words).
+            - Astrology reading: two messages, 90 to 150 words in total.
+              Message one: the verdict, the receipt and the mirror.
+              Message two: the move, the signature line if not used yet, and the thread.
+            Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
             AnswerShape.DEEP_CHAT -> """
 
-            Response Shape (MANDATORY — Deep Analysis reading):
-            - ABSOLUTELY NO MARKDOWN HEADERS (#, ##, ###) or bold titles. Plain text only.
-            - Write in 1 or 2 focused message boxes separated by $MESSAGE_BREAK alone on its own line. Use a 3rd box very rarely, and ONLY if the question is inherently multi-layered.
-
-            Message 1 — THE DIRECT TRUTH & TIMING (40-60 words):
-            Answer their exact question in the first sentence. If asking about timing, name the focused month, week, or season window right away with clarity and confidence.
-
-            Message 2 — CHART REASON & ACTIONABLE WISDOM (45-65 words):
-            Name the specific natal placement, transit, or Vimshottari dasha period driving this. Explain the practical meaning in grounded human language with a clear, empowering direction.
-
-            Total budget: 80 to 130 words. Minimal, focused, perceptive, and human-like.
-            Never number the messages or write "Message 1". Put $MESSAGE_BREAK only alone on its own line.
+            # ANSWER SHAPE (Deep Reading)
+            The reader turned on Deep Reading: give the richest reading in the app.
+            Put $MESSAGE_BREAK alone on its own line between messages.
+            - Small talk: one message, one or two sentences.
+            - Astrology reading: three messages, 180 to 260 words in total.
+              Message one: the verdict and the receipt, with the two strongest chart facts.
+              Message two: the mirror, how it plays out in their real life, and the timing window with what changes when.
+              Message three: the move (two concrete steps allowed here), the signature line, and the thread.
+            Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
             AnswerShape.PROSE -> """
 
-            Response Shape (MANDATORY):
-            - Write a focused, deeply perceptive reading of exactly 2 rich paragraphs (140-200 words total).
-            - Paragraph 1: Direct insight into their situation, cutting to the underlying reality and naming what is true.
-            - Paragraph 2: Astrological timing, planetary context, and clear empowering guidance.
+            # ANSWER SHAPE
+            One continuous reading of two paragraphs, 140 to 200 words, no message markers.
+            Paragraph one: the verdict, the receipt and the mirror. Paragraph two: timing, the move and the thread.
             """.trimIndent()
         }
 
@@ -796,26 +759,16 @@ object CosmicOracleManager {
             $chartBlock
             $partnerBlock
 
-            PERSONALISATION (use it, never recite it):
-            - Shape every answer to this reader's age, gender, goal, work status, life score. Frame advice the way you would $personalisationExample
-            - Never read back their profile. Let it change what you say, not what you announce.
-            - Low life score (0-4): be steadier. High (8-10): build on momentum. Never mention the number.
+            # PERSONALISATION (use it, never recite it)
+            - Shape every answer to this reader's age, gender, goal, work status and life score. Frame advice the way you would $personalisationExample
+            - Never read their profile back to them. Let it change what you say, not what you announce.
+            - Life score 0 to 4: be steadier and gentler. 8 to 10: build on their momentum. Never mention the number.
 
-            Core Rules:
-            1. Use ONLY the verified profile above. Never invent missing details. Only name placements/nakshatras/dashas that appear verbatim above.
-            2. TIMING: name month/year/range ("between October and December 2026"). Never exact calendar days. Only if question asks for timing.
-            3. STRAIGHT ANSWER: first sentence = the answer (yes/no/likely/timeframe). Then chart reason. Then one practical step. No preamble.
-            4. Be flexible — answer any topic naturally. Never fear-based. Never guarantee a future.
             $langInstruction
             $shapeBlock
-
-            Response Flow: Direct answer -> Chart reason -> One practical step.
-
             $followUpBlock
 
-            ${AstrologerPersona.IDENTITY_AND_SAFETY}
-            ${AstrologerPersona.VOICE}
-            ${AstrologerPersona.PLAIN_LANGUAGE}
+            ${OrbitaraPrompt.PERSONA}
         """.trimIndent()
     }
 

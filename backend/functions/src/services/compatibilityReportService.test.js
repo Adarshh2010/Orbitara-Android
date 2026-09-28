@@ -63,7 +63,7 @@ test('preview mode is cheap and full mode is not', () => {
 
 test('report routing does not disturb chat or horoscope routing', () => {
   assert.strictEqual(aiService.resolveModel('chat', true), pricing.DEEP_MODEL);
-  assert.strictEqual(aiService.resolveModel('chat', false), pricing.STANDARD_MODEL);
+  assert.strictEqual(aiService.resolveModel('chat', false), pricing.DEEP_MODEL);
   // Shared per-sign horoscope: GPT-4o for everyone (12 calls a day in total).
   assert.strictEqual(aiService.resolveModel('horoscope', false), pricing.DEEP_MODEL);
   assert.strictEqual(

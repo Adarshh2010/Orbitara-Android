@@ -84,17 +84,18 @@ async function claimWelcomeReading(uid) {
  * reading they did not ask for and may never open.
  */
 /**
- * The Ask model, decided by the Deep Reading switch alone:
- *   Pro + Deep Reading on  -> DEEP_MODEL (GPT-4o)
- *   everything else        -> STANDARD_MODEL (GPT-4o mini)
- * Pro's daily fair-use cap is enforced separately in /ask. `uid`, `plan` and `dailyCount`
- * stay in the signature for callers and logging.
+ * The Ask model. Quality first (product decision, Sep 2026): every question is answered by
+ * DEEP_MODEL, for free and Pro alike. Free usage is still bounded by the question wallet and
+ * Pro by the daily fair-use cap enforced in /ask, so the cost exposure stays capped per account.
+ * The Deep Reading switch now controls answer depth and length (see resolveResponseClass),
+ * not which model writes it. `uid`, `plan` and `dailyCount` stay in the signature for callers
+ * and logging.
  */
 async function resolveModelForUser({ uid, isPremium, plan = 'monthly', deep = false, dailyCount = 0 }) {
-  if (isPremium && deep) {
-    return { modelId: pricing.DEEP_MODEL, tier: 'deep', budgetRemainingUsd: 100 };
+  if (isPremium) {
+    return { modelId: pricing.DEEP_MODEL, tier: deep ? 'deep' : 'premium_standard', budgetRemainingUsd: 100 };
   }
-  return { modelId: pricing.STANDARD_MODEL, tier: isPremium ? 'premium_standard' : 'standard', budgetRemainingUsd: 0 };
+  return { modelId: pricing.DEEP_MODEL, tier: 'standard', budgetRemainingUsd: 0 };
 }
 
 /** Records the estimated cost of a completed call. Never throws. */
