@@ -3,6 +3,7 @@ package com.orbitara.astrology.ui.components
 import android.view.TextureView
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.annotation.OptIn
 import androidx.annotation.RawRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +22,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.RawResourceDataSource
 import androidx.media3.exoplayer.ExoPlayer
 
@@ -30,6 +32,8 @@ import androidx.media3.exoplayer.ExoPlayer
  * Plays cinematic bundled MP4 videos seamlessly in a loop without any UI controller,
  * audio, or lag, utilizing TextureView to support Compose alpha and shape clipping.
  */
+// RawResourceDataSource and the TextureView surface APIs are marked unstable in Media3.
+@OptIn(UnstableApi::class)
 @Composable
 fun CosmicVideoLoopPlayer(
     @RawRes videoResId: Int,
