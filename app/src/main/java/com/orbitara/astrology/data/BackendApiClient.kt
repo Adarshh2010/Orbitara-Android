@@ -135,7 +135,7 @@ object BackendApiClient {
      * a full planet-position chart at a few KB.
      */
     private const val MAX_RESPONSE_BYTES = 1 * 1024 * 1024
-    private const val MAX_SYSTEM_OVERRIDE_CHARS = 20_000
+    private const val MAX_SYSTEM_OVERRIDE_CHARS = 24_000
 
     /**
      * Read at most [MAX_RESPONSE_BYTES] from a response body.

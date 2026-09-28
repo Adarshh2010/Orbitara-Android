@@ -321,6 +321,9 @@ fun MoonCard(
         LunarCycleTrack(ageDays = sky.ageDays)
 
         Spacer(Modifier.height(20.dp))
+        MoonInRealLife(sky)
+
+        Spacer(Modifier.height(20.dp))
         TodaySecondaryPill(
             text = "How does this Moon affect me?",
             onClick = { onAskImpact(moonImpactQuestion(sky)) },

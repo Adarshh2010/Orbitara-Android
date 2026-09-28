@@ -387,22 +387,19 @@ class AskViewModel : ViewModel() {
         private const val TYPEWRITER_GRACE_MS = 3_000L
 
         /**
-         * Most follow-up chips shown at once.
-         *
-         * Five fit a horizontally scrolling row without the last one being invisible, and five
-         * short questions is enough to make the next step obvious without turning the bottom of
-         * the screen into a menu.
+         * Follow-up questions shown under an answer. Four: one deeper, one timing, one "what
+         * do I do", one adjacent angle (see OrbitaraPrompt.FOLLOW_UPS).
          */
-        const val MAX_FOLLOW_UPS = 5
+        const val MAX_FOLLOW_UPS = 4
 
-        /** Below this many usable chips, keep the long ones rather than showing none. */
+        /** Below this many usable follow-ups, keep the long ones rather than showing none. */
         private const val MIN_FOLLOW_UPS = 2
 
         /**
-         * Longest a chip may be. Slightly above the 30 the prompt asks for, so a model that
-         * lands a word or two over is kept rather than discarded on a technicality.
+         * Longest a follow-up may be. They render as full-width cards now, so there is no
+         * chip-width limit; this only guards against a runaway line.
          */
-        private const val MAX_FOLLOW_UP_CHARS = 36
+        private const val MAX_FOLLOW_UP_CHARS = 140
     }
 
     /**
@@ -594,25 +591,12 @@ class AskViewModel : ViewModel() {
     }
 
     /**
-     * Keep the follow-up chips short enough to be chips.
-     *
-     * The prompt asks for 3 to 6 words and a 40-character ceiling, but a prompt rule is a
-     * request. Left unchecked the model returns things like "What will my future life partner be
-     * like as a person?", which wraps, pushes the row taller than the input box, and reads as a
-     * sentence the reader is supposed to study rather than a button they can tap.
-     *
-     * Long ones are dropped rather than truncated: a question cut mid-phrase looks like a bug,
-     * and there is no honest way to shorten someone else's question automatically.
-     *
-     * The fallback matters. If the model ignored the length rule for every single item, dropping
-     * them all would leave the reader with no next step at all — which is worse than a chip that
-     * wraps. In that case the shortest few are kept as they are. Original order is preserved
-     * whenever enough items survive, because the model orders them by what it thinks is the most
-     * natural next question.
+     * Clean the follow-ups: drop blanks, duplicates and runaway lines, keep the model's order.
      */
     internal fun trimFollowUps(raw: List<String>): List<String> {
-        val short = raw.filter { it.length <= MAX_FOLLOW_UP_CHARS }
-        val chosen = if (short.size >= MIN_FOLLOW_UPS) short else raw.sortedBy { it.length }
+        val cleaned = raw.map { it.trim().trim('"') }.filter { it.length > 1 }.distinct()
+        val fitting = cleaned.filter { it.length <= MAX_FOLLOW_UP_CHARS }
+        val chosen = if (fitting.size >= MIN_FOLLOW_UPS) fitting else cleaned.sortedBy { it.length }
         return chosen.take(MAX_FOLLOW_UPS)
     }
 
