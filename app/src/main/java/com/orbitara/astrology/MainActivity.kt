@@ -48,12 +48,19 @@ class MainActivity : ComponentActivity() {
         // old theme and the change has no effect on the background.
         setTheme(R.style.Theme_CosmicPath)
 
-        try {
-            super.onCreate(savedInstanceState)
-        } catch (e: Throwable) {
-            android.util.Log.e("MainActivity", "State restoration failed during super.onCreate, falling back to clean start", e)
-            super.onCreate(null)
+        // A saved-state bundle from an older build can fail to unparcel. That used to be
+        // handled by catching the failure and calling super.onCreate a second time, which
+        // Android does not support (the first call may already have attached fragments and
+        // the lifecycle). Instead the bundle is probed up front and dropped if unreadable,
+        // so super.onCreate runs exactly once.
+        val restorableState = savedInstanceState?.takeIf { bundle ->
+            runCatching { bundle.keySet().isNotEmpty() || bundle.isEmpty }
+                .onFailure { e ->
+                    android.util.Log.e("MainActivity", "Discarding unreadable saved state", e)
+                }
+                .getOrDefault(false)
         }
+        super.onCreate(restorableState)
 
         // Initialize Analytics and Crashlytics
         try {

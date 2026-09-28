@@ -46,17 +46,9 @@ object AmbientAudioEngine {
         if (!isEnabled || isSuppressed || isPlaying) return
 
         try {
-            val resId = try {
-                val id = context.resources.getIdentifier("celestial_ambient", "raw", context.packageName)
-                if (id != 0) id else com.orbitara.astrology.R.raw.celestial_ambient
-            } catch (_: Exception) {
-                0
-            }
-
-            if (resId == 0) {
-                Log.w("AmbientAudioEngine", "No celestial_ambient audio file found in res/raw. Skipping audio.")
-                return
-            }
+            // A direct R reference, so resource shrinking can see the file is used. A lookup by
+            // name is invisible to the shrinker and would strip the track from release builds.
+            val resId = com.orbitara.astrology.R.raw.celestial_ambient
 
             if (mediaPlayer == null) {
                 mediaPlayer = MediaPlayer.create(context.applicationContext, resId)?.apply {

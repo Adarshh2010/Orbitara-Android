@@ -8,19 +8,19 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
-    // Fields only the server (Admin SDK via Cloud Functions) may ever set or change.
-    function protectedKeys() {
-      return [
-        'questions', 'credits', 'isPremium', 'premiumExpiresAtMs', 'premiumProductId',
-        'premiumPlan', 'natalChartUnlocked', 'compatibilityReportsRemaining', 'compatibilityUsed'
-      ];
+    // The user profile document is written by the server (Admin SDK) except for these
+    // fields. An allowlist, not a blocklist: the old blocklist missed
+    // forecast2027Unlocked, lastDailyFreeQuestionDate and others, so a client could
+    // unlock a paid product by writing one field to its own document.
+    function clientWritableUserKeys() {
+      return ['fcmToken', 'lastTokenUpdate'];
     }
 
-    // Prevents client-side manipulation of credits or entitlements.
-    function noProtectedWrite() {
-      return !request.resource.data.keys().hasAny(protectedKeys())
+    function onlyClientWritableUserKeys() {
+      return (resource == null
+          && request.resource.data.keys().hasOnly(clientWritableUserKeys()))
         || (resource != null
-            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(protectedKeys()));
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(clientWritableUserKeys()));
     }
 
     function validBackupShape() {
@@ -35,8 +35,10 @@ service cloud.firestore {
     // ---- user profile --------------------------------------------------
     match /users/{userId} {
       allow read: if isOwner(userId);
-      // Client can ONLY write non-protected fields (like preferences or old backup shape fields)
-      allow create, update: if isOwner(userId) && noProtectedWrite();
+      // Clients may write only their push token; everything else is server-owned.
+      allow create, update: if isOwner(userId) && onlyClientWritableUserKeys()
+        && (!('fcmToken' in request.resource.data) || (request.resource.data.fcmToken is string
+            && request.resource.data.fcmToken.size() <= 4096));
       // Account deletion must be processed authoritatively through DELETE /account-data
       // to recursively clean up subcollections, ledger, and Auth without credit reset loops.
       allow delete: if false;
@@ -59,13 +61,15 @@ service cloud.firestore {
       match /backups/{backupId} {
         allow read: if isOwner(userId);
         allow create, update: if isOwner(userId)
-          && noProtectedWrite()
-          && validBackupShape();
+          && validBackupShape()
+          && request.resource.data.size() <= 20;
         allow delete: if isOwner(userId);
       }
 
-      match /chats/{chatId} {
-        allow read, write: if isOwner(userId);
+      // Server-only: usage counters, streak tally, stored reports and forecasts.
+      match /{serverOnly=**} {
+        allow read: if isOwner(userId);
+        allow write: if false;
       }
     }
 
@@ -106,27 +110,13 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Written only by POST /referral/claim, which pays both sides server-side. Direct
+    // client creates let an app pay itself for a referral the server never saw.
     match /referrals/{refereeUid} {
       allow read: if request.auth != null
         && (request.auth.uid == refereeUid
             || resource.data.referrerUid == request.auth.uid);
-
-      allow create: if isOwner(refereeUid)
-        && request.resource.data.refereeUid == refereeUid
-        && request.resource.data.referrerUid is string
-        && request.resource.data.referrerUid != refereeUid
-        && request.resource.data.code is string
-        && request.resource.data.referrerPaid == false
-        && request.resource.data.createdAt is timestamp
-        && request.resource.data.keys().hasOnly(
-             ['code', 'referrerUid', 'refereeUid', 'referrerPaid', 'createdAt']);
-
-      allow update: if request.auth != null
-        && resource.data.referrerUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['referrerPaid'])
-        && request.resource.data.referrerPaid == true;
-
-      allow delete: if false;
+      allow write: if false;
     }
 
     match /{document=**} {

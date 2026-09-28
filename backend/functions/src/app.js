@@ -1,0 +1,1121 @@
+/**
+ * The Orbitara HTTP API as a plain Express app.
+ *
+ * `index.js` wraps this in a Cloud Function; tests mount it directly on an ephemeral port
+ * with an in-memory Firestore (see src/app.test.js). Keeping the routes here — rather than
+ * inline in index.js next to `onRequest` — is what makes every handler testable end to
+ * end. Before the split, no test exercised a handler, which is how a scoping bug in
+ * /palmistry shipped that failed every photo reading.
+ */
+
+const crypto = require('node:crypto');
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const { getAuth } = require('firebase-admin/auth');
+const { getAppCheck } = require('firebase-admin/app-check');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+
+const { QUESTION_COST } = require('./constants');
+const pricing = require('./pricing');
+const { utcDateId } = require('./time');
+const questionService = require('./services/questionService');
+const subscriptionService = require('./services/subscriptionService');
+const purchaseService = require('./services/purchaseService');
+const aiService = require('./services/aiService');
+const astrologyService = require('./services/astrologyService');
+const budgetService = require('./services/budgetService');
+const compatibilityReportService = require('./services/compatibilityReportService');
+const yearForecastService = require('./services/yearForecastService');
+const compatibilityDossierService = require('./services/compatibilityDossierService');
+const streakService = require('./services/streakService');
+const { getStreakMilestoneReward } = require('./streakMilestones');
+const { registerDailyHoroscopeRoutes } = require('../dailyHoroscope');
+
+const REQUEST_ID_RE = /^[0-9a-f-]{36}$/i;
+
+/** Free compatibility previews generated per user per UTC day (cached re-opens are free). */
+const REPORT_PREVIEWS_PER_DAY = 10;
+/** Distinct birth charts one 2027 forecast purchase may generate (the second covers a corrected birth time). */
+const FORECAST_CHARTS_PER_PURCHASE = 2;
+const REFERRAL_REWARD_QUESTIONS = 3;
+const MAX_REFERRER_PAYOUTS = 25;
+const STREAK_RESTORE_COST = 4; // Matches StreakManager.RESTORE_COST on the client.
+
+/** Constant-time string comparison for shared secrets. */
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  if (left.length !== right.length) return false;
+  return crypto.timingSafeEqual(left, right);
+}
+
+/** True when the request carries the internal service key (cron, ops tooling). */
+function hasServiceKey(req) {
+  const expected = process.env.BACKEND_API_KEY;
+  if (typeof expected !== 'string' || expected.length < 24) return false;
+  return safeEqual(req.headers['x-backend-api-key'], expected);
+}
+
+/** Trims to `max` characters and drops control characters and prompt delimiters. */
+function cleanText(value, max) {
+  return String(value == null ? '' : value)
+    .replace(/[\u0000-\u001f\u007f<>{}`]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+}
+
+/**
+ * Per-user, per-UTC-day counters (`users/{uid}/daily_limits/{YYYY-MM-DD}`).
+ *
+ * Keyed on the UTC date on purpose: a local-date key lets the client choose its bucket
+ * through the timezone header. Fails closed — a counter that cannot be read is treated
+ * as exhausted, because the failure mode of failing open is unmetered model spend.
+ *
+ * @returns {Promise<{allowed: boolean, count: number, max: number, unavailable?: boolean}>}
+ */
+async function consumeDailyQuota(uid, field, max) {
+  const db = getFirestore();
+  const ref = db.collection('users').doc(uid).collection('daily_limits').doc(utcDateId());
+  try {
+    return await db.runTransaction(async (t) => {
+      const doc = await t.get(ref);
+      const count = doc.exists ? (Number(doc.data()[field]) || 0) : 0;
+      if (count >= max) return { allowed: false, count, max };
+      t.set(ref, { [field]: count + 1, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      return { allowed: true, count: count + 1, max };
+    });
+  } catch (error) {
+    console.error(`Daily quota check failed (${field}):`, error.message);
+    return { allowed: false, count: 0, max, unavailable: true };
+  }
+}
+
+/** Gives back one unit of a daily quota after a failed generation. */
+async function releaseDailyQuota(uid, field) {
+  const db = getFirestore();
+  const ref = db.collection('users').doc(uid).collection('daily_limits').doc(utcDateId());
+  await db.runTransaction(async (t) => {
+    const doc = await t.get(ref);
+    if (!doc.exists) return;
+    const count = Number(doc.data()[field]) || 0;
+    if (count > 0) t.update(ref, { [field]: count - 1 });
+  }).catch(() => {});
+}
+
+function quotaRefusal(res, quota, what, account) {
+  if (quota.unavailable) {
+    return res.status(503).json({ error: 'Usage limits are temporarily unavailable. Please try again shortly.' });
+  }
+  return res.status(429).json({
+    error: `Daily limit of ${quota.max} ${what} reached. It resets at midnight UTC.`,
+    account,
+  });
+}
+
+/** Records model spend, preferring provider-reported token counts over the estimate. */
+async function recordModelSpend({ uid, modelId, usage, estimatedInput, estimatedOutput }) {
+  const measured = usage && usage.measured;
+  await budgetService.recordSpend({
+    uid,
+    modelId: (measured && usage.modelId) || modelId,
+    inputTokens: measured ? usage.inputTokens : estimatedInput,
+    outputTokens: measured ? usage.outputTokens : estimatedOutput,
+  });
+}
+
+/**
+ * Pays a referrer once their referee has used the product.
+ *
+ * The referrer used to be paid the moment a new account entered their code, so every
+ * throwaway Google account was 3 free questions for the referrer. Paying on the
+ * referee's first answered question means a farmed account has to be used, not just
+ * created. Idempotent on the referee's uid.
+ */
+async function settleReferrerPayout(refereeUid, account) {
+  const referrerUid = account && account.referralPayoutPending;
+  if (typeof referrerUid !== 'string' || !referrerUid) return;
+  const db = getFirestore();
+  const refereeRef = db.collection('users').doc(refereeUid);
+  const cleared = await db.runTransaction(async (t) => {
+    const doc = await t.get(refereeRef);
+    if (!doc.exists || doc.data().referralPayoutPending !== referrerUid) return false;
+    t.update(refereeRef, { referralPayoutPending: null, updatedAt: FieldValue.serverTimestamp() });
+    return true;
+  });
+  if (!cleared) return;
+  await questionService.grantQuestions(
+    referrerUid,
+    REFERRAL_REWARD_QUESTIONS,
+    'REFERRAL_REFERRER_BONUS',
+    `referral_referrer_${refereeUid}`,
+  );
+  await db.collection('referrals').doc(refereeUid).set({ referrerPaid: true }, { merge: true });
+}
+
+function createApp() {
+  const app = express();
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.use(helmet());
+  // No browser client calls this API; the Android app is not subject to CORS. Reflecting
+  // any origin with credentials, as before, only served a hostile page.
+  app.use(cors({ origin: false }));
+
+  // Palm photos are the only large payload. Everything else is small JSON, so a 10 MB
+  // limit on every route was an easy way to make each instance parse garbage.
+  const smallJson = express.json({ limit: '64kb' });
+  const photoJson = express.json({ limit: '4mb' });
+  app.use((req, res, next) => (req.path === '/palmistry' ? photoJson : smallJson)(req, res, next));
+
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 100,
+    message: { error: 'Too many requests, please try again later.' },
+    standardHeaders: true,
+    legacyHeaders: false,
+    // Burst protection per instance only. Spend limits that must hold across instances
+    // are enforced in Firestore (consumeDailyQuota, the question ledger, model budgets).
+    keyGenerator: (req) => {
+      if (req.user?.uid && !req.user?.isService && !req.user?.isGuest) return `uid:${req.user.uid}`;
+      return ipKeyGenerator(req.ip);
+    },
+  });
+
+  async function verifyAppCheck(req, res, next) {
+    if (process.env.FUNCTIONS_EMULATOR === 'true') return next();
+    const appCheckToken = req.header('X-Firebase-AppCheck');
+    if (!appCheckToken) return res.status(401).json({ error: 'App Check token missing' });
+    try {
+      await getAppCheck().verifyToken(appCheckToken);
+      return next();
+    } catch (err) {
+      console.error('App Check verification failed:', err.message);
+      return res.status(401).json({ error: 'Invalid App Check token' });
+    }
+  }
+
+  /** Firebase ID token, or the internal service key. Never permits UID impersonation. */
+  async function verifyAuthenticatedRequest(req, res, next) {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith('Bearer ')) {
+      if (hasServiceKey(req)) {
+        req.user = { uid: 'service_system', isService: true };
+        return next();
+      }
+      return res.status(401).json({ error: 'Missing or malformed Authorization header' });
+    }
+    const token = authHeader.slice('Bearer '.length);
+    try {
+      req.user = await getAuth().verifyIdToken(token);
+      return next();
+    } catch (error) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+  }
+
+  function requireUser(req, res, next) {
+    if (req.user?.isService) return res.status(403).json({ error: 'User token required' });
+    return next();
+  }
+
+  function requireService(req, res, next) {
+    if (!req.user?.isService) return res.status(403).json({ error: 'Service credentials required' });
+    return next();
+  }
+
+  const userRoute = [verifyAuthenticatedRequest, requireUser, verifyAppCheck, apiLimiter];
+
+  app.get('/health', apiLimiter, (req, res) => res.status(200).json({ status: 'ok' }));
+
+  /**
+   * Storefront for the non-subscriber path. Public by design — it is a price list, and the
+   * paywall needs it before a user has an account.
+   */
+  app.get('/question-packs', apiLimiter, (req, res) => {
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json({
+      questionCostCredits: pricing.QUESTION_COST,
+      packs: pricing.questionPackCatalog(),
+      plans: Object.entries(pricing.PLANS).map(([key, plan]) => ({
+        key,
+        productId: plan.productId,
+        label: plan.label,
+        priceUsd: plan.priceUsd,
+        dailyQuestionCap: pricing.PRO_DAILY_QUESTION_CAP,
+        premiumCallsFunded: pricing.premiumCallsFundedByPlan(key),
+      })),
+    });
+  });
+
+  app.get('/account-state', verifyAuthenticatedRequest, requireUser, apiLimiter, async (req, res) => {
+    try {
+      const tzOffset = req.headers['x-timezone-offset'];
+      const state = await questionService.getAccountState(req.user.uid, tzOffset);
+      if (state.isPremium) {
+        const budgetInfo = await budgetService.resolveModelForUser({
+          uid: req.user.uid,
+          isPremium: true,
+          plan: state.premiumPlan || 'monthly',
+        });
+        state.modelTier = budgetInfo.tier;
+        state.budgetRemainingUsd = budgetInfo.budgetRemainingUsd;
+      }
+      res.json(state);
+    } catch (error) {
+      res.status(503).json({ error: 'Account state unavailable' });
+    }
+  });
+
+  app.post('/sync-purchases', verifyAuthenticatedRequest, requireUser, apiLimiter, async (req, res) => {
+    try {
+      await subscriptionService.reconcileRevenueCatUser(req.user.uid);
+      const tzOffset = req.headers['x-timezone-offset'];
+      res.json(await questionService.getAccountState(req.user.uid, tzOffset));
+    } catch (error) {
+      console.error('Purchase reconciliation failed:', error.message);
+      res.status(503).json({ error: 'Purchase verification unavailable' });
+    }
+  });
+
+  // No App Check here, as before: this route only spends an allowance the user already
+  // holds, so there is nothing for a scripted caller to gain.
+  app.post('/consume-compatibility-report', verifyAuthenticatedRequest, requireUser, apiLimiter, async (req, res) => {
+    try {
+      const result = await purchaseService.consumeCompatibilityReport(req.user.uid);
+      if (!result.consumed) {
+        return res.status(402).json({ error: 'No compatibility reports remaining', ...result });
+      }
+      res.json(result);
+    } catch (error) {
+      res.status(503).json({ error: 'Compatibility report unavailable' });
+    }
+  });
+
+  /**
+   * Generate (or re-open) a compatibility report.
+   *
+   * `mode: 'preview'` is free — a pricing decision (one $9.99 sale funds hundreds of
+   * previews). It is bounded per day, because "free" with no bound let one account turn
+   * the report model into an unmetered text generator by varying the partner's name.
+   * `mode: 'full'` spends one report entitlement, checked before generating and consumed
+   * after, so a model failure can never swallow a paid report.
+   */
+  app.post('/compatibility-report', ...userRoute, async (req, res) => {
+    const uid = req.user.uid;
+    const body = req.body || {};
+    const mode = body.mode === 'full' ? 'full' : 'preview';
+
+    const subject = {
+      userName: cleanText(body.userName, 60) || 'You',
+      partnerName: cleanText(body.partnerName, 60) || 'Them',
+      userSign: cleanText(body.userSign, 20),
+      partnerSign: cleanText(body.partnerSign, 20),
+      userElement: cleanText(body.userElement, 20) || 'Fire',
+      partnerElement: cleanText(body.partnerElement, 20) || 'Fire',
+      aspect: cleanText(body.aspect, 40),
+      verdict: cleanText(body.verdict, 60),
+      houseOverlay: cleanText(body.houseOverlay, 80),
+      overall: Math.max(0, Math.min(100, Number(body.overall) || 0)),
+      facets: Array.isArray(body.facets)
+        ? body.facets.slice(0, 6).map((f) => ({
+            label: cleanText(f?.label, 30),
+            score: Math.max(0, Math.min(100, Number(f?.score) || 0)),
+            note: cleanText(f?.note, 200),
+          }))
+        : [],
+    };
+
+    if (!subject.userSign || !subject.partnerSign) {
+      return res.status(400).json({ error: 'Both signs are required' });
+    }
+
+    // Derived here, never taken from the request.
+    const reportId = compatibilityReportService.reportIdFor(
+      subject.partnerName,
+      cleanText(body.partnerBirthDate, 40),
+    );
+
+    try {
+      const stored = await compatibilityReportService.loadReport(uid, reportId);
+
+      if (mode === 'full') {
+        const alreadyPaid = stored?.paid === true && typeof stored?.bodyText === 'string' && stored.bodyText.trim();
+        if (!alreadyPaid) {
+          const account = await questionService.getAccountState(uid);
+          const remaining = Math.max(0, Number(account.compatibilityReportsRemaining || 0))
+            - Math.max(0, Number(account.compatibilityUsed || 0));
+          if (remaining <= 0) {
+            return res.status(402).json({ error: 'No compatibility reports remaining', account });
+          }
+        }
+
+        const result = await compatibilityReportService.generateReportText({ uid, reportId, mode: 'full', subject });
+
+        if (!alreadyPaid) {
+          const spend = await purchaseService.consumeCompatibilityReport(uid);
+          if (!spend.consumed) {
+            return res.status(402).json({ error: 'No compatibility reports remaining', account: spend.account });
+          }
+          await compatibilityReportService.markPaid(uid, reportId);
+        }
+
+        const account = await questionService.getAccountState(uid);
+        return res.json({ reportId, mode: 'full', text: result.text, cached: result.cached, account });
+      }
+
+      const previewCached = typeof stored?.previewText === 'string' && stored.previewText.trim();
+      let quotaTaken = false;
+      if (!previewCached) {
+        const quota = await consumeDailyQuota(uid, 'reportPreviews', REPORT_PREVIEWS_PER_DAY);
+        if (!quota.allowed) return quotaRefusal(res, quota, 'report previews');
+        quotaTaken = true;
+      }
+      try {
+        const result = await compatibilityReportService.generateReportText({ uid, reportId, mode: 'preview', subject });
+        return res.json({ reportId, mode: 'preview', text: result.text, cached: result.cached });
+      } catch (error) {
+        if (quotaTaken) await releaseDailyQuota(uid, 'reportPreviews');
+        throw error;
+      }
+    } catch (error) {
+      console.error('Compatibility report generation failed:', error.message);
+      return res.status(503).json({ error: 'The report service is temporarily unavailable' });
+    }
+  });
+
+  /** Everything this account has generated, newest first. Bodies excluded. */
+  app.get('/compatibility-reports', verifyAuthenticatedRequest, requireUser, apiLimiter, async (req, res) => {
+    try {
+      res.json({ reports: await compatibilityReportService.listReports(req.user.uid) });
+    } catch (error) {
+      res.status(503).json({ error: 'Report library unavailable' });
+    }
+  });
+
+  /**
+   * Personalised 2027 forecast.
+   *
+   * The entitlement is a one-time purchase, bound to the first birth chart it generates
+   * (plus one more, for a corrected birth time). It used to be a bare boolean checked
+   * against a cache key built from client-supplied birth data, so one purchase generated
+   * forecasts for any number of people.
+   */
+  app.post('/year-forecast-2027', ...userRoute, async (req, res) => {
+    const uid = req.user.uid;
+    const body = req.body || {};
+
+    const subject = {
+      name: cleanText(body.name, 60) || 'Seeker',
+      sunSign: cleanText(body.sunSign, 30),
+      sunDegree: cleanText(body.sunDegree, 20),
+      moonSign: cleanText(body.moonSign, 30),
+      moonDegree: cleanText(body.moonDegree, 20),
+      ascSign: cleanText(body.ascSign, 30),
+      ascDegree: cleanText(body.ascDegree, 20),
+      nakshatra: cleanText(body.nakshatra, 40),
+      personalYearNumber: Math.max(1, Math.min(9, Number(body.personalYearNumber) || 1)),
+      birthDate: cleanText(body.birthDate, 40),
+      houses: Array.isArray(body.houses)
+        ? body.houses.slice(0, 15).map((h) => ({
+            planet: cleanText(h?.planet, 30),
+            sign: cleanText(h?.sign, 30),
+            house: Math.max(1, Math.min(12, Number(h?.house) || 1)),
+            degree: cleanText(h?.degree, 20),
+          }))
+        : [],
+    };
+
+    if (!subject.sunSign) return res.status(400).json({ error: 'Sun sign is required' });
+
+    const reportId = yearForecastService.reportIdFor(
+      subject.sunSign,
+      subject.moonSign,
+      subject.ascSign,
+      Number(body.birthDay) || 0,
+      Number(body.birthMonth) || 0,
+      Number(body.birthYear) || 0,
+    );
+
+    try {
+      const stored = await yearForecastService.loadForecast(uid, reportId);
+      const alreadyPaid = stored?.paid === true && typeof stored?.forecastJson === 'string' && stored.forecastJson.trim();
+
+      if (!alreadyPaid) {
+        let account = await questionService.getAccountState(uid);
+        if (!account.forecast2027Unlocked) {
+          // A purchase made seconds ago may not have reached us through the webhook yet.
+          await subscriptionService.reconcileRevenueCatUser(uid).catch(() => {});
+          account = await questionService.getAccountState(uid);
+        }
+        if (!account.forecast2027Unlocked) {
+          return res.status(402).json({ error: 'Year forecast not unlocked', account });
+        }
+
+        const db = getFirestore();
+        const userRef = db.collection('users').doc(uid);
+        const bound = await db.runTransaction(async (t) => {
+          const doc = await t.get(userRef);
+          const ids = Array.isArray(doc.data()?.forecast2027ReportIds) ? doc.data().forecast2027ReportIds : [];
+          if (ids.includes(reportId)) return true;
+          if (ids.length >= FORECAST_CHARTS_PER_PURCHASE) return false;
+          t.update(userRef, { forecast2027ReportIds: [...ids, reportId], updatedAt: FieldValue.serverTimestamp() });
+          return true;
+        });
+        if (!bound) {
+          return res.status(409).json({
+            error: 'Your 2027 forecast has already been generated for your birth chart.',
+            code: 'forecast_already_bound',
+          });
+        }
+      }
+
+      const result = await yearForecastService.generateForecast({ uid, reportId, subject });
+      if (!alreadyPaid) await yearForecastService.markPaid(uid, reportId);
+
+      return res.json({ reportId: result.reportId, forecast: result.text, cached: result.cached });
+    } catch (error) {
+      console.error('Year forecast generation failed:', error.message);
+      return res.status(503).json({ error: 'The forecast service is temporarily unavailable' });
+    }
+  });
+
+  /**
+   * Personalised prose for the 30-page compatibility dossier.
+   *
+   * Requires an unlocked compatibility report: each report the user has opened
+   * (`compatibilityUsed`) pays for one dossier. Re-opening a generated dossier is free.
+   * This endpoint used to generate for anyone, and the paywall called it before purchase.
+   */
+  app.post('/compatibility-dossier', ...userRoute, async (req, res) => {
+    const uid = req.user.uid;
+    const body = req.body || {};
+
+    const subject = {
+      userName: cleanText(body.userName, 60) || 'You',
+      partnerName: cleanText(body.partnerName, 60) || 'Them',
+      userSign: cleanText(body.userSign, 30),
+      partnerSign: cleanText(body.partnerSign, 30),
+      userElement: cleanText(body.userElement, 20) || 'Fire',
+      partnerElement: cleanText(body.partnerElement, 20) || 'Fire',
+      userMoon: cleanText(body.userMoon, 30),
+      partnerMoon: cleanText(body.partnerMoon, 30),
+      userVenus: cleanText(body.userVenus, 30),
+      partnerVenus: cleanText(body.partnerVenus, 30),
+      aspect: cleanText(body.aspect, 40),
+      overall: Math.max(0, Math.min(100, Number(body.overall) || 0)),
+      verdict: cleanText(body.verdict, 60),
+      facets: Array.isArray(body.facets)
+        ? body.facets.slice(0, 8).map((f) => ({
+            label: cleanText(f?.label, 30),
+            score: Math.max(0, Math.min(100, Number(f?.score) || 0)),
+            note: cleanText(f?.note, 200),
+          }))
+        : [],
+    };
+
+    if (!subject.userSign || !subject.partnerSign) {
+      return res.status(400).json({ error: 'Both signs are required' });
+    }
+
+    const dossierId = compatibilityDossierService.dossierIdFor(
+      subject.userName, subject.partnerName, subject.userSign, subject.partnerSign,
+    );
+
+    try {
+      const existing = await compatibilityDossierService.loadDossier(uid, dossierId);
+      const cached = existing && typeof existing.dossierJson === 'string' && existing.dossierJson.trim();
+
+      let reserved = false;
+      if (!cached) {
+        const db = getFirestore();
+        const userRef = db.collection('users').doc(uid);
+        reserved = await db.runTransaction(async (t) => {
+          const doc = await t.get(userRef);
+          const data = doc.data() || {};
+          const unlocked = Math.max(0, Number(data.compatibilityUsed) || 0);
+          const generated = Math.max(0, Number(data.dossiersGenerated) || 0);
+          if (generated >= unlocked) return false;
+          t.update(userRef, { dossiersGenerated: generated + 1, updatedAt: FieldValue.serverTimestamp() });
+          return true;
+        });
+        if (!reserved) {
+          return res.status(402).json({ error: 'Unlock the compatibility report to personalise the dossier' });
+        }
+      }
+
+      try {
+        const result = await compatibilityDossierService.generateDossier({ uid, dossierId, subject });
+        return res.json({ dossierId: result.dossierId, dossier: result.text, cached: result.cached });
+      } catch (error) {
+        if (reserved) {
+          await getFirestore().collection('users').doc(uid)
+            .update({ dossiersGenerated: FieldValue.increment(-1) })
+            .catch(() => {});
+        }
+        throw error;
+      }
+    } catch (error) {
+      console.error('Compatibility dossier generation failed:', error.message);
+      return res.status(503).json({ error: 'The dossier service is temporarily unavailable' });
+    }
+  });
+
+  /**
+   * One reading.
+   *
+   * Pro: unmetered up to the disclosed fair-use cap, counted per UTC day in Firestore.
+   * Free: one question from the wallet per `requestId`. A replayed `requestId` returns
+   * the answer produced the first time; it never generates again.
+   */
+  app.post('/ask', ...userRoute, async (req, res) => {
+    const uid = req.user.uid;
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const requestId = typeof req.body?.requestId === 'string' ? req.body.requestId : '';
+    const metered = req.body?.metered === true;
+    const depth = req.body?.depth === 'deep';
+    const category = cleanText(req.body?.category, 40);
+
+    if (!prompt || prompt.length > 6000) return res.status(400).json({ error: 'Invalid prompt' });
+    if (metered && !REQUEST_ID_RE.test(requestId)) return res.status(400).json({ error: 'Invalid request id' });
+
+    const tzOffset = req.headers['x-timezone-offset'];
+    let account;
+    let charged = false;
+    let dailyCount = 0;
+
+    try {
+      account = await questionService.getAccountState(uid, tzOffset);
+
+      if (account.isPremium === true) {
+        const quota = await consumeDailyQuota(uid, 'aiCount', pricing.PRO_DAILY_QUESTION_CAP);
+        if (!quota.allowed) return quotaRefusal(res, quota, 'questions', account);
+        dailyCount = quota.count;
+      } else if (metered) {
+        const outcome = await questionService.spendQuestionsOnce(uid, QUESTION_COST, 'ASK', requestId, tzOffset);
+        if (outcome === 'insufficient') return res.status(402).json({ error: 'Insufficient credits', account });
+        if (outcome === 'replay') {
+          const stored = await questionService.readLedgerResponse(uid, requestId);
+          account = await questionService.getAccountState(uid, tzOffset);
+          if (stored) return res.json({ ...stored, replayed: true, account });
+          return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
+        }
+        charged = true;
+      } else {
+        return res.status(403).json({ error: 'Premium entitlement required', account });
+      }
+    } catch (error) {
+      console.error('Ask pre-flight failed:', error.message);
+      return res.status(503).json({ error: 'The reading service is temporarily unavailable' });
+    }
+
+    try {
+      const routing = await budgetService.resolveModelForUser({
+        uid,
+        isPremium: account.isPremium,
+        plan: account.premiumPlan || 'monthly',
+        welcomeEligible: metered,
+        dailyCount,
+      });
+      const { result: responseText, usage } = await aiService.withUsage(() => aiService.generateOracleResponse({
+        prompt,
+        category,
+        isPremium: account.isPremium,
+        modelOverride: routing.modelId,
+        depth: depth ? 'deep' : 'standard',
+        taskType: 'chat',
+        userProfile: account.profile || {},
+      }));
+
+      await recordModelSpend({
+        uid,
+        modelId: routing.modelId,
+        usage,
+        estimatedInput: budgetService.estimateTokens(prompt),
+        estimatedOutput: budgetService.estimateTokens(responseText),
+      });
+
+      if (charged) {
+        await questionService.saveLedgerResponse(uid, requestId, { responseText, modelTier: routing.tier });
+      }
+      await settleReferrerPayout(uid, account).catch((e) => console.error('Referral payout failed:', e.message));
+
+      account = await questionService.getAccountState(uid, tzOffset);
+      return res.json({ responseText, modelTier: routing.tier, account });
+    } catch (error) {
+      console.error('Ask generation failed:', error.message);
+      if (charged) {
+        await questionService.grantQuestions(uid, QUESTION_COST, 'ASK_REFUND', `${requestId}_refund`).catch(() => {});
+      } else if (account?.isPremium) {
+        await releaseDailyQuota(uid, 'aiCount');
+      }
+      return res.status(503).json({ error: 'The reading service is temporarily unavailable' });
+    }
+  });
+
+  app.post('/palmistry', ...userRoute, async (req, res) => {
+    const uid = req.user.uid;
+
+    let base64Image = typeof req.body?.base64Image === 'string' ? req.body.base64Image.trim() : '';
+    if (base64Image) {
+      if (base64Image.startsWith('data:image/')) {
+        const commaIdx = base64Image.indexOf(',');
+        if (commaIdx !== -1) base64Image = base64Image.substring(commaIdx + 1).trim();
+      }
+      if (base64Image.length > 3_000_000) {
+        return res.status(400).json({ error: 'Image payload exceeds 2MB limit' });
+      }
+      if (!/^[A-Za-z0-9+/=\s]+$/.test(base64Image)) {
+        return res.status(400).json({ error: 'Invalid image data encoding' });
+      }
+    }
+    const prompt = cleanText(req.body?.prompt, 1000);
+    const userName = cleanText(req.body?.userName, 40).replace(/[^\p{L}\p{M}' .-]/gu, '');
+    const requestId = typeof req.body?.requestId === 'string' ? req.body.requestId : '';
+    if (!REQUEST_ID_RE.test(requestId)) return res.status(400).json({ error: 'Invalid request id' });
+
+    const tzOffset = req.headers['x-timezone-offset'];
+    // Declared outside the try so the catch block can refund. Both used to be declared
+    // inside inner blocks, so every photo reading threw a ReferenceError, the refund in
+    // the catch threw a second one, and the request hung until the function timed out.
+    let account;
+    let charged = false;
+    let dailyCount = 0;
+
+    try {
+      account = await questionService.getAccountState(uid, tzOffset);
+      if (account.isPremium) {
+        const quota = await consumeDailyQuota(uid, 'aiCount', pricing.PRO_DAILY_QUESTION_CAP);
+        if (!quota.allowed) return quotaRefusal(res, quota, 'readings', account);
+        dailyCount = quota.count;
+      } else {
+        const outcome = await questionService.spendQuestionsOnce(uid, QUESTION_COST, 'PALMISTRY', requestId, tzOffset);
+        if (outcome === 'insufficient') return res.status(402).json({ error: 'Insufficient credits', account });
+        if (outcome === 'replay') {
+          const stored = await questionService.readLedgerResponse(uid, requestId);
+          account = await questionService.getAccountState(uid, tzOffset);
+          if (stored) return res.json({ ...stored, replayed: true, account });
+          return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
+        }
+        charged = true;
+      }
+    } catch (error) {
+      console.error('Palmistry pre-flight failed:', error.message);
+      return res.status(503).json({ error: 'The reading service is temporarily unavailable' });
+    }
+
+    const systemOverride = [
+      'You are a master palmist performing a professional palm reading.',
+      userName ? `The seeker's name is ${userName}.` : '',
+      'Analyze the palm image and return ONLY a JSON object with these exact fields:',
+      '{',
+      '  "isValidPalm": true/false (is this actually a palm image?),',
+      '  "healthScore": 0-99,',
+      '  "loveScore": 0-99,',
+      '  "wealthScore": 0-99,',
+      '  "wisdomScore": 0-99,',
+      '  "lifeLine": "2-3 sentences about the life line",',
+      '  "heartLine": "2-3 sentences about the heart line",',
+      '  "headLine": "2-3 sentences about the head line",',
+      '  "mounts": "2-3 sentences about the mounts"',
+      '}',
+      'Be mystical but precise. If the image is not a palm, set isValidPalm to false and leave other fields empty.',
+    ].filter(Boolean).join('\n');
+
+    try {
+      const routing = await budgetService.resolveModelForUser({
+        uid,
+        isPremium: account.isPremium,
+        plan: account.premiumPlan || 'monthly',
+        dailyCount,
+      });
+      const modelTier = routing.tier;
+      let responseText;
+
+      if (base64Image && base64Image.length > 100) {
+        const openrouterKey = process.env.OPENROUTER_API_KEY;
+        if (!openrouterKey) throw new Error('OpenRouter not configured');
+
+        const visionResponse = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${openrouterKey}`,
+            'Content-Type': 'application/json',
+            'HTTP-Referer': 'https://orbitara.app',
+            'X-Title': 'Orbitara',
+          },
+          body: JSON.stringify({
+            model: routing.modelId,
+            messages: [
+              { role: 'system', content: systemOverride },
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: prompt || 'Please analyze this palm.' },
+                  { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${base64Image}` } },
+                ],
+              },
+            ],
+            max_tokens: pricing.MAX_OUTPUT_TOKENS.standard,
+            temperature: 0.7,
+          }),
+          signal: AbortSignal.timeout(45_000),
+        });
+        if (!visionResponse.ok) throw new Error(`Vision model ${visionResponse.status}`);
+        const visionData = await visionResponse.json();
+        responseText = visionData.choices?.[0]?.message?.content;
+        const measured = Number.isFinite(visionData.usage?.prompt_tokens);
+        await budgetService.recordSpend({
+          uid,
+          modelId: routing.modelId,
+          // An image is billed as input tokens; ~1,100 for the resolution the client uploads.
+          inputTokens: measured ? visionData.usage.prompt_tokens : budgetService.estimateTokens(systemOverride) + 1100,
+          outputTokens: measured ? visionData.usage.completion_tokens : budgetService.estimateTokens(responseText),
+        });
+      } else {
+        const generated = await aiService.withUsage(() => aiService.generateOracleResponse({
+          prompt: prompt || 'Provide a general palm reading.',
+          systemOverride,
+          isPremium: account.isPremium,
+          modelOverride: routing.modelId,
+          taskType: 'chat',
+          userProfile: {},
+        }));
+        responseText = generated.result;
+        await recordModelSpend({
+          uid,
+          modelId: routing.modelId,
+          usage: generated.usage,
+          estimatedInput: budgetService.estimateTokens(prompt) + budgetService.estimateTokens(systemOverride),
+          estimatedOutput: budgetService.estimateTokens(responseText),
+        });
+      }
+
+      if (typeof responseText !== 'string' || !responseText.trim()) {
+        throw new Error('Empty palm reading response');
+      }
+
+      let parsed = null;
+      try {
+        const jsonStart = responseText.indexOf('{');
+        const jsonEnd = responseText.lastIndexOf('}');
+        if (jsonStart !== -1 && jsonEnd > jsonStart) {
+          parsed = JSON.parse(responseText.slice(jsonStart, jsonEnd + 1));
+        }
+      } catch (_) { /* fall through to raw response */ }
+
+      const payload = parsed
+        ? {
+            isValidPalm: Boolean(parsed.isValidPalm),
+            healthScore: Math.min(99, Math.max(0, Number(parsed.healthScore) || 0)),
+            loveScore: Math.min(99, Math.max(0, Number(parsed.loveScore) || 0)),
+            wealthScore: Math.min(99, Math.max(0, Number(parsed.wealthScore) || 0)),
+            wisdomScore: Math.min(99, Math.max(0, Number(parsed.wisdomScore) || 0)),
+            lifeLine: String(parsed.lifeLine || ''),
+            heartLine: String(parsed.heartLine || ''),
+            headLine: String(parsed.headLine || ''),
+            mounts: String(parsed.mounts || ''),
+            modelTier,
+          }
+        : { responseText, modelTier };
+
+      if (charged) await questionService.saveLedgerResponse(uid, requestId, payload);
+      account = await questionService.getAccountState(uid, tzOffset);
+      return res.json({ ...payload, account });
+    } catch (error) {
+      console.error('Palmistry error:', error.message);
+      if (charged) {
+        await questionService.grantQuestions(uid, QUESTION_COST, 'PALMISTRY_REFUND', `${requestId}_refund`).catch(() => {});
+      } else if (account?.isPremium) {
+        await releaseDailyQuota(uid, 'aiCount');
+      }
+      return res.status(503).json({ error: 'The reading service is temporarily unavailable' });
+    }
+  });
+
+  // ── Streaks ───────────────────────────────────────────────────────────────
+
+  /** Records today's app open on the server clock. Idempotent per local day. */
+  app.post('/streak/checkin', ...userRoute, async (req, res) => {
+    try {
+      const clientStreak = Number(req.body?.currentStreak);
+      const tally = await streakService.recordCheckIn(
+        req.user.uid,
+        req.headers['x-timezone-offset'],
+        Number.isInteger(clientStreak) ? clientStreak : 0,
+      );
+      return res.json(tally);
+    } catch (error) {
+      console.error('Streak check-in error:', error.message);
+      return res.status(503).json({ error: 'Could not record check-in' });
+    }
+  });
+
+  /**
+   * Pays a streak milestone only when the server has seen at least that many distinct
+   * days of use (see streakService). It used to pay whatever day the client named.
+   */
+  app.post('/streak/claim', ...userRoute, async (req, res) => {
+    const uid = req.user.uid;
+    const day = Number(req.body?.day);
+    const reward = getStreakMilestoneReward(day);
+    if (!reward) {
+      return res.status(400).json({ error: 'Invalid milestone day or not a recognized streak milestone' });
+    }
+
+    try {
+      const clientStreak = Number(req.body?.currentStreak);
+      const tally = await streakService.recordCheckIn(
+        uid,
+        req.headers['x-timezone-offset'],
+        Number.isInteger(clientStreak) ? clientStreak : day,
+      );
+      if (tally.activeDays < day) {
+        const account = await questionService.getAccountState(uid);
+        return res.status(403).json({
+          error: 'This milestone is not reached yet',
+          code: 'milestone_not_reached',
+          activeDays: tally.activeDays,
+          account,
+        });
+      }
+
+      const idempotencyKey = `streak_milestone_day_${day}`;
+      if (reward.kind === 'report') {
+        await purchaseService.grantCompatibilityReport(uid, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
+        const account = await questionService.getAccountState(uid);
+        return res.json({ granted: true, day, questions: 0, credits: 0, reward: 'compatibility_report', account });
+      }
+
+      const count = reward.questions || reward.credits;
+      await questionService.grantQuestions(uid, count, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
+      const account = await questionService.getAccountState(uid);
+      return res.json({ granted: true, day, questions: count, credits: count, reward: 'questions', account });
+    } catch (error) {
+      console.error('Streak claim error:', error.message);
+      return res.status(503).json({ error: 'Could not claim streak reward' });
+    }
+  });
+
+  /**
+   * Charges for restoring a broken streak. At most one charge per local day: the key is
+   * derived here, not taken from the client, so a restore cannot be charged twice and a
+   * client-chosen key cannot collide with another spend.
+   */
+  app.post('/streak/restore', ...userRoute, async (req, res) => {
+    const uid = req.user.uid;
+    const streakDays = Number(req.body?.streakDays);
+    if (!Number.isInteger(streakDays) || streakDays < 1 || streakDays > 3650) {
+      return res.status(400).json({ error: 'Invalid streak' });
+    }
+
+    try {
+      const tzOffset = req.headers['x-timezone-offset'];
+      let account = await questionService.getAccountState(uid, tzOffset);
+      if (!account.isPremium) {
+        const day = questionService.resolveTodayDate(tzOffset);
+        const outcome = await questionService.spendQuestionsOnce(
+          uid, STREAK_RESTORE_COST, 'STREAK_RESTORE', `streak_restore_${day}`, tzOffset,
+        );
+        if (outcome === 'insufficient') return res.status(402).json({ error: 'Insufficient questions', account });
+      }
+      account = await questionService.getAccountState(uid, tzOffset);
+      return res.json({ restored: true, streakDays, account });
+    } catch (error) {
+      console.error('Streak restore error:', error.message);
+      return res.status(503).json({ error: 'Could not restore streak' });
+    }
+  });
+
+  // ── Referrals ─────────────────────────────────────────────────────────────
+
+  app.post('/referral/claim', ...userRoute, async (req, res) => {
+    const uid = req.user.uid;
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim().toUpperCase() : '';
+    if (!code || !/^[A-Z0-9]{4,12}$/.test(code)) {
+      return res.status(400).json({ error: 'Invalid referral code format' });
+    }
+
+    const db = getFirestore();
+    try {
+      const codeDoc = await db.collection('referralCodes').doc(code).get();
+      if (!codeDoc.exists) return res.status(404).json({ error: 'Referral code not found' });
+
+      const referrerUid = codeDoc.data()?.uid;
+      if (!referrerUid) return res.status(404).json({ error: 'Invalid referral code owner' });
+      if (referrerUid === uid) return res.status(400).json({ error: 'Self-referral is not permitted' });
+
+      const refereeDocRef = db.collection('referrals').doc(uid);
+      const referrerStatsRef = db.collection('users').doc(referrerUid).collection('progress').doc('referrals');
+      const refereeUserRef = db.collection('users').doc(uid);
+
+      const result = await db.runTransaction(async (t) => {
+        const existing = await t.get(refereeDocRef);
+        if (existing.exists) return { alreadyRedeemed: true };
+        const stats = await t.get(referrerStatsRef);
+        await questionService.initializeUserDocSafe(t, refereeUserRef);
+        const accepted = stats.exists ? Number(stats.data().accepted) || 0 : 0;
+        const canPayReferrer = accepted < MAX_REFERRER_PAYOUTS;
+
+        t.set(refereeDocRef, {
+          code,
+          referrerUid,
+          refereeUid: uid,
+          referrerPaid: false,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        t.set(referrerStatsRef, { accepted: accepted + 1, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        if (canPayReferrer) {
+          // Paid on the referee's first answered question — see settleReferrerPayout.
+          t.update(refereeUserRef, { referralPayoutPending: referrerUid, updatedAt: FieldValue.serverTimestamp() });
+        }
+        return { alreadyRedeemed: false };
+      });
+
+      if (result.alreadyRedeemed) {
+        const account = await questionService.getAccountState(uid);
+        return res.status(409).json({ error: 'Referral code already redeemed', account });
+      }
+
+      await questionService.grantQuestions(
+        uid, REFERRAL_REWARD_QUESTIONS, 'REFERRAL_REFEREE_REWARD', `referral_referee_${uid}`,
+      );
+      const account = await questionService.getAccountState(uid);
+      return res.json({
+        success: true,
+        rewardQuestions: REFERRAL_REWARD_QUESTIONS,
+        rewardCredits: REFERRAL_REWARD_QUESTIONS,
+        account,
+      });
+    } catch (err) {
+      console.error('Referral claim error:', err.message);
+      return res.status(503).json({ error: 'Could not process referral claim' });
+    }
+  });
+
+  // ── Ephemeris proxy ───────────────────────────────────────────────────────
+
+  /**
+   * Prokerala passthrough, restricted to two endpoints with validated parameters.
+   * Planet positions for a given instant and place never change, so responses are cached
+   * in Firestore and served to every user who asks the same question.
+   */
+  app.all('/astrology/*', ...userRoute, async (req, res) => {
+    const uid = req.user.uid;
+    const path = req.path.replace(/^\/astrology/, '');
+    const params = { ...req.query, ...(req.body || {}) };
+
+    const validation = astrologyService.validateProkeralaProxyRequest(path, params);
+    if (!validation.valid) return res.status(400).json({ error: validation.error });
+
+    try {
+      const account = await questionService.getAccountState(uid);
+      const cap = account.isPremium ? pricing.PRO_DAILY_EPHEMERIS_CAP : pricing.FREE_DAILY_EPHEMERIS_CAP;
+      const quota = await consumeDailyQuota(uid, 'ephemerisCount', cap);
+      if (!quota.allowed) return quotaRefusal(res, quota, 'chart calculations');
+
+      const cacheKey = `prokerala_${crypto.createHash('sha256')
+        .update(`${validation.normalizedPath}?${new URLSearchParams(validation.sanitizedParams).toString()}`)
+        .digest('hex')
+        .slice(0, 40)}`;
+      const payload = await astrologyService.fetchProkeralaJsonWithCache(
+        validation.normalizedPath, validation.sanitizedParams, cacheKey, 24 * 30,
+      );
+      if (!payload) return res.status(503).json({ error: 'Astrology provider request failed' });
+      return res.json(payload);
+    } catch (error) {
+      console.error('Astrology proxy error:', error.message);
+      return res.status(503).json({ error: 'Astrology provider request failed' });
+    }
+  });
+
+  // ── Webhooks and account ──────────────────────────────────────────────────
+
+  app.post('/revenuecat-webhook', async (req, res) => {
+    try {
+      const webhookSecret = process.env.REVENUECAT_WEBHOOK_SECRET;
+      if (typeof webhookSecret !== 'string' || webhookSecret.length < 24) {
+        return res.status(503).json({ error: 'Webhook not configured' });
+      }
+      const expected = `Bearer ${webhookSecret.replace(/^Bearer\s+/i, '').trim()}`;
+      if (!safeEqual(req.headers.authorization, expected)) {
+        return res.status(401).json({ error: 'Invalid Token' });
+      }
+
+      const event = req.body?.event;
+      if (!event?.app_user_id) return res.status(400).json({ error: 'No payload' });
+
+      await getAuth().getUser(event.app_user_id);
+      await subscriptionService.reconcileRevenueCatUser(event.app_user_id);
+      return res.status(200).json({ received: true });
+    } catch (error) {
+      console.error('RevenueCat webhook error:', error.message);
+      return res.status(500).json({ error: 'Webhook Handler Error' });
+    }
+  });
+
+  app.delete('/account-data', verifyAuthenticatedRequest, requireUser, apiLimiter, async (req, res) => {
+    try {
+      const db = getFirestore();
+      const uid = req.user.uid;
+
+      // Complete erasure: GDPR Art. 17, CCPA, and Google Play's account-deletion policy.
+      await db.recursiveDelete(db.collection('users').doc(uid));
+
+      const referralDoc = db.collection('referrals').doc(uid);
+      if ((await referralDoc.get()).exists) await referralDoc.delete();
+
+      const ownedCodes = await db.collection('referralCodes').where('uid', '==', uid).get();
+      await Promise.all(ownedCodes.docs.map((doc) => doc.ref.delete()));
+
+      await getAuth().deleteUser(uid);
+      return res.json({ success: true });
+    } catch (e) {
+      console.error('Account deletion error:', e.message);
+      return res.status(500).json({ error: 'Deletion failed' });
+    }
+  });
+
+  registerDailyHoroscopeRoutes(app, buildHoroscopeDeps({
+    verifyAuthenticatedRequest,
+    requireService,
+    perUserLimiter: apiLimiter,
+  }));
+
+  // Unknown routes and malformed JSON get JSON errors, not Express's HTML pages.
+  app.use((req, res) => res.status(404).json({ error: 'Not found' }));
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'Request body too large' });
+    if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Malformed JSON body' });
+    console.error('Unhandled API error:', err?.message);
+    return res.status(500).json({ error: 'Internal error' });
+  });
+
+  return app;
+}
+
+/** Dependencies for the shared daily-horoscope routes and scheduled jobs. */
+function buildHoroscopeDeps(extra = {}) {
+  return {
+    db: getFirestore(),
+    fetchProkeralaJson: astrologyService.fetchProkeralaJson,
+    generateOracleResponse: aiService.generateOracleResponse,
+    hasServiceKey,
+    ...extra,
+  };
+}
+
+module.exports = {
+  createApp,
+  buildHoroscopeDeps,
+  consumeDailyQuota,
+  safeEqual,
+  cleanText,
+  REPORT_PREVIEWS_PER_DAY,
+  FORECAST_CHARTS_PER_PURCHASE,
+};

@@ -141,4 +141,12 @@ class PricingFormatterTest {
         assertNull(PricingFormatter.perUnitPriceLabel(9_990_000L, "USD", 0, Locale.US))
         assertNull(PricingFormatter.perUnitPriceLabel(9_990_000L, "NOT_A_CURRENCY", 12, Locale.US))
     }
+
+    @Test
+    fun `a weekly price is shown as its monthly equivalent over 52 weeks`() {
+        // 6.99/week x 52 / 12 = 30.29/month. The weekly card prints this next to the weekly
+        // price so the real monthly cost is visible before purchase.
+        val label = PricingFormatter.perUnitPriceLabel(6_990_000L * 52, "USD", 12, Locale.US)
+        assertEquals("$30.29", label)
+    }
 }

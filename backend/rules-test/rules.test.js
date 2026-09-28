@@ -1,0 +1,104 @@
+const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
+const {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} = require('@firebase/rules-unit-testing');
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp } = require('firebase/firestore');
+
+/**
+ * firestore.rules, run against the real Firestore emulator.
+ *
+ * The rules are the only thing between a signed-in client and its own user document,
+ * which holds its balances and entitlements. The audit found a blocklist that missed
+ * `forecast2027Unlocked`, so a client could unlock a $14.99 product with one write.
+ * These tests pin the allowlist that replaced it.
+ */
+
+let env;
+
+test.before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-orbitara',
+    firestore: { rules: fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8') },
+  });
+});
+
+test.after(async () => {
+  await env.cleanup();
+});
+
+test.beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'users/alice'), { questions: 5, isPremium: false, compatibilityReportsRemaining: 0 });
+    await setDoc(doc(db, 'users/alice/ledger/initial_grant'), { amount: 5 });
+    await setDoc(doc(db, 'referralCodes/ALICE123'), { uid: 'alice' });
+  });
+});
+
+const alice = () => env.authenticatedContext('alice').firestore();
+const bob = () => env.authenticatedContext('bob').firestore();
+
+test('a user may write only their push token to their profile', async () => {
+  await assertSucceeds(updateDoc(doc(alice(), 'users/alice'), { fcmToken: 'tok', lastTokenUpdate: serverTimestamp() }));
+});
+
+test('a user cannot grant themselves entitlements or balances', async () => {
+  for (const field of [
+    { forecast2027Unlocked: true },
+    { isPremium: true },
+    { questions: 999 },
+    { compatibilityReportsRemaining: 5 },
+    { natalChartUnlocked: true },
+    { lastDailyFreeQuestionDate: '1999-01-01' },
+    { dossiersGenerated: -10 },
+    { referralPayoutPending: 'bob' },
+  ]) {
+    await assertFails(updateDoc(doc(alice(), 'users/alice'), field));
+  }
+});
+
+test('a new profile document may carry only client fields', async () => {
+  await assertFails(setDoc(doc(bob(), 'users/bob'), { fcmToken: 't', isPremium: true }));
+  await assertSucceeds(setDoc(doc(bob(), 'users/bob'), { fcmToken: 't' }));
+});
+
+test('users cannot read or write each other', async () => {
+  await assertFails(getDoc(doc(bob(), 'users/alice')));
+  await assertFails(updateDoc(doc(bob(), 'users/alice'), { fcmToken: 'x' }));
+});
+
+test('ledger, counters, streak tally and stored reports are server-only', async () => {
+  for (const p of [
+    'users/alice/ledger/x',
+    'users/alice/daily_limits/2026-09-28',
+    'users/alice/progress/streak',
+    'users/alice/model_budget/2026-09',
+    'users/alice/compatibility_reports/r1',
+    'users/alice/chats/c1',
+  ]) {
+    await assertFails(setDoc(doc(alice(), p), { any: 1 }));
+  }
+  await assertSucceeds(getDoc(doc(alice(), 'users/alice/ledger/initial_grant')));
+});
+
+test('referrals cannot be created or marked paid by clients', async () => {
+  await assertFails(setDoc(doc(bob(), 'referrals/bob'), {
+    code: 'ALICE123', referrerUid: 'alice', refereeUid: 'bob', referrerPaid: false, createdAt: serverTimestamp(),
+  }));
+});
+
+test('backups accept the documented shape only', async () => {
+  await assertSucceeds(setDoc(doc(alice(), 'users/alice/backups/latest'), { streak: 3, updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(alice(), 'users/alice/backups/latest'), { streak: 3, questions: 500 }));
+});
+
+test('users can register their own referral code but not someone else\'s', async () => {
+  await assertSucceeds(setDoc(doc(bob(), 'referralCodes/BOB12345'), { uid: 'bob', createdAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(bob(), 'referralCodes/FAKE1234'), { uid: 'alice', createdAt: serverTimestamp() }));
+  await assertFails(deleteDoc(doc(bob(), 'referralCodes/ALICE123')));
+});

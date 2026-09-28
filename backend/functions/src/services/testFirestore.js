@@ -82,26 +82,91 @@ function createFirestoreFake(seed = {}) {
   const store = new Map(Object.entries(seed).map(([path, data]) => [path, { ...data }]));
   const stats = { transactions: 0, writes: 0 };
 
+  const commitNow = () => new Date('2026-09-05T00:00:00.000Z');
+
+  function snapshotOf(path) {
+    const data = store.get(path);
+    return {
+      exists: data !== undefined,
+      id: path.split('/').pop(),
+      ref: docRef(path),
+      data: () => (data === undefined ? undefined : { ...data }),
+    };
+  }
+
   function docRef(path) {
     return {
       id: path.split('/').pop(),
       path,
-      collection: (name) => ({ doc: (id) => docRef(`${path}/${name}/${id}`) }),
+      collection: (name) => collectionRef(`${path}/${name}`),
       async get() {
-        const data = store.get(path);
-        return {
-          exists: data !== undefined,
-          id: path.split('/').pop(),
-          data: () => (data === undefined ? undefined : { ...data }),
-        };
+        return snapshotOf(path);
       },
+      // Non-transactional writes, with the same NOT_FOUND rule as transactions.
+      async set(data, options) {
+        stats.writes += 1;
+        const existing = store.get(path);
+        const base = options && options.merge && existing !== undefined ? { ...existing } : {};
+        store.set(path, materialize(base, data, commitNow()));
+      },
+      async update(data) {
+        stats.writes += 1;
+        const existing = store.get(path);
+        if (existing === undefined) {
+          throw new Error(`testFirestore: NOT_FOUND — update() on missing document ${path}.`);
+        }
+        store.set(path, materialize({ ...existing }, data, commitNow()));
+      },
+      async delete() {
+        stats.writes += 1;
+        store.delete(path);
+      },
+    };
+  }
+
+  /** Documents directly inside a collection path (not in deeper subcollections). */
+  function directChildren(collectionPath) {
+    const prefix = `${collectionPath}/`;
+    return [...store.keys()]
+      .filter((key) => key.startsWith(prefix) && !key.slice(prefix.length).includes('/'))
+      .sort();
+  }
+
+  function queryRef(collectionPath, filters = [], max = Infinity) {
+    return {
+      where: (field, op, value) => {
+        if (op !== '==') throw new Error(`testFirestore: where op '${op}' is not modelled`);
+        return queryRef(collectionPath, [...filters, { field, value }], max);
+      },
+      limit: (n) => queryRef(collectionPath, filters, n),
+      async get() {
+        const docs = directChildren(collectionPath)
+          .filter((key) => filters.every((f) => store.get(key)[f.field] === f.value))
+          .slice(0, max)
+          .map(snapshotOf);
+        return { empty: docs.length === 0, size: docs.length, docs };
+      },
+    };
+  }
+
+  function collectionRef(collectionPath) {
+    return {
+      ...queryRef(collectionPath),
+      doc: (id) => docRef(`${collectionPath}/${id}`),
     };
   }
 
   let transactionChain = Promise.resolve();
 
   const db = {
-    collection: (name) => ({ doc: (id) => docRef(`${name}/${id}`) }),
+    collection: (name) => collectionRef(name),
+
+    async recursiveDelete(ref) {
+      const prefix = `${ref.path}/`;
+      for (const key of [...store.keys()]) {
+        if (key === ref.path || key.startsWith(prefix)) store.delete(key);
+      }
+    },
 
     async runTransaction(fn) {
       const execute = async () => {

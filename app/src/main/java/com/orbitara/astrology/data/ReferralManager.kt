@@ -67,17 +67,9 @@ object ReferralManager {
     /** The Install Referrer is readable forever; we only ever want to read it once. */
     private const val KEY_REFERRER_CHECKED = "install_referrer_checked"
 
-    /** Referral documents this device has already paid the referrer for. */
-    private const val KEY_PAID_DOC_IDS = "paid_doc_ids"
-
     private const val COLLECTION_CODES = "referralCodes"
-    private const val COLLECTION_REFERRALS = "referrals"
 
     private const val FIELD_UID = "uid"
-    private const val FIELD_REFERRER_UID = "referrerUid"
-    private const val FIELD_REFEREE_UID = "refereeUid"
-    private const val FIELD_CODE = "code"
-    private const val FIELD_REFERRER_PAID = "referrerPaid"
     private const val FIELD_CREATED_AT = "createdAt"
 
     /**
@@ -344,90 +336,41 @@ object ReferralManager {
      *
      * The local `redeemed` flag is set before the credits are granted and never cleared, so
      * the worst case of a crash mid-redemption is one lost reward rather than an endless
-     * one. The referral document is what the referrer is later paid from.
+     * one. The server pays the referrer once this user answers a first question.
      */
     private suspend fun redeemPendingCode(context: Context) {
         val store = prefs(context)
         if (store.getBoolean(KEY_REDEEMED, false)) return
         val code = store.getString(KEY_PENDING_CODE, null) ?: return
-        val uid = auth.currentUser?.uid ?: return // Try again once they sign in.
+        auth.currentUser ?: return // Try again once they sign in.
 
-        try {
-            // First attempt authoritative server-side redemption
-            val backendResult = BackendApiClient.claimReferral(code)
-            if (backendResult != null) {
+        // Redemption is server-only. The fallback that wrote the referral document directly
+        // and credited the local wallet let an app pay itself for a referral the server never
+        // saw; Firestore rules now refuse that write.
+        when (BackendApiClient.claimReferral(code)) {
+            BackendApiClient.ReferralClaimOutcome.Redeemed -> {
                 store.edit().remove(KEY_PENDING_CODE).putBoolean(KEY_REDEEMED, true).apply()
                 AnalyticsManager.logFeatureUsed("referral_redeemed")
-                return
             }
-
-            val codeDoc = firestore.collection(COLLECTION_CODES).document(code).get().await()
-            val referrerUid = codeDoc.getString(FIELD_UID)
-
-            // An unknown code, or the user's own. Both are dead ends, and both are cleared
-            // so the lookup is not retried on every launch for the life of the install.
-            if (referrerUid == null || referrerUid == uid) {
+            BackendApiClient.ReferralClaimOutcome.Rejected -> {
+                // Unknown code, own code, or already redeemed: a final answer. Cleared so the
+                // lookup is not retried on every launch for the life of the install.
                 store.edit().remove(KEY_PENDING_CODE).putBoolean(KEY_REDEEMED, true).apply()
-                return
             }
-
-            firestore.collection(COLLECTION_REFERRALS).document(uid).set(
-                mapOf(
-                    FIELD_CODE to code,
-                    FIELD_REFERRER_UID to referrerUid,
-                    FIELD_REFEREE_UID to uid,
-                    FIELD_REFERRER_PAID to false,
-                    FIELD_CREATED_AT to FieldValue.serverTimestamp(),
-                )
-            ).await()
-
-            store.edit().remove(KEY_PENDING_CODE).putBoolean(KEY_REDEEMED, true).apply()
-            SubscriptionManager.addQuestions(rewardQuestions)
-            AnalyticsManager.logFeatureUsed("referral_redeemed")
-        } catch (e: Exception) {
-            // Left pending on purpose: a failed write here is usually no connection, and
-            // the reward is owed. The next launch retries it.
-            Log.w(TAG, "Redeem failed: ${e.message}")
+            BackendApiClient.ReferralClaimOutcome.RetryLater -> {
+                // Left pending on purpose: the reward is owed and the next launch retries.
+                Log.w(TAG, "Referral redemption deferred")
+            }
         }
     }
 
     // ── Referrer side ────────────────────────────────────────────────────────
 
-    /**
-     * Pays this user for referrals they have earned since the last check.
-     *
-     * Each document is marked paid before the credits are added, and its id is also kept in
-     * a local ledger. The remote flag stops a second device paying the same referral; the
-     * local ledger stops this one paying it twice if the write succeeded but the process
-     * died before the grant. Both guards fail towards not paying twice, which is the
-     * direction a reward system has to fail in.
-     */
+    /** Pulls the account state so a referral payout the server made shows in the wallet. */
     private suspend fun collectEarnedRewards(context: Context) {
-        val uid = auth.currentUser?.uid ?: return
-        val store = prefs(context)
-        val paid = store.getStringSet(KEY_PAID_DOC_IDS, emptySet())?.toMutableSet() ?: mutableSetOf()
-        if (paid.size >= MAX_REWARDED_REFERRALS) return
-
-        try {
-            val pending = firestore.collection(COLLECTION_REFERRALS)
-                .whereEqualTo(FIELD_REFERRER_UID, uid)
-                .whereEqualTo(FIELD_REFERRER_PAID, false)
-                .limit((MAX_REWARDED_REFERRALS - paid.size).toLong())
-                .get()
-                .await()
-
-            for (doc in pending.documents) {
-                if (doc.id in paid) continue
-                doc.reference.update(FIELD_REFERRER_PAID, true).await()
-
-                paid.add(doc.id)
-                store.edit().putStringSet(KEY_PAID_DOC_IDS, paid.toSet()).apply()
-
-                SubscriptionManager.addQuestions(rewardQuestions)
-                AnalyticsManager.logFeatureUsed("referral_reward_paid")
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Reward collection failed: ${e.message}")
-        }
+        // Referrers are paid by the server when their referee answers a first question, and
+        // the payment arrives with the next account-state refresh. Nothing is credited here.
+        if (auth.currentUser == null) return
+        runCatching { BackendApiClient.refreshAccountState() }
     }
 }

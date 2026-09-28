@@ -1,4 +1,39 @@
+const { AsyncLocalStorage } = require('node:async_hooks');
 const pricing = require('../pricing');
+
+/**
+ * Measured token usage for the calls made inside `withUsage`.
+ *
+ * Budget accounting used to estimate tokens as `characters / 4` of the prompt and the
+ * reply, which leaves out the system prompt and profile context — the larger half of
+ * every request — so recorded spend ran below real spend and the margin floor in
+ * pricing.js was enforced against the wrong number. Providers report exact counts on
+ * every response; this collects them without changing any call signature.
+ */
+const usageStore = new AsyncLocalStorage();
+
+function noteUsage(inputTokens, outputTokens, modelId) {
+  const acc = usageStore.getStore();
+  if (!acc) return;
+  const input = Number(inputTokens);
+  const output = Number(outputTokens);
+  if (!Number.isFinite(input) || !Number.isFinite(output)) return;
+  acc.inputTokens += input;
+  acc.outputTokens += output;
+  acc.measured = true;
+  if (modelId) acc.modelId = modelId;
+}
+
+/**
+ * Runs `fn` and returns its result with the provider-reported usage of every model call
+ * it made. `usage.measured` is false when no provider reported counts (callers then fall
+ * back to an estimate).
+ */
+async function withUsage(fn) {
+  const usage = { inputTokens: 0, outputTokens: 0, measured: false, modelId: null };
+  const result = await usageStore.run(usage, fn);
+  return { result, usage };
+}
 
 const GEMINI_MODEL_CANDIDATES = [
   process.env.GEMINI_MODEL,
@@ -48,6 +83,7 @@ async function callGemini(body, label) {
 
     const data = await response.json();
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    noteUsage(data.usageMetadata?.promptTokenCount, data.usageMetadata?.candidatesTokenCount, pricing.FAILOVER_MODEL);
     if (typeof text !== 'string' || !text.trim()) {
       throw new Error('Empty AI response');
     }
@@ -156,6 +192,7 @@ async function callOpenRouter(modelId, prompt, systemOverride, maxTokens = 1500)
 
     const data = await response.json();
     const text = data.choices?.[0]?.message?.content;
+    noteUsage(data.usage?.prompt_tokens, data.usage?.completion_tokens, candidate);
 
     if (typeof text !== 'string' || !text.trim()) {
       throw new Error('Empty AI response from OpenRouter');
@@ -302,6 +339,8 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
 }
 
 module.exports = {
+  withUsage,
+  noteUsage,
   callGemini,
   callOpenRouter,
   openRouterCandidates,

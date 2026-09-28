@@ -238,7 +238,10 @@ fun ProfileScreen(
 
     val isDarkProfile = OrbitaraTheme.colors.isDark
     Box(modifier = modifier.fillMaxSize().background(if (!isDarkProfile) OrbitaraTheme.colors.canvas else Color.Transparent)) {
-        if (showAdminPanel) {
+        // QA tooling is compiled into debug builds only. It used to be listed in every user's
+        // Profile ("Force Pro, Question Grants & Streak Overrides"), which read as unfinished
+        // and invited store reviewers to poke at it even though the actions were inert.
+        if (showAdminPanel && com.orbitara.astrology.BuildConfig.DEBUG) {
             AdminPanelScreen(onBack = { showAdminPanel = false }, modifier = Modifier.fillMaxSize())
         } else if (showStreakRoadmap) {
             StreakRoadmapScreen(onClose = { showStreakRoadmap = false }, modifier = Modifier.fillMaxSize())
@@ -283,7 +286,7 @@ fun ProfileScreen(
                                 userName = userProfile.name,
                                 onClick = {
                                     adminTapCount++
-                                    if (adminTapCount >= 5) {
+                                    if (com.orbitara.astrology.BuildConfig.DEBUG && adminTapCount >= 5) {
                                         haptic.play(HapticFeedbackType.Success)
                                         showAdminPanel = true
                                         adminTapCount = 0
@@ -870,6 +873,7 @@ fun ProfileScreen(
                                 showAppearanceDialog = true
                             }
                         )
+                        if (com.orbitara.astrology.BuildConfig.DEBUG) {
                         IosRowDivider(startIndent = 58.dp)
                         IosListRow(
                             title = "Admin & QA Testing Panel",
@@ -886,6 +890,7 @@ fun ProfileScreen(
                                 showAdminPanel = true
                             }
                         )
+                        }
                         IosRowDivider(startIndent = 58.dp)
                         IosListRow(
                             title = "Notifications",

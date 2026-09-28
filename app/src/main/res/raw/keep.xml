@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Resource shrinking keeps only resources it can see referenced from code. Audio, video and
+  animation files in res/raw are chosen at runtime in several places (sound sanctuary
+  frequencies, ambient loops), so all of them are kept explicitly rather than risking a
+  silent track missing from a release build.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/*" />

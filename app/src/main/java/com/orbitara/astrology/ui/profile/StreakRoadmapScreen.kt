@@ -676,7 +676,7 @@ private fun NextRewardCard(milestone: StreakMilestone, currentStreak: Int) {
 private fun MonthProgressCard(activeDays: Set<Int>) {
     val today = remember { LocalDate.now() }
     val daysInMonth = remember(today) { today.lengthOfMonth() }
-    val currentStreak = StreakManager.streakState.value.currentStreak
+    val currentStreak = StreakManager.streakState.collectAsState().value.currentStreak
     val effectiveActiveDays = remember(today, activeDays, currentStreak) {
         val streakLeadIn = (0 until currentStreak.coerceAtLeast(1).coerceAtMost(today.dayOfMonth))
             .map { today.dayOfMonth - it }
