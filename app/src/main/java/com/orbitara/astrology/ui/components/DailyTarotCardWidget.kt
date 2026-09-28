@@ -239,7 +239,56 @@ fun DailyTarotCardWidget(
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                if (dailyCard.howToUseToday.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(0.6.dp)
+                            .background(SeparatorColor.copy(alpha = 0.5f))
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "HOW TO USE THIS CARD TODAY",
+                        style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
+                        color = AccentGold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = dailyCard.howToUseToday,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = LabelPrimary,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 18.sp,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
+                    )
+                }
+
+                if (dailyCard.questionToSitWith.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "QUESTION TO SIT WITH",
+                        style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
+                        color = AccentGold.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = dailyCard.questionToSitWith,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                        ),
+                        color = LabelSecondary,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 18.sp,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

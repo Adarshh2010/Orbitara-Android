@@ -163,20 +163,37 @@ internal fun TonightCard(
                     .fillMaxWidth()
                     .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenSky)
                     .padding(vertical = 15.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
             ) {
                 Text(
                     text = "\u263F",
                     style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 22.sp),
                     color = c.ink,
-                    modifier = Modifier.width(58.dp),
+                    modifier = Modifier.width(58.dp).padding(top = 2.dp),
                 )
-                Text(
-                    text = mercuryLine(mercury),
-                    style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp),
-                    color = c.ink,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = mercuryLine(mercury),
+                        style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp),
+                        color = c.ink,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "An optical effect: Earth overtakes Mercury, so it appears to move backwards for about three weeks.",
+                        style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                        color = c.inkSecondary,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Tradition: Double-check travel, contracts and messages.",
+                        style = TodayCaption.copy(
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                        ),
+                        color = c.gold.copy(alpha = 0.9f),
+                    )
+                }
             }
         }
         // For you: where today's Moon falls in the reader's own chart. Changes every two or

@@ -1125,6 +1125,23 @@ private fun PersonColumn(
     }
 }
 
+private fun aspectExplainer(aspect: String): String = when (aspect.lowercase()) {
+    "conjunction" -> "Conjunction: 0° apart, sharing the same sign; deep natural resonance and a mirror dynamic."
+    "sextile" -> "Sextile: 60° apart, harmonious elements; easy conversation and mutual encouragement."
+    "square" -> "Square: 90° apart, conflicting modes; dynamic tension that sparks growth when resolved consciously."
+    "trine" -> "Trine: 120° apart, same element; effortless flow, shared instincts, and organic understanding."
+    "quincunx", "inconjunct" -> "Quincunx: 150° apart, signs that don't share an element or mode; it works when you both adjust on purpose."
+    "opposition" -> "Opposition: 180° apart, complementary polarities; strong magnetic pull and balance of opposites."
+    else -> "$aspect: the geometric angle between your signs; shows where natural ease and conscious adaptation meet."
+}
+
+private fun scoreExplainer(score: Int, aspect: String): String = when {
+    score >= 80 -> "$score: high natural ease; deep mutual affinity with minimal daily friction."
+    score >= 65 -> "$score: above average ease; work on communication during stressful periods."
+    score >= 50 -> "$score: balanced dynamic; growth comes through intentional patience and clear boundaries."
+    else -> "$score: growth dynamic; requires purposeful mutual adjustment and active listening."
+}
+
 @Composable
 private fun SavedReportCard(
     report: SavedReport,
@@ -1159,6 +1176,22 @@ private fun SavedReportCard(
                 style = TodayCaption,
                 color = c.inkMuted,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = aspectExplainer(report.aspect),
+                style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                color = c.inkSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = scoreExplainer(report.overall, report.aspect),
+                style = TodayCaption.copy(fontSize = 11.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, lineHeight = 15.sp),
+                color = c.gold.copy(alpha = 0.9f),
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

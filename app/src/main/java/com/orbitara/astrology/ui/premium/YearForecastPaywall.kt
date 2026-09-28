@@ -617,22 +617,71 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (!isUnlocked) {
-                        // One real date from the reader's own year, before any price.
-                        val firstHit = ready?.facts?.yearHits?.minByOrNull { it.date }
-                        if (firstHit != null) {
-                            val hitDate = firstHit.date.format(
-                                java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.getDefault())
-                            )
-                            Text(
-                                text = "${firstHit.label.replaceFirstChar { it.uppercase() }}, exact on $hitDate.",
-                                style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 19.sp, lineHeight = 25.sp),
-                                color = tc.ink,
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
+                        // Three real computed facts from the reader's chart as the hook
+                        fun ord(n: Int): String = when (n) { 1 -> "1st"; 2 -> "2nd"; 3 -> "3rd"; else -> "${n}th" }
+                        val factsList = buildList {
+                            val jup = ready?.facts?.jupiter?.firstOrNull()
+                            if (jup != null) {
+                                val monthStr = jup.from?.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.getDefault()))
+                                val timing = if (monthStr != null) "in $monthStr" else "in 2027"
+                                add("Jupiter enters your ${ord(jup.house)} house (${jup.sign}) $timing")
+                            }
+                            val sat = ready?.facts?.saturn?.firstOrNull()
+                            if (sat != null) {
+                                add("Saturn grounds your ${ord(sat.house)} house in ${sat.sign}")
+                            }
+                            val firstHit = ready?.facts?.yearHits?.minByOrNull { it.date }
+                            if (firstHit != null) {
+                                val hitDate = firstHit.date.format(
+                                    java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.getDefault())
+                                )
+                                add("${firstHit.label.replaceFirstChar { it.uppercase() }}, exact on $hitDate")
+                            } else {
+                                val ecl = ready?.facts?.eclipses?.firstOrNull()
+                                if (ecl != null) {
+                                    val eclDate = ecl.date.format(
+                                        java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.getDefault())
+                                    )
+                                    add("Eclipse in your ${ord(ecl.house)} house (${ecl.sign}) on $eclDate")
+                                }
+                            }
+                        }
+
+                        if (factsList.isNotEmpty()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(tc.primaryFill.copy(alpha = 0.08f))
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.Start,
+                            ) {
+                                Text(
+                                    text = "READ FROM YOUR 2027 SKY",
+                                    style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
+                                    color = tc.gold,
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                factsList.take(3).forEach { fact ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                        verticalAlignment = Alignment.Top,
+                                    ) {
+                                        Text(
+                                            text = "•",
+                                            style = TodayBody.copy(fontWeight = FontWeight.Bold),
+                                            color = tc.gold,
+                                            modifier = Modifier.padding(end = 8.dp),
+                                        )
+                                        Text(
+                                            text = fact,
+                                            style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                                            color = tc.ink,
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
                         }
                         Text(
                             text = "Twelve months read for you, each with its best and gentler days, the " +

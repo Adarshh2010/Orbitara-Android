@@ -122,13 +122,25 @@ internal fun PlanetSheet(
                             style = TodayBody.copy(fontSize = 17.sp, lineHeight = 26.sp),
                             color = c.ink,
                         )
+
+                        Spacer(Modifier.height(18.dp))
+                        TodayHairline()
+                        Spacer(Modifier.height(14.dp))
+                        Mark("Astronomy")
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = planetAstronomyFact(story.id, story.id in upNow),
+                            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                            color = c.inkSecondary,
+                        )
+
                         forYouLine(story.name, sign, userSign)?.let { line ->
-                            Spacer(Modifier.height(20.dp))
+                            Spacer(Modifier.height(18.dp))
                             TodayHairline()
-                            Spacer(Modifier.height(16.dp))
-                            Mark("For you")
+                            Spacer(Modifier.height(14.dp))
+                            Mark("Your house")
                             Spacer(Modifier.height(6.dp))
-                            Text(line, style = TodayBody.copy(fontSize = 16.sp, lineHeight = 24.sp), color = c.ink)
+                            Text(line, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp), color = c.ink)
                         }
                     }
                 }
@@ -157,4 +169,22 @@ internal fun PlanetSheet(
             }
         }
     }
+}
+
+private fun planetAstronomyFact(planetId: String, isUpNow: Boolean): String {
+    val base = when (planetId.lowercase()) {
+        "sun" -> "The centre of the solar system; anchors daylight and seasonal passage."
+        "moon" -> "Earth's natural satellite; moves about 13° through the sky every 24 hours."
+        "mercury" -> "Closest planet to the Sun; stays within 28° of it, visible near dawn or dusk."
+        "venus" -> "The brightest planet; outshines all stars and appears as the morning or evening star."
+        "mars" -> "The red planet; shines with a distinctive steady ochre glow from iron minerals on its surface."
+        "jupiter" -> "The solar system's largest planet; outshines the brightest stars and is visible for months."
+        "saturn" -> "The most distant naked-eye planet; celebrated for its vast ice-and-rock ring system."
+        "uranus" -> "An ice giant planet; faint enough to require very dark skies or binoculars."
+        "neptune" -> "The outermost major planet; always requires optical aid to resolve."
+        "rahu", "ketu" -> "Astronomical lunar nodes: where the Moon's orbital path intersects the Earth's orbit."
+        else -> "A major celestial body tracked in both astronomical ephemerides and ancient tradition."
+    }
+    val horizon = if (isUpNow) " Visible above your horizon now." else " Currently below your horizon."
+    return base + horizon
 }
