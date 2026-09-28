@@ -292,7 +292,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                             val houseText = if (moonHouse != null && moonHouse > 0) " in house $moonHouse" else ""
                             add("Moon in ${c.moonSign}$houseText: your emotional instinct and inner sanctuary")
                         }
-                        if (c.ascendant.isNotBlank()) {
+                        if (exactTime && c.ascendant.isNotBlank()) {
                             add("Ascendant at ${c.ascendant}: your natural presence and how you meet new beginnings")
                         } else {
                             val jup = c.getPlanet("Jupiter")

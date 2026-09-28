@@ -182,7 +182,7 @@ private fun planetAstronomyFact(planetId: String, isUpNow: Boolean): String {
         "saturn" -> "The most distant naked-eye planet; celebrated for its vast ice-and-rock ring system."
         "uranus" -> "An ice giant planet; faint enough to require very dark skies or binoculars."
         "neptune" -> "The outermost major planet; always requires optical aid to resolve."
-        "rahu", "ketu" -> "Astronomical lunar nodes: where the Moon's orbital path intersects the Earth's orbit."
+        "rahu", "ketu" -> return "Not a body but a point: where the Moon's orbit crosses the Sun's yearly path. Eclipses happen near it."
         else -> "A major celestial body tracked in both astronomical ephemerides and ancient tradition."
     }
     val horizon = if (isUpNow) " Visible above your horizon now." else " Currently below your horizon."
