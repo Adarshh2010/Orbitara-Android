@@ -902,7 +902,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                         )
 
                         if (!canUseAllowance) {
-                            val currentStreak = StreakManager.streakState.value.currentStreak
+                            val currentStreak = StreakManager.streakState.collectAsState().value.currentStreak
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "Or unlock it free on day 30 of your streak. You are on day $currentStreak.",
