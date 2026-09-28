@@ -180,7 +180,10 @@ class StreakManagerTest {
         StreakManager.overrideStreak(mockContext, 100)
 
         assertTrue(StreakManager.claimMilestone(mockContext, 100))
-        assertEquals(40, SubscriptionManager.questionsRemaining.intValue)
+        // The 35 questions are granted by the server, which verifies the streak against the
+        // days it has recorded, and arrive with the account state it returns. Nothing is
+        // credited locally in advance.
+        assertEquals(5, SubscriptionManager.questionsRemaining.intValue)
     }
 
     // ── Streak protection: earned freezes ─────────────────────────────────────
