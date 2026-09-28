@@ -68,9 +68,26 @@ or credits into another user's document, and what stops a user granting themselv
 Pro by editing their own backup. Deploying functions without them leaves the
 database open.
 
+Run both test suites first. The API tests boot every route against an in-memory
+database; the rules tests run `firestore.rules` in the real Firestore emulator (needs Java).
+
 ```bash
+(cd functions && npm test)
+(cd rules-test && npm install && npm test)
 firebase deploy --only functions,firestore:rules
 ```
+
+**Streak milestones and existing users.** Milestone rewards are now paid against the
+number of distinct days the server has seen each account open the app
+(`users/{uid}/progress/streak`). Accounts created before `STREAK_TRACKING_LAUNCH`
+(default `2026-10-01T00:00:00Z`) get a one-time seed from their account age, capped by
+the streak their device reports, so people mid-streak at deploy time are not reset.
+Set `STREAK_TRACKING_LAUNCH` to the actual deploy date if it differs.
+
+**Rules are an allowlist.** Clients may write only `fcmToken` and `lastTokenUpdate` on
+their own `users/{uid}` document. Add a field to `clientWritableUserKeys()` in
+`firestore.rules` before shipping any app version that writes a new one, or the write
+will be refused.
 
 ---
 

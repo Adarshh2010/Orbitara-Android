@@ -176,8 +176,12 @@ android {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 shrinking is on for release. proguard-rules.pro keeps every app class and the
+            // reflection-heavy libraries whole (Firebase, RevenueCat, serialization, Media3,
+            // Lottie), so this removes unused library code and resources without renaming
+            // anything the app looks up at runtime.
+            isMinifyEnabled = true
+            isShrinkResources = true
             // Do not ship private AI/astrology credentials in the Play Store APK.
             // Production calls go through the backend proxy; client fallback content keeps the app usable offline.
             buildConfigField("String", "GEMINI_API_KEY", quoteBuildConfig("NO_API_KEY"))

@@ -53,17 +53,25 @@ private fun onboardingStepName(page: Int): String = when (page) {
     5 -> "Onboarding_05_SelfRating"
     6 -> "Onboarding_06_CommunityTrust"
     7 -> "Onboarding_07_ChartBuilding"
-    8 -> "Onboarding_08_DestinyBlueprintPaywall"
-    9 -> "Onboarding_09_Signup"
+    8 -> "Onboarding_08_Signup"
+    9 -> "Onboarding_09_DestinyBlueprintPaywall"
     else -> "Onboarding_Unknown_$page"
 }
 
 private const val PROFILE_INPUT_STEP_COUNT = 5
 
-private const val PAGE_DESTINY_PAYWALL = 8
+/**
+ * Sign-up comes before the paywall.
+ *
+ * The paywall used to come first, so a purchase was made before the account existed and
+ * RevenueCat attached it to an anonymous id that had to be merged later — the path where
+ * "I paid and nothing unlocked" tickets come from. The chart reveal on the step before
+ * sign-up is the moment of value; sign-up saves that chart, and the offer follows it.
+ */
+private const val PAGE_DESTINY_PAYWALL = 9
 
 /** The signup page index, referenced by the auto-skip and the back handler. */
-private const val PAGE_SIGNUP = 9
+private const val PAGE_SIGNUP = 8
 
 @Composable
 fun OnboardingScreen(
@@ -121,7 +129,13 @@ fun OnboardingScreen(
         val now = android.os.SystemClock.uptimeMillis()
         if (now - lastNavTime >= 250L && currentPage > 0) {
             lastNavTime = now
-            currentPage -= 1
+            // Back from the paywall skips the sign-up step once signed in; that step would
+            // immediately auto-advance and bounce the user straight back to the paywall.
+            currentPage = if (currentPage - 1 == PAGE_SIGNUP && AuthManager.isLoggedIn()) {
+                PAGE_SIGNUP - 1
+            } else {
+                currentPage - 1
+            }
         }
     }
 
@@ -267,20 +281,33 @@ fun OnboardingScreen(
                     birthTime = birthTime,
                     birthPlace = birthPlace,
                 )
-                PAGE_DESTINY_PAYWALL -> {
-                    com.orbitara.astrology.ui.premium.PremiumScreen(
-                        onDismiss = goToNext,
-                        paywallContext = PaywallContext.DestinyBlueprint(),
-                    )
-                }
                 PAGE_SIGNUP -> {
+                    // Advances directly rather than through goToNext: the auto-advance for a
+                    // signed-in user runs within goToNext's 350 ms tap debounce of arriving
+                    // here, which would swallow it and leave the user on an empty step.
+                    val advanceToPaywall: () -> Unit = {
+                        AnalyticsManager.logOnboardingStepCompleted(
+                            stepIndex = PAGE_SIGNUP,
+                            stepName = onboardingStepName(PAGE_SIGNUP),
+                        )
+                        currentPage = PAGE_DESTINY_PAYWALL
+                    }
                     if (AuthManager.isLoggedIn()) {
-                        LaunchedEffect(Unit) {
-                            finishOnboarding()
-                        }
+                        LaunchedEffect(Unit) { advanceToPaywall() }
                     } else {
                         com.orbitara.astrology.ui.auth.SignupScreen(
-                            onSignupSuccess = finishOnboarding,
+                            onSignupSuccess = advanceToPaywall,
+                        )
+                    }
+                }
+                PAGE_DESTINY_PAYWALL -> {
+                    if (!AuthManager.isLoggedIn()) {
+                        // A draft resumed from an older build can land here signed out.
+                        LaunchedEffect(Unit) { currentPage = PAGE_SIGNUP }
+                    } else {
+                        com.orbitara.astrology.ui.premium.PremiumScreen(
+                            onDismiss = finishOnboarding,
+                            paywallContext = PaywallContext.DestinyBlueprint(),
                         )
                     }
                 }

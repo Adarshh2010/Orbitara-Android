@@ -1,4 +1,5 @@
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { normalizeTzOffset, dateIdAt, isLaterDay } = require('../time');
 
 /**
  * Ensures user document exists with initial state.
@@ -130,14 +131,11 @@ async function initializeUserDocSafe(transaction, userRef) {
  * @param {string} [offsetMinutesString]
  */
 function resolveTodayDate(offsetMinutesString) {
-  if (typeof offsetMinutesString === 'string' && offsetMinutesString.trim().length > 0) {
-    const offset = parseInt(offsetMinutesString, 10);
-    if (!isNaN(offset)) {
-      const d = new Date();
-      const localMs = d.getTime() + (offset * 60 * 1000);
-      return new Date(localMs).toISOString().split('T')[0];
-    }
-  }
+  // Only a real UTC offset (−12:00…+14:00) is honoured. An unbounded offset used to let a
+  // client name a fresh calendar date on every request and collect the daily free
+  // question each time. See src/time.js.
+  const offset = normalizeTzOffset(offsetMinutesString);
+  if (offset !== null) return dateIdAt(new Date(), offset);
   return currentDateId();
 }
 
@@ -167,8 +165,10 @@ async function checkAndCreditDailyFreeQuestionSafe(transaction, userRef, userDat
     return userData;
   }
 
-  // If a new calendar day has arrived:
-  if (lastDate !== today) {
+  // Only a *later* day counts. Within the valid offset range a client can still choose
+  // among yesterday, today and tomorrow; refusing to move backwards means switching
+  // offsets can at most claim tomorrow's question early, never an extra one.
+  if (isLaterDay(today, lastDate)) {
     const currentQuestions = Number(userData.questions ?? userData.credits ?? 0);
     const dailyGrantRef = userRef.collection('ledger').doc(`daily_free_${today}`);
     const dailyGrantDoc = await transaction.get(dailyGrantRef);
@@ -293,6 +293,61 @@ async function grantCredits(uid, amount, reason, idempotencyKey) {
 }
 
 /**
+ * Spends questions for one request, distinguishing a first spend from a replay.
+ *
+ * `spendCredits` answers `true` for a replayed idempotency key, which is right for
+ * callers that only need "is this paid for", but wrong for a caller that produces
+ * something new on success: `/ask` used to treat a replay as paid and generate a second
+ * answer, so one question could be replayed into unlimited readings. Callers that
+ * generate must branch on `'replay'` and return what was stored the first time.
+ *
+ * @returns {Promise<'spent'|'replay'|'insufficient'>}
+ */
+async function spendQuestionsOnce(uid, amount, reason, idempotencyKey, timezoneOffsetHeader) {
+  const db = getFirestore();
+  const ledgerRef = db.collection('users').doc(uid).collection('ledger').doc(idempotencyKey);
+  const before = await ledgerRef.get();
+  if (before.exists) return 'replay';
+  const spent = await spendCredits(uid, amount, reason, idempotencyKey, timezoneOffsetHeader);
+  if (!spent) return 'insufficient';
+  // A concurrent duplicate can land between the read above and the transaction; the
+  // transaction then reports `true` for the other request's spend. Mark ownership so
+  // exactly one of the two proceeds to generate.
+  return db.runTransaction(async (t) => {
+    const doc = await t.get(ledgerRef);
+    const data = doc.exists ? doc.data() : null;
+    if (!data || data.claimed === true) return 'replay';
+    t.update(ledgerRef, { claimed: true });
+    return 'spent';
+  });
+}
+
+/** Stores the response produced for a paid request so a replay can return it verbatim. */
+async function saveLedgerResponse(uid, idempotencyKey, response) {
+  const db = getFirestore();
+  const ledgerRef = db.collection('users').doc(uid).collection('ledger').doc(idempotencyKey);
+  await db.runTransaction(async (t) => {
+    const doc = await t.get(ledgerRef);
+    if (!doc.exists) return;
+    t.update(ledgerRef, { response: JSON.stringify(response).slice(0, 20000) });
+  });
+}
+
+/** The stored response for a paid request, or `null` when none was saved (failed or refunded). */
+async function readLedgerResponse(uid, idempotencyKey) {
+  const doc = await getFirestore()
+    .collection('users').doc(uid).collection('ledger').doc(idempotencyKey).get();
+  if (!doc.exists) return null;
+  const raw = doc.data().response;
+  if (typeof raw !== 'string') return null;
+  try {
+    return JSON.parse(raw);
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
  * Returns today's date in IST for daily limit bucketing.
  * Must match the same function in adRewardService.js.
  */
@@ -325,6 +380,9 @@ async function getAccountState(uid, timezoneOffsetHeader) {
 module.exports = {
   spendCredits,
   spendQuestions: spendCredits,
+  spendQuestionsOnce,
+  saveLedgerResponse,
+  readLedgerResponse,
   grantCredits,
   grantQuestions: grantCredits,
   getAccountState,

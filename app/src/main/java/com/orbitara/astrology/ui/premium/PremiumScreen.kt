@@ -240,6 +240,7 @@ fun PremiumScreen(
     val annualPerMonth = PricingFormatter.perUnitPriceLabel(annualPackage, 12)
     val monthlyPriceStr = monthlyPackage?.product?.price?.formatted
     val weeklyPriceStr = weeklyPackage?.product?.price?.formatted
+    val weeklyPerMonth = PricingFormatter.weeklyPerMonthLabel(weeklyPackage)
 
     Box(
         modifier = modifier
@@ -660,7 +661,11 @@ fun PremiumScreen(
                         )
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
-                            text = "Billed weekly · Flexible celestial access · Cancel anytime",
+                            text = if (weeklyPerMonth != null) {
+                                "Billed weekly (about $weeklyPerMonth a month) · Cancel anytime"
+                            } else {
+                                "Billed weekly · Cancel anytime"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = LabelSecondary,
                             fontSize = 12.5.sp

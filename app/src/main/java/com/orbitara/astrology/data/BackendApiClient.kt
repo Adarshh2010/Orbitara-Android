@@ -467,8 +467,18 @@ object BackendApiClient {
             }
         }
 
-    suspend fun claimReferral(code: String): JSONObject? = withContext(Dispatchers.IO) {
-        if (!isBackendAvailable()) return@withContext null
+    /** Outcome of redeeming a referral code, so the caller knows whether to retry. */
+    sealed interface ReferralClaimOutcome {
+        /** Redeemed; the account state in the response has already been applied. */
+        data object Redeemed : ReferralClaimOutcome
+        /** The server gave a final answer (unknown code, own code, already redeemed). Do not retry. */
+        data object Rejected : ReferralClaimOutcome
+        /** Network or server trouble. Keep the code and retry on a later launch. */
+        data object RetryLater : ReferralClaimOutcome
+    }
+
+    suspend fun claimReferral(code: String): ReferralClaimOutcome = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext ReferralClaimOutcome.RetryLater
         try {
             val json = JSONObject().apply { put("code", code) }
             val body = json.toString().toRequestBody("application/json".toMediaType())
@@ -478,14 +488,18 @@ object BackendApiClient {
                 .post(body)
                 .build()
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext null
-                val respStr = response.body?.let { readBounded(it) } ?: return@withContext null
-                val obj = JSONObject(respStr)
-                obj.optJSONObject("account")?.let { applyAccountState(it) }
-                obj
+                val obj = response.body?.let { readBounded(it) }
+                    ?.let { runCatching { JSONObject(it) }.getOrNull() }
+                obj?.optJSONObject("account")?.let { applyAccountState(it) }
+                when {
+                    response.isSuccessful -> ReferralClaimOutcome.Redeemed
+                    response.code in 400..499 && response.code != 401 && response.code != 429 ->
+                        ReferralClaimOutcome.Rejected
+                    else -> ReferralClaimOutcome.RetryLater
+                }
             }
         } catch (_: Exception) {
-            null
+            ReferralClaimOutcome.RetryLater
         }
     }
 
@@ -668,17 +682,29 @@ object BackendApiClient {
         }
     }
 
+    /** Outcome of claiming a streak milestone. */
+    enum class StreakClaimOutcome {
+        /** Paid; the account state in the response has already been applied. */
+        GRANTED,
+        /** The server has not seen enough days of use for this milestone yet. */
+        NOT_REACHED,
+        /** Network or server trouble; the claim can be tried again. */
+        FAILED,
+    }
+
     /**
      * Claim a streak milestone reward server-side.
      *
-     * Idempotent: the backend keys on the milestone day number, so calling this
-     * multiple times for the same day is a no-op after the first.
+     * The server pays only when it has recorded at least [day] distinct days of use, so the
+     * reward is whatever the server confirms — never credited locally in advance.
+     * Idempotent per milestone day.
      */
-    suspend fun claimStreakMilestone(day: Int): AccountState? = withContext(Dispatchers.IO) {
-        if (!isBackendAvailable()) return@withContext null
+    suspend fun claimStreakMilestone(day: Int, currentStreak: Int): StreakClaimOutcome = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext StreakClaimOutcome.FAILED
         try {
             val jsonBody = JSONObject().apply {
                 put("day", day)
+                put("currentStreak", currentStreak)
             }
             val request = Request.Builder()
                 .url("$BACKEND_URL/streak/claim")
@@ -688,15 +714,42 @@ object BackendApiClient {
                 .build()
 
             client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val body = response.body?.string()
-                    if (body != null) {
-                        val json = JSONObject(body)
-                        json.optJSONObject("account")?.let { applyAccountState(it) }
-                    } else null
-                } else null
+                val json = response.body?.let { readBounded(it) }
+                    ?.let { runCatching { JSONObject(it) }.getOrNull() }
+                json?.optJSONObject("account")?.let { applyAccountState(it) }
+                when {
+                    response.isSuccessful -> StreakClaimOutcome.GRANTED
+                    response.code == 403 && json?.optString("code") == "milestone_not_reached" ->
+                        StreakClaimOutcome.NOT_REACHED
+                    else -> StreakClaimOutcome.FAILED
+                }
             }
         } catch (e: Exception) {
+            StreakClaimOutcome.FAILED
+        }
+    }
+
+    /**
+     * Records today's app open on the server's clock. The server counts distinct days of use
+     * and pays streak milestones against that count. Returns the count, or null on failure.
+     */
+    suspend fun streakCheckIn(currentStreak: Int): Int? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext null
+        try {
+            val jsonBody = JSONObject().apply { put("currentStreak", currentStreak) }
+            val request = Request.Builder()
+                .url("$BACKEND_URL/streak/checkin")
+                .withStandardHeaders()
+                .addHeader("content-type", "application/json")
+                .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                response.body?.let { readBounded(it) }
+                    ?.let { runCatching { JSONObject(it).optInt("activeDays", -1) }.getOrNull() }
+                    ?.takeIf { it >= 0 }
+            }
+        } catch (_: Exception) {
             null
         }
     }

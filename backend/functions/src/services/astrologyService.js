@@ -135,7 +135,11 @@ async function fetchProkeralaJsonWithCache(path, params, cacheKey, ttlHours = 6)
   
   if (cacheDoc.exists) {
      const data = cacheDoc.data();
-     const ageMs = Date.now() - (data.fetchedAt?.toMillis() || 0);
+     const fetchedAt = data.fetchedAt;
+     const fetchedMs = typeof fetchedAt?.toMillis === 'function'
+       ? fetchedAt.toMillis()
+       : (fetchedAt instanceof Date ? fetchedAt.getTime() : 0);
+     const ageMs = Date.now() - fetchedMs;
      if (ageMs < ttlHours * 60 * 60 * 1000) {
         return data.payload;
      }

@@ -151,8 +151,12 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
         )
     }
 
-    // Asynchronously enhance with personalized backend insights
-    LaunchedEffect(actualUserName, actualPartnerName, actualUserBirthDate, actualPartnerBirthDate) {
+    // Personalised dossier prose is part of what the report purchase buys, so it is requested
+    // only once the report is unlocked; the preview shows the template pages. Keyed on
+    // isUnlocked and isPurchasedLocally so the pages upgrade in place the moment the report is
+    // opened (the server counts a report as unlocked once its allowance is spent).
+    LaunchedEffect(actualUserName, actualPartnerName, actualUserBirthDate, actualPartnerBirthDate, isUnlocked, isPurchasedLocally) {
+        if (!isUnlocked) return@LaunchedEffect
         val previewReading = CompatibilityEngine.read(
             userSign = actualUserSign,
             partnerSign = actualPartnerSign,
@@ -648,7 +652,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                             textAlign = TextAlign.Center
                         )
 
-                        val currentStreak = StreakManager.streakState.value.currentStreak
+                        val currentStreak = StreakManager.streakState.collectAsState().value.currentStreak
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = "• Or unlock free on Day 30 of your streak ($currentStreak/30 Days)",

@@ -122,7 +122,7 @@ async function reconcileRevenueCatUser(uid) {
       const pId = normalizeProductId(productId);
       const idempotencyKey = `purchase_${pId}_${transactionId}`;
       
-      const { QUESTION_PRODUCTS, COMPATIBILITY_PRODUCT, NATAL_CHART_PRODUCT } = require('../constants');
+      const { QUESTION_PRODUCTS, COMPATIBILITY_PRODUCT, NATAL_CHART_PRODUCT, FORECAST_2027_PRODUCT } = require('../constants');
       
       if (QUESTION_PRODUCTS.has(pId)) {
         await grantQuestions(uid, QUESTION_PRODUCTS.get(pId), `Question Purchase: ${pId}`, idempotencyKey);
@@ -142,6 +142,16 @@ async function reconcileRevenueCatUser(uid) {
               idempotencyKey
             });
           }
+        });
+      } else if (pId === FORECAST_2027_PRODUCT) {
+        // The 2027 forecast is a one-time unlock. Nothing used to set this flag, so every
+        // buyer was refused by /year-forecast-2027 with a 402 and silently shown the
+        // template instead of the forecast they paid for.
+        await db.runTransaction(async (t) => {
+          t.update(userRef, {
+            forecast2027Unlocked: true,
+            updatedAt: FieldValue.serverTimestamp()
+          });
         });
       } else if (pId === NATAL_CHART_PRODUCT) {
         await db.runTransaction(async (t) => {

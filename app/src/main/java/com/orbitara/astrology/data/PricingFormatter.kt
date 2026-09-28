@@ -141,6 +141,19 @@ object PricingFormatter {
     }
 
     /**
+     * What a weekly plan costs per month (52 weeks / 12 months), in the store's currency.
+     *
+     * Weekly plans are where "I didn't realise how much I was paying" refunds come from in
+     * this category, so the monthly equivalent is shown next to the weekly price rather
+     * than left for the buyer to work out.
+     */
+    fun weeklyPerMonthLabel(weekly: Package?): String? {
+        val price = weekly?.product?.price ?: return null
+        if (price.amountMicros <= 0L) return null
+        return perUnitPriceLabel(price.amountMicros * 52, price.currencyCode, 12)
+    }
+
+    /**
      * What the annual plan works out to per month, in the store's currency.
      *
      * Annual pricing converts on the per-month comparison, not the yearly total, so this

@@ -83,6 +83,8 @@ object StreakManager {
      */
     private const val KEY_LAST_FREEZE_GRANT_AT = "last_freeze_grant_at"
     private const val KEY_VACATION_UNTIL = "vacation_until"
+    /** The local date of the last check-in the server acknowledged. */
+    private const val KEY_LAST_SERVER_CHECKIN = "last_server_checkin"
 
     /** Credit cost to buy back a lost streak. Premium restores for free. */
     const val RESTORE_COST = 4
@@ -339,6 +341,27 @@ object StreakManager {
             freezesJustUsed = freezesUsedThisOpen,
             vacationUntil = vacationUntil,
         )
+
+        reportCheckInIfDue(prefs, today, currentStreak)
+    }
+
+    /**
+     * Tells the server about today's open, once per local day.
+     *
+     * The server counts distinct days of use on its own clock and pays milestones against
+     * that count, because a streak number reported by the device can be anything. The
+     * acknowledged date is stored only after the server confirms, so an offline open is
+     * reported on the next launch that has a connection.
+     */
+    private fun reportCheckInIfDue(prefs: SharedPreferences, today: LocalDate, currentStreak: Int) {
+        val todayId = today.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        if (prefs.getString(KEY_LAST_SERVER_CHECKIN, null) == todayId) return
+        streakScope.launch {
+            val activeDays = runCatching { BackendApiClient.streakCheckIn(currentStreak) }.getOrNull()
+            if (activeDays != null) {
+                prefs.edit().putString(KEY_LAST_SERVER_CHECKIN, todayId).apply()
+            }
+        }
     }
 
     /**
@@ -631,26 +654,32 @@ object StreakManager {
             .putStringSet(KEY_UNLOCKED_MILESTONES, currentUnlocked.map { it.toString() }.toSet())
             .apply()
         _streakState.value = _streakState.value.copy(unlockedMilestones = currentUnlocked)
-        // Fires once per milestone, guarded by the same `add` that guards the payout, so
-        // this counts people who genuinely reached day N rather than screen impressions.
         AnalyticsManager.logStreakMilestone(day)
 
-        // Credit reward questions to user's wallet immediately
-        if (milestone != null && milestone.questions > 0) {
-            SubscriptionManager.addQuestions(milestone.questions)
-        }
-
-        // Redeem server-side so the authoritative account includes the reward. 
+        // The reward is whatever the server confirms. It used to be added to the local
+        // wallet here before the server had agreed, and the server used to agree to any
+        // day it was told; both halves of that are gone. On a refusal or a failure the
+        // milestone is re-opened so the Claim button comes back.
         if (milestone != null) {
+            val streakNow = _streakState.value.currentStreak
             streakScope.launch {
-                try {
-                    BackendApiClient.claimStreakMilestone(day)
-                } catch (_: Exception) {
-                    // Server grant is idempotent, so it will be retried on next sync.
+                val outcome = runCatching {
+                    BackendApiClient.claimStreakMilestone(day, streakNow)
+                }.getOrDefault(BackendApiClient.StreakClaimOutcome.FAILED)
+                if (outcome != BackendApiClient.StreakClaimOutcome.GRANTED) {
+                    reopenMilestone(prefs, day)
                 }
             }
         }
         return true
+    }
+
+    private fun reopenMilestone(prefs: SharedPreferences, day: Int) {
+        val reopened = _streakState.value.unlockedMilestones - day
+        prefs.edit()
+            .putStringSet(KEY_UNLOCKED_MILESTONES, reopened.map { it.toString() }.toSet())
+            .apply()
+        _streakState.value = _streakState.value.copy(unlockedMilestones = reopened)
     }
 
     /**

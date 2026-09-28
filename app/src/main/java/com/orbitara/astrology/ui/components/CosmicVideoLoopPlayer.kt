@@ -3,6 +3,7 @@ package com.orbitara.astrology.ui.components
 import android.net.Uri
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.annotation.OptIn
 import androidx.annotation.RawRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +21,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -30,6 +32,8 @@ import androidx.media3.ui.PlayerView
  * Plays cinematic stock MP4 videos (such as NASA SDO coronal loops and ESO nebula
  * 3D drifts) seamlessly in a loop without any UI controller, audio, or lag.
  */
+// RESIZE_MODE_ZOOM is marked unstable in Media3; it is the only way to fill the frame.
+@OptIn(UnstableApi::class)
 @Composable
 fun CosmicVideoLoopPlayer(
     @RawRes videoResId: Int,

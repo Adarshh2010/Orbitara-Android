@@ -2,6 +2,42 @@
 
 All notable changes to the CosmicPath project.
 
+## [Unreleased] - Security and payments hardening
+
+Fixes from the September 2026 audit. Every exploit below has an end-to-end API test in
+`backend/functions/src/app.test.js` that reproduces the attack and asserts it now fails.
+
+### Fixed
+- **Daily free questions could be minted without limit** by sending an out-of-range
+  `x-timezone-offset`. Offsets are now bounded to real UTC offsets and the free-question
+  day can only move forward. The Pro fair-use cap is counted per UTC day.
+- **A replayed request id produced unlimited paid answers.** A replay now returns the answer
+  stored the first time and never calls the model again.
+- **Streak milestones were paid for any day the client named**, including the day-30
+  compatibility report. The server now counts distinct days of use and pays against that.
+- **The $14.99 2027 forecast never unlocked after purchase.** RevenueCat reconciliation now
+  grants it, and one purchase covers the buyer's chart (plus one correction).
+- **Every palm photo reading failed** with a ReferenceError and hung until timeout without
+  refunding the question.
+- The compatibility dossier generated AI text for anyone; it now requires an unlocked report.
+- The astrology proxy had no App Check, rate limit, daily cap or cache.
+- Any signed-in user could trigger the horoscope warm-up (dozens of model calls).
+- Referrals were paid at sign-up and could be written directly to Firestore by the app;
+  the referrer is now paid server-side when the referee first uses the product.
+- Firestore rules moved from a blocklist (which missed `forecast2027Unlocked`) to an
+  allowlist; rules are tested in the Firestore emulator (`backend/rules-test`).
+- The Admin & QA panel was visible to every user in release builds.
+- `super.onCreate` could be called twice in `MainActivity`; 6 lint errors fixed.
+
+### Changed
+- Onboarding asks for sign-up before the paywall, so purchases attach to a real account.
+- Model spend is recorded from provider-reported token counts instead of a character estimate.
+- Free compatibility previews are limited to 10 new ones per day.
+- The weekly plan shows its monthly equivalent.
+- Release builds use R8 code and resource shrinking.
+- API: CORS closed, 64 KB JSON limit (4 MB for palm photos), constant-time secret checks,
+  JSON error bodies, Cloud Function memory 1 GiB → 512 MiB.
+
 ## [1.1.0] - 2026-08-02
 
 ### 🎉 Major Release - 7 Core Improvements

@@ -596,11 +596,13 @@ async function pruneSharedHoroscopes(deps) {
 function registerDailyHoroscopeRoutes(app, deps) {
   const softAuth = async (req, res, next) => {
     const authHeader = req.headers.authorization;
-    const apiKey = req.headers['x-backend-api-key'];
-    if (authHeader?.startsWith('Bearer ') || (apiKey && process.env.BACKEND_API_KEY && apiKey === process.env.BACKEND_API_KEY)) {
+    const hasKey = typeof deps.hasServiceKey === 'function' && deps.hasServiceKey(req);
+    if (authHeader?.startsWith('Bearer ') || hasKey) {
       return deps.verifyAuthenticatedRequest(req, res, next);
     }
-    req.user = { uid: req.headers['x-client-id'] || 'guest_user', isGuest: true };
+    // Guests are rate limited by IP (the limiter ignores guest uids), never by a
+    // client-chosen id, which would give each request its own fresh bucket.
+    req.user = { uid: 'guest_user', isGuest: true };
     return next();
   };
 
@@ -634,16 +636,19 @@ function registerDailyHoroscopeRoutes(app, deps) {
     }
   );
 
+  // Regenerates every sign for several dates. Service credentials only: any signed-in
+  // user used to be able to trigger it, which is dozens of model calls per request.
   app.post(
     '/horoscope/warm',
     deps.verifyAuthenticatedRequest,
+    deps.requireService || ((req, res, next) => (req.user?.isService ? next() : res.status(403).json({ error: 'Service credentials required' }))),
     async (req, res) => {
       try {
         const summary = await warmSharedHoroscopes(deps);
         return res.json({ success: true, summary });
       } catch (error) {
         console.error('Error in /horoscope/warm:', error.message);
-        return res.status(500).json({ error: error.message });
+        return res.status(500).json({ error: 'Warm-up failed' });
       }
     }
   );
