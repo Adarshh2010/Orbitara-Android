@@ -104,7 +104,9 @@ object NotificationScheduler {
         val chosenTemplate = eligibleList.maxByOrNull { it.second }?.first ?: return false
 
         // Step 5: Gather personalization context
-        val partner = com.orbitara.astrology.data.PartnerManager.getPartner(context)
+        // "Your person" (not the compatibility tool's partner): the two are kept separate.
+        com.orbitara.astrology.data.partner.YourPerson.load(context)
+        val partner = com.orbitara.astrology.data.partner.YourPerson.current.value
         val profile = userProfile ?: com.orbitara.astrology.data.UserManager.loadProfile(context)
         val streak = com.orbitara.astrology.data.StreakManager.peekStreak(context)
         val privacyMode = NotificationPreferenceManager.getPrivacyMode(context)

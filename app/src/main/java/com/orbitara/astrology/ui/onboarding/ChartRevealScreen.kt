@@ -50,12 +50,14 @@ import com.orbitara.astrology.data.getNatalChart
 import com.orbitara.astrology.data.getZodiacByMonth
 import com.orbitara.astrology.data.hasUnknownBirthTime
 import com.orbitara.astrology.data.withinSignDegreeLabel
+import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.AccentIvory
 import com.orbitara.astrology.theme.LabelPrimary
 import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.LabelTertiary
 import com.orbitara.astrology.theme.OrbitaraEyebrow
 import com.orbitara.astrology.theme.OrbitaraRitual
+import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.SeparatorColor
 import com.orbitara.astrology.theme.CosmicVideo
 import com.orbitara.astrology.theme.SystemDarkBackground
@@ -190,7 +192,7 @@ fun ChartRevealScreen(
 
     val entrance = rememberEntranceProgress()
 
-    Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
+    Box(modifier = modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
         VideoBackground(
             rawResId = CosmicVideo.GALAXY_GOLD,
             modifier = Modifier.matchParentSize(),
@@ -212,7 +214,7 @@ fun ChartRevealScreen(
             Text(
                 text = if (cast && chart != null) "YOUR CHART" else "CASTING",
                 style = OrbitaraEyebrow,
-                color = AccentIvory.copy(alpha = 0.7f),
+                color = LabelSecondary,
                 modifier = Modifier.entrance(0, entrance),
             )
 
@@ -226,7 +228,7 @@ fun ChartRevealScreen(
             if (!cast) {
                 CosmicPulse(
                     size = 92.dp,
-                    color = AccentIvory,
+                    color = AccentGold,
                     label = stageLabels[stageIndex.coerceIn(stageLabels.indices)],
                 )
 

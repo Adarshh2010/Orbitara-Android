@@ -57,9 +57,24 @@ test('a user cannot grant themselves entitlements or balances', async () => {
     { lastDailyFreeQuestionDate: '1999-01-01' },
     { dossiersGenerated: -10 },
     { referralPayoutPending: 'bob' },
+    // Reconciliation treats manualPro as a live Pro subscription.
+    { manualPro: true },
+    { premiumProductId: 'admin_override' },
+    { forecast2027ReportIds: [] },
   ]) {
     await assertFails(updateDoc(doc(alice(), 'users/alice'), field));
   }
+});
+
+test('the identity mirror the app writes is accepted, but only about the caller', async () => {
+  await assertSucceeds(setDoc(doc(alice(), 'users/alice'), {
+    uid: 'alice', userId: 'alice', email: 'a@example.com', name: 'Alice', streak: 12,
+    zodiacSign: 'Leo', gender: 'female', birthDate: '1994-08-01', birthPlace: 'London',
+    lastActiveAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  }, { merge: true }));
+  await assertFails(setDoc(doc(alice(), 'users/alice'), { uid: 'bob' }, { merge: true }));
+  await assertFails(setDoc(doc(alice(), 'users/alice'), { streak: 'lots' }, { merge: true }));
+  await assertFails(setDoc(doc(alice(), 'users/alice'), { name: 'x'.repeat(500) }, { merge: true }));
 });
 
 test('a new profile document may carry only client fields', async () => {

@@ -9,10 +9,14 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import java.time.LocalDate
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.decodeFromString
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 object UserManager {
+    private val _profileFlow = MutableStateFlow<UserProfile?>(null)
+    val profileFlow = _profileFlow.asStateFlow()
     private const val PREFS_NAME = "cosmic_prefs"
+    private const val PREFS_MIRROR_NAME = "cosmic_prefs_mirror"
     private const val KEY_NAME = "profile_name"
     private const val KEY_BIRTH_DAY = "profile_birth_day"
     private const val KEY_BIRTH_MONTH = "profile_birth_month"
@@ -25,6 +29,7 @@ object UserManager {
     private const val KEY_CORE_FOCUS = "profile_core_focus"
     private const val KEY_LATITUDE = "profile_latitude"
     private const val KEY_LONGITUDE = "profile_longitude"
+    private const val KEY_LIFE_SCORE = "profile_life_score"
 
     /**
      * Cached prefs handle.
@@ -102,21 +107,58 @@ object UserManager {
             putString(KEY_AVATAR_ID, profile.avatarId)
             putString(KEY_PROF_STATUS, profile.professionalStatus)
             putString(KEY_CORE_FOCUS, profile.coreFocus)
+            // Written only when the profile actually carries a score. Most callers build a
+            // UserProfile without one (the nav key, the birth-details editor, a cloud restore
+            // from an older backup), and treating their -1 as "clear it" would silently erase
+            // the user's own onboarding answer on the first profile edit.
+            if (profile.lifeScore in 0..10) putInt(KEY_LIFE_SCORE, profile.lifeScore)
             if (profile.latitude != null) putFloat(KEY_LATITUDE, profile.latitude.toFloat()) else remove(KEY_LATITUDE)
             if (profile.longitude != null) putFloat(KEY_LONGITUDE, profile.longitude.toFloat()) else remove(KEY_LONGITUDE)
             apply()
+        }
+        // Mirror copy in plain prefs to prevent Keystore corruption/upgrade wipes
+        runCatching {
+            context.getSharedPreferences(PREFS_MIRROR_NAME, Context.MODE_PRIVATE).edit().apply {
+                putString(KEY_NAME, normalizeName(profile.name))
+                putInt(KEY_BIRTH_DAY, profile.birthDay)
+                putInt(KEY_BIRTH_MONTH, profile.birthMonth)
+                putString(KEY_BIRTH_YEAR, profile.birthYear)
+                putString(KEY_BIRTH_TIME, profile.birthTime)
+                putString(KEY_BIRTH_PLACE, profile.birthPlace)
+                putString(KEY_GENDER, profile.gender)
+                putString(KEY_AVATAR_ID, profile.avatarId)
+                putString(KEY_PROF_STATUS, profile.professionalStatus)
+                putString(KEY_CORE_FOCUS, profile.coreFocus)
+                if (profile.lifeScore in 0..10) putInt(KEY_LIFE_SCORE, profile.lifeScore)
+                if (profile.latitude != null) putFloat(KEY_LATITUDE, profile.latitude.toFloat()) else remove(KEY_LATITUDE)
+                if (profile.longitude != null) putFloat(KEY_LONGITUDE, profile.longitude.toFloat()) else remove(KEY_LONGITUDE)
+                apply()
+            }
         }
         ChartCacheManager.clearCache(context)
         FirebaseAuth.getInstance().currentUser?.uid?.let { uid ->
             FirebaseFirestore.getInstance().collection("users").document(uid)
                 .collection("userdata").document("natalChart").delete()
         }
+        _profileFlow.value = profile
         CloudBackupManager.autoSync(context)
     }
 
     fun loadProfile(context: Context): UserProfile? = runCatching {
-        val prefs = getPrefs(context)
-        val name = runCatching { prefs.getString(KEY_NAME, null) }.getOrNull() ?: return@runCatching null
+        var prefs = getPrefs(context)
+        var name = runCatching { prefs.getString(KEY_NAME, null) }.getOrNull()
+        
+        // If encrypted prefs failed or were cleared by a Keystore reset, recover from mirror
+        if (name.isNullOrBlank()) {
+            val mirror = context.getSharedPreferences(PREFS_MIRROR_NAME, Context.MODE_PRIVATE)
+            val mirrorName = runCatching { mirror.getString(KEY_NAME, null) }.getOrNull()
+            if (!mirrorName.isNullOrBlank()) {
+                prefs = mirror
+                name = mirrorName
+            } else {
+                return@runCatching null
+            }
+        }
         
         val birthDay = runCatching { prefs.getInt(KEY_BIRTH_DAY, 0) }.getOrDefault(0)
         val birthMonth = runCatching { prefs.getInt(KEY_BIRTH_MONTH, 0) }.getOrDefault(0)
@@ -150,10 +192,15 @@ object UserManager {
             gender = gender,
             professionalStatus = runCatching { prefs.getString(KEY_PROF_STATUS, "") }.getOrDefault("") ?: "",
             coreFocus = runCatching { prefs.getString(KEY_CORE_FOCUS, "") }.getOrDefault("") ?: "",
+            lifeScore = runCatching { prefs.getInt(KEY_LIFE_SCORE, -1) }.getOrDefault(-1).takeIf { it in 0..10 } ?: -1,
             latitude = lat,
             longitude = lon,
             avatarId = avatarId,
-        )
+        ).also { loaded ->
+            if (_profileFlow.value == null) {
+                _profileFlow.value = loaded
+            }
+        }
     }.getOrNull()
 
     fun updateAvatarId(context: Context, avatarId: String) {
@@ -232,6 +279,7 @@ object UserManager {
                 release = jsonObj.optJSONArray("release")?.let { arr ->
                     List(arr.length()) { idx -> arr.optString(idx) }.filter { it.isNotBlank() }
                 } ?: emptyList(),
+                bestTime = jsonObj.optString("bestTime", ""),
             )
         } catch (e: Exception) {
             null
@@ -263,6 +311,7 @@ object UserManager {
             if (result.headline.isNotBlank()) put("headline", result.headline)
             if (result.embrace.isNotEmpty()) put("embrace", org.json.JSONArray(result.embrace))
             if (result.release.isNotEmpty()) put("release", org.json.JSONArray(result.release))
+            if (result.bestTime.isNotBlank()) put("bestTime", result.bestTime)
         }.toString()
         val lang = getSelectedLanguage(context)
         getPrefs(context).edit().putString("horoscope_v2_${signName}_${dateKey}_$lang", jsonStr).apply()
@@ -502,8 +551,23 @@ object UserManager {
             gender = gender,
             professionalStatus = professionalStatus,
             coreFocus = coreFocus,
+            lifeScore = selfRating.takeIf { it in 0..10 } ?: -1,
         )
     }
+
+    /**
+     * Stores the onboarding self-rating (0–10) on the profile. Values outside 0..10 mean
+     * "not answered" and are ignored, so this can never overwrite a real answer with nothing.
+     */
+    fun saveLifeScore(context: Context, score: Int) {
+        if (score !in 0..10) return
+        runCatching { getPrefs(context).edit().putInt(KEY_LIFE_SCORE, score).apply() }
+    }
+
+    /** The stored 0–10 self-rating, or -1 when the user never gave one. */
+    fun getLifeScore(context: Context): Int =
+        runCatching { getPrefs(context).getInt(KEY_LIFE_SCORE, -1) }.getOrDefault(-1)
+            .takeIf { it in 0..10 } ?: -1
 
     fun promoteCompleteOnboardingDraft(context: Context): UserProfile? {
         val profile = loadOnboardingDraft(context)?.toCompleteProfileOrNull() ?: return null

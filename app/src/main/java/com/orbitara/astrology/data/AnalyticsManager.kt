@@ -332,7 +332,9 @@ object AnalyticsManager {
         Subscription("subscription"),
         NatalChart("natal_chart"),
         CompatibilityReport("compatibility_report"),
+        YearForecast("year_forecast_2027"),
         CreditPack("credit_pack"),
+        PartnerChange("partner_change"),
 
         // Deliberately no `Tarot` entry. Tarot sells the subscription — same product, same
         // packages, same BillingManager path, which tags its purchase events as `subscription`.

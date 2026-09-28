@@ -27,8 +27,8 @@ const aiService = require('./services/aiService');
 const astrologyService = require('./services/astrologyService');
 const budgetService = require('./services/budgetService');
 const compatibilityReportService = require('./services/compatibilityReportService');
-const yearForecastService = require('./services/yearForecastService');
-const compatibilityDossierService = require('./services/compatibilityDossierService');
+const reportWritingService = require('./services/reportWritingService');
+const partnerService = require('./services/partnerService');
 const streakService = require('./services/streakService');
 const { getStreakMilestoneReward } = require('./streakMilestones');
 const { registerDailyHoroscopeRoutes } = require('../dailyHoroscope');
@@ -37,8 +37,13 @@ const REQUEST_ID_RE = /^[0-9a-f-]{36}$/i;
 
 /** Free compatibility previews generated per user per UTC day (cached re-opens are free). */
 const REPORT_PREVIEWS_PER_DAY = 10;
-/** Distinct birth charts one 2027 forecast purchase may generate (the second covers a corrected birth time). */
-const FORECAST_CHARTS_PER_PURCHASE = 2;
+/**
+ * App-initiated readings a free account may request without spending a question (the
+ * one-line compatibility insight, a transit notification's wording, the day-30 streak
+ * reveal). Small and capped per UTC day, so they can never become a free chat.
+ */
+const FREE_SYSTEM_CATEGORIES = new Set(['compat_insight', 'transit_notification', 'streak_reveal']);
+const FREE_SYSTEM_DAILY_CAP = 8;
 const REFERRAL_REWARD_QUESTIONS = 3;
 const MAX_REFERRER_PAYOUTS = 25;
 const STREAK_RESTORE_COST = 4; // Matches StreakManager.RESTORE_COST on the client.
@@ -118,13 +123,20 @@ function quotaRefusal(res, quota, what, account) {
 
 /** Records model spend, preferring provider-reported token counts over the estimate. */
 async function recordModelSpend({ uid, modelId, usage, estimatedInput, estimatedOutput }) {
-  const measured = usage && usage.measured;
-  await budgetService.recordSpend({
-    uid,
-    modelId: (measured && usage.modelId) || modelId,
-    inputTokens: measured ? usage.inputTokens : estimatedInput,
-    outputTokens: measured ? usage.outputTokens : estimatedOutput,
-  });
+  if (usage && usage.measured && Array.isArray(usage.calls) && usage.calls.length) {
+    // Each provider call is priced at its own model's rate (a reading can involve the main
+    // model plus a small follow-up model).
+    for (const call of usage.calls) {
+      await budgetService.recordSpend({
+        uid,
+        modelId: call.modelId || modelId,
+        inputTokens: call.inputTokens,
+        outputTokens: call.outputTokens,
+      });
+    }
+    return;
+  }
+  await budgetService.recordSpend({ uid, modelId, inputTokens: estimatedInput, outputTokens: estimatedOutput });
 }
 
 /**
@@ -168,7 +180,9 @@ function createApp() {
 
   // Palm photos are the only large payload. Everything else is small JSON, so a 10 MB
   // limit on every route was an easy way to make each instance parse garbage.
-  const smallJson = express.json({ limit: '64kb' });
+  // 256 KB covers the largest legitimate body: /ask's chart context (24,000 characters,
+  // up to ~72 KB in non-Latin scripts) plus the question and history.
+  const smallJson = express.json({ limit: '256kb' });
   const photoJson = express.json({ limit: '4mb' });
   app.use((req, res, next) => (req.path === '/palmistry' ? photoJson : smallJson)(req, res, next));
 
@@ -186,17 +200,46 @@ function createApp() {
     },
   });
 
+  // App Check is staged. APPCHECK_REQUIRED !== 'true': tokens are verified and failures
+  // logged, but requests go through (the app works before the Play Integrity provider is
+  // registered). APPCHECK_REQUIRED === 'true': a missing or invalid token is a 401.
   async function verifyAppCheck(req, res, next) {
     if (process.env.FUNCTIONS_EMULATOR === 'true') return next();
+    const enforce = process.env.APPCHECK_REQUIRED === 'true';
     const appCheckToken = req.header('X-Firebase-AppCheck');
-    if (!appCheckToken) return res.status(401).json({ error: 'App Check token missing' });
+    if (!appCheckToken) {
+      if (!enforce) return next();
+      return res.status(401).json({ error: 'App Check token missing' });
+    }
     try {
       await getAppCheck().verifyToken(appCheckToken);
       return next();
     } catch (err) {
-      console.error('App Check verification failed:', err.message);
+      console.error(`App Check verification failed (${enforce ? 'enforced' : 'monitor'}):`, err.message);
+      if (!enforce) return next();
       return res.status(401).json({ error: 'Invalid App Check token' });
     }
+  }
+
+  // Mirrors email and name onto users/{uid} for the console. Once per user per instance:
+  // doing it on every request doubled the Firestore writes of every API call.
+  const identitySynced = new Set();
+  function syncIdentity(decoded) {
+    if (!decoded?.uid || !decoded.email) return;
+    const key = `${decoded.uid}|${decoded.email}|${decoded.name || ''}`;
+    if (identitySynced.has(key)) return;
+    if (identitySynced.size > 50_000) identitySynced.clear();
+    identitySynced.add(key);
+    const patch = {
+      uid: decoded.uid,
+      userId: decoded.uid,
+      email: decoded.email,
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    if (decoded.name) patch.name = decoded.name;
+    getFirestore().collection('users').doc(decoded.uid)
+      .set(patch, { merge: true })
+      .catch(() => identitySynced.delete(key));
   }
 
   /** Firebase ID token, or the internal service key. Never permits UID impersonation. */
@@ -212,6 +255,7 @@ function createApp() {
     const token = authHeader.slice('Bearer '.length);
     try {
       req.user = await getAuth().verifyIdToken(token);
+      syncIdentity(req.user);
       return next();
     } catch (error) {
       return res.status(401).json({ error: 'Invalid or expired token' });
@@ -398,170 +442,43 @@ function createApp() {
   });
 
   /**
-   * Personalised 2027 forecast.
-   *
-   * The entitlement is a one-time purchase, bound to the first birth chart it generates
-   * (plus one more, for a corrected birth time). It used to be a bare boolean checked
-   * against a cache key built from client-supplied birth data, so one purchase generated
-   * forecasts for any number of people.
+   * "Your person": the one partner kept for love questions. GET returns the partner state;
+   * POST saves `{ name, day, month, year }` under partnerService's change rules (402
+   * `change_limit` when out of changes).
    */
-  app.post('/year-forecast-2027', ...userRoute, async (req, res) => {
-    const uid = req.user.uid;
-    const body = req.body || {};
-
-    const subject = {
-      name: cleanText(body.name, 60) || 'Seeker',
-      sunSign: cleanText(body.sunSign, 30),
-      sunDegree: cleanText(body.sunDegree, 20),
-      moonSign: cleanText(body.moonSign, 30),
-      moonDegree: cleanText(body.moonDegree, 20),
-      ascSign: cleanText(body.ascSign, 30),
-      ascDegree: cleanText(body.ascDegree, 20),
-      nakshatra: cleanText(body.nakshatra, 40),
-      personalYearNumber: Math.max(1, Math.min(9, Number(body.personalYearNumber) || 1)),
-      birthDate: cleanText(body.birthDate, 40),
-      houses: Array.isArray(body.houses)
-        ? body.houses.slice(0, 15).map((h) => ({
-            planet: cleanText(h?.planet, 30),
-            sign: cleanText(h?.sign, 30),
-            house: Math.max(1, Math.min(12, Number(h?.house) || 1)),
-            degree: cleanText(h?.degree, 20),
-          }))
-        : [],
-    };
-
-    if (!subject.sunSign) return res.status(400).json({ error: 'Sun sign is required' });
-
-    const reportId = yearForecastService.reportIdFor(
-      subject.sunSign,
-      subject.moonSign,
-      subject.ascSign,
-      Number(body.birthDay) || 0,
-      Number(body.birthMonth) || 0,
-      Number(body.birthYear) || 0,
-    );
-
+  app.get('/partner', ...userRoute, async (req, res) => {
     try {
-      const stored = await yearForecastService.loadForecast(uid, reportId);
-      const alreadyPaid = stored?.paid === true && typeof stored?.forecastJson === 'string' && stored.forecastJson.trim();
-
-      if (!alreadyPaid) {
-        let account = await questionService.getAccountState(uid);
-        if (!account.forecast2027Unlocked) {
-          // A purchase made seconds ago may not have reached us through the webhook yet.
-          await subscriptionService.reconcileRevenueCatUser(uid).catch(() => {});
-          account = await questionService.getAccountState(uid);
-        }
-        if (!account.forecast2027Unlocked) {
-          return res.status(402).json({ error: 'Year forecast not unlocked', account });
-        }
-
-        const db = getFirestore();
-        const userRef = db.collection('users').doc(uid);
-        const bound = await db.runTransaction(async (t) => {
-          const doc = await t.get(userRef);
-          const ids = Array.isArray(doc.data()?.forecast2027ReportIds) ? doc.data().forecast2027ReportIds : [];
-          if (ids.includes(reportId)) return true;
-          if (ids.length >= FORECAST_CHARTS_PER_PURCHASE) return false;
-          t.update(userRef, { forecast2027ReportIds: [...ids, reportId], updatedAt: FieldValue.serverTimestamp() });
-          return true;
-        });
-        if (!bound) {
-          return res.status(409).json({
-            error: 'Your 2027 forecast has already been generated for your birth chart.',
-            code: 'forecast_already_bound',
-          });
-        }
-      }
-
-      const result = await yearForecastService.generateForecast({ uid, reportId, subject });
-      if (!alreadyPaid) await yearForecastService.markPaid(uid, reportId);
-
-      return res.json({ reportId: result.reportId, forecast: result.text, cached: result.cached });
+      res.json(await partnerService.getPartnerState(req.user.uid));
     } catch (error) {
-      console.error('Year forecast generation failed:', error.message);
-      return res.status(503).json({ error: 'The forecast service is temporarily unavailable' });
+      console.error('Partner read failed:', error.message);
+      res.status(503).json({ error: 'Partner unavailable' });
+    }
+  });
+
+  app.post('/partner', ...userRoute, async (req, res) => {
+    const checked = partnerService.validatePartnerInput(req.body);
+    if (!checked.ok) return res.status(400).json({ error: checked.error });
+    try {
+      const result = await partnerService.setPartner(req.user.uid, checked.value);
+      if (!result.ok) return res.status(402).json(result);
+      res.json(result);
+    } catch (error) {
+      console.error('Partner save failed:', error.message);
+      res.status(503).json({ error: 'Partner unavailable' });
     }
   });
 
   /**
-   * Personalised prose for the 30-page compatibility dossier.
-   *
-   * Requires an unlocked compatibility report: each report the user has opened
-   * (`compatibilityUsed`) pays for one dossier. Re-opening a generated dossier is free.
-   * This endpoint used to generate for anyone, and the paywall called it before purchase.
+   * Paid report writing ("Your 2027" and Compatibility). Access, caching and the per-purchase
+   * generation limits are decided in reportWritingService.
    */
-  app.post('/compatibility-dossier', ...userRoute, async (req, res) => {
-    const uid = req.user.uid;
-    const body = req.body || {};
-
-    const subject = {
-      userName: cleanText(body.userName, 60) || 'You',
-      partnerName: cleanText(body.partnerName, 60) || 'Them',
-      userSign: cleanText(body.userSign, 30),
-      partnerSign: cleanText(body.partnerSign, 30),
-      userElement: cleanText(body.userElement, 20) || 'Fire',
-      partnerElement: cleanText(body.partnerElement, 20) || 'Fire',
-      userMoon: cleanText(body.userMoon, 30),
-      partnerMoon: cleanText(body.partnerMoon, 30),
-      userVenus: cleanText(body.userVenus, 30),
-      partnerVenus: cleanText(body.partnerVenus, 30),
-      aspect: cleanText(body.aspect, 40),
-      overall: Math.max(0, Math.min(100, Number(body.overall) || 0)),
-      verdict: cleanText(body.verdict, 60),
-      facets: Array.isArray(body.facets)
-        ? body.facets.slice(0, 8).map((f) => ({
-            label: cleanText(f?.label, 30),
-            score: Math.max(0, Math.min(100, Number(f?.score) || 0)),
-            note: cleanText(f?.note, 200),
-          }))
-        : [],
-    };
-
-    if (!subject.userSign || !subject.partnerSign) {
-      return res.status(400).json({ error: 'Both signs are required' });
-    }
-
-    const dossierId = compatibilityDossierService.dossierIdFor(
-      subject.userName, subject.partnerName, subject.userSign, subject.partnerSign,
-    );
-
+  app.post('/report-writing', ...userRoute, async (req, res) => {
     try {
-      const existing = await compatibilityDossierService.loadDossier(uid, dossierId);
-      const cached = existing && typeof existing.dossierJson === 'string' && existing.dossierJson.trim();
-
-      let reserved = false;
-      if (!cached) {
-        const db = getFirestore();
-        const userRef = db.collection('users').doc(uid);
-        reserved = await db.runTransaction(async (t) => {
-          const doc = await t.get(userRef);
-          const data = doc.data() || {};
-          const unlocked = Math.max(0, Number(data.compatibilityUsed) || 0);
-          const generated = Math.max(0, Number(data.dossiersGenerated) || 0);
-          if (generated >= unlocked) return false;
-          t.update(userRef, { dossiersGenerated: generated + 1, updatedAt: FieldValue.serverTimestamp() });
-          return true;
-        });
-        if (!reserved) {
-          return res.status(402).json({ error: 'Unlock the compatibility report to personalise the dossier' });
-        }
-      }
-
-      try {
-        const result = await compatibilityDossierService.generateDossier({ uid, dossierId, subject });
-        return res.json({ dossierId: result.dossierId, dossier: result.text, cached: result.cached });
-      } catch (error) {
-        if (reserved) {
-          await getFirestore().collection('users').doc(uid)
-            .update({ dossiersGenerated: FieldValue.increment(-1) })
-            .catch(() => {});
-        }
-        throw error;
-      }
+      const result = await reportWritingService.handleReportWriting({ uid: req.user.uid, body: req.body || {} });
+      return res.status(result.status).json(result.body);
     } catch (error) {
-      console.error('Compatibility dossier generation failed:', error.message);
-      return res.status(503).json({ error: 'The dossier service is temporarily unavailable' });
+      console.error('Report writing failed:', error.message);
+      return res.status(503).json({ error: 'The report writing service is temporarily unavailable' });
     }
   });
 
@@ -583,9 +500,23 @@ function createApp() {
     if (!prompt || prompt.length > 6000) return res.status(400).json({ error: 'Invalid prompt' });
     if (metered && !REQUEST_ID_RE.test(requestId)) return res.status(400).json({ error: 'Invalid request id' });
 
+    // The reader's chart context, built on the phone from their verified chart. Context, not
+    // authority: the server's persona, safety floor and model choice sit around it. Clipped,
+    // never refused (a full context is ~16,000 characters).
+    const clientContext = typeof req.body?.systemOverride === 'string'
+      ? req.body.systemOverride.slice(0, 24000)
+      : '';
+    // The last few turns, for follow-up questions.
+    const history = Array.isArray(req.body?.history)
+      ? req.body.history.slice(-4)
+          .filter((t) => t && typeof t.q === 'string' && typeof t.a === 'string')
+          .map((t) => ({ q: t.q.slice(0, 300), a: t.a.slice(0, 500) }))
+      : [];
+
     const tzOffset = req.headers['x-timezone-offset'];
     let account;
     let charged = false;
+    let systemQuotaTaken = false;
     let dailyCount = 0;
 
     try {
@@ -606,7 +537,14 @@ function createApp() {
         }
         charged = true;
       } else {
-        return res.status(403).json({ error: 'Premium entitlement required', account });
+        // A few short app-initiated readings are free, capped per UTC day. Keyed on the UTC
+        // date like every other cap: a local-date key let the timezone header reset it.
+        if (!FREE_SYSTEM_CATEGORIES.has(category)) {
+          return res.status(403).json({ error: 'Premium entitlement required', account });
+        }
+        const quota = await consumeDailyQuota(uid, 'systemCount', FREE_SYSTEM_DAILY_CAP);
+        if (!quota.allowed) return res.status(403).json({ error: 'Premium entitlement required', account });
+        systemQuotaTaken = true;
       }
     } catch (error) {
       console.error('Ask pre-flight failed:', error.message);
@@ -614,42 +552,56 @@ function createApp() {
     }
 
     try {
+      // The Deep Reading switch sets depth (a longer reading, higher output ceiling) and is
+      // Pro-only; a deep request from a free account is ignored.
+      const deepAllowed = depth && account.isPremium === true;
       const routing = await budgetService.resolveModelForUser({
         uid,
         isPremium: account.isPremium,
         plan: account.premiumPlan || 'monthly',
-        welcomeEligible: metered,
+        deep: deepAllowed,
         dailyCount,
       });
-      const { result: responseText, usage } = await aiService.withUsage(() => aiService.generateOracleResponse({
-        prompt,
-        category,
-        isPremium: account.isPremium,
-        modelOverride: routing.modelId,
-        depth: depth ? 'deep' : 'standard',
-        taskType: 'chat',
-        userProfile: account.profile || {},
-      }));
+      const { result: responseText, usage } = await aiService.withUsage(async () => {
+        // Stand-in follow-ups from a small model, used only when the main model writes fewer than three.
+        const followUpsPromise = aiService.generateFollowUps(prompt, history).catch(() => null);
+        const rawResponse = await aiService.generateOracleResponse({
+          prompt,
+          category,
+          systemOverride: clientContext || undefined,
+          history,
+          isPremium: account.isPremium,
+          modelOverride: routing.modelId,
+          depth: deepAllowed ? 'deep' : 'standard',
+          taskType: 'chat',
+          userProfile: account.profile || {},
+        });
+        return aiService.mergeFollowUps(rawResponse, await followUpsPromise);
+      });
 
       await recordModelSpend({
         uid,
         modelId: routing.modelId,
         usage,
-        estimatedInput: budgetService.estimateTokens(prompt),
+        estimatedInput: budgetService.estimateTokens(prompt + clientContext + JSON.stringify(history)),
         estimatedOutput: budgetService.estimateTokens(responseText),
       });
 
       if (charged) {
-        await questionService.saveLedgerResponse(uid, requestId, { responseText, modelTier: routing.tier });
+        await questionService.saveLedgerResponse(uid, requestId, {
+          responseText, modelTier: routing.tier, model: routing.modelId,
+        });
       }
       await settleReferrerPayout(uid, account).catch((e) => console.error('Referral payout failed:', e.message));
 
       account = await questionService.getAccountState(uid, tzOffset);
-      return res.json({ responseText, modelTier: routing.tier, account });
+      return res.json({ responseText, modelTier: routing.tier, model: routing.modelId, account });
     } catch (error) {
-      console.error('Ask generation failed:', error.message);
+      console.error('[ask] failed:', error && error.message, error && error.stack ? error.stack.split('\n')[1] : '');
       if (charged) {
         await questionService.grantQuestions(uid, QUESTION_COST, 'ASK_REFUND', `${requestId}_refund`).catch(() => {});
+      } else if (systemQuotaTaken) {
+        await releaseDailyQuota(uid, 'systemCount');
       } else if (account?.isPremium) {
         await releaseDailyQuota(uid, 'aiCount');
       }
@@ -709,21 +661,22 @@ function createApp() {
     }
 
     const systemOverride = [
-      'You are a master palmist performing a professional palm reading.',
-      userName ? `The seeker's name is ${userName}.` : '',
-      'Analyze the palm image and return ONLY a JSON object with these exact fields:',
+      'You read palms in the traditional way, for reflection and fun.',
+      userName ? `The person's first name is ${userName}.` : '',
+      aiService.buildPalmReaderLine(req.body?.reader),
+      'Look at the palm photo and return ONLY a JSON object with these exact fields:',
       '{',
-      '  "isValidPalm": true/false (is this actually a palm image?),',
-      '  "healthScore": 0-99,',
-      '  "loveScore": 0-99,',
-      '  "wealthScore": 0-99,',
-      '  "wisdomScore": 0-99,',
-      '  "lifeLine": "2-3 sentences about the life line",',
-      '  "heartLine": "2-3 sentences about the heart line",',
-      '  "headLine": "2-3 sentences about the head line",',
-      '  "mounts": "2-3 sentences about the mounts"',
+      '  "isValidPalm": true/false (is this clearly a photo of a human palm?),',
+      '  "lifeLine": "2-3 sentences on the life line",',
+      '  "heartLine": "2-3 sentences on the heart line",',
+      '  "headLine": "2-3 sentences on the head line",',
+      '  "mounts": "2-3 sentences on the mounts"',
       '}',
-      'Be mystical but precise. If the image is not a palm, set isValidPalm to false and leave other fields empty.',
+      'For each field, first describe what you can actually see in the photo (length, depth, curve, breaks, forks, how full the mounts look), then give the traditional palmistry meaning of that feature.',
+      'Write in plain, grounded, friendly English. Short sentences. No mystical language, no hype, no predictions of specific events.',
+      'Never make health, medical, lifespan or death claims. Do not give scores, percentages or ratings.',
+      'If a line is not clearly visible in the photo, say so plainly instead of inventing detail.',
+      'If the image is not a palm, set isValidPalm to false and leave the other fields as empty strings.',
     ].filter(Boolean).join('\n');
 
     try {
@@ -731,6 +684,7 @@ function createApp() {
         uid,
         isPremium: account.isPremium,
         plan: account.premiumPlan || 'monthly',
+        deep: account.isPremium === true,
         dailyCount,
       });
       const modelTier = routing.tier;
@@ -761,7 +715,7 @@ function createApp() {
               },
             ],
             max_tokens: pricing.MAX_OUTPUT_TOKENS.standard,
-            temperature: 0.7,
+            temperature: 0.4,
           }),
           signal: AbortSignal.timeout(45_000),
         });
@@ -784,6 +738,9 @@ function createApp() {
           modelOverride: routing.modelId,
           taskType: 'chat',
           userProfile: {},
+          // The palm reply is a JSON object, not a chat answer: the Ask answer contract
+          // (verdict first, one practical step) would fight that format.
+          answerContract: false,
         }));
         responseText = generated.result;
         await recordModelSpend({
@@ -811,10 +768,6 @@ function createApp() {
       const payload = parsed
         ? {
             isValidPalm: Boolean(parsed.isValidPalm),
-            healthScore: Math.min(99, Math.max(0, Number(parsed.healthScore) || 0)),
-            loveScore: Math.min(99, Math.max(0, Number(parsed.loveScore) || 0)),
-            wealthScore: Math.min(99, Math.max(0, Number(parsed.wealthScore) || 0)),
-            wisdomScore: Math.min(99, Math.max(0, Number(parsed.wisdomScore) || 0)),
             lifeLine: String(parsed.lifeLine || ''),
             heartLine: String(parsed.heartLine || ''),
             headLine: String(parsed.headLine || ''),
@@ -1105,6 +1058,15 @@ function buildHoroscopeDeps(extra = {}) {
     db: getFirestore(),
     fetchProkeralaJson: astrologyService.fetchProkeralaJson,
     generateOracleResponse: aiService.generateOracleResponse,
+    generateWithGemini: (prompt, systemOverride) => aiService.callGemini({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      systemInstruction: { parts: [{ text: systemOverride }] },
+      generationConfig: {
+        temperature: 0.7,
+        maxOutputTokens: pricing.MAX_OUTPUT_TOKENS.horoscope || 900,
+        responseMimeType: 'application/json',
+      },
+    }, 'daily-horoscope-json'),
     hasServiceKey,
     ...extra,
   };
@@ -1117,5 +1079,4 @@ module.exports = {
   safeEqual,
   cleanText,
   REPORT_PREVIEWS_PER_DAY,
-  FORECAST_CHARTS_PER_PURCHASE,
 };

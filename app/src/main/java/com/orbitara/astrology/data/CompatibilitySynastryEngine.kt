@@ -59,9 +59,17 @@ object CompatibilitySynastryEngine {
         val combinedElements: ElementTally,
         val userModalities: ModalityTally,
         val partnerModalities: ModalityTally,
+        /**
+         * The headline score. Identical to the free compatibility screen's number for the same
+         * pair: [CompatibilityEngine.read] on the two **Western** sun signs ([scoreUserSign],
+         * [scorePartnerSign]). The placements above are sidereal and are not used for it.
+         */
         val overallScore: Int,
         val coreResonance: String,
         val gravitationalArchetype: String,
+        /** Western (tropical) sun signs the headline score was computed from. */
+        val scoreUserSign: String = "",
+        val scorePartnerSign: String = "",
     )
 
     private val SIGN_ELEMENTS = mapOf(
@@ -235,8 +243,13 @@ object CompatibilitySynastryEngine {
         partnerYear: Int,
         partnerMonth: Int,
         partnerDay: Int,
-        fallbackUserSign: String = "Aries",
-        fallbackPartnerSign: String = "Libra",
+        /**
+         * The Western sun sign the free compatibility screen showed for each person. Used only
+         * for the headline score, so the report states the same number the buyer already saw.
+         * When absent or not a sign name, it is derived from the birth date (Western dates).
+         */
+        fallbackUserSign: String? = null,
+        fallbackPartnerSign: String? = null,
     ): SynastryProfile {
         require(userYear in 1900..2100) { "Invalid user birth year: $userYear" }
         require(userMonth in 1..12) { "Invalid user birth month: $userMonth" }
@@ -269,33 +282,28 @@ object CompatibilitySynastryEngine {
         val uMod = tallyModalities(userPlacements)
         val pMod = tallyModalities(partnerPlacements)
 
-        val userSun = userPlacements["Sun"]?.sign ?: fallbackUserSign
-        val partnerSun = partnerPlacements["Sun"]?.sign ?: fallbackPartnerSign
-        val userMoon = userPlacements["Moon"]?.sign ?: fallbackUserSign
-        val partnerMoon = partnerPlacements["Moon"]?.sign ?: fallbackPartnerSign
+        // Headline score: the free screen's sun-sign score, on Western signs. The placements
+        // cast above are sidereal (Lahiri) and usually sit one sign earlier, so scoring from
+        // them gave buyers a different number from the one they had just been shown.
+        val scoreUserSign = fallbackUserSign?.takeIf { it in SIGN_ELEMENTS }
+            ?: getZodiacByMonth(safeUserMonth, safeUserDay).name
+        val scorePartnerSign = fallbackPartnerSign?.takeIf { it in SIGN_ELEMENTS }
+            ?: getZodiacByMonth(safePartnerMonth, safePartnerDay).name
 
         val baseReading = CompatibilityEngine.read(
-            userSign = userSun,
-            partnerSign = partnerSun,
+            userSign = scoreUserSign,
+            partnerSign = scorePartnerSign,
             userDay = safeUserDay,
             userMonth = safeUserMonth,
             partnerDay = safePartnerDay,
             partnerMonth = safePartnerMonth,
         )
 
-        var scoreBonus = 0
-        for (asp in aspects) {
-            when (asp.aspectName) {
-                "Trine" -> scoreBonus += 2
-                "Sextile" -> scoreBonus += 1
-                "Conjunction" -> scoreBonus += if (asp.planetA == "Saturn" || asp.planetB == "Saturn") -1 else 2
-                "Square" -> scoreBonus -= 1
-                "Opposition" -> scoreBonus += 0
-            }
-        }
-        val finalScore = (baseReading.overall + scoreBonus).coerceIn(68, 98)
+        // No aspect bonus and no 68 floor: the headline is exactly the free screen's score.
+        // The measured aspects are reported in their own chapters instead.
+        val finalScore = baseReading.overall
 
-        val archetype = determineArchetype(userSun, partnerSun, userMoon, partnerMoon, combinedElem)
+        val archetype = determineArchetype(combinedElem)
 
         return SynastryProfile(
             userName = userName.ifBlank { "You" },
@@ -311,22 +319,19 @@ object CompatibilitySynastryEngine {
             overallScore = finalScore,
             coreResonance = baseReading.verdict,
             gravitationalArchetype = archetype,
+            scoreUserSign = scoreUserSign,
+            scorePartnerSign = scorePartnerSign,
         )
     }
 
-    private fun determineArchetype(
-        sunA: String,
-        sunB: String,
-        moonA: String,
-        moonB: String,
-        elem: ElementTally,
-    ): String {
+    /** A plain label for the combined element balance. Callers split on " •". */
+    private fun determineArchetype(elem: ElementTally): String {
         return when {
-            elem.water >= 5 -> "The Ocean Sanctuary • Deep Intuitive Resonance"
-            elem.fire >= 5 -> "The Solar Forge • High Creative Catalyst"
-            elem.earth >= 5 -> "The Stone Foundation • Generational Endurance"
-            elem.air >= 5 -> "The Open Horizon • Intellectual & Conceptual Fellowship"
-            else -> "The Sacred Polarity • Dynamic Elemental Harmony"
+            elem.water >= 5 -> "Leans water • Feeling-led"
+            elem.fire >= 5 -> "Leans fire • Action-led"
+            elem.earth >= 5 -> "Leans earth • Practical"
+            elem.air >= 5 -> "Leans air • Talk-led"
+            else -> "Mixed elements • No single element dominates"
         }
     }
 
@@ -342,29 +347,29 @@ object CompatibilitySynastryEngine {
             isPair(b1, b2, "Sun", "Sun") ->
                 "Shared core vitality and purpose. You mirror each other's central identity, strengths, and stubborn blind spots with immediate, uncanny familiarity."
             isPair(b1, b2, "Sun", "Moon") ->
-                "The classic celestial marriage of conscious will and emotional sanctuary. One partner's presence naturally comforts and centers the other's subconscious spirit."
+                "A classic pairing of will and feeling. One partner's presence tends to comfort and steady the other."
             isPair(b1, b2, "Sun", "Venus") ->
                 "Radiant adoration and warmth. You feel genuinely cherished and aesthetically celebrated in each other's company; affection flows with polite grace."
             isPair(b1, b2, "Sun", "Mars") ->
                 "Dynamic kinetic energy and shared ambition. You motivate each other into bold action, though competitive ego flares must be redirected into joint projects."
             isPair(b1, b2, "Sun", "Jupiter") ->
-                "A golden aura of optimism and generosity. Being together expands your belief in what is possible, bringing laughter, good fortune, and quick forgiveness."
+                "Optimism and generosity. Being together tends to widen what you both think is possible, with plenty of laughter and quick forgiveness."
             isPair(b1, b2, "Sun", "Saturn") ->
-                "A solemn, stabilizing gravitational anchor. You treat commitments with weight and build lasting structures, though spontaneous playfulness requires intentional practice."
+                "A steadying contact. You take commitments seriously and build things that last, though playfulness may need deliberate effort."
             isPair(b1, b2, "Sun", "Pluto") ->
-                "Monumental psychological intensity. Surface superficiality is impossible here; this connection triggers deep personal transformation and magnetic devotion."
+                "Strong intensity. Small talk does not last long here; this connection tends to change both of you."
             isPair(b1, b2, "Moon", "Moon") ->
-                "Profound emotional safety. Your emotional recovery rhythms, domestic habits, and vulnerability thresholds operate in deep, unspoken synchronization."
+                "Emotional safety. You tend to recover from upsets, run a home and open up in similar ways."
             isPair(b1, b2, "Moon", "Venus") ->
-                "Deep tenderness and domestic serenity. You have an instinctive desire to comfort, nurture, and create a peaceful, beautiful shared sanctuary."
+                "Tenderness and a calm home life. You both want to comfort each other and make a peaceful shared space."
             isPair(b1, b2, "Moon", "Mars") ->
                 "High-voltage raw intimacy. Emotional sparks fly easily; passion is intense, but vulnerability must be treated gently to prevent sudden defensive reactions."
             isPair(b1, b2, "Moon", "Jupiter") ->
-                "Generous emotional sanctuary. Your hearts feel safe to dream out loud together; mutual kindness and humor easily heal past relationship scars."
+                "Emotional generosity. You feel safe sharing hopes out loud, and kindness and humour come easily."
             isPair(b1, b2, "Moon", "Saturn") ->
-                "An enduring emotional rock. Provides profound reliability and loyalty, though both must ensure duty does not replace tender verbal affection."
+                "A reliable, loyal contact. Make sure duty does not replace saying kind things out loud."
             isPair(b1, b2, "Moon", "Pluto") ->
-                "Psychic intimacy and total emotional exposure. This bond touches your deepest vulnerabilities and fosters fierce, unbreakable loyalty."
+                "Deep emotional exposure. This bond touches your most sensitive spots and tends to build fierce loyalty."
             isPair(b1, b2, "Mercury", "Mercury") ->
                 "Effortless conversational flow. You speak with a similar cognitive cadence, finishing each other's sentences with very little translation needed."
             isPair(b1, b2, "Mercury", "Venus") ->
@@ -382,15 +387,15 @@ object CompatibilitySynastryEngine {
             isPair(b1, b2, "Venus", "Saturn") ->
                 "Steadfast romantic loyalty and enduring devotion. Love is demonstrated through dependable acts of care, weathering trials with stoic grace."
             isPair(b1, b2, "Venus", "Pluto") ->
-                "Irresistible magnetic gravity and soul-deep bonding. A transformative, passionate union that strips away pretenses and deepens emotional priorities."
+                "Strong attraction and a deep bond. Passionate, and it tends to strip away pretence."
             isPair(b1, b2, "Mars", "Mars") ->
                 "Synchronized physical drive and stamina. You tackle goals with shared intensity, requiring clear shared targets so energy doesn't turn inward."
             b1 == "Saturn" || b2 == "Saturn" ->
-                "A karmic checkpoint of responsibility. Brings maturity and long-term endurance to the shared sector in $s1."
+                "A serious, responsible contact in $s1. It tends to bring maturity and staying power."
             b1 == "Pluto" || b2 == "Pluto" ->
-                "A catalytic axis of psychological rebirth. Forces honesty and strips away illusions in $s1."
+                "An intense contact in $s1. It pushes both of you towards honesty."
             else ->
-                "Direct fusion of celestial energies in $s1. An unmistakable focal point of concentration and shared focus in this partnership."
+                "$b1 and $b2 meet in $s1. This is a clear point of shared focus in the relationship."
         }
     }
 
@@ -411,7 +416,7 @@ object CompatibilitySynastryEngine {
             isPair(b1, b2, "Venus", "Saturn") ->
                 "Quiet romantic loyalty. Affection is grounded in practical dependability and reliable daily thoughtfulness."
             else ->
-                "Cooperative flow between $b1 in $s1 and $b2 in $s2. Generates open doors of communication, mutual encouragement, and gentle camaraderie."
+                "$b1 in $s1 and $b2 in $s2 work well together. It helps communication and mutual encouragement."
         }
     }
 
@@ -442,24 +447,24 @@ object CompatibilitySynastryEngine {
             isPair(b1, b2, "Venus", "Pluto") ->
                 "Intense emotional possessiveness and control triggers. Demands dismantling romantic insecurity through radical honesty."
             else ->
-                "Creative friction between $b1 in $s1 and $b2 in $s2. Demands deliberate maturity and translation, but builds profound long-term character."
+                "$b1 in $s1 and $b2 in $s2 rub against each other. It takes patience and explaining yourselves, and it can make you both stronger."
         }
     }
 
     private fun trineMeaning(b1: String, b2: String, s1: String, s2: String): String {
         return when {
             isPair(b1, b2, "Moon", "Moon") ->
-                "Unspoken emotional telepathy. You naturally understand each other's silent moods and vulnerabilities without demanding explanations."
+                "Easy emotional understanding. You tend to read each other's moods without needing explanations."
             isPair(b1, b2, "Venus", "Mars") ->
                 "Organic romantic ease. Affection and desire feed one another without awkward hesitation, posturing, or game-playing."
             isPair(b1, b2, "Sun", "Sun") ->
                 "Effortless mutual recognition. You respect each other's core life philosophy and naturally celebrate each other's individual triumphs."
             isPair(b1, b2, "Sun", "Moon") ->
-                "Supreme celestial harmony. What one partner consciously strives for, the other instinctively supports and nurtures."
+                "An easy fit. What one of you works towards, the other tends to support without being asked."
             isPair(b1, b2, "Sun", "Jupiter") ->
-                "Golden abundance and shared luck. You bring out the most generous, optimistic, and adventurous facets of each other's nature."
+                "You bring out each other's generous, optimistic and adventurous side."
             isPair(b1, b2, "Moon", "Venus") ->
-                "Sweet emotional sanctuary. Pure tenderness, aesthetic comfort, and an innate instinct to soothe each other's daily stress."
+                "Tenderness and comfort. You both tend to soothe each other's daily stress."
             isPair(b1, b2, "Moon", "Jupiter") ->
                 "Abundant emotional goodwill. You feel emotionally expansive and safe to be totally authentic, laughing easily together."
             isPair(b1, b2, "Mercury", "Mercury") ->
@@ -469,11 +474,11 @@ object CompatibilitySynastryEngine {
             isPair(b1, b2, "Venus", "Venus") ->
                 "Effortless aesthetic and value harmony. How you value peace, love, finances, and downtime aligns without awkward friction."
             isPair(b1, b2, "Venus", "Saturn") ->
-                "Graceful, mature commitment. Loyalty and structural fidelity feel natural rather than burdensome, building generational strength."
+                "Mature commitment. Loyalty feels natural here rather than a burden."
             isPair(b1, b2, "Venus", "Pluto") ->
-                "Soul-deep romantic devotion. A transformative love that ennobles both partners and creates an unshakable emotional foundation."
+                "Deep romantic devotion that tends to change both of you."
             else ->
-                "Natural grace between $b1 in $s1 and $b2 in $s2. What costs other couples endless negotiation flows between you like water."
+                "$b1 in $s1 and $b2 in $s2 get on easily. Things that need a lot of negotiation for some couples come more easily to you."
         }
     }
 
@@ -482,7 +487,7 @@ object CompatibilitySynastryEngine {
             isPair(b1, b2, "Venus", "Mars") ->
                 "Electrifying magnetic polarity. You hold opposing ends of the romantic spectrum, creating perpetual attraction that requires conscious tending."
             isPair(b1, b2, "Sun", "Sun") ->
-                "The mirror of opposites. You embody the exact qualities the other dropped or avoided in early life, offering a lifelong path of wholeness."
+                "Opposites. Each of you has qualities the other tends to lack, which can pull you together and wear you out."
             isPair(b1, b2, "Sun", "Moon") ->
                 "The full moon dynamic. One holds public ambition while the other anchors private emotional truth; alternating leadership creates balance."
             isPair(b1, b2, "Moon", "Mars") ->
@@ -492,9 +497,9 @@ object CompatibilitySynastryEngine {
             isPair(b1, b2, "Sun", "Saturn") ->
                 "The boundary checkpoint. Balancing personal freedom against relationship obligations; calls for clear agreements rather than silent assumptions."
             isPair(b1, b2, "Moon", "Pluto") ->
-                "Profound emotional gravity. An intense pull that cannot be ignored, demanding total honesty and shedding all defensive posturing."
+                "A strong emotional pull that asks for honesty and less defensiveness."
             else ->
-                "Dynamic balancing axis between $b1 in $s1 and $b2 in $s2. Calls for alternating leadership and mutual compromise rather than simultaneous dominance."
+                "$b1 in $s1 and $b2 in $s2 sit opposite each other. Taking turns to lead works better than both pushing at once."
         }
     }
 }

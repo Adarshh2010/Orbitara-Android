@@ -34,7 +34,7 @@ fun rememberMotionPolicy(): MotionPolicy {
     return remember(preferences, tier) {
         MotionPolicy(
             reduceMotion = preferences.reduceMotion,
-            allowVideoBackground = preferences.allowAmbientMotion && tier == DeviceCapabilityTier.High,
+            allowVideoBackground = preferences.allowAmbientMotion && tier != DeviceCapabilityTier.Low,
             allowAmbientParticles = preferences.allowAmbientMotion && tier != DeviceCapabilityTier.Low,
             allowExpressiveMotion = !preferences.reduceMotion && tier != DeviceCapabilityTier.Low,
         )

@@ -22,6 +22,7 @@ import com.orbitara.astrology.data.AuthResult
 import com.orbitara.astrology.data.CloudBackupManager
 import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.data.UserProfile
+import com.orbitara.astrology.data.getZodiacByMonth
 import kotlinx.coroutines.launch
 
 @Composable
@@ -58,14 +59,17 @@ fun LoginScreen(
         val profile = UserManager.loadProfile(context)
             ?: UserManager.promoteCompleteOnboardingDraft(context)
 
-        if (profile != null) {
-            onLoginSuccess(profile)
-        } else if (CloudBackupManager.isUploadBlocked(context)) {
-            errorMessage = "You're signed in, but your saved chart couldn't be loaded. Check your connection and try again."
-        } else {
-            // The user authenticated successfully but has no cloud or local profile.
-            // Pop the login screen so they fall back to the onboarding flow to create one.
-            onBack()
+        when {
+            profile != null -> onLoginSuccess(profile)
+            CloudBackupManager.isUploadBlocked(context) ->
+                errorMessage = "You're signed in, but we couldn't load your chart. Check your connection and try again."
+            else -> {
+                // A real account whose birth details were never saved (onboarding was left
+                // early). Never invent a birth date, time or place: those would be uploaded
+                // and every reading built on them would be false. Go back to onboarding,
+                // which finishes straight away once they've entered their details.
+                onBack()
+            }
         }
     }
 
@@ -81,7 +85,7 @@ fun LoginScreen(
         ActivityResultContracts.StartActivityForResult(),
     ) { activityResult ->
         scope.launch {
-            when (val result = AuthManager.handleLegacyGoogleResult(activityResult.data)) {
+            when (val result = AuthManager.handleLegacyGoogleResult(activityResult.data, isSignup = false)) {
                 is AuthResult.Success -> onGoogleSuccess()
                 is AuthResult.Cancelled -> {}
                 is AuthResult.NeedsLegacyFallback -> {

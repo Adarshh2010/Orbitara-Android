@@ -153,7 +153,7 @@ fun AddWidgetBannerPopup(
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.real_moon_hd),
+                            painter = painterResource(id = R.drawable.planet_moon),
                             contentDescription = "Orbitara Widget Moon",
                             modifier = Modifier.size(38.dp)
                         )

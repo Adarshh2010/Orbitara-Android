@@ -193,6 +193,13 @@ object SubscriptionManager {
     const val COMPAT_REPORT_PRODUCT_ID = "orbitara_compatibility_report"
     const val FORECAST_2027_PRODUCT_ID = "orbitara_forecast_2027"
 
+    /**
+     * One extra change of "your person" (consumable). Free changes are 2 per rolling 15 days;
+     * each purchase adds one more. Granted server-side by /sync-purchases reconciliation as
+     * `partnerChangeCredits`; the client only refreshes. Price comes from the store.
+     */
+    const val PARTNER_CHANGE_PRODUCT_ID = "orbitara_partner_change"
+
     // ─────────────────────────────────────────────────────────────────────────────
     //  REMOVED: const val PREMIUM_COMPATIBILITY_REPORTS = 2
     //
@@ -300,11 +307,12 @@ object SubscriptionManager {
      * therefore revoked within seconds of the next cold start, and looked like a bug in
      * the paywall rather than in the override.
      *
-     * The `BuildConfig.DEBUG` term is what keeps this from being an entitlement bypass:
-     * the flag cannot be set in a release build, and is not even read there.
+     * The [com.orbitara.astrology.utils.AdminAccess] term is what keeps this from being an
+     * entitlement bypass: outside debug builds the flag can be set and read only by an
+     * allow-listed admin account.
      */
     val debugEntitlementsForced: Boolean
-        get() = com.orbitara.astrology.BuildConfig.DEBUG && debugForceEntitlements.value
+        get() = debugForceEntitlements.value && com.orbitara.astrology.utils.AdminAccess.allowed()
 
     /**
      * Whether the one-time natal chart purchase has been verified for this account.
@@ -338,9 +346,21 @@ object SubscriptionManager {
     val hasForecast2027Access: Boolean
         get() = forecast2027Unlocked.value
 
+    /**
+     * Test-build shortcut only. In a release build the report unlocks from a store receipt,
+     * via [activateForecast2027]; this used to be what the paywall's buy button called.
+     */
     fun unlockForecast2027(context: Context) {
         forecast2027Unlocked.value = true
         getPrefs(context).edit().putBoolean(writeKey(KEY_FORECAST_2027_UNLOCKED), true).apply()
+    }
+
+    /** Grant "Your 2027" after a verified purchase. Never revokes. */
+    internal fun activateForecast2027() {
+        if (!forecast2027Unlocked.value) {
+            forecast2027Unlocked.value = true
+            persist()
+        }
     }
 
     /**
@@ -557,11 +577,11 @@ object SubscriptionManager {
         // deliberately; starting it on would spend the expensive tier on people who never
         // asked for it and would make the switch look like it does nothing.
         // (loaded per-account in reloadAccountLedger)
-        // Not read at all in a release build, so a stored `true` left behind by a debug
-        // install can never carry over into a shipped one.
-        if (com.orbitara.astrology.BuildConfig.DEBUG) {
-            debugForceEntitlements.value = prefs.getBoolean(KEY_DEBUG_FORCE_ENTITLEMENTS, false)
-        }
+        // Read only where the admin tools are allowed (debug builds, allow-listed accounts).
+        // In a release build for anyone else the persisted flag is ignored, so it can never
+        // survive RevenueCat reconciliation as a local Pro override.
+        debugForceEntitlements.value = com.orbitara.astrology.utils.AdminAccess.allowed() &&
+            prefs.getBoolean(KEY_DEBUG_FORCE_ENTITLEMENTS, false)
         reloadAccountLedger()
         checkAndCreditDailyFreeQuestion(context)
     }
@@ -637,25 +657,41 @@ object SubscriptionManager {
         // RevenueCat; nobody loses a purchase, because no purchase was ever stored here.
         runCatching {
             if (loadedScope != scope) {
+                val legacyQuestions = if (prefs.contains(KEY_QUESTIONS_REMAINING)) {
+                    prefs.getInt(KEY_QUESTIONS_REMAINING, FREE_STARTING_QUESTIONS)
+                } else FREE_STARTING_QUESTIONS
+
+                val legacyIsPremium = if (prefs.contains(KEY_IS_PREMIUM)) {
+                    prefs.getBoolean(KEY_IS_PREMIUM, false)
+                } else false
+
+                val legacyNatalChart = if (prefs.contains(KEY_NATAL_CHART_UNLOCKED)) {
+                    prefs.getBoolean(KEY_NATAL_CHART_UNLOCKED, false)
+                } else false
+
+                val legacyForecast2027 = if (prefs.contains(KEY_FORECAST_2027_UNLOCKED)) {
+                    prefs.getBoolean(KEY_FORECAST_2027_UNLOCKED, false)
+                } else false
+
                 questionsRemaining.intValue = runCatching {
-                    prefs.getInt("${scope}__$KEY_QUESTIONS_REMAINING", FREE_STARTING_QUESTIONS)
-                }.getOrDefault(FREE_STARTING_QUESTIONS).coerceAtLeast(0)
+                    prefs.getInt("${scope}__$KEY_QUESTIONS_REMAINING", legacyQuestions)
+                }.getOrDefault(legacyQuestions).coerceAtLeast(0)
 
                 isPremiumUser.value = runCatching {
-                    prefs.getBoolean("${scope}__$KEY_IS_PREMIUM", false)
-                }.getOrDefault(false)
+                    prefs.getBoolean("${scope}__$KEY_IS_PREMIUM", legacyIsPremium)
+                }.getOrDefault(legacyIsPremium)
 
                 natalChartUnlocked.value = runCatching {
-                    prefs.getBoolean("${scope}__$KEY_NATAL_CHART_UNLOCKED", false)
-                }.getOrDefault(false)
+                    prefs.getBoolean("${scope}__$KEY_NATAL_CHART_UNLOCKED", legacyNatalChart)
+                }.getOrDefault(legacyNatalChart)
 
                 forecast2027Unlocked.value = runCatching {
-                    prefs.getBoolean("${scope}__$KEY_FORECAST_2027_UNLOCKED", false)
-                }.getOrDefault(false)
+                    prefs.getBoolean("${scope}__$KEY_FORECAST_2027_UNLOCKED", legacyForecast2027)
+                }.getOrDefault(legacyForecast2027)
 
-                deepAnalysisEnabled.value = runCatching {
-                    prefs.getBoolean("${scope}__$KEY_DEEP_ANALYSIS", false)
-                }.getOrDefault(false)
+                // Never restored: Deep Reading starts off in every session and on every visit
+                // to Ask; only a tap on the switch turns it on.
+                deepAnalysisEnabled.value = false
 
                 loadedScope = scope
             }
@@ -1229,7 +1265,8 @@ object SubscriptionManager {
     // ─────────────────────────────────────────────────────────────────────────────
     // DEBUG ENTITLEMENT OVERRIDES
     //
-    // Everything below is inert unless BuildConfig.DEBUG. That guard is the whole
+    // Everything below is inert unless AdminAccess.allowed() (debug build, or an allow-listed
+    // admin account in a release build). That guard is the whole
     // point: the rest of this file is careful that entitlement can only ever come from
     // a RevenueCat receipt, and an unguarded "grant me everything" entry point would
     // undo all of it for anyone who unzipped a shipped APK and found the method. The
@@ -1253,7 +1290,7 @@ object SubscriptionManager {
      * wrongly treats a subscriber as a chart owner.
      */
     fun debugUnlockEverything() {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        if (!com.orbitara.astrology.utils.AdminAccess.allowed()) return
         setDebugForceEntitlements(true)
         isPremiumUser.value = true
         natalChartUnlocked.value = true
@@ -1270,7 +1307,7 @@ object SubscriptionManager {
      * transaction in the ledger.
      */
     fun debugLockEverything() {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        if (!com.orbitara.astrology.utils.AdminAccess.allowed()) return
         setDebugForceEntitlements(false)
         isPremiumUser.value = false
         natalChartUnlocked.value = false
@@ -1283,7 +1320,7 @@ object SubscriptionManager {
 
     /** Orbitara Pro on its own — palmistry, Vastu, unmetered questions, 2 free reports. */
     fun debugSetPremium(value: Boolean) {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        if (!com.orbitara.astrology.utils.AdminAccess.allowed()) return
         setDebugForceEntitlements(value)
         isPremiumUser.value = value
         persist()
@@ -1291,21 +1328,21 @@ object SubscriptionManager {
 
     /** The one-time natal chart + PDF unlock on its own. Never granted by a subscription. */
     fun debugSetNatalChartUnlocked(value: Boolean) {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        if (!com.orbitara.astrology.utils.AdminAccess.allowed()) return
         natalChartUnlocked.value = value
         persist()
     }
 
     /** The one-time 2027 Year-Ahead Dossier ($14.99) unlock on its own. */
     fun debugSetForecast2027Unlocked(value: Boolean) {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        if (!com.orbitara.astrology.utils.AdminAccess.allowed()) return
         forecast2027Unlocked.value = value
         persist()
     }
 
     /** The one-time Compatibility Blueprint Dossier ($9.99) unlock on its own. Never granted by a subscription. */
     fun debugSetCompatibilityUnlocked(value: Boolean) {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        if (!com.orbitara.astrology.utils.AdminAccess.allowed()) return
         if (value) {
             debugResetCompatibilityUsage()
             debugSetCompatibilityExtraCredits(DEBUG_COMPAT_REPORTS)
@@ -1317,7 +1354,7 @@ object SubscriptionManager {
 
     /** Zero the spent-report counter, so the included allowance is available again. */
     fun debugResetCompatibilityUsage() {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        if (!com.orbitara.astrology.utils.AdminAccess.allowed()) return
         writeCompatibilityReportsUsed(0)
     }
 
@@ -1335,7 +1372,7 @@ object SubscriptionManager {
      * it lands on is the number of genuine receipts, since those stay in the set.
      */
     fun debugSetCompatibilityExtraCredits(count: Int) {
-        if (!com.orbitara.astrology.BuildConfig.DEBUG) return
+        if (!com.orbitara.astrology.utils.AdminAccess.allowed()) return
         val context = appContext ?: return
         val prefs = getPrefs(context)
         val key = scopedKey(KEY_COMPAT_CREDITED_TXNS)

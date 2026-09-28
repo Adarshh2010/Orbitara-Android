@@ -179,7 +179,10 @@ BODY: [max 100 chars, blunt and direct — tell them what this means for them]
 ASK: [a natural question they'd ask about this event — used to auto-fill the chat]"""
 
         return withTimeoutOrNull(8_000L) {
-            val raw = BackendApiClient.askCosmos(prompt = prompt, category = "transit_notification")
+            // Never throws out of a notification job: a failure falls back to the template copy.
+            val raw = runCatching {
+                BackendApiClient.askCosmos(prompt = prompt, category = "transit_notification")
+            }.getOrNull()
             raw?.let { parseAiCopy(it, event, user) }
         }
     }

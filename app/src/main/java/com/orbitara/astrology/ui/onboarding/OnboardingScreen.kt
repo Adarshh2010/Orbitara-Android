@@ -10,15 +10,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import com.orbitara.astrology.ui.components.CosmicProgressBar
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.AuthManager
 import com.orbitara.astrology.data.PaywallContext
 import com.orbitara.astrology.data.UserManager
 import androidx.compose.foundation.background
+import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.SystemDarkBackground
 
 import com.orbitara.astrology.ui.community.TestimonialsScreen
+import com.orbitara.astrology.ui.onboarding.cinematic.CelestialEnvironment
+import com.orbitara.astrology.ui.onboarding.cinematic.LocalCinematicOnboarding
+import com.orbitara.astrology.ui.onboarding.cinematic.OrbitalProgress
+import com.orbitara.astrology.ui.onboarding.cinematic.cinematicStepTransform
+import com.orbitara.astrology.utils.LocalMotionPreferences
 
 fun isValidCalendarDate(day: Int, month: Int, year: Int?): Boolean {
     if (day < 1 || month !in 1..12) return false
@@ -73,6 +78,9 @@ private const val PAGE_DESTINY_PAYWALL = 9
 /** The signup page index, referenced by the auto-skip and the back handler. */
 private const val PAGE_SIGNUP = 8
 
+/** The chart-building step: the moment the user's sky finishes assembling. */
+private const val PAGE_SKY_ASSEMBLY = 7
+
 @Composable
 fun OnboardingScreen(
     onOnboardingComplete: (name: String, day: Int, month: Int, year: String, time: String, place: String, gender: String, profStatus: String, focus: String) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
@@ -113,6 +121,10 @@ fun OnboardingScreen(
 
     var lastNavTime by remember { mutableLongStateOf(0L) }
 
+    // Bumped on every forward step; the celestial world answers each Continue with a pulse.
+    var worldImpulse by remember { mutableIntStateOf(0) }
+    val reduceMotion = LocalMotionPreferences.current.reduceMotion
+
     val goToNext: () -> Unit = {
         val now = android.os.SystemClock.uptimeMillis()
         if (now - lastNavTime >= 350L && currentPage < totalPages - 1) {
@@ -122,6 +134,7 @@ fun OnboardingScreen(
                 stepName = onboardingStepName(currentPage),
             )
             currentPage += 1
+            worldImpulse += 1
         }
     }
 
@@ -140,11 +153,21 @@ fun OnboardingScreen(
     }
 
     val finishOnboarding: () -> Unit = {
-        onOnboardingComplete(
-            userName, birthDay, birthMonth,
-            birthYear, birthTime, birthPlace,
-            gender, professionalStatus, coreFocus,
-        )
+        val existing = UserManager.loadProfile(context)
+        if (existing == null) {
+            UserManager.saveLifeScore(context, selfRating)
+            onOnboardingComplete(
+                userName, birthDay, birthMonth,
+                birthYear, birthTime, birthPlace,
+                gender, professionalStatus, coreFocus,
+            )
+        } else {
+            onOnboardingComplete(
+                existing.name, existing.birthDay, existing.birthMonth,
+                existing.birthYear, existing.birthTime, existing.birthPlace,
+                existing.gender, existing.professionalStatus, existing.coreFocus,
+            )
+        }
         AnalyticsManager.logOnboardingCompleted(resumedFromDraft = draft != null)
         UserManager.clearOnboardingDraft(context)
     }
@@ -155,8 +178,16 @@ fun OnboardingScreen(
     // content over it and would otherwise each need the treatment repeated, and applying it once
     // means the texture does not re-seed or shift as the user moves between steps — it reads as
     // one continuous surface the flow moves across, which is the point.
-    Box(modifier = modifier.fillMaxSize().background(SystemDarkBackground)) {
-        com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
+    Box(modifier = modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
+        // One continuous sky for the whole journey. It is never re-created between steps: the
+        // camera moves through it as currentPage changes.
+        CelestialEnvironment(
+            stage = currentPage,
+            stageCount = totalPages,
+            impulse = worldImpulse,
+            skyStage = PAGE_SKY_ASSEMBLY,
+            modifier = Modifier.fillMaxSize(),
+        )
         // One screen_view per step. Keyed on currentPage so it fires on forward and back
         // navigation but not on recomposition — a step re-entered after a back tap is a
         // real second view, whereas a recomposition is not.
@@ -205,21 +236,17 @@ fun OnboardingScreen(
             goToPrevious()
         }
 
+        CompositionLocalProvider(
+            LocalCinematicOnboarding provides true,
+            com.orbitara.astrology.ui.onboarding.cinematic.LocalCelestialImpulse provides { worldImpulse += 1 },
+        ) {
         AnimatedContent(
             targetState = currentPage,
             transitionSpec = {
-                val forward = targetState > initialState
-                if (forward) {
-                    (slideInHorizontally(tween(360, easing = FastOutSlowInEasing)) { it } +
-                        fadeIn(tween(260))) togetherWith
-                    (slideOutHorizontally(tween(360, easing = FastOutSlowInEasing)) { -it / 3 } +
-                        fadeOut(tween(180)))
-                } else {
-                    (slideInHorizontally(tween(360, easing = FastOutSlowInEasing)) { -it } +
-                        fadeIn(tween(260))) togetherWith
-                    (slideOutHorizontally(tween(360, easing = FastOutSlowInEasing)) { it / 3 } +
-                        fadeOut(tween(180)))
-                }
+                cinematicStepTransform(
+                    forward = targetState > initialState,
+                    reduceMotion = reduceMotion,
+                )
             },
             modifier = Modifier.fillMaxSize(),
             label = "onboarding_transition"
@@ -314,6 +341,7 @@ fun OnboardingScreen(
                 else -> WelcomeScreen(onNext = goToNext, onLoginClick = onLoginClick)
             }
         }
+        }
 
         // Progress indicator and Back button.
         AnimatedVisibility(
@@ -340,11 +368,10 @@ fun OnboardingScreen(
                     )
                 }
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    CosmicProgressBar(
-                        currentPage = (currentPage - 1).coerceIn(0, 5),
-                        totalPages = 6,
-                        statusText = null,
-                        modifier = Modifier.width(180.dp)
+                    OrbitalProgress(
+                        step = (currentPage - 1).coerceIn(0, 5),
+                        steps = 6,
+                        modifier = Modifier.width(180.dp),
                     )
                 }
                 Spacer(modifier = Modifier.size(36.dp))

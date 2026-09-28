@@ -35,7 +35,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -104,7 +103,7 @@ fun CelestialVoiceRecordingSheet(
     var recognizedText by remember { mutableStateOf("") }
     var isRecording by remember { mutableStateOf(true) }
     var isAutoSubmitting by remember { mutableStateOf(false) }
-    var statusMessage by remember { mutableStateOf("Listening with celestial reverence...") }
+    var statusMessage by remember { mutableStateOf("Listening...") }
     var recordingSeconds by remember { mutableIntStateOf(0) }
 
     // Smooth spring interpolation of audio decibels for organic Siri/ChatGPT motion
@@ -140,7 +139,7 @@ fun CelestialVoiceRecordingSheet(
             } else {
                 isAutoSubmitting = false
                 isRecording = false
-                statusMessage = "No question detected. Tap to speak again."
+                statusMessage = "No question detected. Tap to try again."
             }
         }
     }
@@ -158,15 +157,7 @@ fun CelestialVoiceRecordingSheet(
         label = "orb_swirl"
     )
 
-    val idleBreath by infiniteTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "idle_breath"
-    )
+    val idleBreath = 1f // Fixed — no breathing scale. Size changes feel cheap.
 
     val recBlink by infiniteTransition.animateFloat(
         initialValue = 0.35f,
@@ -179,7 +170,8 @@ fun CelestialVoiceRecordingSheet(
     )
 
     val speechEngine = remember {
-        CosmicSpeechRecognizer(
+        lateinit var engine: CosmicSpeechRecognizer
+        engine = CosmicSpeechRecognizer(
             context = context,
             onRmsChanged = { rms ->
                 if (isRecording && !isAutoSubmitting) {
@@ -188,22 +180,31 @@ fun CelestialVoiceRecordingSheet(
             },
             onPartialResult = { partial ->
                 recognizedText = partial
-                statusMessage = "Listening to your question..."
+                statusMessage = "Listening…"
             },
             onFinalResult = { final ->
                 recognizedText = final
                 isRecording = false
-                statusMessage = "Oracle aligning with your question..."
+                statusMessage = "Got it."
                 isAutoSubmitting = true
             },
             onError = { err ->
                 if (!isAutoSubmitting) {
-                    statusMessage = err
-                    isRecording = false
-                    liveRms = 0.05f
+                    // Auto-restart on silence timeouts — keep the mic live like Google does
+                    val isSilenceError = err == "No speech detected" || err == "No speech heard"
+                    if (isSilenceError && recognizedText.isBlank()) {
+                        // User hasn't spoken yet. Restart silently.
+                        statusMessage = "Still listening\u2026"
+                        engine.startListening()
+                    } else {
+                        statusMessage = err
+                        isRecording = false
+                        liveRms = 0.05f
+                    }
                 }
             }
         )
+        engine
     }
 
     LaunchedEffect(Unit) {
@@ -287,7 +288,7 @@ fun CelestialVoiceRecordingSheet(
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = "CELESTIAL VOICE SANCTUARY",
+                        text = "VOICE INPUT",
                         style = MaterialTheme.typography.labelSmall,
                         letterSpacing = 1.8.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -331,14 +332,14 @@ fun CelestialVoiceRecordingSheet(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    imageVector = OrbitaraGlyphs.Orbit,
                                     contentDescription = null,
                                     tint = AccentGold,
                                     modifier = Modifier.size(11.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "ALIGNING",
+                                    text = "SENDING",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
@@ -543,7 +544,7 @@ fun CelestialVoiceRecordingSheet(
                 ) {
                     if (recognizedText.isNotBlank()) {
                         Text(
-                            text = "“$recognizedText”",
+                            text = "$recognizedText",
                             style = MaterialTheme.typography.titleMedium,
                             fontFamily = OrbitaraSerifFamily,
                             fontWeight = FontWeight.Normal,
@@ -554,7 +555,7 @@ fun CelestialVoiceRecordingSheet(
                         )
                     } else {
                         Text(
-                            text = "Speak openly. What guidance does your soul seek today?",
+                            text = "Ask your question…",
                             style = MaterialTheme.typography.bodyMedium,
                             fontFamily = OrbitaraSerifFamily,
                             fontSize = 15.sp,
@@ -612,7 +613,7 @@ fun CelestialVoiceRecordingSheet(
                             .clickable {
                                 isRecording = true
                                 recognizedText = ""
-                                statusMessage = "Listening with celestial reverence..."
+                                statusMessage = "Listening..."
                                 speechEngine.startListening()
                                 haptic.play(HapticFeedbackType.Selection)
                             },
@@ -670,7 +671,7 @@ fun CelestialVoiceRecordingSheet(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = if (isAutoSubmitting) "Aligning..." else "Ask Oracle",
+                                text = if (isAutoSubmitting) "Sending…" else "Ask",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (hasText) Color(0xFF14120C) else LabelTertiary

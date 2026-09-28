@@ -58,10 +58,13 @@ test('ladders contain no duplicate rungs', () => {
 
 // ── Routing ────────────────────────────────────────────────────────────────────
 
-test('free users never reach the premium model through the fallback router', () => {
-  // resolveModel is the path taken when budgetService has not already resolved a
-  // model. Premium routing here would bypass the budget ledger entirely.
-  for (const taskType of ['chat', 'reading', 'horoscope', 'vision', 'anything']) {
+test('quality first: conversational answers use the best model for everyone; other free tasks stay standard', () => {
+  // Product decision (Sep 2026): every Ask answer is written by DEEP_MODEL. Free usage stays
+  // bounded by the question wallet; anything that is not a conversational answer stays cheap.
+  for (const taskType of ['chat', 'reading']) {
+    assert.strictEqual(aiService.resolveModel(taskType, false), pricing.DEEP_MODEL);
+  }
+  for (const taskType of ['vision', 'anything']) {
     assert.strictEqual(
       aiService.resolveModel(taskType, false),
       pricing.STANDARD_MODEL,

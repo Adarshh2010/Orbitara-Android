@@ -46,4 +46,11 @@ data class UserProfile(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val avatarId: String = "",
+    /**
+     * The 0–10 answer from onboarding's self-rating step ("how is life right now"), or -1
+     * when the user never gave one. -1 rather than a middle value because "did not answer"
+     * and "answered 5" are different facts, and the AI features must not personalise around
+     * a number the user never chose.
+     */
+    val lifeScore: Int = -1,
 )

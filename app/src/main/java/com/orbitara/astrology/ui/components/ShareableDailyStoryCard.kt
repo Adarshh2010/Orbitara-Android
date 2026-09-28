@@ -532,11 +532,13 @@ object ShareableDailyStoryCard {
 
         val scorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
-            textSize = 120f
+            // Sized so "NN / 100" fits inside the 400px ring.
+            textSize = 84f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("$score%", width / 2f, ringCenterY + 38f, scorePaint)
+        // Same "N / 100" form as the in-app result; this is a sun-sign score, not a percentage.
+        canvas.drawText("$score / 100", width / 2f, ringCenterY + 30f, scorePaint)
 
         val scoreLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.parseColor("#FF7A9A")
@@ -544,7 +546,7 @@ object ShareableDailyStoryCard {
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.2f
         }
-        canvas.drawText("ALIGNMENT INDEX", width / 2f, ringCenterY + 85f, scoreLabelPaint)
+        canvas.drawText("SUN-SIGN SCORE", width / 2f, ringCenterY + 85f, scoreLabelPaint)
 
         // 6. Bond Archetype
         val bondTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -562,7 +564,8 @@ object ShareableDailyStoryCard {
             typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
             textAlign = Paint.Align.CENTER
         }
-        val synastryDesc = "Your charts form an electric bond. How you two connect reveals a rare pull—balancing lessons you learn together with a deep, effortless understanding."
+        // States how the number was made instead of a generic claim about every couple.
+        val synastryDesc = "Scored from the angle between our two sun signs, our elements and our modalities."
         drawMultilineText(canvas, synastryDesc, 140f, 1200f, width - 280, 54f, summaryPaint, maxLines = 5)
 
         // 8. Footer
@@ -571,7 +574,7 @@ object ShareableDailyStoryCard {
             textSize = 22f
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("Cast with verified planetary ephemeris • orbitara.app", width / 2f, 1820f, footerPaint)
+        canvas.drawText("Sun-sign compatibility • orbitara.app", width / 2f, 1820f, footerPaint)
 
         return bitmap
     }

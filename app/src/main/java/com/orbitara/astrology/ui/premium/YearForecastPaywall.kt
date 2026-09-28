@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.premium
 
+import com.orbitara.astrology.ui.components.OrbitaraGlyphs
+
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.animation.*
@@ -8,6 +10,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,6 +32,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
@@ -36,28 +40,123 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.ui.components.OrbitaraAstrolabeMark
 import com.orbitara.astrology.ui.components.iosPressable
+import com.orbitara.astrology.ui.components.sky.EngravedSky
+import com.orbitara.astrology.ui.components.sky.SkyPlacement
+import com.orbitara.astrology.ui.components.sky.SkyPlate
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.utils.*
 import kotlin.math.cos
 import kotlin.math.sin
+import com.orbitara.astrology.data.reports.ReportWriting
+import com.orbitara.astrology.data.reports.WesternCharts
+import com.orbitara.astrology.data.reports.YearFacts
+import com.orbitara.astrology.data.reports.YearProse
+import com.orbitara.astrology.data.reports.YearReportBuilder
+import com.orbitara.astrology.data.reports.toJson
+import com.orbitara.astrology.utils.report.ReportDocument
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** Where the reader's chart and 2027 facts stand while the page opens. */
+private sealed interface YearChartState {
+    data object Loading : YearChartState
+    data object NoBirthDate : YearChartState
+    data object Failed : YearChartState
+    data class Ready(val facts: YearFacts, val birthLabel: String) : YearChartState
+}
+
+/** The personal writing, after purchase. */
+private enum class YearWriting { Idle, Writing, Failed }
 
 /**
- * Full-screen luxury studio for previewing, purchasing, and downloading the
- * 2027 Celestial Year-Ahead Forecast Dossier ($14.99).
+ * The facts block sent to /report-writing, plus a small "reader" object (age, gender, goal,
+ * life score) that the server validates and uses to tailor the writing. Bounds match the
+ * server's validation exactly; anything outside them is left out rather than sent.
+ */
+private fun yearFactsJson(facts: YearFacts, profile: UserProfile): JSONObject {
+    val json = facts.toJson()
+    val reader = JSONObject()
+    // Age during the report's year: stable for the whole report, so the cached writing keeps
+    // matching these facts.
+    profile.birthYear.trim().toIntOrNull()?.let { y ->
+        val age = 2027 - y
+        if (age in 13..110) reader.put("age", age)
+    }
+    profile.gender.trim().take(20).takeIf { it.isNotEmpty() }?.let { reader.put("gender", it) }
+    profile.coreFocus.trim().take(60).takeIf { it.isNotEmpty() }?.let { reader.put("goal", it) }
+    profile.lifeScore.takeIf { it in 0..10 }?.let { reader.put("lifeScore", it) }
+    if (reader.length() > 0) json.put("reader", reader)
+    return json
+}
+
+/**
+ * Preview, purchase and download of "Your 2027".
+ *
+ * Before purchase the document is built from the calculated facts alone and the first
+ * [YearReportBuilder.FREE_PAGES] pages are readable; the rest sit under a cover. After the
+ * receipt, the reader's own writing is fetched from /report-writing (once, then kept on the
+ * device) and the document is rebuilt with it. If the writing is not available the template
+ * document stays, complete and readable, with a quiet retry.
+ *
+ * Colours come from [rememberTodayColors] so the page reads correctly on both canvases. The
+ * price is whatever the store returns; nothing here hardcodes one.
  */
 @Composable
 fun YearForecastPaywall(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val haptic = rememberHapticFeedback()
+    val tc = rememberTodayColors()
+    val isDarkTheme = OrbitaraTheme.colors.isDark
 
     val isUnlocked = SubscriptionManager.hasForecast2027Access
 
-    var selectedStock by remember { mutableStateOf(PosterStock.Ivory) }
+    // Checkout goes through the store; the report unlocks from the receipt, never the tap.
+    val billingManager = SubscriptionManager.billingManager
+    val forecastPackage by billingManager?.forecast2027Package?.collectAsState(initial = null)
+        ?: remember { mutableStateOf(null) }
+    val purchaseState by billingManager?.purchaseState?.collectAsState(initial = BillingManager.PurchaseState())
+        ?: remember { mutableStateOf(BillingManager.PurchaseState()) }
+    val isProcessing = purchaseState.result is PurchaseResult.InProgress &&
+        purchaseState.surface == AnalyticsManager.PaywallSurface.YearForecast
+    val unlockCta = PricingFormatter.ctaWithPrice(
+        "Unlock Your 2027", forecastPackage, null, // no guessed currency before the store answers
+    )
+
+    // Paper follows the app theme until the reader picks one.
+    var selectedStock by remember { mutableStateOf(if (isDarkTheme) PosterStock.Midnight else PosterStock.Ivory) }
     var isDownloading by remember { mutableStateOf(false) }
     var showCelebration by remember { mutableStateOf(false) }
+    var restoreRequested by remember { mutableStateOf(false) }
+
+    ReportRestoreFeedback(
+        restoreRequested = restoreRequested,
+        onFinished = { restoreRequested = false },
+    )
+
+    // Celebrate the receipt, not the tap; say plainly when checkout did not go through.
+    LaunchedEffect(purchaseState.result) {
+        if (purchaseState.surface != AnalyticsManager.PaywallSurface.YearForecast) return@LaunchedEffect
+        when (val r = purchaseState.result) {
+            is PurchaseResult.Success -> if (SubscriptionManager.hasForecast2027Access) {
+                showCelebration = true
+                billingManager?.consumePurchaseResult()
+            }
+            is PurchaseResult.Error -> {
+                Toast.makeText(context, r.message, Toast.LENGTH_LONG).show()
+                billingManager?.consumePurchaseResult()
+            }
+            else -> Unit
+        }
+    }
 
     androidx.activity.compose.BackHandler {
         if (showCelebration) {
@@ -67,71 +166,137 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
         }
     }
 
-    // Resolve user profile & chart
+    // ── The reader's chart and their 2027 facts (Western zodiac, calculated on the phone) ──
     val userProfile = remember { UserManager.loadProfile(context) ?: UserProfile() }
-    var natalChart by remember {
-        mutableStateOf(
-            ChartCacheManager.getChart(context, userProfile) ?: NatalChartData()
-        )
+    val chartState by produceState<YearChartState>(initialValue = YearChartState.Loading, userProfile) {
+        val chart = runCatching { WesternCharts.castProfile(userProfile) }.getOrNull()
+        value = if (chart == null) {
+            YearChartState.NoBirthDate
+        } else {
+            val facts = withContext(Dispatchers.Default) {
+                runCatching { YearForecastPrintRenderer.facts(chart) }.getOrNull()
+            }
+            if (facts == null) YearChartState.Failed
+            else YearChartState.Ready(facts, YearForecastPrintRenderer.birthLabel(chart, userProfile.birthPlace))
+        }
     }
+    val ready = chartState as? YearChartState.Ready
 
-    LaunchedEffect(userProfile) {
-        if (natalChart.planets.isEmpty()) {
-            natalChart = LocalNatalChart.castForProfile(userProfile)
+    // ── The personal writing (after purchase only) ──
+    var prose by remember { mutableStateOf<YearProse?>(null) }
+    var writing by remember { mutableStateOf(YearWriting.Idle) }
+    var writingAttempt by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(isUnlocked, ready, writingAttempt) {
+        val r = ready ?: return@LaunchedEffect
+        if (!isUnlocked || prose != null) return@LaunchedEffect
+        writing = YearWriting.Writing
+        val factsJson = withContext(Dispatchers.Default) { yearFactsJson(r.facts, userProfile) }
+        var result = withContext(Dispatchers.IO) {
+            ReportWriting.fetch(context, ReportWriting.Kind.YEAR_2027, factsJson)
+        }
+        if (result is ReportWriting.Result.NotEntitled) {
+            // Straight after a purchase the server may not have seen the receipt yet.
+            BackendApiClient.refreshAccountState(reconcilePurchases = true)
+            delay(3_000)
+            result = withContext(Dispatchers.IO) {
+                ReportWriting.fetch(context, ReportWriting.Kind.YEAR_2027, factsJson)
+            }
+        }
+        val outcome = result
+        if (outcome is ReportWriting.Result.Written) {
+            val written = outcome.prose
+            val parsed = withContext(Dispatchers.Default) {
+                runCatching { ReportWriting.parseYear(written) }.getOrNull()
+            }
+            prose = parsed
+            writing = if (parsed != null) YearWriting.Idle else YearWriting.Failed
+        } else {
+            writing = YearWriting.Failed
         }
     }
 
-    // Start with the instant template, then overlay LLM-personalised content
-    var forecastData by remember {
-        mutableStateOf(YearForecast2027Engine.generate(userProfile, natalChart))
+    // ── The document: facts plus writing when there is some, otherwise the template ──
+    val currentProse = prose
+    val doc by produceState<ReportDocument?>(initialValue = null, ready, currentProse) {
+        val r = ready
+        value = if (r == null) null else withContext(Dispatchers.Default) {
+            runCatching { YearForecastPrintRenderer.document(r.facts, currentProse, r.birthLabel) }.getOrNull()
+        }
+    }
+    val docVersion = remember(doc) { doc?.let { System.identityHashCode(it) } ?: 0 }
+
+    val totalPages by produceState(initialValue = 1, doc, selectedStock) {
+        val d = doc ?: return@produceState
+        value = withContext(Dispatchers.Default) {
+            runCatching { YearForecastPrintRenderer.pageCount(d, selectedStock) }.getOrDefault(1)
+        }.coerceAtLeast(1)
     }
 
-    LaunchedEffect(userProfile, natalChart) {
-        if (natalChart.planets.isNotEmpty()) {
-            val personalized = YearForecast2027Engine.generatePersonalized(userProfile, natalChart)
-            forecastData = personalized
+    val pagerState = rememberPagerState(pageCount = { if (doc == null) 1 else totalPages })
+
+    // Rendered pages, per (page, stock, document version). Bounded in bytes: a page is ~2.7 MB.
+    val previewCache = remember {
+        object : android.util.LruCache<String, Bitmap>(40 * 1024 * 1024) {
+            override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
         }
     }
 
-    val pagerState = rememberPagerState(pageCount = { YearForecastPrintRenderer.TOTAL_PAGES })
+    fun saveOrShare(share: Boolean) {
+        val d = doc ?: return
+        if (isDownloading) return
+        isDownloading = true
+        coroutineScope.launch {
+            if (share) {
+                val file = withContext(Dispatchers.IO) {
+                    YearForecastPrintRenderer.exportPdf(context = context, doc = d, stock = selectedStock)
+                }
+                isDownloading = false
+                if (file != null) {
+                    DownloadSaver.share(context = context, file = file, title = "Your 2027")
+                } else {
+                    Toast.makeText(context, "Couldn't prepare the PDF. Please try again.", Toast.LENGTH_LONG).show()
+                }
+            } else {
+                val res = withContext(Dispatchers.IO) {
+                    YearForecastPrintRenderer.downloadPdf(context = context, doc = d, stock = selectedStock)
+                }
+                isDownloading = false
+                when (res) {
+                    is SaveResult.Saved -> {
+                        haptic.play(HapticFeedbackType.Success)
+                        Toast.makeText(context, "Saved to Downloads: ${res.displayName}", Toast.LENGTH_LONG).show()
+                    }
+                    is SaveResult.NeedsShareFallback -> {
+                        DownloadSaver.share(context, res.file, title = "Your 2027")
+                    }
+                    is SaveResult.Failed -> {
+                        Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
 
-    // Page titles for preview indicators (28 pages)
-    val pageTitles = listOf(
-        "Cover & Solar Return",
-        "Your 2027 at a Glance",
-        "The Big Theme of Your Year",
-        "What You're Growing Into",
-        "What to Leave Behind",
-        "Your Personal Priorities",
-        "Love & Relationships",
-        "Career, Vocation & Purpose",
-        "Money, Resources & Planning",
-        "Your Energy & Pace",
-        "January: The Winter Threshold",
-        "February: The Eclipse Awakening",
-        "March: The Vernal Spark",
-        "April: The Aries Crucible",
-        "May: The Taurus Sanctuary",
-        "June: Solstice Elevation",
-        "July: The Leo Ingress",
-        "August: The Great Eclipse",
-        "September: The Virgo Discernment",
-        "October: The Libra Mirror",
-        "November: The Scorpio Alchemy",
-        "December: Solstice Culmination",
-        "2027 Chronos Calendar Matrix",
-        "When to Push / When to Pause",
-        "Actionable Quarterly Checklists",
-        "Your Three Biggest Opportunities",
-        "What to Watch: The Four Traps",
-        "Year in Review & Sovereign Seal"
-    )
+    // The reader's own constellation, engraved and quiet behind the pages.
+    val skyPlate = remember(userProfile) {
+        userProfile.zodiacSign?.name?.let { SkyPlate.forSign(it) } ?: SkyPlate.ARGO
+    }
+    val firstName = remember(userProfile) {
+        userProfile.name.trim().substringBefore(' ').takeIf { it.isNotBlank() }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(OrbitaraTheme.colors.canvas)
     ) {
+        EngravedSky(
+            plate = skyPlate,
+            placement = SkyPlacement.HeaderEnd,
+            intensity = 0.45f
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -152,77 +317,119 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                     },
                     modifier = Modifier
                         .size(40.dp)
-                        .background(OrbitaraTheme.colors.cardElevated.copy(alpha = 0.8f), CircleShape)
+                        .border(0.8.dp, tc.hairline, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
-                        tint = OrbitaraTheme.colors.textPrimary
+                        tint = tc.ink,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
 
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    TodayEyebrow(text = if (firstName != null) "Written for $firstName" else "Year ahead")
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "2027 CELESTIAL DOSSIER",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            letterSpacing = 2.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AccentGold
-                        )
+                        text = "Your 2027",
+                        style = MaterialTheme.typography.serifDisplayMedium.copy(
+                            fontSize = 22.sp,
+                            lineHeight = 26.sp
+                        ),
+                        color = tc.ink,
+                        maxLines = 1
                     )
-                    Text(
-                        text = "28-Page Master Annual Guide",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = OrbitaraTheme.colors.textSecondary
+                    // The reader's Sun, from their own chart.
+                    val sunLine = ready?.facts?.chart?.sun?.sign
+                    if (sunLine != null) {
+                        Text(
+                            text = "$sunLine Sun · read from your chart",
+                            style = TodayCaption.copy(fontSize = 12.sp),
+                            color = tc.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                    )
+                    }
                 }
 
-                // Paper Stock Toggle (Ivory vs Midnight)
+                // Paper: light or dark stock for the PDF.
                 Row(
                     modifier = Modifier
-                        .background(OrbitaraTheme.colors.cardElevated, RoundedCornerShape(20.dp))
+                        .border(0.8.dp, tc.hairline, RoundedCornerShape(20.dp))
                         .padding(3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (selectedStock == PosterStock.Ivory) AccentGold else Color.Transparent)
-                            .clickable {
-                                haptic.play(HapticFeedbackType.Selection)
-                                selectedStock = PosterStock.Ivory
-                            }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text = "Ivory",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = if (selectedStock == PosterStock.Ivory) Color(0xFF14140F) else OrbitaraTheme.colors.textSecondary
+                    listOf(PosterStock.Ivory to "Light", PosterStock.Midnight to "Dark").forEach { (stock, label) ->
+                        val selected = selectedStock == stock
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (selected) tc.primaryFill else Color.Transparent)
+                                .clickable {
+                                    if (!selected) {
+                                        haptic.play(HapticFeedbackType.Selection)
+                                        selectedStock = stock
+                                    }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (selected) tc.primaryInk else tc.inkSecondary
+                                )
                             )
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (selectedStock == PosterStock.Midnight) AccentGold else Color.Transparent)
-                            .clickable {
-                                haptic.play(HapticFeedbackType.Selection)
-                                selectedStock = PosterStock.Midnight
-                            }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text = "Midnight",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = if (selectedStock == PosterStock.Midnight) Color(0xFF14140F) else OrbitaraTheme.colors.textSecondary
-                            )
-                        )
+                        }
                     }
                 }
             }
+
+            when (chartState) {
+                YearChartState.NoBirthDate, YearChartState.Failed -> {
+                    val noDate = chartState == YearChartState.NoBirthDate
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 28.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = if (noDate) "Add your birth date" else "Your 2027 couldn't be worked out",
+                            style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 22.sp, lineHeight = 28.sp),
+                            color = tc.ink,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = if (noDate) {
+                                "Your 2027 is worked out from your own birth chart. Add your birth date " +
+                                    "in your profile, then open this page again."
+                            } else {
+                                "Something went wrong while calculating your year. Close this page and " +
+                                    "open it again."
+                            },
+                            style = TodayBody,
+                            color = tc.inkSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(20.dp))
+                        TodaySecondaryPill(
+                            text = "Close",
+                            onClick = onDismiss,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                else -> {
 
             // ── Swipeable Page Carousel ──
             HorizontalPager(
@@ -234,111 +441,137 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                 pageSpacing = 16.dp
             ) { pageIdx ->
                 val pageNum = pageIdx + 1
-                val isPageLocked = !isUnlocked && pageNum > 1
+                val isPageLocked = !isUnlocked && pageNum > YearReportBuilder.FREE_PAGES
+                val pageDoc = doc
+                val cacheKey = "${pageNum}_${selectedStock.name}_$docVersion"
 
-                // Render page bitmap proof asynchronously
-                var previewBitmap by remember(pageNum, selectedStock) { mutableStateOf<Bitmap?>(null) }
-                LaunchedEffect(pageNum, selectedStock) {
-                    withContext(Dispatchers.Default) {
-                        previewBitmap = YearForecastPrintRenderer.renderPreview(
-                            data = forecastData,
-                            stock = selectedStock,
-                            widthPx = 720,
-                            pageNumber = pageNum
-                        )
+                var previewBitmap by remember(cacheKey) { mutableStateOf<Bitmap?>(previewCache.get(cacheKey)) }
+                LaunchedEffect(cacheKey, pageDoc) {
+                    if (previewBitmap != null || pageDoc == null) return@LaunchedEffect
+                    val stock = selectedStock
+                    val rendered = withContext(Dispatchers.Default) {
+                        runCatching {
+                            YearForecastPrintRenderer.renderPreview(
+                                doc = pageDoc,
+                                stock = stock,
+                                widthPx = 720,
+                                pageNumber = pageNum
+                            )
+                        }.getOrNull()
+                    }
+                    if (rendered != null) {
+                        previewCache.put(cacheKey, rendered)
+                        previewBitmap = rendered
                     }
                 }
 
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(selectedStock.paper))
-                        .border(1.dp, Color(selectedStock.accent).copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    val currentPreview = previewBitmap
-                    if (currentPreview != null) {
-                        Image(
-                            bitmap = currentPreview.asImageBitmap(),
-                            contentDescription = pageTitles.getOrElse(pageIdx) { "Forecast Page ${pageIdx + 1}" },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .then(if (isPageLocked) Modifier.blur(14.dp) else Modifier),
-                            contentScale = ContentScale.Fit
-                        )
-                    } else {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = AccentGold, modifier = Modifier.size(32.dp))
+                    Box(
+                        modifier = Modifier
+                            .aspectRatio(612f / 792f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(selectedStock.paper))
+                            .border(0.8.dp, tc.hairline, RoundedCornerShape(16.dp))
+                    ) {
+                        val currentPreview = previewBitmap
+                        if (currentPreview != null) {
+                            Image(
+                                bitmap = currentPreview.asImageBitmap(),
+                                contentDescription = "Page $pageNum of your 2027",
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .then(if (isPageLocked) Modifier.blur(14.dp) else Modifier),
+                                contentScale = ContentScale.Fit
+                            )
+                        } else {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = tc.gold, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                            }
                         }
-                    }
 
-                    // Frosted Lock Overlay for pages 2..20 when locked
-                    if (isPageLocked) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color.Black.copy(alpha = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) 0.94f else 0.40f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.padding(24.dp)
+                        // Locked pages sit under a canvas-coloured veil. It is near-opaque below
+                        // API 31, where Modifier.blur does nothing and the page would otherwise show.
+                        if (isPageLocked) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        OrbitaraTheme.colors.canvas.copy(
+                                            alpha = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) 0.96f else 0.78f
+                                        )
+                                    ),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(54.dp)
-                                        .background(
-                                            Brush.radialGradient(listOf(AccentGold, AccentGold.copy(alpha = 0.75f))),
-                                            CircleShape
-                                        ),
-                                    contentAlignment = Alignment.Center
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(24.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Lock,
-                                        contentDescription = "Locked",
-                                        tint = Color(0xFF14140F),
-                                        modifier = Modifier.size(26.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .border(0.8.dp, tc.gold.copy(alpha = 0.6f), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Lock,
+                                            contentDescription = null,
+                                            tint = tc.gold,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                    Text(
+                                        text = "The rest of your year is here",
+                                        style = TodayBody.copy(fontWeight = FontWeight.SemiBold),
+                                        color = tc.ink,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Page $pageNum of $totalPages",
+                                        style = TodayCaption,
+                                        color = tc.inkSecondary,
+                                        textAlign = TextAlign.Center
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(14.dp))
+                            }
+                        }
+
+                        if (!isUnlocked && !isPageLocked && pageDoc != null) {
+                            ReportFreePageTag(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(12.dp)
+                            )
+                        }
+
+                        // Page number, bottom-right
+                        if (pageDoc != null) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(12.dp)
+                                    .background(OrbitaraTheme.colors.canvas.copy(alpha = 0.88f), RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
                                 Text(
-                                    text = pageTitles.getOrElse(pageIdx) { "Forecast Page ${pageIdx + 1}" },
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Page $pageNum of ${YearForecastPrintRenderer.TOTAL_PAGES} • Archival Vector Document",
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        color = Color.White.copy(alpha = 0.8f)
-                                    ),
-                                    textAlign = TextAlign.Center
+                                    text = "$pageNum / $totalPages",
+                                    style = TodayCaption.copy(fontSize = 11.sp),
+                                    color = tc.inkSecondary
                                 )
                             }
                         }
-                    }
-
-                    // Page tag pill bottom-right
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(12.dp)
-                            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "${pageNum}/${YearForecastPrintRenderer.TOTAL_PAGES}",
-                            style = MaterialTheme.typography.labelSmall.copy(color = Color.White)
-                        )
                     }
                 }
             }
 
             // Carousel Progress Track
+            val pagesShown = if (doc == null) 1 else totalPages
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -346,9 +579,9 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Page ${pagerState.currentPage + 1} of ${YearForecastPrintRenderer.TOTAL_PAGES}  •  ${pageTitles.getOrElse(pagerState.currentPage) { "Forecast" }}",
+                    text = "Page ${pagerState.currentPage + 1} of $pagesShown",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        color = OrbitaraTheme.colors.textSecondary,
+                        color = tc.inkSecondary,
                         letterSpacing = 0.5.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -359,186 +592,281 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                         .width(180.dp)
                         .height(3.dp)
                         .clip(RoundedCornerShape(1.5.dp))
-                        .background(OrbitaraTheme.colors.cardElevated)
+                        .background(tc.hairline)
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(fraction = (pagerState.currentPage + 1).toFloat() / YearForecastPrintRenderer.TOTAL_PAGES)
+                            .fillMaxWidth(fraction = ((pagerState.currentPage + 1).toFloat() / pagesShown).coerceIn(0f, 1f))
                             .fillMaxHeight()
-                            .background(AccentGold)
+                            .background(tc.gold)
                     )
                 }
             }
 
-            // ── Floating Bottom Action Card ──
-            LiquidGlassCard(
+            // ── Bottom action area ──
+            TodayHairline()
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 20.dp)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 14.dp, bottom = 8.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (!isUnlocked) {
-                        // Value props
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            ValuePill("28 Pages", "Master Guide")
-                            ValuePill("12 Months", "11 Insights Each")
-                            ValuePill("Chronos", "Eclipse Matrix")
-                            ValuePill("Quarterly", "Action Checklists")
+                        // Three real computed facts from the reader's chart as the hook
+                        fun ord(n: Int): String = when (n) { 1 -> "1st"; 2 -> "2nd"; 3 -> "3rd"; else -> "${n}th" }
+                        val factsList = buildList {
+                            val jup = ready?.facts?.jupiter?.firstOrNull()
+                            if (jup != null) {
+                                val monthStr = jup.from?.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.getDefault()))
+                                val timing = if (monthStr != null) "in $monthStr" else "in 2027"
+                                add("Jupiter enters your ${ord(jup.house)} house (${jup.sign}) $timing")
+                            }
+                            val sat = ready?.facts?.saturn?.firstOrNull()
+                            if (sat != null) {
+                                add("Saturn grounds your ${ord(sat.house)} house in ${sat.sign}")
+                            }
+                            val firstHit = ready?.facts?.yearHits?.minByOrNull { it.date }
+                            if (firstHit != null) {
+                                val hitDate = firstHit.date.format(
+                                    java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.getDefault())
+                                )
+                                add("${firstHit.label.replaceFirstChar { it.uppercase() }}, exact on $hitDate")
+                            } else {
+                                val ecl = ready?.facts?.eclipses?.firstOrNull()
+                                if (ecl != null) {
+                                    val eclDate = ecl.date.format(
+                                        java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.getDefault())
+                                    )
+                                    add("Eclipse in your ${ord(ecl.house)} house (${ecl.sign}) on $eclDate")
+                                }
+                            }
+                        }
+
+                        if (factsList.isNotEmpty()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(tc.primaryFill.copy(alpha = 0.08f))
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.Start,
+                            ) {
+                                Text(
+                                    text = "READ FROM YOUR 2027 SKY",
+                                    style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
+                                    color = tc.gold,
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                factsList.take(3).forEach { fact ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                        verticalAlignment = Alignment.Top,
+                                    ) {
+                                        Text(
+                                            text = "•",
+                                            style = TodayBody.copy(fontWeight = FontWeight.Bold),
+                                            color = tc.gold,
+                                            modifier = Modifier.padding(end = 8.dp),
+                                        )
+                                        Text(
+                                            text = fact,
+                                            style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                                            color = tc.ink,
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+                        Text(
+                            text = "Twelve months read for you, each with its best and gentler days, the " +
+                                "year's turning points, and a letter written to you. Worked out from " +
+                                "your chart and the real 2027 sky.",
+                            style = TodayCaption,
+                            color = tc.inkSecondary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (doc != null && totalPages > 1) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "$totalPages-page PDF · the first ${YearReportBuilder.FREE_PAGES} pages are free to read",
+                                style = TodayCaption.copy(fontSize = 12.sp),
+                                color = tc.inkMuted,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // High-converting gold unlock CTA
+                        // The one primary action: solid ivory on dark, obsidian on light.
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(56.dp)
-                                .clip(RoundedCornerShape(28.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            Color(0xFFF6E7C4),
-                                            Color(0xFFD4AF37),
-                                            Color(0xFFC09B38)
-                                        )
-                                    )
-                                )
+                                .height(52.dp)
+                                .clip(RoundedCornerShape(26.dp))
+                                .background(tc.primaryFill)
                                 .iosPressable {
-                                    haptic.play(HapticFeedbackType.Success)
-                                    SubscriptionManager.unlockForecast2027(context)
-                                    showCelebration = true
+                                    if (isProcessing) return@iosPressable
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    billingManager?.purchaseForecast2027()
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Stars,
-                                    contentDescription = null,
-                                    tint = Color(0xFF14140F),
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Unlock 2027 Dossier • $14.99",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        color = Color(0xFF14140F),
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.3.sp
+                            Text(
+                                text = if (isProcessing) "Opening checkout…" else unlockCta,
+                                style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+                                color = tc.primaryInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "One-time purchase. Yours to keep as a PDF.",
+                            style = TodayCaption.copy(fontSize = 12.sp),
+                            color = tc.inkMuted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        ReportLegalRow(
+                            onRestore = {
+                                haptic.play(HapticFeedbackType.Light)
+                                restoreRequested = true
+                                billingManager?.restorePurchases()
+                            },
+                            restoreEnabled = !isProcessing
+                        )
+                    } else {
+                        when (writing) {
+                            YearWriting.Writing -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    CircularProgressIndicator(color = tc.gold, strokeWidth = 1.5.dp, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = "Writing your year… this takes about a minute",
+                                        style = TodayCaption,
+                                        color = tc.inkSecondary
                                     )
+                                }
+                                Spacer(modifier = Modifier.height(14.dp))
+                            }
+                            YearWriting.Failed -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Your personal writing isn't ready yet",
+                                        style = TodayCaption,
+                                        color = tc.inkSecondary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = "Try again",
+                                        style = TodayCaption.copy(fontWeight = FontWeight.SemiBold),
+                                        color = tc.gold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                haptic.play(HapticFeedbackType.Light)
+                                                writingAttempt++
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
+                            YearWriting.Idle -> {
+                                Text(
+                                    text = "Your 2027 is ready",
+                                    style = MaterialTheme.typography.serifDisplayMedium.copy(
+                                        fontSize = 22.sp,
+                                        lineHeight = 28.sp
+                                    ),
+                                    color = tc.ink,
+                                    textAlign = TextAlign.Center
                                 )
+                                Spacer(modifier = Modifier.height(14.dp))
                             }
                         }
-                    } else {
-                        // Unlocked State: Direct Download & Share actions
-                        Text(
-                            text = "• 2027 Dossier Unlocked & Ready",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = AccentGold
-                            )
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
 
+                        // Hold the PDF while the writing is on its way, so nobody saves the
+                        // template copy thinking it is the finished report.
+                        val canSave = doc != null && writing != YearWriting.Writing
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            // Download Button
                             Button(
                                 onClick = {
-                                    if (isDownloading) return@Button
-                                    isDownloading = true
                                     haptic.play(HapticFeedbackType.Light)
-                                    coroutineScope.launch {
-                                        val res = withContext(Dispatchers.IO) {
-                                            YearForecastPrintRenderer.downloadPdf(
-                                                context = context,
-                                                data = forecastData,
-                                                stock = selectedStock
-                                            )
-                                        }
-                                        isDownloading = false
-                                        when (res) {
-                                            is SaveResult.Saved -> {
-                                                haptic.play(HapticFeedbackType.Success)
-                                                Toast.makeText(context, "Saved to Downloads: ${res.displayName}", Toast.LENGTH_LONG).show()
-                                            }
-                                            is SaveResult.NeedsShareFallback -> {
-                                                DownloadSaver.share(context, res.file, title = "2027 Celestial Year-Ahead Dossier")
-                                            }
-                                            is SaveResult.Failed -> {
-                                                Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
-                                            }
-                                        }
-                                    }
+                                    saveOrShare(share = false)
                                 },
+                                enabled = canSave,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(52.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentGold),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = tc.primaryFill,
+                                    contentColor = tc.primaryInk,
+                                    disabledContainerColor = tc.primaryFill.copy(alpha = 0.4f),
+                                    disabledContentColor = tc.primaryInk.copy(alpha = 0.7f)
+                                ),
                                 shape = RoundedCornerShape(26.dp)
                             ) {
                                 if (isDownloading) {
-                                    CircularProgressIndicator(color = Color(0xFF14140F), modifier = Modifier.size(20.dp))
+                                    CircularProgressIndicator(color = tc.primaryInk, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                                 } else {
-                                    Icon(imageVector = Icons.Rounded.Download, contentDescription = null, tint = Color(0xFF14140F))
+                                    Icon(imageVector = Icons.Rounded.Download, contentDescription = null, tint = tc.primaryInk, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Download PDF", color = Color(0xFF14140F), fontWeight = FontWeight.Bold)
+                                    Text("Download PDF", color = tc.primaryInk, fontWeight = FontWeight.SemiBold)
                                 }
                             }
 
-                            // Share Button
                             OutlinedButton(
                                 onClick = {
                                     haptic.play(HapticFeedbackType.Light)
-                                    coroutineScope.launch {
-                                        val file = withContext(Dispatchers.IO) {
-                                            YearForecastPrintRenderer.exportPdf(
-                                                context = context,
-                                                data = forecastData,
-                                                stock = selectedStock
-                                            )
-                                        }
-                                        if (file != null) {
-                                            DownloadSaver.share(
-                                                context = context,
-                                                file = file,
-                                                title = "2027 Celestial Year-Ahead Dossier"
-                                            )
-                                        }
-                                    }
+                                    saveOrShare(share = true)
                                 },
+                                enabled = canSave,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(52.dp),
                                 shape = RoundedCornerShape(26.dp),
-                                border = BorderStroke(1.2.dp, AccentGold)
+                                border = BorderStroke(0.8.dp, tc.hairline)
                             ) {
-                                Icon(imageVector = Icons.Rounded.Share, contentDescription = null, tint = AccentGold)
+                                Icon(imageVector = Icons.Rounded.Share, contentDescription = null, tint = tc.ink, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Share", color = AccentGold, fontWeight = FontWeight.Bold)
+                                Text("Share", color = tc.ink, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
                 }
             }
+                }
+            }
         }
 
-        // ── Grand Celestial Celebration Overlay ──
+        // ── Purchase confirmation (shown only after a receipt) ──
         AnimatedVisibility(
             visible = showCelebration,
-            enter = fadeIn(tween(400)) + scaleIn(initialScale = 0.93f, animationSpec = tween(400, easing = FastOutSlowInEasing)),
-            exit = fadeOut(tween(280)) + scaleOut(targetScale = 0.95f, animationSpec = tween(280))
+            enter = fadeIn(tween(320)),
+            exit = fadeOut(tween(240))
         ) {
             YearForecastCelebrationOverlay(
                 onExplore = {
@@ -551,30 +879,10 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                 onDownload = {
                     haptic.play(HapticFeedbackType.Light)
                     showCelebration = false
-                    if (!isDownloading) {
-                        isDownloading = true
-                        coroutineScope.launch {
-                            val res = withContext(Dispatchers.IO) {
-                                YearForecastPrintRenderer.downloadPdf(
-                                    context = context,
-                                    data = forecastData,
-                                    stock = selectedStock
-                                )
-                            }
-                            isDownloading = false
-                            when (res) {
-                                is SaveResult.Saved -> {
-                                    haptic.play(HapticFeedbackType.Success)
-                                    Toast.makeText(context, "Saved to Downloads: ${res.displayName}", Toast.LENGTH_LONG).show()
-                                }
-                                is SaveResult.NeedsShareFallback -> {
-                                    DownloadSaver.share(context, res.file, title = "2027 Celestial Year-Ahead Dossier")
-                                }
-                                is SaveResult.Failed -> {
-                                    Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        }
+                    if (writing == YearWriting.Writing) {
+                        Toast.makeText(context, "Your year is still being written. Save it in a minute.", Toast.LENGTH_LONG).show()
+                    } else {
+                        saveOrShare(share = false)
                     }
                 }
             )
@@ -587,292 +895,128 @@ private fun YearForecastCelebrationOverlay(
     onExplore: () -> Unit,
     onDownload: () -> Unit,
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "celebration_pulse")
-    val ringPulse by infiniteTransition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 1.65f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ring_pulse"
-    )
-    val ringAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.7f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ring_alpha"
-    )
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(14000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "halo_rotation"
-    )
-
+    val tc = rememberTodayColors()
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xF50A090E))
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        contentAlignment = Alignment.Center
+            .background(OrbitaraTheme.colors.canvas)
+            // Take the taps so nothing underneath can be pressed through the overlay.
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {}
+            )
     ) {
-        // Celestial Canvas Background with Pulse Rings & Starburst
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width / 2f, size.height * 0.28f)
-            val maxRadius = size.width * 0.45f
+        EngravedSky(
+            plate = SkyPlate.ARGO,
+            placement = SkyPlacement.HeaderEnd,
+            intensity = 0.6f
+        )
 
-            // Golden cosmic aura
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        StardustGold.copy(alpha = 0.22f),
-                        Color(0xFF2E1A47).copy(alpha = 0.32f),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = maxRadius * 1.8f
-                ),
-                center = center,
-                radius = maxRadius * 1.8f
-            )
-
-            // Expanding celebration rings
-            drawCircle(
-                color = StardustGold.copy(alpha = ringAlpha * 0.65f),
-                radius = maxRadius * ringPulse,
-                center = center,
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-            )
-            drawCircle(
-                color = AccentIvory.copy(alpha = ringAlpha * 0.45f),
-                radius = maxRadius * (ringPulse * 0.75f),
-                center = center,
-                style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
-            )
-
-            // Starburst Orbiting Dots
-            for (i in 0 until 12) {
-                val angle = Math.toRadians((i * 30.0 + rotation))
-                val dotRadius = maxRadius * 0.82f
-                val dx = center.x + dotRadius * cos(angle).toFloat()
-                val dy = center.y + dotRadius * sin(angle).toFloat()
-                drawCircle(
-                    color = StardustGold.copy(alpha = 0.6f),
-                    radius = 2.5.dp.toPx(),
-                    center = Offset(dx, dy)
-                )
-            }
-        }
-
-        // Foreground Content
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 28.dp)
         ) {
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(96.dp))
 
-            // Central Seal Emblem: Orbitara Astrolabe Mark
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                OrbitaraAstrolabeMark(
-                    modifier = Modifier.size(76.dp),
-                    size = 76.dp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Eyebrow Tag
-            Text(
-                text = "• ASTRONOMICAL RETURN SEALED •",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    letterSpacing = 2.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AccentGold
-                )
+            Icon(
+                imageVector = OrbitaraGlyphs.Orbit,
+                contentDescription = null,
+                tint = tc.gold,
+                modifier = Modifier.size(28.dp)
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Main Title
-            Text(
-                text = "Your 2027 Master Guide",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = AccentIvory
-                ),
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(18.dp))
+            TodayEyebrow(text = "Purchase complete")
+            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = "Your complete 28-page master annual guide is ready. Take your time with it — it contains dedicated monthly playbooks, quarterly decision timing, and strategic opportunity frontiers.",
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = AccentIvoryMuted,
-                    lineHeight = 20.sp
-                ),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 8.dp)
+                text = "Your 2027 is ready",
+                style = MaterialTheme.typography.serifDisplayMedium,
+                color = tc.ink
             )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Features Card
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    CelebrationFeatureRow(
-                        title = "28-Page Master Annual Guide",
-                        desc = "300 DPI vector typography, Solar Return Mandala & Chronos Matrix"
-                    )
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 0.8.dp)
-                    CelebrationFeatureRow(
-                        title = "Dedicated 12 Monthly Guides",
-                        desc = "11 Practical elements per month: focus, love, career, and practical moves"
-                    )
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 0.8.dp)
-                    CelebrationFeatureRow(
-                        title = "Quarterly Actionable Compass",
-                        desc = "Checklists for Q1-Q4, when to push/pause, and 4 subtle traps to avoid"
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            // Primary CTA: Read Your 2027 Guide
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                Color(0xFFF6E7C4),
-                                Color(0xFFD4AF37),
-                                Color(0xFFC09B38)
-                            )
-                        )
-                    )
-                    .iosPressable { onExplore() },
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                        contentDescription = null,
-                        tint = Color(0xFF14140F),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Read Your 2027 Guide",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            color = Color(0xFF14140F),
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.3.sp
-                        )
-                    )
-                }
-            }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Secondary CTA: Save PDF
-            OutlinedButton(
-                onClick = onDownload,
+            Text(
+                text = "Every date in it was calculated from the real sky and your birth chart. " +
+                    "Take it a month at a time.",
+                style = TodayBody,
+                color = tc.inkSecondary
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            TodayHairline()
+            CelebrationFeatureRow(
+                title = "What happens in 2027",
+                desc = "The ingresses, retrograde windows and eclipses, each with its date"
+            )
+            TodayHairline()
+            CelebrationFeatureRow(
+                title = "Twelve months, read for you",
+                desc = "What each month is good for, and what to do with it"
+            )
+            TodayHairline()
+            CelebrationFeatureRow(
+                title = "Priorities and checkpoints",
+                desc = "Three priorities in order, four checkpoints, and what to watch for"
+            )
+            TodayHairline()
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(26.dp),
-                border = BorderStroke(1.2.dp, AccentGold)
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(tc.primaryFill)
+                    .iosPressable { onExplore() },
+                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Download,
-                    contentDescription = null,
-                    tint = AccentGold,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Save PDF",
-                    color = AccentGold,
-                    fontWeight = FontWeight.Bold
+                    text = "Read your 2027",
+                    style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+                    color = tc.primaryInk
                 )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            TodaySecondaryPill(
+                text = "Save PDF",
+                onClick = onDownload,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
 private fun CelebrationFeatureRow(title: String, desc: String) {
-    Row(verticalAlignment = Alignment.Top) {
+    val tc = rememberTodayColors()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 14.dp)
+    ) {
         Text(
-            text = "•",
-            color = AccentGold,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+            text = title,
+            style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
+            color = tc.ink
         )
-        Spacer(modifier = Modifier.width(10.dp))
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = AccentIvory
-                )
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = desc,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = AccentIvoryMuted,
-                    fontSize = 12.sp
-                )
-            )
-        }
-    }
-}
-
-@Composable
-private fun ValuePill(top: String, sub: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
-            text = top,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.Bold,
-                color = AccentGold
-            )
-        )
-        Text(
-            text = sub,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.sp,
-                color = OrbitaraTheme.colors.textSecondary
-            )
+            text = desc,
+            style = TodayCaption,
+            color = tc.inkSecondary
         )
     }
 }

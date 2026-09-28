@@ -45,6 +45,8 @@ module.exports = {
   COMPATIBILITY_PRODUCT: 'orbitara_compatibility_report',
   FORECAST_2027_PRODUCT: 'orbitara_forecast_2027',
   NATAL_CHART_PRODUCT: 'orbitara_natal_chart_lifetime',
+  // Consumable: one extra change of "your person" beyond the free 2 per rolling 15 days.
+  PARTNER_CHANGE_PRODUCT: 'orbitara_partner_change',
 
   // ───────────────────────────────────────────────────────────────────────────
   //  REMOVED: PREMIUM_COMPATIBILITY_REPORTS: 2, // Included with Pro

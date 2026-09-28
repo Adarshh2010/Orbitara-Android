@@ -84,13 +84,7 @@ object ReportPdfRenderer {
                     page.widthPt.toInt(), page.heightPt.toInt(), pageNumber,
                 ).create()
                 val pdfPage = pdf.startPage(info)
-                val canvas = pdfPage.canvas
-                canvas.drawColor(theme.paper)
-                drawRunningHeader(canvas, theme, doc)
-                for (p in laid.placements) {
-                    p.block.draw(canvas, theme, p.x, p.y, p.width)
-                }
-                drawFolio(canvas, theme, pageNumber, pages.size + 1)
+                drawBodyPage(pdfPage.canvas, theme, doc, laid, pageNumber, pages.size + 2)
                 pdf.finishPage(pdfPage)
             }
 
@@ -132,11 +126,11 @@ object ReportPdfRenderer {
         val pages = flowBlocks(theme, doc.toBlocks())
         val laid = pages.getOrNull(pageNumber - 2)
         if (laid != null) {
-            drawRunningHeader(canvas, theme, doc)
-            for (p in laid.placements) p.block.draw(canvas, theme, p.x, p.y, p.width)
-            drawFolio(canvas, theme, pageNumber, pages.size + 2)
+            drawBodyPage(canvas, theme, doc, laid, pageNumber, pages.size + 2)
         } else if (pageNumber == pages.size + 2) {
             drawColophon(canvas, doc, theme, pageNumber, pages.size + 2)
+        } else {
+            ReportArt.drawPaper(canvas, theme)
         }
         return bmp
     }
@@ -147,58 +141,212 @@ object ReportPdfRenderer {
 
     // ── Page furniture ────────────────────────────────────────────────────────
 
+    /**
+     * One flowed page, identical for the PDF and the preview bitmap: paper, running header,
+     * engraving plates (first, so they sit behind the text), content, folio.
+     */
+    private fun drawBodyPage(
+        canvas: Canvas,
+        theme: ReportTheme,
+        doc: ReportDocument,
+        laid: LaidOutPage,
+        pageNumber: Int,
+        total: Int,
+    ) {
+        ReportArt.drawPaper(canvas, theme)
+        for (p in laid.placements) {
+            if (p.block is Block.Plate) p.block.draw(canvas, theme, p.x, p.y, p.width)
+        }
+        drawRunningHeader(canvas, theme, doc)
+        for (p in laid.placements) {
+            if (p.block !is Block.Plate) p.block.draw(canvas, theme, p.x, p.y, p.width)
+        }
+        drawFolio(canvas, theme, pageNumber, total)
+    }
+
     private fun writeCoverPage(pdf: PdfDocument, doc: ReportDocument, theme: ReportTheme) {
         val info = PdfDocument.PageInfo.Builder(
             theme.page.widthPt.toInt(), theme.page.heightPt.toInt(), 1,
         ).create()
         val p = pdf.startPage(info)
-        p.canvas.drawColor(theme.paper)
         drawCover(p.canvas, doc, theme)
         pdf.finishPage(p)
     }
 
+    /**
+     * The cover, composed as a printed title page: everything centred on the measure, the
+     * reader's engraving as the hero, and the facts set small and quiet beneath it.
+     *
+     * Laid out from both ends — the title block from the top, the subject, facts, wordmark and
+     * frame note from the bottom — and the plate is fitted into whatever is left between them,
+     * so a long title or a Compact page shrinks the plate rather than colliding with it.
+     */
     private fun drawCover(canvas: Canvas, doc: ReportDocument, theme: ReportTheme) {
         val page = theme.page
         val w = page.widthPt
         val h = page.heightPt
-        val x = page.margin
+        val cx = w / 2f
+        val measure = page.contentWidth
+        val cover = doc.cover
 
-        if (!theme.onLight) drawStarfield(canvas, theme)
+        ReportArt.drawPaper(canvas, theme)
+        drawFrame(canvas, theme)
 
-        // Rule at the optical top, eyebrow beneath it.
-        var y = h * 0.16f
-        canvas.drawLine(x, y, x + w * 0.14f, y, theme.strokePaint(theme.accentPrimary, 1.6f * page.scale))
-        y += theme.spaceMd + theme.sizeMicro
-        canvas.drawText(doc.cover.eyebrow.uppercase(), x, y, theme.eyebrowPaint())
-
-        // Title.
-        y += theme.spaceXl
-        val titlePaint = theme.paint(theme.sizeDisplay, theme.serif, theme.ink)
-        val titleLines = wrapText(doc.cover.title, titlePaint, page.contentWidth)
-        y = drawLines(canvas, titleLines, x, y, titlePaint, theme.sizeDisplay * 1.16f)
-
-        // Subtitle.
+        // ── Top: eyebrow, title, subtitle ──
+        var y = h * 0.105f
+        val eyebrowP = theme.eyebrowPaint().apply { textAlign = Paint.Align.CENTER }
+        canvas.drawText(cover.eyebrow.uppercase(), cx, y, eyebrowP)
+        y += theme.spaceMd
+        canvas.drawLine(cx - w * 0.04f, y, cx + w * 0.04f, y, theme.strokePaint(theme.accentPrimary, 0.8f * page.scale))
         y += theme.spaceSm
-        val subPaint = theme.paint(theme.sizeSub, theme.serifItalic, theme.subtle)
-        y = drawLines(canvas, wrapText(doc.cover.subtitle, subPaint, page.contentWidth * 0.86f), x, y, subPaint, theme.sizeSub * 1.4f)
 
-        // Subject block, set low so the cover reads as titled rather than centred.
-        y = h * 0.72f
-        canvas.drawLine(x, y, x + page.contentWidth, y, theme.strokePaint())
-        y += theme.spaceMd + theme.sizeLead
-        canvas.drawText(doc.cover.subjectLine, x, y, theme.paint(theme.sizeLead, theme.serifBold, theme.ink))
-        y += theme.spaceSm + theme.sizeSmall
-        canvas.drawText(doc.cover.dateLine, x, y, theme.smallPaint())
+        val titleP = theme.displayPaint(theme.sizeDisplay, theme.ink, Paint.Align.CENTER)
+        val titleLead = theme.sizeDisplay * 1.08f
+        for (line in wrapText(cover.title, titleP, measure * 0.92f)) {
+            y += titleLead
+            canvas.drawText(line, cx, y, titleP)
+        }
 
-        // Frame note. Stating the zodiac system on the cover is a correctness requirement,
-        // not a disclaimer: a sidereal reading presented without its frame silently
-        // contradicts every tropical almanac the reader may check it against.
-        val noteP = theme.paint(theme.sizeMicro, theme.sans, theme.subtle)
-        val noteLines = wrapText(doc.frameNote, noteP, page.contentWidth * 0.82f)
-        var ny = h - page.margin - noteLines.size * theme.sizeMicro * 1.45f
-        ny = drawLines(canvas, noteLines, x, ny, noteP, theme.sizeMicro * 1.45f)
+        if (cover.subtitle.isNotBlank()) {
+            y += theme.spaceSm
+            val subP = theme.paint(theme.sizeLead, theme.serifItalic, theme.subtle, align = Paint.Align.CENTER)
+            for (line in wrapText(cover.subtitle, subP, measure * 0.78f)) {
+                y += theme.sizeLead * 1.45f
+                canvas.drawText(line, cx, y, subP)
+            }
+        }
+        val heroTop = y + theme.spaceLg
 
-        drawMark(canvas, theme, x + page.contentWidth, h * 0.16f)
+        // ── Bottom, upward: frame note, wordmark, stats, subject ──
+        val noteP = theme.paint(theme.sizeMicro, theme.sans, theme.subtle, align = Paint.Align.CENTER)
+        val noteLead = theme.sizeMicro * 1.45f
+        val noteLines = wrapText(doc.frameNote, noteP, measure * 0.80f)
+        val noteBottom = h - page.margin * 0.95f
+        var ny = noteBottom - noteLines.size * noteLead
+        val noteTop = ny
+        for (line in noteLines) {
+            ny += noteLead
+            canvas.drawText(line, cx, ny, noteP)
+        }
+
+        val markBase = noteTop - theme.spaceMd
+        drawMark(canvas, theme, cx, markBase, centred = true)
+
+        var bottom = markBase - theme.sizeMicro - theme.spaceLg
+        val stats = cover.stats.filter { it.first.isNotBlank() || it.second.isNotBlank() }.take(5)
+        if (stats.isNotEmpty()) {
+            val statsH = theme.sizeMicro * 1.2f + theme.spaceXs + theme.sizeSub * 1.15f
+            drawCoverStats(canvas, theme, stats, bottom - statsH, statsH)
+            bottom -= statsH + theme.spaceLg
+        }
+
+        val dateP = theme.paint(theme.sizeSmall, theme.sans, theme.subtle, letterSpacingEm = 0.04f, align = Paint.Align.CENTER)
+        if (cover.dateLine.isNotBlank()) {
+            canvas.drawText(cover.dateLine, cx, bottom, dateP)
+            bottom -= theme.sizeSmall + theme.spaceSm
+        }
+        val nameP = theme.displayPaint(theme.sizeTitle, theme.ink, Paint.Align.CENTER)
+        val nameLines = wrapText(cover.subjectLine, nameP, measure * 0.9f)
+        val nameLead = theme.sizeTitle * 1.12f
+        var nameBase = bottom - (nameLines.size - 1) * nameLead
+        val nameTop = nameBase - theme.sizeTitle
+        for (line in nameLines) {
+            canvas.drawText(line, cx, nameBase, nameP)
+            nameBase += nameLead
+        }
+
+        // ── Hero plate(s), fitted into the space between ──
+        val heroBottom = nameTop - theme.spaceLg
+        drawCoverPlates(canvas, theme, cover.plates, heroTop, heroBottom)
+    }
+
+    /** Fit one centred plate, or a facing pair, into [top]..[bottom]. */
+    private fun drawCoverPlates(canvas: Canvas, theme: ReportTheme, keys: List<String>, top: Float, bottom: Float) {
+        val page = theme.page
+        val room = bottom - top
+        if (room < page.heightPt * 0.08f) return
+        val plates = keys.filter { ReportArt.hasPlate(it) }.take(2)
+        if (plates.isEmpty()) return
+        val alpha = if (theme.onLight) 0.28f else 0.22f
+        val w = page.widthPt
+
+        if (plates.size == 1) {
+            val aspect = ReportArt.plateAspect(plates[0], theme.stock) ?: return
+            var pw = w * 0.70f
+            if (pw * aspect > room) pw = room / aspect
+            val ph = pw * aspect
+            ReportArt.drawPlate(canvas, plates[0], theme.stock, (w - pw) / 2f, top + (room - ph) / 2f, pw, alpha)
+            return
+        }
+
+        val a0 = ReportArt.plateAspect(plates[0], theme.stock)
+        val a1 = ReportArt.plateAspect(plates[1], theme.stock)
+        if (a0 == null || a1 == null) {
+            // One of the pair is missing: a lone plate reads better than a lopsided pair.
+            val k = if (a0 != null) plates[0] else if (a1 != null) plates[1] else return
+            drawCoverPlates(canvas, theme, listOf(k), top, bottom)
+            return
+        }
+        val gap = w * 0.03f
+        var pw = (page.widthPt - page.margin * 1.2f - gap) / 2f
+        val tallest = maxOf(a0, a1)
+        if (pw * tallest > room) pw = room / tallest
+        val left = (w - (pw * 2f + gap)) / 2f
+        val h0 = pw * a0
+        val h1 = pw * a1
+        // Bottom-aligned on a shared baseline, the right-hand plate mirrored so the two face.
+        val base = top + (room + maxOf(h0, h1)) / 2f
+        ReportArt.drawPlate(canvas, plates[0], theme.stock, left, base - h0, pw, alpha)
+        ReportArt.drawPlate(canvas, plates[1], theme.stock, left + pw + gap, base - h1, pw, alpha, mirror = true)
+    }
+
+    /** Label over value, in equal columns separated by hairlines. */
+    private fun drawCoverStats(
+        canvas: Canvas,
+        theme: ReportTheme,
+        stats: List<Pair<String, String>>,
+        top: Float,
+        height: Float,
+    ) {
+        val page = theme.page
+        val total = page.contentWidth * (if (stats.size <= 2) 0.6f else 0.9f)
+        val left = (page.widthPt - total) / 2f
+        val col = total / stats.size
+        val labelP = theme.paint(theme.sizeMicro, theme.sans, theme.subtle, letterSpacingEm = 0.2f, align = Paint.Align.CENTER)
+        val valueSize = if (page == ReportPage.Compact) theme.sizeSub * 0.92f else theme.sizeSub
+        val valueP = theme.displayPaint(valueSize, theme.ink, Paint.Align.CENTER)
+        val hair = theme.strokePaint(theme.rule, 0.6f * page.scale)
+        for ((i, stat) in stats.withIndex()) {
+            val cx = left + col * i + col / 2f
+            val labelBase = top + theme.sizeMicro
+            canvas.drawText(fitText(stat.first.uppercase(), labelP, col - theme.spaceSm), cx, labelBase, labelP)
+            canvas.drawText(
+                fitText(stat.second, valueP, col - theme.spaceSm),
+                cx, labelBase + theme.spaceXs + valueSize * 1.05f, valueP,
+            )
+            if (i > 0) {
+                val lx = left + col * i
+                canvas.drawLine(lx, top - theme.spaceXs, lx, top + height, hair)
+            }
+        }
+    }
+
+    /** Trim [text] with an ellipsis until it fits [room]; cover facts are one line each. */
+    private fun fitText(text: String, paint: Paint, room: Float): String {
+        if (paint.measureText(text) <= room) return text
+        var t = text
+        while (t.length > 1 && paint.measureText("$t…") > room) t = t.dropLast(1)
+        return "${t.trimEnd()}…"
+    }
+
+    /** A single hairline frame inset from the trim, as on a printed title page. */
+    private fun drawFrame(canvas: Canvas, theme: ReportTheme) {
+        val page = theme.page
+        val inset = page.margin * 0.42f
+        canvas.drawRect(
+            inset, inset, page.widthPt - inset, page.heightPt - inset,
+            theme.strokePaint(blend(theme.accentPrimary, theme.paper, 0.45f), 0.6f * page.scale),
+        )
     }
 
     private fun drawRunningHeader(canvas: Canvas, theme: ReportTheme, doc: ReportDocument) {
@@ -240,7 +388,8 @@ object ReportPdfRenderer {
 
     private fun drawColophon(canvas: Canvas, doc: ReportDocument, theme: ReportTheme, number: Int, total: Int) {
         val page = theme.page
-        canvas.drawColor(theme.paper)
+        ReportArt.drawPaper(canvas, theme)
+        drawFrame(canvas, theme)
         drawRunningHeader(canvas, theme, doc)
 
         val x = page.margin
@@ -268,35 +417,36 @@ object ReportPdfRenderer {
         val dp = theme.paint(theme.sizeSmall, theme.serifItalic, theme.subtle)
         y = drawLines(canvas, wrapText(disclaimer, dp, page.contentWidth), x, y, dp, theme.sizeSmall * 1.5f)
 
-        drawMark(canvas, theme, x + page.contentWidth, page.heightPt - page.margin * 1.6f)
+        // A last faint plate in the space that remains, never over the text or the mark.
+        val markY = page.heightPt - page.margin * 1.6f
+        val plateKey = if (ReportArt.plateAspect("lyra", theme.stock) != null) "lyra" else "orion"
+        val aspect = ReportArt.plateAspect(plateKey, theme.stock)
+        if (aspect != null) {
+            val top = y + theme.spaceXl
+            val room = markY - theme.sizeMicro - theme.spaceLg - top
+            var pw = page.contentWidth * 0.46f
+            if (pw * aspect > room) pw = room / aspect
+            if (pw > page.contentWidth * 0.18f) {
+                val ph = pw * aspect
+                ReportArt.drawPlate(
+                    canvas, plateKey, theme.stock, (page.widthPt - pw) / 2f, top + (room - ph) / 2f, pw,
+                    if (theme.onLight) 0.10f else 0.12f,
+                )
+            }
+        }
+
+        drawMark(canvas, theme, x + page.contentWidth, markY)
         drawFolio(canvas, theme, number, total)
     }
 
     // ── Ornament ──────────────────────────────────────────────────────────────
 
-    private fun drawMark(canvas: Canvas, theme: ReportTheme, rightX: Float, y: Float) {
-        val p = theme.paint(theme.sizeMicro, theme.sansBold, theme.accentPrimary, letterSpacingEm = 0.26f)
+    /** The ORBITARA wordmark: right-aligned to [x], or centred on it when [centred]. */
+    private fun drawMark(canvas: Canvas, theme: ReportTheme, x: Float, y: Float, centred: Boolean = false) {
+        val p = theme.paint(theme.sizeMicro * 1.1f, theme.display, theme.accentPrimary, letterSpacingEm = 0.42f)
         val label = "ORBITARA"
-        canvas.drawText(label, rightX - p.measureText(label), y, p)
-    }
-
-    /**
-     * Faint deterministic starfield for the dark stock.
-     *
-     * Seeded rather than random so the same report renders identically every time it is
-     * generated — a keepsake that quietly rearranges its own stars between two downloads of
-     * the "same" document is unsettling in a way that is hard to name and easy to notice.
-     */
-    private fun drawStarfield(canvas: Canvas, theme: ReportTheme) {
-        val rnd = java.util.Random(20270802L)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        repeat(120) {
-            val sx = rnd.nextFloat() * theme.page.widthPt
-            val sy = rnd.nextFloat() * theme.page.heightPt
-            val r = (0.4f + rnd.nextFloat() * 1.1f) * theme.page.scale
-            paint.color = blend(theme.ink, theme.paper, 0.55f + rnd.nextFloat() * 0.35f)
-            canvas.drawCircle(sx, sy, r, paint)
-        }
+        val lw = p.measureText(label)
+        canvas.drawText(label, if (centred) x - lw / 2f else x - lw, y, p)
     }
 
     /**

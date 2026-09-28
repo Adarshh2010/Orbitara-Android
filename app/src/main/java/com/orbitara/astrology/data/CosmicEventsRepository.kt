@@ -1,97 +1,95 @@
 package com.orbitara.astrology.data
 
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /**
- * A curated, astronomically accurate database of major celestial events.
+ * Sky events from September 2026 to the end of 2028, every one computed or checked against
+ * an ephemeris rather than typed in by hand.
  *
- * ## Why pre-calculated rather than API-driven
+ * ## Where each kind of event comes from
  *
- * Eclipses, meteor shower peaks, and major planetary conjunctions are computed from
- * orbital mechanics that have been solved to sub-arcsecond precision for centuries.
- * NASA/JPL publishes eclipse dates decades in advance; the IAU publishes meteor
- * shower peak dates years ahead. An API call to discover that the next total solar
- * eclipse is on 2027-08-02 is a network round-trip to read a constant.
+ * - Equinoxes, solstices, full Moons, retrogrades, oppositions and planet meetings were
+ *   computed with PyEphem (VSOP87 / ELP lunar theory) and cross-checked against published
+ *   dates: Mercury retrograde 24 Oct – 13 Nov 2026, Venus retrograde 3 Oct – 14 Nov 2026,
+ *   Mars retrograde 10 Jan – 1 Apr 2027, Saturn opposition 4–5 Oct 2026.
+ * - Supermoons: full Moons nearer than 361,500 km.
+ * - Eclipses: NASA's Five Millennium Canon, each date confirmed by the Moon's ecliptic
+ *   latitude at the new or full Moon. Faint penumbral lunar eclipses are left out.
+ * - Meteor showers: International Meteor Organization peak nights and rates, with the Moon's
+ *   phase on that night computed, so "dark sky" or "bright Moon" is true.
  *
- * Pre-calculation gives us:
- * - **Zero latency.** The section renders on the first frame.
- * - **Zero API cost.** No key, no quota, no rate limit.
- * - **100% uptime.** Works offline, on first launch, behind firewalls.
- * - **Bespoke Canvas Illustrations.** Each event type has a tailored,
- *   vector-sharp Compose Canvas illustration ([CelestialEventVisual])
- *   with living ambient animations.
+ * The list this replaces had a total lunar eclipse on 7 Sep 2026 (it was 2025), a supermoon
+ * on 5 Nov 2026 (no full Moon that day), a total lunar eclipse on 20 Feb 2027 (penumbral
+ * only), a Venus–Jupiter conjunction that does not happen and a Saturn opposition five weeks
+ * early.
  *
- * The list covers Aug 2026 – Dec 2027. A yearly update (one commit) extends it.
+ * Instants are stored in UTC and turned into the reader's local date at load, so a full Moon
+ * at 01:28 UTC on 24 December is 23 December in Los Angeles.
+ *
+ * To extend past 2028: rerun design_assets/tools/sky_events (the generator) and paste.
  */
 object CosmicEventsRepository {
 
-    /** The display formatter for event dates shown in the UI. */
-    private val displayFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
+    private val displayFormatter: DateTimeFormatter
+        get() = DateTimeFormatter.ofPattern(
+            android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMdyyyy"),
+            Locale.getDefault(),
+        )
 
-    /**
-     * A single celestial event: eclipse, meteor shower, conjunction, or opposition.
-     *
-     * [imageRes] is a local drawable resource — one fixed image per [EventType].
-     * Loads instantly with zero network latency.
-     *
-     * [isActive] is true when today falls within the event's visibility window
-     * (not just its peak date). A meteor shower with a week-long window is active
-     * for the whole week.
-     */
+    private val shortFormatter: DateTimeFormatter
+        get() = DateTimeFormatter.ofPattern(
+            android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMd"),
+            Locale.getDefault(),
+        )
+
     data class CelestialEvent(
         val id: String,
         val title: String,
         val subtitle: String,
         val date: LocalDate,
-        /** Optional end date for multi-day events like meteor showers. */
+        /** Last day of a window (retrograde, meteor night); null for a single moment. */
         val endDate: LocalDate? = null,
         val type: EventType,
         val description: String,
         val impact: String,
     ) {
-        /** Formatted date for display: "Aug 28, 2026" or "Aug 10 – 14, 2026" for ranges. */
+        /** "Oct 24, 2026", or "Oct 24 – Nov 13, 2026" for a window, in the reader's order. */
         val displayDate: String
-            get() = if (endDate != null && endDate != date) {
-                val startFmt = date.format(DateTimeFormatter.ofPattern("MMM d"))
-                val endFmt = endDate.format(displayFormatter)
-                "$startFmt – $endFmt"
+            get() = if (endDate != null && endDate != date && type == EventType.RETROGRADE) {
+                "${date.format(shortFormatter)} \u2013 ${endDate.format(displayFormatter)}"
             } else {
                 date.format(displayFormatter)
             }
 
-        /** True if this event is happening today (or within its active window). */
+        /** True while the event is happening (inside its window, or on its day). */
         val isActive: Boolean
             get() {
                 val today = LocalDate.now()
-                val effectiveEnd = endDate ?: date
-                return !today.isBefore(date) && !today.isAfter(effectiveEnd)
+                return !today.isBefore(date) && !today.isAfter(endDate ?: date)
             }
 
-        /** True if this event hasn't happened yet. */
+        /** True until the event has finished. */
         val isUpcoming: Boolean
-            get() = LocalDate.now().isBefore(endDate ?: date)
+            get() = !LocalDate.now().isAfter(endDate ?: date)
 
-        /** True if the event is imminent — within the next 7 days. */
+        /** Starts within the next seven days. */
         val isImminent: Boolean
-            get() {
-                val today = LocalDate.now()
-                val daysUntil = ChronoUnit.DAYS.between(today, date)
-                return daysUntil in 1..7
-            }
+            get() = ChronoUnit.DAYS.between(LocalDate.now(), date) in 1..7
 
-        /** Days until the event starts, or 0 if active, or negative if past. */
         val daysUntil: Long
             get() = ChronoUnit.DAYS.between(LocalDate.now(), date)
 
-        /** Human-readable status label. */
         val statusLabel: String
             get() = when {
                 isActive -> "HAPPENING NOW"
                 daysUntil == 1L -> "TOMORROW"
-                daysUntil in 2..7 -> "IN $daysUntil DAYS"
-                daysUntil in 8..30 -> "IN ${daysUntil / 7} WEEKS"
+                daysUntil in 2..13 -> "IN $daysUntil DAYS"
+                daysUntil in 14..60 -> "IN ${daysUntil / 7} WEEKS"
                 isUpcoming -> displayDate
                 else -> "PAST EVENT"
             }
@@ -105,236 +103,292 @@ object CosmicEventsRepository {
         OPPOSITION("Opposition"),
         SUPERMOON("Supermoon"),
         EQUINOX("Equinox / Solstice"),
+        FULL_MOON("Full Moon"),
+        RETROGRADE("Retrograde"),
     }
 
-    /**
-     * All known events, sorted by date.
-     *
-     * Dates sourced from:
-     * - NASA Eclipse Website (eclipse.gsfc.nasa.gov)
-     * - IMO Meteor Shower Calendar (imo.net)
-     * - JPL Horizons (ssd.jpl.nasa.gov)
-     * - The Old Farmer's Almanac (almanac.com) for supermoons
-     */
+    private class Window(val start: LocalDate, val end: LocalDate?)
+
+    private fun localDate(epochSecond: Long): LocalDate =
+        Instant.ofEpochSecond(epochSecond).atZone(ZoneId.systemDefault()).toLocalDate()
+
+    /** A moment in UTC (and optionally the end of a window), as the reader's local dates. */
+    private fun at(start: Long, end: Long? = null) = Window(localDate(start), end?.let { localDate(it) })
+
+    /** A night-sky event: the evening of [date] into the next morning. */
+    private fun night(date: LocalDate) = Window(date, date.plusDays(1))
+
+    private fun ev(
+        id: String, title: String, subtitle: String, w: Window, type: EventType,
+        description: String, impact: String,
+    ) = CelestialEvent(id, title, subtitle, w.start, w.end, type, description, impact)
+
+    /** Every event, in date order. */
     val allEvents: List<CelestialEvent> = listOf(
-
-        // ── 2026 ──
-
-        CelestialEvent(
-            id = "perseid_2026",
-            title = "Perseid Meteor Shower",
-            subtitle = "Up to 100 meteors/hour",
-            date = LocalDate.of(2026, 8, 11),
-            endDate = LocalDate.of(2026, 8, 13),
-            type = EventType.METEOR_SHOWER,
-            description = "The Perseids are one of the most prolific meteor showers, produced by debris from Comet Swift-Tuttle. At peak activity, observers can see up to 100 meteors per hour streaking across the sky. The 2026 Perseids benefit from a waning crescent Moon, creating excellent dark-sky viewing conditions.",
-            impact = "Meteor showers in astrology represent cosmic downloads — bursts of divine inspiration and insight. The Perseids, originating from the constellation Perseus, carry the energy of heroic action and bold new beginnings. This is a powerful window for setting intentions, manifesting breakthroughs, and receiving sudden clarity about your path forward.",
-        ),
-
-        CelestialEvent(
-            id = "lunar_eclipse_sep_2026",
-            title = "Total Lunar Eclipse",
-            subtitle = "Blood Moon visible across Asia & Australia",
-            date = LocalDate.of(2026, 9, 7),
-            type = EventType.LUNAR_ECLIPSE,
-            description = "A total lunar eclipse transforms the Moon into a deep copper-red 'Blood Moon' as Earth's shadow engulfs it completely. This eclipse will be visible across Asia, Australia, the Pacific, and eastern Africa. Totality lasts approximately 1 hour and 22 minutes, offering an extended window to witness the Moon's dramatic transformation.",
-            impact = "Lunar eclipses in astrology are powerful portals for emotional release and transformation. As the Moon — ruler of emotions, intuition, and the subconscious — passes through Earth's shadow, hidden truths surface. This is a potent time to release old emotional patterns, end cycles that no longer serve you, and honour the wisdom gained through past experiences.",
-        ),
-
-        CelestialEvent(
-            id = "autumnal_equinox_2026",
-            title = "Autumnal Equinox",
-            subtitle = "Day and night in perfect balance",
-            date = LocalDate.of(2026, 9, 23),
-            type = EventType.EQUINOX,
-            description = "The Autumnal Equinox marks the astronomical beginning of autumn in the Northern Hemisphere. The Sun crosses the celestial equator heading south, creating a moment of perfect balance — day and night are nearly equal in length across the entire planet.",
-            impact = "The equinox is a cosmic checkpoint for balance and recalibration. In Vedic astrology, it marks the Sun's transition into Libra — the sign of harmony, relationships, and justice. This is an ideal moment to assess where your life is out of balance, restore equilibrium between giving and receiving, and set intentions for the harvest season ahead.",
-        ),
-
-        CelestialEvent(
-            id = "orionid_2026",
-            title = "Orionid Meteor Shower",
-            subtitle = "Debris from Halley's Comet",
-            date = LocalDate.of(2026, 10, 20),
-            endDate = LocalDate.of(2026, 10, 22),
-            type = EventType.METEOR_SHOWER,
-            description = "The Orionids are produced by debris left behind by the famous Halley's Comet. These fast-moving meteors (66 km/s) are known for their brightness and occasional fireballs. Peak rates reach 20–25 meteors per hour, radiating from the constellation Orion.",
-            impact = "The Orionids carry the ancient energy of Halley's Comet — a celestial visitor that has been observed for over 2,000 years. In astrological tradition, cometary debris showers are portals for ancestral wisdom and karmic insights. This shower is particularly powerful for meditation, dream work, and connecting with patterns that repeat across lifetimes.",
-        ),
-
-        CelestialEvent(
-            id = "supermoon_nov_2026",
-            title = "Supermoon",
-            subtitle = "Closest full Moon of 2026",
-            date = LocalDate.of(2026, 11, 5),
-            type = EventType.SUPERMOON,
-            description = "A Supermoon occurs when the full Moon coincides with perigee — its closest approach to Earth in its elliptical orbit. The November 2026 Supermoon appears approximately 14% larger and 30% brighter than an average full Moon, making it the most visually striking lunar event of the year.",
-            impact = "Supermoons amplify all lunar energies. Emotions run higher, intuition sharpens, and the gravitational pull on Earth's tides — and on our inner emotional tides — is at its strongest. This is a powerful night for manifestation rituals, emotional clearing, and any practice that works with lunar energy. Dreams during a Supermoon tend to be more vivid and prophetic.",
-        ),
-
-        CelestialEvent(
-            id = "geminid_2026",
-            title = "Geminid Meteor Shower",
-            subtitle = "Year's best — up to 150 meteors/hour",
-            date = LocalDate.of(2026, 12, 13),
-            endDate = LocalDate.of(2026, 12, 14),
-            type = EventType.METEOR_SHOWER,
-            description = "The Geminids are widely considered the most reliable and spectacular meteor shower of the year. Produced by asteroid 3200 Phaethon (uniquely, not a comet), the Geminids produce up to 150 multicoloured meteors per hour at peak. They are slower and brighter than most showers, with frequent fireballs.",
-            impact = "As the final major meteor shower of the year, the Geminids carry the energy of completion and year-end reflection. In Gemini's domain — communication, duality, and the meeting of mind and spirit — this shower is ideal for journaling your year's lessons, speaking your truth, and releasing what you no longer wish to carry into the new year.",
-        ),
-
-        CelestialEvent(
-            id = "winter_solstice_2026",
-            title = "Winter Solstice",
-            subtitle = "Longest night — the return of light",
-            date = LocalDate.of(2026, 12, 21),
-            type = EventType.EQUINOX,
-            description = "The Winter Solstice marks the shortest day and longest night of the year in the Northern Hemisphere. The Sun reaches its most southerly declination, standing still (Latin: sol + sistere) before beginning its journey northward. From this day forward, the days grow longer.",
-            impact = "The solstice has been sacred across every civilization — Yule, Makar Sankranti, Dongzhi. It represents the triumph of light over darkness, rebirth from the deepest point of stillness. In Vedic astrology, the Sun's northward journey (Uttarayan) beginning now is considered the most auspicious half of the year. This is a powerful night for meditation, setting annual intentions, and honouring the inner light that endures through the darkest seasons.",
-        ),
-
-        // ── 2027 ──
-
-        CelestialEvent(
-            id = "quadrantid_2027",
-            title = "Quadrantid Meteor Shower",
-            subtitle = "Brief but intense — up to 120/hour",
-            date = LocalDate.of(2027, 1, 3),
-            endDate = LocalDate.of(2027, 1, 4),
-            type = EventType.METEOR_SHOWER,
-            description = "The Quadrantids have an extremely narrow peak window of just 6 hours but can produce up to 120 meteors per hour during that time. The parent body is asteroid 2003 EH1, thought to be a dead comet. Blue-tinged meteors radiate from the now-defunct constellation Quadrans Muralis.",
-            impact = "As the very first meteor shower of the new year, the Quadrantids carry potent new-beginning energy. Their brief, explosive peak mirrors the concentrated burst of intention-setting that January demands. This is an ideal window for New Year rituals, vision-boarding, and planting the seeds of what you want to grow in the coming year.",
-        ),
-
-        CelestialEvent(
-            id = "venus_jupiter_conj_2027",
-            title = "Venus–Jupiter Conjunction",
-            subtitle = "Two brightest planets meet",
-            date = LocalDate.of(2027, 2, 7),
-            type = EventType.CONJUNCTION,
-            description = "Venus and Jupiter — the two brightest planets in the night sky — will appear to nearly touch, separated by less than half a degree. This dazzling conjunction will be easily visible to the naked eye in the evening sky, appearing as a single brilliant 'double star' just after sunset.",
-            impact = "Venus (love, beauty, abundance) meeting Jupiter (expansion, wisdom, blessings) is one of the most auspicious conjunctions in astrology. This is a 'Great Benefic' alignment — both planets are considered benevolent, and their union amplifies generosity, romantic opportunity, creative inspiration, and financial luck. If you have one night to make a wish on a star this year, this is it.",
-        ),
-
-        CelestialEvent(
-            id = "total_lunar_eclipse_feb_2027",
-            title = "Total Lunar Eclipse",
-            subtitle = "Blood Moon — visible across Americas & Europe",
-            date = LocalDate.of(2027, 2, 20),
-            type = EventType.LUNAR_ECLIPSE,
-            description = "The first total lunar eclipse of 2027 will paint the Moon deep red for over an hour. Visible across the Americas, Europe, and Africa, this Blood Moon offers an extraordinary spectacle as the full Moon passes through the darkest part of Earth's shadow.",
-            impact = "Lunar eclipses bring closure. What has been building emotionally reaches a crescendo and demands acknowledgement. Occurring in Virgo, this eclipse asks you to examine your daily habits, health routines, and service to others. What no longer works must be lovingly released to make space for what does.",
-        ),
-
-        CelestialEvent(
-            id = "vernal_equinox_2027",
-            title = "Vernal Equinox",
-            subtitle = "Astrological New Year begins",
-            date = LocalDate.of(2027, 3, 20),
-            type = EventType.EQUINOX,
-            description = "The Vernal Equinox marks the Sun's crossing of the celestial equator heading north, bringing equal day and night worldwide. This is the astronomical start of spring in the Northern Hemisphere and the moment the Sun enters Aries — the first sign of the zodiac.",
-            impact = "This is the true astrological New Year — the moment the entire zodiacal cycle resets. The Sun entering Aries ignites cardinal fire energy: initiative, courage, and the drive to begin. It is the most powerful day of the year for setting long-term intentions, launching new projects, and declaring who you are becoming. Everything planted today has the full momentum of the zodiac behind it.",
-        ),
-
-        CelestialEvent(
-            id = "lyrid_2027",
-            title = "Lyrid Meteor Shower",
-            subtitle = "One of the oldest known showers",
-            date = LocalDate.of(2027, 4, 22),
-            endDate = LocalDate.of(2027, 4, 23),
-            type = EventType.METEOR_SHOWER,
-            description = "The Lyrids have been observed for 2,700 years — Chinese records from 687 BC describe them — making them one of the oldest known meteor showers. Produced by Comet Thatcher, they produce about 20 bright meteors per hour, sometimes with surprise outbursts of up to 100.",
-            impact = "The Lyrids are named for the constellation Lyra, representing Orpheus's lyre — the instrument whose music could move stones and charm the gods. This shower carries the energy of creative expression, music, art, and the power of beauty to transform reality. An ideal window for artistic breakthroughs, performing, and letting your voice be heard.",
-        ),
-
-        CelestialEvent(
-            id = "total_solar_eclipse_2027",
-            title = "Total Solar Eclipse",
-            subtitle = "The Great Eclipse — visible across North Africa, Spain & Arabia",
-            date = LocalDate.of(2027, 8, 2),
-            type = EventType.SOLAR_ECLIPSE,
-            description = "The Total Solar Eclipse of August 2, 2027 will be one of the most spectacular solar eclipses of the century. The path of totality sweeps across the Strait of Gibraltar, North Africa, the Arabian Peninsula, and into the Indian Ocean. Totality lasts an extraordinary 6 minutes and 23 seconds at maximum — one of the longest possible — giving observers ample time to witness the Sun's corona blazing around the Moon's silhouette.",
-            impact = "Solar eclipses are the most powerful celestial events in astrology. When the Moon covers the Sun, the conscious mind is temporarily eclipsed, allowing the subconscious to surface. In Leo, this eclipse demands authentic self-expression — stepping into your true power without apology. Major life chapters end and begin around solar eclipses. Pay attention to what shifts in the weeks surrounding this date: the universe is rerouting your path toward your highest alignment.",
-        ),
-
-        CelestialEvent(
-            id = "perseid_2027",
-            title = "Perseid Meteor Shower",
-            subtitle = "Up to 100 meteors/hour",
-            date = LocalDate.of(2027, 8, 12),
-            endDate = LocalDate.of(2027, 8, 13),
-            type = EventType.METEOR_SHOWER,
-            description = "The 2027 Perseids return with their signature bright, fast meteors streaking from the constellation Perseus. Comet Swift-Tuttle's debris trail is dense along this stretch of Earth's orbit, delivering the reliable show that has made the Perseids the most popular meteor shower worldwide.",
-            impact = "Perseus is the hero who slayed Medusa — the Perseids carry the energy of overcoming fear, facing what petrifies you, and emerging victorious. Under this shower, courage is amplified. This is a powerful time to confront what you've been avoiding and to take bold, decisive action on goals that have been stalled by uncertainty.",
-        ),
-
-        CelestialEvent(
-            id = "saturn_opposition_2027",
-            title = "Saturn at Opposition",
-            subtitle = "Ringed planet at its closest and brightest",
-            date = LocalDate.of(2027, 9, 8),
-            type = EventType.OPPOSITION,
-            description = "Saturn reaches opposition — directly opposite the Sun in Earth's sky — making it the closest, brightest, and most visible it will be all year. The planet rises at sunset and remains visible all night. Through even a small telescope, Saturn's iconic rings are breathtaking at opposition.",
-            impact = "Saturn at opposition brings its themes into sharp focus: discipline, responsibility, long-term structures, and the consequences of past choices. Saturn does not punish — it reveals. What is built on solid foundations stands strong under Saturn's gaze; what is built on shortcuts shows its cracks. This is an ideal time for honest self-assessment: are you doing the real work, or performing the appearance of it?",
-        ),
-
-        CelestialEvent(
-            id = "geminid_2027",
-            title = "Geminid Meteor Shower",
-            subtitle = "Year's best — up to 150 meteors/hour",
-            date = LocalDate.of(2027, 12, 13),
-            endDate = LocalDate.of(2027, 12, 14),
-            type = EventType.METEOR_SHOWER,
-            description = "The 2027 Geminids are expected to be exceptional, with a New Moon on December 12 providing perfectly dark skies. This combination of peak activity and zero moonlight interference makes it one of the best Geminid displays of the decade.",
-            impact = "Closing the year under Gemini's messenger energy, the Geminids invite you to distil the year's experiences into wisdom. What did this year teach you? What messages arrived that you haven't yet acted on? Let the falling stars carry away what is finished, and carry forward only the lessons that will light your way.",
-        ),
+        ev("season_2026-09-23", "September equinox", "Autumn begins in the north, spring in the south", at(1790121909L), EventType.EQUINOX,
+            "The Sun crosses the equator heading south and day and night are close to equal everywhere on Earth.",
+            "The Sun enters Libra. A season for balance, fairness and the relationships you rely on."),
+        ev("full_2026-09-26", "Full Moon in Aries", "Harvest Moon", at(1790441337L), EventType.FULL_MOON,
+            "The Harvest Moon is full in Aries, 379,435 km from Earth. The Harvest Moon is the full Moon closest to the September equinox.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Aries, the focus is courage and independence."),
+        ev("rx_venus_2026-10-03", "Venus retrograde", "In Scorpio and Libra", at(1791007200L, 1794614400L), EventType.RETROGRADE,
+            "Venus appears to move backwards against the stars for 41 days, in Scorpio and Libra. It is an optical effect of Earth overtaking, or being overtaken by, Venus in its orbit.",
+            "Traditionally a time to review love and money rather than make big moves in either. Old flames and past spending habits tend to come back up for reconsideration."),
+        ev("opp_saturn_2026-10-05", "Saturn at opposition", "Brightest of the year · up all night", at(1791158400L), EventType.OPPOSITION,
+            "Earth passes between the Sun and Saturn. Saturn rises at sunset, is up all night and is at its brightest of the year (magnitude 0.3), in Aries.",
+            "An opposition is a peak: whatever Saturn stands for in your life reaches full visibility. With Saturn in Aries, the theme is courage and independence."),
+        ev("meteor_orionids_2026", "Orionid meteor shower", "Up to 20 an hour · bright Moon", night(LocalDate.of(2026, 10, 21)), EventType.METEOR_SHOWER,
+            "The Orionids peak tonight, radiating from Orion. Under a dark sky you can see up to about 20 an hour at best; a bright Moon will wash out the fainter meteors. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("rx_mercury_2026-10-24", "Mercury retrograde", "In Scorpio", at(1792821600L, 1794592800L), EventType.RETROGRADE,
+            "Mercury appears to move backwards against the stars for 20 days, in Scorpio. It is an optical effect of Earth overtaking, or being overtaken by, Mercury in its orbit.",
+            "Traditionally a time to review rather than start: check messages twice, back up files, expect travel delays and old contacts to resurface. Good for finishing, editing and reconnecting."),
+        ev("full_2026-10-26", "Full Moon in Taurus", "Hunter's Moon", at(1792987904L), EventType.FULL_MOON,
+            "The Hunter's Moon is full in Taurus, 368,872 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Taurus, the focus is comfort, money and the body."),
+        ev("conj_mars_jupiter_2026-11-16", "Mars meets Jupiter", "1.2° apart · morning sky", at(1794787200L), EventType.CONJUNCTION,
+            "Mars and Jupiter pass 1.2° apart in the sky, about a finger's width apart at arm's length. Look before sunrise, in the east.",
+            "When Mars and Jupiter meet, their themes blend. Expect the parts of life they rule to be tied together for a few days."),
+        ev("meteor_leonids_2026", "Leonid meteor shower", "Up to 15 an hour · half Moon", night(LocalDate.of(2026, 11, 17)), EventType.METEOR_SHOWER,
+            "The Leonids peak tonight, radiating from Leo. Under a dark sky you can see up to about 15 an hour at best; the Moon is half lit, so expect fewer faint meteors. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("full_2026-11-24", "Full Moon in Gemini", "Beaver Moon · Supermoon", at(1795532009L), EventType.SUPERMOON,
+            "The Beaver Moon is full in Gemini, 360,765 km from Earth. That is close to the Moon's nearest point, so it looks slightly bigger and brighter than an average full Moon.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Gemini, the focus is conversation and ideas."),
+        ev("meteor_geminids_2026", "Geminid meteor shower", "Up to 150 an hour · dark sky", night(LocalDate.of(2026, 12, 14)), EventType.METEOR_SHOWER,
+            "The Geminids peak tonight, radiating from Gemini. Under a dark sky you can see up to about 150 an hour at best; dark skies, the Moon is thin. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("season_2026-12-21", "December solstice", "Shortest day in the north, longest in the south", at(1797886199L), EventType.EQUINOX,
+            "The Sun reaches its most southerly point in the sky. In the Northern Hemisphere this is the shortest day of the year; in the Southern Hemisphere, the longest.",
+            "The Sun enters Capricorn. A season for long-term plans, commitment and steady work."),
+        ev("full_2026-12-24", "Full Moon in Cancer", "Cold Moon · Supermoon", at(1798075689L), EventType.SUPERMOON,
+            "The Cold Moon is full in Cancer, 356,738 km from Earth. That is close to the Moon's nearest point, so it looks slightly bigger and brighter than an average full Moon. It is the closest full Moon of 2026.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Cancer, the focus is home and family."),
+        ev("meteor_quadrantids_2027", "Quadrantid meteor shower", "Up to 120 an hour · dark sky", night(LocalDate.of(2027, 1, 3)), EventType.METEOR_SHOWER,
+            "The Quadrantids peak tonight, radiating from Boötes. Under a dark sky you can see up to about 120 an hour at best; dark skies, the Moon is thin. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("rx_mars_2027-01-10", "Mars retrograde", "In Virgo and Leo", at(1799582400L, 1806580800L), EventType.RETROGRADE,
+            "Mars appears to move backwards against the stars for 81 days, in Virgo and Leo. It is an optical effect of Earth overtaking, or being overtaken by, Mars in its orbit.",
+            "Traditionally a time when energy turns inward. Projects stall and tempers run short; better for rethinking plans than forcing them."),
+        ev("full_2027-01-22", "Full Moon in Leo", "Wolf Moon · Supermoon", at(1800620238L), EventType.SUPERMOON,
+            "The Wolf Moon is full in Leo, 357,644 km from Earth. That is close to the Moon's nearest point, so it looks slightly bigger and brighter than an average full Moon. It is the closest full Moon of 2027.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Leo, the focus is pride, play and being seen."),
+        ev("eclipse_2027-02-06", "Annular solar eclipse", "A ring of sunlight over South America and West Africa", at(1801929360L), EventType.SOLAR_ECLIPSE,
+            "The Moon covers the centre of the Sun, leaving a bright ring. The ring is seen along a path across Chile, Argentina, the Atlantic and West Africa; much of South America and Africa see a partial eclipse. Never look at the Sun without proper eclipse glasses.",
+            "Solar eclipses are read as fresh starts that arrive before you feel ready. Something new opens in the area of life ruled by Aquarius: friends, groups and plans for the future."),
+        ev("rx_mercury_2027-02-09", "Mercury retrograde", "In Pisces and Aquarius", at(1802196000L, 1804075200L), EventType.RETROGRADE,
+            "Mercury appears to move backwards against the stars for 21 days, in Pisces and Aquarius. It is an optical effect of Earth overtaking, or being overtaken by, Mercury in its orbit.",
+            "Traditionally a time to review rather than start: check messages twice, back up files, expect travel delays and old contacts to resurface. Good for finishing, editing and reconnecting."),
+        ev("opp_jupiter_2027-02-11", "Jupiter at opposition", "Brightest of the year · up all night", at(1802304000L), EventType.OPPOSITION,
+            "Earth passes between the Sun and Jupiter. Jupiter rises at sunset, is up all night and is at its brightest of the year (magnitude -2.4), in Leo.",
+            "An opposition is a peak: whatever Jupiter stands for in your life reaches full visibility. With Jupiter in Leo, the theme is pride, play and being seen."),
+        ev("opp_mars_2027-02-20", "Mars at opposition", "Brightest of the year · up all night", at(1803081600L), EventType.OPPOSITION,
+            "Earth passes between the Sun and Mars. Mars rises at sunset, is up all night and is at its brightest of the year (magnitude -1.1), in Virgo.",
+            "An opposition is a peak: whatever Mars stands for in your life reaches full visibility. With Mars in Virgo, the theme is health, work and small details."),
+        ev("full_2027-02-20", "Full Moon in Virgo", "Snow Moon", at(1803165814L), EventType.FULL_MOON,
+            "The Snow Moon is full in Virgo, 363,306 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Virgo, the focus is health, work and small details."),
+        ev("season_2027-03-20", "March equinox", "Spring begins in the north, autumn in the south", at(1805574272L), EventType.EQUINOX,
+            "The Sun crosses the equator heading north and day and night are close to equal everywhere on Earth.",
+            "The Sun enters Aries, the start of the astrological year. A natural point to begin something new and give it your full energy."),
+        ev("full_2027-03-22", "Full Moon in Libra", "Worm Moon", at(1805712223L), EventType.FULL_MOON,
+            "The Worm Moon is full in Libra, 372,527 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Libra, the focus is relationships and fairness."),
+        ev("full_2027-04-20", "Full Moon in Scorpio", "Pink Moon", at(1808260024L), EventType.FULL_MOON,
+            "The Pink Moon is full in Scorpio, 383,430 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Scorpio, the focus is intimacy, trust and what is hidden."),
+        ev("meteor_lyrids_2027", "Lyrid meteor shower", "Up to 18 an hour · bright Moon", night(LocalDate.of(2027, 4, 22)), EventType.METEOR_SHOWER,
+            "The Lyrids peak tonight, radiating from Lyra. Under a dark sky you can see up to about 18 an hour at best; a bright Moon will wash out the fainter meteors. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("meteor_eta_aquariids_2027", "Eta Aquariid meteor shower", "Up to 50 an hour · dark sky", night(LocalDate.of(2027, 5, 6)), EventType.METEOR_SHOWER,
+            "The Eta Aquariids peak tonight, radiating from Aquarius. Under a dark sky you can see up to about 50 an hour at best; dark skies, the Moon is thin. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("conj_venus_saturn_2027-05-08", "Venus meets Saturn", "0.7° apart · morning sky", at(1809734400L), EventType.CONJUNCTION,
+            "Venus and Saturn pass 0.7° apart in the sky, close enough to cover both with a fingertip held at arm's length. Look before sunrise, in the east.",
+            "When Venus and Saturn meet, their themes blend. Expect the parts of life they rule to be tied together for a few days."),
+        ev("full_2027-05-20", "Full Moon in Scorpio", "Flower Moon", at(1810810735L), EventType.FULL_MOON,
+            "The Flower Moon is full in Scorpio, 393,902 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Scorpio, the focus is intimacy, trust and what is hidden."),
+        ev("rx_mercury_2027-06-10", "Mercury retrograde", "In Cancer and Gemini", at(1812650400L, 1814724000L), EventType.RETROGRADE,
+            "Mercury appears to move backwards against the stars for 24 days, in Cancer and Gemini. It is an optical effect of Earth overtaking, or being overtaken by, Mercury in its orbit.",
+            "Traditionally a time to review rather than start: check messages twice, back up files, expect travel delays and old contacts to resurface. Good for finishing, editing and reconnecting."),
+        ev("full_2027-06-19", "Full Moon in Sagittarius", "Strawberry Moon", at(1813365854L), EventType.FULL_MOON,
+            "The Strawberry Moon is full in Sagittarius, 401,952 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Sagittarius, the focus is travel, beliefs and freedom."),
+        ev("season_2027-06-21", "June solstice", "Longest day in the north, shortest in the south", at(1813587050L), EventType.EQUINOX,
+            "The Sun reaches its most northerly point in the sky. In the Northern Hemisphere this is the longest day of the year; in the Southern Hemisphere, the shortest.",
+            "The Sun enters Cancer. Attention turns to home, family and the people who make you feel safe."),
+        ev("full_2027-07-18", "Full Moon in Capricorn", "Buck Moon", at(1815925488L), EventType.FULL_MOON,
+            "The Buck Moon is full in Capricorn, 405,979 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Capricorn, the focus is career and responsibility."),
+        ev("eclipse_2027-08-02", "Total solar eclipse", "Up to 6 minutes of totality over Spain, North Africa and Egypt", at(1817201100L), EventType.SOLAR_ECLIPSE,
+            "One of the longest total eclipses of the century. Totality crosses southern Spain, Morocco, Algeria, Tunisia, Libya, Egypt (over six minutes at Luxor), Saudi Arabia and Yemen. Europe, Africa and the Middle East see a partial eclipse. Never look at the Sun without proper eclipse glasses.",
+            "A total eclipse in Leo is read as a turning point for confidence, creativity and being seen. Beginnings made around now tend to matter for years."),
+        ev("meteor_perseids_2027", "Perseid meteor shower", "Up to 100 an hour · bright Moon", night(LocalDate.of(2027, 8, 12)), EventType.METEOR_SHOWER,
+            "The Perseids peak tonight, radiating from Perseus. Under a dark sky you can see up to about 100 an hour at best; a bright Moon will wash out the fainter meteors. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("full_2027-08-17", "Full Moon in Aquarius", "Sturgeon Moon", at(1818487715L), EventType.FULL_MOON,
+            "The Sturgeon Moon is full in Aquarius, 405,080 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Aquarius, the focus is friends, community and the future."),
+        ev("full_2027-09-15", "Full Moon in Pisces", "Harvest Moon", at(1821049406L), EventType.FULL_MOON,
+            "The Harvest Moon is full in Pisces, 399,353 km from Earth. The Harvest Moon is the full Moon closest to the September equinox.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Pisces, the focus is rest, dreams and compassion."),
+        ev("season_2027-09-23", "September equinox", "Autumn begins in the north, spring in the south", at(1821679292L), EventType.EQUINOX,
+            "The Sun crosses the equator heading south and day and night are close to equal everywhere on Earth.",
+            "The Sun enters Libra. A season for balance, fairness and the relationships you rely on."),
+        ev("rx_mercury_2027-10-07", "Mercury retrograde", "In Scorpio and Libra", at(1822910400L, 1824724800L), EventType.RETROGRADE,
+            "Mercury appears to move backwards against the stars for 21 days, in Scorpio and Libra. It is an optical effect of Earth overtaking, or being overtaken by, Mercury in its orbit.",
+            "Traditionally a time to review rather than start: check messages twice, back up files, expect travel delays and old contacts to resurface. Good for finishing, editing and reconnecting."),
+        ev("full_2027-10-15", "Full Moon in Aries", "Hunter's Moon", at(1823608015L), EventType.FULL_MOON,
+            "The Hunter's Moon is full in Aries, 389,938 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Aries, the focus is courage and independence."),
+        ev("opp_saturn_2027-10-18", "Saturn at opposition", "Brightest of the year · up all night", at(1823817600L), EventType.OPPOSITION,
+            "Earth passes between the Sun and Saturn. Saturn rises at sunset, is up all night and is at its brightest of the year (magnitude 0.1), in Aries.",
+            "An opposition is a peak: whatever Saturn stands for in your life reaches full visibility. With Saturn in Aries, the theme is courage and independence."),
+        ev("meteor_orionids_2027", "Orionid meteor shower", "Up to 20 an hour · half Moon", night(LocalDate.of(2027, 10, 21)), EventType.METEOR_SHOWER,
+            "The Orionids peak tonight, radiating from Orion. Under a dark sky you can see up to about 20 an hour at best; the Moon is half lit, so expect fewer faint meteors. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("full_2027-11-14", "Full Moon in Taurus", "Beaver Moon", at(1826162750L), EventType.FULL_MOON,
+            "The Beaver Moon is full in Taurus, 378,766 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Taurus, the focus is comfort, money and the body."),
+        ev("meteor_leonids_2027", "Leonid meteor shower", "Up to 15 an hour · bright Moon", night(LocalDate.of(2027, 11, 17)), EventType.METEOR_SHOWER,
+            "The Leonids peak tonight, radiating from Leo. Under a dark sky you can see up to about 15 an hour at best; a bright Moon will wash out the fainter meteors. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("conj_venus_mars_2027-11-25", "Venus meets Mars", "0.3° apart · evening sky", at(1827100800L), EventType.CONJUNCTION,
+            "Venus and Mars pass 0.3° apart in the sky, close enough to cover both with a fingertip held at arm's length. Look after sunset, in the west.",
+            "When Venus and Mars meet, their themes blend. Expect the parts of life they rule to be tied together for a few days."),
+        ev("full_2027-12-13", "Full Moon in Gemini", "Cold Moon", at(1828714122L), EventType.FULL_MOON,
+            "The Cold Moon is full in Gemini, 368,141 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Gemini, the focus is conversation and ideas."),
+        ev("meteor_geminids_2027", "Geminid meteor shower", "Up to 150 an hour · bright Moon", night(LocalDate.of(2027, 12, 14)), EventType.METEOR_SHOWER,
+            "The Geminids peak tonight, radiating from Gemini. Under a dark sky you can see up to about 150 an hour at best; a bright Moon will wash out the fainter meteors. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("season_2027-12-22", "December solstice", "Shortest day in the north, longest in the south", at(1829443313L), EventType.EQUINOX,
+            "The Sun reaches its most southerly point in the sky. In the Northern Hemisphere this is the shortest day of the year; in the Southern Hemisphere, the longest.",
+            "The Sun enters Capricorn. A season for long-term plans, commitment and steady work."),
+        ev("meteor_quadrantids_2028", "Quadrantid meteor shower", "Up to 120 an hour · half Moon", night(LocalDate.of(2028, 1, 3)), EventType.METEOR_SHOWER,
+            "The Quadrantids peak tonight, radiating from Boötes. Under a dark sky you can see up to about 120 an hour at best; the Moon is half lit, so expect fewer faint meteors. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("conj_mercury_mars_2028-01-09", "Mercury meets Mars", "0.7° apart · evening sky", at(1830988800L), EventType.CONJUNCTION,
+            "Mercury and Mars pass 0.7° apart in the sky, close enough to cover both with a fingertip held at arm's length. Look after sunset, in the west.",
+            "When Mercury and Mars meet, their themes blend. Expect the parts of life they rule to be tied together for a few days."),
+        ev("eclipse_2028-01-12", "Partial lunar eclipse", "A small bite from the Wolf Moon, seen from the Americas, Europe and Africa", at(1831262580L), EventType.LUNAR_ECLIPSE,
+            "A small part of the full Moon passes through Earth's shadow. Visible where the Moon is up: the Americas, Europe and Africa.",
+            "Lunar eclipses bring endings and release. In Cancer, the focus is home, family and old emotional patterns."),
+        ev("rx_mercury_2028-01-24", "Mercury retrograde", "In Aquarius", at(1832328000L, 1834142400L), EventType.RETROGRADE,
+            "Mercury appears to move backwards against the stars for 21 days, in Aquarius. It is an optical effect of Earth overtaking, or being overtaken by, Mercury in its orbit.",
+            "Traditionally a time to review rather than start: check messages twice, back up files, expect travel delays and old contacts to resurface. Good for finishing, editing and reconnecting."),
+        ev("eclipse_2028-01-26", "Annular solar eclipse", "A ring of sunlight over Ecuador, Peru, Brazil, Spain and Portugal", at(1832512320L), EventType.SOLAR_ECLIPSE,
+            "The Moon covers the centre of the Sun, leaving a bright ring along a path from Ecuador and Peru across Brazil and the Atlantic to Portugal and Spain at sunset. The Americas and Western Europe see a partial eclipse. Never look at the Sun without proper eclipse glasses.",
+            "A solar eclipse in Aquarius opens a new chapter with friends, communities and your hopes for the future."),
+        ev("full_2028-02-10", "Full Moon in Leo", "Snow Moon · Supermoon", at(1833807820L), EventType.SUPERMOON,
+            "The Snow Moon is full in Leo, 356,721 km from Earth. That is close to the Moon's nearest point, so it looks slightly bigger and brighter than an average full Moon. It is the closest full Moon of 2028.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Leo, the focus is pride, play and being seen."),
+        ev("full_2028-03-11", "Full Moon in Virgo", "Worm Moon · Supermoon", at(1836349559L), EventType.SUPERMOON,
+            "The Worm Moon is full in Virgo, 358,071 km from Earth. That is close to the Moon's nearest point, so it looks slightly bigger and brighter than an average full Moon.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Virgo, the focus is health, work and small details."),
+        ev("opp_jupiter_2028-03-13", "Jupiter at opposition", "Brightest of the year · up all night", at(1836518400L), EventType.OPPOSITION,
+            "Earth passes between the Sun and Jupiter. Jupiter rises at sunset, is up all night and is at its brightest of the year (magnitude -2.3), in Virgo.",
+            "An opposition is a peak: whatever Jupiter stands for in your life reaches full visibility. With Jupiter in Virgo, the theme is health, work and small details."),
+        ev("season_2028-03-20", "March equinox", "Spring begins in the north, autumn in the south", at(1837131417L), EventType.EQUINOX,
+            "The Sun crosses the equator heading north and day and night are close to equal everywhere on Earth.",
+            "The Sun enters Aries, the start of the astrological year. A natural point to begin something new and give it your full energy."),
+        ev("full_2028-04-09", "Full Moon in Libra", "Pink Moon", at(1838888791L), EventType.FULL_MOON,
+            "The Pink Moon is full in Libra, 363,866 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Libra, the focus is relationships and fairness."),
+        ev("meteor_lyrids_2028", "Lyrid meteor shower", "Up to 18 an hour · dark sky", night(LocalDate.of(2028, 4, 22)), EventType.METEOR_SHOWER,
+            "The Lyrids peak tonight, radiating from Lyra. Under a dark sky you can see up to about 18 an hour at best; dark skies, the Moon is thin. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("meteor_eta_aquariids_2028", "Eta Aquariid meteor shower", "Up to 50 an hour · bright Moon", night(LocalDate.of(2028, 5, 6)), EventType.METEOR_SHOWER,
+            "The Eta Aquariids peak tonight, radiating from Aquarius. Under a dark sky you can see up to about 50 an hour at best; a bright Moon will wash out the fainter meteors. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("full_2028-05-08", "Full Moon in Scorpio", "Flower Moon", at(1841428130L), EventType.FULL_MOON,
+            "The Flower Moon is full in Scorpio, 372,913 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Scorpio, the focus is intimacy, trust and what is hidden."),
+        ev("rx_venus_2028-05-11", "Venus retrograde", "In Gemini", at(1841616000L, 1845331200L), EventType.RETROGRADE,
+            "Venus appears to move backwards against the stars for 43 days, in Gemini. It is an optical effect of Earth overtaking, or being overtaken by, Venus in its orbit.",
+            "Traditionally a time to review love and money rather than make big moves in either. Old flames and past spending habits tend to come back up for reconsideration."),
+        ev("rx_mercury_2028-05-21", "Mercury retrograde", "In Gemini", at(1842501600L, 1844575200L), EventType.RETROGRADE,
+            "Mercury appears to move backwards against the stars for 24 days, in Gemini. It is an optical effect of Earth overtaking, or being overtaken by, Mercury in its orbit.",
+            "Traditionally a time to review rather than start: check messages twice, back up files, expect travel delays and old contacts to resurface. Good for finishing, editing and reconnecting."),
+        ev("full_2028-06-07", "Full Moon in Sagittarius", "Strawberry Moon", at(1843970921L), EventType.FULL_MOON,
+            "The Strawberry Moon is full in Sagittarius, 383,575 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Sagittarius, the focus is travel, beliefs and freedom."),
+        ev("season_2028-06-20", "June solstice", "Longest day in the north, shortest in the south", at(1845144120L), EventType.EQUINOX,
+            "The Sun reaches its most northerly point in the sky. In the Northern Hemisphere this is the longest day of the year; in the Southern Hemisphere, the shortest.",
+            "The Sun enters Cancer. Attention turns to home, family and the people who make you feel safe."),
+        ev("eclipse_2028-07-06", "Partial lunar eclipse", "Seen from Africa, Asia and Australia", at(1846519800L), EventType.LUNAR_ECLIPSE,
+            "Part of the full Moon passes through Earth's shadow. Visible where the Moon is up: Africa, Europe in the east, Asia and Australia.",
+            "Lunar eclipses bring endings and release. In Capricorn, the focus is work, ambition and responsibilities you have outgrown."),
+        ev("eclipse_2028-07-22", "Total solar eclipse", "Totality over Australia, including Sydney, and New Zealand", at(1847847660L), EventType.SOLAR_ECLIPSE,
+            "The path of totality crosses Western Australia, the Northern Territory, Queensland and New South Wales, passing over Sydney, then the South Island of New Zealand. All of Australia and New Zealand see at least a partial eclipse. Never look at the Sun without proper eclipse glasses.",
+            "A total eclipse in Cancer is read as a new beginning at home and in family life, one whose effects unfold over the following year."),
+        ev("full_2028-08-05", "Full Moon in Aquarius", "Sturgeon Moon", at(1849075782L), EventType.FULL_MOON,
+            "The Sturgeon Moon is full in Aquarius, 402,068 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Aquarius, the focus is friends, community and the future."),
+        ev("meteor_perseids_2028", "Perseid meteor shower", "Up to 100 an hour · half Moon", night(LocalDate.of(2028, 8, 12)), EventType.METEOR_SHOWER,
+            "The Perseids peak tonight, radiating from Perseus. Under a dark sky you can see up to about 100 an hour at best; the Moon is half lit, so expect fewer faint meteors. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("full_2028-09-03", "Full Moon in Pisces", "Corn Moon", at(1851637649L), EventType.FULL_MOON,
+            "The Corn Moon is full in Pisces, 406,158 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Pisces, the focus is rest, dreams and compassion."),
+        ev("rx_mercury_2028-09-19", "Mercury retrograde", "In Libra", at(1852999200L, 1854878400L), EventType.RETROGRADE,
+            "Mercury appears to move backwards against the stars for 21 days, in Libra. It is an optical effect of Earth overtaking, or being overtaken by, Mercury in its orbit.",
+            "Traditionally a time to review rather than start: check messages twice, back up files, expect travel delays and old contacts to resurface. Good for finishing, editing and reconnecting."),
+        ev("season_2028-09-22", "September equinox", "Autumn begins in the north, spring in the south", at(1853235916L), EventType.EQUINOX,
+            "The Sun crosses the equator heading south and day and night are close to equal everywhere on Earth.",
+            "The Sun enters Libra. A season for balance, fairness and the relationships you rely on."),
+        ev("full_2028-10-03", "Full Moon in Aries", "Harvest Moon", at(1854203093L), EventType.FULL_MOON,
+            "The Harvest Moon is full in Aries, 405,157 km from Earth. The Harvest Moon is the full Moon closest to the September equinox.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Aries, the focus is courage and independence."),
+        ev("meteor_orionids_2028", "Orionid meteor shower", "Up to 20 an hour · dark sky", night(LocalDate.of(2028, 10, 21)), EventType.METEOR_SHOWER,
+            "The Orionids peak tonight, radiating from Orion. Under a dark sky you can see up to about 20 an hour at best; dark skies, the Moon is thin. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("conj_mercury_jupiter_2028-10-22", "Mercury meets Jupiter", "1.0° apart · morning sky", at(1855828800L), EventType.CONJUNCTION,
+            "Mercury and Jupiter pass 1.0° apart in the sky, about a finger's width apart at arm's length. Look before sunrise, in the east.",
+            "When Mercury and Jupiter meet, their themes blend. Expect the parts of life they rule to be tied together for a few days."),
+        ev("opp_saturn_2028-10-31", "Saturn at opposition", "Brightest of the year · up all night", at(1856563200L), EventType.OPPOSITION,
+            "Earth passes between the Sun and Saturn. Saturn rises at sunset, is up all night and is at its brightest of the year (magnitude -0.1), in Taurus.",
+            "An opposition is a peak: whatever Saturn stands for in your life reaches full visibility. With Saturn in Taurus, the theme is comfort, money and the body."),
+        ev("full_2028-11-02", "Full Moon in Taurus", "Beaver Moon", at(1856769435L), EventType.FULL_MOON,
+            "The Beaver Moon is full in Taurus, 399,076 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Taurus, the focus is comfort, money and the body."),
+        ev("conj_venus_jupiter_2028-11-10", "Venus meets Jupiter", "0.6° apart · morning sky", at(1857427200L), EventType.CONJUNCTION,
+            "Venus and Jupiter pass 0.6° apart in the sky, close enough to cover both with a fingertip held at arm's length. Look before sunrise, in the east.",
+            "When Venus and Jupiter meet, their themes blend. Expect the parts of life they rule to be tied together for a few days."),
+        ev("meteor_leonids_2028", "Leonid meteor shower", "Up to 15 an hour · dark sky", night(LocalDate.of(2028, 11, 17)), EventType.METEOR_SHOWER,
+            "The Leonids peak tonight, radiating from Leo. Under a dark sky you can see up to about 15 an hour at best; dark skies, the Moon is thin. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("full_2028-12-02", "Full Moon in Gemini", "Cold Moon", at(1859334008L), EventType.FULL_MOON,
+            "The Cold Moon is full in Gemini, 389,147 km from Earth.",
+            "A full Moon brings things to a head. Feelings run higher than usual, and what has been building for the past two weeks tends to come into the open. Good for finishing and letting go; less good for starting. In Gemini, the focus is conversation and ideas."),
+        ev("meteor_geminids_2028", "Geminid meteor shower", "Up to 150 an hour · dark sky", night(LocalDate.of(2028, 12, 14)), EventType.METEOR_SHOWER,
+            "The Geminids peak tonight, radiating from Gemini. Under a dark sky you can see up to about 150 an hour at best; dark skies, the Moon is thin. Look after midnight, away from city lights.",
+            "Meteor showers are traditionally read as a time of sudden ideas and news arriving fast. A good night to write down what you want next."),
+        ev("season_2028-12-21", "December solstice", "Shortest day in the north, longest in the south", at(1860999563L), EventType.EQUINOX,
+            "The Sun reaches its most southerly point in the sky. In the Northern Hemisphere this is the shortest day of the year; in the Southern Hemisphere, the longest.",
+            "The Sun enters Capricorn. A season for long-term plans, commitment and steady work."),
+        ev("eclipse_2028-12-31", "Total lunar eclipse", "A red Moon on New Year's Eve, and a Blue Moon", at(1861894080L), EventType.LUNAR_ECLIPSE,
+            "The whole full Moon passes into Earth's shadow and turns copper-red. Visible where the Moon is up: Europe, Africa, Asia and Australia. It is also the second full Moon of December, a Blue Moon.",
+            "A total lunar eclipse in Cancer closes a chapter at home and in family life, right as the year turns."),
     ).sortedBy { it.date }
 
-
-    // ── Public API ──
-
-    /** Returns events that are currently active (happening today / this week). */
     fun activeEvents(): List<CelestialEvent> = allEvents.filter { it.isActive }
 
-    /** Returns events in the future, nearest first. */
     fun upcomingEvents(): List<CelestialEvent> = allEvents.filter { it.isUpcoming && !it.isActive }
 
-    /** Returns events that are imminent (within 7 days). */
     fun imminentEvents(): List<CelestialEvent> = allEvents.filter { it.isImminent }
 
     /**
-     * The combined list shown in the UI.
-     * Active and imminent events are ALWAYS pinned to the front in chronological order.
-     * The remaining upcoming events are deterministically shuffled based on the current day,
-     * so the user sees a fresh layout of future events every 24 hours.
+     * What is happening now and what is coming, in date order.
+     *
+     * Chronological, not shuffled: the previous version shuffled future events by day and cut
+     * the list at eight, so the "next" event shown was often not the next one.
      */
-    fun displayEvents(limit: Int = 8): List<CelestialEvent> {
-        val active = activeEvents()
-        val imminent = imminentEvents()
-        
-        // Combine and distinct the high-priority events
-        val priorityEvents = (active + imminent).distinctBy { it.id }.sortedBy { it.date }
-        
-        // Get the rest of the upcoming events
-        val remainingUpcoming = upcomingEvents()
-            .filter { event -> priorityEvents.none { it.id == event.id } }
-            .toMutableList()
-            
-        // Deterministic daily shuffle: seed random with today's epoch day
-        val todayEpoch = LocalDate.now().toEpochDay()
-        val random = java.util.Random(todayEpoch)
-        remainingUpcoming.shuffle(random)
-        
-        // Combine priority + shuffled upcoming, up to the limit
-        return (priorityEvents + remainingUpcoming).take(limit)
-    }
+    fun displayEvents(limit: Int = 24): List<CelestialEvent> =
+        allEvents.filter { it.isUpcoming }.take(limit)
 
-    /**
-     * Whether there are any unread events (active or imminent) that warrant
-     * a notification badge.
-     */
     fun hasNoteworthyEvents(): Boolean = activeEvents().isNotEmpty() || imminentEvents().isNotEmpty()
 
-    /** Find a specific event by its id. */
     fun findById(id: String): CelestialEvent? = allEvents.find { it.id == id }
 }

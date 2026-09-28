@@ -34,6 +34,7 @@ import com.orbitara.astrology.R
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.CelestialOrbitSystem
 import com.orbitara.astrology.ui.components.CelestialThemeSwitch
+import com.orbitara.astrology.ui.components.PlanetSphereVisual
 import com.orbitara.astrology.ui.components.SwipeToUnlockSlider
 import kotlinx.coroutines.delay
 
@@ -145,74 +146,39 @@ fun WelcomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // ── Top Bar: Day / Night Theme Changing Toggle ──
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+            // ── Top Bar: Day / Night Theme Changing Toggle (Small Capsule at Top Right) ──
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 4.dp)
+                    .padding(top = 4.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 CelestialThemeSwitch(
                     isDark = isDark,
-                    onToggle = { newIsDark ->
-                        val targetMode = if (newIsDark) ThemeMode.CELESTIAL_OBSIDIAN else ThemeMode.SOLAR_PARCHMENT
-                        ThemePreferences.setThemeMode(context, targetMode)
-                    },
-                    showLabel = true,
-                    showReflection = true,
-                    width = 200.dp,
-                    height = 62.dp
+                    onToggle = { newIsDark -> ThemePreferences.toggleFromUser(context, newIsDark) },
+                    showLabel = false,
+                    showReflection = false,
+                    width = 54.dp,
+                    height = 28.dp
                 )
             }
 
-            // ── Center Block: Real Animated Moon + Typography + Value Pillars ──
+            // ── Center Block: Real Moon + Typography + Value Pillars ──
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 12.dp)
             ) {
-                // Real Moon Animated Visual with Radiant Atmospheric Aura
-                Box(
-                    modifier = Modifier
-                        .size(150.dp)
-                        .padding(bottom = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // Radiant Moon Starlight Halo
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        val haloRadius = (size.minDimension / 2f) * auraScale
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    if (isDark) Color(0xFFE2EDFB).copy(alpha = 0.28f)
-                                    else Color(0xFFE5B760).copy(alpha = 0.25f),
-                                    if (isDark) Color(0xFFB0C8E8).copy(alpha = 0.08f)
-                                    else Color(0xFFD49E35).copy(alpha = 0.06f),
-                                    Color.Transparent
-                                ),
-                                center = center,
-                                radius = haloRadius * 1.35f
-                            ),
-                            radius = haloRadius * 1.35f,
-                            center = center
-                        )
-                    }
-
-                    // Authentic HD Real Moon (Photo-realistic texture with float & tilt)
-                    Image(
-                        painter = painterResource(id = R.drawable.real_moon_hd),
-                        contentDescription = "Cosmic Moon",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(118.dp)
-                            .graphicsLayer {
-                                translationY = floatY.dp.toPx()
-                                rotationZ = floatRot
-                            }
-                    )
-                }
+                // Real Photographic Moon Visual
+                PlanetSphereVisual(
+                    planetName = "Moon",
+                    size = 120.dp,
+                    preferPhotographicTexture = true,
+                    showAtmosphereGlow = true,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
 
                 // Brand Name
                 Text(

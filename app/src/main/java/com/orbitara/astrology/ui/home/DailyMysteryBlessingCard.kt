@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.home
 
+import com.orbitara.astrology.ui.components.OrbitaraGlyphs
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -154,7 +156,7 @@ fun DailyMysteryBlessingCard(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Stars,
+                                imageVector = OrbitaraGlyphs.Orbit,
                                 contentDescription = null,
                                 tint = StardustGold,
                                 modifier = Modifier.size(22.dp)

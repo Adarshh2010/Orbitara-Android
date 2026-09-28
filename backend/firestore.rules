@@ -13,7 +13,12 @@ service cloud.firestore {
     // forecast2027Unlocked, lastDailyFreeQuestionDate and others, so a client could
     // unlock a paid product by writing one field to its own document.
     function clientWritableUserKeys() {
-      return ['fcmToken', 'lastTokenUpdate'];
+      return [
+        'fcmToken', 'lastTokenUpdate',
+        // Identity mirror written by AuthManager / CloudBackupManager for the console.
+        'uid', 'userId', 'email', 'name', 'lastActiveAt', 'updatedAt',
+        'streak', 'zodiacSign', 'gender', 'birthDate', 'birthPlace'
+      ];
     }
 
     function onlyClientWritableUserKeys() {
@@ -23,22 +28,44 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(clientWritableUserKeys()));
     }
 
+    function shortStringOrAbsent(field, max) {
+      return !(field in request.resource.data)
+        || (request.resource.data[field] is string && request.resource.data[field].size() <= max);
+    }
+
+    // The mirror fields must describe the caller: a client cannot label its document with
+    // someone else's uid, and the numbers it reports are bounded.
+    function validClientUserFields(userId) {
+      let d = request.resource.data;
+      return (!('uid' in d) || d.uid == userId)
+        && (!('userId' in d) || d.userId == userId)
+        && (!('streak' in d) || (d.streak is int && d.streak >= 0 && d.streak <= 100000))
+        && shortStringOrAbsent('fcmToken', 4096)
+        && shortStringOrAbsent('email', 320)
+        && shortStringOrAbsent('name', 120)
+        && shortStringOrAbsent('zodiacSign', 20)
+        && shortStringOrAbsent('gender', 40)
+        && shortStringOrAbsent('birthDate', 20)
+        && shortStringOrAbsent('birthPlace', 200);
+    }
+
     function validBackupShape() {
       return request.resource.data.keys().hasOnly([
         'updatedAt', 'streak', 'unlockedMilestones', 'journal',
         'profile_name', 'profile_birthDay', 'profile_birthMonth',
         'profile_birthYear', 'profile_birthTime', 'profile_birthPlace',
-        'profile_gender', 'profile_prof_status', 'profile_coreFocus'
+        'profile_gender', 'profile_prof_status', 'profile_coreFocus',
+        'profile_lifeScore'
       ]);
     }
 
     // ---- user profile --------------------------------------------------
     match /users/{userId} {
       allow read: if isOwner(userId);
-      // Clients may write only their push token; everything else is server-owned.
+      // Clients may write only their push token and identity mirror; balances, entitlements
+      // and overrides (including manualPro) are server-owned.
       allow create, update: if isOwner(userId) && onlyClientWritableUserKeys()
-        && (!('fcmToken' in request.resource.data) || (request.resource.data.fcmToken is string
-            && request.resource.data.fcmToken.size() <= 4096));
+        && validClientUserFields(userId);
       // Account deletion must be processed authoritatively through DELETE /account-data
       // to recursively clean up subcollections, ledger, and Auth without credit reset loops.
       allow delete: if false;

@@ -136,6 +136,42 @@ const WEEKDAY_FOCUS = [
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/**
+ * Western (tropical) positions for the reading.
+ *
+ * Orbitara's readers are mostly in the US, UK, Canada and Australia, where a "Pisces" is a
+ * tropical Pisces (Feb 19 – Mar 20) — the sign the app assigns from their birthday. The
+ * ephemeris snapshot is fetched sidereal (Lahiri) because the natal chart uses it, and the two
+ * zodiacs sit ~24° apart, so scoring or describing the day from sidereal signs put the Moon in
+ * the wrong sign — and named it in Sanskrit — for every one of those readers.
+ *
+ * Tropical = sidereal + ayanamsa. Same Lahiri model as the app's own engine
+ * (PlanetaryTransitEngine.ayanamsaDeg): 23°51'11" at J2000, ~50.24"/year.
+ */
+const WESTERN_SIGN = [
+  'Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo',
+  'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces',
+];
+
+function lahiriAyanamsa(dateId) {
+  const years = (Date.parse(`${dateId}T12:00:00Z`) - Date.parse('2000-01-01T12:00:00Z')) / (365.25 * 86400000);
+  return 23.85306 + 0.0139552 * years;
+}
+
+function toWestern(planets, dateId) {
+  if (!Array.isArray(planets)) return planets;
+  const ayanamsa = lahiriAyanamsa(dateId);
+  return planets.map((p) => {
+    const longitude = (((Number(p.longitude) || 0) + ayanamsa) % 360 + 360) % 360;
+    const signIndex = Math.floor(longitude / 30);
+    return { ...p, longitude, signIndex, rasi: WESTERN_SIGN[signIndex], sign: WESTERN_SIGN[signIndex] };
+  });
+}
+
+/** Failed generations back off, and a sign gets a bounded number of attempts per day. */
+const FAILED_BACKOFF_MS = 10 * 60 * 1000;
+const MAX_ATTEMPTS_PER_DAY = 4;
+
 function utcDateId(offsetDays = 0) {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + offsetDays);
@@ -190,13 +226,137 @@ function usablePlanets(planetPositions) {
     }));
 }
 
+function julianDayFromDateId(dateId) {
+  return Date.parse(`${dateId}T12:00:00Z`) / 86400000.0 + 2440587.5;
+}
+
+const ORBITAL_ELEMENTS = {
+  mercury: { a: 0.38709927, aDot: 0.00000037, e: 0.20563593, eDot: 0.00001906, inc: 7.00497902, incDot: -0.00594749, meanLong: 252.25032350, meanLongDot: 149472.67411175, longPeri: 77.45779628, longPeriDot: 0.16047689, longNode: 48.33076593, longNodeDot: -0.12534081 },
+  venus: { a: 0.72333566, aDot: 0.00000390, e: 0.00677672, eDot: -0.00004107, inc: 3.39467605, incDot: -0.00078890, meanLong: 181.97909950, meanLongDot: 58517.81538729, longPeri: 131.60246718, longPeriDot: 0.00268329, longNode: 76.67984255, longNodeDot: -0.27769418 },
+  earth: { a: 1.00000261, aDot: 0.00000562, e: 0.01671123, eDot: -0.00004392, inc: -0.00001531, incDot: -0.01294668, meanLong: 100.46457166, meanLongDot: 35999.37244981, longPeri: 102.93768193, longPeriDot: 0.32327364, longNode: 0.0, longNodeDot: 0.0 },
+  mars: { a: 1.52371034, aDot: 0.00001847, e: 0.09339410, eDot: 0.00007882, inc: 1.84969142, incDot: -0.00813131, meanLong: -4.55343205, meanLongDot: 19140.30268499, longPeri: -23.94362959, longPeriDot: 0.44441088, longNode: 49.55953891, longNodeDot: -0.29257343 },
+  jupiter: { a: 5.20288700, aDot: -0.00011607, e: 0.04838624, eDot: -0.00013253, inc: 1.30439695, incDot: -0.00183714, meanLong: 34.39644051, meanLongDot: 3034.74612775, longPeri: 14.72847983, longPeriDot: 0.21252668, longNode: 100.47390909, longNodeDot: 0.20469106 },
+  saturn: { a: 9.53667594, aDot: -0.00125060, e: 0.05386179, eDot: -0.00050991, inc: 2.48599187, incDot: 0.00193609, meanLong: 49.95424423, meanLongDot: 1222.49362201, longPeri: 92.59887831, longPeriDot: -0.41897216, longNode: 113.66242448, longNodeDot: -0.28867794 }
+};
+
+function solveKepler(meanAnomalyRad, e) {
+  let eA = meanAnomalyRad;
+  for (let i = 0; i < 12; i++) {
+    const delta = (eA - e * Math.sin(eA) - meanAnomalyRad) / (1.0 - e * Math.cos(eA));
+    eA -= delta;
+    if (Math.abs(delta) < 1e-10) break;
+  }
+  return eA;
+}
+
+function helioCoords(orbit, jd) {
+  const t = (jd - 2451545.0) / 36525.0;
+  const a = orbit.a + orbit.aDot * t;
+  const e = orbit.e + orbit.eDot * t;
+  const inc = (orbit.inc + orbit.incDot * t) * Math.PI / 180.0;
+  const meanLong = orbit.meanLong + orbit.meanLongDot * t;
+  const longPeri = orbit.longPeri + orbit.longPeriDot * t;
+  const node = (orbit.longNode + orbit.longNodeDot * t) * Math.PI / 180.0;
+
+  const argPeri = (longPeri - (orbit.longNode + orbit.longNodeDot * t)) * Math.PI / 180.0;
+  let meanAnomaly = (meanLong - longPeri) % 360.0;
+  if (meanAnomaly > 180.0) meanAnomaly -= 360.0;
+  if (meanAnomaly < -180.0) meanAnomaly -= 360.0;
+
+  const eA = solveKepler(meanAnomaly * Math.PI / 180.0, e);
+  const xOrb = a * (Math.cos(eA) - e);
+  const yOrb = a * Math.sqrt(1.0 - e * e) * Math.sin(eA);
+
+  const cosArg = Math.cos(argPeri), sinArg = Math.sin(argPeri);
+  const cosNode = Math.cos(node), sinNode = Math.sin(node);
+  const cosInc = Math.cos(inc), sinInc = Math.sin(inc);
+
+  return {
+    x: (cosArg * cosNode - sinArg * sinNode * cosInc) * xOrb + (-sinArg * cosNode - cosArg * sinNode * cosInc) * yOrb,
+    y: (cosArg * sinNode + sinArg * cosNode * cosInc) * xOrb + (-sinArg * sinNode + cosArg * cosNode * cosInc) * yOrb,
+    z: (sinArg * sinInc) * xOrb + (cosArg * sinInc) * yOrb
+  };
+}
+
+function geoLon(orbit, jd) {
+  const planet = helioCoords(orbit, jd);
+  const earth = helioCoords(ORBITAL_ELEMENTS.earth, jd);
+  let v = Math.atan2(planet.y - earth.y, planet.x - earth.x) * 180.0 / Math.PI;
+  return ((v % 360.0) + 360.0) % 360.0;
+}
+
+function calcSunLon(jd) {
+  const D = jd - 2451545.0;
+  const g = (((357.529 + 0.98560028 * D) % 360.0) + 360.0) % 360.0;
+  const q = (((280.459 + 0.98564736 * D) % 360.0) + 360.0) % 360.0;
+  const radG = g * Math.PI / 180.0;
+  return (((q + 1.915 * Math.sin(radG) + 0.020 * Math.sin(2 * radG)) % 360.0) + 360.0) % 360.0;
+}
+
+function calcMoonLon(jd) {
+  const D = jd - 2451545.0;
+  const L0 = (((218.316 + 13.176396 * D) % 360.0) + 360.0) % 360.0;
+  const M  = (((134.963 + 13.064993 * D) % 360.0) + 360.0) % 360.0;
+  const F  = (((93.272  + 13.229350 * D) % 360.0) + 360.0) % 360.0;
+  const Ds = (((297.85  + 12.190749 * D) % 360.0) + 360.0) % 360.0;
+  const rM = M * Math.PI / 180.0;
+  const rF = F * Math.PI / 180.0;
+  const rDs = Ds * Math.PI / 180.0;
+  const v = L0
+    + 6.289 * Math.sin(rM)
+    - 1.274 * Math.sin(2 * rDs - rM)
+    + 0.658 * Math.sin(2 * rDs)
+    - 0.214 * Math.sin(2 * rM)
+    - 0.110 * Math.sin(rDs)
+    + 0.060 * Math.sin(rF);
+  return ((v % 360.0) + 360.0) % 360.0;
+}
+
+function calculateSiderealPlanets(dateId) {
+  const jd = julianDayFromDateId(dateId);
+  const ayanamsa = lahiriAyanamsa(dateId);
+  const bodies = [
+    { name: 'Sun', trop: calcSunLon(jd) },
+    { name: 'Moon', trop: calcMoonLon(jd) },
+    { name: 'Mercury', trop: geoLon(ORBITAL_ELEMENTS.mercury, jd) },
+    { name: 'Venus', trop: geoLon(ORBITAL_ELEMENTS.venus, jd) },
+    { name: 'Mars', trop: geoLon(ORBITAL_ELEMENTS.mars, jd) },
+    { name: 'Jupiter', trop: geoLon(ORBITAL_ELEMENTS.jupiter, jd) },
+    { name: 'Saturn', trop: geoLon(ORBITAL_ELEMENTS.saturn, jd) },
+  ];
+  const t = (jd - 2451545.0) / 36525.0;
+  const rahuTrop = (((125.044555 - 1934.1361849 * t + 0.0020762 * t * t) % 360.0) + 360.0) % 360.0;
+  bodies.push({ name: 'Rahu', trop: rahuTrop });
+  bodies.push({ name: 'Ketu', trop: (rahuTrop + 180.0) % 360.0 });
+
+  return bodies.map((b) => {
+    let isRetrograde = false;
+    if (b.name === 'Rahu' || b.name === 'Ketu') {
+      isRetrograde = true;
+    } else if (ORBITAL_ELEMENTS[b.name.toLowerCase()]) {
+      const lonTomorrow = geoLon(ORBITAL_ELEMENTS[b.name.toLowerCase()], jd + 0.5);
+      const diff = ((lonTomorrow - b.trop + 540) % 360) - 180;
+      isRetrograde = diff < 0;
+    }
+    const siderealLon = (((b.trop - ayanamsa) % 360.0) + 360.0) % 360.0;
+    const signIndex = Math.floor(siderealLon / 30);
+    return {
+      name: b.name,
+      longitude: Math.round(siderealLon * 100) / 100,
+      signIndex,
+      rasi: WESTERN_SIGN[signIndex],
+      retrograde: isRetrograde,
+    };
+  });
+}
+
 /**
  * Today's sky, fetched once and shared by all twelve signs.
  *
  * Written to Firestore before it is used so that the twelve generations triggered by the
  * scheduler — or by twelve unlucky users at midnight — make one ephemeris call between them
- * rather than twelve. Returns null when the provider is unreachable; callers degrade to a
- * reading with no score data rather than inventing positions.
+ * rather than twelve. Falls back to pure astronomical calculation if the remote provider
+ * is unreachable or out of credits.
  */
 async function transitSnapshot(dateId, deps) {
   const ref = deps.db.collection('dailyTransits').doc(dateId);
@@ -205,22 +365,33 @@ async function transitSnapshot(dateId, deps) {
     return existing.data().planets;
   }
 
-  const payload = await deps.fetchProkeralaJson('/planet-position', {
-    ayanamsa: 1,
-    datetime: `${dateId}${SNAPSHOT_TIME}`,
-    coordinates: SNAPSHOT_COORDINATES,
-  });
-  const positions = payload?.data?.planet_position;
-  if (!Array.isArray(positions) || positions.length === 0) return null;
+  let planets = null;
+  try {
+    const payload = await deps.fetchProkeralaJson('/planet-position', {
+      ayanamsa: 1,
+      datetime: `${dateId}${SNAPSHOT_TIME}`,
+      coordinates: SNAPSHOT_COORDINATES,
+    });
+    const positions = payload?.data?.planet_position;
+    if (Array.isArray(positions) && positions.length > 0) {
+      planets = usablePlanets(positions);
+    }
+  } catch (err) {
+    console.warn('[horoscope] Prokerala planet-position failed:', err.message);
+  }
 
-  const planets = usablePlanets(positions);
-  if (planets.length === 0) return null;
+  // Astronomical ephemeris fallback if remote provider is unavailable or exhausted
+  if (!Array.isArray(planets) || planets.length === 0) {
+    planets = calculateSiderealPlanets(dateId);
+  }
 
-  await ref.set({
-    planets,
-    dateId,
-    fetchedAtMs: Date.now(),
-  });
+  if (planets && planets.length > 0) {
+    await ref.set({
+      planets,
+      dateId,
+      fetchedAtMs: Date.now(),
+    });
+  }
   return planets;
 }
 
@@ -271,39 +442,177 @@ function transitLinesForSign(sign, planets) {
     .join('; ');
 }
 
-function buildPrompt(sign, dateId, planets, prokeralaText) {
+/**
+ * What a house means in daily life, in the words a reader would use.
+ *
+ * The Moon's house from the sign is the one input that changes every two to three days, so it
+ * is what makes Tuesday's reading different from Monday's. Handing the model "house 7" alone
+ * produced textbook sentences; handing it the everyday meaning produces ones a person
+ * recognises from their own week.
+ */
+const HOUSE_IN_DAILY_LIFE = {
+  1: 'your body, energy and how you come across to people',
+  2: 'money in hand, spending, food and what you value',
+  3: 'messages, calls, short trips, siblings and neighbours',
+  4: 'home, family, rest and feeling settled',
+  5: 'fun, romance, children and creative work',
+  6: 'daily work, chores, health habits and small problems to fix',
+  7: 'your partner, close one-to-one relationships and agreements',
+  8: 'shared money, debts, private matters and things that change you',
+  9: 'learning, travel, beliefs and advice from mentors',
+  10: 'your job, reputation, bosses and public role',
+  11: 'friends, groups, networks and long-term hopes',
+  12: 'sleep, solitude, endings, hidden worries and letting go',
+};
+
+const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th'];
+
+/** Yesterday's headline and advice for this sign, so today's can deliberately differ. */
+/**
+ * The last three days of this sign's reading, newest first, so today's can avoid repeating
+ * them. Three reads per generation, twelve generations a day: 36 document reads, no model cost.
+ */
+async function previousReading(sign, dateId, deps) {
+  const days = [1, 2, 3].map((back) => {
+    const d = new Date(`${dateId}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - back);
+    return d.toISOString().slice(0, 10);
+  });
+  const snaps = await Promise.all(days.map((day) =>
+    deps.db.collection('dailyHoroscopes').doc(docId(day, sign)).get().catch(() => null)));
+  const ready = snaps
+    .map((snap) => (snap && snap.exists ? snap.data() : null))
+    .filter((data) => data && data.status === 'ready');
+  if (ready.length === 0) return null;
+  const latest = ready[0];
+  const distinct = (key) => [...new Set(ready.map((d) => String(d[key] || '').trim()).filter(Boolean))];
+  return {
+    headline: latest.headline || '',
+    todo: latest.todo || '',
+    opening: String(latest.text || '').split('. ')[0],
+    recentTodos: distinct('todo'),
+    recentMoods: distinct('mood'),
+    recentColors: distinct('luckyColor'),
+  };
+}
+
+/** Colours anyone can picture. The model picks from these; anything else is mapped onto them. */
+const SIMPLE_COLOURS = [
+  'Red', 'Blue', 'Green', 'Yellow', 'Orange', 'Purple', 'Pink', 'White',
+  'Black', 'Grey', 'Brown', 'Gold', 'Silver', 'Navy', 'Cream', 'Teal',
+];
+
+/** One-word moods a reader in any country understands. */
+const SIMPLE_MOODS = [
+  'Calm', 'Hopeful', 'Focused', 'Busy', 'Playful', 'Restless', 'Steady', 'Cheerful',
+  'Thoughtful', 'Confident', 'Curious', 'Patient', 'Lively', 'Relaxed', 'Brave', 'Warm',
+];
+
+function simpleColour(value) {
+  const v = String(value || '').toLowerCase();
+  if (!v) return '';
+  if (/gr[ae]y/.test(v)) return 'Grey';
+  const hit = SIMPLE_COLOURS.find((c) => new RegExp(`\\b${c.toLowerCase()}\\b`).test(v));
+  if (hit) return hit;
+  const near = [
+    [/crimson|scarlet|ruby|maroon|burgundy|coral/, 'Red'],
+    [/azure|sky|cobalt|sapphire|indigo|cyan/, 'Blue'],
+    [/emerald|olive|sage|mint|jade|lime/, 'Green'],
+    [/lemon|mustard|amber|saffron/, 'Yellow'],
+    [/peach|apricot|tangerine|rust|copper/, 'Orange'],
+    [/violet|lavender|lilac|plum|mauve|magenta/, 'Purple'],
+    [/rose|blush|fuchsia/, 'Pink'],
+    [/ivory|pearl|beige|champagne/, 'Cream'],
+    [/turquoise|aqua/, 'Teal'],
+    [/charcoal|ebony|jet/, 'Black'],
+    [/tan|chocolate|bronze|sand/, 'Brown'],
+  ].find(([re]) => re.test(v));
+  return near ? near[1] : '';
+}
+
+function simpleMood(value) {
+  const words = String(value || '').trim().split(/[\s,/&-]+/).filter(Boolean);
+  if (words.length === 0) return '';
+  const known = words
+    .map((w) => SIMPLE_MOODS.find((m) => m.toLowerCase() === w.toLowerCase()))
+    .find(Boolean);
+  if (known) return known;
+  const first = words[0].replace(/[^A-Za-z]/g, '');
+  return first ? first.charAt(0).toUpperCase() + first.slice(1).toLowerCase() : '';
+}
+
+function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
   const weekday = new Date(`${dateId}T00:00:00Z`).getUTCDay();
   const [ruler, focus] = WEEKDAY_FOCUS[weekday];
   const label = SIGN_LABEL[sign];
 
   const transitBlock = planets
-    ? `Real sidereal positions for ${dateId} (Lahiri): ${transitLinesForSign(sign, planets)}.`
+    ? `Planet positions for ${dateId}, Western tropical zodiac: ${transitLinesForSign(sign, planets)}.`
     : 'No verified transit data is available for this date.';
 
-  const seed = prokeralaText
-    ? `A published prediction for ${label} today reads: "${prokeralaText}"`
+  const signIndex = ZODIAC_SIGNS.indexOf(sign);
+  const moon = Array.isArray(planets) ? planets.find((p) => p.name.toLowerCase() === 'moon') : null;
+  const moonHouse = moon ? houseFrom(signIndex, moon.signIndex) : null;
+  const moonBlock = moon
+    ? [
+        `WHAT IS NEW TODAY: the Moon is in ${moon.rasi || ZODIAC_SIGNS[moon.signIndex]}, the ${ORDINAL[moonHouse]} house from ${label}.`,
+        `For ${label} that lights up ${HOUSE_IN_DAILY_LIFE[moonHouse]}.`,
+        'The Moon changes sign every two to three days and sets the mood of the day. Build the reading around it;',
+        'use the slower planets only as background.',
+      ].join('\n')
     : '';
+
+  const avoid = previous && (previous.headline || previous.todo)
+    ? [
+        `Yesterday this sign read: headline "${previous.headline}", advice "${previous.todo}", opening "${previous.opening}".`,
+        'Do not reuse that headline, that advice, or that opening. Today must read as a different day.',
+        (previous.recentTodos || []).length
+          ? `Recent "todo" lines, do not repeat or rephrase any of them: ${previous.recentTodos.map((t) => `"${t}"`).join('; ')}.`
+          : '',
+        (previous.recentMoods || []).length || (previous.recentColors || []).length
+          ? `Recent moods (${(previous.recentMoods || []).join(', ') || 'none'}) and colours (${(previous.recentColors || []).join(', ') || 'none'}): pick different ones today.`
+          : '',
+      ].filter(Boolean).join('\n')
+    : '';
+
+  // The provider's own daily text is kept only as a last-resort fallback (see
+  // getSharedHoroscope), not fed to the model: it is written for the sidereal zodiac.
+  const seed = '';
 
   const systemOverride = [
     `You are writing the daily horoscope for ${label} on ${dateId}.`,
     '',
     transitBlock,
+    moonBlock,
     seed,
+    avoid,
     '',
-    `Today's planetary ruler is ${ruler}. Lead with ${focus}.`,
+    `Today's planetary ruler is ${ruler}; let it colour ${focus}.`,
     '',
     'HOW TO WRITE (this matters more than what you say):',
-    '- Short sentences. Around 12 words. One idea per sentence.',
+    '- Write it like a real daily horoscope someone reads with their morning coffee: warm,',
+    '  clear, and about the day ahead. Open with how today is likely to feel.',
+    '- Simple English for readers everywhere, including people who speak English as a second',
+    '  language. Short sentences, around 8 to 14 words. One idea per sentence.',
+    '- No idioms or slang: no "hit the ground running", "the ball is in your court", "go with the',
+    '  flow", "on the same page". Say the plain thing instead.',
+    '- The "text" field must be strictly between 70 and 100 words in length.',
     '- Everyday words only. Write "money" not "financial abundance", "job" not "career path",',
     '  "hard day" not "period of adversity", "talk to" not "communicate with".',
-    '- A 14-year-old and a 60-year-old must both understand it on the first read. Most readers',
-    '  are reading English as a second language. Assume that.',
+    '- A 12-year-old and a 70-year-old must both understand it on the first read.',
+    '- Western astrology only: no Vedic terms (no rashi, nakshatra, dasha, Sanskrit sign names).',
     '- These words are banned: journey, realm, tapestry, embark, delve, navigate, profound,',
     '  testament, myriad, resonate, elevate, unleash, harness, cosmic dance, divine timing,',
-    '  trust the process, the universe is telling you.',
+    '  trust the process, the universe is telling you, energy, vibes, manifest.',
     '- Never start a sentence with "As", "Indeed", "Moreover", or "Remember that".',
     '- When you name a planet or a house, say what it means straight after, in plain words.',
     '- Say something the reader can act on. Vague encouragement is worth nothing to them.',
+    '- Describe situations people actually have: a message they have been putting off, a bill,',
+    '  a tired evening, a colleague waiting for an answer, a friend who needs a call back.',
+    '- Speak in likelihoods, not certainties: "you may", "a good day to", "likely". Never promise',
+    '  money, love, a job or any outcome.',
+    '- Include one honest caution. A reading that is only good news is not believed.',
+    '- Mention a time of day at least once (morning, afternoon, evening) so the day has a shape.',
     '',
     'RULES:',
     `1. Every ${label} reads this, so write to the sign, not to one person. Never use a name,`,
@@ -323,15 +632,16 @@ function buildPrompt(sign, dateId, planets, prokeralaText) {
     // share sheet, which both read it alone, still get a complete short reading.
     'Reply with strictly this JSON object and nothing else:',
     '{',
-    '  "headline": "A bold, punchy, poetic daily headline (3 to 6 words)",',
-    '  "text": "Detailed, authentic daily horoscope narrative covering career, personal connections, finances, and energy.",',
-    '  "embrace": ["Positive habit 1", "Positive habit 2", "Positive habit 3"],',
-    '  "release": ["Shadow habit 1", "Shadow habit 2", "Shadow habit 3"],',
+    '  "headline": "3 to 6 plain words naming what is specific about today. Never use: alignment, energy, cosmic, serene, luminous, radiant, harmony, journey, abundance.",',
+    '  "text": "Strictly 70 to 100 words across 5 to 7 detailed sentences. Do not write fewer than 70 words. First: how the day is likely to feel and why (the Moon). Then one concrete work or money situation with specific details. Then one about the people close to them. End with the caution, tied to a time of day.",',
+    '  "embrace": ["2 to 4 words, a concrete behaviour", "another", "another"],',
+    '  "release": ["2 to 4 words, a concrete habit to drop today", "another", "another"],',
     '  "why": "The one planet or house behind it, and what that means in plain words. 1 sentence, 20 words maximum.",',
-    '  "todo": "One thing to actually do today. 1 sentence, 15 words maximum. Start with a verb.",',
-    '  "mood": "one or two everyday words",',
-    '  "luckyColor": "a common colour",',
+    '  "todo": "One small, specific thing to do today that takes 10 minutes or less. 12 words maximum. Start with a verb. Plain words, no astrology terms. Example: Text one friend you have not spoken to this month.",',
+    `  "mood": "exactly one simple word, ideally one of: ${SIMPLE_MOODS.join(', ')}",`,
+    `  "luckyColor": "exactly one of: ${SIMPLE_COLOURS.join(', ')}",`,
     '  "luckyNumber": 7,',
+    '  "bestTime": "the best two-hour window today, written like 4–6 PM or 9–11 AM",',
     '  "focus": "three to five everyday words naming today\'s theme"',
     '}',
   ].filter(Boolean).join('\n');
@@ -340,6 +650,40 @@ function buildPrompt(sign, dateId, planets, prokeralaText) {
     prompt: `Write today's ${label} horoscope.`,
     systemOverride,
   };
+}
+
+/**
+ * One reading, from whichever model can produce a complete one.
+ *
+ * 1. The normal route: the OpenRouter model ladder, which itself falls back to Gemini when
+ *    OpenRouter errors (rate limit, outage, retired model).
+ * 2. If that returned something that is not a complete reading — truncated JSON, prose, no
+ *    headline — one retry directly on Gemini with JSON output enforced.
+ *
+ * A reply that parses but is incomplete used to be stored as the day's reading for the whole
+ * sign. At most two model calls per attempt, and attempts per sign per day are capped in
+ * claimGeneration, so a bad day for one provider cannot become an unbounded bill.
+ */
+async function generateReading(deps, prompt, systemOverride) {
+  let lastRaw = null;
+  const routes = [
+    () => deps.generateOracleResponse({ prompt, systemOverride, isPremium: false, taskType: 'horoscope' }),
+  ];
+  if (typeof deps.generateWithGemini === 'function') {
+    routes.push(() => deps.generateWithGemini(prompt, systemOverride));
+  }
+  for (const route of routes) {
+    try {
+      const raw = await route();
+      const generated = parseGenerated(raw);
+      if (generated && generated.headline && generated.text) return { raw, generated };
+      lastRaw = raw || lastRaw;
+    } catch (error) {
+      console.error('[horoscope] generation route failed:', error.message);
+    }
+  }
+  if (lastRaw === null) throw new Error('No model produced a reading');
+  return { raw: lastRaw, generated: parseGenerated(lastRaw) };
 }
 
 /** Checks whether a horoscope reading or candidate is corrupted or contains prompt leaks. */
@@ -389,10 +733,11 @@ function parseGenerated(raw) {
     release: parseList(parsed.release),
     why: clip(parsed.why, 220),
     todo: clip(parsed.todo, 200),
-    mood: clip(parsed.mood, 40),
-    luckyColor: clip(parsed.luckyColor, 40),
+    mood: simpleMood(clip(parsed.mood, 40)),
+    luckyColor: simpleColour(clip(parsed.luckyColor, 40)),
     luckyNumber: Number.isInteger(luckyNumber) && luckyNumber > 0 && luckyNumber < 100 ? luckyNumber : 0,
     focus: clip(parsed.focus, 60),
+    bestTime: clip(parsed.bestTime, 24),
   };
 }
 
@@ -410,6 +755,7 @@ function publicShape(data) {
     luckyColor: data.luckyColor || '',
     luckyNumber: data.luckyNumber || 0,
     focus: data.focus || '',
+    bestTime: data.bestTime || '',
     scores: data.scores || null,
     ringScores: data.ringScores || null,
     generatedAtMs: data.generatedAtMs || 0,
@@ -436,7 +782,14 @@ async function claimGeneration(ref, sign, dateId, db) {
     if (data?.status === 'generating' && now - Number(data.leaseAtMs || 0) < LEASE_MS) {
       return { busy: true };
     }
-    tx.set(ref, { sign, dateId, status: 'generating', leaseAtMs: now }, { merge: true });
+    // Every claim is a paid AI call. Without a limit, a provider outage turned every user
+    // request into another failed generation for the same document.
+    const attempts = Number(data?.attempts || 0);
+    if (data?.status === 'failed') {
+      if (attempts >= MAX_ATTEMPTS_PER_DAY) return { unavailable: true };
+      if (now - Number(data.failedAtMs || 0) < FAILED_BACKOFF_MS) return { unavailable: true };
+    }
+    tx.set(ref, { sign, dateId, status: 'generating', leaseAtMs: now, attempts: attempts + 1 }, { merge: true });
     return { claimed: true };
   });
 }
@@ -453,6 +806,7 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
 
   const claim = await claimGeneration(ref, sign, dateId, deps.db);
   if (claim.ready) return publicShape(claim.ready);
+  if (claim.unavailable) return null;
 
   if (claim.busy) {
     if (!wait) return null;
@@ -469,19 +823,19 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
 
   // This caller holds the lease.
   try {
-    const planets = await transitSnapshot(dateId, deps).catch(() => null);
+    const planets = toWestern(await transitSnapshot(dateId, deps).catch(() => null), dateId);
     const scores = scoresForSign(sign, planets);
 
     // Seed text is best-effort. A missing seed produces a reading grounded in the real
     // positions instead, which is not worse; a failed seed must not cost the whole sign.
-    const seedPayload = await deps
-      .fetchProkeralaJson('/horoscope/daily', { sign, datetime: `${dateId}${SNAPSHOT_TIME}` })
-      .catch(() => null);
-    const seedText = seedPayload?.data?.daily_horoscope?.prediction || '';
+    // No per-sign provider text: it was sidereal, no longer fed to the model, and cost twelve
+    // extra paid API calls a day. With a second model route, a failed generation is retried on
+    // the next warm rather than papered over with another source's paragraph.
+    const seedText = '';
 
-    const { prompt, systemOverride } = buildPrompt(sign, dateId, planets, seedText);
-    const raw = await deps.generateOracleResponse({ prompt, systemOverride, isPremium: false, taskType: 'horoscope' });
-    const generated = parseGenerated(raw);
+    const previous = await previousReading(sign, dateId, deps).catch(() => null);
+    const { prompt, systemOverride } = buildPrompt(sign, dateId, planets, seedText, previous);
+    const { raw, generated } = await generateReading(deps, prompt, systemOverride);
 
     // A model reply that is not the requested JSON still usually contains the reading. The
     // seed is the last resort, and if there is neither, the sign is marked failed rather than
@@ -507,13 +861,19 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
       sign,
       dateId,
       status: 'ready',
+      // headline / embrace / release were parsed and served by publicShape but never
+      // written, so every reader got a blank headline and empty lists.
+      headline: generated?.headline || '',
       text,
+      embrace: generated?.embrace || [],
+      release: generated?.release || [],
       why: generated?.why || '',
       todo: generated?.todo || '',
       mood: generated?.mood || '',
       luckyColor: generated?.luckyColor || '',
       luckyNumber: generated?.luckyNumber || 0,
       focus: generated?.focus || '',
+      bestTime: generated?.bestTime || '',
       scores: scores || null,
       ringScores: scores
         ? Object.fromEntries(
@@ -664,4 +1024,13 @@ module.exports = {
   scoresForSign,
   houseFrom,
   isServableDate,
+  buildPrompt,
+  parseGenerated,
+  previousReading,
+  simpleColour,
+  simpleMood,
+  toWestern,
+  lahiriAyanamsa,
+  generateReading,
+  getSharedHoroscope,
 };

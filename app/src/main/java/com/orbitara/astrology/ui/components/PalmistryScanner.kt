@@ -128,6 +128,16 @@ import com.orbitara.astrology.theme.OrbitaraEyebrow
 import com.orbitara.astrology.theme.AccentIvory
 import com.orbitara.astrology.theme.SystemBlack
 import com.orbitara.astrology.theme.CosmicRadius
+import com.orbitara.astrology.theme.OrbitaraRitual
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
+import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material3.CircularProgressIndicator
 
 enum class PalmScannerState {
     IDLE, VIEWFINDER, SCANNING, RESULT
@@ -178,9 +188,6 @@ private val PalmReadingResultSaver: Saver<PalmReadingResult?, Any> = listSaver(
     },
 )
 
-/** One ring of the aura gauge. */
-private data class PalmMetric(val label: String, val value: Int, val color: Color)
-
 @Composable
 fun PalmistryScanner(
     userProfile: UserProfile,
@@ -201,7 +208,6 @@ fun PalmistryScanner(
     // is a TransactionTooLargeException waiting to happen. It is re-decoded from captureUri,
     // which is saved, so the photo comes back anyway.
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var scanStep by remember { mutableIntStateOf(0) }
 
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -352,17 +358,6 @@ fun PalmistryScanner(
         haptic.play(if (result.isValidPalm) HapticFeedbackType.Success else HapticFeedbackType.Error)
     }
 
-    // Status copy cycles independently of the request so the scan reads as work being done
-    // rather than a fixed-length wait. It loops: a slow network never runs it out of lines.
-    LaunchedEffect(state) {
-        if (state != PalmScannerState.SCANNING) return@LaunchedEffect
-        scanStep = 0
-        while (true) {
-            delay(1100)
-            scanStep++
-        }
-    }
-
     val takePictureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture(),
     ) { success ->
@@ -456,7 +451,13 @@ fun PalmistryScanner(
         }
     }
 
-    LiquidGlassCard(modifier = modifier.fillMaxWidth()) {
+    // Back from the live camera returns to the start of the tool rather than closing it.
+    androidx.activity.compose.BackHandler(enabled = state == PalmScannerState.VIEWFINDER) {
+        state = PalmScannerState.IDLE
+    }
+
+    // No card of its own: ExploreToolPage already supplies the canvas, title and Done button.
+    Column(modifier = modifier.fillMaxWidth()) {
         AnimatedContent(
             targetState = state,
             transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(350)) },
@@ -484,129 +485,110 @@ fun PalmistryScanner(
                     }
                 )
 
-                PalmScannerState.SCANNING -> ScanningContent(
-                    bitmap = capturedBitmap,
-                    step = scanStep,
-                )
+                PalmScannerState.SCANNING -> ScanningContent(bitmap = capturedBitmap)
 
                 PalmScannerState.RESULT -> {
                     val result = readingResult
+                    val c = rememberTodayColors()
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Rounded.CheckCircle,
-                                    contentDescription = null,
-                                    tint = SuccessGreen,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    "READING COMPLETE",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = SuccessGreen,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                            Text(
-                                text = "Scan Again",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = AccentBlue,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.iosPressable(hapticType = HapticFeedbackType.Selection) { reset() },
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
                         if (result == null || !result.isValidPalm) {
                             NoPalmDetected(onRetry = { reset() })
                         } else {
+                            PalmPhotoHeader(photo = capturedBitmap, displayName = userProfile.name)
+
+                            Spacer(modifier = Modifier.height(24.dp))
+
+                            // The four written lines are the reading. The backend also returns
+                            // four 0-99 "scores", but those are numbers a language model picks
+                            // for a photo, not measurements of anything, so they are not shown.
                             PalmReportCanvas(
                                 result = result,
-                                displayName = userProfile.name,
+                                isPremium = isPremium,
                                 modifier = capture.modifier,
                             )
 
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            ShareRow(
-                                onShare = {
-                                    haptic.play(HapticFeedbackType.Success)
-                                    coroutineScope.launch {
-                                        val bitmap = capture.capture()
-                                        val shared = bitmap != null && ImageShareHelper.shareBitmap(
-                                            context = context,
-                                            bitmap = bitmap,
-                                            cardType = "palmistry",
-                                            shareText = "My palm reading revealed deep insights about my Vitality, Love, and Destiny. " +
-                                                "Read yours on Orbitara.",
-                                            chooserTitle = "Share your palm reading",
-                                        )
-                                        if (!shared) {
-                                            errorMessage = "Couldn't prepare the image. Please try again."
-                                        }
-                                    }
-                                },
-                            )
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            LineReadings(
-                                result = result,
-                                isPremium = isPremium,
-                                onUnlock = {
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    SubscriptionManager.showPaywall(
-                                        PaywallContext.FeatureGate("Palmistry Scanner"),
-                                    )
-                                },
-                            )
+                            Spacer(modifier = Modifier.height(20.dp))
+                            PalmistryDisclosure()
+                            Spacer(modifier = Modifier.height(24.dp))
 
                             if (isPremium) {
+                                TodayPrimaryPill(
+                                    text = "Ask about your palm",
+                                    onClick = {
+                                        haptic.play(HapticFeedbackType.Medium)
+                                        SubscriptionManager.autoCategory.value = "Palmistry"
+                                        // The Ask screen has no access to this reading, so it is
+                                        // passed along; otherwise the answer would be invented.
+                                        SubscriptionManager.autoSubmitQuestion.value =
+                                            "Here is my palm reading. " +
+                                                "Life line: ${result.lifeLine} " +
+                                                "Heart line: ${result.heartLine} " +
+                                                "Head line: ${result.headLine} " +
+                                                "Mounts: ${result.mounts} " +
+                                                "What should I take from it right now?"
+                                        onNavigateToAsk()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                                 Spacer(modifier = Modifier.height(10.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(46.dp)
-                                        .clip(RoundedCornerShape(100.dp))
-                                        .background(AccentPurple)
-                                        .iosPressable(hapticType = HapticFeedbackType.Medium) {
-                                            SubscriptionManager.autoCategory.value = "Palmistry"
-                                            SubscriptionManager.autoSubmitQuestion.value =
-                                                "Tell me more about what my palm reading reveals " +
-                                                "about my upcoming financial and love destiny."
-                                            onNavigateToAsk()
-                                        },
-                                    contentAlignment = Alignment.Center,
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            Icons.Rounded.Explore,
-                                            contentDescription = null,
-                                            tint = LabelPrimary,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            "Ask more about your palm",
-                                            color = LabelPrimary,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
-                                        )
-                                    }
+                                    TodaySecondaryPill(
+                                        text = "Share",
+                                        onClick = {
+                                            haptic.play(HapticFeedbackType.Selection)
+                                            coroutineScope.launch {
+                                                val bitmap = capture.capture()
+                                                val shared = bitmap != null && ImageShareHelper.shareBitmap(
+                                                    context = context,
+                                                    bitmap = bitmap,
+                                                    cardType = "palmistry",
+                                                    shareText = "I had my palm read on Orbitara.",
+                                                    chooserTitle = "Share your palm reading",
+                                                )
+                                                if (!shared) {
+                                                    errorMessage = "Couldn't prepare the image. Please try again."
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TodaySecondaryPill(
+                                        text = "Scan again",
+                                        onClick = {
+                                            haptic.play(HapticFeedbackType.Selection)
+                                            reset()
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
                                 }
+                            } else {
+                                PalmUnlock(
+                                    onUnlock = {
+                                        haptic.play(HapticFeedbackType.Medium)
+                                        SubscriptionManager.showPaywall(
+                                            PaywallContext.FeatureGate("Palmistry Scanner"),
+                                        )
+                                    },
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                TodaySecondaryPill(
+                                    text = "Scan again",
+                                    onClick = {
+                                        haptic.play(HapticFeedbackType.Selection)
+                                        reset()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                             }
 
                             errorMessage?.let { message ->
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Text(
                                     text = message,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = TodayCaption,
                                     color = EnergyLove,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.fillMaxWidth(),
@@ -619,11 +601,6 @@ fun PalmistryScanner(
         }
     }
 }
-
-/** The single headline number: the average of the four line scores. */
-private fun palmIndex(result: PalmReadingResult): Int =
-    ((result.healthScore + result.loveScore + result.wealthScore + result.wisdomScore) / 4f)
-        .roundToInt()
 
 @Composable
 private fun LivePalmCameraViewfinder(
@@ -684,60 +661,43 @@ private fun LivePalmCameraViewfinder(
         }
     }
     
-    val infiniteTransition = rememberInfiniteTransition(label = "laser_sweep")
-    val laserProgress by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "laser"
-    )
-    
+    val c = rememberTodayColors()
+    // One capture at a time: a second tap while the first photo is still being processed
+    // would start a second reading.
+    var capturing by remember { mutableStateOf(false) }
+
     Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Telemetry Header
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(SuccessGreen)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "AURA SENSOR ACTIVE • 30 FPS",
-                    style = OrbitaraTechnical,
-                    color = SuccessGreen,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            Text(
+                text = "Hold your open palm inside the frame, in good light.",
+                style = TodayCaption,
+                color = c.inkSecondary,
+                modifier = Modifier.weight(1f),
+            )
             IconButton(
                 onClick = onClose,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(40.dp),
             ) {
-                Icon(Icons.Rounded.Close, contentDescription = "Close camera", tint = LabelSecondary)
+                Icon(Icons.Rounded.Close, contentDescription = "Close camera", tint = c.inkSecondary)
             }
         }
-        
+
         Spacer(modifier = Modifier.height(10.dp))
-        
-        // Camera Viewfinder Surface
+
+        // The preview is a camera feed, so its surface stays black in both themes and the
+        // frame marks drawn over it stay white.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(280.dp)
-                .clip(RoundedCornerShape(CosmicRadius.Large.dp))
-                .background(Color.Black)
-                .border(1.5.dp, Brush.linearGradient(listOf(StardustGold.copy(alpha = 0.6f), AccentBlue.copy(alpha = 0.4f))), RoundedCornerShape(CosmicRadius.Large.dp))
+                .aspectRatio(3f / 4f)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.Black),
         ) {
             AndroidView(
                 factory = { ctx ->
@@ -746,181 +706,84 @@ private fun LivePalmCameraViewfinder(
                         previewView = this
                     }
                 },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             )
-            
-            // Biometric Hand Reticle & Laser Overlay
+
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
-                
-                // ── 1. Corner Precision Reticle Brackets with Glowing Accents ──
-                val bracketLen = 32.dp.toPx()
-                val bracketStroke = 2.5.dp.toPx()
-                val pad = 18.dp.toPx()
-                val bracketGlow = StardustGold.copy(alpha = 0.35f)
-                val bracketCore = StardustGold.copy(alpha = 0.90f)
-
-                // Outer glow pass
+                val len = 28.dp.toPx()
+                val stroke = 1.5.dp.toPx()
+                val pad = 20.dp.toPx()
+                val mark = Color.White.copy(alpha = 0.85f)
                 listOf(
-                    Pair(Offset(pad, pad), Offset(pad + bracketLen, pad)),
-                    Pair(Offset(pad, pad), Offset(pad, pad + bracketLen)),
-                    Pair(Offset(w - pad, pad), Offset(w - pad - bracketLen, pad)),
-                    Pair(Offset(w - pad, pad), Offset(w - pad, pad + bracketLen)),
-                    Pair(Offset(pad, h - pad), Offset(pad + bracketLen, h - pad)),
-                    Pair(Offset(pad, h - pad), Offset(pad, h - pad - bracketLen)),
-                    Pair(Offset(w - pad, h - pad), Offset(w - pad - bracketLen, h - pad)),
-                    Pair(Offset(w - pad, h - pad), Offset(w - pad, h - pad - bracketLen))
+                    Pair(Offset(pad, pad), Offset(pad + len, pad)),
+                    Pair(Offset(pad, pad), Offset(pad, pad + len)),
+                    Pair(Offset(w - pad, pad), Offset(w - pad - len, pad)),
+                    Pair(Offset(w - pad, pad), Offset(w - pad, pad + len)),
+                    Pair(Offset(pad, h - pad), Offset(pad + len, h - pad)),
+                    Pair(Offset(pad, h - pad), Offset(pad, h - pad - len)),
+                    Pair(Offset(w - pad, h - pad), Offset(w - pad - len, h - pad)),
+                    Pair(Offset(w - pad, h - pad), Offset(w - pad, h - pad - len)),
                 ).forEach { (start, end) ->
-                    drawLine(bracketGlow, start, end, bracketStroke * 2.2f, cap = StrokeCap.Round)
-                    drawLine(bracketCore, start, end, bracketStroke, cap = StrokeCap.Square)
+                    drawLine(mark, start, end, stroke, cap = StrokeCap.Round)
                 }
-
-                // Precision corner crosshair dots
-                drawCircle(Color.White.copy(alpha = 0.85f), radius = 2.dp.toPx(), center = Offset(pad, pad))
-                drawCircle(Color.White.copy(alpha = 0.85f), radius = 2.dp.toPx(), center = Offset(w - pad, pad))
-                drawCircle(Color.White.copy(alpha = 0.85f), radius = 2.dp.toPx(), center = Offset(pad, h - pad))
-                drawCircle(Color.White.copy(alpha = 0.85f), radius = 2.dp.toPx(), center = Offset(w - pad, h - pad))
-
-                // ── 2. Holographic Laser Curtain Fan (Vertical Fallout) ──
-                val laserY = pad + (h - 2 * pad) * laserProgress
-                val curtainHeight = 44.dp.toPx()
-                val curtainTop = (laserY - curtainHeight).coerceAtLeast(pad)
-
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            AccentBlue.copy(alpha = 0.08f),
-                            AccentBlue.copy(alpha = 0.22f),
-                            Color.White.copy(alpha = 0.35f)
-                        ),
-                        startY = curtainTop,
-                        endY = laserY
-                    ),
-                    topLeft = Offset(pad, curtainTop),
-                    size = Size(w - 2 * pad, laserY - curtainTop)
-                )
-
-                // ── 3. High-Intensity Sci-Fi Laser Beam ──
-                // Outer Cyan/Blue Aura
-                drawLine(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            AccentBlue.copy(alpha = 0.55f),
-                            AccentBlue.copy(alpha = 0.85f),
-                            AccentBlue.copy(alpha = 0.55f),
-                            Color.Transparent
-                        )
-                    ),
-                    start = Offset(pad, laserY),
-                    end = Offset(w - pad, laserY),
-                    strokeWidth = 6.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
-                // White-hot Laser Core
-                drawLine(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            AccentBlue.copy(alpha = 0.8f),
-                            Color.White,
-                            AccentBlue.copy(alpha = 0.8f),
-                            Color.Transparent
-                        )
-                    ),
-                    start = Offset(pad, laserY),
-                    end = Offset(w - pad, laserY),
-                    strokeWidth = 2.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
-            }
-            
-            // Holographic Biometric Hand Reticle
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                BiometricHandReticle(
-                    size = 280.dp,
-                    laserScanProgress = laserProgress,
-                    isScanning = true
-                )
-            }
-            
-            // Instruction Banner
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 12.dp)
-                    .clip(RoundedCornerShape(100.dp))
-                    .background(Color.Black.copy(alpha = 0.65f))
-                    .padding(horizontal = 14.dp, vertical = 5.dp)
-            ) {
-                Text(
-                    text = "ALIGN PALM INSIDE RETICLE",
-                    style = OrbitaraEyebrow,
-                    color = AccentIvory,
-                    fontSize = 10.sp
-                )
             }
         }
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        // Controls Row (Shutter Button & Flip Camera)
+
+        Spacer(modifier = Modifier.height(18.dp))
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(modifier = Modifier.width(44.dp))
-            
-            // Capture Button
+
+            // Shutter: the app's primary fill inside a hairline ring, so it reads on both the
+            // light and the dark canvas.
             Box(
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(68.dp)
                     .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(AccentPurple, Color(0xFF6B2FB8))
-                        )
-                    )
-                    .border(2.5.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+                    .border(1.5.dp, c.ink.copy(alpha = 0.45f), CircleShape)
+                    .padding(5.dp)
+                    .clip(CircleShape)
+                    .background(c.primaryFill)
                     .iosPressable(hapticType = HapticFeedbackType.Medium) {
-                        imageCapture.takePicture(
-                            ContextCompat.getMainExecutor(context),
-                            object : ImageCapture.OnImageCapturedCallback() {
-                                override fun onCaptureSuccess(image: ImageProxy) {
-                                    val bitmap = image.toBitmap()
-                                    val rotation = image.imageInfo.rotationDegrees
-                                    val rotated = if (rotation != 0) {
-                                        val matrix = android.graphics.Matrix().apply { postRotate(rotation.toFloat()) }
-                                        Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
-                                    } else bitmap
-                                    image.close()
-                                    onBitmapCaptured(rotated)
+                        if (!capturing) {
+                            capturing = true
+                            imageCapture.takePicture(
+                                ContextCompat.getMainExecutor(context),
+                                object : ImageCapture.OnImageCapturedCallback() {
+                                    override fun onCaptureSuccess(image: ImageProxy) {
+                                        val bitmap = image.toBitmap()
+                                        val rotation = image.imageInfo.rotationDegrees
+                                        val rotated = if (rotation != 0) {
+                                            val matrix = android.graphics.Matrix().apply { postRotate(rotation.toFloat()) }
+                                            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+                                        } else bitmap
+                                        image.close()
+                                        onBitmapCaptured(rotated)
+                                    }
+                                    override fun onError(exception: ImageCaptureException) {
+                                        capturing = false
+                                        onError("The photo couldn't be taken. Please try again.")
+                                    }
                                 }
-                                override fun onError(exception: ImageCaptureException) {
-                                    onError("Capture failed: ${exception.message}")
-                                }
-                            }
-                        )
+                            )
+                        }
                     },
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.PhotoCamera,
-                    contentDescription = "Capture palm",
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp)
+                    contentDescription = "Take photo",
+                    tint = c.primaryInk,
+                    modifier = Modifier.size(24.dp),
                 )
             }
-            
-            // Flip Camera Button
+
             IconButton(
                 onClick = {
                     haptic.play(HapticFeedbackType.Light)
@@ -930,12 +793,12 @@ private fun LivePalmCameraViewfinder(
                         CameraSelector.DEFAULT_BACK_CAMERA
                     }
                 },
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(44.dp),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.FlipCameraAndroid,
-                    contentDescription = "Flip camera",
-                    tint = LabelSecondary
+                    contentDescription = "Switch camera",
+                    tint = c.inkSecondary,
                 )
             }
         }
@@ -944,156 +807,77 @@ private fun LivePalmCameraViewfinder(
 
 @Composable
 private fun IdleContent(errorMessage: String?, onScan: () -> Unit) {
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(StardustGold.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.BackHand,
-                    contentDescription = null,
-                    tint = StardustGold,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-                Text(
-                    text = "PALMISTRY SCANNER",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = StardustGold,
-                    letterSpacing = 1.2.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
-                )
-                Text(
-                    text = "Sanctuary Line Reading",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LabelSecondary,
-                    fontSize = 12.sp,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
+    val c = rememberTodayColors()
+    Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Open your right palm to the camera to reveal your Life Line, Heart Line, and Head Line.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = LabelPrimary,
-            lineHeight = 20.sp,
+            text = "Take a photo of your open palm. Orbitara reads your life, heart and head " +
+                "lines and the mounts, and writes up what palmistry traditionally sees in them.",
+            style = TodayBody,
+            color = c.ink,
         )
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(24.dp))
+        TodayEyebrow("For a clear reading")
+        Spacer(modifier = Modifier.height(10.dp))
+        listOf(
+            "Use your dominant hand, palm facing the camera.",
+            "Bright, even light. No flash.",
+            "Fingers slightly apart, palm filling the frame.",
+        ).forEachIndexed { index, tip ->
+            if (index > 0) TodayHairline()
+            Text(
+                text = tip,
+                style = TodayCaption,
+                color = c.inkSecondary,
+                modifier = Modifier.padding(vertical = 10.dp),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
 
         // Camera-only capture. A palm reading needs a live photo of an open hand; gallery
         // uploads (screenshots, saved pictures) are intentionally not supported.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            AccentPurple,
-                            AccentBlue
-                        )
-                    )
-                )
-                .border(
-                    width = 0.8.dp,
-                    color = StardustGold.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(14.dp)
-                )
-                .iosPressable(hapticType = HapticFeedbackType.Medium) { onScan() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Rounded.PhotoCamera,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Scan Hand with Camera", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            }
-        }
+        TodayPrimaryPill(
+            text = "Open camera",
+            onClick = onScan,
+            modifier = Modifier.fillMaxWidth(),
+        )
 
         if (errorMessage != null) {
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = errorMessage,
-                style = MaterialTheme.typography.bodySmall,
+                style = TodayCaption,
                 color = EnergyLove,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
-        } else {
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Rounded.Lightbulb,
-                    contentDescription = null,
-                    tint = LabelTertiary,
-                    modifier = Modifier.size(13.dp),
-                )
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = "Bright light, open hand, fingers spread",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LabelTertiary,
-                    fontSize = 11.sp,
-                )
-            }
         }
     }
 }
 
-private val SCAN_STEPS = listOf(
-    "Aligning palm contour",
-    "Tracing your Life Line",
-    "Reading the Heart Line",
-    "Measuring the Head Line",
-    "Mapping mounts and destiny",
-    "Composing your reading",
-)
-
+/**
+ * While the photo is with the reader.
+ *
+ * One honest status rather than a cycle of steps: the phone is waiting on the server, and
+ * lines like "Tracing your Life Line" described work that was not happening on the device.
+ */
 @Composable
-private fun ScanningContent(bitmap: Bitmap?, step: Int) {
-    val infinite = rememberInfiniteTransition(label = "scan_line")
-    val sweep by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 172f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "scan_offset",
-    )
-
+private fun ScanningContent(bitmap: Bitmap?) {
+    val c = rememberTodayColors()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(280.dp),
+            .padding(vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
         Box(
             modifier = Modifier
-                .size(width = 150.dp, height = 180.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(SystemDarkElevated)
-                .border(1.5.dp, AccentPurple.copy(alpha = 0.6f), RoundedCornerShape(22.dp)),
-            contentAlignment = Alignment.TopCenter,
+                .size(width = 150.dp, height = 190.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.card)
+                .border(0.8.dp, c.hairline, RoundedCornerShape(18.dp)),
+            contentAlignment = Alignment.Center,
         ) {
             bitmap?.let { bmp ->
                 Image(
@@ -1103,567 +887,301 @@ private fun ScanningContent(bitmap: Bitmap?, step: Int) {
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .offset(y = sweep.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(Color.Transparent, StardustGold, Color.White, StardustGold, Color.Transparent),
-                        ),
-                    ),
-            )
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
-        // Crossfade rather than a hard swap: the line changing feels like progress being
-        // reported, not text being replaced.
-        AnimatedContent(
-            targetState = SCAN_STEPS[step % SCAN_STEPS.size],
-            transitionSpec = { fadeIn(tween(280)) togetherWith fadeOut(tween(220)) },
-            label = "scan_status",
-        ) { label ->
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = LabelPrimary,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-            )
-        }
+        CircularProgressIndicator(
+            color = c.gold,
+            strokeWidth = 1.5.dp,
+            modifier = Modifier.size(20.dp),
+        )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+
         Text(
-            text = "Hold on — this takes a moment",
-            style = MaterialTheme.typography.labelSmall,
-            color = LabelTertiary,
-            fontSize = 11.sp,
+            text = "Reading your palm",
+            style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
+            color = c.ink,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "This can take up to a minute. Keep this page open.",
+            style = TodayCaption,
+            color = c.inkMuted,
+            textAlign = TextAlign.Center,
         )
     }
 }
 
 @Composable
 private fun NoPalmDetected(onRetry: () -> Unit) {
+    val c = rememberTodayColors()
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier = Modifier
-                .size(54.dp)
-                .clip(CircleShape)
-                .background(EnergyLove.copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.Warning,
-                contentDescription = null,
-                tint = EnergyLove,
-                modifier = Modifier.size(28.dp),
-            )
-        }
-        Spacer(modifier = Modifier.height(12.dp))
         Text(
-            "No Human Palm Detected",
-            style = MaterialTheme.typography.titleMedium,
-            color = LabelPrimary,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = "We couldn't find a clear human palm in this photo. Hold your open hand steady " +
-                "in good light, fingers slightly spread, and fill the frame — then capture again.",
-            style = MaterialTheme.typography.bodySmall,
-            color = LabelSecondary,
+            text = "No palm found in this photo",
+            style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp),
+            color = c.ink,
             textAlign = TextAlign.Center,
-            lineHeight = 18.sp,
         )
-        Spacer(modifier = Modifier.height(16.dp))
-        GoldenButton(text = "Try Scanning Again", onClick = onRetry)
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = "Hold your open hand steady in good light, fingers slightly apart, " +
+                "and let it fill the frame. Then take the photo again.",
+            style = TodayCaption,
+            color = c.inkSecondary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+        TodayPrimaryPill(
+            text = "Try again",
+            onClick = onRetry,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** The photo that was read, beside who it belongs to. Kept out of the shared image. */
+@Composable
+private fun PalmPhotoHeader(photo: Bitmap?, displayName: String) {
+    val c = rememberTodayColors()
+    val dateLabel = remember {
+        java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale.getDefault())
+            .format(java.util.Date())
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (photo != null) {
+            Box(
+                modifier = Modifier
+                    .size(width = 64.dp, height = 80.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .border(0.8.dp, c.hairline, RoundedCornerShape(14.dp)),
+            ) {
+                Image(
+                    bitmap = photo.asImageBitmap(),
+                    contentDescription = "The photo that was read",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            TodayEyebrow("Read from your photo")
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = if (displayName.isBlank()) "Your palm" else "${displayName.trim()}'s palm",
+                style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp),
+                color = c.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(text = dateLabel, style = TodayCaption, color = c.inkMuted)
+        }
     }
 }
 
 /**
- * The shareable artefact.
+ * The reading itself, and the region that is captured for sharing.
  *
- * Everything here is composed to stand on its own once it leaves the app: brand mark, the
- * reader's name, one headline number, and the four scores that produced it. The written
- * readings deliberately sit *outside* this canvas — they are the part a subscription pays
- * for, and they are also far too long to be legible in a story-sized image.
+ * It paints its own canvas colour so the exported image is not transparent, and carries the
+ * wordmark so it still makes sense once it leaves the app. Locked lines are redacted rather
+ * than blurred: Modifier.blur does nothing below API 31, so blurred paid text would simply be
+ * readable on older phones.
  */
 @Composable
 private fun PalmReportCanvas(
     result: PalmReadingResult,
-    displayName: String,
+    isPremium: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val metrics = listOf(
-        PalmMetric("Vitality", result.healthScore, EnergyLove),
-        PalmMetric("Love", result.loveScore, AccentPurple),
-        PalmMetric("Wealth", result.wealthScore, StardustGold),
-        PalmMetric("Intuition", result.wisdomScore, AccentBlue),
-    )
-
-    Box(
+    val c = rememberTodayColors()
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF1E1430), Color(0xFF150E24), Color(0xFF0B0714)),
-                ),
-            )
-            .border(1.dp, StardustGold.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
-            .padding(20.dp),
+            .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas)
+            .padding(vertical = 4.dp),
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OrbitaraLockup(iconSize = 20.dp, textColor = LabelPrimary, markColor = StardustGold)
-                Text(
-                    text = "PALM READING",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = StardustGold,
-                    fontSize = 9.sp,
-                    letterSpacing = 1.4.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+        LineRow("Life line", "Energy and pace", result.lifeLine, isPremium)
+        TodayHairline()
+        LineRow("Heart line", "Love and feeling", result.heartLine, isPremium)
+        TodayHairline()
+        LineRow("Head line", "How you think", result.headLine, isPremium)
+        TodayHairline()
+        LineRow("Mounts", "Where your strengths sit", result.mounts, isPremium)
 
-            Spacer(modifier = Modifier.height(18.dp))
-
-            PalmAuraGauge(metrics = metrics, index = palmIndex(result))
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = if (displayName.isBlank()) "Your palm signature" else "$displayName's palm signature",
-                style = MaterialTheme.typography.titleSmall,
-                color = LabelPrimary,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                metrics.take(2).forEach { metric ->
-                    ScoreChip(metric, Modifier.weight(1f))
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                metrics.drop(2).forEach { metric ->
-                    ScoreChip(metric, Modifier.weight(1f))
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "orbitara.app",
-                style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary,
-                fontSize = 9.sp,
-                letterSpacing = 1.6.sp,
-            )
-        }
-    }
-}
-
-/**
- * Four concentric arcs, one per line score, around the overall index.
- *
- * A ring per metric rather than four bars: the composite reads as a single object at a
- * glance, which is what a shared image needs, and it stays legible when a story crop
- * shrinks it. The arcs animate up from zero on first composition — by the time the user
- * taps share they have settled, so the captured bitmap always shows the final values.
- */
-@Composable
-private fun PalmAuraGauge(metrics: List<PalmMetric>, index: Int) {
-    val progress = metrics.map { metric ->
-        animateFloatAsState(
-            targetValue = metric.value / 100f,
-            animationSpec = tween(durationMillis = 900, delayMillis = 120, easing = LinearEasing),
-            label = "arc_${metric.label}",
-        )
-    }
-
-    Box(modifier = Modifier.size(196.dp), contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 11.dp.toPx()
-            val gap = 6.dp.toPx()
-            val startAngle = 135f
-            val maxSweep = 270f
-
-            metrics.forEachIndexed { i, metric ->
-                val inset = strokeWidth / 2f + i * (strokeWidth + gap)
-                val diameter = size.minDimension - inset * 2f
-                val topLeft = Offset(inset, inset)
-                val arcSize = Size(diameter, diameter)
-
-                // Track first, so a low score still reads as a ring rather than a fragment.
-                drawArc(
-                    color = metric.color.copy(alpha = 0.14f),
-                    startAngle = startAngle,
-                    sweepAngle = maxSweep,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokeWidth, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-                )
-                drawArc(
-                    color = metric.color,
-                    startAngle = startAngle,
-                    sweepAngle = maxSweep * progress[i].value,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokeWidth, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-                )
-            }
-        }
-
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            BiometricHandReticle(
-                size = 46.dp,
-                isScanning = false
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = "PALM INDEX",
-                style = MaterialTheme.typography.labelSmall,
-                color = StardustGold,
-                fontSize = 9.sp,
-                letterSpacing = 1.4.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ScoreChip(metric: PalmMetric, modifier: Modifier = Modifier) {
-    Surface(
-        color = Color.White.copy(alpha = 0.05f),
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, metric.color.copy(alpha = 0.28f)),
-        modifier = modifier,
-    ) {
+        Spacer(modifier = Modifier.height(16.dp))
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(metric.color),
-                )
-                Spacer(modifier = Modifier.width(7.dp))
-                Text(
-                    text = metric.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LabelSecondary,
-                    fontSize = 11.sp,
-                )
-            }
-            // Removed numerical value here to preserve mystical feel
+            OrbitaraLockup(iconSize = 14.dp, textColor = c.inkMuted, markColor = c.gold)
+            Spacer(modifier = Modifier.weight(1f))
+            Text(text = "Palm reading", style = TodayCaption, color = c.inkMuted)
         }
     }
 }
 
-@Composable
-private fun ShareRow(onShare: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(46.dp)
-            .clip(RoundedCornerShape(100.dp))
-            .background(SystemDarkElevated)
-            .border(1.dp, SeparatorOpaque, RoundedCornerShape(100.dp))
-            .iosPressable(hapticType = HapticFeedbackType.Selection) { onShare() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Rounded.Share,
-                contentDescription = null,
-                tint = StardustGold,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                "Share your palm signature",
-                style = MaterialTheme.typography.bodyMedium,
-                color = StardustGold,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
-}
-
-@Composable
-private fun LineReadings(
-    result: PalmReadingResult,
-    isPremium: Boolean,
-    onUnlock: () -> Unit,
-) {
-    Text(
-        text = "THE FOUR LINES",
-        style = MaterialTheme.typography.labelSmall,
-        color = LabelSecondary,
-        letterSpacing = 1.4.sp,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.Bold,
+private fun palmTraditionContext(title: String): Pair<String, String> = when (title.lowercase()) {
+    "life line" -> Pair(
+        "Traditionally read as vitality, physical rhythm, and major life transitions.",
+        "Notice your daily energy cycles and what genuinely restores your stamina."
     )
-    Spacer(modifier = Modifier.height(10.dp))
-
-    LineRow("Life Line", "Vitality", Icons.Rounded.Favorite, EnergyLove, result.lifeLine, isPremium)
-    Spacer(modifier = Modifier.height(8.dp))
-    LineRow("Heart Line", "Relationships", Icons.Rounded.FavoriteBorder, AccentPurple, result.heartLine, isPremium)
-    Spacer(modifier = Modifier.height(8.dp))
-    LineRow("Head Line", "Mind & strategy", Icons.Rounded.Psychology, AccentBlue, result.headLine, isPremium)
-    Spacer(modifier = Modifier.height(8.dp))
-    LineRow("Mounts", "Destiny focus", Icons.Rounded.WbSunny, StardustGold, result.mounts, isPremium)
-
-    Spacer(modifier = Modifier.height(14.dp))
-    PalmistryDisclosure()
-
-    if (!isPremium) {
-        Spacer(modifier = Modifier.height(14.dp))
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(StardustGold.copy(alpha = 0.12f), Color.Transparent),
-                    ),
-                )
-                .border(1.dp, StardustGold.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(
-                Icons.Rounded.Lock,
-                contentDescription = null,
-                tint = StardustGold,
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Your four lines are written and waiting",
-                style = MaterialTheme.typography.titleSmall,
-                color = LabelPrimary,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Premium opens the full reading for this scan and every one after it.",
-                style = MaterialTheme.typography.bodySmall,
-                color = LabelSecondary,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
-                lineHeight = 17.sp,
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-            GoldenButton(text = "Unlock my full reading", onClick = onUnlock)
-        }
-    }
+    "heart line" -> Pair(
+        "Traditionally read as emotional style, empathy, and how affection is shared.",
+        "Notice how you express feelings and whether your boundaries feel comfortable."
+    )
+    "head line" -> Pair(
+        "Traditionally read as mental focus, decision-making style, and intellectual drive.",
+        "Notice when your thinking feels clearest and how you navigate complex choices."
+    )
+    "mounts" -> Pair(
+        "Traditionally read as planetary focal points indicating natural predispositions.",
+        "Notice which activities feel energizing and natural rather than forced."
+    )
+    else -> Pair(
+        "Traditionally read as symbolic reflections of personal character and temperament.",
+        "Notice how this theme manifests in your everyday routines and choices."
+    )
 }
 
 @Composable
 private fun LineRow(
     title: String,
     subtitle: String,
-    icon: ImageVector,
-    color: Color,
     text: String,
     isPremium: Boolean,
 ) {
-    Surface(
-        color = SystemDarkElevated,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, SeparatorOpaque),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = color,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+    val c = rememberTodayColors()
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            TodayEyebrow(title)
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = subtitle,
+                style = TodayCaption,
+                color = c.inkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (!isPremium) {
+                Spacer(modifier = Modifier.weight(1f))
+                Icon(
+                    Icons.Rounded.Lock,
+                    contentDescription = "Locked",
+                    tint = c.inkMuted,
+                    modifier = Modifier.size(12.dp),
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LabelTertiary,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                if (!isPremium) {
-                    Spacer(modifier = Modifier.weight(1f))
-                    Icon(
-                        Icons.Rounded.Lock,
-                        contentDescription = "Locked",
-                        tint = LabelTertiary,
-                        modifier = Modifier.size(12.dp),
-                    )
-                }
             }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        if (isPremium) {
+            Text(text = text, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 23.sp), color = c.ink)
+            val (tradition, notice) = palmTraditionContext(title)
             Spacer(modifier = Modifier.height(8.dp))
-            if (isPremium) {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LabelPrimary,
-                    lineHeight = 18.sp,
-                )
-            } else {
-                // Redacted rather than blurred. Modifier.blur only renders on API 31+, so a
-                // blurred paragraph on an older device is simply readable paid text.
-                RedactedLines(color = color)
-            }
+            Text(
+                text = "What people traditionally read here: $tradition",
+                style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                color = c.inkSecondary,
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = "What to notice in your own life: $notice",
+                style = TodayCaption.copy(
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                ),
+                color = c.gold.copy(alpha = 0.9f),
+            )
+        } else {
+            RedactedLines()
         }
     }
 }
 
-/** Placeholder bars standing in for locked copy, with a slow shimmer so they feel alive. */
+/** Static bars standing in for locked copy. No shimmer: nothing here is loading. */
 @Composable
-private fun RedactedLines(color: Color) {
-    val infinite = rememberInfiniteTransition(label = "redact_shimmer")
-    val shimmer by infinite.animateFloat(
-        initialValue = 0.20f,
-        targetValue = 0.42f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1600, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "redact_alpha",
-    )
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun RedactedLines() {
+    val c = rememberTodayColors()
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         listOf(1f, 0.92f, 0.6f).forEach { fraction ->
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fraction)
                     .height(9.dp)
                     .clip(RoundedCornerShape(100.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(color.copy(alpha = shimmer), color.copy(alpha = shimmer * 0.35f)),
-                        ),
-                    ),
+                    .background(c.inkMuted.copy(alpha = 0.18f)),
             )
         }
+    }
+}
+
+@Composable
+private fun PalmUnlock(onUnlock: () -> Unit) {
+    val c = rememberTodayColors()
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "Your four lines are written",
+            style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
+            color = c.ink,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Pro opens the full reading for this photo and every one after it.",
+            style = TodayCaption,
+            color = c.inkSecondary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        TodayPrimaryPill(
+            text = "Unlock the full reading",
+            onClick = onUnlock,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
 /**
  * What a palm reading is, and what it is not.
  *
- * ## Why this had to be added
- *
- * The palmistry surface carried no disclosure at all. It shows a photograph of the reader's own
- * hand, a headline percentage, and a metric labelled **Vitality** derived from their Life Line —
- * and until this change nothing on the screen told them what kind of claim that was. A reader can
- * very reasonably take "Vitality 71", computed from a photo of their body, as an observation
- * about their health. It is not one, and the gap between what the number is and what it looks
- * like is the whole risk.
- *
- * The backend prompt was the other half of the problem and is fixed alongside this: it instructed
- * the model to read the Life Line for "health trajectory", to speak as a palmist with thirty
- * years of practice under masters in three continents, and never to mention that it was AI. All
- * three are gone. See the comment above `visionPrompt` in backend/functions/index.js.
- *
- * ## Why it is worded this way
- *
- * "Traditional palmistry" is doing precise work. It places the reading in an interpretive
- * tradition — which is true, checkable, and what the reader came for — rather than presenting it
- * as measurement. Naming the tradition is also what makes the vitality line honest: in palmistry
- * the Life Line has always been read as energy and constitution, not as a medical indicator, so
- * the disclosure is describing the practice accurately rather than retreating from it.
- *
- * The medical sentence is explicit rather than hedged. "For entertainment purposes only" is the
- * usual formulation and it is worse in both directions: it tells a paying subscriber that what
- * they bought is a toy, while being vague enough that it does not actually address health. Saying
- * plainly that palmistry says nothing about health, and that a doctor is the place for that, is
- * more respectful of the reader and more useful.
- *
- * The generation notice is here because the app discloses AI elsewhere — `AstrologerIntroCard`
- * exists for exactly this — and palmistry was the one reading path with no equivalent.
+ * Palmistry is an interpretive tradition, not a measurement, and the text is written by a
+ * model looking at the photo. Both are said plainly, along with the one thing the reading must
+ * never be mistaken for: a statement about health. The backend prompt was changed alongside
+ * this (see the comment above `visionPrompt` in backend/functions/index.js).
  */
 @Composable
 private fun PalmistryDisclosure(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.04f))
-            .padding(14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Rounded.Info,
-                contentDescription = null,
-                tint = LabelTertiary,
-                modifier = Modifier.size(13.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "TRADITIONAL PALM READING",
-                style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary,
-                letterSpacing = 1.1.sp,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        Spacer(modifier = Modifier.height(6.dp))
+    val c = rememberTodayColors()
+    Column(modifier = modifier.fillMaxWidth()) {
+        TodayHairline()
+        Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = "Palmistry is an interpretive tradition, not a measurement. " +
-                "Vitality here means energy and constitution in the traditional reading of the " +
-                "Life Line \u2014 it is not a health assessment, and nothing in this reading " +
-                "speaks to illness, diagnosis or lifespan. For anything about your health, " +
-                "please talk to a doctor.",
-            style = MaterialTheme.typography.labelSmall,
-            color = LabelTertiary,
-            lineHeight = 15.sp,
+            text = "Palmistry is an interpretive tradition, not a measurement. This reading " +
+                "was written by Orbitara from your photo. It says nothing about health, " +
+                "illness or lifespan. For anything about your health, talk to a doctor.",
+            style = TodayCaption,
+            color = c.inkMuted,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "Your photo is sent once for the reading and is not stored on our servers.",
-            style = MaterialTheme.typography.labelSmall,
-            color = LabelTertiary,
-            lineHeight = 15.sp,
+            style = TodayCaption,
+            color = c.inkMuted,
         )
     }
 }

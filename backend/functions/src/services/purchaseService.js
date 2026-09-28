@@ -14,11 +14,26 @@ const { getAccountState, initializeUserDocSafe } = require('./questionService');
  * through this function, never re-charges, and never regenerates the text. Nothing
  * here expires, because nothing here renews.
  */
-async function consumeCompatibilityReport(uid) {
+/*
+ * `options.coupleId` (used by /report-writing): the spend and the couple's unlock are
+ * one transaction. If `users/{uid}/compatibilityUnlocks/{coupleId}` already exists nothing
+ * is consumed and `{ consumed: false, alreadyUnlocked: true }` is returned; otherwise a
+ * successful spend also writes that unlock document, so a retry after a failed generation
+ * finds the couple unlocked and never spends a second allowance on the same couple.
+ * Without `coupleId` the behaviour is exactly as before.
+ */
+async function consumeCompatibilityReport(uid, options = {}) {
   const db = getFirestore();
   const userRef = db.collection('users').doc(uid);
+  const coupleId = options && typeof options.coupleId === 'string' && options.coupleId ? options.coupleId : null;
+  const unlockRef = coupleId ? userRef.collection('compatibilityUnlocks').doc(coupleId) : null;
 
   return db.runTransaction(async (transaction) => {
+    // Read the unlock first: every read must precede initializeUserDocSafe's writes.
+    if (unlockRef) {
+      const unlock = await transaction.get(unlockRef);
+      if (unlock.exists) return { consumed: false, alreadyUnlocked: true, account: null };
+    }
     const userData = await initializeUserDocSafe(transaction, userRef);
 
     // Granted by purchase or by the 30-day streak milestone. `isPremium` is not a
@@ -33,12 +48,15 @@ async function consumeCompatibilityReport(uid) {
         compatibilityUsed: FieldValue.increment(1),
         updatedAt: FieldValue.serverTimestamp()
       });
+      if (unlockRef) {
+        transaction.set(unlockRef, { unlockedAt: FieldValue.serverTimestamp() });
+      }
       return { consumed: true, account: null };
     }
 
     return { consumed: false, account: userData };
   }).then(async (result) => {
-    if (result.consumed) {
+    if (result.consumed || result.alreadyUnlocked) {
        // Return fresh state
        result.account = await getAccountState(uid);
     }

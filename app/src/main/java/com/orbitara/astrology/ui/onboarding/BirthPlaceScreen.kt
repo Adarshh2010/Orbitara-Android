@@ -42,37 +42,19 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.CitySuggestion
 import com.orbitara.astrology.data.GeoCoordinates
 import com.orbitara.astrology.data.GeoLocationProvider
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MapStyleOptions
+import com.google.maps.android.compose.*
+import kotlin.math.abs
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.GoldenButton
+import com.orbitara.astrology.ui.onboarding.cinematic.CinematicContinueButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
 import kotlin.math.abs
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.MapStyleOptions
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.MapProperties
-import com.google.maps.android.compose.MapUiSettings
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.MarkerState
-import com.google.maps.android.compose.rememberCameraPositionState
-
-private const val DARK_MAP_STYLE_JSON = """
-[
-  {"elementType": "geometry", "stylers": [{"color": "#121110"}]},
-  {"elementType": "labels.icon", "stylers": [{"visibility": "off"}]},
-  {"elementType": "labels.text.fill", "stylers": [{"color": "#c4beaf"}]},
-  {"elementType": "labels.text.stroke", "stylers": [{"color": "#121110"}]},
-  {"featureType": "administrative", "elementType": "geometry", "stylers": [{"color": "#3a3633"}]},
-  {"featureType": "poi", "elementType": "labels.text.fill", "stylers": [{"color": "#8f897e"}]},
-  {"featureType": "road", "elementType": "geometry.fill", "stylers": [{"color": "#23201d"}]},
-  {"featureType": "road", "elementType": "labels.text.fill", "stylers": [{"color": "#9e978a"}]},
-  {"featureType": "water", "elementType": "geometry", "stylers": [{"color": "#080706"}]}
-]
-"""
 
 // Curated Worldwide & Indian Metropolises Autocomplete
 private val curatedCities = listOf(
@@ -209,9 +191,15 @@ fun BirthPlaceScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(if (isDark) Color(0xFF080808) else SystemDarkBackground)
+            .background(
+                com.orbitara.astrology.ui.onboarding.cinematic.onboardingGround(
+                    if (isDark) Color(0xFF080808) else Color(0xFFFAF7F2)
+                )
+            )
     ) {
-        StarfieldBackground(modifier = Modifier.fillMaxSize())
+        if (isDark) {
+            StarfieldBackground(modifier = Modifier.fillMaxSize())
+        }
 
         Column(
             modifier = Modifier
@@ -221,7 +209,7 @@ fun BirthPlaceScreen(
                 .padding(bottom = 96.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(modifier = Modifier.height(52.dp))
+            Spacer(modifier = Modifier.height(60.dp))
 
             // Eyebrow
             Text(
@@ -245,16 +233,7 @@ fun BirthPlaceScreen(
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "Your geographic coordinates fix your exact rising sign and celestial houses.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = LabelSecondary,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // ── TOP SEARCH BAR ──
             val searchShape = RoundedCornerShape(14.dp)
@@ -584,6 +563,7 @@ fun BirthPlaceScreen(
                         lineHeight = 18.sp,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
+                    Spacer(modifier = Modifier.height(96.dp))
                 }
             }
         }
@@ -597,19 +577,18 @@ fun BirthPlaceScreen(
                     Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            if (isDark) Color(0xFF080808).copy(alpha = 0.92f) else SystemDarkBackground.copy(alpha = 0.88f),
-                            if (isDark) Color(0xFF080808) else SystemDarkBackground,
+                            if (isDark) Color(0xFF080808).copy(alpha = 0.92f) else Color(0xFFFAF7F2).copy(alpha = 0.88f),
+                            if (isDark) Color(0xFF080808) else Color(0xFFFAF7F2),
                         )
                     )
                 )
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 14.dp),
         ) {
-            GoldenButton(
+            CinematicContinueButton(
                 text = "Continue",
                 onClick = {
                     haptic.play(HapticFeedbackType.Selection)
-                    com.orbitara.astrology.utils.SoundEffectEngine.playWhoosh()
                     keyboardController?.hide()
                     onPlaceCollected(selectedPlace)
                     onNext()
@@ -915,3 +894,17 @@ private fun CityChip(
         }
     }
 }
+
+private const val DARK_MAP_STYLE_JSON = """
+[
+  {"elementType": "geometry", "stylers": [{"color": "#121110"}]},
+  {"elementType": "labels.icon", "stylers": [{"visibility": "off"}]},
+  {"elementType": "labels.text.fill", "stylers": [{"color": "#c4beaf"}]},
+  {"elementType": "labels.text.stroke", "stylers": [{"color": "#121110"}]},
+  {"featureType": "administrative", "elementType": "geometry", "stylers": [{"color": "#3a3633"}]},
+  {"featureType": "poi", "elementType": "labels.text.fill", "stylers": [{"color": "#8f897e"}]},
+  {"featureType": "road", "elementType": "geometry.fill", "stylers": [{"color": "#23201d"}]},
+  {"featureType": "road", "elementType": "labels.text.fill", "stylers": [{"color": "#9e978a"}]},
+  {"featureType": "water", "elementType": "geometry", "stylers": [{"color": "#080706"}]}
+]
+"""

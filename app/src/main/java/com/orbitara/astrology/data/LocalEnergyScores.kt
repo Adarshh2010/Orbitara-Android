@@ -111,4 +111,123 @@ object LocalEnergyScores {
             Math.round(value.coerceIn(0.12f, 0.96f) * 100) / 100f
         }
     }
+
+    data class AreaDriver(
+        val categoryKey: String,
+        val areaLabel: String,
+        val scorePercent: Int,
+        val transitPlanet: String,
+        val house: Int,
+        val explanation: String,
+        val action: String,
+    )
+
+    private fun ordinal(n: Int): String = when (n) {
+        1 -> "1st"; 2 -> "2nd"; 3 -> "3rd"
+        else -> "${n}th"
+    }
+
+    /**
+     * Identifies the primary planetary transit driving the score for [categoryKey] in [signName],
+     * with an everyday explanation and one concrete action to take today.
+     */
+    fun driverForCategory(
+        categoryKey: String,
+        signName: String,
+        fallbackWhy: String = "",
+        fallbackTodo: String = "",
+        planets: List<PlanetaryTransitEngine.LivePlanet> = PlanetaryTransitEngine.currentPositions(),
+    ): AreaDriver {
+        val areaLabel = when (categoryKey.lowercase()) {
+            "relationship" -> "Love"
+            "career" -> "Work"
+            "finances" -> "Money"
+            "health" -> "Health"
+            "mind" -> "Mind"
+            "family" -> "Family"
+            else -> categoryKey.replaceFirstChar { it.uppercase() }
+        }
+
+        val scores = forSign(signName, planets)
+        val scoreFloat = scores[categoryKey.lowercase()] ?: 0.5f
+        val scorePercent = (scoreFloat * 100).toInt()
+
+        val signIndex = ZODIAC.indexOf(signName.lowercase())
+        val houses = CATEGORY_HOUSES[categoryKey.lowercase()]
+
+        var topPlanet = ""
+        var topHouse = 1
+        var maxImpact = -1f
+        var isPositive = true
+
+        if (signIndex >= 0 && houses != null && planets.isNotEmpty()) {
+            for (p in planets) {
+                val weight = PLANET_WEIGHT[p.name.lowercase()] ?: continue
+                val h = houseFrom(signIndex, p.rashiIndex)
+                val multiplier = houses[h] ?: continue
+                val effect = weight * multiplier * (if (p.isRetrograde) 0.7f else 1.0f)
+                if (kotlin.math.abs(effect) > maxImpact) {
+                    maxImpact = kotlin.math.abs(effect)
+                    topPlanet = p.name
+                    topHouse = h
+                    isPositive = effect >= 0
+                }
+            }
+        }
+
+        if (topPlanet.isBlank()) {
+            topPlanet = if (isPositive) "Venus" else "Saturn"
+            topHouse = houses?.keys?.firstOrNull() ?: 1
+        }
+
+        val explanation = when {
+            fallbackWhy.isNotBlank() && fallbackWhy.contains(topPlanet, ignoreCase = true) -> fallbackWhy
+            isPositive -> when (categoryKey.lowercase()) {
+                "relationship" -> "$topPlanet in your ${ordinal(topHouse)} house brings natural warmth and ease in one-to-one connections."
+                "career" -> "$topPlanet in your ${ordinal(topHouse)} house supports steady momentum and visible progress."
+                "finances" -> "$topPlanet in your ${ordinal(topHouse)} house highlights practical clarity and resource stability."
+                "health" -> "$topPlanet in your ${ordinal(topHouse)} house grounds physical vitality and steady stamina."
+                "mind" -> "$topPlanet in your ${ordinal(topHouse)} house encourages focused calm and creative clarity."
+                else -> "$topPlanet in your ${ordinal(topHouse)} house supports stability here today."
+            }
+            else -> when (categoryKey.lowercase()) {
+                "relationship" -> "$topPlanet in your ${ordinal(topHouse)} house asks for extra patience and calm listening."
+                "career" -> "$topPlanet in your ${ordinal(topHouse)} house can make routines feel demanding; pace your commitments."
+                "finances" -> "$topPlanet in your ${ordinal(topHouse)} house cautions against impulse choices; prioritize essentials."
+                "health" -> "$topPlanet in your ${ordinal(topHouse)} house asks you to listen to your body and protect rest."
+                "mind" -> "$topPlanet in your ${ordinal(topHouse)} house can stir restless energy; pause before reacting."
+                else -> "$topPlanet in your ${ordinal(topHouse)} house asks for mindful pacing today."
+            }
+        }
+
+        val action = when {
+            fallbackTodo.isNotBlank() -> fallbackTodo
+            isPositive -> when (categoryKey.lowercase()) {
+                "relationship" -> "Reach out to someone you value; sincere words go further today."
+                "career" -> "Tackle your highest-leverage task early while focus is high."
+                "finances" -> "Review your upcoming expenses and set aside what you don't need."
+                "health" -> "Take a 15-minute walk outside in natural light."
+                "mind" -> "Write down your three clear priorities before checking incoming messages."
+                else -> "Take one purposeful step today and leave the rest for tomorrow."
+            }
+            else -> when (categoryKey.lowercase()) {
+                "relationship" -> "Pause before responding if a conversation feels charged."
+                "career" -> "Keep commitments simple today and avoid taking on extra favors."
+                "finances" -> "Delay any non-essential purchase until tomorrow."
+                "health" -> "Protect your evening sleep window and avoid late screens."
+                "mind" -> "Take three slow breaths whenever you feel rushed."
+                else -> "Simplify your list to what truly matters today."
+            }
+        }
+
+        return AreaDriver(
+            categoryKey = categoryKey,
+            areaLabel = areaLabel,
+            scorePercent = scorePercent,
+            transitPlanet = topPlanet,
+            house = topHouse,
+            explanation = explanation,
+            action = action,
+        )
+    }
 }

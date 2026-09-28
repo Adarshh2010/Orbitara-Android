@@ -21,7 +21,8 @@ exports.api = onRequest({
   // palm photos (the largest payload, 4 MB) fit comfortably in 512 MiB. Memory is also
   // the CPU dial on Cloud Functions v2, so this halves per-instance cost.
   memory: '512MiB',
-  timeoutSeconds: 60,
+  // Paid report writing runs several model calls in one request; the app waits 150 s.
+  timeoutSeconds: 180,
   minInstances: 0,
   maxInstances: 200,
   concurrency: 80,

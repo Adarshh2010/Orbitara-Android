@@ -57,3 +57,15 @@ node_modules/
 # CLI-only Gradle project cache, kept separate from the IDE's .gradle so
 # command-line builds and Android Studio sync cannot deadlock on the same lock files.
 .gradle-cli/
+
+# ── Asset sources & QA artifacts (raw scans >100MB rejected by GitHub) ───────
+design_assets/source/
+design_assets/test_output/
+design_assets/new_engravings/
+design_assets/new_engravings_1200/
+review_screens/
+*.zip
+orbitara-ask-v2.patch
+playstore_screenshots/
+
+_claude_stage/

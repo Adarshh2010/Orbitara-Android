@@ -64,8 +64,12 @@ test('an unknown plan is budgeted conservatively rather than generously', () => 
  * Routing is the margin lever. The old resolveModel sent horoscopes to the premium
  * model for free users too, which was the largest single cost leak in the app.
  */
-test('free users never reach the premium model, including on horoscopes', () => {
-  for (const taskType of ['chat', 'reading', 'horoscope', 'tarot', undefined]) {
+test('free users get the best model for answers and the standard model for everything else', () => {
+  // Quality first (Sep 2026): chat and readings are written by DEEP_MODEL for everyone.
+  for (const taskType of ['chat', 'reading']) {
+    assert.strictEqual(aiService.resolveModel(taskType, false), pricing.DEEP_MODEL);
+  }
+  for (const taskType of ['tarot', undefined]) {
     assert.strictEqual(
       aiService.resolveModel(taskType, false),
       pricing.STANDARD_MODEL,

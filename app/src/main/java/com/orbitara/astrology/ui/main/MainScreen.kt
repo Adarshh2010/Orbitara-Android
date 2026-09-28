@@ -46,6 +46,12 @@ fun MainScreen(
     // — which reads as "the app restarted". Restoring the tab is what lets the screen they
     // left, and its own saved state, come back exactly as it was.
     val isKeyboardOpen = WindowInsets.isImeVisible
+    // Load "your person" before any tab reads it (Ask checks it for love questions).
+    val yourPersonContext = androidx.compose.ui.platform.LocalContext.current
+    remember(yourPersonContext) {
+        com.orbitara.astrology.data.partner.YourPerson.load(yourPersonContext)
+        true
+    }
     val destinations = remember { MainDestination.entries }
     val coroutineScope = rememberCoroutineScope()
 
@@ -66,6 +72,12 @@ fun MainScreen(
 
     var isProgrammaticScroll by remember { mutableStateOf(false) }
 
+    // Deep Reading is off every time the reader arrives on a tab, by swipe or by tap. Only a
+    // tap on the switch in the Ask header turns it on (Pro only; a free tap opens the paywall).
+    LaunchedEffect(pagerState.currentPage) {
+        SubscriptionManager.setDeepAnalysisEnabled(false)
+    }
+
     // Synchronize manual pager swipe gestures to selected destination & analytics
     LaunchedEffect(pagerState.currentPage) {
         if (isProgrammaticScroll) return@LaunchedEffect
@@ -82,8 +94,11 @@ fun MainScreen(
         AnalyticsManager.logScreenView(selectedDestination.analyticsName, "MainScreen")
     }
 
-    LaunchedEffect(userProfile) {
-        CosmicOracleManager.initialize(userProfile)
+    val liveProfile by com.orbitara.astrology.data.UserManager.profileFlow.collectAsState()
+    val effectiveProfile = liveProfile ?: userProfile
+
+    LaunchedEffect(effectiveProfile) {
+        CosmicOracleManager.initialize(effectiveProfile)
     }
 
     /**
@@ -192,14 +207,14 @@ fun MainScreen(
                 tabStateHolder.SaveableStateProvider(key = destination.name) {
                     when (destination) {
                         MainDestination.Home -> HomeScreen(
-                            userProfile = userProfile,
+                            userProfile = effectiveProfile,
                             onAskQuestion = { goToDestination(MainDestination.Ask) },
                             onNavigateToVoid = onNavigateToVoid,
                             onNavigateToTarot = onNavigateToTarot,
                             onNavigateToProfile = { goToDestination(MainDestination.Profile) },
                         )
                         MainDestination.Ask -> AskScreen(
-                            userProfile = userProfile,
+                            userProfile = effectiveProfile,
                             onNavigateToOrba = onNavigateToVoid,
                         )
                         MainDestination.Journal -> JournalScreen(
@@ -207,16 +222,18 @@ fun MainScreen(
                             onNavigateToAsk = { goToDestination(MainDestination.Ask) }
                         )
                         MainDestination.Explore -> ExploreScreen(
-                            userProfile = userProfile,
+                            userProfile = effectiveProfile,
                             onNavigateToAsk = { goToDestination(MainDestination.Ask) },
                             onNavigateToTarot = onNavigateToTarot,
                             onNavigateToNatalWheel = onNavigateToNatalWheel,
                             onNavigateToOrba = onNavigateToVoid,
+                            onNavigateToJournal = { goToDestination(MainDestination.Journal) },
                         )
                         MainDestination.Profile -> ProfileScreen(
-                            userProfile = userProfile,
+                            userProfile = effectiveProfile,
                             onLogout = onLogout,
-                            onNavigateToAsk = { goToDestination(MainDestination.Ask) }
+                            onNavigateToAsk = { goToDestination(MainDestination.Ask) },
+                            onNavigateToJournal = { goToDestination(MainDestination.Journal) },
                         )
                     }
                 }
@@ -234,6 +251,10 @@ fun MainScreen(
                 )
             }
         }
+
+        // "Your person": one full-screen page over any tab (below the paywalls, which may
+        // open from it). It loads the cached person on first composition.
+        com.orbitara.astrology.ui.partner.YourPersonOverlay(userProfile = userProfile)
 
         // Dialog overlays
         PremiumOverlayDialogs()

@@ -298,6 +298,23 @@ object RecommendedQuestions {
     )
 
     /**
+     * The topic that best matches the goal chosen in onboarding (a comma-joined list of the
+     * options on the focus screen), or [InsightCategory.SELF] when nothing matches. The first
+     * matching option wins, because it is the one the user picked first.
+     */
+    fun categoryForGoal(goal: String): InsightCategory {
+        goal.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }.forEach { g ->
+            when {
+                "love" in g || "relationship" in g || "partner" in g -> return InsightCategory.LOVE
+                "work" in g || "career" in g || "ambition" in g || "job" in g -> return InsightCategory.WORK
+                "mind" in g || "calm" in g || "stress" in g || "anxi" in g -> return InsightCategory.PRESSURE
+                "life path" in g || "purpose" in g -> return InsightCategory.SELF
+            }
+        }
+        return InsightCategory.SELF
+    }
+
+    /**
      * Visible categories for the given user. Intimacy is only shown to Pro subscribers.
      */
     fun visibleCategories(isPremium: Boolean): List<InsightCategory> =

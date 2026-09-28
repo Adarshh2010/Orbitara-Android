@@ -167,32 +167,14 @@ object CompatibilityReportService {
             generatedAt = System.currentTimeMillis(),
         )
 
-        val (uDay, uMonth, uYear) = parseDateParts(userBirthDate)
-        val (pDay, pMonth, pYear) = parseDateParts(partnerBirthDate)
-
-        val synastryProfile = CompatibilitySynastryEngine.buildProfile(
-            userName = baseData.userName,
-            partnerName = baseData.partnerName,
-            userYear = uYear,
-            userMonth = uMonth,
-            userDay = uDay,
-            partnerYear = pYear,
-            partnerMonth = pMonth,
-            partnerDay = pDay,
-            fallbackUserSign = userSign,
-            fallbackPartnerSign = partnerSign,
-        )
-
-        val pages = CompatibilityDossierBuilder.build30Pages(synastryProfile, baseData)
-        return baseData.copy(dossierPages = pages)
+        // The dossier pages are no longer written here. Nothing renders them: the PDF is
+        // built by CompatibilityDocumentBuilder from the computed charts. Writing ~30 pages of
+        // template prose (and, in assemblePersonalized, paying a model to rewrite them) only
+        // bloated every saved report.
+        return baseData
     }
 
-    /**
-     * Suspend variant that builds the full report and then upgrades the dossier
-     * pages with LLM-personalised content from the backend.
-     *
-     * Falls back to template-only pages on any failure.
-     */
+    /** Kept for its callers; identical to [assemble]. It used to add a model call whose output was never shown. */
     suspend fun assemblePersonalized(
         userName: String,
         partnerName: String,
@@ -214,30 +196,8 @@ object CompatibilityReportService {
             aiInsight = aiInsight,
         )
 
-        if (baseReport.dossierPages.isEmpty()) return baseReport
-
-        // Build the synastry profile to pass to the personalised dossier
-        val (uDay, uMonth, uYear) = parseDateParts(userBirthDate)
-        val (pDay, pMonth, pYear) = parseDateParts(partnerBirthDate)
-        val synastryProfile = CompatibilitySynastryEngine.buildProfile(
-            userName = userName,
-            partnerName = partnerName,
-            userYear = uYear,
-            userMonth = uMonth,
-            userDay = uDay,
-            partnerYear = pYear,
-            partnerMonth = pMonth,
-            partnerDay = pDay,
-            fallbackUserSign = userSign,
-            fallbackPartnerSign = partnerSign,
-        )
-
-        return try {
-            val personalizedPages = CompatibilityDossierBuilder.buildPersonalized(synastryProfile, baseReport)
-            baseReport.copy(dossierPages = personalizedPages)
-        } catch (_: Exception) {
-            baseReport
-        }
+        // No model call: its output (dossierPages) was never shown to the reader.
+        return baseReport
     }
 
     /** Creates a rich sample report for previews and demonstrations. */
@@ -429,4 +389,33 @@ object CompatibilityReportService {
     /** Whether any reports have been saved. */
     fun hasReports(context: Context): Boolean =
         prefs(context).getString(KEY_REPORTS, null)?.let { it != "[]" && it.isNotBlank() } == true
+
+    /** Deletes a saved report. */
+    fun deleteReport(context: Context, saved: SavedReport) {
+        val existing = loadReports(context).toMutableList()
+        existing.removeAll {
+            it.partnerName.equals(saved.partnerName, ignoreCase = true) &&
+                (it.generatedAt == saved.generatedAt || it.partnerBirthDate == saved.partnerBirthDate)
+        }
+        val array = JSONArray()
+        for (report in existing) {
+            val obj = JSONObject().apply {
+                put("userName", report.userName)
+                put("partnerName", report.partnerName)
+                put("userSign", report.userSign)
+                put("partnerSign", report.partnerSign)
+                put("userBirthDate", report.userBirthDate)
+                put("partnerBirthDate", report.partnerBirthDate)
+                put("overall", report.overall)
+                put("verdict", report.verdict)
+                put("aspect", report.aspect)
+                put("aiInsight", report.aiInsight)
+                put("generatedAt", report.generatedAt)
+            }
+            array.put(obj)
+        }
+        prefs(context).edit()
+            .putString(KEY_REPORTS, array.toString())
+            .apply()
+    }
 }

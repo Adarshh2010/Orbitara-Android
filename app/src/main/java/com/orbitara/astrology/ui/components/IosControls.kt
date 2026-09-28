@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -35,7 +36,11 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.glassmorphicBackground
 
 /**
- * Native iOS Styled Top Navigation Bar
+ * Orbitara top bar for pushed pages.
+ *
+ * Sits on the page's own canvas (no glass, no fill), with an ink back chevron and label on the
+ * left, a serif title in the middle, an optional gold text action on the right, and a hairline
+ * under it when there is a title. Theme colours only, so it is correct in light and dark.
  */
 @Composable
 fun IosNavigationBar(
@@ -46,12 +51,11 @@ fun IosNavigationBar(
     trailingActionText: String? = null,
     onTrailingAction: (() -> Unit)? = null,
 ) {
+    val colors = OrbitaraTheme.colors
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .glassmorphicBackground(tint = SystemDarkGrouped.copy(alpha = 0.5f), grainAlpha = 0.03f)
-            .height(52.dp) // slightly taller for safe area
-            .padding(horizontal = 8.dp),
+            .height(52.dp),
         contentAlignment = Alignment.Center,
     ) {
         // Back button on left
@@ -61,34 +65,42 @@ fun IosNavigationBar(
                     .align(Alignment.CenterStart)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = onBack)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(start = 4.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronLeft,
-                        contentDescription = null,
-                        tint = AccentBlue,
-                        modifier = Modifier.size(22.dp),
+                        contentDescription = if (backText.isBlank()) "Back" else null,
+                        tint = colors.textPrimary,
+                        modifier = Modifier.size(24.dp),
                     )
-                    Text(
-                        text = backText,
-                        color = AccentBlue,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontSize = 16.sp,
-                    )
+                    if (backText.isNotBlank()) {
+                        Text(
+                            text = backText,
+                            color = colors.textPrimary,
+                            fontFamily = OrbitaraSansFamily,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
 
         // Center title
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = LabelPrimary,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 16.sp,
-            textAlign = TextAlign.Center,
-        )
+        if (title.isNotBlank()) {
+            Text(
+                text = title,
+                color = colors.textPrimary,
+                fontFamily = OrbitaraSerifFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 18.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 84.dp),
+            )
+        }
 
         // Optional trailing text action on right
         if (trailingActionText != null && onTrailingAction != null) {
@@ -97,16 +109,28 @@ fun IosNavigationBar(
                     .align(Alignment.CenterEnd)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = onTrailingAction)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
                 Text(
                     text = trailingActionText,
-                    color = AccentBlue,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
+                    color = colors.accentGold,
+                    fontFamily = OrbitaraSansFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 15.sp,
+                    maxLines = 1,
                 )
             }
+        }
+
+        // Hairline under the bar, only when it carries a title.
+        if (title.isNotBlank()) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(colors.separator)
+            )
         }
     }
 }
@@ -731,4 +755,20 @@ fun IosGlassPillButton(
     }
 }
 
-
+/**
+ * Makes a full-screen overlay a hit target for its whole area, so a tap on empty space inside
+ * it lands on the overlay instead of falling through to the screen underneath.
+ *
+ * Compose only hit-tests siblings below a layer when nothing in that layer claims the pointer.
+ * A plain Box with a background claims nothing, so the Explore tiles behind a tool page used to
+ * receive taps made on the page's blank areas. This listener claims the gesture and consumes
+ * nothing: scrolling, buttons and text fields inside the overlay behave exactly as before.
+ * Apply it to the overlay's full-size root, before its content.
+ */
+fun Modifier.blockTouchesBelow(): Modifier = this.pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            awaitPointerEvent()
+        }
+    }
+}

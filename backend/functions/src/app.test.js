@@ -105,6 +105,8 @@ async function boot(seed = {}, options = {}) {
     aiService.noteUsage(1200, 150, 'openai/gpt-4o-mini');
     return `Reading #${aiCalls.length}`;
   };
+  aiService.generateFollowUps = async () => null;
+  if (options.openRouter) aiService.callOpenRouter = options.openRouter;
   if (options.reconcile) {
     require('./services/subscriptionService').reconcileRevenueCatUser = options.reconcile;
   }
@@ -168,6 +170,7 @@ function account(uid, fields = {}) {
 
 test.beforeEach(() => {
   process.env.STREAK_TRACKING_LAUNCH = '2026-01-01T00:00:00Z';
+  process.env.APPCHECK_REQUIRED = 'true';
   delete process.env.FUNCTIONS_EMULATOR;
 });
 
@@ -183,12 +186,21 @@ test('user routes reject missing tokens, bad tokens and missing App Check', asyn
   assert.equal(api.aiCalls.length, 0);
 });
 
+test('App Check is monitor-only until APPCHECK_REQUIRED is set', async (t) => {
+  process.env.APPCHECK_REQUIRED = 'false';
+  const api = await boot({ ...account(UID, { isPremium: true }) });
+  t.after(api.close);
+  assert.equal((await api.call('POST', '/ask', { appCheck: null, body: { prompt: 'x' } })).status, 200);
+  assert.equal((await api.call('POST', '/ask', { token: null, body: { prompt: 'x' } })).status, 401,
+    'the ID token is always required');
+});
+
 test('unknown routes and oversized or malformed bodies return JSON errors', async (t) => {
   const api = await boot(account(UID));
   t.after(api.close);
 
   assert.equal((await api.call('GET', '/nope')).status, 404);
-  const big = await api.call('POST', '/ask', { body: { prompt: 'x'.repeat(100_000) } });
+  const big = await api.call('POST', '/ask', { body: { prompt: 'x'.repeat(400_000) } });
   assert.equal(big.status, 413);
   const malformed = await api.call('POST', '/ask', { body: '{"prompt":' });
   assert.equal(malformed.status, 400);
@@ -369,32 +381,7 @@ test('streak restore charges at most once per day whatever key the client sends'
   assert.equal(api.fake.read(`users/${UID}`).questions, 6);
 });
 
-// ── Exploit 4: compatibility dossier generated without a purchase ───────────
-
-const dossierBody = (partnerName = 'Sam') => ({
-  userName: 'Alex', partnerName, userSign: 'Leo', partnerSign: 'Pisces', overall: 70,
-});
-
-test('the dossier requires an unlocked report and each unlock pays for one couple', async (t) => {
-  const api = await boot(account(UID));
-  t.after(api.close);
-
-  const locked = await api.call('POST', '/compatibility-dossier', { body: dossierBody() });
-  assert.equal(locked.status, 402);
-  assert.equal(api.aiCalls.length, 0, 'no model call before purchase');
-
-  await api.fake.module.getFirestore().collection('users').doc(UID).update({ compatibilityUsed: 1 });
-
-  const unlocked = await api.call('POST', '/compatibility-dossier', { body: dossierBody() });
-  assert.equal(unlocked.status, 200);
-  const reopen = await api.call('POST', '/compatibility-dossier', { body: dossierBody() });
-  assert.equal(reopen.status, 200);
-  assert.equal(reopen.body.cached, true);
-
-  const secondCouple = await api.call('POST', '/compatibility-dossier', { body: dossierBody('Jordan') });
-  assert.equal(secondCouple.status, 402);
-  assert.equal(api.aiCalls.length, 1);
-});
+// ── Exploit 4: unbounded free previews ──────────────────────────────────────
 
 test('free report previews are bounded per day and cached previews do not count', async (t) => {
   const api = await boot({
@@ -434,33 +421,155 @@ test('reconciliation unlocks the 2027 forecast after purchase', async () => {
   }
 });
 
-const forecastBody = (birthDay) => ({ sunSign: 'Leo', moonSign: 'Cancer', ascSign: 'Virgo', birthDay, birthMonth: 8, birthYear: 1994 });
+// The /report-writing fixtures: the smallest facts that pass reportWritingService's validation.
+function yearFacts() {
+  const ev = (date, text, tone = 'good') => ({ date, text, tone });
+  const months = [];
+  for (let m = 1; m <= 12; m += 1) {
+    const mm = String(m).padStart(2, '0');
+    months.push({
+      month: m,
+      sunSigns: ['Capricorn', 'Aquarius'],
+      newMoon: { date: `2027-${mm}-07`, sign: 'Capricorn', house: 6 },
+      fullMoon: { date: `2027-${mm}-22`, sign: 'Leo', house: 12 },
+      events: [ev(`2027-${mm}-10`, 'Mars turns retrograde in Virgo', 'care')],
+      retrogradesActive: ['Mars in Virgo'],
+      personal: [ev(`2027-${mm}-16`, 'Venus trine your Sun')],
+      bestDays: [ev(`2027-${mm}-07`, 'New Moon in Capricorn')],
+      careDays: [ev(`2027-${mm}-10`, 'Mars turns retrograde in Virgo', 'care')],
+    });
+  }
+  return {
+    name: 'Alex',
+    locale: 'en-US',
+    houseBasis: 'sun',
+    natal: { sun: 'Leo', moon: null, rising: null, mercury: 'Leo', venus: 'Cancer', mars: 'Aries', jupiter: 'Pisces', saturn: 'Aquarius' },
+    jupiter: [{ sign: 'Leo', from: '2026-06-30', to: '2027-07-26', house: 12 }],
+    saturn: [{ sign: 'Aries', from: null, to: null, house: 8 }],
+    retrogrades: [{ planet: 'Mercury', sign: 'Pisces', from: '2027-02-10', to: '2027-03-03' }],
+    eclipses: [{ date: '2027-02-06', type: 'annular solar eclipse', sign: 'Aquarius', house: 7 }],
+    yearHits: [ev('2027-04-03', 'Jupiter trine your Sun')],
+    months,
+  };
+}
 
-test('one forecast purchase covers the buyer\'s chart and one correction, not unlimited charts', async (t) => {
-  const api = await boot(account(UID, { forecast2027Unlocked: true }), {
-    generate: async () => '{"months":[]}',
+function compatFacts() {
+  return {
+    locale: 'en-GB',
+    user: { name: 'Alex', birthDate: '1996-11-04', sun: 'Scorpio', moon: 'Leo', mercury: 'Scorpio', venus: 'Libra', mars: 'Virgo', jupiter: 'Sagittarius', saturn: 'Aries' },
+    partner: { name: 'Maya', birthDate: '1994-07-15', sun: 'Cancer', moon: null, mercury: 'Leo', venus: 'Gemini', mars: 'Taurus', jupiter: 'Scorpio', saturn: 'Pisces' },
+    score: 81,
+    verdict: 'Very strong match',
+    sunAspect: 'trine',
+    elements: { Fire: 3, Earth: 4, Air: 2, Water: 5 },
+    aspects: [{ user: 'Venus', partner: 'Mars', aspect: 'trine', orb: 1.2, tone: 'good', theme: 'attraction' }],
+  };
+}
+
+/** Any well-formed JSON the report writer accepts for every part; counts calls. */
+function reportModel() {
+  const calls = [];
+  const para = 'Jupiter, the planet of growth, moves through your 12th house, so rest is part of the work this year.';
+  const monthsPart = (from) => ({
+    months: [0, 1, 2, 3, 4, 5].map((i) => ({
+      month: from + i, title: `Month ${from + i}`, feel: `${para}\n\n${para}`,
+      love: 'Say the kind thing first.', work: 'Finish before you start.', money: 'Check one habit.', wellbeing: 'Sleep earlier.',
+      bestDaysNote: 'Fresh routines.', careDaysNote: 'Go gently.', doThis: 'Clear one evening a week.', line: 'Small steps count.',
+    })),
+  });
+  const chapter = { title: 'Slow fire', body: para, extras: ['Cook together.', 'Walk after dinner.'] };
+  const reply = (system) => {
+    if (system.includes('Write the months 1 to 6')) return monthsPart(1);
+    if (system.includes('Write the months 7 to 12')) return monthsPart(7);
+    if (system.includes('Write the opening, themes')) {
+      const area = { body: para, moves: ['Ask for help.', 'Say no once.', 'Rest on Sunday.'] };
+      return {
+        openingTitle: 'The year you rest', opening: [para, para, para],
+        themes: [{ title: 'Rest', body: para }, { title: 'Money', body: para }, { title: 'Partners', body: para }],
+        love: area, work: area, money: area, growth: area,
+        priorities: [{ title: 'Sleep', why: para }, { title: 'Savings', why: para }, { title: 'Friends', why: para }],
+        letter: 'Dear Alex, this is your year to rest.',
+      };
+    }
+    if (system.includes('Write the opening and the chapters')) {
+      return { openingTitle: 'Water', opening: [para, para, para], attraction: chapter, feelings: chapter, talking: chapter, love: chapter };
+    }
+    return {
+      friction: { ...chapter, extras: ['Pause.', 'Name it.', 'Repair.'] }, longRun: chapter,
+      together: { ...chapter, extras: ['Idea a.', 'Idea b.', 'Idea c.', 'Idea d.', 'Idea e.'] },
+      questions: ['What do you need?', 'What scares you?', 'Where shall we go?', 'What did I miss?', 'What is next?'],
+      letter: 'Dear Alex and Maya, keep choosing each other.',
+    };
+  };
+  const fn = async (model, user, system) => {
+    calls.push(model);
+    return { text: JSON.stringify(reply(system)), usage: { prompt_tokens: 1000, completion_tokens: 2000 } };
+  };
+  return { fn, calls };
+}
+
+test('one 2027 purchase writes the buyer\'s report and one correction, not unlimited reports', async (t) => {
+  const model = reportModel();
+  const api = await boot(account(UID, { forecast2027Unlocked: true }), { openRouter: model.fn });
+  t.after(api.close);
+
+  const write = (version) => api.call('POST', '/report-writing', { body: { kind: 'year2027', version, facts: yearFacts() } });
+  assert.equal((await write(1)).status, 200);
+  assert.equal((await write(2)).status, 200);
+  const third = await write(3);
+  assert.equal(third.status, 409, 'a third distinct report from one purchase is refused');
+  assert.equal(third.body.code, 'report_limit_reached');
+
+  const callsBefore = model.calls.length;
+  const reopen = await write(1);
+  assert.equal(reopen.status, 200);
+  assert.equal(reopen.body.cached, true);
+  assert.equal(model.calls.length, callsBefore, 're-opening never calls the model');
+});
+
+test('an unlocked couple cannot be rewritten without limit by changing the version', async (t) => {
+  const model = reportModel();
+  const api = await boot(account(UID, { compatibilityReportsRemaining: 1 }), { openRouter: model.fn });
+  t.after(api.close);
+
+  const write = (version) => api.call('POST', '/report-writing', { body: { kind: 'compatibility', version, facts: compatFacts() } });
+  assert.equal((await write(1)).status, 200);
+  assert.equal((await write(2)).status, 200);
+  assert.equal((await write(3)).status, 409);
+  assert.equal(api.fake.read(`users/${UID}`).compatibilityUsed, 1, 'one allowance spent in total');
+});
+
+test('the 2027 report is refused before purchase and never calls the model', async (t) => {
+  const model = reportModel();
+  const api = await boot(account(UID), { openRouter: model.fn });
+  t.after(api.close);
+  const res = await api.call('POST', '/report-writing', { body: { kind: 'year2027', facts: yearFacts() } });
+  assert.equal(res.status, 402);
+  assert.equal(model.calls.length, 0);
+});
+
+test('free app-initiated readings are capped per UTC day whatever the timezone header says', async (t) => {
+  const api = await boot({
+    ...account(UID),
+    [`users/${UID}/daily_limits/${utcDateId()}`]: { systemCount: 8 },
   });
   t.after(api.close);
 
-  assert.equal((await api.call('POST', '/year-forecast-2027', { body: forecastBody(1) })).status, 200);
-  assert.equal((await api.call('POST', '/year-forecast-2027', { body: forecastBody(2) })).status, 200);
-  const third = await api.call('POST', '/year-forecast-2027', { body: forecastBody(3) });
-  assert.equal(third.status, 409);
-  assert.equal(third.body.code, 'forecast_already_bound');
-
-  const reopen = await api.call('POST', '/year-forecast-2027', { body: forecastBody(1) });
-  assert.equal(reopen.status, 200);
-  assert.equal(api.aiCalls.length, 2);
+  for (const offset of ['0', '840', '-720', '2880']) {
+    const res = await api.call('POST', '/ask', {
+      body: { prompt: 'One line on us', category: 'compat_insight' },
+      headers: { 'x-timezone-offset': offset },
+    });
+    assert.equal(res.status, 403);
+  }
+  assert.equal(api.aiCalls.length, 0);
 });
 
-test('a forecast request before the purchase has synced reconciles once, then refuses', async (t) => {
-  let reconciled = 0;
-  const api = await boot(account(UID), { reconcile: async () => { reconciled += 1; } });
+test('a free account cannot use an unlisted category to get unmetered readings', async (t) => {
+  const api = await boot(account(UID));
   t.after(api.close);
-
-  const res = await api.call('POST', '/year-forecast-2027', { body: forecastBody(1) });
-  assert.equal(res.status, 402);
-  assert.equal(reconciled, 1);
+  const res = await api.call('POST', '/ask', { body: { prompt: 'Anything', category: 'general' } });
+  assert.equal(res.status, 403);
   assert.equal(api.aiCalls.length, 0);
 });
 
@@ -483,7 +592,8 @@ test('a palm photo reading succeeds, charges one question, and replays for free'
   const res = await api.call('POST', '/palmistry', { body });
   assert.equal(res.status, 200);
   assert.equal(res.body.isValidPalm, true);
-  assert.equal(res.body.healthScore, 80);
+  assert.equal(res.body.lifeLine, 'Long.');
+  assert.equal(res.body.healthScore, undefined, 'no health, love or wealth scores');
   assert.equal(api.fake.read(`users/${UID}`).questions, 4);
 
   const replay = await api.call('POST', '/palmistry', { body });

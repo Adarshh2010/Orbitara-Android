@@ -19,8 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.orbitara.astrology.data.PartnerManager
-import com.orbitara.astrology.data.PartnerProfile
+import com.orbitara.astrology.data.CompatibilityReportSubject
 import com.orbitara.astrology.data.PartnerQuestionsPool
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +54,14 @@ import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.getZodiacByMonth
 import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.data.zodiacSigns
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import com.orbitara.astrology.utils.LocalMotionPreferences
+import androidx.compose.ui.text.TextStyle
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import androidx.compose.foundation.BorderStroke
@@ -111,12 +118,7 @@ private val monthsList = listOf(
 )
 
 private val daysList = (1..31).map { it.toString() }
-private val yearsList = (2012 downTo 1950).map { it.toString() }
-
-/** The synastry surface: rose rather than the app's usual violet, matching its paywall. */
-private val SynastryTop = Color(0xFF2E1024)
-private val SynastryMid = Color(0xFF1B0916)
-private val SynastryDeep = Color(0xFF0D050B)
+private val yearsList = (2012 downTo 1930).map { it.toString() }
 
 /**
  * The compatibility checker, end to end.
@@ -143,7 +145,7 @@ fun CompatibilityMatcher(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Complete your birth details before calculating compatibility.",
+                text = "Add your date of birth in your profile to check compatibility.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = LabelSecondary,
                 textAlign = TextAlign.Center,
@@ -154,11 +156,13 @@ fun CompatibilityMatcher(
     var stage by rememberSaveable(stateSaver = CompatibilityStageSaver) {
         mutableStateOf(CompatibilityStage.INPUT)
     }
-    val existingPartner = remember { PartnerManager.getPartner(context) }
-    var partnerName by rememberSaveable { mutableStateOf(existingPartner?.name ?: "") }
-    var partnerMonthIndex by rememberSaveable { mutableIntStateOf(existingPartner?.birthMonth?.let { (it - 1).coerceIn(0, 11) } ?: 0) }
-    var partnerDay by rememberSaveable { mutableStateOf(existingPartner?.birthDay?.takeIf { it > 0 }?.toString().orEmpty()) }
-    var partnerYear by rememberSaveable { mutableStateOf(existingPartner?.birthYear ?: "") }
+    // The partner is entered here, for this reading only. It is never taken from or written
+    // to "Your person": the founder keeps the two completely separate.
+    var partnerName by rememberSaveable { mutableStateOf("") }
+    // -1 until a month is chosen: a pre-selected January would be a birth date nobody entered.
+    var partnerMonthIndex by rememberSaveable { mutableIntStateOf(-1) }
+    var partnerDay by rememberSaveable { mutableStateOf("") }
+    var partnerYear by rememberSaveable { mutableStateOf("") }
     var insightText by rememberSaveable { mutableStateOf("") }
     var statusIndex by rememberSaveable { mutableIntStateOf(0) }
     var awaitingUnlock by rememberSaveable { mutableStateOf(false) }
@@ -173,9 +177,9 @@ fun CompatibilityMatcher(
     val accessUnavailableMessage = stringResource(R.string.compatibility_access_unavailable)
     val compatibilityTextUnavailable = stringResource(R.string.compatibility_text_unavailable)
     val haptic = rememberHapticFeedback()
-    val capture = rememberCanvasCapture()
+    val reduceMotion = LocalMotionPreferences.current.reduceMotion
 
-    val partnerMonth = partnerMonthIndex + 1
+    val partnerMonth = (partnerMonthIndex + 1).coerceAtLeast(1)
     val partnerDayValue = partnerDay.toIntOrNull() ?: 15
     val partnerSign = remember(partnerMonth, partnerDayValue) {
         getZodiacByMonth(partnerMonth, partnerDayValue).name
@@ -198,8 +202,8 @@ fun CompatibilityMatcher(
         )
     }
 
-    val statusLines = remember(userProfile.name, partnerName, reading) {
-        analysisLines(userProfile.name, partnerName, reading)
+    val statusLines = remember(partnerName, userSign, partnerSign, reading) {
+        analysisLines(partnerName, userSign, partnerSign, reading)
     }
 
     var savedReports by remember {
@@ -239,6 +243,20 @@ fun CompatibilityMatcher(
         }
     }
 
+    /**
+     * Hands the partner entered here to the report paywall, which reads nothing else. An
+     * incomplete date clears the holder, so the paywall asks for it instead of guessing.
+     */
+    fun passSubjectToReport() {
+        val d = partnerDay.toIntOrNull()
+        val y = partnerYear.trim().toIntOrNull()
+        if (d != null && y != null && partnerMonthIndex in 0..11) {
+            CompatibilityReportSubject.set(partnerName, d, partnerMonthIndex + 1, y)
+        } else {
+            CompatibilityReportSubject.clear()
+        }
+    }
+
     fun openSavedReport(saved: SavedReport) {
         haptic.play(HapticFeedbackType.Medium)
         partnerName = saved.partnerName
@@ -257,19 +275,9 @@ fun CompatibilityMatcher(
             partnerYear = pYear
         }
         insightText = saved.aiInsight
-        val day = pDay ?: 15
-        val month = partnerMonthIndex + 1
-        val yearStr = partnerYear.ifBlank { "1998" }
-        PartnerManager.savePartner(
-            context,
-            PartnerProfile(
-                name = saved.partnerName,
-                birthDay = day,
-                birthMonth = month,
-                birthYear = yearStr,
-                zodiacSign = getZodiacByMonth(month, day)
-            )
-        )
+        // Only a complete saved date reaches the report. No stand-in day or year: a default
+        // would become a birth date the user never gave.
+        passSubjectToReport()
         SubscriptionManager.showCompatibilityPaywall.value = true
     }
 
@@ -311,15 +319,16 @@ fun CompatibilityMatcher(
                         "the two signs, their elements and the angle between them. Name one real " +
                         "strength and one thing they will have to work at. No emojis.",
                     "",
+                    category = "compat_insight",
                 )
             }
         }
 
         while (statusIndex < statusLines.lastIndex) {
-            delay(880)
+            delay(if (reduceMotion) 300L else 760L)
             statusIndex += 1
         }
-        delay(700)
+        delay(if (reduceMotion) 200L else 600L)
         stage = CompatibilityStage.READY
         com.orbitara.astrology.utils.SoundEffectEngine.playChime()
         haptic.play(HapticFeedbackType.Success)
@@ -336,10 +345,14 @@ fun CompatibilityMatcher(
             when (SubscriptionManager.consumeCompatibilityReportAuthoritative()) {
                 SubscriptionManager.CompatibilityConsumeStatus.CONSUMED -> {
                     haptic.play(HapticFeedbackType.Success)
+                    passSubjectToReport()
                     SubscriptionManager.showCompatibilityPaywall.value = true
                 }
                 SubscriptionManager.CompatibilityConsumeStatus.NO_ALLOWANCE -> {
-                    if (!paywallOpen) SubscriptionManager.showCompatibilityPaywall.value = true
+                    if (!paywallOpen) {
+                        passSubjectToReport()
+                        SubscriptionManager.showCompatibilityPaywall.value = true
+                    }
                 }
                 SubscriptionManager.CompatibilityConsumeStatus.TEMPORARY_FAILURE -> {
                     errorMessage = accessUnavailableMessage
@@ -358,18 +371,7 @@ fun CompatibilityMatcher(
         haptic.play(HapticFeedbackType.Medium)
         errorMessage = null
 
-        val day = partnerDay.toIntOrNull() ?: partnerDayValue
-        val year = partnerYear.toIntOrNull() ?: 1998
-        PartnerManager.savePartner(
-            context,
-            PartnerProfile(
-                name = partnerName.trim().ifBlank { "Partner" },
-                birthDay = day,
-                birthMonth = partnerMonthIndex + 1,
-                birthYear = year.toString(),
-                zodiacSign = getZodiacByMonth(partnerMonthIndex + 1, day)
-            )
-        )
+        passSubjectToReport()
         CompatibilityReportService.saveReport(context, reportData)
         savedReports = CompatibilityReportService.loadReports(context)
         SubscriptionManager.showCompatibilityPaywall.value = true
@@ -386,36 +388,17 @@ fun CompatibilityMatcher(
         errorMessage = null
     }
 
-    // The report brings its own frame, so the card chrome is dropped for it rather than
-    // wrapping one bordered surface in another. Animated rather than switched: the pane
-    // underneath is still crossfading for a quarter of a second after the stage changes,
-    // and yanking the background out from under it reads as a flash.
-    val isReport = stage == CompatibilityStage.REPORT
-    val chromeFill by animateColorAsState(
-        targetValue = if (isReport) Color.Transparent else CardBackground,
-        animationSpec = tween(durationMillis = 320),
-        label = "chrome_fill",
-    )
-    val chromeBorder by animateColorAsState(
-        targetValue = if (isReport) Color.Transparent else SeparatorOpaque,
-        animationSpec = tween(durationMillis = 320),
-        label = "chrome_border",
-    )
-    val chromePadding by animateDpAsState(
-        targetValue = if (isReport) 0.dp else 18.dp,
-        animationSpec = tween(durationMillis = 320),
-        label = "chrome_padding",
-    )
+    // Back from the result or the reading returns to the form, keeping what was typed.
+    androidx.activity.compose.BackHandler(
+        enabled = stage == CompatibilityStage.READY || stage == CompatibilityStage.ANALYZING,
+    ) {
+        stage = CompatibilityStage.INPUT
+        statusIndex = 0
+    }
 
+    // No card of its own: ExploreToolPage already supplies the canvas, title and Done button.
     Column(modifier = modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(CosmicRadius.Large.dp))
-                .background(chromeFill)
-                .border(1.dp, chromeBorder, RoundedCornerShape(CosmicRadius.Large.dp))
-                .padding(chromePadding),
-        ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
             AnimatedContent(
                 targetState = stage,
                 transitionSpec = {
@@ -428,8 +411,8 @@ fun CompatibilityMatcher(
                     CompatibilityStage.INPUT -> MatcherInput(
                         partnerName = partnerName,
                         onPartnerNameChange = { partnerName = it },
-                        existingPartnerName = existingPartner?.name,
-                        monthLabel = monthsList[partnerMonthIndex],
+                        existingPartnerName = null,
+                        monthLabel = monthsList.getOrNull(partnerMonthIndex) ?: "Month",
                         dayLabel = partnerDay,
                         yearLabel = partnerYear,
                         monthMenuExpanded = monthMenuExpanded,
@@ -472,18 +455,6 @@ fun CompatibilityMatcher(
                                     errorMessage = null
                                     statusIndex = 0
                                     insightText = ""
-                                    if (PartnerManager.getPartner(context) == null) {
-                                        PartnerManager.savePartner(
-                                            context,
-                                            PartnerProfile(
-                                                name = partnerName.trim(),
-                                                birthDay = day,
-                                                birthMonth = partnerMonthIndex + 1,
-                                                birthYear = year.toString(),
-                                                zodiacSign = getZodiacByMonth(partnerMonthIndex + 1, day)
-                                            )
-                                        )
-                                    }
                                     stage = CompatibilityStage.ANALYZING
                                 }
                             }
@@ -510,6 +481,7 @@ fun CompatibilityMatcher(
 
                     CompatibilityStage.REPORT -> {
                         LaunchedEffect(Unit) {
+                            passSubjectToReport()
                             SubscriptionManager.showCompatibilityPaywall.value = true
                             stage = CompatibilityStage.READY
                         }
@@ -537,27 +509,44 @@ fun CompatibilityMatcher(
 /**
  * The transition script.
  *
- * Named beats rather than one spinner and one label, because this is the part of the
- * feature people actually watch: it should read like an astrologer working through the
- * two charts — the partner by name, the conjunctions, then Saturn, which is the planet
- * that decides whether a bond lasts — and land on the aspect the report goes on to name.
- * Every line is true of the calculation that is genuinely running underneath it.
+ * Each beat names a step the engine really takes: the partner's sun sign from their date of
+ * birth, the angle between the two signs, their elements, their modalities. It ends on the
+ * result. Nothing here mentions planets or houses, because none are computed.
  */
 private fun analysisLines(
-    userName: String,
     partnerName: String,
+    userSign: String,
+    partnerSign: String,
     reading: CompatibilityReading,
 ): List<String> {
-    val you = userName.ifBlank { "you" }
-    val them = partnerName.ifBlank { "them" }
+    val name = partnerName.trim()
+    val theirSign = if (name.isBlank()) "Their sun sign is $partnerSign." else "$name's sun sign is $partnerSign."
     return listOf(
-        "Looking at what happens when $you meets $them...",
-        "Checking the spark & elemental chemistry between you two...",
-        "Uncovering where you click effortlessly (and where you clash)...",
-        "Seeing what keeps your two hearts drawn together...",
-        "Measuring the unspoken bond between you...",
-        CompatibilityEngine.teaser(partnerName, reading),
+        theirSign,
+        "Measuring the angle between $userSign and $partnerSign.",
+        "Comparing elements: ${compatElementOf(userSign)} and ${compatElementOf(partnerSign)}.",
+        "Comparing modalities: ${compatModalityOf(userSign)} and ${compatModalityOf(partnerSign)}.",
+        "${reading.aspect}. ${reading.verdict}.",
     )
+}
+
+private val CompatSignOrder = listOf(
+    "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
+    "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
+)
+
+private fun compatElementOf(sign: String): String =
+    zodiacSigns.firstOrNull { it.name == sign }?.element ?: sign
+
+/** Same rule as CompatibilityEngine: cardinal, fixed, mutable in turn from Aries. */
+private fun compatModalityOf(sign: String): String {
+    val index = CompatSignOrder.indexOf(sign)
+    if (index < 0) return sign
+    return when (index % 3) {
+        0 -> "cardinal"
+        1 -> "fixed"
+        else -> "mutable"
+    }
 }
 
 @Composable
@@ -584,38 +573,19 @@ private fun MatcherInput(
     onCheck: () -> Unit,
 ) {
     Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Rounded.Favorite,
-                contentDescription = null,
-                tint = EnergyLove,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "WHO HOLDS YOUR HEART?",
-                style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary,
-                letterSpacing = 1.5.sp,
-                fontSize = 10.sp,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-
         Text(
-            // Was "Two charts, read against each other." The engine reads two sun signs — see
-            // the removal note in CompatibilityEngine. The free-to-check half is true and is the
-            // genuinely good part of this feature, so it keeps the sentence.
-            text = "See how your two worlds tangle. Checking the chemistry is free — " +
-                "run as many people as you like.",
-            style = MaterialTheme.typography.bodySmall,
-            color = LabelSecondary,
-            lineHeight = 18.sp,
+            // Says what is compared, so nobody expects a full two-chart synastry: only the
+            // partner's name and date of birth are collected.
+            text = "Enter their name and date of birth. Orbitara compares your two sun signs: " +
+                "the angle between them, their elements and how each sign moves. " +
+                "Checking is free.",
+            style = TodayBody,
+            color = rememberTodayColors().ink,
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(24.dp))
+        TodayEyebrow("Their details")
+        Spacer(modifier = Modifier.height(12.dp))
 
         OutlinedTextField(
             value = partnerName,
@@ -630,8 +600,8 @@ private fun MatcherInput(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = EnergyLove,
-                unfocusedBorderColor = SeparatorColor,
+                focusedBorderColor = AccentGold,
+                unfocusedBorderColor = SeparatorOpaque,
                 focusedTextColor = LabelPrimary,
                 unfocusedTextColor = LabelPrimary,
                 focusedContainerColor = CardBackgroundSubtle,
@@ -643,10 +613,9 @@ private fun MatcherInput(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Their birth date",
-            style = MaterialTheme.typography.labelSmall,
+            text = "Date of birth",
+            style = TodayCaption,
             color = LabelSecondary,
-            fontSize = 11.sp,
         )
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -675,7 +644,7 @@ private fun MatcherInput(
             }
 
             Box(modifier = Modifier.weight(1f)) {
-                IosDropdownSelector(label = "Day $dayLabel", onClick = { onDayMenu(true) })
+                IosDropdownSelector(label = if (dayLabel.isBlank()) "Day" else "Day $dayLabel", onClick = { onDayMenu(true) })
                 DropdownMenu(
                     expanded = dayMenuExpanded,
                     onDismissRequest = { onDayMenu(false) },
@@ -694,7 +663,7 @@ private fun MatcherInput(
             }
 
             Box(modifier = Modifier.weight(1.1f)) {
-                IosDropdownSelector(label = yearLabel, onClick = { onYearMenu(true) })
+                IosDropdownSelector(label = yearLabel.ifBlank { "Year" }, onClick = { onYearMenu(true) })
                 DropdownMenu(
                     expanded = yearMenuExpanded,
                     onDismissRequest = { onYearMenu(false) },
@@ -716,7 +685,7 @@ private fun MatcherInput(
         Spacer(modifier = Modifier.height(18.dp))
 
         GoldenButton(
-            text = "Check Our Bond",
+            text = "Check compatibility",
             onClick = onCheck,
             enabled = partnerName.isNotBlank(),
         )
@@ -726,25 +695,14 @@ private fun MatcherInput(
 
         if (savedReports.isNotEmpty()) {
             Spacer(modifier = Modifier.height(24.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(SeparatorOpaque),
-            )
-            Spacer(modifier = Modifier.height(18.dp))
+            TodayHairline()
+            Spacer(modifier = Modifier.height(20.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = "SAVED COMPATIBILITY REPORTS",
-                    style = OrbitaraEyebrow,
-                    color = EnergyLove,
-                    fontSize = 10.sp,
-                    letterSpacing = 1.4.sp,
-                )
+                TodayEyebrow("Saved readings")
                 Text(
                     text = "${savedReports.size} saved",
                     style = MaterialTheme.typography.labelSmall,
@@ -753,11 +711,9 @@ private fun MatcherInput(
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                savedReports.forEach { saved ->
+            Column(modifier = Modifier.fillMaxWidth()) {
+                savedReports.forEachIndexed { index, saved ->
+                    if (index > 0) TodayHairline()
                     SavedReportCard(
                         report = saved,
                         onClick = { onOpenSavedReport(saved) },
@@ -831,75 +787,64 @@ private fun AnalyzingPane(lines: List<String>, index: Int) {
                 .fillMaxWidth(0.55f)
                 .height(2.dp)
                 .clip(RoundedCornerShape(1.dp))
-                .background(Color.White.copy(alpha = 0.10f)),
+                .background(rememberTodayColors().hairline),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(progress)
                     .height(2.dp)
                     .clip(RoundedCornerShape(1.dp))
-                    .background(
-                        Brush.horizontalGradient(listOf(AccentPurple, EnergyLove)),
-                    ),
+                    .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.textPrimary),
             )
         }
     }
 }
 
-/** Two charts closing on one point. [converge] runs 0..1 over the reading. */
+/**
+ * Two small bodies closing on one point as the reading advances. [converge] runs 0..1.
+ *
+ * A hairline ring and two dots: no glow, no halo. The slow turn stops when the system asks
+ * for reduced motion or the device is low-powered.
+ */
 @Composable
 private fun SynastryOrbit(converge: Float) {
-    val rotation by rememberInfiniteTransition(label = "orbit").animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 7000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "orbit_rotation",
-    )
+    val c = rememberTodayColors()
+    val motion = LocalMotionPreferences.current
+    val rotation: State<Float> = if (motion.allowAmbientMotion) {
+        rememberInfiniteTransition(label = "orbit").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 12000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "orbit_rotation",
+        )
+    } else {
+        remember { mutableFloatStateOf(-30f) }
+    }
 
     Canvas(modifier = Modifier.size(132.dp)) {
         val centre = Offset(size.width / 2f, size.height / 2f)
-        val maxRadius = size.minDimension / 2f - 8.dp.toPx()
+        val maxRadius = size.minDimension / 2f - 6.dp.toPx()
 
         drawCircle(
-            color = EnergyLove.copy(alpha = 0.16f),
+            color = c.inkMuted.copy(alpha = 0.35f),
             radius = maxRadius,
             center = centre,
-            style = Stroke(width = 1.2.dp.toPx()),
-        )
-        drawCircle(
-            color = AccentPurple.copy(alpha = 0.12f),
-            radius = maxRadius * 0.62f,
-            center = centre,
-            style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round),
+            style = Stroke(width = 0.8.dp.toPx()),
         )
 
-        // The core brightens as the two charts resolve into one reading.
-        drawCircle(
-            color = EnergyLove.copy(alpha = 0.10f + 0.34f * converge),
-            radius = (5f + 16f * converge).dp.toPx(),
-            center = centre,
-        )
-        drawCircle(
-            color = LabelPrimary.copy(alpha = 0.30f + 0.55f * converge),
-            radius = (2f + 3f * converge).dp.toPx(),
-            center = centre,
-        )
-
-        val radians = rotation * PI.toFloat() / 180f
-        val orbitRadius = maxRadius * (1f - 0.64f * converge)
+        val radians = rotation.value * PI.toFloat() / 180f
+        val orbitRadius = maxRadius * (1f - 0.85f * converge)
         val dx = orbitRadius * cos(radians)
         val dy = orbitRadius * sin(radians)
+        val a = Offset(centre.x + dx, centre.y + dy)
+        val b = Offset(centre.x - dx, centre.y - dy)
 
-        listOf(
-            Offset(centre.x + dx, centre.y + dy) to EnergyLove,
-            Offset(centre.x - dx, centre.y - dy) to StardustGold,
-        ).forEach { (position, colour) ->
-            drawCircle(color = colour.copy(alpha = 0.22f), radius = 11.dp.toPx(), center = position)
-            drawCircle(color = colour, radius = 4.5.dp.toPx(), center = position)
-        }
+        drawLine(color = c.gold.copy(alpha = 0.5f), start = a, end = b, strokeWidth = 0.8.dp.toPx())
+        drawCircle(color = c.ink, radius = 3.5.dp.toPx(), center = a)
+        drawCircle(color = c.gold, radius = 3.5.dp.toPx(), center = b)
     }
 }
 
@@ -933,6 +878,7 @@ private fun ReadyPane(
     val reportPackage by billingManager?.compatibilityReportPackage?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
     val compatPrice = reportPackage?.product?.price?.formatted
+    val c = rememberTodayColors()
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         PairHeader(
@@ -944,26 +890,29 @@ private fun ReadyPane(
 
         Spacer(modifier = Modifier.height(18.dp))
 
+        // A score out of 100, not a percentage: it is a rule-based sign-level index
+        // (CompatibilityEngine), not a probability of anything, and "%" read as one.
         Text(
-            text = "$score%",
-            style = MaterialTheme.typography.serifHero,
-            color = LabelPrimary,
-            fontSize = 52.sp,
+            text = "$score",
+            style = TextStyle(
+                fontFamily = OrbitaraSerifFamily,
+                fontWeight = FontWeight.Light,
+                fontSize = 60.sp,
+                lineHeight = 64.sp,
+            ),
+            color = c.ink,
         )
-        Text(
-            text = reading.verdict.uppercase(),
-            style = OrbitaraEyebrow,
-            color = EnergyLove,
-        )
+        Text(text = "out of 100", style = TodayCaption, color = c.inkMuted)
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+        TodayEyebrow("${reading.aspect} \u00B7 ${reading.verdict}")
+        Spacer(modifier = Modifier.height(14.dp))
 
         Text(
             text = reading.aspectNote,
-            style = MaterialTheme.typography.bodySmall,
-            color = LabelSecondary,
+            style = TodayBody,
+            color = c.inkSecondary,
             textAlign = TextAlign.Center,
-            lineHeight = 19.sp,
             modifier = Modifier.padding(horizontal = 6.dp),
         )
 
@@ -1005,15 +954,8 @@ private fun ReadyPane(
                 .fillMaxWidth()
                 .height(48.dp)
                 .clip(RoundedCornerShape(100.dp))
-                .background(
-                    if (hasAllowance) {
-                        Brush.horizontalGradient(listOf(EnergyLove, AccentPurple))
-                    } else {
-                        Brush.horizontalGradient(
-                            listOf(Color(0xFFF59E0B), Color(0xFFD97706), Color(0xFFE11D48))
-                        )
-                    }
-                )
+                // Solid ink, the same primary button as the rest of the app.
+                .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.textPrimary)
                 .iosPressable(hapticType = HapticFeedbackType.Medium) { onShowReport() },
             contentAlignment = Alignment.Center,
         ) {
@@ -1022,7 +964,7 @@ private fun ReadyPane(
                     Icon(
                         imageVector = Icons.Rounded.Lock,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas,
                         modifier = Modifier.size(15.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1030,7 +972,7 @@ private fun ReadyPane(
                 Text(
                     text = ctaTitle,
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
+                    color = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -1042,8 +984,8 @@ private fun ReadyPane(
             text = when {
                 reportsRemaining > 0 -> "Opens your written story · $reportsUsed / $reportsTotal used"
                 reportsTotal > 0 -> "All $reportsTotal used · one more is a one-time purchase"
-                !compatPrice.isNullOrBlank() -> "Your match percentage is free · The complete story of you two is $compatPrice"
-                else -> "Your match percentage is free · Unlock the complete story of you two"
+                !compatPrice.isNullOrBlank() -> "Your score is free · The full written report is $compatPrice"
+                else -> "Your score is free · The full written report is a one-time purchase"
             },
             style = MaterialTheme.typography.labelSmall,
             color = LabelTertiary,
@@ -1073,8 +1015,8 @@ private fun ReadyPane(
                         context = context,
                         bitmap = storyBmp,
                         cardType = "synastry_story",
-                        shareText = "How our two hearts connect, calculated by Orbitara.",
-                        chooserTitle = "Share How You Two Connect"
+                        shareText = "Our sign compatibility, from Orbitara.",
+                        chooserTitle = "Share"
                     )
                 }
             },
@@ -1082,8 +1024,8 @@ private fun ReadyPane(
                 .fillMaxWidth()
                 .height(44.dp),
             shape = RoundedCornerShape(100.dp),
-            border = BorderStroke(1.dp, EnergyLove.copy(alpha = 0.6f)),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = EnergyLove)
+            border = BorderStroke(0.8.dp, c.inkMuted.copy(alpha = 0.5f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = c.ink)
         ) {
             Icon(
                 imageVector = Icons.Rounded.IosShare,
@@ -1092,7 +1034,7 @@ private fun ReadyPane(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Share Match to Story",
+                text = "Share",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.3.sp
@@ -1112,15 +1054,15 @@ private fun ReadyPane(
     }
 }
 
-/** Both names, both signs, joined. Used by the ready pane and printed on the report. */
+/** Both names and signs, joined by a quiet ampersand. */
 @Composable
 private fun PairHeader(
     userName: String,
     partnerName: String,
     userSign: String,
     partnerSign: String,
-    accent: Color = EnergyLove,
 ) {
+    val c = rememberTodayColors()
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -1129,31 +1071,17 @@ private fun PairHeader(
         PersonColumn(
             name = userName.ifBlank { "You" },
             sign = userSign,
-            accent = accent,
             modifier = Modifier.weight(1f),
         )
-
-        Box(
-            modifier = Modifier
-                .padding(horizontal = 12.dp)
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(accent.copy(alpha = 0.16f))
-                .border(1.dp, accent.copy(alpha = 0.35f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Favorite,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(17.dp),
-            )
-        }
-
+        Text(
+            text = "&",
+            style = OrbitaraRitual.copy(fontSize = 28.sp, lineHeight = 32.sp),
+            color = c.gold,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
         PersonColumn(
             name = partnerName.ifBlank { "Them" },
             sign = partnerSign,
-            accent = accent,
             modifier = Modifier.weight(1f),
         )
     }
@@ -1163,260 +1091,55 @@ private fun PairHeader(
 private fun PersonColumn(
     name: String,
     sign: String,
-    accent: Color = EnergyLove,
     modifier: Modifier = Modifier,
 ) {
-    val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "•"
+    val c = rememberTodayColors()
+    val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString().orEmpty()
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(48.dp)
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.30f), SystemDarkElevated)))
-                .border(1.dp, accent.copy(alpha = 0.50f), CircleShape),
+                .border(0.8.dp, c.gold.copy(alpha = 0.6f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = initial,
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
+                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 22.sp),
+                color = c.ink,
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = name,
-            style = MaterialTheme.typography.titleSmall,
-            color = LabelPrimary,
-            fontWeight = FontWeight.SemiBold,
+            style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            color = c.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
-        Text(
-            text = sign.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = LabelTertiary,
-            letterSpacing = 1.2.sp,
-            fontSize = 9.sp,
-        )
+        Text(text = sign, style = TodayCaption, color = c.inkMuted)
     }
 }
 
-/** One facet's colour on the gauge and in its row, so the two read as the same object. */
-private val facetColours = listOf(EnergyLove, StardustGold, AccentBlue, SuccessGreen)
-
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun ReportPane(
-    reportData: CompatibilityReportData,
-    onUnlock: () -> Unit,
-) {
-    val isUnlocked = SubscriptionManager.canOpenCompatibilityReport
-    val pagerState = rememberPagerState(pageCount = { 4 })
-    val haptic = rememberHapticFeedback()
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(612f / 792f)
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color.Black),
-        contentAlignment = Alignment.Center,
-    ) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxSize(),
-        ) { pageIndex ->
-            val pageNumber = pageIndex + 1
-            val isLocked = pageNumber > 1 && !isUnlocked
-
-            PdfPageRenderer(
-                pageNumber = pageNumber,
-                reportData = reportData,
-                isLocked = isLocked,
-                onUnlock = {
-                    haptic.play(HapticFeedbackType.Medium)
-                    onUnlock()
-                }
-            )
-        }
-        
-        // Pager Indicators
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            repeat(4) { idx ->
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(if (pagerState.currentPage == idx) Color.White else Color.White.copy(alpha = 0.3f))
-                )
-            }
-        }
-    }
+private fun aspectExplainer(aspect: String): String = when (aspect.lowercase()) {
+    "conjunction" -> "Conjunction: 0° apart, sharing the same sign; deep natural resonance and a mirror dynamic."
+    "sextile" -> "Sextile: 60° apart, harmonious elements; easy conversation and mutual encouragement."
+    "square" -> "Square: 90° apart, conflicting modes; dynamic tension that sparks growth when resolved consciously."
+    "trine" -> "Trine: 120° apart, same element; effortless flow, shared instincts, and organic understanding."
+    "quincunx", "inconjunct" -> "Quincunx: 150° apart, signs that don't share an element or mode; it works when you both adjust on purpose."
+    "opposition" -> "Opposition: 180° apart, complementary polarities; strong magnetic pull and balance of opposites."
+    else -> "$aspect: the geometric angle between your signs; shows where natural ease and conscious adaptation meet."
 }
 
-@Composable
-private fun PdfPageRenderer(
-    pageNumber: Int,
-    reportData: CompatibilityReportData,
-    isLocked: Boolean,
-    onUnlock: () -> Unit
-) {
-    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-    val density = LocalDensity.current
-    val widthPx = with(density) { screenWidth.toPx() }.toInt().coerceAtMost(1200)
-
-    val billingManager = SubscriptionManager.billingManager
-    val reportPackage by billingManager?.compatibilityReportPackage?.collectAsState(initial = null)
-        ?: remember { mutableStateOf(null) }
-    val compatPrice = reportPackage?.product?.price?.formatted
-    
-    var bitmap by remember(reportData, widthPx, pageNumber) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    
-    LaunchedEffect(reportData, widthPx, pageNumber) {
-        if (bitmap == null) {
-            bitmap = withContext(Dispatchers.IO) {
-                CompatibilityPrintRenderer.renderPreview(reportData, PosterStock.Midnight, widthPx, pageNumber)
-            }
-        }
-    }
-
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val currentBitmap = bitmap
-        if (currentBitmap != null) {
-            Image(
-                bitmap = currentBitmap.asImageBitmap(),
-                contentDescription = "Page $pageNumber",
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (isLocked) Modifier.blur(20.dp) else Modifier),
-                contentScale = ContentScale.FillWidth
-            )
-        } else {
-            CircularProgressIndicator(color = EnergyLove, modifier = Modifier.size(24.dp))
-        }
-
-        if (isLocked) {
-            // Frosted Glass Scrim & Lock Card
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) 0.94f else 0.55f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .padding(horizontal = 24.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(SystemDarkElevated.copy(alpha = 0.94f))
-                        .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(20.dp))
-                        .padding(horizontal = 24.dp, vertical = 22.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(CircleShape)
-                            .background(EnergyLove.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = null,
-                            tint = EnergyLove,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Page $pageNumber is locked",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (!compatPrice.isNullOrBlank()) "Unlock with 30-Day Streak or $compatPrice" else "Unlock with 30-Day Streak or Purchase",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.70f),
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(modifier = Modifier.height(18.dp))
-                    Box(
-                        modifier = Modifier
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(100.dp))
-                            .background(Brush.horizontalGradient(listOf(EnergyLove, AccentPurple)))
-                            .clickable { onUnlock() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = if (!compatPrice.isNullOrBlank()) "Unlock Full Report • $compatPrice" else "Unlock Full Report",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 22.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompatStockOption(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(12.dp)
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(if (selected) EnergyLove.copy(alpha = 0.12f) else SystemDarkElevated)
-            .border(1.dp, if (selected) EnergyLove else SeparatorOpaque, shape)
-            .iosPressable(hapticType = HapticFeedbackType.Selection) { onClick() }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodySmall,
-                color = LabelPrimary,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (selected) EnergyLove else LabelTertiary,
-                fontSize = 10.sp,
-            )
-        }
-        if (selected) {
-            Icon(
-                imageVector = Icons.Rounded.Check,
-                contentDescription = null,
-                tint = EnergyLove,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .size(16.dp),
-            )
-        }
-    }
+private fun scoreExplainer(score: Int, aspect: String): String = when {
+    score >= 80 -> "$score: high natural ease; deep mutual affinity with minimal daily friction."
+    score >= 65 -> "$score: above average ease; work on communication during stressful periods."
+    score >= 50 -> "$score: balanced dynamic; growth comes through intentional patience and clear boundaries."
+    else -> "$score: growth dynamic; requires purposeful mutual adjustment and active listening."
 }
 
 @Composable
@@ -1424,6 +1147,7 @@ private fun SavedReportCard(
     report: SavedReport,
     onClick: () -> Unit,
 ) {
+    val c = rememberTodayColors()
     val dateStr = remember(report.generatedAt) {
         if (report.generatedAt > 0) {
             java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.getDefault())
@@ -1431,400 +1155,59 @@ private fun SavedReportCard(
         } else ""
     }
 
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(SystemDarkElevated)
-            .border(1.dp, SeparatorOpaque, RoundedCornerShape(14.dp))
             .iosPressable(hapticType = HapticFeedbackType.Light) { onClick() }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "${report.userName.ifBlank { "You" }} & ${report.partnerName.ifBlank { "Partner" }}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LabelPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "${report.userSign} + ${report.partnerSign} · ${report.aspect}" +
-                        if (dateStr.isNotBlank()) " · $dateStr" else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LabelSecondary,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(100.dp))
-                    .background(EnergyLove.copy(alpha = 0.15f))
-                    .border(0.5.dp, EnergyLove.copy(alpha = 0.4f), RoundedCornerShape(100.dp))
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "${report.overall}%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = EnergyLove,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                contentDescription = "Open report",
-                tint = LabelTertiary,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-    }
-}
-
-/** The shareable card itself. Everything inside is drawn into the exported image. */
-@Composable
-private fun ReportCanvas(
-    userName: String,
-    partnerName: String,
-    userSign: String,
-    partnerSign: String,
-    reading: CompatibilityReading,
-    bodyText: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.verticalGradient(listOf(SynastryTop, SynastryMid, SynastryDeep)),
-            )
-            .border(1.dp, EnergyLove.copy(alpha = 0.20f), RoundedCornerShape(24.dp))
-            .padding(20.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OrbitaraLockup(
-                iconSize = 20.dp,
-                textColor = LabelPrimary,
-                markColor = StardustGold,
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                // "SYNASTRY" named a technique this engine does not perform. Synastry is the
-                // comparison of two complete birth charts; this compares two sun signs. The label
-                // sits on a shareable report card, so it is also the claim most likely to leave
-                // the app and be checked by someone who reads charts.
-                text = "COMPATIBILITY",
-                style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary,
-                letterSpacing = 1.4.sp,
-                fontSize = 9.sp,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        PairHeader(
-            userName = userName,
-            partnerName = partnerName,
-            userSign = userSign,
-            partnerSign = partnerSign,
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            SynastryGauge(reading = reading)
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        Text(
-            text = reading.aspect.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = StardustGold,
-            letterSpacing = 2.sp,
-            fontSize = 9.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = reading.aspectNote,
-            style = MaterialTheme.typography.bodySmall,
-            color = LabelSecondary,
-            textAlign = TextAlign.Center,
-            lineHeight = 18.sp,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        reading.facets.forEachIndexed { index, facet ->
-            if (index > 0) Spacer(modifier = Modifier.height(12.dp))
-            FacetRow(
-                label = facet.label,
-                score = facet.score,
-                note = facet.note,
-                colour = facetColours[index % facetColours.size],
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        if (reading.synastryHighlights.isNotEmpty()) {
-            Text(
-                text = "HOW YOUR TWO HEARTS CONNECT",
-                style = MaterialTheme.typography.labelSmall,
-                color = AccentGold,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Start,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            reading.synastryHighlights.forEach { highlight ->
-                Surface(
-                    color = SystemDarkElevated,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = highlight.icon,
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.padding(end = 8.dp)
-                            )
-                            Text(
-                                text = highlight.title,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = LabelPrimary,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = highlight.description,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LabelSecondary,
-                            lineHeight = 18.sp,
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(Color.White.copy(alpha = 0.08f)),
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = bodyText,
-            style = MaterialTheme.typography.bodySmall,
-            color = LabelPrimary,
-            textAlign = TextAlign.Center,
-            lineHeight = 19.sp,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        Text(
-            text = "orbitara.app",
-            style = MaterialTheme.typography.labelSmall,
-            color = LabelTertiary,
-            fontSize = 9.sp,
-            letterSpacing = 1.6.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-/**
- * The score ring: one arc per facet, the facets' average in the middle.
- *
- * Four arcs of different colours rather than one plain circle, because the number in the
- * middle is only half the report — the shape of it says whether this couple is all
- * passion and little trust, or the slow-and-sturdy pair, and that is what people actually
- * argue about afterwards.
- */
-@Composable
-private fun SynastryGauge(reading: CompatibilityReading) {
-    val overall by animateIntAsState(
-        targetValue = reading.overall,
-        animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-        label = "overall_count",
-    )
-
-    // Hoisted out of the draw lambda: a DrawScope is not a composable scope, so the
-    // animations have to be declared here and only read inside the canvas. The list is a
-    // fixed four, so the composable call in the loop keeps a stable identity.
-    val fractions = reading.facets.mapIndexed { index, facet ->
-        // Scaled against 50..98 rather than 0..100. Every score the engine can produce is
-        // in the upper half, so a raw fraction would draw four near-identical arcs and
-        // waste the one thing this chart is for.
-        animateFloatAsState(
-            targetValue = ((facet.score - 50) / 48f).coerceIn(0f, 1f),
-            animationSpec = tween(
-                durationMillis = 1100,
-                delayMillis = 180 + index * 130,
-                easing = FastOutSlowInEasing,
-            ),
-            label = "facet_arc_$index",
-        )
-    }
-
-    // The big ring is the report's focal point; the other three arcs nest inside it.
-    Box(
-        modifier = Modifier.size(196.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 13.dp.toPx()
-            val gap = 5.dp.toPx()
-            val diameter = size.minDimension - 22.dp.toPx()
-            val centre = Offset(size.width / 2f, size.height / 2f)
-
-            reading.facets.forEachIndexed { index, _ ->
-                val inset = index * (strokeWidth + gap)
-                val ringDiameter = diameter - inset * 2f
-                if (ringDiameter <= strokeWidth) return@forEachIndexed
-                val topLeft = Offset(centre.x - ringDiameter / 2f, centre.y - ringDiameter / 2f)
-                val colour = facetColours[index % facetColours.size]
-
-                drawArc(
-                    color = colour.copy(alpha = 0.13f),
-                    startAngle = 135f,
-                    sweepAngle = 270f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = Size(ringDiameter, ringDiameter),
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                )
-                drawArc(
-                    color = colour,
-                    startAngle = 135f,
-                    sweepAngle = 270f * fractions[index].value,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = Size(ringDiameter, ringDiameter),
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                )
-            }
-        }
-
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "$overall%",
-                style = MaterialTheme.typography.displayMedium,
-                color = LabelPrimary,
-                fontFamily = OrbitaraSerifFamily,
-                fontSize = 42.sp,
-            )
-            Text(
-                text = reading.verdict.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = EnergyLove,
-                letterSpacing = 1.6.sp,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
-}
-
-/** One dimension of the match: label, animated ring, one honest line of meaning. */
-@Composable
-private fun FacetRow(label: String, score: Int, note: String, colour: Color) {
-    val animated by animateFloatAsState(
-        targetValue = score.toFloat() / 100f,
-        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-        label = "facet_bar_$label",
-    )
-
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
-                drawArc(
-                    color = colour.copy(alpha = 0.18f),
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
-                )
-                drawArc(
-                    color = colour,
-                    startAngle = -90f,
-                    sweepAngle = 360f * animated,
-                    useCenter = false,
-                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
-                )
-            }
-            Text(
-                text = "$score",
-                style = MaterialTheme.typography.labelSmall,
-                color = colour,
-                fontSize = 8.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
         Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = label.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LabelSecondary,
-                    letterSpacing = 1.2.sp,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    text = "${score}%",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colour,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Spacer(modifier = Modifier.height(3.dp))
             Text(
-                text = note,
-                style = MaterialTheme.typography.bodySmall,
-                color = LabelTertiary,
-                lineHeight = 16.sp,
+                text = "${report.userName.ifBlank { "You" }} & ${report.partnerName.ifBlank { "Partner" }}",
+                style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                color = c.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "${report.userSign} and ${report.partnerSign} \u00B7 ${report.aspect}" +
+                    if (dateStr.isNotBlank()) " \u00B7 $dateStr" else "",
+                style = TodayCaption,
+                color = c.inkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = aspectExplainer(report.aspect),
+                style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                color = c.inkSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = scoreExplainer(report.overall, report.aspect),
+                style = TodayCaption.copy(fontSize = 11.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, lineHeight = 15.sp),
+                color = c.gold.copy(alpha = 0.9f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = "${report.overall}",
+            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Light, fontSize = 22.sp),
+            color = c.ink,
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+            contentDescription = "Open report",
+            tint = c.inkMuted,
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 

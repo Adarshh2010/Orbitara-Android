@@ -4,7 +4,9 @@ const {
   PRO_MONTHLY_PRODUCT,
   PRO_ANNUAL_PRODUCT,
   COMPATIBILITY_PRODUCT,
-  NATAL_CHART_PRODUCT
+  NATAL_CHART_PRODUCT,
+  FORECAST_2027_PRODUCT,
+  PARTNER_CHANGE_PRODUCT
 } = require('../constants');
 const { grantQuestions, initializeUserDocSafe } = require('./questionService');
 
@@ -95,12 +97,15 @@ async function reconcileRevenueCatUser(uid) {
 
   // We run this first to ensure doc exists
   await db.runTransaction(async (t) => {
-    await initializeUserDocSafe(t, userRef);
+    const existing = await initializeUserDocSafe(t, userRef);
+    const manualProActive = existing.manualPro === true || existing.premiumProductId === 'admin_override';
+    const effectiveIsPro = isPro || manualProActive;
+
     t.update(userRef, {
-      isPremium: isPro,
-      premiumExpiresAtMs: Number.isFinite(premiumExpiresAtMs) ? premiumExpiresAtMs : 0,
-      premiumProductId,
-      premiumPlan,
+      isPremium: effectiveIsPro,
+      premiumExpiresAtMs: manualProActive ? (existing.premiumExpiresAtMs || 0) : (Number.isFinite(premiumExpiresAtMs) ? premiumExpiresAtMs : 0),
+      premiumProductId: manualProActive ? (existing.premiumProductId || 'admin_override') : premiumProductId,
+      premiumPlan: manualProActive ? (existing.premiumPlan || 'admin_override') : premiumPlan,
       updatedAt: FieldValue.serverTimestamp()
     });
   });
@@ -122,7 +127,7 @@ async function reconcileRevenueCatUser(uid) {
       const pId = normalizeProductId(productId);
       const idempotencyKey = `purchase_${pId}_${transactionId}`;
       
-      const { QUESTION_PRODUCTS, COMPATIBILITY_PRODUCT, NATAL_CHART_PRODUCT, FORECAST_2027_PRODUCT } = require('../constants');
+      const { QUESTION_PRODUCTS, COMPATIBILITY_PRODUCT, NATAL_CHART_PRODUCT } = require('../constants');
       
       if (QUESTION_PRODUCTS.has(pId)) {
         await grantQuestions(uid, QUESTION_PRODUCTS.get(pId), `Question Purchase: ${pId}`, idempotencyKey);
@@ -143,10 +148,26 @@ async function reconcileRevenueCatUser(uid) {
             });
           }
         });
+      } else if (pId === PARTNER_CHANGE_PRODUCT) {
+        // One extra change of "your person" per purchase, idempotent per transaction.
+        await db.runTransaction(async (t) => {
+          const ledgerDoc = await t.get(userRef.collection('ledger').doc(idempotencyKey));
+          if (!ledgerDoc.exists) {
+            t.update(userRef, {
+              partnerChangeCredits: FieldValue.increment(1),
+              updatedAt: FieldValue.serverTimestamp()
+            });
+            t.set(userRef.collection('ledger').doc(idempotencyKey), {
+              type: 'purchase',
+              amount: 0,
+              reason: 'PARTNER_CHANGE_PURCHASE',
+              createdAt: FieldValue.serverTimestamp(),
+              idempotencyKey
+            });
+          }
+        });
       } else if (pId === FORECAST_2027_PRODUCT) {
-        // The 2027 forecast is a one-time unlock. Nothing used to set this flag, so every
-        // buyer was refused by /year-forecast-2027 with a 402 and silently shown the
-        // template instead of the forecast they paid for.
+        // One-time unlock of "Your 2027". Idempotent: setting true twice is a no-op.
         await db.runTransaction(async (t) => {
           t.update(userRef, {
             forecast2027Unlocked: true,
@@ -176,6 +197,20 @@ async function reconcileRevenueCatUser(uid) {
     await db.runTransaction(async (t) => {
       t.update(userRef, {
         natalChartUnlocked: true,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+    });
+  }
+
+  const FORECAST_2027_ENTITLEMENT_IDS = (process.env.FORECAST_2027_ENTITLEMENT_ID || 'forecast_2027')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (findEntitlement(subscriber.entitlements, FORECAST_2027_ENTITLEMENT_IDS)) {
+    await db.runTransaction(async (t) => {
+      t.update(userRef, {
+        forecast2027Unlocked: true,
         updatedAt: FieldValue.serverTimestamp()
       });
     });

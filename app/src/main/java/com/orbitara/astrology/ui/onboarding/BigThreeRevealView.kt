@@ -4,6 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,21 +19,22 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.Image
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import com.orbitara.astrology.R
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.GoldenButton
+import com.orbitara.astrology.ui.onboarding.cinematic.CinematicContinueButton
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
@@ -55,6 +57,8 @@ fun BigThreeRevealView(
     val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 3 })
     val coroutineScope = rememberCoroutineScope()
     val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()
+    val isDark = OrbitaraTheme.colors.isDark
+    val palette = OrbitaraTheme.colors
 
     val currentStep = pagerState.currentPage
 
@@ -102,7 +106,7 @@ fun BigThreeRevealView(
                             .background(
                                 if (isActive) AccentGold
                                 else if (isVisited) AccentGold.copy(alpha = 0.45f)
-                                else Color.White.copy(alpha = 0.15f)
+                                else if (isDark) Color.White.copy(alpha = 0.15f) else SeparatorColor
                             )
                             .clickable {
                                 haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
@@ -189,7 +193,7 @@ fun BigThreeRevealView(
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Normal,
                         letterSpacing = 1.sp,
-                        color = AccentIvory
+                        color = LabelPrimary
                     ),
                     textAlign = TextAlign.Center
                 )
@@ -212,9 +216,9 @@ fun BigThreeRevealView(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Surface(
-                    color = Color(0xFF141222).copy(alpha = 0.85f),
+                    color = if (isDark) Color(0xFF141222).copy(alpha = 0.85f) else palette.cardElevated,
                     shape = RoundedCornerShape(100.dp),
-                    border = BorderStroke(0.6.dp, AccentGold.copy(alpha = 0.35f)),
+                    border = BorderStroke(0.6.dp, if (isDark) AccentGold.copy(alpha = 0.35f) else SeparatorColor),
                     modifier = Modifier.padding(horizontal = 4.dp)
                 ) {
                     Row(
@@ -232,7 +236,7 @@ fun BigThreeRevealView(
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = 11.sp,
                             letterSpacing = 0.4.sp,
-                            color = AccentIvory.copy(alpha = 0.9f)
+                            color = if (isDark) AccentIvory.copy(alpha = 0.9f) else LabelPrimary
                         )
                     }
                 }
@@ -246,7 +250,7 @@ fun BigThreeRevealView(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth()
         ) {
-            GoldenButton(
+            CinematicContinueButton(
                 text = ctaText,
                 onClick = {
                     haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
@@ -266,7 +270,7 @@ fun BigThreeRevealView(
             Text(
                 text = "NASA JPL & Swiss Ephemeris Synchronized",
                 style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary.copy(alpha = 0.6f),
+                color = LabelTertiary,
                 fontSize = 10.5.sp,
                 textAlign = TextAlign.Center
             )
@@ -368,35 +372,40 @@ private fun CanvasSunVisual(modifier: Modifier = Modifier) {
 }
 
 /**
- * Authentic Animated Real Moon Visual using high-definition real moon asset
- * with breathing lunar halo and subtle floating motion.
+ * Authentic Animated Photographic Moon Visual using NASA high-resolution moon texture (R.drawable.planet_moon).
+ * Features a real cosmic darkness/shadow terminator gliding across the lunar surface (no cheap size pulsing).
  */
 @Composable
 private fun RealMoonAnimatedVisual(modifier: Modifier = Modifier) {
+    val isDark = OrbitaraTheme.colors.isDark
     val infiniteTransition = rememberInfiniteTransition(label = "realMoonMotion")
-    val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.06f,
+
+    // Smooth lunar phase/darkness transit moving across the moon (waxing to waning)
+    val darknessSweep by infiniteTransition.animateFloat(
+        initialValue = 0.12f,
+        targetValue = 0.88f,
         animationSpec = infiniteRepeatable(
-            animation = tween(3600, easing = FastOutSlowInEasing),
+            animation = tween(6500, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "realMoonPulse"
+        label = "moonDarknessSweep"
     )
+
+    // Subtle serene float (NO size scaling)
     val floatY by infiniteTransition.animateFloat(
-        initialValue = -5f,
-        targetValue = 5f,
+        initialValue = -3.5f,
+        targetValue = 3.5f,
         animationSpec = infiniteRepeatable(
-            animation = tween(4000, easing = FastOutSlowInEasing),
+            animation = tween(4200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "realMoonFloat"
     )
     val floatRot by infiniteTransition.animateFloat(
-        initialValue = -3f,
-        targetValue = 3f,
+        initialValue = -1.5f,
+        targetValue = 1.5f,
         animationSpec = infiniteRepeatable(
-            animation = tween(6000, easing = FastOutSlowInEasing),
+            animation = tween(7000, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "realMoonRot"
@@ -406,35 +415,111 @@ private fun RealMoonAnimatedVisual(modifier: Modifier = Modifier) {
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
+        // ── 1. Soft Lunar Corona Halo ──
         Canvas(modifier = Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height / 2f)
-            val radius = (size.minDimension / 2f) * 0.72f * pulse
+            val radius = (size.minDimension / 2f) * 0.72f
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFE2EDFB).copy(alpha = 0.32f),
-                        Color(0xFF8CAECC).copy(alpha = 0.10f),
+                        (if (isDark) Color(0xFFD6E3F8) else Color(0xFFD49E35)).copy(alpha = 0.32f),
+                        (if (isDark) Color(0xFF8CAECC) else Color(0xFFC88C22)).copy(alpha = 0.08f),
                         Color.Transparent
                     ),
                     center = center,
-                    radius = radius * 1.3f
+                    radius = radius * 1.35f
                 ),
                 center = center,
-                radius = radius * 1.3f
+                radius = radius * 1.35f
             )
         }
 
+        // ── 2. Photographic Moon with Real Lunar Shadow/Darkness Sweep ──
         Image(
-            painter = painterResource(id = R.drawable.real_moon_hd),
+            painter = painterResource(id = R.drawable.planet_moon),
             contentDescription = "Real Moon",
-            contentScale = ContentScale.Fit,
+            contentScale = ContentScale.Crop,
             modifier = Modifier
-                .fillMaxSize(0.85f)
+                .size(136.dp)
                 .graphicsLayer {
                     translationY = floatY.dp.toPx()
                     rotationZ = floatRot
-                    scaleX = pulse
-                    scaleY = pulse
+                }
+                .drawWithCache {
+                    val radius = size.minDimension / 2f
+                    val center = Offset(size.width / 2f, size.height / 2f)
+
+                    // Velvety nocturnal earthshine for the unlit portion of the moon
+                    val earthshine = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF161524),
+                            Color(0xFF090812)
+                        ),
+                        center = Offset(center.x - radius * 0.35f, center.y - radius * 0.35f),
+                        radius = radius * 1.5f,
+                    )
+
+                    val vignette = Brush.radialGradient(
+                        colors = listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.55f)),
+                        center = center,
+                        radius = radius * 1.02f,
+                    )
+
+                    val discRect = androidx.compose.ui.geometry.Rect(
+                        center.x - radius, center.y - radius,
+                        center.x + radius, center.y + radius,
+                    )
+                    val discClip = Path().apply { addOval(discRect) }
+
+                    val litSidePath = Path().apply {
+                        addRect(
+                            androidx.compose.ui.geometry.Rect(
+                                center.x, center.y - radius, center.x + radius, center.y + radius
+                            )
+                        )
+                    }
+                    val ellipseWidth = radius * kotlin.math.abs((darknessSweep - 0.5f) * 2f)
+                    val terminatorPath = Path().apply {
+                        addOval(
+                            androidx.compose.ui.geometry.Rect(
+                                center.x - ellipseWidth, center.y - radius,
+                                center.x + ellipseWidth, center.y + radius
+                            )
+                        )
+                    }
+                    val litPath = Path().apply {
+                        op(
+                            litSidePath,
+                            terminatorPath,
+                            if (darknessSweep < 0.5f) {
+                                androidx.compose.ui.graphics.PathOperation.Difference
+                            } else {
+                                androidx.compose.ui.graphics.PathOperation.Union
+                            }
+                        )
+                    }
+
+                    val edgeStroke = Stroke(width = 0.8.dp.toPx())
+
+                    onDrawWithContent {
+                        // Base earthshine (the darkened side of the moon)
+                        drawCircle(brush = earthshine, radius = radius, center = center)
+                        // Lit surface showing photographic crater texture
+                        clipPath(discClip) {
+                            clipPath(litPath) {
+                                this@onDrawWithContent.drawContent()
+                            }
+                        }
+                        // Vignette limb darkening
+                        drawCircle(brush = vignette, radius = radius, center = center)
+                        // Delicate atmospheric boundary rim
+                        drawCircle(
+                            color = (if (isDark) Color(0xFFC0D2F0) else Color(0xFFD49E35)).copy(alpha = 0.35f),
+                            radius = radius,
+                            center = center,
+                            style = edgeStroke,
+                        )
+                    }
                 }
         )
     }

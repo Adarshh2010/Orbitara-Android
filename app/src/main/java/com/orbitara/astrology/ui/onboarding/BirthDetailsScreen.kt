@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -29,7 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.getZodiacByMonth
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.GoldenButton
+import com.orbitara.astrology.ui.onboarding.cinematic.CelestialDateTimeline
+import com.orbitara.astrology.ui.onboarding.cinematic.CinematicContinueButton
 import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.ui.components.iosPressable
@@ -48,6 +50,9 @@ fun BirthDetailsScreen(
     onDetailsCollected: (name: String, day: Int, month: Int, year: String, gender: String, time: String, place: String) -> Unit = { _, _, _, _, _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
+    val palette = OrbitaraTheme.colors
+    val isDark = palette.isDark
+
     val initialFirst = remember(initialName) { initialName.split(" ").firstOrNull().orEmpty() }
     val initialLast = remember(initialName) {
         val parts = initialName.split(" ")
@@ -55,6 +60,8 @@ fun BirthDetailsScreen(
     }
     var firstName by rememberSaveable(initialFirst) { mutableStateOf(initialFirst) }
     var lastName by rememberSaveable(initialLast) { mutableStateOf(initialLast) }
+    // Unset until the user chooses (0 / blank), as before. A pre-filled default date let people
+    // continue without ever entering their own birthday and receive someone else's chart.
     var selectedDay by rememberSaveable(initialDay) { mutableIntStateOf(initialDay) }
     var selectedMonth by rememberSaveable(initialMonth) { mutableIntStateOf(initialMonth) }
     var selectedYear by rememberSaveable(initialYear) { mutableStateOf(initialYear) }
@@ -87,7 +94,6 @@ fun BirthDetailsScreen(
         if (selectedMonth in 1..12 && selectedDay in 1..31) {
             delay(350)
             showZodiacReveal = true
-            com.orbitara.astrology.utils.SoundEffectEngine.playChime()
             delay(600)
             showPercentages = true
         }
@@ -105,18 +111,19 @@ fun BirthDetailsScreen(
     val days = (1..31).toList()
 
     Box(modifier = modifier.fillMaxSize()) {
-        StarfieldBackground()
+        if (isDark) {
+            StarfieldBackground()
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding()
                 .imePadding()
                 .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Spacer(modifier = Modifier.height(40.dp))
+            Spacer(modifier = Modifier.height(58.dp))
 
             // Header
             AnimatedVisibility(
@@ -181,42 +188,17 @@ fun BirthDetailsScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // Month & Day selectors
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        CosmicDropdown(
-                            selectedIndex = selectedMonth,
-                            items = listOf("Month") + months,
-                            onSelect = { selectedMonth = it },
-                            modifier = Modifier.weight(1.1f),
-                        )
-
-                        CosmicDropdown(
-                            selectedIndex = selectedDay,
-                            items = listOf("Day") + days.map { it.toString() },
-                            onSelect = { selectedDay = it },
-                            modifier = Modifier.weight(0.7f),
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Year selector
-                    val yearsList = (2013 downTo 1950).map { it.toString() }
-                    val currentYearIndex = remember(selectedYear) {
-                        val idx = yearsList.indexOf(selectedYear)
-                        if (idx >= 0) idx + 1 else 0
-                    }
-
-                    CosmicDropdown(
-                        selectedIndex = currentYearIndex,
-                        items = listOf("Year of arrival") + yearsList,
-                        onSelect = { index ->
-                            selectedYear = if (index > 0) yearsList[index - 1] else ""
+                    // Celestial Date Timeline
+                    CelestialDateTimeline(
+                        day = selectedDay,
+                        month = selectedMonth,
+                        year = selectedYear,
+                        onDateChanged = { d, m, y ->
+                            selectedDay = d
+                            selectedMonth = m
+                            selectedYear = y
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -320,20 +302,46 @@ fun BirthDetailsScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(36.dp))
-
-                    GoldenButton(
-                        text = "Continue",
-                        onClick = {
-                            val fullName = "$firstName $lastName".trim()
-                            onDetailsCollected(fullName, selectedDay, selectedMonth, selectedYear, selectedGender, "", "")
-                            onNext()
-                        },
-                        enabled = zodiacSign != null && firstName.isNotBlank() && lastName.isNotBlank() && selectedYear.isNotBlank(),
-                    )
-
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(100.dp))
                 }
+            }
+        }
+
+        // Fixed docked Continue button on top so user never has to scroll
+        AnimatedVisibility(
+            visible = showForm,
+            enter = fadeIn(tween(400)) + slideInVertically(
+                initialOffsetY = { it / 2 },
+                animationSpec = tween(400, easing = FastOutSlowInEasing),
+            ),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                (if (isDark) SystemDarkBackground else Color(0xFFFAF7F2)).copy(alpha = 0.88f),
+                                if (isDark) SystemDarkBackground else Color(0xFFFAF7F2),
+                            )
+                        )
+                    )
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+            ) {
+                CinematicContinueButton(
+                    text = "Continue",
+                    onClick = {
+                        val fullName = "$firstName $lastName".trim()
+                        onDetailsCollected(fullName, selectedDay, selectedMonth, selectedYear, selectedGender, "", "")
+                        onNext()
+                    },
+                    enabled = zodiacSign != null && firstName.isNotBlank() && lastName.isNotBlank() && selectedYear.isNotBlank() && isValidCalendarDate(selectedDay, selectedMonth, selectedYear.toIntOrNull()),
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
