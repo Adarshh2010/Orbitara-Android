@@ -175,12 +175,10 @@ object LocalEnergyScores {
             }
         }
 
-        if (topPlanet.isBlank()) {
-            topPlanet = if (isPositive) "Venus" else "Saturn"
-            topHouse = houses?.keys?.firstOrNull() ?: 1
-        }
-
+        // No transit found: say so plainly rather than naming a planet that is not the cause.
         val explanation = when {
+            topPlanet.isBlank() ->
+                fallbackWhy.ifBlank { "No single planet dominates this part of your day; it rests on your own choices today." }
             fallbackWhy.isNotBlank() && fallbackWhy.contains(topPlanet, ignoreCase = true) -> fallbackWhy
             isPositive -> when (categoryKey.lowercase()) {
                 "relationship" -> "$topPlanet in your ${ordinal(topHouse)} house brings natural warmth and ease in one-to-one connections."
@@ -200,8 +198,8 @@ object LocalEnergyScores {
             }
         }
 
+        // One action per area: the reading's single to-do would repeat on every bar.
         val action = when {
-            fallbackTodo.isNotBlank() -> fallbackTodo
             isPositive -> when (categoryKey.lowercase()) {
                 "relationship" -> "Reach out to someone you value; sincere words go further today."
                 "career" -> "Tackle your highest-leverage task early while focus is high."

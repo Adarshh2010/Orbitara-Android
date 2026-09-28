@@ -415,12 +415,13 @@ private fun TodayAtAGlance(
                     .weight(1f)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
                     .pressable(scaleTo = 0.96f, haptic = HapticFeedbackType.Light) {
+                        // The sheet repeats the number on the bar the reader just tapped.
                         selectedDriver = com.orbitara.astrology.data.LocalEnergyScores.driverForCategory(
                             categoryKey = key,
                             signName = signName,
                             fallbackWhy = why,
                             fallbackTodo = todo,
-                        )
+                        ).copy(scorePercent = (value * 100).roundToInt())
                     }
                     .padding(vertical = 4.dp),
             ) {
