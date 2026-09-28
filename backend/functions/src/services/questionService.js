@@ -1,5 +1,5 @@
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const { normalizeTzOffset, dateIdAt, isLaterDay } = require('../time');
+const { normalizeTzOffset, dateIdAt, isLaterDay, utcDateId } = require('../time');
 
 /**
  * Ensures user document exists with initial state.
@@ -140,7 +140,9 @@ function resolveTodayDate(offsetMinutesString) {
   // question each time. See src/time.js.
   const offset = normalizeTzOffset(offsetMinutesString);
   if (offset !== null) return dateIdAt(new Date(), offset);
-  return currentDateId();
+  // No valid offset: UTC, like every other date bucket in time.js. This used to be IST,
+  // which put a missing or invalid header up to a day ahead of a UTC-dated account.
+  return utcDateId();
 }
 
 /**
@@ -345,17 +347,6 @@ async function readLedgerResponse(uid, idempotencyKey) {
   } catch (_) {
     return null;
   }
-}
-
-/**
- * Returns today's date in IST for daily limit bucketing.
- * Must match the same function in adRewardService.js.
- */
-function currentDateId() {
-  const d = new Date();
-  const istOffset = 5.5 * 60 * 60 * 1000;
-  const istTime = new Date(d.getTime() + istOffset);
-  return istTime.toISOString().split('T')[0];
 }
 
 /**
