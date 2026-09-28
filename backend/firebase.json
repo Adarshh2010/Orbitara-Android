@@ -28,7 +28,7 @@
     }
   },
   "hosting": {
-    "public": "../website",
+    "public": "website",
     "cleanUrls": true,
     "ignore": [
       "README.md",
