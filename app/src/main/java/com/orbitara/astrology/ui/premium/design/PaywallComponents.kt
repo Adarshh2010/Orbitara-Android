@@ -303,9 +303,9 @@ private fun PlanRow(
         // the stack read as a control instead of as two unrelated cards.
         //
         // Falls back to marking the recommended plan when there is no saving to state. Without
-        // that fallback `recommended` was carried on every plan and read by nothing, so the
-        // popular credit pack — which has a bonus but no percentage saving — was flagged in the
-        // data and invisible on screen.
+        // that fallback `recommended` was carried on every plan and read by nothing, so a
+        // recommended plan with no percentage saving was flagged in the data and invisible on
+        // screen.
     }
 
         // Savings badge, in the *outer* (unclipped) box so it can overhang the card's border.

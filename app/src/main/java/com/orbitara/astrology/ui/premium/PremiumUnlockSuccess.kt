@@ -121,41 +121,36 @@ sealed interface UnlockedProduct {
     }
 
     /**
-     * A credit top-up.
+     * A question pack top-up.
      *
      * The only variant that carries data, because the number is the point — and it is the
      * number the *server* granted, read back after reconciliation, not the amount printed on
-     * the card. Those can differ when a bonus is configured differently in the dashboard, and
-     * the honest one to celebrate is the one that landed in the wallet.
+     * the card.
      */
-    data class Credits(
+    data class Questions(
         val granted: Int,
         val balance: Int,
         /**
-         * True when the receipt is verified but the credits have not arrived yet.
-         *
-         * Without this the offline path rendered "You're topped up — your balance is up to date
-         * at N credits", where N was the balance *before* the purchase. A confident, specific,
-         * wrong number on the one screen a buyer reaches immediately after being charged.
+         * True when the receipt is verified but the questions have not arrived yet, so no
+         * balance is quoted: the one held locally is the pre-purchase figure.
          */
         val deliveryPending: Boolean = false,
     ) : UnlockedProduct {
-        override val palette = PaywallPalette.Credits
+        override val palette = PaywallPalette.Questions
         override val eyebrow = if (deliveryPending) "Payment confirmed" else "Questions added"
         override val headline: String = when {
+            granted == 1 -> "+1 question"
             granted > 0 -> "+$granted questions"
             deliveryPending -> "Payment received"
             else -> "You're topped up"
         }
         override val detail: String = when {
-            granted > 0 ->
-                "Your balance is now $balance. Enough for about " +
-                    "$balance more questions."
+            granted > 0 -> "Your balance is now ${if (balance == 1) "1 question" else "$balance questions"}."
             // No balance quoted here on purpose: the number we hold is the pre-purchase one,
             // and printing it would be the false confirmation this branch exists to avoid.
             deliveryPending ->
                 "Your questions will be added as soon as you're back online. Nothing more to do."
-            else -> "Your balance is up to date at $balance questions."
+            else -> "Your balance is up to date at ${if (balance == 1) "1 question" else "$balance questions"}."
         }
         override val primaryAction = "Ask something"
     }
@@ -167,7 +162,7 @@ sealed interface UnlockedProduct {
  * ### Why this exists at all
  *
  * Three of this app's four purchase paths ended by *closing a sheet*. The chart unlock waited
- * 1.6 seconds and dismissed; the report paywall waited 1.4 and dismissed; a credit purchase
+ * 1.6 seconds and dismissed; the report paywall waited 1.4 and dismissed; a question pack purchase
  * showed a banner that timed itself out after four. From the buyer's point of view all three
  * are the same event: money left their account and the app looks exactly as it did before.
  * "Did my payment go through" is the most common support message a subscription app receives,

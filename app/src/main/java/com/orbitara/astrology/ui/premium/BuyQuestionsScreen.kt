@@ -32,8 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.BillingManager
-import com.orbitara.astrology.data.CreditCatalog
-import com.orbitara.astrology.data.CreditPack
+import com.orbitara.astrology.data.QuestionPacks
 import com.orbitara.astrology.data.PricingFormatter
 import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.SubscriptionManager
@@ -61,12 +60,9 @@ private val CardBorderSelected = Color(0xFF5B6BFA)
  * the honest thing and the commercially useful thing are the same thing here: state the
  * comparison and give the reader one tap to act on it. Hiding it would sell some packs to people
  * who would have been better served by the subscription, which is how refund rates go up.
- *
- * Everything user-facing on this screen is denominated in questions. Credits appear once, in
- * fine print, as the mechanism; see the KDoc on [CreditPack].
  */
 @Composable
-fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
+fun BuyQuestionsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
     val billing = SubscriptionManager.billingManager
     val haptic = rememberHapticFeedback()
     val isDark = OrbitaraTheme.colors.isDark
@@ -81,7 +77,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
     val textFootnoteColor = if (isDark) Color(0xFF787882) else Color(0xFF8A8A96)
     val backButtonBg = if (isDark) Color.Transparent else Color(0xFFF0ECE2)
 
-    val creditPackages by billing?.creditPackages?.collectAsState(initial = emptyMap())
+    val questionPackages by billing?.questionPackages?.collectAsState(initial = emptyMap())
         ?: remember { mutableStateOf(emptyMap()) }
     val purchaseState by billing?.purchaseState?.collectAsState(initial = BillingManager.PurchaseState())
         ?: remember { mutableStateOf(BillingManager.PurchaseState()) }
@@ -90,20 +86,20 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
     val purchaseSurface = purchaseState.surface
     val processing = purchaseResult is PurchaseResult.InProgress
 
-    val packs = CreditCatalog.packs
+    val packs = QuestionPacks.packs
 
-    // Default to the popular pack (500 Credits)
+    // Default to the popular pack
     var selectedPackId by remember {
         mutableStateOf((packs.firstOrNull { it.isPopular } ?: packs.firstOrNull())?.productId.orEmpty())
     }
 
-    var unlocked by remember { mutableStateOf<UnlockedProduct.Credits?>(null) }
+    var unlocked by remember { mutableStateOf<UnlockedProduct.Questions?>(null) }
 
     LaunchedEffect(Unit) {
         billing?.refreshOfferings()
         AnalyticsManager.logPaywallViewed(
-            surface = AnalyticsManager.PaywallSurface.CreditPack,
-            trigger = "buy_credits",
+            surface = AnalyticsManager.PaywallSurface.QuestionPack,
+            trigger = "buy_questions",
             isEntitled = SubscriptionManager.isPremiumUser.value,
         )
     }
@@ -111,15 +107,15 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
     LaunchedEffect(purchaseResult) {
         val result = purchaseResult
         if (result is PurchaseResult.Success &&
-            purchaseSurface == AnalyticsManager.PaywallSurface.CreditPack
+            purchaseSurface == AnalyticsManager.PaywallSurface.QuestionPack
         ) {
             billing?.consumePurchaseResult()
             AnalyticsManager.logUnlockConfirmed(
-                surface = AnalyticsManager.PaywallSurface.CreditPack,
+                surface = AnalyticsManager.PaywallSurface.QuestionPack,
                 plan = selectedPackId,
             )
-            unlocked = UnlockedProduct.Credits(
-                granted = result.creditsGranted,
+            unlocked = UnlockedProduct.Questions(
+                granted = result.questionsGranted,
                 balance = SubscriptionManager.questionsRemaining.intValue,
                 deliveryPending = result.deliveryPending,
             )
@@ -129,8 +125,8 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
     val openedAtMs = remember { System.currentTimeMillis() }
     val dismissWithTracking: () -> Unit = {
         AnalyticsManager.logPaywallDismissed(
-            surface = AnalyticsManager.PaywallSurface.CreditPack,
-            trigger = "buy_credits",
+            surface = AnalyticsManager.PaywallSurface.QuestionPack,
+            trigger = "buy_questions",
             selectedPlan = selectedPackId,
             secondsOnScreen = (System.currentTimeMillis() - openedAtMs) / 1000L,
         )
@@ -215,10 +211,10 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // ── Credit Packs List ──
+                // ── Question Packs List ──
                 packs.forEach { pack ->
                     val isSelected = selectedPackId == pack.productId
-                    val pkg = creditPackages[pack.productId]
+                    val pkg = questionPackages[pack.productId]
                     val priceFormatted = pkg?.product?.price?.formatted ?: com.orbitara.astrology.data.PricingFormatter.PRICE_PENDING
                     val shape = RoundedCornerShape(18.dp)
 
@@ -245,12 +241,12 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                             ) {
                                 selectedPackId = pack.productId
                                 AnalyticsManager.logPaywallCtaTapped(
-                                    surface = AnalyticsManager.PaywallSurface.CreditPack,
+                                    surface = AnalyticsManager.PaywallSurface.QuestionPack,
                                     plan = pack.productId,
                                     packageAvailable = pkg != null,
                                 )
                                 if (pkg != null) {
-                                    billing?.purchaseCredits(pack)
+                                    billing?.purchaseQuestionPack(pack)
                                 }
                             }
                             .padding(horizontal = 20.dp, vertical = 20.dp)
@@ -260,14 +256,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Left Details
-                            //
-                            // Question count is the headline and the credit figure is fine
-                            // print. It used to be the other way round: "100 Credits" in 19sp
-                            // bold, "+ 20 Bonus Credits" under it, and "≈ 4 questions" last in
-                            // grey. That asked the reader to know the exchange rate and divide
-                            // before they could compare two cards, and the one number they
-                            // actually wanted was the smallest text in the row.
+                            // Left Details: the question count is the headline.
                             Column(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.Center
@@ -300,16 +289,6 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                                         color = BonusGreen,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 13.5.sp
-                                    )
-                                }
-
-                                if (pack.bonus > 0) {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "Includes bonus questions",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = textFootnoteColor,
-                                        fontSize = 12.5.sp
                                     )
                                 }
                             }
@@ -382,7 +361,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                                 hapticType = HapticFeedbackType.Light,
                             ) {
                                 AnalyticsManager.logPaywallCtaTapped(
-                                    surface = AnalyticsManager.PaywallSurface.CreditPack,
+                                    surface = AnalyticsManager.PaywallSurface.QuestionPack,
                                     plan = "cross_sell_pro",
                                     packageAvailable = true,
                                 )

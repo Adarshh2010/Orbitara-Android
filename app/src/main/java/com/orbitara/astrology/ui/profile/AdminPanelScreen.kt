@@ -234,8 +234,8 @@ fun AdminPanelScreen(
                         Button(
                             onClick = {
                                 haptic.play(HapticFeedbackType.Medium)
-                                SubscriptionManager.debugSetCompatibilityExtraCredits(
-                                    SubscriptionManager.compatibilityExtraCredits.intValue + 5
+                                SubscriptionManager.debugSetCompatibilityReportsPurchased(
+                                    SubscriptionManager.compatibilityReportsPurchased.intValue + 5
                                 )
                             },
                             modifier = Modifier.weight(1f),

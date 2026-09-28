@@ -68,11 +68,11 @@ async function consumeCompatibilityReport(uid, options = {}) {
  * Grants one compatibility-report entitlement outside the store.
  *
  * The only non-purchase source is the 30-day streak milestone. Idempotent on
- * `idempotencyKey` via the same per-user `ledger` subcollection the credit and
+ * `idempotencyKey` via the same per-user `ledger` subcollection the question and
  * purchase grants use, which is what stops a replayed claim — a retried request, a
  * reinstall, a user who clears storage and re-syncs — from minting free reports.
  *
- * Writes `amount: 0` to the ledger because the unit here is a report, not credits.
+ * Writes `amount: 0` to the ledger because the unit here is a report, not questions.
  * The ledger row exists for the idempotency key, not for accounting a balance.
  */
 async function grantCompatibilityReport(uid, reason, idempotencyKey) {

@@ -47,7 +47,7 @@ import java.util.concurrent.ConcurrentHashMap
  * 2. [personalNote] — the reader's actual Vimshottari period, computed on the device from the
  *    already-cached natal chart. This is the layer that was worth keeping personal, and it
  *    costs nothing: [VimshottariDasha] is pure arithmetic and [ChartCacheManager] is a
- *    SharedPreferences read. No network, no model, no credits.
+ *    SharedPreferences read. No network, no model, no question spent.
  *
  * The note is deliberately factual rather than interpretive. Naming the period the reader is
  * actually in is something a newspaper column cannot do; inventing a sentence about what a

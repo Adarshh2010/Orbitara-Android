@@ -44,8 +44,8 @@ data class StreakData(
 }
 
 /**
- * A streak reward. [credits] is what the wallet actually receives when claimed; [perk]
- * describes a non-credit reward for milestones that unlock a feature instead.
+ * A streak reward. [questions] is what the question balance actually receives when claimed;
+ * [perk] describes a non-question reward for milestones that unlock a feature instead.
  */
 data class StreakMilestone(
     val day: Int,
@@ -86,7 +86,7 @@ object StreakManager {
     /** The local date of the last check-in the server acknowledged. */
     private const val KEY_LAST_SERVER_CHECKIN = "last_server_checkin"
 
-    /** Credit cost to buy back a lost streak. Premium restores for free. */
+    /** Question cost to buy back a lost streak. Premium restores for free. */
     const val RESTORE_COST = 4
 
     /** Streaks shorter than this are not worth a recovery prompt. */
@@ -96,7 +96,7 @@ object StreakManager {
     //
     // Why this exists at all.
     //
-    // Before it, the only protection was [restoreStreak]: after a break, pay 120 credits
+    // Before it, the only protection was [restoreStreak]: after a break, pay questions
     // (or subscribe) to buy the streak back. So the mechanic was pure loss aversion with no
     // safety valve — miss one day for any ordinary reason and a 60-day run is gone unless
     // you pay. That converts a few people and churns the rest, because the punishment lands
@@ -491,8 +491,8 @@ object StreakManager {
     /**
      * Buy back the streak lost to a missed day.
      *
-     * Free for premium subscribers; otherwise costs [RESTORE_COST] credits and fails
-     * (returning false, wallet untouched) when the balance is short. The offer is
+     * Free for premium subscribers; otherwise costs [RESTORE_COST] questions and fails
+     * (returning false, balance untouched) when the balance is short. The offer is
      * consumed either way on success, so a single break cannot be restored twice.
      */
     fun restoreStreak(context: Context): Boolean {
@@ -524,7 +524,7 @@ object StreakManager {
 
         AnalyticsManager.logStreakRestored(restoredDays = recoverable, wasFree = wasFree)
 
-        // Spend credits server-side so the deduction is authoritative.
+        // Spend the questions server-side so the deduction is authoritative.
         streakScope.launch {
             try {
                 BackendApiClient.restoreStreak(recoverable)
@@ -552,24 +552,9 @@ object StreakManager {
     /**
      * The reward schedule, weighted towards readings rather than currency.
      *
-     * ## What changed and why
-     *
-     * The first four milestones used to be 3 → 50 credits, 7 → Weekly Forecast, 15 → 150 credits,
-     * 30 → secret revelation, and everything past 50 was credits only, forever. Two thirds of the
-     * schedule was therefore a payout, and a retention loop whose rewards are currency teaches
-     * exactly one lesson: opening the app is a way to earn spending money. That is a slot machine
-     * with a horoscope attached, and it competes with the subscription rather than supporting it —
-     * every 500 credits granted for showing up is roughly sixteen questions the user no longer
-     * needs to buy or subscribe for.
-     *
-     * The early milestones are now *readings*: a card pull, the weekly forecast, a deep reading, a
-     * personal year report. Each is something the product already generates, each is worth more to
-     * the user than the credits it replaces, and none of them is fungible — you cannot bank a
-     * reading and spend it on something else, so it stays connected to the habit that earned it.
-     *
-     * Credits are kept, deliberately, at the milestones far enough out that reaching them is a
-     * genuine investment (day 50 onward, and the 100-day centuries). At that distance a payout
-     * reads as recognition rather than as a wage.
+     * Rewards mix questions with readings the product already generates — a card pull, the
+     * weekly forecast, a deep reading, a personal year report. A reading is not fungible, so it
+     * stays connected to the habit that earned it.
      *
      * ## What a perk has to be
      *
@@ -581,9 +566,7 @@ object StreakManager {
      * would be a promise the roadmap makes and the app cannot keep.
      *
      * Day 30 is the one milestone that pays a purchasable product: a full compatibility report,
-     * the $9.99 SKU, granted outright. It replaces the 300 credits that used to sit there rather
-     * than being added to them — paying both would make the milestone worth more than the thing
-     * it substitutes for, and the report is one of only two ways to obtain one (the other being
+     * the $9.99 SKU, granted outright, and one of only two ways to obtain one (the other being
      * to buy it). Thirty consecutive days is a scarce enough thing to spend that this reads as
      * earning the report rather than being given it.
      *
@@ -685,7 +668,7 @@ object StreakManager {
     /**
      * Mark milestones as already claimed **without** paying out.
      *
-     * Used by cloud restore: the restored wallet balance already contains those credits,
+     * Used by cloud restore: the restored question balance already contains those rewards,
      * so running them back through [claimMilestone] would pay a second time. Restoring
      * the unlocked set separately keeps the Claim buttons correctly hidden.
      */

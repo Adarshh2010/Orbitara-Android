@@ -41,7 +41,7 @@ function welcomeDocRef(uid) {
  * earned the premium model. See `pricing.FREE_WELCOME_PREMIUM_READINGS` for why the
  * allowance exists and why its exposure is bounded.
  *
- * The allowance is claimed at resolve time rather than credited after a successful
+ * The allowance is claimed at resolve time rather than counted after a successful
  * call, which trades a rare wasted unit (if the model call then fails) for the
  * guarantee that the counter can never be skipped. Unlike the subscriber budget
  * this fails CLOSED: if the read or write fails we serve the standard model, since

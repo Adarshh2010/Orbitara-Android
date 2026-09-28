@@ -159,7 +159,7 @@ fun AskScreen(
 
     // Deep Reading toggle defaults to OFF on every screen entry.
     LaunchedEffect(Unit) {
-        SubscriptionManager.checkAndCreditDailyFreeQuestion(context)
+        SubscriptionManager.grantDailyFreeQuestionIfDue(context)
         SubscriptionManager.setDeepAnalysisEnabled(false)
         viewModel.loadHistories(context)
     }
@@ -519,7 +519,7 @@ fun AskScreen(
      *
      * Deliberately not routed through the effect above. That one submits, which is correct
      * for a notification this app scheduled and wrong for anything arriving from outside:
-     * the scheme is browsable, so any web page could otherwise spend a stranger's credits on
+     * the scheme is browsable, so any web page could otherwise spend a stranger's questions on
      * text of its own choosing. This fills the box and stops; the user presses send.
      *
      * Skipped when the box already holds something, so a link can never wipe out words the
@@ -1648,7 +1648,7 @@ private fun DailyQuestionDepletedSheet(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "NEXT FREE READING CREDITED IN",
+                        text = "NEXT FREE QUESTION IN",
                         style = OrbitaraEyebrow,
                         color = AccentGold,
                         fontSize = 10.5.sp,

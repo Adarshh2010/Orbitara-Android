@@ -48,22 +48,18 @@ class AccessibilityUtilsTest {
         assertEquals("0 percent", AccessibilityUtils.formatPercentageForA11y(0.0f))
     }
     
-    // "credit", not "token". The currency is called credits on every surface the user meets —
-    // the Ask header pill, the per-question line, the rewarded-ad dialog, the wallet row — and a
-    // screen reader saying "1 token" while the screen says "1 credit" leaves a blind user holding
-    // two different names for the same balance. These assertions were the last place the old word
-    // survived, and they were pinning the wrong behaviour: the production string was corrected,
-    // so the expectation is what had to move.
+    // The balance is called questions on every surface the user meets, so a screen reader must
+    // say the same word the screen shows.
     @Test
-    fun `formatTokensForA11y handles singular`() {
-        val result = AccessibilityUtils.formatTokensForA11y(1)
-        assertEquals("1 credit", result)
+    fun `formatQuestionsForA11y handles singular`() {
+        val result = AccessibilityUtils.formatQuestionsForA11y(1)
+        assertEquals("1 question", result)
     }
     
     @Test
-    fun `formatTokensForA11y handles plural`() {
-        val result = AccessibilityUtils.formatTokensForA11y(50)
-        assertEquals("50 credits", result)
+    fun `formatQuestionsForA11y handles plural`() {
+        val result = AccessibilityUtils.formatQuestionsForA11y(50)
+        assertEquals("50 questions", result)
     }
     
     @Test

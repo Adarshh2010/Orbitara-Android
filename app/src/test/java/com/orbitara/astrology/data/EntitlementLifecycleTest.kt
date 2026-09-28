@@ -31,7 +31,7 @@ import org.mockito.MockitoAnnotations
  * What *is* testable - and is where the bugs in this codebase actually were - is the state machine
  * those callbacks drive. Every scenario below is expressed as the sequence of
  * `SubscriptionManager` calls that `BillingManager.handleCustomerInfo` makes for that store
- * outcome, which is the layer where the duplicate-credit and inherited-entitlement defects lived.
+ * outcome, which is the layer where the duplicate-grant and inherited-entitlement defects lived.
  *
  * So: these tests pin the local reconciliation logic. They do **not** verify that RevenueCat
  * reports the entitlement correctly, and the final report says so.
@@ -106,7 +106,7 @@ class EntitlementLifecycleTest {
     private fun storeReportsActiveSubscription() {
         SubscriptionManager.reloadAccountLedger()
         SubscriptionManager.activatePremium()
-        SubscriptionManager.grantMonthlyPremiumCredits()
+        SubscriptionManager.recordPremiumPeriod()
     }
 
     /** The calls it makes when there is no active subscription. */
@@ -118,13 +118,13 @@ class EntitlementLifecycleTest {
     // --- Purchase -------------------------------------------------------------
 
     @Test
-    fun `a successful purchase grants premium and does not mint credits locally`() {
+    fun `a successful purchase grants premium and does not mint questions locally`() {
         SubscriptionManager.setQuestionsRemaining(4)
 
         storeReportsActiveSubscription()
 
         assertTrue(SubscriptionManager.isPremiumUser.value)
-        // The server owns the balance. A local grant here is what produced the duplicate credits.
+        // The server owns the question balance; the client never grants for a subscription.
         assertEquals(4, SubscriptionManager.questionsRemaining.intValue)
     }
 
@@ -157,17 +157,17 @@ class EntitlementLifecycleTest {
     }
 
     /**
-     * A renewal crossing a month boundary must not mint credits on the client either. Neither
-     * side grants a subscription allowance any more; the client only records which billing
-     * period it has seen, and this pins that the recording never moves the wallet.
+     * A renewal crossing a month boundary must not mint questions on the client either. The
+     * client only records which billing period it has seen, and this pins that the recording
+     * never moves the balance.
      */
     @Test
     fun `a renewal into a new calendar month grants nothing locally`() {
         SubscriptionManager.setQuestionsRemaining(10)
         storeReportsActiveSubscription()
 
-        SubscriptionManager.grantMonthlyPremiumCredits("2026-09")
-        SubscriptionManager.grantMonthlyPremiumCredits("2026-10")
+        SubscriptionManager.recordPremiumPeriod("2026-09")
+        SubscriptionManager.recordPremiumPeriod("2026-10")
 
         assertEquals(10, SubscriptionManager.questionsRemaining.intValue)
         assertEquals("2026-10", SubscriptionManager.lastGrantedPeriod())
@@ -185,8 +185,8 @@ class EntitlementLifecycleTest {
         storeReportsNoSubscription()
 
         assertFalse(SubscriptionManager.isPremiumUser.value)
-        // Credits do not expire — this is the claim the paywall makes about the allowance, so
-        // it is worth a test rather than a comment.
+        // Questions do not expire — this is the claim the question pack page makes, so it is
+        // worth a test rather than a comment.
         assertEquals(15, SubscriptionManager.questionsRemaining.intValue)
         // A one-time purchase cannot lapse with a subscription.
         assertTrue(SubscriptionManager.hasNatalChartAccess)
@@ -222,20 +222,20 @@ class EntitlementLifecycleTest {
      */
     @Test
     fun `a reinstall restores paid consumables exactly once`() {
-        SubscriptionManager.creditCompatibilityPurchases(listOf("txn_a", "txn_b"))
-        assertEquals(2, SubscriptionManager.compatibilityExtraCredits.intValue)
+        SubscriptionManager.recordCompatibilityPurchases(listOf("txn_a", "txn_b"))
+        assertEquals(2, SubscriptionManager.compatibilityReportsPurchased.intValue)
 
         // Wipe local state the way a fresh install would, then let the store replay.
         store.clear()
         SubscriptionManager.resetForTesting()
         SubscriptionManager.initialize(mockContext)
 
-        assertEquals(2, SubscriptionManager.creditCompatibilityPurchases(listOf("txn_a", "txn_b")))
-        assertEquals(2, SubscriptionManager.compatibilityExtraCredits.intValue)
+        assertEquals(2, SubscriptionManager.recordCompatibilityPurchases(listOf("txn_a", "txn_b")))
+        assertEquals(2, SubscriptionManager.compatibilityReportsPurchased.intValue)
 
         // The same replay on a warm install must be worth nothing.
-        assertEquals(0, SubscriptionManager.creditCompatibilityPurchases(listOf("txn_a", "txn_b")))
-        assertEquals(2, SubscriptionManager.compatibilityExtraCredits.intValue)
+        assertEquals(0, SubscriptionManager.recordCompatibilityPurchases(listOf("txn_a", "txn_b")))
+        assertEquals(2, SubscriptionManager.compatibilityReportsPurchased.intValue)
     }
 
     // --- Entitlement configuration -------------------------------------------

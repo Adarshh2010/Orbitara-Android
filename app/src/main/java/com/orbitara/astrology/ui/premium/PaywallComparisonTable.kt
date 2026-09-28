@@ -154,7 +154,7 @@ val PAYWALL_COMPARISON_FEATURES = listOf(
     ComparisonFeature(
         title = "Streak repair",
         description = "Bring a broken streak back.",
-        freeTier = "Uses credits",
+        freeTier = "Uses questions",
         proTier = "Free",
         isFreeSupported = true
     ),

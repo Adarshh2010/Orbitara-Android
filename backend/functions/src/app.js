@@ -283,7 +283,6 @@ function createApp() {
   app.get('/question-packs', apiLimiter, (req, res) => {
     res.set('Cache-Control', 'public, max-age=3600');
     res.json({
-      questionCostCredits: pricing.QUESTION_COST,
       packs: pricing.questionPackCatalog(),
       plans: Object.entries(pricing.PLANS).map(([key, plan]) => ({
         key,
@@ -528,7 +527,7 @@ function createApp() {
         dailyCount = quota.count;
       } else if (metered) {
         const outcome = await questionService.spendQuestionsOnce(uid, QUESTION_COST, 'ASK', requestId, tzOffset);
-        if (outcome === 'insufficient') return res.status(402).json({ error: 'Insufficient credits', account });
+        if (outcome === 'insufficient') return res.status(402).json({ error: 'No questions left', account });
         if (outcome === 'replay') {
           const stored = await questionService.readLedgerResponse(uid, requestId);
           account = await questionService.getAccountState(uid, tzOffset);
@@ -646,7 +645,7 @@ function createApp() {
         dailyCount = quota.count;
       } else {
         const outcome = await questionService.spendQuestionsOnce(uid, QUESTION_COST, 'PALMISTRY', requestId, tzOffset);
-        if (outcome === 'insufficient') return res.status(402).json({ error: 'Insufficient credits', account });
+        if (outcome === 'insufficient') return res.status(402).json({ error: 'No questions left', account });
         if (outcome === 'replay') {
           const stored = await questionService.readLedgerResponse(uid, requestId);
           account = await questionService.getAccountState(uid, tzOffset);
@@ -841,13 +840,13 @@ function createApp() {
       if (reward.kind === 'report') {
         await purchaseService.grantCompatibilityReport(uid, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
         const account = await questionService.getAccountState(uid);
-        return res.json({ granted: true, day, questions: 0, credits: 0, reward: 'compatibility_report', account });
+        return res.json({ granted: true, day, questions: 0, reward: 'compatibility_report', account });
       }
 
-      const count = reward.questions || reward.credits;
+      const count = reward.questions;
       await questionService.grantQuestions(uid, count, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
       const account = await questionService.getAccountState(uid);
-      return res.json({ granted: true, day, questions: count, credits: count, reward: 'questions', account });
+      return res.json({ granted: true, day, questions: count, reward: 'questions', account });
     } catch (error) {
       console.error('Streak claim error:', error.message);
       return res.status(503).json({ error: 'Could not claim streak reward' });
@@ -941,7 +940,6 @@ function createApp() {
       return res.json({
         success: true,
         rewardQuestions: REFERRAL_REWARD_QUESTIONS,
-        rewardCredits: REFERRAL_REWARD_QUESTIONS,
         account,
       });
     } catch (err) {

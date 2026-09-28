@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { installFirestoreFake, freshRequire } = require('./testFirestore');
-const { STARTING_QUESTIONS, STARTING_CREDITS, COMPATIBILITY_PRODUCT, NATAL_CHART_PRODUCT } = require('../constants');
+const { STARTING_QUESTIONS, COMPATIBILITY_PRODUCT, NATAL_CHART_PRODUCT } = require('../constants');
 
 /**
  * The paths that decide whether a person receives what they paid for.
@@ -92,7 +92,7 @@ test('the test database rejects update() on a missing document, as Firestore doe
 
   await assert.rejects(
     () => getFirestore().runTransaction(async (t) => {
-      t.update(getFirestore().collection('users').doc('ghost'), { credits: FieldValue.increment(1) });
+      t.update(getFirestore().collection('users').doc('ghost'), { questions: FieldValue.increment(1) });
     }),
     /NOT_FOUND/,
   );
@@ -331,11 +331,11 @@ test('two separate report purchases are two reports', async () => {
   assert.equal(fake.read(USER).compatibilityReportsRemaining, 2);
 });
 
-test('a credit pack pays out with its questions, once per transaction', async () => {
+test('a question pack pays out its questions, once per transaction', async () => {
   const { fake, subscriptions } = harness(existingAccount());
 
   await withRevenueCat(
-    { entitlements: {}, non_subscriptions: { credits_100: [{ id: 'txn_C3' }] } },
+    { entitlements: {}, non_subscriptions: { orbitara_questions_4: [{ id: 'txn_C3' }] } },
     async () => {
       await subscriptions.reconcileRevenueCatUser(UID);
       await subscriptions.reconcileRevenueCatUser(UID);

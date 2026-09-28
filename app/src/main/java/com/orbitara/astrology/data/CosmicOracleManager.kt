@@ -456,7 +456,7 @@ object CosmicOracleManager {
             // askCosmos signals gating by *throwing*, and this is the boundary that has to
             // absorb it.
             //
-            // BackendApiClient maps HTTP 402 to InsufficientCreditsException and 403 to
+            // BackendApiClient maps HTTP 402 (no questions left) to an exception and 403 to
             // PremiumRequiredException. That is a reasonable transport-level design — the two
             // cases need different UI — but nothing on this path caught them, and the
             // `?: fallbackResponse` below cannot: an exception is not a null. So a 403 from the

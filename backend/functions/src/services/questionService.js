@@ -29,11 +29,8 @@ async function initializeUserDocSafe(transaction, userRef) {
 
     if (oldWalletDoc.exists) {
        const wData = oldWalletDoc.data();
-       if (Number.isFinite(wData.questions)) {
-         questionsToSet = wData.questions;
-       } else if (Number.isFinite(wData.credits)) {
-         questionsToSet = Math.floor(wData.credits / 30);
-       }
+       // Field names below are how the retired `wallets` collection stored them.
+       questionsToSet = legacyQuestions(wData);
        if (Number.isFinite(wData.compatibilityCredits)) compatibilityReportsRemaining = wData.compatibilityCredits;
        if (Number.isFinite(wData.compatibilityUsed)) compatibilityUsed = wData.compatibilityUsed;
        if (wData.adRewardDate) adRewardDate = wData.adRewardDate;
@@ -54,7 +51,6 @@ async function initializeUserDocSafe(transaction, userRef) {
     const today = resolveTodayDate();
     const newUserData = {
       questions: questionsToSet,
-      credits: questionsToSet, // Synced alias for wire/legacy backward compatibility
       isPremium,
       premiumExpiresAtMs,
       premiumProductId,
@@ -81,25 +77,21 @@ async function initializeUserDocSafe(transaction, userRef) {
     return newUserData;
   }
   const existingData = doc.data();
-  let currentQuestions;
-  if (Number.isFinite(existingData.questions)) {
-    currentQuestions = existingData.questions;
-  } else if (Number.isFinite(existingData.credits)) {
-    currentQuestions = Math.floor(existingData.credits / 30);
-  } else {
-    currentQuestions = 0;
-  }
+  const currentQuestions = legacyQuestions(existingData);
+  // Accounts written by older versions also carry a `credits` field. It is removed the
+  // first time the account is touched, so `questions` is the only balance that exists.
+  const hasLegacyField = Object.prototype.hasOwnProperty.call(existingData, 'credits');
+  delete existingData.credits;
 
   const initialGrant = await transaction.get(initialGrantRef);
   if (initialGrant.exists) {
-    if (!Number.isFinite(existingData.questions)) {
+    if (!Number.isFinite(existingData.questions) || hasLegacyField) {
       transaction.update(userRef, {
         questions: currentQuestions,
-        credits: currentQuestions,
+        credits: FieldValue.delete(),
         updatedAt: FieldValue.serverTimestamp(),
       });
       existingData.questions = currentQuestions;
-      existingData.credits = currentQuestions;
     }
     return existingData;
   }
@@ -108,10 +100,10 @@ async function initializeUserDocSafe(transaction, userRef) {
   const repairedQuestions = Math.max(currentQuestions, STARTING_QUESTIONS);
   const repairAmount = repairedQuestions - currentQuestions;
 
-  if (repairAmount > 0 || !Number.isFinite(existingData.questions)) {
+  if (repairAmount > 0 || !Number.isFinite(existingData.questions) || hasLegacyField) {
     transaction.update(userRef, {
       questions: repairedQuestions,
-      credits: repairedQuestions,
+      credits: FieldValue.delete(),
       updatedAt: FieldValue.serverTimestamp(),
     });
   }
@@ -123,7 +115,19 @@ async function initializeUserDocSafe(transaction, userRef) {
     idempotencyKey: 'initial_grant',
   });
 
-  return { ...existingData, questions: repairedQuestions, credits: repairedQuestions };
+  return { ...existingData, questions: repairedQuestions };
+}
+
+/**
+ * The question balance of a stored account.
+ *
+ * `questions` is the balance. Accounts from the first release stored only `credits`, in a
+ * unit where one question was 30; that is converted once, here, and never written back.
+ */
+function legacyQuestions(data) {
+  if (Number.isFinite(data.questions)) return data.questions;
+  if (Number.isFinite(data.credits)) return Math.floor(data.credits / 30);
+  return 0;
 }
 
 /**
@@ -141,14 +145,14 @@ function resolveTodayDate(offsetMinutesString) {
 
 /**
  * Ensures free tier users receive 1 free question daily.
- * If a new calendar day has arrived and the user has 0 questions, credit 1 free question.
+ * If a new calendar day has arrived and the user has 0 questions, grant 1 free question.
  *
  * @param {FirebaseFirestore.Transaction} transaction
  * @param {FirebaseFirestore.DocumentReference} userRef
  * @param {Object} userData
  * @param {string} [timezoneOffsetHeader]
  */
-async function checkAndCreditDailyFreeQuestionSafe(transaction, userRef, userData, timezoneOffsetHeader) {
+async function grantDailyFreeQuestionSafe(transaction, userRef, userData, timezoneOffsetHeader) {
   if (userData.isPremium === true) return userData;
 
   const today = resolveTodayDate(timezoneOffsetHeader);
@@ -169,7 +173,7 @@ async function checkAndCreditDailyFreeQuestionSafe(transaction, userRef, userDat
   // among yesterday, today and tomorrow; refusing to move backwards means switching
   // offsets can at most claim tomorrow's question early, never an extra one.
   if (isLaterDay(today, lastDate)) {
-    const currentQuestions = Number(userData.questions ?? userData.credits ?? 0);
+    const currentQuestions = Number(userData.questions ?? 0);
     const dailyGrantRef = userRef.collection('ledger').doc(`daily_free_${today}`);
     const dailyGrantDoc = await transaction.get(dailyGrantRef);
 
@@ -184,12 +188,10 @@ async function checkAndCreditDailyFreeQuestionSafe(transaction, userRef, userDat
         });
         transaction.update(userRef, {
           questions: 1,
-          credits: 1,
           lastDailyFreeQuestionDate: today,
           updatedAt: FieldValue.serverTimestamp()
         });
         userData.questions = 1;
-        userData.credits = 1;
         userData.lastDailyFreeQuestionDate = today;
       } else {
         transaction.update(userRef, {
@@ -216,7 +218,7 @@ async function checkAndCreditDailyFreeQuestionSafe(transaction, userRef, userDat
  * @param {string} [timezoneOffsetHeader]
  * @returns {Promise<boolean>} True if successfully spent, false if insufficient questions
  */
-async function spendCredits(uid, amount, reason, idempotencyKey, timezoneOffsetHeader) {
+async function spendQuestions(uid, amount, reason, idempotencyKey, timezoneOffsetHeader) {
   const db = getFirestore();
   const userRef = db.collection('users').doc(uid);
   const ledgerRef = userRef.collection('ledger').doc(idempotencyKey);
@@ -229,9 +231,9 @@ async function spendCredits(uid, amount, reason, idempotencyKey, timezoneOffsetH
 
     let userData = await initializeUserDocSafe(transaction, userRef);
     if (!userData.isPremium) {
-      userData = await checkAndCreditDailyFreeQuestionSafe(transaction, userRef, userData, timezoneOffsetHeader);
+      userData = await grantDailyFreeQuestionSafe(transaction, userRef, userData, timezoneOffsetHeader);
     }
-    const currentQuestions = Number(userData.questions ?? userData.credits ?? 0);
+    const currentQuestions = Number(userData.questions ?? 0);
 
     if (currentQuestions < amount) {
       return false; // Insufficient questions
@@ -239,7 +241,6 @@ async function spendCredits(uid, amount, reason, idempotencyKey, timezoneOffsetH
 
     transaction.update(userRef, {
       questions: FieldValue.increment(-amount),
-      credits: FieldValue.increment(-amount),
       updatedAt: FieldValue.serverTimestamp()
     });
 
@@ -263,7 +264,7 @@ async function spendCredits(uid, amount, reason, idempotencyKey, timezoneOffsetH
  * @param {string} reason Reason for granting
  * @param {string} idempotencyKey Unique key to prevent double granting
  */
-async function grantCredits(uid, amount, reason, idempotencyKey) {
+async function grantQuestions(uid, amount, reason, idempotencyKey) {
   const db = getFirestore();
   const userRef = db.collection('users').doc(uid);
   const ledgerRef = userRef.collection('ledger').doc(idempotencyKey);
@@ -278,7 +279,6 @@ async function grantCredits(uid, amount, reason, idempotencyKey) {
 
     transaction.update(userRef, {
       questions: FieldValue.increment(amount),
-      credits: FieldValue.increment(amount),
       updatedAt: FieldValue.serverTimestamp()
     });
 
@@ -295,7 +295,7 @@ async function grantCredits(uid, amount, reason, idempotencyKey) {
 /**
  * Spends questions for one request, distinguishing a first spend from a replay.
  *
- * `spendCredits` answers `true` for a replayed idempotency key, which is right for
+ * `spendQuestions` answers `true` for a replayed idempotency key, which is right for
  * callers that only need "is this paid for", but wrong for a caller that produces
  * something new on success: `/ask` used to treat a replay as paid and generate a second
  * answer, so one question could be replayed into unlimited readings. Callers that
@@ -308,7 +308,7 @@ async function spendQuestionsOnce(uid, amount, reason, idempotencyKey, timezoneO
   const ledgerRef = db.collection('users').doc(uid).collection('ledger').doc(idempotencyKey);
   const before = await ledgerRef.get();
   if (before.exists) return 'replay';
-  const spent = await spendCredits(uid, amount, reason, idempotencyKey, timezoneOffsetHeader);
+  const spent = await spendQuestions(uid, amount, reason, idempotencyKey, timezoneOffsetHeader);
   if (!spent) return 'insufficient';
   // A concurrent duplicate can land between the read above and the transaction; the
   // transaction then reports `true` for the other request's spend. Mark ownership so
@@ -368,23 +368,22 @@ async function getAccountState(uid, timezoneOffsetHeader) {
   return db.runTransaction(async (transaction) => {
     let data = await initializeUserDocSafe(transaction, userRef);
     if (!data.isPremium) {
-      data = await checkAndCreditDailyFreeQuestionSafe(transaction, userRef, data, timezoneOffsetHeader);
+      data = await grantDailyFreeQuestionSafe(transaction, userRef, data, timezoneOffsetHeader);
     }
 
-    const questions = Number(data.questions ?? data.credits ?? 0);
+    const questions = Number(data.questions ?? 0);
+    const { credits: _legacy, ...rest } = data;
 
-    return { ...data, questions, credits: questions, adsRemainingToday: 0 };
+    return { ...rest, questions, adsRemainingToday: 0 };
   });
 }
 
 module.exports = {
-  spendCredits,
-  spendQuestions: spendCredits,
+  spendQuestions,
   spendQuestionsOnce,
   saveLedgerResponse,
   readLedgerResponse,
-  grantCredits,
-  grantQuestions: grantCredits,
+  grantQuestions,
   getAccountState,
   initializeUserDocSafe,
   resolveTodayDate

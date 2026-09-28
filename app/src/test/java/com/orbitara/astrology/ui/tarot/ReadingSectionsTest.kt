@@ -11,7 +11,7 @@ import org.junit.Test
  * The property that matters most is not that the headings are found — it is that **no text is
  * ever lost**. The parser sits between a paid, non-reproducible model response and the screen, so
  * a branch that silently dropped an unrecognised paragraph would truncate a reading the user
- * spent credits on, with no error and no way to recover it. Several tests below exist only to
+ * spent a question on, with no error and no way to recover it. Several tests below exist only to
  * assert that every character of the input survives.
  */
 class ReadingSectionsTest {

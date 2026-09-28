@@ -18,7 +18,7 @@ sealed class PaywallContext {
     /** Default — no specific trigger. */
     object Generic : PaywallContext()
 
-    /** User exhausted credits while chatting. */
+    /** User ran out of questions while chatting. */
     object AskLimit : PaywallContext()
 
     /** User tapped a locked feature. [feature] is the display name, e.g. "Soul Metrics". */
@@ -70,13 +70,13 @@ object SubscriptionManager {
     private const val KEY_NATAL_CHART_UNLOCKED = "natal_chart_unlocked"
     private const val KEY_FORECAST_2027_UNLOCKED = "forecast_2027_unlocked"
     private const val KEY_COMPAT_REPORTS_USED = "compat_reports_used"
-    private const val KEY_COMPAT_CREDITED_TXNS = "compat_credited_txns"
+    private const val KEY_COMPAT_PURCHASE_TXNS = "compat_purchase_txns"
     private const val KEY_LAST_DAILY_FREE_QUESTION_DATE = "last_daily_free_question_date"
 
     /**
      * Total reports ever granted to this account, from every source.
      *
-     * Separate from [KEY_COMPAT_CREDITED_TXNS] because that set can no longer be the
+     * Separate from [KEY_COMPAT_PURCHASE_TXNS] because that set can no longer be the
      * balance. It holds store transaction identifiers, and a report is now also granted by
      * the 30-day streak milestone, which has no transaction to record. While the store was
      * the only source the two were interchangeable and the set's size was used as the
@@ -84,20 +84,18 @@ object SubscriptionManager {
      * streak-earned report on each cold start.
      *
      * The set keeps the job it is actually good at — replay protection, so a purchase
-     * history the store re-delivers on every launch is only credited once — and this
+     * history the store re-delivers on every launch is only granted once — and this
      * integer carries the balance.
      */
     private const val KEY_COMPAT_REPORTS_GRANTED = "compat_reports_granted"
     private const val KEY_DEEP_ANALYSIS = "deep_analysis_enabled"
     // KEY_PRO_WELCOME_BONUS ("pro_welcome_bonus_granted") is deliberately not redefined.
     //
-    // It guarded a client-side +500 grant in [activatePremium] that the server immediately
-    // overwrote — see the note there. The key may still be set to `true` on existing installs;
+    // It guarded a removed client-side grant in [activatePremium] that the server immediately
+    // overwrote. The key may still be set to `true` on existing installs;
     // nothing reads it, and it is harmless. It is called out here so a future reader who finds
     // the orphaned pref in a device dump knows what wrote it and that it is inert.
-    /**
-     * The free tier's opening balance (150 welcome credits for every new seeker).
-     */
+    /** The free tier's opening question balance for every new seeker. */
     private const val FREE_STARTING_QUESTIONS = 5
 
     /**
@@ -110,11 +108,11 @@ object SubscriptionManager {
     private const val KEY_DEBUG_FORCE_ENTITLEMENTS = "debug_force_entitlements"
 
     /**
-     * Marks a compatibility credit that was granted by the Admin Panel rather than bought.
+     * Marks a compatibility report that was granted by the Admin Panel rather than bought.
      *
-     * The credited-transaction ledger is the balance (see [creditCompatibilityPurchases]),
+     * The purchase-transaction ledger is the balance (see [recordCompatibilityPurchases]),
      * so a debug grant has to live in that same set to be counted. The prefix keeps the two
-     * kinds distinguishable, so revoking test credits cannot delete a real receipt.
+     * kinds distinguishable, so revoking test reports cannot delete a real receipt.
      */
     private const val DEBUG_TXN_PREFIX = "debug-grant-"
 
@@ -125,8 +123,7 @@ object SubscriptionManager {
      * already been spent* are namespaced per account and deliberately survive
      * [resetLocalState]. Wiping them on sign-out was a revenue leak: the server replays
      * the full purchase history on the next sign-in, so a cleared ledger meant every
-     * sign-out/sign-in cycle restored spent compatibility reports and re-granted the
-     * monthly credit allowance, indefinitely. Namespacing keeps the next account on this
+     * sign-out/sign-in cycle restored spent compatibility reports, indefinitely. Namespacing keeps the next account on this
      * device isolated without handing the previous one free value.
      */
     private const val ANON_SCOPE = "anon"
@@ -152,10 +149,6 @@ object SubscriptionManager {
         val ids = raw.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
         return ids.ifEmpty { listOf(fallback) }
     }
-
-    const val QUESTION_COST = 30
-
-
 
     /**
      * The one-time natal chart unlock — a non-consumable, not a subscription.
@@ -184,7 +177,7 @@ object SubscriptionManager {
      *
      * RevenueCat reports consumables as entries in `nonSubscriptionTransactions` rather
      * than as an active entitlement, so the grant is driven off the transaction count —
-     * see [creditCompatibilityPurchases]. Price comes from the store, as above.
+     * see [recordCompatibilityPurchases]. Price comes from the store, as above.
      *
      * Nothing here renews and nothing here expires. "Consumable" describes the
      * entitlement to *generate* a report; once generated, the document itself is
@@ -195,8 +188,8 @@ object SubscriptionManager {
 
     /**
      * One extra change of "your person" (consumable). Free changes are 2 per rolling 15 days;
-     * each purchase adds one more. Granted server-side by /sync-purchases reconciliation as
-     * `partnerChangeCredits`; the client only refreshes. Price comes from the store.
+     * each purchase adds one extra change. Granted server-side by /sync-purchases
+     * reconciliation; the client only refreshes. Price comes from the store.
      */
     const val PARTNER_CHANGE_PRODUCT_ID = "orbitara_partner_change"
 
@@ -222,30 +215,9 @@ object SubscriptionManager {
     // ─────────────────────────────────────────────────────────────────────────────
 
     /**
-     * ## Why there is no `PREMIUM_*_CREDITS` constant any more
-     *
-     * There used to be three — `PREMIUM_WEEKLY_CREDITS = 144`, `PREMIUM_MONTHLY_CREDITS = 504`,
-     * `PREMIUM_ANNUAL_CREDITS = 6048` — and a matching grant on the server. They are gone
-     * because the model they belonged to is gone.
-     *
-     * That model handed a subscriber an allowance and then charged them [QUESTION_COST] per
-     * question out of it. Two bad consequences followed. The first is a product problem: a
-     * paying member watched a number go down every time they were curious, which is the exact
-     * opposite of what "unlimited" sells. The second is an integrity problem: the grant was
-     * selected by string-matching the RevenueCat product id for "annual"/"year", so a Play
-     * base-plan id reading `p1y`, or a rename in the dashboard, silently paid an annual
-     * subscriber the monthly figure. Under-granting is a refund request with a delay on it and
-     * it shows up in no metric.
-     *
-     * Under the current model a subscription grants **no credits at all**. Pro questions are
-     * unmetered up to [PREMIUM_FAIR_USE_DAILY_QUESTIONS] and answered on the premium engine
-     * until the plan's derived monthly budget is spent, then on the standard engine — never
-     * blocked, never counted down. Credits remain the free tier's currency only, topped up by
-     * rewarded video or a question pack.
-     *
-     * Authority for all of this is the server (`backend/functions/src/pricing.js`); the client
-     * holds these constants only so the UI has something to render, and
-     * `subscriptionService.subscriptionCreditGrantFor` returns 0 as an asserted invariant.
+     * Pro subscription products. A subscription grants no questions to the balance: Pro
+     * questions are unmetered up to [PREMIUM_FAIR_USE_DAILY_QUESTIONS]. The question balance
+     * is the free tier's only, topped up by the daily free question or a question pack.
      */
     const val PRO_WEEKLY_PRODUCT_ID = "orbitara_pro_weekly"
     const val PRO_MONTHLY_PRODUCT_ID = "orbitara_pro_monthly"
@@ -275,12 +247,8 @@ object SubscriptionManager {
     var celebrationPlanTitle = mutableStateOf("Orbitara Pro")
 
     /**
-     * Shows the post-purchase celebration.
-     *
-     * Takes no credit figure. It used to take one and the celebration screen announced
-     * "+6048 CREDITS ADDED TO WALLET" — a claim that is now simply false, since a
-     * subscription grants nothing to a wallet. What the purchase actually bought is the
-     * removal of the meter, so that is what the screen says.
+     * Shows the post-purchase celebration. A subscription adds nothing to the question
+     * balance; what it buys is the removal of the meter, so that is what the screen says.
      */
     fun showCelebration(planTitle: String = "Orbitara Pro") {
         celebrationPlanTitle.value = planTitle
@@ -373,7 +341,7 @@ object SubscriptionManager {
      */
     var compatibilityReportsUsed = mutableIntStateOf(0)
         private set
-    var compatibilityExtraCredits = mutableIntStateOf(0)
+    var compatibilityReportsPurchased = mutableIntStateOf(0)
         private set
 
     /** Reports the user may still open right now. Zero means the paywall. */
@@ -393,7 +361,7 @@ object SubscriptionManager {
      * the limit is, so reaching zero reads as a surprise.
      */
     val compatibilityReportsTotal: Int
-        get() = compatibilityExtraCredits.intValue
+        get() = compatibilityReportsPurchased.intValue
 
     /** True when the next report is free to the user under an allowance they already hold. */
     val canOpenCompatibilityReport: Boolean
@@ -492,7 +460,7 @@ object SubscriptionManager {
      * A question dropped into the Ask box without being sent.
      *
      * Separate from [autoSubmitQuestion] because of who is allowed to set it.
-     * [autoSubmitQuestion] spends the user's credits the moment it lands, which is correct
+     * [autoSubmitQuestion] spends one of the user's questions the moment it lands, which is correct
      * for a notification this app scheduled, and wrong for anything arriving from outside:
      * a deep link is browsable, so any web page could otherwise fire one and drain a
      * stranger's balance — with text of the sender's choosing. Links prefill and let the
@@ -583,7 +551,7 @@ object SubscriptionManager {
         debugForceEntitlements.value = com.orbitara.astrology.utils.AdminAccess.allowed() &&
             prefs.getBoolean(KEY_DEBUG_FORCE_ENTITLEMENTS, false)
         reloadAccountLedger()
-        checkAndCreditDailyFreeQuestion(context)
+        grantDailyFreeQuestionIfDue(context)
     }
 
     /**
@@ -707,9 +675,9 @@ object SubscriptionManager {
             // if the integer is ever lost or written short, a paid receipt still counts.
             // Neither can be trusted to be the higher one, so take the maximum rather than
             // picking a winner.
-            compatibilityExtraCredits.intValue = runCatching {
+            compatibilityReportsPurchased.intValue = runCatching {
                 val fromLedger =
-                    prefs.getStringSet(scopedKey(KEY_COMPAT_CREDITED_TXNS), emptySet())?.size ?: 0
+                    prefs.getStringSet(scopedKey(KEY_COMPAT_PURCHASE_TXNS), emptySet())?.size ?: 0
                 val recorded = prefs.getInt(scopedKey(KEY_COMPAT_REPORTS_GRANTED), 0)
                 maxOf(fromLedger, recorded)
             }.getOrDefault(0)
@@ -740,13 +708,13 @@ object SubscriptionManager {
      * Persist the unscoped device state: wallet, entitlement, chart unlock.
      *
      * Deliberately does NOT write the per-account ledgers. This runs from half a dozen
-     * unrelated callers (buying credits, asking a question, activating premium), and
+     * unrelated callers (buying questions, asking a question, activating premium), and
      * between a sign-in completing and [BillingManager.handleCustomerInfo] reloading the
      * ledger there is a window where the in-memory counters still hold the *previous*
      * account's values — zero, after a sign-out. A persist() in that window under the new
      * account's namespace would silently erase a real spent-report count. Ledger writes
      * therefore happen only where a ledger actually changes: [consumeCompatibilityReport],
-     * [creditCompatibilityPurchases] and [grantMonthlyPremiumCredits].
+     * [recordCompatibilityPurchases] and [recordPremiumPeriod].
      */
     private fun persist() {
         val context = appContext ?: return
@@ -766,9 +734,9 @@ object SubscriptionManager {
 
     /**
      * Ensures free tier users receive 1 free question daily.
-     * If a new calendar day has arrived and the user has 0 questions, credit 1 free question.
+     * If a new calendar day has arrived and the user has 0 questions, grant 1 free question.
      */
-    fun checkAndCreditDailyFreeQuestion(context: Context) {
+    fun grantDailyFreeQuestionIfDue(context: Context) {
         if (isPremiumUser.value) return
         val prefs = getPrefs(context)
         val today = LocalDate.now().toString()
@@ -784,7 +752,7 @@ object SubscriptionManager {
     }
 
     /**
-     * Calculates the seconds remaining until midnight (when the next free daily question is credited).
+     * Calculates the seconds remaining until midnight (when the next free daily question is granted).
      */
     fun getSecondsUntilMidnight(): Long {
         val now = java.time.LocalTime.now()
@@ -876,12 +844,10 @@ object SubscriptionManager {
     }
 
     /**
-     * Spend credits for one question.
+     * Spend one question from the balance.
      *
-     * Premium is unmetered: this returns true without touching the wallet, so a
-     * subscriber can never be blocked or drained. Previously AskScreen called this
-     * unconditionally, which meant a paying user got ~10 questions in total and was
-     * then shown the "buy credits" dialog — the exact opposite of what they paid for.
+     * Premium is unmetered: this returns true without touching the balance, so a
+     * subscriber can never be blocked or drained.
      */
     fun decrementQuestions(amount: Int = 1): Boolean {
         if (isPremiumUser.value) {
@@ -932,10 +898,8 @@ object SubscriptionManager {
     }
 
     /**
-     * Mark the account premium. Does not grant credits — the monthly allowance is
-     * handled by [grantMonthlyPremiumCredits] so that renewals are honoured. The old
-     * version granted +300 exactly once, on the `!isPremiumUser` edge, which is why
-     * subscribers never received the monthly credits the paywall promises.
+     * Mark the account premium. Adds nothing to the question balance — Pro questions
+     * are unmetered.
      *
      * IMPORTANT: only call from BillingManager.handleCustomerInfo() after RevenueCat
      * has verified the entitlement. Never call directly from UI.
@@ -945,26 +909,6 @@ object SubscriptionManager {
             isPremiumUser.value = true
             persist()
         }
-
-        // The +500 "welcome bonus" that used to be granted here is gone, and its removal is a
-        // bug fix rather than a takeaway.
-        //
-        // It ran `addQuestions(500)` behind a local `pro_welcome_bonus_granted` flag. The server
-        // knew nothing about it, and `handleCustomerInfo` ends by calling
-        // `BackendApiClient.refreshAccountState`, whose response goes through
-        // [applyAuthoritativeState] and *assigns* `questionsRemaining = state.credits`. So the
-        // sequence every new subscriber actually experienced was:
-        //
-        //   1. wallet jumps by 500 the instant the purchase lands
-        //   2. a network round-trip later, the wallet is overwritten with the server's number
-        //   3. the 500 is gone, and the local flag says it was already granted, so it never
-        //      comes back
-        //
-        // Which is to say the bonus was visible for about a second, was then silently revoked,
-        // and could not be re-granted. Users saw their balance move on its own in both
-        // directions. Removing the client-side grant is what makes the balance stable; if a
-        // welcome bonus is wanted it belongs in the backend's reconcile path, granted once
-        // against a persisted marker, where it will survive the very next sync.
     }
 
     /**
@@ -1052,11 +996,11 @@ object SubscriptionManager {
     }
 
     /**
-     * Grant one report per verified extra-report purchase not already credited.
+     * Grant one report per verified extra-report purchase not already recorded.
      *
      * A consumable needs this shape rather than a boolean entitlement: buying the same
      * product five times must grant five reports. The grant is therefore keyed on the
-     * store's transaction identifiers, and the credited set is persisted — so replaying
+     * store's transaction identifiers, and the recorded set is persisted — so replaying
      * the same identifiers, which happens on every launch, restore and purchase callback,
      * grants nothing the second time.
      *
@@ -1065,13 +1009,13 @@ object SubscriptionManager {
      *
      * @return the number of reports granted by this call.
      */
-    internal fun creditCompatibilityPurchases(transactionIds: List<String>): Int {
+    internal fun recordCompatibilityPurchases(transactionIds: List<String>): Int {
         val context = appContext ?: return 0
         if (transactionIds.isEmpty()) return 0
         val prefs = getPrefs(context)
-        val key = scopedKey(KEY_COMPAT_CREDITED_TXNS)
-        val credited = prefs.getStringSet(key, emptySet()) ?: emptySet()
-        val fresh = transactionIds.filter { it.isNotBlank() && it !in credited }
+        val key = scopedKey(KEY_COMPAT_PURCHASE_TXNS)
+        val recorded = prefs.getStringSet(key, emptySet()) ?: emptySet()
+        val fresh = transactionIds.filter { it.isNotBlank() && it !in recorded }
         if (fresh.isEmpty()) return 0
 
         // Add to the running total; do not assign the set's size to it.
@@ -1086,9 +1030,9 @@ object SubscriptionManager {
         // guarded, just differently: the set decides *whether* to add, so a replayed receipt
         // returns above without touching the total, and a crash between the two writes can
         // only lose a grant the store will re-deliver on the next launch.
-        val updated = credited + fresh
+        val updated = recorded + fresh
         prefs.edit().putStringSet(key, updated).apply()
-        raiseCompatibilityGrantTotal(compatibilityExtraCredits.intValue + fresh.size)
+        raiseCompatibilityGrantTotal(compatibilityReportsPurchased.intValue + fresh.size)
         return fresh.size
     }
 
@@ -1109,13 +1053,13 @@ object SubscriptionManager {
      */
     private fun raiseCompatibilityGrantTotal(total: Int) {
         val next = total.coerceAtLeast(0)
-        if (next <= compatibilityExtraCredits.intValue) return
+        if (next <= compatibilityReportsPurchased.intValue) return
         writeCompatibilityGrantTotal(next)
     }
 
     private fun writeCompatibilityGrantTotal(total: Int) {
         val next = total.coerceAtLeast(0)
-        compatibilityExtraCredits.intValue = next
+        compatibilityReportsPurchased.intValue = next
         val context = appContext ?: return
         getPrefs(context).edit()
             .putInt(scopedKey(KEY_COMPAT_REPORTS_GRANTED), next)
@@ -1123,86 +1067,25 @@ object SubscriptionManager {
     }
 
     /**
-     * Record that the premium billing period [periodId] has been seen. Grants nothing.
+     * Record that the premium billing period [periodId] has been seen, so the UI can render
+     * a billing-period boundary without a network call. Adds nothing to the question
+     * balance: a subscription grants no questions, and the server is the only grantor.
      *
-     * ## Why this still exists with "grant" in its name
-     *
-     * There is no monthly premium allowance any more, on either side of the wire — a
-     * subscription tops up no wallet. What remains here is a tripwire and a date.
-     *
-     * The tripwire matters because of what this function used to be, described below: the
-     * client half of a double grant. Deleting it would remove the one place a future change
-     * is forced to read that history before adding a client-side credit grant back.
-     *
-     * The date is still worth persisting so the UI can render a billing-period boundary
-     * without a network call.
-     *
-     * It returns false always: nothing was granted by this call, because nothing is granted
-     * by this side of the wire, and now nothing is granted by the other side either.
-     *
-     * Idempotent by construction and safe to call on every app launch, every entitlement
-     * refresh, and every `handleCustomerInfo` callback.
+     * Idempotent and safe to call on every launch and every `handleCustomerInfo` callback.
      */
-    fun grantMonthlyPremiumCredits(
+    fun recordPremiumPeriod(
         periodId: String = YearMonth.now().toString(),
-    ): Boolean {
-        // Records the period. Grants nothing.
-        //
-        // ─────────────────────────────────────────────────────────────────────────────────
-        //  THIS IS THE FIX FOR "MY ACCOUNT CREDITS CREDITS AUTOMATICALLY"
-        // ─────────────────────────────────────────────────────────────────────────────────
-        //
-        // There were two independent monthly grants, each with its own ledger, and neither
-        // knew about the other:
-        //
-        //   • Server — `getAccountState` in backend/functions/index.js:
-        //         if (isPremium && lastPremiumCreditPeriod !== periodId) {
-        //           credits += PREMIUM_MONTHLY_CREDITS;
-        //           lastPremiumCreditPeriod = periodId;
-        //         }
-        //     keyed on a field in the user's `wallets` document, then returns the new balance.
-        //
-        //   • Client — this function, keyed on a *SharedPreferences* string, calling
-        //     `addQuestions(amount)` on the local wallet.
-        //
-        // `BillingManager.handleCustomerInfo` called the client grant and then, on its last
-        // line, kicked off `BackendApiClient.refreshAccountState`, which runs the server grant
-        // and hands the result to [applyAuthoritativeState] — which *assigns* the wallet. So on
-        // a subscriber's launch the balance went up locally, then jumped to a different number
-        // a moment later. Both changes were unexplained from the user's side, and the local one
-        // was discarded, so a grant could also appear to vanish.
-        //
-        // Worse, the client ledger key was built with `scopedKey()`, which reads
-        // `FirebaseAuth.currentUser` *live*, while the wallet write went through `persist()` →
-        // `writeKey()`, which uses the already-loaded scope. Firebase restores the persisted
-        // user asynchronously, so on a cold start this function could run while the scope was
-        // still `"anon"`: the grant was recorded under `anon__last_granted_period` and the
-        // credits landed in the anon wallet. Once auth resolved, RevenueCat fired
-        // `handleCustomerInfo` again, the scope became the uid, `uid__last_granted_period` was
-        // empty — and the same month was granted a second time. Two grants, one month, entirely
-        // dependent on how fast auth resolved. That is the intermittent, unreproducible
-        // duplicate credit.
-        //
-        // The repair is to have exactly one authority. It has to be the server: it is the only
-        // side that cannot be edited by the holder of the device, it already owns the balance
-        // that [applyAuthoritativeState] writes into the wallet, and its ledger lives in the
-        // same Firestore transaction as the credit change — so the grant and the record of the
-        // grant cannot disagree, which two stores can never guarantee.
-        //
-        // The v2 monetization model then removed the server grant too, for a product reason
-        // rather than a correctness one: a subscription no longer meters anything, so there is
-        // no allowance left to pay. Both grants are gone; only this ledger write survives.
-        if (!isPremiumUser.value) return false
-        val context = appContext ?: return false
+    ) {
+        if (!isPremiumUser.value) return
+        val context = appContext ?: return
         val prefs = getPrefs(context)
-        // writeKey, not scopedKey. The value must be filed under the same account the
+        // writeKey, not scopedKey: the value must be filed under the same account the
         // in-memory state was loaded for, or it lands in the anon namespace during the
-        // sign-in window — which is half of the double-grant described above.
+        // sign-in window.
         prefs.edit().putString(writeKey(KEY_LAST_GRANTED_PERIOD), periodId).apply()
-        return false
     }
 
-    /** The calendar period the wallet was last topped up for, or null. Display only. */
+    /** The premium billing period last recorded by [recordPremiumPeriod], or null. Display only. */
     fun lastGrantedPeriod(): String? {
         val context = appContext ?: return null
         return getPrefs(context).getString(writeKey(KEY_LAST_GRANTED_PERIOD), null)
@@ -1213,11 +1096,10 @@ object SubscriptionManager {
      * sign-out and on account deletion.
      *
      * Resets entitlement and balances, but deliberately leaves the per-account ledgers
-     * (granted period, credited transactions, reports used) on disk under their account
+     * (premium period, purchase transactions, reports used) on disk under their account
      * namespace. Those record what has already been granted and already been spent, and
      * the store replays the full purchase history on the next sign-in — so deleting them
-     * handed the same account its spent reports and its monthly credits again on every
-     * sign-out/sign-in cycle. The next account to sign in reads its own namespace and
+     * handed the same account its spent reports again on every sign-out/sign-in cycle. The next account to sign in reads its own namespace and
      * inherits none of this.
      */
     fun resetLocalState() {
@@ -1226,7 +1108,7 @@ object SubscriptionManager {
         natalChartUnlocked.value = false
         forecast2027Unlocked.value = false
         compatibilityReportsUsed.intValue = 0
-        compatibilityExtraCredits.intValue = 0
+        compatibilityReportsPurchased.intValue = 0
         val context = appContext
         if (context != null) {
             // Fair-use counters only: advisory data about this device, and not a record
@@ -1247,7 +1129,7 @@ object SubscriptionManager {
         //
         // The previous line here was `if (debugEntitlementsForced) debugUnlockEverything()`,
         // whose intent was to stop a tester's forced unlock evaporating mid-session. The
-        // effect was that **signing out re-granted Pro, the chart, 9999 credits and 25
+        // effect was that **signing out re-granted Pro, the chart, 9999 questions and 25
         // compatibility reports** — so the next account to sign in on that device started
         // with every paid surface already open, which is exactly the "new accounts get
         // everything unlocked" report. Worse, the grant is persisted and
@@ -1277,12 +1159,12 @@ object SubscriptionManager {
     /** Test compatibility reports for a tester who will never spend a real allowance. */
     private const val DEBUG_COMPAT_REPORTS = 25
 
-    /** Enough credits that no ask flow can run dry during a testing session. */
+    /** Enough questions that no ask flow can run dry during a testing session. */
     private const val DEBUG_WALLET_TOKENS = 9999
 
     /**
      * Open every paid surface at once: Orbitara Pro, the natal chart and its PDF,
-     * compatibility reports, and a full credit wallet.
+     * compatibility reports, and a full question balance.
      *
      * Deliberately grants the chart separately from Pro rather than folding it in. The
      * chart is its own purchase and is never part of the subscription, so a test mode
@@ -1298,12 +1180,12 @@ object SubscriptionManager {
         questionsRemaining.intValue = DEBUG_WALLET_TOKENS
         persist()
         debugResetCompatibilityUsage()
-        debugSetCompatibilityExtraCredits(DEBUG_COMPAT_REPORTS)
+        debugSetCompatibilityReportsPurchased(DEBUG_COMPAT_REPORTS)
     }
 
     /**
      * Put the account back to a brand-new free one, so the paywalls can be tested from
-     * the other side. Clears the test credits but leaves any genuinely purchased
+     * the other side. Clears the test questions and reports but leaves any genuinely purchased
      * transaction in the ledger.
      */
     fun debugLockEverything() {
@@ -1315,7 +1197,7 @@ object SubscriptionManager {
         questionsRemaining.intValue = FREE_STARTING_QUESTIONS
         persist()
         debugResetCompatibilityUsage()
-        debugSetCompatibilityExtraCredits(0)
+        debugSetCompatibilityReportsPurchased(0)
     }
 
     /** Orbitara Pro on its own — palmistry, Vastu, unmetered questions, 2 free reports. */
@@ -1345,10 +1227,10 @@ object SubscriptionManager {
         if (!com.orbitara.astrology.utils.AdminAccess.allowed()) return
         if (value) {
             debugResetCompatibilityUsage()
-            debugSetCompatibilityExtraCredits(DEBUG_COMPAT_REPORTS)
+            debugSetCompatibilityReportsPurchased(DEBUG_COMPAT_REPORTS)
         } else {
             debugResetCompatibilityUsage()
-            debugSetCompatibilityExtraCredits(0)
+            debugSetCompatibilityReportsPurchased(0)
         }
     }
 
@@ -1359,9 +1241,9 @@ object SubscriptionManager {
     }
 
     /**
-     * Hold exactly [count] test report credits, on top of anything actually purchased.
+     * Hold exactly [count] test reports, on top of anything actually purchased.
      *
-     * Writes both halves of the record: synthetic entries into the credited-transaction set
+     * Writes both halves of the record: synthetic entries into the purchase-transaction set
      * a real purchase uses, and the resulting balance into the granted total. Only the
      * synthetic entries are rewritten — a real receipt in the set is preserved, so switching
      * test mode off never destroys a purchase made on the same device.
@@ -1371,11 +1253,11 @@ object SubscriptionManager {
      * actually take the test reports away, or the panel's switch would be one-way. The floor
      * it lands on is the number of genuine receipts, since those stay in the set.
      */
-    fun debugSetCompatibilityExtraCredits(count: Int) {
+    fun debugSetCompatibilityReportsPurchased(count: Int) {
         if (!com.orbitara.astrology.utils.AdminAccess.allowed()) return
         val context = appContext ?: return
         val prefs = getPrefs(context)
-        val key = scopedKey(KEY_COMPAT_CREDITED_TXNS)
+        val key = scopedKey(KEY_COMPAT_PURCHASE_TXNS)
         val purchased = (prefs.getStringSet(key, emptySet()) ?: emptySet())
             .filterNot { it.startsWith(DEBUG_TXN_PREFIX) }
         val synthetic = (0 until count.coerceAtLeast(0)).map { "$DEBUG_TXN_PREFIX$it" }

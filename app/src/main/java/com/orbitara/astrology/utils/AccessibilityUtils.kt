@@ -56,10 +56,10 @@ object AccessibilityUtils {
     }
     
     /**
-     * Format credit count for screen readers
+     * Format question count for screen readers
      */
-    fun formatTokensForA11y(count: Int): String {
-        return if (count == 1) "1 credit" else "$count credits"
+    fun formatQuestionsForA11y(count: Int): String {
+        return if (count == 1) "1 question" else "$count questions"
     }
     
     /**

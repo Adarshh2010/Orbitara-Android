@@ -57,29 +57,25 @@ import com.orbitara.astrology.viewmodel.SystemNoticeKind
  * ## What this replaces
  *
  * A plain [androidx.compose.material3.Text] appended as an ordinary chat message from the
- * astrologer's sender id. Out of credits read as `"You don't have enough credits for another
- * question. Your balance is 10."` — in the astrologer's bubble, with the astrologer's avatar,
- * between two readings. The effect is that the character the product has built appears to
+ * astrologer's sender id. Running out of questions was announced in the astrologer's bubble,
+ * with the astrologer's avatar, between two readings. The effect is that the character the product has built appears to
  * interrupt a consultation to discuss billing, and the user is left with a sentence and no
  * button.
  *
- * ## Why the out-of-credits case gets two actions and not one
+ * ## Why the out-of-questions case gets two actions and not one
  *
  * Because there are genuinely two different people hitting it. Someone asking their fourth
  * question this week wants a subscription; someone who asks twice a month wants to top up and be
- * left alone. Offering only Pro reads as a wall, and offering only credits leaves money on the
+ * left alone. Offering only Pro reads as a wall, and offering only a question pack leaves money on the
  * table from the person who was ready to subscribe. Pro is the filled button because it is the
  * better outcome for a heavy asker, and the top-up sits beside it as a quiet alternative rather
  * than being hidden behind it.
  *
- * The balance and the per-question cost are both stated. "Not enough credits" without either
- * number is unfalsifiable from the user's side and reads as a pretext; `120 credits, a question
- * costs 30` is arithmetic they can check, and it makes the top-up an informed decision rather
- * than a guess.
+ * The remaining balance is stated, so the top-up is an informed decision rather than a guess.
  *
  * ## Why it is not styled as an error
  *
- * No red, no warning glyph. Running out of credits is the product working as designed, and
+ * No red, no warning glyph. Running out of questions is the product working as designed, and
  * dressing it as a fault trains the reader to distrust the app at the exact moment it is asking
  * for money. The failed-request case is the same: an amber-free, calm card with a retry.
  */
@@ -95,7 +91,7 @@ fun SystemNoticeCard(
     titleOverride: String? = null,
 ) {
     val (icon, title, tint) = when (kind) {
-        SystemNoticeKind.OUT_OF_CREDITS -> Triple(
+        SystemNoticeKind.OUT_OF_QUESTIONS -> Triple(
             Icons.Rounded.AccountBalanceWallet, "You're out of questions", StardustGold
         )
         SystemNoticeKind.PREMIUM_REQUIRED -> Triple(
@@ -173,11 +169,10 @@ fun SystemNoticeCard(
             lineHeight = 20.sp,
         )
 
-        if (kind == SystemNoticeKind.OUT_OF_CREDITS) {
+        if (kind == SystemNoticeKind.OUT_OF_QUESTIONS) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                // Show questions remaining, not raw credits.
-                text = "$balance questions remaining",
+                text = if (balance == 1) "1 question remaining" else "$balance questions remaining",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelTertiary,
             )
@@ -188,7 +183,7 @@ fun SystemNoticeCard(
         }
 
         when (kind) {
-            SystemNoticeKind.OUT_OF_CREDITS -> Row(
+            SystemNoticeKind.OUT_OF_QUESTIONS -> Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {

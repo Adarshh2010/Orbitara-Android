@@ -141,17 +141,9 @@ class SubscriptionManagerTest {
 
     // --- Premium entitlement -------------------------------------------------
 
-    /**
-     * Regression: this used to assert 400, expecting `activatePremium` to hand out 300 credits
-     * on the `!isPremiumUser` edge. That grant fired exactly once per install and never again,
-     * so renewing subscribers stopped receiving the allowance the paywall sold.
-     *
-     * The allowance itself has since been retired — a subscription grants no credits at all now
-     * — which makes this assertion stronger rather than obsolete: activating premium must leave
-     * the wallet exactly where it was.
-     */
+    /** A subscription adds nothing to the question balance: activating premium leaves it as it was. */
     @Test
-    fun `activatePremium sets entitlement without granting credits`() {
+    fun `activatePremium sets entitlement without granting questions`() {
         SubscriptionManager.setQuestionsRemaining(10)
         SubscriptionManager.setPremium(false)
 
@@ -184,76 +176,53 @@ class SubscriptionManagerTest {
         assertEquals(0, SubscriptionManager.questionsRemaining.intValue)
     }
 
-    // --- Monthly credit grant ------------------------------------------------
+    // --- Premium period record ----------------------------------------------
 
-    /**
-     * The client must never move the balance for a subscription. This is the regression test for
-     * "my account credits credits automatically".
-     *
-     * The previous version of this test asserted the opposite — that the first call granted 300,
-     * a replay granted nothing, and the next period granted another 300. Those assertions passed
-     * while the bug was live, because they only ever exercised *one* of the two ledgers that
-     * existed. The backend grants the same allowance in `getAccountState`, keyed on a field in
-     * the wallet document, and `refreshAccountState` then overwrites the local wallet with the
-     * server's figure. So a subscriber's launch moved the balance twice, and on a cold start
-     * where Firebase Auth had not yet restored the session the client's own ledger was filed
-     * under the "anon" namespace while the credits landed in the signed-in wallet — which meant
-     * the same month could be granted twice as soon as the uid resolved.
-     *
-     * A test that pins client-side granting cannot coexist with the fix, so it is inverted
-     * rather than deleted: the point worth defending is that this call has no effect on the
-     * wallet, whatever it is passed and however often it runs.
-     */
+    /** The client never moves the balance for a subscription; the server is the only grantor. */
     @Test
-    fun `grantMonthlyPremiumCredits never moves the wallet - the server is the only grantor`() {
+    fun `recordPremiumPeriod never moves the balance - the server is the only grantor`() {
         SubscriptionManager.setPremium(true)
         SubscriptionManager.setQuestionsRemaining(0)
 
-        assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-08"))
+        SubscriptionManager.recordPremiumPeriod("2026-08")
         assertEquals(0, SubscriptionManager.questionsRemaining.intValue)
 
         // Replayed on every launch, sign-in, purchase and restore. Still nothing.
-        assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-08"))
+        SubscriptionManager.recordPremiumPeriod("2026-08")
         assertEquals(0, SubscriptionManager.questionsRemaining.intValue)
 
-        // A new calendar period is the case that used to pay out a second time.
-        assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-09"))
+        // A new calendar period changes nothing either.
+        SubscriptionManager.recordPremiumPeriod("2026-09")
         assertEquals(0, SubscriptionManager.questionsRemaining.intValue)
     }
 
     /**
-     * The period marker is still recorded, so the UI can render a billing-period boundary
-     * without a network call. It marks a boundary, not a payout — nothing is topped up.
+     * The period marker is recorded, so the UI can render a billing-period boundary
+     * without a network call. It marks a boundary, not a payout.
      */
     @Test
-    fun `grantMonthlyPremiumCredits records the period it was called for`() {
+    fun `recordPremiumPeriod records the period it was called for`() {
         SubscriptionManager.setPremium(true)
 
-        SubscriptionManager.grantMonthlyPremiumCredits("2026-08")
+        SubscriptionManager.recordPremiumPeriod("2026-08")
 
         assertEquals("2026-08", SubscriptionManager.lastGrantedPeriod())
     }
 
     @Test
-    fun `grantMonthlyPremiumCredits refuses non-premium accounts`() {
+    fun `recordPremiumPeriod ignores non-premium accounts`() {
         SubscriptionManager.setPremium(false)
         SubscriptionManager.setQuestionsRemaining(0)
 
-        assertFalse(SubscriptionManager.grantMonthlyPremiumCredits("2026-08"))
+        SubscriptionManager.recordPremiumPeriod("2026-08")
+
         assertEquals(0, SubscriptionManager.questionsRemaining.intValue)
+        assertEquals(null, SubscriptionManager.lastGrantedPeriod())
     }
 
     /**
      * The fair-use figure the paywall discloses and the figure the server enforces must be the
-     * same number.
-     *
-     * This replaces `advertised premium allowance is pinned to the backend constant`, which
-     * pinned `PREMIUM_WEEKLY_CREDITS` / `PREMIUM_MONTHLY_CREDITS` / `PREMIUM_ANNUAL_CREDITS` to
-     * 144 / 504 / 6048. Those constants are gone: a subscription grants no credits, so there is
-     * no allowance left to keep in step.
-     *
-     * What now has to agree across the wire is the fair-use ceiling, and the consequence of
-     * drift is worse than a wrong number on a card. The app says "unlimited" next to this
+     * same number. The consequence of drift is worse than a wrong number on a card. The app says "unlimited" next to this
      * figure. If the server enforces a lower one, a subscriber is refused at a point the app
      * told them they would not be — the app would be advertising a limit it does not honour.
      *
@@ -273,50 +242,33 @@ class SubscriptionManagerTest {
         )
     }
 
-    /**
-     * A question must cost the same on both sides of the wire.
-     *
-     * The client debits optimistically so the balance moves the instant the user sends, and the
-     * server debits authoritatively. If the two costs differ, every question leaves the wallet
-     * off by the difference until the next `refreshAccountState` snaps it back — which reads as
-     * a balance that changes on its own.
-     */
-    @Test
-    fun `question cost is pinned to the backend constant`() {
-        assertEquals(
-            "QUESTION_COST must match QUESTION_COST_CREDITS in backend/functions/src/pricing.js",
-            30,
-            SubscriptionManager.QUESTION_COST,
-        )
-    }
-
     // --- Compatibility reports (consumable) ----------------------------------
 
     /**
-     * Regression for the double-credit bug: the same purchase reached
-     * `creditCompatibilityPurchases` twice under two different identifier formats
+     * Regression for the double-grant bug: the same purchase reached
+     * `recordCompatibilityPurchases` twice under two different identifier formats
      * (Play's `orderId` and RevenueCat's `transactionIdentifier`), and the ledger could
      * not tell they were one payment. Only the RevenueCat-verified path survives, and
      * replaying its identifiers must grant nothing.
      */
     @Test
-    fun `creditCompatibilityPurchases grants once per transaction id`() {
-        assertEquals(2, SubscriptionManager.creditCompatibilityPurchases(listOf("txn_a", "txn_b")))
-        assertEquals(2, SubscriptionManager.compatibilityExtraCredits.intValue)
+    fun `recordCompatibilityPurchases grants once per transaction id`() {
+        assertEquals(2, SubscriptionManager.recordCompatibilityPurchases(listOf("txn_a", "txn_b")))
+        assertEquals(2, SubscriptionManager.compatibilityReportsPurchased.intValue)
 
         // Replayed on every launch, restore and purchase callback.
-        assertEquals(0, SubscriptionManager.creditCompatibilityPurchases(listOf("txn_a", "txn_b")))
-        assertEquals(2, SubscriptionManager.compatibilityExtraCredits.intValue)
+        assertEquals(0, SubscriptionManager.recordCompatibilityPurchases(listOf("txn_a", "txn_b")))
+        assertEquals(2, SubscriptionManager.compatibilityReportsPurchased.intValue)
 
         // A genuinely new purchase still lands.
-        assertEquals(1, SubscriptionManager.creditCompatibilityPurchases(listOf("txn_a", "txn_c")))
-        assertEquals(3, SubscriptionManager.compatibilityExtraCredits.intValue)
+        assertEquals(1, SubscriptionManager.recordCompatibilityPurchases(listOf("txn_a", "txn_c")))
+        assertEquals(3, SubscriptionManager.compatibilityReportsPurchased.intValue)
     }
 
     @Test
-    fun `creditCompatibilityPurchases ignores blank identifiers`() {
-        assertEquals(0, SubscriptionManager.creditCompatibilityPurchases(listOf("", "  ")))
-        assertEquals(0, SubscriptionManager.compatibilityExtraCredits.intValue)
+    fun `recordCompatibilityPurchases ignores blank identifiers`() {
+        assertEquals(0, SubscriptionManager.recordCompatibilityPurchases(listOf("", "  ")))
+        assertEquals(0, SubscriptionManager.compatibilityReportsPurchased.intValue)
     }
 
     @Test
@@ -357,7 +309,7 @@ class SubscriptionManagerTest {
     @Test
     fun `purchased reports survive losing premium`() {
         SubscriptionManager.setPremium(true)
-        assertEquals(1, SubscriptionManager.creditCompatibilityPurchases(listOf("txn_paid")))
+        assertEquals(1, SubscriptionManager.recordCompatibilityPurchases(listOf("txn_paid")))
         assertEquals(1, SubscriptionManager.compatibilityReportsRemaining)
 
         SubscriptionManager.setPremium(false)
@@ -392,14 +344,14 @@ class SubscriptionManagerTest {
         SubscriptionManager.setQuestionsRemaining(50)
         SubscriptionManager.setPremium(true)
         SubscriptionManager.activateNatalChart()
-        SubscriptionManager.creditCompatibilityPurchases(listOf("txn_reset"))
+        SubscriptionManager.recordCompatibilityPurchases(listOf("txn_reset"))
 
         SubscriptionManager.resetLocalState()
 
         assertEquals(5, SubscriptionManager.questionsRemaining.intValue)
         assertFalse(SubscriptionManager.isPremiumUser.value)
         assertFalse(SubscriptionManager.natalChartUnlocked.value)
-        assertEquals(0, SubscriptionManager.compatibilityExtraCredits.intValue)
+        assertEquals(0, SubscriptionManager.compatibilityReportsPurchased.intValue)
         assertEquals(0, SubscriptionManager.compatibilityReportsUsed.intValue)
     }
 
@@ -410,32 +362,26 @@ class SubscriptionManagerTest {
      * comes from the namespace, not from deletion.
      */
     @Test
-    fun `resetLocalState keeps the credited transaction ledger`() {
-        SubscriptionManager.creditCompatibilityPurchases(listOf("txn_x"))
+    fun `resetLocalState keeps the purchase transaction ledger`() {
+        SubscriptionManager.recordCompatibilityPurchases(listOf("txn_x"))
         SubscriptionManager.resetLocalState()
 
-        assertEquals(0, SubscriptionManager.creditCompatibilityPurchases(listOf("txn_x")))
+        assertEquals(0, SubscriptionManager.recordCompatibilityPurchases(listOf("txn_x")))
     }
 
     /**
      * Regression for the sign-out/sign-in revenue leak.
      *
-     * Sign-out used to delete the granted-period and credited-transaction ledgers while
-     * the store kept replaying the full purchase history on the next sign-in. A subscriber
-     * could therefore cycle sign-out → sign-in to restore every spent $5 compatibility
-     * report and re-collect the monthly credit allowance, without limit. Each cycle
-     * below must now be worth nothing.
-     *
-     * The credit half of this is now structurally impossible rather than defended by a ledger:
-     * the client does not grant credits at all, so no number of sign-out cycles can mint any.
-     * The compatibility-report half still depends on the namespaced transaction ledger, and that
-     * is what the assertions below are really pinning.
+     * Sign-out used to delete the purchase-transaction ledger while the store kept replaying
+     * the full purchase history on the next sign-in, so a user could cycle sign-out → sign-in
+     * to restore every spent compatibility report. Each cycle below must now be worth nothing.
+     * The client grants no questions for a subscription, so no cycle can mint any either.
      */
     @Test
     fun `signing out and back in grants nothing a second time`() {
         SubscriptionManager.setPremium(true)
         SubscriptionManager.setQuestionsRemaining(50)
-        SubscriptionManager.creditCompatibilityPurchases(listOf("txn_paid"))
+        SubscriptionManager.recordCompatibilityPurchases(listOf("txn_paid"))
         assertTrue(SubscriptionManager.consumeCompatibilityReport())
 
         val walletBefore = SubscriptionManager.questionsRemaining.intValue
@@ -445,19 +391,18 @@ class SubscriptionManagerTest {
             SubscriptionManager.resetLocalState()
             SubscriptionManager.reloadAccountLedger()
             SubscriptionManager.activatePremium()
-            SubscriptionManager.creditCompatibilityPurchases(listOf("txn_paid"))
-            SubscriptionManager.grantMonthlyPremiumCredits("2026-08")
+            SubscriptionManager.recordCompatibilityPurchases(listOf("txn_paid"))
+            SubscriptionManager.recordPremiumPeriod("2026-08")
         }
 
-        // The wallet resets to the free-tier starting balance on sign-out, and no cycle may add
-        // anything on top of it — activatePremium no longer pays a welcome bonus and
-        // grantMonthlyPremiumCredits no longer pays at all.
+        // The balance resets to the free-tier starting balance on sign-out, and no cycle may add
+        // anything on top of it.
         assertEquals(5, SubscriptionManager.questionsRemaining.intValue)
         assertEquals(50, walletBefore)
 
         // One purchase, still one report — and the report spent before signing out stays
         // spent, so the included allowance is not refreshed by cycling either.
-        assertEquals(1, SubscriptionManager.compatibilityExtraCredits.intValue)
+        assertEquals(1, SubscriptionManager.compatibilityReportsPurchased.intValue)
         assertEquals(1, SubscriptionManager.compatibilityReportsUsed.intValue)
     }
 }

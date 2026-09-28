@@ -41,19 +41,19 @@ sealed interface PurchaseResult {
     data object InProgress : PurchaseResult
 
     /**
-     * Purchase completed. [creditsGranted] is 0 for subscription purchases.
+     * Purchase completed. [questionsGranted] is 0 for subscription purchases.
      *
      * [deliveryPending] marks the case where the receipt is verified but the entitlement has
      * not landed yet — a real success whose effect is still in flight, which happens when the
      * backend is unreachable at the moment of purchase. It is a flag rather than something a
      * screen infers from [message], because both this and the genuinely-already-reconciled
-     * case arrive as a Success with `creditsGranted == 0`, and the two need opposite copy:
-     * telling a buyer their "balance is up to date" when the credits have not arrived is a
+     * case arrive as a Success with `questionsGranted == 0`, and the two need opposite copy:
+     * telling a buyer their "balance is up to date" when the questions have not arrived is a
      * false confirmation on the one path where money has already left their account.
      */
     data class Success(
         val message: String,
-        val creditsGranted: Int = 0,
+        val questionsGranted: Int = 0,
         val deliveryPending: Boolean = false,
     ) : PurchaseResult
 
@@ -123,7 +123,7 @@ class BillingManager(context: Context) {
     val partnerChangePackage: StateFlow<Package?> = _partnerChangePackage.asStateFlow()
 
     /**
-     * Resolved credit-pack packages, keyed by [CreditPack.productId].
+     * Resolved question pack packages, keyed by [QuestionPack.productId].
      *
      * Resolved once when offerings load, rather than by a fresh `getOfferings` call inside
      * every purchase. The old shape fetched the catalogue again on each tap and searched only
@@ -131,8 +131,8 @@ class BillingManager(context: Context) {
      * unfetched one and had to render "Fetching…" or "Unavailable" by guessing from a
      * separate flag.
      */
-    private val _creditPackages = MutableStateFlow<Map<String, Package>>(emptyMap())
-    val creditPackages: StateFlow<Map<String, Package>> = _creditPackages.asStateFlow()
+    private val _questionPackages = MutableStateFlow<Map<String, Package>>(emptyMap())
+    val questionPackages: StateFlow<Map<String, Package>> = _questionPackages.asStateFlow()
 
     data class PurchaseState(
         val surface: AnalyticsManager.PaywallSurface? = null,
@@ -360,15 +360,10 @@ class BillingManager(context: Context) {
                         "premium=${_premiumProductDetails.value?.product?.id ?: "NULL"} " +
                         "yearly=${_yearlyProductDetails.value?.product?.id ?: "NULL"}")
                 }
-                // Credit packs resolved the same way as the other one-time products.
-                //
-                // These were previously looked up in `offerings.current` only, at purchase
-                // time, while the chart and report searched every offering. The natural
-                // RevenueCat setup puts consumables in their own offering — which makes
-                // `current`, the subscription offering, the one place they are not — so a
-                // correctly configured dashboard produced "that credit pack isn't available
-                // right now" for every pack.
-                _creditPackages.value = CreditCatalog.packs.mapNotNull { pack ->
+                // Question packs resolved the same way as the other one-time products: across
+                // every offering, since consumables usually live in their own offering rather
+                // than `current`.
+                _questionPackages.value = QuestionPacks.packs.mapNotNull { pack ->
                     findPackage(offerings, pack.productId)?.let { pack.productId to it }
                 }.toMap()
                 _offeringsLoaded.value = true
@@ -409,7 +404,7 @@ class BillingManager(context: Context) {
      * Buy the lifetime natal chart unlock.
      *
      * Separate from [purchaseSubscription] because the success path differs: there is no
-     * credit grant and no renewal, and the confirmation copy has to say "yours for good"
+     * question grant and no renewal, and the confirmation copy has to say "yours for good"
      * rather than "welcome to Pro" — a buyer who paid once and is then told they joined a
      * subscription reasonably assumes they have been signed up for recurring charges.
      */
@@ -512,7 +507,7 @@ class BillingManager(context: Context) {
      * Buy one extra compatibility report.
      *
      * Consumable, so unlike [purchaseNatalChart] this can be bought over and over. The
-     * grant runs through [SubscriptionManager.creditCompatibilityPurchases] keyed on the
+     * grant runs through [SubscriptionManager.recordCompatibilityPurchases] keyed on the
      * store transaction id, which is what stops the same receipt being counted twice when
      * `handleCustomerInfo` replays it on the next launch.
      */
@@ -536,7 +531,7 @@ class BillingManager(context: Context) {
             purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
             callback = object : PurchaseCallback {
                 override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
-                    // Exactly one credit path, deliberately. This used to also credit
+                    // Exactly one grant path, deliberately. This used to also grant
                     // `storeTransaction.orderId` before calling handleCustomerInfo, which
                     // double-granted every purchase: the two paths key the same report
                     // under different strings — Play's order id here, RevenueCat's own
@@ -568,9 +563,9 @@ class BillingManager(context: Context) {
      * Buy one extra change of "your person".
      *
      * Consumable, like [purchaseCompatibilityReport]. The grant is server-side only: the
-     * backend's RevenueCat reconciliation adds one `partnerChangeCredits` per transaction,
+     * backend's RevenueCat reconciliation adds one extra change per transaction,
      * idempotently. So after the store confirms, this reconciles, re-reads the partner state,
-     * and only then reports success, so the page can open the edit with the credit in hand.
+     * and only then reports success, so the page can open the edit with the extra change in hand.
      */
     fun purchasePartnerChange() {
         val surface = AnalyticsManager.PaywallSurface.PartnerChange
@@ -597,7 +592,7 @@ class BillingManager(context: Context) {
                         BackendApiClient.refreshAccountState(reconcilePurchases = true)
                         com.orbitara.astrology.data.partner.YourPerson.refresh(appContext)
                         val delivered =
-                            com.orbitara.astrology.data.partner.YourPerson.credits.value > 0 ||
+                            com.orbitara.astrology.data.partner.YourPerson.extraChanges.value > 0 ||
                                 com.orbitara.astrology.data.partner.YourPerson.changesLeft.value > 0
                         _purchaseState.value = _purchaseState.value.copy(
                             result = if (delivered) {
@@ -625,7 +620,7 @@ class BillingManager(context: Context) {
     /**
      * Apply a verified RevenueCat entitlement to local state.
      *
-     * The SDK result updates the immediate UI. Credits and durable purchase state are
+     * The SDK result updates the immediate UI. Question balance and durable purchase state are
      * reconciled by the backend, which is the idempotent source of truth.
      */
     /**
@@ -655,20 +650,8 @@ class BillingManager(context: Context) {
         )
     }
 
-    // monthlyCreditAllowanceFor(entitlement) is gone, and so is the allowance it selected.
-    //
-    // It chose between two figures by substring-matching the RevenueCat product identifier for
-    // "annual" / "yearly" / "year", which carried a silent failure: a Play base-plan id of
-    // `p1y`, or any dashboard rename, matched none of those substrings and paid an annual
-    // subscriber the lower monthly amount, against a paywall advertising the higher one.
-    //
-    // Under the v2 model there is no subscription credit grant to select. Pro is unmetered, so
-    // a subscription tops up no wallet — see the KDoc above
-    // SubscriptionManager.PRO_WEEKLY_PRODUCT_ID, and
-    // SubscriptionManager.grantMonthlyPremiumCredits for the grant history.
-
     fun handleCustomerInfo(customerInfo: CustomerInfo) {
-        // The per-account ledgers (granted period, credited transactions, reports used)
+        // The per-account ledgers (premium period, purchase transactions, reports used)
         // are namespaced by Firebase uid, and that uid can have changed since these values
         // were last read — this callback is the first thing to run after a sign-in. Reload
         // before granting anything, or the grant is decided against the previous account's
@@ -757,16 +740,9 @@ class BillingManager(context: Context) {
         if (hasPremium) {
             SubscriptionManager.activatePremium()
 
-            // Record which calendar period this device has seen a top-up for. Does not grant.
-            //
-            // The grant lives in the backend's `getAccountState`, inside the same Firestore
-            // transaction that moves the balance, and `refreshAccountState` at the bottom of
-            // this function is what brings the result back. Granting here as well is what
-            // produced the duplicate credits — see the long note on
-            // SubscriptionManager.grantMonthlyPremiumCredits for the full sequence, including
-            // why it depended on how quickly Firebase Auth restored the session and was
-            // therefore intermittent.
-            SubscriptionManager.grantMonthlyPremiumCredits()
+            // Record which billing period this device has seen. Grants nothing: the server is
+            // the only authority for the question balance.
+            SubscriptionManager.recordPremiumPeriod()
         } else {
             SubscriptionManager.setPremium(false)
         }
@@ -800,7 +776,7 @@ class BillingManager(context: Context) {
         // entitlement — they arrive as non-subscription transactions and have to be
         // counted. Replaying the full list on every launch is intentional: it is how a
         // reinstall recovers reports that were paid for and not yet spent.
-        SubscriptionManager.creditCompatibilityPurchases(
+        SubscriptionManager.recordCompatibilityPurchases(
             customerInfo.nonSubscriptionTransactions
                 .filter {
                     it.productIdentifier == SubscriptionManager.COMPAT_REPORT_PRODUCT_ID ||
@@ -840,7 +816,7 @@ class BillingManager(context: Context) {
      * Buy a specific subscription package (monthly or annual).
      *
      * Screens call this instead of driving `Purchases.sharedInstance` themselves, so
-     * that entitlement handling, the monthly credit grant, and error reporting all run
+     * that entitlement handling and error reporting all run
      * on one path. The paywall previously cast its Compose context to an Activity and
      * had an empty `onError`, so a failed purchase just silently reset the button.
      */
@@ -868,11 +844,8 @@ class BillingManager(context: Context) {
                 override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
                     handleCustomerInfo(customerInfo)
 
-                    // creditsGranted stays 0 for every subscription purchase. This block used to
-                    // infer an allowance from the package type and the product id — that
-                    // allowance no longer exists, because a subscription does not top up a
-                    // wallet. What the purchase delivers is the removal of the meter, which the
-                    // celebration screen states directly instead of quoting a credit figure.
+                    // questionsGranted stays 0 for every subscription purchase: a subscription
+                    // adds nothing to the question balance, it removes the meter.
                     val entitlementActive = SubscriptionManager.isPremiumUser.value
                     _purchaseState.value = _purchaseState.value.copy(
                         result = PurchaseResult.Success(
@@ -881,7 +854,7 @@ class BillingManager(context: Context) {
                             } else {
                                 "Payment confirmed. Your Pro access is still being verified."
                             },
-                            creditsGranted = 0,
+                            questionsGranted = 0,
                             deliveryPending = !entitlementActive,
                         )
                     )
@@ -898,14 +871,11 @@ class BillingManager(context: Context) {
     }
 
     /**
-     * Buy a credit pack and grant `amount + bonus`.
-     *
-     * The granted total comes from [CreditCatalog], which is the same data the purchase
-     * card renders. The previous implementation derived the amount by parsing the
-     * product id, so the advertised bonus was never delivered.
+     * Buy a question pack. The server grants [QuestionPack.questions]; the balance is read
+     * back afterwards to report what actually landed.
      */
-    fun purchaseCredits(pack: CreditPack) {
-        val surface = AnalyticsManager.PaywallSurface.CreditPack
+    fun purchaseQuestionPack(pack: QuestionPack) {
+        val surface = AnalyticsManager.PaywallSurface.QuestionPack
         val activity = currentActivity()
         if (activity == null) {
             failBeforeCheckout(surface, "Couldn't open checkout. Please reopen the app and try again.")
@@ -913,23 +883,16 @@ class BillingManager(context: Context) {
         }
 
         // Resolved from the catalogue already loaded, instead of a second getOfferings on
-        // every tap. Besides the round trip, the old nested-callback shape searched only
-        // `offerings.current`, so consumables configured in their own offering — the normal
-        // arrangement — never resolved at all.
-        val pkg = _creditPackages.value[pack.productId]
+        // every tap.
+        val pkg = _questionPackages.value[pack.productId]
         if (pkg == null) {
             refreshOfferings()
-            failBeforeCheckout(surface, "That credit pack isn't available right now.")
+            failBeforeCheckout(surface, "That question pack isn't available right now.")
             return
         }
 
-        // Read on the caller's thread, which is the main thread.
-        //
-        // `walletTokens` is Compose snapshot state, and this was previously read inside
-        // `scope.launch` on Dispatchers.IO — a snapshot read from a thread with no snapshot
-        // context, which is unsupported and can observe a torn value. It is also the baseline
-        // the granted amount is computed against, so a wrong read here silently reports the
-        // wrong number of credits to somebody who just paid.
+        // Read on the caller's thread, which is the main thread: the balance is Compose
+        // snapshot state, and it is the baseline the granted amount is computed against.
         val balanceBefore = SubscriptionManager.questionsRemaining.intValue
 
         beginPurchase(surface)
@@ -943,33 +906,35 @@ class BillingManager(context: Context) {
                     AnalyticsManager.logPurchaseCompleted(
                         pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode
                     )
-                    AnalyticsManager.logTokenPurchase(
-                        pack.total, pkg.majorUnitAmount, pkg.currencyCode
+                    AnalyticsManager.logQuestionPackPurchase(
+                        pack.questions, pkg.majorUnitAmount, pkg.currencyCode
                     )
                     scope.launch {
-                        // Credits are granted server-side, so the balance has to be read back
+                        // Questions are granted server-side, so the balance has to be read back
                         // rather than added locally. `reconcilePurchases` is the call that
                         // makes the server aware of the receipt in the first place.
                         val state = BackendApiClient.refreshAccountState(reconcilePurchases = true)
                         val granted = state?.let { (it.questions - balanceBefore).coerceAtLeast(0) }
                         val result = when {
                             // A verified receipt with an unreachable backend is a success
-                            // whose effect has not landed yet, not a failure. It used to be
-                            // reported as an Error, which puts a red banner in front of
-                            // someone who has just been charged.
+                            // whose effect has not landed yet, not a failure.
                             state == null -> PurchaseResult.Success(
-                                message = "Payment confirmed. Your credits will appear as soon " +
+                                message = "Payment confirmed. Your questions will appear as soon " +
                                     "as you're back online.",
-                                creditsGranted = 0,
+                                questionsGranted = 0,
                                 deliveryPending = true,
                             )
                             granted != null && granted > 0 -> PurchaseResult.Success(
-                                message = "$granted credits added to your balance.",
-                                creditsGranted = granted,
+                                message = if (granted == 1) {
+                                    "1 question added."
+                                } else {
+                                    "$granted questions added."
+                                },
+                                questionsGranted = granted,
                             )
                             else -> PurchaseResult.Success(
-                                message = "Purchase verified. Your credit balance is up to date.",
-                                creditsGranted = 0,
+                                message = "Purchase verified. Your question balance is up to date.",
+                                questionsGranted = 0,
                             )
                         }
                         _purchaseState.value = _purchaseState.value.copy(result = result)
@@ -983,14 +948,14 @@ class BillingManager(context: Context) {
         )
     }
 
-    /** Overload kept so existing callers that only have a product id keep compiling. */
-    fun purchaseCredits(productId: String) {
-        val pack = CreditCatalog.findByProductId(productId)
+    /** Overload for callers that only have a product id. */
+    fun purchaseQuestionPack(productId: String) {
+        val pack = QuestionPacks.findByProductId(productId)
         if (pack == null) {
-            _purchaseState.value = _purchaseState.value.copy(result = PurchaseResult.Error("That credit pack isn't available right now."))
+            _purchaseState.value = _purchaseState.value.copy(result = PurchaseResult.Error("That question pack isn't available right now."))
             return
         }
-        purchaseCredits(pack)
+        purchaseQuestionPack(pack)
     }
 
     /** Turns a RevenueCat error into something worth showing a user. */

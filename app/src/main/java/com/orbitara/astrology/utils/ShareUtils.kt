@@ -453,7 +453,7 @@ object ShareUtils {
      * The plain invite: no card, just the offer and the link.
      *
      * Text rather than an image on purpose. The four cards above are shared because the
-     * user wants to show something off; this is shared because they want the credits, and
+     * user wants to show something off; this is shared because they want the free questions, and
      * a bare message goes anywhere — SMS, email, a group chat — without a picture to
      * download first.
      *

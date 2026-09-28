@@ -38,6 +38,7 @@
  */
 
 const SERVER_TIMESTAMP = Symbol('serverTimestamp');
+const DELETE_FIELD = Symbol('deleteField');
 
 /** Sentinel produced by `FieldValue.increment(n)`. */
 class Increment {
@@ -49,11 +50,8 @@ class Increment {
 const FieldValue = {
   increment: (by) => new Increment(by),
   serverTimestamp: () => SERVER_TIMESTAMP,
-  // `delete()` is unused by the code under test; present so a future caller fails loudly
-  // rather than silently writing a sentinel object into a document.
-  delete: () => {
-    throw new Error('testFirestore: FieldValue.delete() is not modelled');
-  },
+  // Removes the field, as Firestore does.
+  delete: () => DELETE_FIELD,
 };
 
 function applyValue(current, incoming, now) {
@@ -67,6 +65,10 @@ function applyValue(current, incoming, now) {
 
 function materialize(target, patch, now) {
   for (const [key, value] of Object.entries(patch)) {
+    if (value === DELETE_FIELD) {
+      delete target[key];
+      continue;
+    }
     target[key] = applyValue(target[key], value, now);
   }
   return target;
@@ -75,7 +77,7 @@ function materialize(target, patch, now) {
 /**
  * Builds a fake `firebase-admin/firestore` module plus a handle for inspecting state.
  *
- * @param {Record<string, object>} seed documents keyed by path, e.g. `{'users/u1': {credits: 150}}`
+ * @param {Record<string, object>} seed documents keyed by path, e.g. `{'users/u1': {questions: 5}}`
  */
 function createFirestoreFake(seed = {}) {
   /** @type {Map<string, object>} path → document data */

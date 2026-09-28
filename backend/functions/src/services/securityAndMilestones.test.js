@@ -1,32 +1,27 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-// The real table the endpoint calls. This used to be a hand-copied duplicate of the
-// logic in index.js, which meant the assertions below could not fail when the shipped
-// reward changed — and they didn't: the day-30 reward became a compatibility report
-// while this file went on asserting 300 credits, green the whole way. Import the
-// module the server actually uses, or the test is decoration.
+// The real table the endpoint calls. Import the module the server actually uses, or the
+// test cannot fail when the shipped reward changes.
 const { getStreakMilestoneReward } = require('../streakMilestones');
 const pricing = require('../pricing');
 
 test('streak milestone rewards match official client expectations exactly', () => {
-  assert.deepEqual(getStreakMilestoneReward(3), { kind: 'questions', questions: 1, credits: 1 });
-  assert.deepEqual(getStreakMilestoneReward(7), { kind: 'questions', questions: 3, credits: 3 });
-  assert.deepEqual(getStreakMilestoneReward(14), { kind: 'questions', questions: 5, credits: 5 });
-  assert.deepEqual(getStreakMilestoneReward(50), { kind: 'questions', questions: 15, credits: 15 });
-  assert.deepEqual(getStreakMilestoneReward(75), { kind: 'questions', questions: 25, credits: 25 });
-  assert.deepEqual(getStreakMilestoneReward(100), { kind: 'questions', questions: 35, credits: 35 });
-  assert.deepEqual(getStreakMilestoneReward(365), { kind: 'questions', questions: 100, credits: 100 });
-  assert.deepEqual(getStreakMilestoneReward(150), { kind: 'questions', questions: 8, credits: 8 });
-  assert.deepEqual(getStreakMilestoneReward(200), { kind: 'questions', questions: 35, credits: 35 });
+  assert.deepEqual(getStreakMilestoneReward(3), { kind: 'questions', questions: 1 });
+  assert.deepEqual(getStreakMilestoneReward(7), { kind: 'questions', questions: 3 });
+  assert.deepEqual(getStreakMilestoneReward(14), { kind: 'questions', questions: 5 });
+  assert.deepEqual(getStreakMilestoneReward(50), { kind: 'questions', questions: 15 });
+  assert.deepEqual(getStreakMilestoneReward(75), { kind: 'questions', questions: 25 });
+  assert.deepEqual(getStreakMilestoneReward(100), { kind: 'questions', questions: 35 });
+  assert.deepEqual(getStreakMilestoneReward(365), { kind: 'questions', questions: 100 });
+  assert.deepEqual(getStreakMilestoneReward(150), { kind: 'questions', questions: 8 });
+  assert.deepEqual(getStreakMilestoneReward(200), { kind: 'questions', questions: 35 });
 });
 
-test('day 30 pays a compatibility report instead of credits, never both', () => {
+test('day 30 pays a compatibility report instead of questions, never both', () => {
   const reward = getStreakMilestoneReward(30);
 
   assert.deepEqual(reward, { kind: 'report' }, 'day 30 is the report milestone');
-  assert.equal(reward.credits, undefined,
-    'day 30 must not also carry credits — the report replaces the old 300, it is not added to them');
   assert.equal(reward.questions, undefined,
     'day 30 must not also carry questions');
 });
@@ -52,13 +47,10 @@ test('every milestone reward is a recognised shape', () => {
     const reward = getStreakMilestoneReward(day);
     if (reward === null) continue;
 
-    assert.ok(['questions', 'credits', 'report'].includes(reward.kind), `day ${day} has unknown kind ${reward.kind}`);
+    assert.ok(['questions', 'report'].includes(reward.kind), `day ${day} has unknown kind ${reward.kind}`);
     if (reward.kind === 'questions') {
       assert.ok(Number.isInteger(reward.questions) && reward.questions > 0,
         `day ${day} must carry a positive integer question amount`);
-    } else if (reward.kind === 'credits') {
-      assert.ok(Number.isInteger(reward.credits) && reward.credits > 0,
-        `day ${day} must carry a positive integer credit amount`);
     }
   }
 });

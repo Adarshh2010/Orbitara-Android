@@ -25,6 +25,7 @@ import androidx.compose.runtime.Immutable
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -35,14 +36,13 @@ enum class MessageType {
 
     /**
      * Something the app is telling the reader about their account or the connection — out of
-     * credits, offline, a failed request. Rendered as a distinct card rather than a chat bubble.
+     * questions, offline, a failed request. Rendered as a distinct card rather than a chat bubble.
      *
      * ## Why this is its own type
      *
      * Every one of these used to be appended as a [TEXT] message from
-     * `AstrologerPersona.SENDER_ID`, which put "You don't have enough credits for another
-     * question. Your balance is 10." in the same bubble, with the same avatar and the same voice,
-     * as a reading. The astrologer appeared to be discussing the user's billing. That reads as a
+     * `AstrologerPersona.SENDER_ID`, which put the out-of-questions message in the same bubble,
+     * with the same avatar and the same voice, as a reading. The astrologer appeared to be discussing the user's billing. That reads as a
      * broken product rather than a limit, and it wastes the one moment when a clear upgrade
      * prompt is genuinely welcome.
      *
@@ -61,8 +61,10 @@ enum class MessageType {
  */
 @Serializable
 enum class SystemNoticeKind {
-    /** The wallet cannot cover another question. Offers Pro and a top-up. */
-    OUT_OF_CREDITS,
+    /** The question balance is empty. Offers Pro and a top-up. */
+    // Serialized name kept so chat histories saved by existing installs still decode.
+    @SerialName("OUT_OF_CREDITS")
+    OUT_OF_QUESTIONS,
 
     /** The feature needs a subscription. Offers Pro. */
     PREMIUM_REQUIRED,
@@ -121,7 +123,7 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
             )
         }
         return AskFailureNotice(
-            kind = SystemNoticeKind.OUT_OF_CREDITS,
+            kind = SystemNoticeKind.OUT_OF_QUESTIONS,
             text = "You've used all your questions.",
             balance = 0,
         )
@@ -197,7 +199,7 @@ data class ChatMessage(
     val followUps: List<String> = emptyList(),
     /** Set only on [MessageType.SYSTEM_NOTICE]. Decides which actions the card offers. */
     val noticeKind: SystemNoticeKind? = null,
-    /** Wallet balance to show on an [SystemNoticeKind.OUT_OF_CREDITS] card. */
+    /** Question balance to show on an [SystemNoticeKind.OUT_OF_QUESTIONS] card. */
     val noticeBalance: Int = 0,
     /** Optional heading for a non-error product notice such as a safety boundary. */
     val noticeTitle: String? = null,
@@ -454,7 +456,7 @@ class AskViewModel : ViewModel() {
         _messages.value = messageHistories[category] ?: emptyList()
     }
 
-    /** Handles only urgent, unambiguous safety cases locally and without spending credits. */
+    /** Handles only urgent, unambiguous safety cases locally and without spending a question. */
     fun submitImmediateSafetyResponseIfNeeded(questionText: String): Boolean {
         val response = immediateSafetyResponse(questionText) ?: return false
         val category = _selectedCategory.value

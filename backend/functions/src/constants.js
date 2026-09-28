@@ -1,7 +1,7 @@
 /**
  * Application-wide Configuration Constants
  *
- * Monetization model (v2 — replaces the metered-Pro credit system):
+ * Monetization model:
  *
  *   Free tier   → question packs. 5 to start, 1 per question, topped up by 
  *                 question packs. Standard model, 20 questions/day ceiling.
@@ -13,21 +13,10 @@
 
 const pricing = require('./pricing');
 
-// 20% bonus applied to all credit purchases
-const PURCHASE_BONUS_RATE = 0.20;
-
-function withBonus(amount) {
-  return amount + Math.floor(amount * PURCHASE_BONUS_RATE);
-}
-
 module.exports = {
   // Questions Configuration (free tier only)
   STARTING_QUESTIONS: 5,
   QUESTION_COST: 1,
-
-  // Bonus Configuration
-  PURCHASE_BONUS_RATE,
-  withBonus,
 
 
   // Fair-use daily ceilings. Enforced in index.js; disclosed in the paywall.
@@ -70,8 +59,7 @@ module.exports = {
   //  subscription product carries a report grant.
   // ───────────────────────────────────────────────────────────────────────────
 
-  // Question packs — the non-subscriber path. Product IDs are the live Play SKUs;
-  // the `credits_*` naming is historical and the UI always speaks in questions.
+  // Question packs — the non-subscriber path: product ID → questions granted.
   // Derived from pricing.QUESTION_PACKS so there is exactly one source of truth.
   QUESTION_PRODUCTS: new Map(
     pricing.QUESTION_PACKS.map((pack) => [pack.productId, pack.questions])

@@ -296,7 +296,7 @@ val CosmicTypography = BaseCosmicTypography.polished()
  *
  * Proportional figures are the default in both faces here, so "1" is narrower than "8". Any
  * number that animates or ticks therefore changes width as it counts, and the text around it
- * shuffles sideways — visible on the streak counter, the animated credit balance, the three
+ * shuffles sideways — visible on the streak counter, the animated question balance, the three
  * energy percentages on Home, and the countdown on the streak hero. `tnum` gives every digit
  * the same advance width so only the glyphs change.
  *

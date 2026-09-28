@@ -63,7 +63,8 @@ object YourPerson {
     private const val K_PENDING = "pending_sync"
     private const val K_CHANGES_LEFT = "changes_left"
     private const val K_NEXT_FREE = "next_free_at"
-    private const val K_CREDITS = "credits"
+    // Local cache only; the server sends the real number on every refresh.
+    private const val K_EXTRA_CHANGES = "extra_changes"
     private const val K_OWNER = "owner_uid"
     private const val K_MIGRATED = "migrated_legacy"
 
@@ -92,12 +93,12 @@ object YourPerson {
     /** When the next free change opens (epoch ms), or null when one is available now. */
     val nextFreeChangeAt: State<Long?> get() = _nextFreeChangeAt
 
-    private val _credits = mutableIntStateOf(0)
+    private val _extraChanges = mutableIntStateOf(0)
     /** Bought changes not yet spent. */
-    val credits: State<Int> get() = _credits
+    val extraChanges: State<Int> get() = _extraChanges
 
     /** True when a change can go through without the paywall, as far as the app knows. */
-    val canChangeNow: Boolean get() = _changesLeft.intValue > 0 || _credits.intValue > 0
+    val canChangeNow: Boolean get() = _changesLeft.intValue > 0 || _extraChanges.intValue > 0
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -116,7 +117,7 @@ object YourPerson {
                     _current.value = readPerson(p)
                     _changesLeft.intValue = p.getInt(K_CHANGES_LEFT, MAX_FREE_CHANGES).coerceIn(0, MAX_FREE_CHANGES)
                     _nextFreeChangeAt.value = p.getLong(K_NEXT_FREE, 0L).takeIf { it > 0L }
-                    _credits.intValue = p.getInt(K_CREDITS, 0).coerceAtLeast(0)
+                    _extraChanges.intValue = p.getInt(K_EXTRA_CHANGES, 0).coerceAtLeast(0)
                     loaded = true
                 }
             }
@@ -209,7 +210,7 @@ object YourPerson {
     }
 
     /**
-     * Pulls the server's view: the person, changes left, next free change and credits. A
+     * Pulls the server's view: the person, changes left, next free change and extra changes. A
      * person saved offline, or migrated from the old storage, is sent up as the first set.
      */
     suspend fun refresh(context: Context) {
@@ -240,7 +241,7 @@ object YourPerson {
         }
     }
 
-    /** For the partner-change purchase: re-read credits once the server has reconciled. */
+    /** For the partner-change purchase: re-read extra changes once the server has reconciled. */
     fun refreshAsync(context: Context) {
         val app = context.applicationContext
         scope.launch { refresh(app) }
@@ -268,14 +269,14 @@ object YourPerson {
     private suspend fun clearLocal(app: Context) {
         prefs(app).edit()
             .remove(K_NAME).remove(K_DAY).remove(K_MONTH).remove(K_YEAR)
-            .remove(K_PENDING).remove(K_CHANGES_LEFT).remove(K_NEXT_FREE).remove(K_CREDITS)
+            .remove(K_PENDING).remove(K_CHANGES_LEFT).remove(K_NEXT_FREE).remove(K_EXTRA_CHANGES)
             .remove(K_OWNER)
             .apply()
         withContext(Dispatchers.Main) {
             _current.value = null
             _changesLeft.intValue = MAX_FREE_CHANGES
             _nextFreeChangeAt.value = null
-            _credits.intValue = 0
+            _extraChanges.intValue = 0
         }
     }
 
@@ -290,16 +291,16 @@ object YourPerson {
         val left = json.optInt("changesLeft", _changesLeft.intValue).coerceIn(0, MAX_FREE_CHANGES)
         val next = if (json.isNull("nextFreeChangeAt")) null
             else json.optLong("nextFreeChangeAt", 0L).takeIf { it > 0L }
-        val credits = json.optInt("credits", _credits.intValue).coerceAtLeast(0)
+        val extra = json.optInt("extraChanges", _extraChanges.intValue).coerceAtLeast(0)
         prefs(app).edit()
             .putInt(K_CHANGES_LEFT, left)
             .putLong(K_NEXT_FREE, next ?: 0L)
-            .putInt(K_CREDITS, credits)
+            .putInt(K_EXTRA_CHANGES, extra)
             .apply()
         withContext(Dispatchers.Main) {
             _changesLeft.intValue = left
             _nextFreeChangeAt.value = next
-            _credits.intValue = credits
+            _extraChanges.intValue = extra
         }
     }
 

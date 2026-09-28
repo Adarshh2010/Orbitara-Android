@@ -171,7 +171,7 @@ class StreakManagerTest {
     }
 
     @Test
-    fun `later streak milestones unlock content without minting local credits`() {
+    fun `later streak milestones unlock content without minting local questions`() {
         val milestone = StreakManager.milestoneFor(100)
         assertNotNull(milestone)
         assertEquals(35, milestone!!.questions)
@@ -182,7 +182,7 @@ class StreakManagerTest {
         assertTrue(StreakManager.claimMilestone(mockContext, 100))
         // The 35 questions are granted by the server, which verifies the streak against the
         // days it has recorded, and arrive with the account state it returns. Nothing is
-        // credited locally in advance.
+        // granted locally in advance.
         assertEquals(5, SubscriptionManager.questionsRemaining.intValue)
     }
 

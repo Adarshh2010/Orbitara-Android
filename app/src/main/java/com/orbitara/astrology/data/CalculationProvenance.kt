@@ -253,7 +253,7 @@ object CalculationProvenance {
             question = "What happens to my birth details?",
             answer = "They are used to compute your chart and to personalise your readings. " +
                 "They are stored on your device, and if you sign in they are backed up to your " +
-                "own account so you keep them when you change phone. Your credits and " +
+                "own account so you keep them when you change phone. Your questions and " +
                 "subscription live on the server and cannot be edited from the app, which is " +
                 "what stops anyone else editing them either.",
         ),

@@ -159,7 +159,7 @@ object CloudBackupManager {
                 .await()
 
             // Also keep root users/{uid} document updated with identity & stats so the
-            // dashboard / console displays email, name, streak, pro, and credits like Supabase.
+            // dashboard / console displays email, name, streak, pro, and questions like Supabase.
             val rootDocData = hashMapOf<String, Any>(
                 "uid" to user.uid,
                 "userId" to user.uid,
@@ -269,7 +269,7 @@ object CloudBackupManager {
                 val unlockedList = (doc.get("unlockedMilestones") as? List<*>)?.mapNotNull { (it as? Long)?.toInt() ?: (it as? Int) }
                 if (!unlockedList.isNullOrEmpty()) {
                     // Restore the unlocked set only — no payout. Client-writable backup
-                    // data must never grant credits.
+                    // data must never grant questions.
                     StreakManager.markMilestonesUnlocked(context, unlockedList)
                 }
 

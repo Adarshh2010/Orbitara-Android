@@ -738,7 +738,7 @@ fun ProfileScreen(
                         enabled = !SubscriptionManager.hasNatalChartAccess,
                         onClick = { SubscriptionManager.showNatalChartUnlock.value = true },
                     )
-                    val unusedCompatibility = SubscriptionManager.compatibilityExtraCredits.intValue
+                    val unusedCompatibility = SubscriptionManager.compatibilityReportsPurchased.intValue
                     if (unusedCompatibility > 0) {
                         ProfileRow(
                             title = "Compatibility reports",

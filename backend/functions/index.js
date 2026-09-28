@@ -55,15 +55,11 @@ exports.pruneOldHoroscopes = onSchedule({
  * correct even when the user does not open the app (which triggers
  * /sync-purchases) and when RevenueCat's webhook is delayed or missed.
  *
- * Under the current monetization model Pro is unmetered — no credits are
- * granted per billing period. This cron persists the plan identifier that
+ * Pro is unmetered — no questions are granted per billing period. This cron persists the plan identifier that
  * budgetService uses to derive the monthly model-spend ceiling, and catches
  * expirations that neither the webhook nor the client reported.
- *
- * The export name is kept as `dailyCreditRenewal` for deployment stability;
- * renaming a Cloud Function export requires deleting and recreating it.
  */
-exports.dailyCreditRenewal = onSchedule({
+exports.dailyEntitlementReconciliation = onSchedule({
   schedule: '0 1 * * *',
   timeZone: 'UTC',
   region: 'us-central1',

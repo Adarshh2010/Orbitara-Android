@@ -169,7 +169,7 @@ sealed class AppError(
     
     data class InsufficientTokens(val required: Int, val available: Int) : AppError(
         title = "You've used your questions for now.",
-        message = "You need $required credits but have $available. Upgrade to Pro or earn more.",
+        message = "You need $required ${if (required == 1) "question" else "questions"} but have $available. Upgrade to Pro or add questions.",
         actionText = "See options",
         isRetryable = false
     )

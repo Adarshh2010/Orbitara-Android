@@ -119,22 +119,22 @@ test('the window is rolling: a change older than 15 days frees a slot', async ()
   });
   const r = await partners.setPartner(UID, DEV, NOW);
   assert.equal(r.ok, true);
-  assert.equal(r.usedCredit, false);
+  assert.equal(r.usedExtraChange, false);
   assert.equal(r.changesLeft, 0);
   assert.equal(r.nextFreeChangeAt, NOW - 10 * DAY + partners.WINDOW_MS);
 });
 
-test('with no free change left, a bought credit is spent once', async () => {
+test('with no free change left, a bought extra change is spent once', async () => {
   const { fake, partners } = harness({
     partner: { ...CAL, setAt: NOW - DAY },
     partnerChanges: [NOW - 2 * DAY, NOW - DAY],
-    partnerChangeCredits: 1,
+    partnerExtraChanges: 1,
   });
   const r = await partners.setPartner(UID, DEV, NOW);
   assert.equal(r.ok, true);
-  assert.equal(r.usedCredit, true);
-  assert.equal(r.credits, 0);
-  assert.equal(fake.read(USER).partnerChangeCredits, 0);
+  assert.equal(r.usedExtraChange, true);
+  assert.equal(r.extraChanges, 0);
+  assert.equal(fake.read(USER).partnerExtraChanges, 0);
   assert.equal(fake.read(USER).partner.name, 'Dev');
 
   const again = await partners.setPartner(UID, ANA, NOW + 60 * 1000);
@@ -142,27 +142,27 @@ test('with no free change left, a bought credit is spent once', async () => {
   assert.equal(again.error, 'change_limit');
 });
 
-test('GET state reports the person, changes left, next free time and credits', async () => {
+test('GET state reports the person, changes left, next free time and extra changes', async () => {
   const { partners } = harness({
     partner: { ...BEN, setAt: NOW - DAY },
     partnerChanges: [NOW - 3 * DAY, NOW - DAY, NOW - 40 * DAY],
-    partnerChangeCredits: 2,
+    partnerExtraChanges: 2,
   });
   const s = await partners.getPartnerState(UID, NOW);
   assert.equal(s.partner.name, 'Ben');
   assert.equal(s.partner.year, 1993);
   assert.equal(s.changesLeft, 0);
   assert.equal(s.nextFreeChangeAt, NOW - 3 * DAY + partners.WINDOW_MS);
-  assert.equal(s.credits, 2);
+  assert.equal(s.extraChanges, 2);
 
   const empty = await (async () => {
     const h = harness();
     return h.partners.getPartnerState(UID, NOW);
   })();
-  assert.deepEqual(empty, { partner: null, changesLeft: 2, nextFreeChangeAt: null, credits: 0 });
+  assert.deepEqual(empty, { partner: null, changesLeft: 2, nextFreeChangeAt: null, extraChanges: 0 });
 });
 
-test('a partner-change purchase grants one credit, once per transaction', async () => {
+test('a partner-change purchase grants one extra change, once per transaction', async () => {
   const { fake, subscriptions } = harness({ compatibilityReportsRemaining: 0, compatibilityUsed: 0 });
   const realFetch = global.fetch;
   const hadSecret = Object.prototype.hasOwnProperty.call(process.env, 'REVENUECAT_SECRET_KEY');
@@ -188,7 +188,7 @@ test('a partner-change purchase grants one credit, once per transaction', async 
     if (hadSecret) process.env.REVENUECAT_SECRET_KEY = realSecret;
     else delete process.env.REVENUECAT_SECRET_KEY;
   }
-  assert.equal(fake.read(USER).partnerChangeCredits, 2);
+  assert.equal(fake.read(USER).partnerExtraChanges, 2);
   assert.equal(fake.read(USER).compatibilityReportsRemaining, 0, 'not a compatibility report');
   assert.ok(fake.exists(`${USER}/ledger/purchase_${PARTNER_CHANGE_PRODUCT}_txn_P1`));
 });

@@ -156,7 +156,6 @@ function account(uid, fields = {}) {
   return {
     [`users/${uid}`]: {
       questions: 5,
-      credits: 5,
       isPremium: false,
       compatibilityReportsRemaining: 0,
       compatibilityUsed: 0,
@@ -209,7 +208,7 @@ test('unknown routes and oversized or malformed bodies return JSON errors', asyn
 // ── Exploit 1: timezone offset minted daily free questions ──────────────────
 
 test('an out-of-range timezone offset cannot mint extra daily free questions', async (t) => {
-  const api = await boot(account(UID, { questions: 0, credits: 0 }));
+  const api = await boot(account(UID, { questions: 0 }));
   t.after(api.close);
 
   for (const offset of ['1440', '2880', '4320', '100000']) {
@@ -225,7 +224,7 @@ test('an out-of-range timezone offset cannot mint extra daily free questions', a
 test('switching between valid offsets never moves the free-question day backwards', async (t) => {
   // Seeded as if the user already received tomorrow's (UTC+14) question.
   const tomorrow = new Date(Date.now() + 14 * 3600 * 1000).toISOString().slice(0, 10);
-  const api = await boot(account(UID, { questions: 0, credits: 0, lastDailyFreeQuestionDate: tomorrow }));
+  const api = await boot(account(UID, { questions: 0, lastDailyFreeQuestionDate: tomorrow }));
   t.after(api.close);
 
   for (const offset of ['-720', '0', '840']) {
@@ -373,7 +372,7 @@ test('accounts older than server tracking are seeded from account age, capped by
 });
 
 test('streak restore charges at most once per day whatever key the client sends', async (t) => {
-  const api = await boot(account(UID, { questions: 10, credits: 10 }));
+  const api = await boot(account(UID, { questions: 10 }));
   t.after(api.close);
 
   await api.call('POST', '/streak/restore', { body: { streakDays: 12, requestId: 'aaaaaaaaaaaa' } });

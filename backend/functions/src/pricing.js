@@ -180,8 +180,8 @@ const PRO_DAILY_EPHEMERIS_CAP = 400;
  *   1. It is a lifetime count per account, not a daily one — it cannot recur.
  *   2. It is capped at the `free` output class (700 tokens), not `deep` (1400).
  *   3. It only upgrades the model on readings the user is *already* spending
- *      credits for, so it opens no new abuse surface — a throwaway account still
- *      has to hold credits to ask anything at all, and the credit wallet is the
+ *      a question for, so it opens no new abuse surface — a throwaway account still
+ *      has to hold questions to ask anything at all, and the question balance is the
  *      thing that bounds free usage. The allowance changes quality, not quantity.
  *
  * `welcomeAllowanceCostUsd()` states the total worst-case exposure per account so
@@ -253,9 +253,8 @@ function worstCaseCallCost(modelId, responseClass = 'standard') {
  * contrast is the point — packs capture revenue from subscription-averse users and
  * simultaneously make Pro read as the obvious choice.
  *
- * `productId` values are the live Play Console SKUs and must not be renamed; the
- * `credits_*` naming is historical. Everything the user sees is expressed in
- * questions, because "360 credits" requires arithmetic and "12 questions" does not.
+ * `productId` values are the Play Console product IDs; each pack grants exactly
+ * `questions` questions.
  *
  * COGS is negligible here (free tier runs on STANDARD_MODEL at well under a cent a
  * call), so these are effectively pure margin.
@@ -263,13 +262,13 @@ function worstCaseCallCost(modelId, responseClass = 'standard') {
 const QUESTION_COST = 1;
 
 const QUESTION_PACKS = [
-  { productId: 'credits_100', questions: 4, priceUsd: 2.99, label: 'Starter' },
-  { productId: 'credits_300', questions: 12, priceUsd: 6.99, label: 'Seeker' },
-  { productId: 'credits_500', questions: 20, priceUsd: 9.99, label: 'Devoted', popular: true },
-  { productId: 'credits_1000', questions: 40, priceUsd: 16.99, label: 'Luminary' },
+  { productId: 'orbitara_questions_4', questions: 4, priceUsd: 2.99, label: 'Starter' },
+  { productId: 'orbitara_questions_12', questions: 12, priceUsd: 6.99, label: 'Seeker' },
+  { productId: 'orbitara_questions_20', questions: 20, priceUsd: 9.99, label: 'Devoted', popular: true },
+  { productId: 'orbitara_questions_40', questions: 40, priceUsd: 16.99, label: 'Luminary' },
 ];
 
-/** Public shape for the question-pack page: questions, not credits. */
+/** Public shape for the question-pack page. */
 function questionPackCatalog() {
   return QUESTION_PACKS.map((pack) => {
     const questions = pack.questions;

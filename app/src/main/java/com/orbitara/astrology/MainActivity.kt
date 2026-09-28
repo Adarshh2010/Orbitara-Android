@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
         }
 
         // Referrals. Ordered after SubscriptionManager because a reward granted during the
-        // install-referrer read is credited through it, and a grant before its wallet has
+        // install-referrer read is granted through it, and a grant before its balance has
         // been loaded from disk would be overwritten by the load.
         try {
             com.orbitara.astrology.data.ReferralManager.initialize(this)

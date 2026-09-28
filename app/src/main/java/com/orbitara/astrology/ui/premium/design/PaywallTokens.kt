@@ -152,7 +152,7 @@ data class PaywallPalette(
             onAccent = Color(0xFFFFFFFF),
         )
 
-        val Credits = PaywallPalette(
+        val Questions = PaywallPalette(
             accent = Color(0xFF6888B0),
             glow = Color(0x336888B0),
             onAccent = Color(0xFFFFFFFF),

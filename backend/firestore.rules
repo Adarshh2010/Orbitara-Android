@@ -67,7 +67,7 @@ service cloud.firestore {
       allow create, update: if isOwner(userId) && onlyClientWritableUserKeys()
         && validClientUserFields(userId);
       // Account deletion must be processed authoritatively through DELETE /account-data
-      // to recursively clean up subcollections, ledger, and Auth without credit reset loops.
+      // to recursively clean up subcollections, ledger, and Auth without balance reset loops.
       allow delete: if false;
 
       // New Immutable Ledger 

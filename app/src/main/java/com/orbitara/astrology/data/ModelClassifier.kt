@@ -2,7 +2,7 @@ package com.orbitara.astrology.data
 
 enum class ModelTier {
     FAST_CHAT,     // Claude Haiku 4.5 — free/ad tier
-    DEEP_REASONING // Claude Sonnet 4.6 — premium unmetered + paid credits
+    DEEP_REASONING // Claude Sonnet 4.6 — premium unmetered + paid questions
 }
 
 /**
@@ -10,7 +10,7 @@ enum class ModelTier {
  * Classifies user requests and assigns cost-appropriate models within the 70% margin constraint.
  *
  * **Economics**: Free/ad tier must route to Haiku 4.5 ($1/$5 per 1M) to stay above margin.
- * Premium users and paid credit spenders get Sonnet 4.6 for deep questions.
+ * Premium users and question pack buyers get Sonnet 4.6 for deep questions.
  */
 object ModelClassifier {
 

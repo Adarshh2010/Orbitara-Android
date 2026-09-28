@@ -255,7 +255,7 @@ fun StreakRoadmapScreen(
                 unlockedMilestones = streakState.unlockedMilestones,
                 onClaim = { milestone ->
                     haptic.play(HapticFeedbackType.Success)
-                    // The credit amount is not passed in: StreakManager looks it up from
+                    // The question amount is not passed in: StreakManager looks it up from
                     // the same table this card rendered, so what was advertised is what
                     // gets granted.
                     StreakManager.claimMilestone(context, milestone.day)

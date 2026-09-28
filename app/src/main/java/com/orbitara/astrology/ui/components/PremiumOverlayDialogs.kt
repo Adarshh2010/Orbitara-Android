@@ -8,7 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
 import com.orbitara.astrology.data.SubscriptionManager
-import com.orbitara.astrology.ui.premium.BuyCreditsScreen
+import com.orbitara.astrology.ui.premium.BuyQuestionsScreen
 import com.orbitara.astrology.ui.premium.CompatibilityReportPaywall
 import com.orbitara.astrology.ui.premium.NatalChartUnlockScreen
 import com.orbitara.astrology.ui.premium.PremiumScreen
@@ -24,22 +24,22 @@ fun PremiumOverlayDialogs() {
     val showForecast2027 by SubscriptionManager.showForecast2027Paywall
     val showCelebration by SubscriptionManager.showProCelebrationScreen
 
-    var showCreditsScreen by remember { mutableStateOf(false) }
+    var showQuestionsScreen by remember { mutableStateOf(false) }
 
     LaunchedEffect(showWallet) {
         if (showWallet) {
-            showCreditsScreen = true
+            showQuestionsScreen = true
             SubscriptionManager.showWalletDialog.value = false
         }
     }
 
-    val hasActiveOverlay = showCelebration || showForecast2027 || showCompatibility || showNatalUnlock || showCreditsScreen || showPaywall
+    val hasActiveOverlay = showCelebration || showForecast2027 || showCompatibility || showNatalUnlock || showQuestionsScreen || showPaywall
 
     // Master BackHandler: cleanly dismisses the topmost active overlay without altering tab history
     BackHandler(enabled = hasActiveOverlay) {
         when {
             showCelebration -> SubscriptionManager.showProCelebrationScreen.value = false
-            showCreditsScreen -> showCreditsScreen = false
+            showQuestionsScreen -> showQuestionsScreen = false
             showForecast2027 -> SubscriptionManager.showForecast2027Paywall.value = false
             showCompatibility -> SubscriptionManager.showCompatibilityPaywall.value = false
             showNatalUnlock -> SubscriptionManager.showNatalChartUnlock.value = false
@@ -63,7 +63,7 @@ fun PremiumOverlayDialogs() {
 
     // Question Packs Screen (zIndex 104)
     AnimatedVisibility(
-        visible = showCreditsScreen,
+        visible = showQuestionsScreen,
         enter = slideInVertically(initialOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f)) + fadeIn(animationSpec = tween(200)),
         exit = slideOutVertically(targetOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 400f)) + fadeOut(animationSpec = tween(200)),
         modifier = Modifier
@@ -71,10 +71,10 @@ fun PremiumOverlayDialogs() {
             .zIndex(104f)
             .blockTouchesBelow()
     ) {
-        BuyCreditsScreen(
-            onDismiss = { showCreditsScreen = false },
+        BuyQuestionsScreen(
+            onDismiss = { showQuestionsScreen = false },
             onSeePro = {
-                showCreditsScreen = false
+                showQuestionsScreen = false
                 SubscriptionManager.showPaywallDialog.value = true
             }
         )

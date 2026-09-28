@@ -156,7 +156,6 @@ test('the free welcome grant buys a usable number of questions', () => {
 });
 
 test('the app is completely ad-free with zero ad units', () => {
-  assert.equal(constants.REWARDED_AD_CREDITS, undefined);
   assert.equal(constants.MAX_REWARDED_ADS_PER_DAY, undefined);
 });
 

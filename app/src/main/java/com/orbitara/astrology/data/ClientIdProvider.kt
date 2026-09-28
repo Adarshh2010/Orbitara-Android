@@ -14,7 +14,7 @@ import java.util.UUID
  *
  * This is deliberately *not* a security token — it is self-asserted and a hostile
  * client can change it. Access is gated by the backend API key, and spend is bounded
- * by the credit system. This value exists to make throttling fair, nothing more, so
+ * by the question balance. This value exists to make throttling fair, nothing more, so
  * it carries no secret and needs no protection.
  *
  * Prefers the Firebase uid so the same person is recognised across a reinstall, and

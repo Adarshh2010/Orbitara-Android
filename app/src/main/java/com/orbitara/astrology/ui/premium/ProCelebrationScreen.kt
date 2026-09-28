@@ -240,10 +240,8 @@ fun ProCelebrationScreen(
 
                 // ── The Meter Is Off Card ──
                 //
-                // This card used to read "+$creditsGranted CREDITS ADDED TO WALLET". A
-                // subscription grants no credits, so that sentence was false the moment Pro
-                // became unmetered. What the purchase actually bought is the removal of the
-                // balance the user had been watching, and that is a better thing to say anyway.
+                // A subscription adds nothing to the question balance; what it buys is the
+                // removal of the meter, so that is what this card says.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

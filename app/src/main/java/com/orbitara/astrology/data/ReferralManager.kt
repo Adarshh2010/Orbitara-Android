@@ -17,14 +17,14 @@ import kotlinx.coroutines.tasks.await
 import java.security.MessageDigest
 
 /**
- * The referral loop: one user hands out a link, both sides get credits.
+ * The referral loop: one user hands out a link, both sides get free questions.
  *
- * Credits are the right currency for this because they already exist. A referral that paid
- * out in free premium days would need a new entitlement path through RevenueCat and would
- * hand away the subscription this app is trying to sell; credits are the thing a free user
- * runs out of, they are already granted, spent and persisted by [SubscriptionManager], and
- * running out of them is the exact moment the paywall appears. Rewarding with credits
- * therefore buys engagement now and costs only inference later.
+ * Questions are the right reward because they already exist. A referral that paid out in
+ * free premium days would need a new entitlement path through RevenueCat and would hand away
+ * the subscription this app is trying to sell; questions are the thing a free user runs out
+ * of, they are already granted, spent and persisted by [SubscriptionManager], and running out
+ * of them is the exact moment the paywall appears. Rewarding with questions therefore buys
+ * engagement now and costs only inference later.
  *
  * ### How the two sides find each other
  *
@@ -73,20 +73,19 @@ object ReferralManager {
     private const val FIELD_CREATED_AT = "createdAt"
 
     /**
-     * Credits paid to each side, equal on purpose.
+     * Questions granted to each side, equal on purpose.
      *
-     * Three questions' worth at [SubscriptionManager.QUESTION_COST]. Symmetric rewards are
-     * what make the offer describable in one line — "you both get three free questions" —
-     * and a sentence a user can repeat is the entire mechanism here.
+     * Symmetric rewards are what make the offer describable in one line — "you both get three
+     * free questions" — and a sentence a user can repeat is the entire mechanism here.
      */
-    const val REWARD_CREDITS = 90
+    const val REWARD_QUESTIONS = 3
 
     /** Referrals a single account can be paid for. Bounds farming; nobody honest reaches it. */
     private const val MAX_REWARDED_REFERRALS = 25
 
     /** Reward expressed the way the invite screen says it out loud. */
     val rewardQuestions: Int
-        get() = REWARD_CREDITS / 30
+        get() = REWARD_QUESTIONS
 
     /**
      * Codes read aloud and retyped, so the alphabet drops the characters that get confused
@@ -109,7 +108,7 @@ object ReferralManager {
      * a restart, but the settlement itself is two Firestore reads — running them each time
      * the user glances at another app and comes back would be a network call for nothing.
      * Once per account per process is the right cadence: new referrals are collected on the
-     * next launch, which is also when the credits are of any use.
+     * next launch, which is also when the questions are of any use.
      */
     @Volatile
     private var settledUid: String? = null
@@ -332,9 +331,9 @@ object ReferralManager {
     // ── Referee side ─────────────────────────────────────────────────────────
 
     /**
-     * Turns a captured code into credits, once the user has an account to attach it to.
+     * Turns a captured code into free questions, once the user has an account to attach it to.
      *
-     * The local `redeemed` flag is set before the credits are granted and never cleared, so
+     * The local `redeemed` flag is set before the questions are granted and never cleared, so
      * the worst case of a crash mid-redemption is one lost reward rather than an endless
      * one. The server pays the referrer once this user answers a first question.
      */
@@ -345,7 +344,7 @@ object ReferralManager {
         auth.currentUser ?: return // Try again once they sign in.
 
         // Redemption is server-only. The fallback that wrote the referral document directly
-        // and credited the local wallet let an app pay itself for a referral the server never
+        // and granted to the local balance let an app pay itself for a referral the server never
         // saw; Firestore rules now refuse that write.
         when (BackendApiClient.claimReferral(code)) {
             BackendApiClient.ReferralClaimOutcome.Redeemed -> {
@@ -369,7 +368,7 @@ object ReferralManager {
     /** Pulls the account state so a referral payout the server made shows in the wallet. */
     private suspend fun collectEarnedRewards(context: Context) {
         // Referrers are paid by the server when their referee answers a first question, and
-        // the payment arrives with the next account-state refresh. Nothing is credited here.
+        // the payment arrives with the next account-state refresh. Nothing is granted here.
         if (auth.currentUser == null) return
         runCatching { BackendApiClient.refreshAccountState() }
     }

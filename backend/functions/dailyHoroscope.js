@@ -34,7 +34,7 @@
  * timeline already are, and costs nothing to render. Shared text is shared; personal text is
  * local. Nothing in between needs a per-user API call.
  *
- * This endpoint is also unmetered: it does not spend credits and does not draw on the
+ * This endpoint is also unmetered: it does not spend questions and does not draw on the
  * per-user ephemeris quota, because serving it costs nothing per user. Charging for a
  * Firestore read would be charging for the cache.
  */
@@ -356,7 +356,7 @@ function calculateSiderealPlanets(dateId) {
  * Written to Firestore before it is used so that the twelve generations triggered by the
  * scheduler — or by twelve unlucky users at midnight — make one ephemeris call between them
  * rather than twelve. Falls back to pure astronomical calculation if the remote provider
- * is unreachable or out of credits.
+ * is unreachable or has run out of quota.
  */
 async function transitSnapshot(dateId, deps) {
   const ref = deps.db.collection('dailyTransits').doc(dateId);
@@ -948,7 +948,7 @@ async function pruneSharedHoroscopes(deps) {
  * GET /horoscope/daily?sign=taurus&date=2026-08-11
  *
  * Authenticated and rate-limited like every other route, but not metered: it spends no
- * credits and no ephemeris quota, because after the first reader of a sign it is a single
+ * questions and no ephemeris quota, because after the first reader of a sign it is a single
  * document read. The date comes from the client so that every timezone can ask for its own
  * "today" and "tomorrow"; [isServableDate] is what stops that from being an open invitation
  * to generate arbitrary dates.

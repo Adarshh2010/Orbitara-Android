@@ -174,7 +174,7 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
 
     val person by YourPerson.current
     val changesLeft by YourPerson.changesLeft
-    val credits by YourPerson.credits
+    val extraChanges by YourPerson.extraChanges
     val nextFree by YourPerson.nextFreeChangeAt
 
     var editing by remember { mutableStateOf(YourPerson.current.value == null) }
@@ -334,7 +334,7 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
                         moon = theirChart?.moon?.sign,
                         userSun = userSun,
                         changesLeft = changesLeft,
-                        credits = credits,
+                        extraChanges = extraChanges,
                         nextFree = nextFree,
                     )
                 }
@@ -359,7 +359,7 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
                 c = c,
                 name = person?.name ?: "",
                 changesLeft = changesLeft,
-                credits = credits,
+                extraChanges = extraChanges,
                 onKeep = { showConfirm = false },
                 onChange = {
                     showConfirm = false
@@ -509,7 +509,7 @@ private fun SavedBody(
     moon: String?,
     userSun: String?,
     changesLeft: Int,
-    credits: Int,
+    extraChanges: Int,
     nextFree: Long?,
 ) {
     TodayEyebrow("Your person")
@@ -564,10 +564,10 @@ private fun SavedBody(
         else -> "No free changes left in these ${YourPerson.WINDOW_DAYS} days."
     }
     Text(windowLine, style = TodayCaption, color = c.inkMuted)
-    if (credits > 0) {
+    if (extraChanges > 0) {
         Spacer(Modifier.height(4.dp))
         Text(
-            text = if (credits == 1) "You also have one extra change ready." else "You also have $credits extra changes ready.",
+            text = if (extraChanges == 1) "You also have one extra change ready." else "You also have $extraChanges extra changes ready.",
             style = TodayCaption,
             color = c.inkMuted,
         )
@@ -596,7 +596,7 @@ private fun ChangeConfirmDialog(
     c: TodayColors,
     name: String,
     changesLeft: Int,
-    credits: Int,
+    extraChanges: Int,
     onKeep: () -> Unit,
     onChange: () -> Unit,
 ) {
@@ -621,7 +621,7 @@ private fun ChangeConfirmDialog(
                 changesLeft >= YourPerson.MAX_FREE_CHANGES ->
                     "You can change your person twice in any ${YourPerson.WINDOW_DAYS} days."
                 changesLeft == 1 -> "This would be your last free change for a little while."
-                credits > 0 -> "This uses the extra change you bought."
+                extraChanges > 0 -> "This uses the extra change you bought."
                 else -> ""
             }
             Text(

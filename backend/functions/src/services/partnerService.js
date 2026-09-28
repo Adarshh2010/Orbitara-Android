@@ -5,7 +5,7 @@ const { initializeUserDocSafe } = require('./questionService');
  * "Your person": the one partner a user keeps in the app for love questions.
  *
  * Stored on the user document as `partner = { name, day, month, year, setAt }`, with
- * `partnerChanges` (epoch-ms timestamps of real changes) and `partnerChangeCredits`
+ * `partnerChanges` (epoch-ms timestamps of real changes) and `partnerExtraChanges`
  * (bought through the `orbitara_partner_change` consumable, granted in
  * subscriptionService's reconciliation).
  *
@@ -14,7 +14,7 @@ const { initializeUserDocSafe } = require('./questionService');
  *  - saving the same person again is never a change;
  *  - a real change is free while fewer than MAX_FREE_CHANGES happened in the last
  *    WINDOW_MS (rolling);
- *  - otherwise one partnerChangeCredit is spent, in the same transaction;
+ *  - otherwise one bought extra change is spent, in the same transaction;
  *  - otherwise the change is refused with `change_limit` and the moment the next free
  *    change opens.
  */
@@ -110,8 +110,8 @@ function changeWindow(changes, nowMs) {
   return { recent, changesLeft, nextFreeChangeAt };
 }
 
-function credits(data) {
-  const n = Number(data && data.partnerChangeCredits);
+function extraChanges(data) {
+  const n = Number(data && data.partnerExtraChanges);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
 
@@ -133,7 +133,7 @@ function stateOf(data, nowMs) {
     partner: publicPartner(data && data.partner),
     changesLeft,
     nextFreeChangeAt,
-    credits: credits(data),
+    extraChanges: extraChanges(data),
   };
 }
 
@@ -145,7 +145,7 @@ async function getPartnerState(uid, nowMs = Date.now()) {
 }
 
 /**
- * POST /partner. Returns `{ ok: true, changed, usedCredit, ...state }`, or
+ * POST /partner. Returns `{ ok: true, changed, usedExtraChange, ...state }`, or
  * `{ ok: false, error: 'change_limit', nextFreeChangeAt, ...state }`.
  * Throws only on storage failure. Input must already be validated.
  */
@@ -157,7 +157,7 @@ async function setPartner(uid, input, nowMs = Date.now()) {
     const data = (await initializeUserDocSafe(t, userRef)) || {};
     const existing = publicPartner(data.partner);
     const window = changeWindow(data.partnerChanges, nowMs);
-    const available = credits(data);
+    const available = extraChanges(data);
     const nextPartner = { ...input, setAt: nowMs };
 
     // First person: always allowed, never counted.
@@ -168,8 +168,8 @@ async function setPartner(uid, input, nowMs = Date.now()) {
         updatedAt: FieldValue.serverTimestamp(),
       });
       return {
-        ok: true, changed: false, usedCredit: false,
-        ...stateOf({ partner: nextPartner, partnerChanges: window.recent, partnerChangeCredits: available }, nowMs),
+        ok: true, changed: false, usedExtraChange: false,
+        ...stateOf({ partner: nextPartner, partnerChanges: window.recent, partnerExtraChanges: available }, nowMs),
       };
     }
 
@@ -180,8 +180,8 @@ async function setPartner(uid, input, nowMs = Date.now()) {
         t.update(userRef, { partner: kept, updatedAt: FieldValue.serverTimestamp() });
       }
       return {
-        ok: true, changed: false, usedCredit: false,
-        ...stateOf({ partner: kept, partnerChanges: window.recent, partnerChangeCredits: available }, nowMs),
+        ok: true, changed: false, usedExtraChange: false,
+        ...stateOf({ partner: kept, partnerChanges: window.recent, partnerExtraChanges: available }, nowMs),
       };
     }
 
@@ -193,8 +193,8 @@ async function setPartner(uid, input, nowMs = Date.now()) {
         updatedAt: FieldValue.serverTimestamp(),
       });
       return {
-        ok: true, changed: true, usedCredit: false,
-        ...stateOf({ partner: nextPartner, partnerChanges: changes, partnerChangeCredits: available }, nowMs),
+        ok: true, changed: true, usedExtraChange: false,
+        ...stateOf({ partner: nextPartner, partnerChanges: changes, partnerExtraChanges: available }, nowMs),
       };
     }
 
@@ -203,12 +203,12 @@ async function setPartner(uid, input, nowMs = Date.now()) {
       t.update(userRef, {
         partner: nextPartner,
         partnerChanges: window.recent,
-        partnerChangeCredits: FieldValue.increment(-1),
+        partnerExtraChanges: FieldValue.increment(-1),
         updatedAt: FieldValue.serverTimestamp(),
       });
       return {
-        ok: true, changed: true, usedCredit: true,
-        ...stateOf({ partner: nextPartner, partnerChanges: window.recent, partnerChangeCredits: available - 1 }, nowMs),
+        ok: true, changed: true, usedExtraChange: true,
+        ...stateOf({ partner: nextPartner, partnerChanges: window.recent, partnerExtraChanges: available - 1 }, nowMs),
       };
     }
 

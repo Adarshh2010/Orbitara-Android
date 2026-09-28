@@ -782,19 +782,19 @@ private fun TarotCard(
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  CREDITS
+//  QUESTIONS
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * The credit balance, as the thing being topped up.
+ * The question balance, as the thing being topped up.
  *
- * Credits are a utility rather than a keepsake, so this is the one hero that shows a *number*.
+ * Questions are a utility rather than a keepsake, so this is the one hero that shows a *number*.
  * It shows the user's real current balance, which is the honest framing for the screen: they
  * are here because it is low, and seeing it is more persuasive and less manipulative than any
  * headline about unlocking guidance.
  */
 @Composable
-fun CreditBalanceHero(
+fun QuestionBalanceHero(
     balance: Int,
     palette: PaywallPalette,
     progress: Float,
@@ -805,7 +805,7 @@ fun CreditBalanceHero(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .semantics { contentDescription = "You have $balance questions" },
+            .semantics { contentDescription = if (balance == 1) "You have 1 question" else "You have $balance questions" },
         contentAlignment = Alignment.Center,
     ) {
         OrbitalRings(

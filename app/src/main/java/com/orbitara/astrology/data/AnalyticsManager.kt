@@ -204,11 +204,11 @@ object AnalyticsManager {
         }
     }
 
-    /** Credit-pack purchase. Reports pack size, which the generic PURCHASE event omits. */
-    fun logTokenPurchase(amount: Int, price: Double, currency: String) {
+    /** Question pack purchase. Reports pack size, which the generic PURCHASE event omits. */
+    fun logQuestionPackPurchase(questions: Int, price: Double, currency: String) {
         if (!isInitialized) return
         analytics.logEvent("token_purchase") {
-            param("token_amount", amount.toLong())
+            param("token_amount", questions.toLong())
             param("price", price)
             param("currency", currency)
         }
@@ -333,7 +333,7 @@ object AnalyticsManager {
         NatalChart("natal_chart"),
         CompatibilityReport("compatibility_report"),
         YearForecast("year_forecast_2027"),
-        CreditPack("credit_pack"),
+        QuestionPack("question_pack"),
         PartnerChange("partner_change"),
 
         // Deliberately no `Tarot` entry. Tarot sells the subscription — same product, same
@@ -399,7 +399,7 @@ object AnalyticsManager {
      * A paywall was closed without a purchase.
      *
      * The denominator. [trigger] carries the PaywallContext so the conversion rate of a
-     * FeatureGate for Vastu can be told apart from the one for running out of credits — which
+     * FeatureGate for Vastu can be told apart from the one for running out of questions — which
      * is the comparison that decides which gate is worth keeping.
      *
      * [selectedPlan] records what they were looking at when they left. A dismissal from the
@@ -580,8 +580,8 @@ object AnalyticsManager {
     /**
      * A lost streak was bought back.
      *
-     * Arguably the most interesting monetization event in the app — a user spending 120
-     * credits purely on loss aversion — and it emitted nothing. [wasFree] separates the
+     * Arguably the most interesting monetization event in the app — a user paying purely
+     * on loss aversion — and it emitted nothing. [wasFree] separates the
      * premium perk from the paid purchase, which are different behaviours entirely.
      */
     fun logStreakRestored(restoredDays: Int, wasFree: Boolean) {
@@ -665,7 +665,7 @@ object AnalyticsManager {
         }
     }
 
-    /** A metered request was refused by the backend for credits or entitlement. */
+    /** A metered request was refused by the backend for question balance or entitlement. */
     fun logRequestRefused(reason: String, category: String) {
         if (!isInitialized) return
         analytics.logEvent("request_refused") {

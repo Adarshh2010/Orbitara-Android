@@ -22,7 +22,7 @@ enum class DeepLinkTab { Home, Ask, Journal, Explore, Profile, Tarot }
  * one of these. Every destination is therefore navigation only. A question carried by a
  * link is dropped into the Ask box for the user to send — see
  * [SubscriptionManager.prefillQuestion] — rather than submitted, because submitting would
- * let a stranger's link spend a user's credits on text the stranger wrote.
+ * let a stranger's link spend a user's questions on text the stranger wrote.
  */
 object DeepLinkRouter {
 

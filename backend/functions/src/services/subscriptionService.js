@@ -32,10 +32,8 @@ function subscriptionPlanForProduct(productId) {
 }
 
 /**
- * Subscribers are unmetered, so no plan carries a credit grant. The function is
- * retained because callers and tests assert the invariant explicitly: any Pro
- * product must resolve to zero credits. If this ever returns non-zero again,
- * subscribers are being metered and the v2 monetization model has regressed.
+ * Subscribers are unmetered, so no plan grants questions. Tests assert this stays 0:
+ * a non-zero value would mean subscribers are being metered.
  */
 function subscriptionQuestionGrantFor(productId) {
   void subscriptionPlanForProduct(productId);
@@ -70,7 +68,7 @@ async function fetchRevenueCatSubscriber(uid) {
 }
 
 /**
- * Ensures entitlements match RevenueCat and grants subscription credits if needed.
+ * Ensures entitlements match RevenueCat and grants one-time purchases.
  */
 async function reconcileRevenueCatUser(uid) {
   const db = getFirestore();
@@ -110,11 +108,7 @@ async function reconcileRevenueCatUser(uid) {
     });
   });
 
-  // No subscription credit grant. Pro is unmetered, so there is nothing to top up
-  // per billing period. This retires the whole period-key apparatus that the metered
-  // model needed — including the hand-rolled ISO-week key, which drifted at year
-  // boundaries — along with a Firestore transaction that ran on every reconciliation
-  // to grant exactly zero credits.
+  // Pro is unmetered, so a subscription grants no questions per billing period.
 
   // Check one-time purchases from non-subscriptions
   const nonSubscriptions = subscriber.non_subscriptions || {};
@@ -154,7 +148,7 @@ async function reconcileRevenueCatUser(uid) {
           const ledgerDoc = await t.get(userRef.collection('ledger').doc(idempotencyKey));
           if (!ledgerDoc.exists) {
             t.update(userRef, {
-              partnerChangeCredits: FieldValue.increment(1),
+              partnerExtraChanges: FieldValue.increment(1),
               updatedAt: FieldValue.serverTimestamp()
             });
             t.set(userRef.collection('ledger').doc(idempotencyKey), {

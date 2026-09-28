@@ -93,7 +93,7 @@ data class CompatibilityConsumeResult(
 
 /** Outcome of a `/partner` call ("your person"). */
 sealed interface PartnerCallResult {
-    /** 2xx, with the server's `{ partner, changesLeft, nextFreeChangeAt, credits }`. */
+    /** 2xx, with the server's `{ partner, changesLeft, nextFreeChangeAt, extraChanges }`. */
     data class Ok(val json: JSONObject) : PartnerCallResult
 
     /** 402 `change_limit`: both free changes are used and no bought change is left. */
@@ -561,7 +561,7 @@ object BackendApiClient {
 
     private fun applyAccountState(json: JSONObject): AccountState {
         val state = AccountState(
-            questions = if (json.has("questions")) json.optInt("questions", 0).coerceAtLeast(0) else json.optInt("credits", 0).coerceAtLeast(0),
+            questions = json.optInt("questions", 0).coerceAtLeast(0),
             isPremium = json.optBoolean("isPremium", false),
             natalChartUnlocked = json.optBoolean("natalChartUnlocked", false),
             // The wire name is historical: the server only ever increments this field, so
@@ -613,7 +613,7 @@ object BackendApiClient {
      * A sun-sign horoscope has twelve possible values a day, so it is generated twelve times
      * a day server-side and cached, not once per user. This call is a Firestore read behind
      * the proxy in the overwhelming majority of cases: no AI completion, no ephemeris call,
-     * no credit spend. See backend/functions/dailyHoroscope.js.
+     * no question spent. See backend/functions/dailyHoroscope.js.
      *
      * [date] is the caller's local date, not the server's. The server's "today" is wrong for
      * roughly half the planet at any given moment, and a reader in Auckland asking after
@@ -765,7 +765,7 @@ object BackendApiClient {
      * Claim a streak milestone reward server-side.
      *
      * The server pays only when it has recorded at least [day] distinct days of use, so the
-     * reward is whatever the server confirms — never credited locally in advance.
+     * reward is whatever the server confirms — never granted locally in advance.
      * Idempotent per milestone day.
      */
     suspend fun claimStreakMilestone(day: Int, currentStreak: Int): StreakClaimOutcome = withContext(Dispatchers.IO) {
