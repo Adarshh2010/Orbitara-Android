@@ -1,32 +1,32 @@
 package com.orbitara.astrology.ui.components
 
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.PlanetPosition
-import com.orbitara.astrology.data.getPlanetColor
-import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.OrbitaraSansFamily
-import com.orbitara.astrology.theme.SystemDarkElevated
+import com.orbitara.astrology.theme.OrbitaraTheme
 
 /**
- * Compact, museum-grade celestial node for the natal wheel and astrolabe.
- * Designed for astronomical precision: clean vector glyphs, restrained hairline borders,
- * and zero cluttered bubble overlaps.
+ * A small engraved planet medallion for the natal wheel, placement sheets and carousels.
+ *
+ * Monochrome gold on the theme's card colour: a hairline ring, a fine inner ring and the
+ * planet's glyph. No glow, no pulse, no photographic sphere, so it reads the same in light
+ * and dark themes and costs nothing per frame.
+ *
+ * [showGlow] is kept for callers and now means "selected": the outer ring is drawn a little
+ * heavier and at full strength. [useDetailedSphere] now draws the fine inner ring and always
+ * shows the glyph, so the medallion is never an empty circle.
  */
 @Composable
 fun CelestialNode(
@@ -37,66 +37,43 @@ fun CelestialNode(
     showGlyph: Boolean = true,
     useDetailedSphere: Boolean = true
 ) {
-    val planetColor = Color(getPlanetColor(planet.name))
-
-    val infiniteTransition = rememberInfiniteTransition(label = "node_glow")
-    val selectedPulse by infiniteTransition.animateFloat(
-        initialValue = 0.5f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "node_pulse"
-    )
+    val colors = OrbitaraTheme.colors
+    val gold = colors.accentGold
+    val ringWidth = if (showGlow) 1.2.dp else 0.75.dp
+    val ringColor = if (showGlow) gold else gold.copy(alpha = 0.55f)
+    val drawGlyph = showGlyph || useDetailedSphere
 
     Box(
-        modifier = modifier
-            .size(size)
-            .drawBehind {
-                if (showGlow) {
-                    // Subtle, whisper-thin focus halo
-                    drawCircle(
-                        color = planetColor.copy(alpha = 0.25f * selectedPulse),
-                        radius = (size.toPx() / 2f) + 4.dp.toPx()
-                    )
-                }
-            },
+        modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
-        if (useDetailedSphere) {
-            PlanetSphereVisual(
-                planetName = planet.name,
-                size = size,
-                showAtmosphereGlow = showGlow,
-                preferPhotographicTexture = true
-            )
-        } else {
-            // Core enclosure
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape)
-                    .background(SystemDarkElevated)
-                    .border(
-                        width = if (showGlow) 1.2.dp else 0.6.dp,
-                        color = if (showGlow) planetColor.copy(alpha = selectedPulse) else planetColor.copy(alpha = 0.45f),
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (showGlyph) {
-                    CosmicGlyph(
-                        planetName = planet.name,
-                        size = size * 0.54f,
-                        color = if (showGlow) planetColor else planetColor.copy(alpha = 0.85f),
-                        strokeWidth = (size.value * 0.055f).coerceIn(1.2f, 2.4f)
-                    )
-                }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(colors.card)
+                .border(width = ringWidth, color = ringColor, shape = CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (useDetailedSphere) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(size * 0.1f)
+                        .border(width = 0.5.dp, color = gold.copy(alpha = 0.28f), shape = CircleShape)
+                )
+            }
+            if (drawGlyph) {
+                CosmicGlyph(
+                    planetName = planet.name,
+                    size = size * 0.5f,
+                    color = gold,
+                    strokeWidth = (size.value * 0.055f).coerceIn(1.2f, 2.4f)
+                )
             }
         }
 
-        // Refined Retrograde Micro-badge (Top Right)
+        // Retrograde mark, top right.
         if (planet.isRetrograde) {
             Box(
                 modifier = Modifier
@@ -104,14 +81,14 @@ fun CelestialNode(
                     .offset(x = 2.dp, y = (-2).dp)
                     .size((size * 0.38f).coerceIn(10.dp, 13.dp))
                     .clip(CircleShape)
-                    .background(Color(0xFF1B1B22))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.8f), CircleShape),
+                    .background(colors.canvas)
+                    .border(0.5.dp, gold.copy(alpha = 0.8f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "℞",
+                    text = "\u211E",
                     fontSize = 8.sp,
-                    color = Color.White,
+                    color = gold,
                     fontWeight = FontWeight.Bold,
                     fontFamily = OrbitaraSansFamily
                 )

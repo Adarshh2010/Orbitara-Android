@@ -631,31 +631,6 @@ fun NotificationSettingsSheet(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        // Test Notification Button
-                        OutlinedButton(
-                            onClick = {
-                                val success = NotificationScheduler.evaluateAndDispatchOpportunity(
-                                    context = context,
-                                    slotType = DailyNotificationManager.TYPE_COSMIC_WEATHER,
-                                    targetCategory = NotificationCategory.CELESTIAL
-                                )
-                                if (success) {
-                                    Toast.makeText(context, "Preview sent to notification shade", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    Toast.makeText(context, "Notification permission required in system settings", Toast.LENGTH_LONG).show()
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(44.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, AccentGold.copy(alpha = 0.4f))
-                        ) {
-                            Text("Preview a Cosmic Notification", color = AccentGold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        }
-
                         Spacer(modifier = Modifier.height(16.dp))
                     }
 

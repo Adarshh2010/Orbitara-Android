@@ -46,6 +46,9 @@ val natalChartEntitlementIds =
     localProperties.getProperty("NATAL_CHART_ENTITLEMENT_ID") ?: "natal_chart"
 val backendUrl = localProperties.getProperty("BACKEND_URL") ?: "NO_BACKEND_URL"
 val backendApiKey = localProperties.getProperty("BACKEND_API_KEY") ?: "NO_API_KEY"
+// Accounts that may open the hidden admin panel (5 taps on the Profile avatar) in release
+// builds. Comma-separated emails, kept in local.properties so it never enters git.
+val adminEmails = localProperties.getProperty("ADMIN_EMAILS") ?: ""
 fun quoteBuildConfig(value: String) = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 /**
@@ -144,10 +147,10 @@ android {
         targetSdk = 36
         versionCode = findProperty("versionCode")?.toString()?.toIntOrNull()
             ?: localProperties.getProperty("VERSION_CODE")?.toIntOrNull()
-            ?: 41
+            ?: 63
         versionName = findProperty("versionName")?.toString()
             ?: localProperties.getProperty("VERSION_NAME")
-            ?: "1.4.0"
+            ?: "1.8.0"
     }
 
     signingConfigs {
@@ -168,6 +171,7 @@ android {
             buildConfigField("String", "ASTROLOGY_CLIENT_SECRET", quoteBuildConfig(astrologyClientSecret))
             buildConfigField("String", "REVENUECAT_API_KEY", quoteBuildConfig(revenueCatApiKey))
             buildConfigField("String", "PREMIUM_ENTITLEMENT_ID", quoteBuildConfig(premiumEntitlementIds))
+            buildConfigField("String", "ADMIN_EMAILS", quoteBuildConfig(adminEmails))
             buildConfigField("String", "NATAL_CHART_ENTITLEMENT_ID", quoteBuildConfig(natalChartEntitlementIds))
             buildConfigField("String", "BACKEND_URL", quoteBuildConfig(backendUrl))
             buildConfigField("String", "BACKEND_API_KEY", quoteBuildConfig(backendApiKey))
@@ -189,11 +193,16 @@ android {
             buildConfigField("String", "ASTROLOGY_CLIENT_SECRET", quoteBuildConfig("NO_API_KEY"))
             buildConfigField("String", "REVENUECAT_API_KEY", quoteBuildConfig(revenueCatApiKey))
             buildConfigField("String", "PREMIUM_ENTITLEMENT_ID", quoteBuildConfig(premiumEntitlementIds))
+            buildConfigField("String", "ADMIN_EMAILS", quoteBuildConfig(adminEmails))
             buildConfigField("String", "NATAL_CHART_ENTITLEMENT_ID", quoteBuildConfig(natalChartEntitlementIds))
             // Production authenticates with App Check and a Firebase ID token. The
             // transitional shared key is intentionally absent from the shipped APK.
             buildConfigField("String", "BACKEND_URL", quoteBuildConfig(backendUrl))
             buildConfigField("String", "BACKEND_API_KEY", quoteBuildConfig("NO_API_KEY"))
+            // Include native debug symbol table in the App Bundle so Play Console resolves native stacktraces
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -407,8 +416,8 @@ dependencies {
   implementation("androidx.graphics:graphics-path:1.0.1")
 
   // Credential Manager for Google Sign-In (primary, one-tap path)
-  implementation("androidx.credentials:credentials:1.3.0-rc01")
-  implementation("androidx.credentials:credentials-play-services-auth:1.3.0-rc01")
+  implementation("androidx.credentials:credentials:1.3.0")
+  implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
   implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
   // Legacy GoogleSignInClient — full-screen account picker fallback for devices
   // where Credential Manager throws NoCredentialException despite an account

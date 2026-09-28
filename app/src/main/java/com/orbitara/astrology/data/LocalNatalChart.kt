@@ -167,20 +167,24 @@ object LocalNatalChart {
     /**
      * Cast the chart directly from a UserProfile with reliable fallbacks.
      */
+    /**
+     * The reader's chart from their own birth details, or an empty chart when those details
+     * are incomplete. It used to fill gaps with 1 January 1998 in London, which drew a
+     * stranger's chart and labelled it theirs; an empty chart lets each screen say what is
+     * missing instead.
+     */
     suspend fun castForProfile(userProfile: UserProfile): NatalChartData {
-        val birthYear = userProfile.birthYear.toIntOrNull() ?: 1998
+        val birthYear = userProfile.birthYear.trim().toIntOrNull() ?: return NatalChartData()
         val birthDate = runCatching {
-            LocalDate.of(birthYear, userProfile.birthMonth.coerceIn(1, 12), userProfile.birthDay.coerceIn(1, 31))
-        }.getOrElse { LocalDate.of(1998, 1, 1) }
+            LocalDate.of(birthYear, userProfile.birthMonth, userProfile.birthDay)
+        }.getOrNull() ?: return NatalChartData()
+        if (userProfile.birthPlace.isBlank()) return NatalChartData()
 
         val birthTime = parseBirthTimeTo24Hour(userProfile.birthTime) ?: "12:00"
-        val geo = GeoLocationProvider.getCoordinates(userProfile.birthPlace.ifBlank { "London" })
-            ?: GeoCoordinates(51.5074, -0.1278, "+00:00")
-
-        val offset = runCatching { ZoneOffset.of(geo.timezoneOffset) }.getOrElse { ZoneOffset.UTC }
-        return cast(birthDate, birthTime, offset, geo.latitude, geo.longitude)
-            ?: cast(LocalDate.of(1998, 1, 1), "12:00", ZoneOffset.UTC, 0.0, 0.0)
-            ?: NatalChartData()
+        val geo = runCatching { GeoLocationProvider.getCoordinates(userProfile.birthPlace) }.getOrNull()
+            ?: return NatalChartData()
+        val offset = runCatching { ZoneOffset.of(geo.timezoneOffset) }.getOrNull() ?: return NatalChartData()
+        return cast(birthDate, birthTime, offset, geo.latitude, geo.longitude) ?: NatalChartData()
     }
 
     private fun signIndex(longitudeDeg: Double): Int =

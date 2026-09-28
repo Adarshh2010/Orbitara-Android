@@ -187,7 +187,14 @@ const PRO_DAILY_EPHEMERIS_CAP = 400;
  * `welcomeAllowanceCostUsd()` states the total worst-case exposure per account so
  * the number is arithmetic rather than a hunch, and a test asserts it stays trivial.
  */
-const FREE_WELCOME_PREMIUM_READINGS = 3;
+const FREE_WELCOME_PREMIUM_READINGS = 10;
+
+/**
+ * Pro questions per local day answered on DEEP_MODEL before fair-use routing moves the
+ * rest of the day to STANDARD_MODEL. Product decision (Sep 2026): the first ten questions
+ * a day are the ones a subscriber judges the product on.
+ */
+const PRO_DAILY_DEEP_QUESTIONS = 10;
 
 /** Total worst-case USD cost of the entire welcome allowance, per account, ever. */
 function welcomeAllowanceCostUsd() {
@@ -456,6 +463,7 @@ module.exports = {
   FREE_DAILY_EPHEMERIS_CAP,
   PRO_DAILY_EPHEMERIS_CAP,
   FREE_WELCOME_PREMIUM_READINGS,
+  PRO_DAILY_DEEP_QUESTIONS,
   welcomeAllowanceCostUsd,
   worstKnownRate,
   monthlyGross,

@@ -76,6 +76,31 @@ sealed class Block {
         override fun draw(canvas: Canvas, theme: ReportTheme, x: Float, top: Float, width: Float) = Unit
     }
 
+    /**
+     * A faint engraving plate set behind the top-right of a section opener.
+     *
+     * Zero height, so it never moves text and never changes pagination. [flowBlocks] holds it
+     * back and places it on the same page, at the same y, as the next real block (the
+     * section heading), so a heading pushed overleaf by keep-with-next takes its plate with
+     * it. The renderer draws plates before any other block on the page, so they sit behind
+     * the text. This is the one block that deliberately draws outside `top..top+measure`.
+     */
+    data class Plate(val key: String) : Block() {
+        override fun measure(theme: ReportTheme, width: Float) = 0f
+
+        override fun draw(canvas: Canvas, theme: ReportTheme, x: Float, top: Float, width: Float) {
+            val page = theme.page
+            val aspect = ReportArt.plateAspect(key, theme.stock) ?: return
+            val plateTop = (top - theme.spaceSm).coerceAtLeast(page.margin)
+            val maxH = minOf(page.heightPt * 0.30f, page.contentBottom - plateTop)
+            var w = page.contentWidth * (if (page == ReportPage.Compact) 0.50f else 0.40f)
+            if (w * aspect > maxH) w = maxH / aspect
+            if (w < page.contentWidth * 0.18f) return // no room worth drawing into
+            val alpha = if (theme.onLight) 0.10f else 0.12f
+            ReportArt.drawPlate(canvas, key, theme.stock, x + width - w, plateTop, w, alpha)
+        }
+    }
+
     /** A hairline rule with optional centred ornament. */
     data class Divider(val ornament: Boolean = false) : Block() {
         override fun measure(theme: ReportTheme, width: Float) = theme.spaceLg
@@ -145,7 +170,7 @@ sealed class Block {
             }
             if (rule) {
                 y += theme.spaceSm
-                canvas.drawLine(x, y, x + width * 0.28f, y, theme.strokePaint(theme.accentPrimary, 1.4f * theme.page.scale))
+                canvas.drawLine(x, y, x + width * 0.14f, y, theme.strokePaint(theme.accentPrimary, 0.9f * theme.page.scale))
             }
         }
     }
@@ -214,7 +239,7 @@ sealed class Block {
 
         override fun measure(theme: ReportTheme, width: Float): Float {
             val w = width * 0.84f
-            val p = theme.paint(theme.sizeLead * 1.18f, theme.serifItalic, theme.accentPrimary)
+            val p = theme.pullQuotePaint()
             var h = theme.spaceLg + wrapText(text, p, w).size * theme.sizeLead * 1.62f + theme.spaceLg
             if (!attribution.isNullOrBlank()) h += theme.sizeSmall * 1.6f
             return h
@@ -223,7 +248,7 @@ sealed class Block {
         override fun draw(canvas: Canvas, theme: ReportTheme, x: Float, top: Float, width: Float) {
             val w = width * 0.84f
             val inset = x + (width - w) / 2f
-            val p = theme.paint(theme.sizeLead * 1.18f, theme.serifItalic, theme.accentPrimary)
+            val p = theme.pullQuotePaint()
             var y = top + theme.spaceLg
             val ls = wrapText(text, p, w)
             val leading = theme.sizeLead * 1.62f
@@ -400,7 +425,7 @@ sealed class Block {
             val w = innerWidth(theme, width)
             var h = theme.spaceMd
             if (!eyebrow.isNullOrBlank()) h += theme.sizeMicro * 1.35f + theme.spaceXs
-            h += wrapText(title, theme.paint(theme.sizeSub, theme.serifBold, theme.ink), w).size * theme.sizeSub * 1.28f
+            h += wrapText(title, theme.subPaint(), w).size * theme.sizeSub * 1.28f
             h += theme.spaceXs
             h += wrapText(body, theme.bodyPaint(), w).size * theme.leadingBody
             return h + theme.spaceMd + theme.spaceMd
@@ -408,14 +433,11 @@ sealed class Block {
 
         override fun draw(canvas: Canvas, theme: ReportTheme, x: Float, top: Float, width: Float) {
             val accent = if (warn) theme.accentSecondary else theme.accentPrimary
-            val fill = if (warn) theme.cardFillWarn else theme.cardFill
             val h = measure(theme, width) - theme.spaceMd
-            val r = RectF(x, top, x + width, top + h)
-            val radius = 3f * theme.page.scale
-            canvas.drawRoundRect(r, radius, radius, theme.fillPaint(fill))
-            // Accent spine on the leading edge rather than a full border: it marks the card
-            // without boxing the text in, and survives greyscale printing as a tonal bar.
-            canvas.drawRect(RectF(x, top, x + 2.2f * theme.page.scale, top + h), theme.fillPaint(accent))
+            // A barely-there wash and a hairline at the leading edge, not a box: it marks the
+            // passage as set apart the way a printed book would, and survives greyscale.
+            canvas.drawRect(RectF(x, top, x + width, top + h), theme.fillPaint(if (warn) theme.cardFillWarn else theme.cardFill))
+            canvas.drawRect(RectF(x, top, x + 0.9f * theme.page.scale, top + h), theme.fillPaint(accent))
 
             val w = innerWidth(theme, width)
             val ix = x + theme.spaceMd
@@ -425,7 +447,7 @@ sealed class Block {
                 canvas.drawText(eyebrow.uppercase(), ix, y, theme.eyebrowPaint(accent))
                 y += theme.spaceXs
             }
-            val tp = theme.paint(theme.sizeSub, theme.serifBold, theme.ink)
+            val tp = theme.subPaint()
             y = drawLines(canvas, wrapText(title, tp, w), ix, y, tp, theme.sizeSub * 1.28f)
             y += theme.spaceXs
             drawLines(canvas, wrapText(body, theme.bodyPaint(), w), ix, y, theme.bodyPaint(), theme.leadingBody)
@@ -475,9 +497,8 @@ sealed class Block {
             canvas: Canvas, theme: ReportTheme, x: Float, top: Float, w: Float,
             title: String, items: List<String>, accent: Int, fill: Int, height: Float,
         ) {
-            val radius = 3f * theme.page.scale
-            canvas.drawRoundRect(RectF(x, top, x + w, top + height), radius, radius, theme.fillPaint(fill))
-            canvas.drawRect(RectF(x, top, x + 2.2f * theme.page.scale, top + height), theme.fillPaint(accent))
+            canvas.drawRect(RectF(x, top, x + w, top + height), theme.fillPaint(fill))
+            canvas.drawRect(RectF(x, top, x + 0.9f * theme.page.scale, top + height), theme.fillPaint(accent))
             val ix = x + theme.spaceMd
             val inner = w - theme.spaceMd * 2f
             var y = top + theme.spaceMd + theme.sizeMicro * 1.05f
@@ -637,8 +658,21 @@ fun flowBlocks(theme: ReportTheme, blocks: List<Block>): List<LaidOutPage> {
     val queue = ArrayDeque(blocks)
     var guardAgainstStall = 0
 
+    // Plates wait here until the next real block is placed, then land on that block's page.
+    val pendingPlates = mutableListOf<Block.Plate>()
+    fun place(block: Block, px: Float, py: Float, pw: Float, ph: Float) {
+        for (plate in pendingPlates) current.add(LaidOutPage.Placement(plate, px, py, pw, 0f))
+        pendingPlates.clear()
+        current.add(LaidOutPage.Placement(block, px, py, pw, ph))
+    }
+
     while (queue.isNotEmpty()) {
         val block = queue.removeFirst()
+
+        if (block is Block.Plate) {
+            pendingPlates.add(block)
+            continue
+        }
 
         if (block is Block.PageBreak) {
             if (current.isNotEmpty()) closePage()
@@ -664,7 +698,7 @@ fun flowBlocks(theme: ReportTheme, blocks: List<Block>): List<LaidOutPage> {
                     continue
                 }
             }
-            current.add(LaidOutPage.Placement(block, x, y, width, h))
+            place(block, x, y, width, h)
             y += h
             guardAgainstStall = 0
             continue
@@ -677,7 +711,7 @@ fun flowBlocks(theme: ReportTheme, blocks: List<Block>): List<LaidOutPage> {
             if (parts != null) {
                 val (head, tail) = parts
                 val headH = head.measure(theme, width)
-                current.add(LaidOutPage.Placement(head, x, y, width, headH))
+                place(head, x, y, width, headH)
                 closePage()
                 queue.addFirst(tail)
                 guardAgainstStall = 0
@@ -689,7 +723,7 @@ fun flowBlocks(theme: ReportTheme, blocks: List<Block>): List<LaidOutPage> {
             // Taller than an entire empty page and unsplittable. Place it anyway — an
             // oversized card is a cosmetic fault; dropping it is a content fault, and the
             // instruction for these documents is explicit that content wins.
-            current.add(LaidOutPage.Placement(block, x, y, width, h))
+            place(block, x, y, width, h)
             closePage()
             guardAgainstStall = 0
             continue
@@ -701,12 +735,15 @@ fun flowBlocks(theme: ReportTheme, blocks: List<Block>): List<LaidOutPage> {
             // Defensive: cannot happen given the branch above, but a layout engine that can
             // hang is worse than one that occasionally sets a block badly.
             val forced = queue.removeFirst()
-            current.add(LaidOutPage.Placement(forced, x, page.contentTop, width, forced.measure(theme, width)))
+            place(forced, x, page.contentTop, width, forced.measure(theme, width))
             closePage()
             guardAgainstStall = 0
         }
     }
 
+    // A trailing plate with nothing after it still has to be accounted for by verifyLayout.
+    for (plate in pendingPlates) current.add(LaidOutPage.Placement(plate, x, y, width, 0f))
+    pendingPlates.clear()
     if (current.isNotEmpty()) closePage()
     return pages
 }

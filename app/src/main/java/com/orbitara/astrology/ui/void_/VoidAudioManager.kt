@@ -21,7 +21,7 @@ import com.orbitara.astrology.R
  * ## Volume rules
  *
  * - Never starts at full volume. Fades from 0 to [TARGET_VOLUME] over [FADE_IN_MS].
- * - Respects the system ringer mode: if silent or vibrate, no audio.
+ * - Plays on the media stream, so the media volume (not the ringer) controls it.
  * - Fades out over [FADE_OUT_MS] before releasing, so there is no audible click.
  * - Stops cleanly on lifecycle stop (app backgrounded).
  * - Never continues after the VOID screen is dismissed.
@@ -44,7 +44,6 @@ class VoidAudioManager(private val context: Context) {
      * Start the ambient audio. Fades in gently.
      *
      * Safe to call multiple times — only the first call creates a player.
-     * Respects the system ringer mode: no audio in silent or vibrate.
      */
     fun start(@RawRes audioRes: Int = R.raw.orba_piano) {
         if (player != null) return
@@ -71,11 +70,13 @@ class VoidAudioManager(private val context: Context) {
         player?.setVolume(0f, 0f)
     }
 
-    /** Unmute — fade back in from silence. */
+    /** Unmute — fade back in from silence. Restarts a player that was paused while muted. */
     fun unmute() {
-        if (player?.isPlaying == true) {
-            fadeIn()
-        }
+        val p = player ?: return
+        try {
+            if (!p.isPlaying) p.start()
+        } catch (_: Exception) {}
+        fadeIn()
     }
 
     /** Pause audio (app backgrounded). */
@@ -87,11 +88,13 @@ class VoidAudioManager(private val context: Context) {
         } catch (_: Exception) {}
     }
 
-    /** Resume audio (app foregrounded). */
+    /** Resume audio (app foregrounded). Finishes a fade-in that a pause interrupted. */
     fun resume() {
+        val p = player ?: return
         try {
-            player?.start()
+            if (!p.isPlaying) p.start()
         } catch (_: Exception) {}
+        if (currentVolume < TARGET_VOLUME) fadeIn()
     }
 
     /** Fade out and release. Call when leaving VOID. */

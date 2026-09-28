@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.premium
 
+import com.orbitara.astrology.ui.components.OrbitaraGlyphs
+
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.animation.*
@@ -8,6 +10,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,29 +41,86 @@ import com.orbitara.astrology.data.*
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.ui.components.iosPressable
+import com.orbitara.astrology.ui.components.sky.EngravedSky
+import com.orbitara.astrology.ui.components.sky.SkyPlacement
+import com.orbitara.astrology.ui.components.sky.SkyPlate
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.utils.*
 import kotlin.math.cos
 import kotlin.math.sin
+import com.orbitara.astrology.data.reports.CompatFacts
+import com.orbitara.astrology.data.reports.CompatProse
+import com.orbitara.astrology.data.reports.CompatReportBuilder
+import com.orbitara.astrology.data.reports.ReportWriting
+import com.orbitara.astrology.data.reports.WesternCharts
+import com.orbitara.astrology.data.reports.toJson
+import com.orbitara.astrology.utils.report.ReportDocument
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** Where the two charts and the report's facts stand while the page opens. */
+private sealed interface CompatChartState {
+    data object Loading : CompatChartState
+    data object MissingDates : CompatChartState
+    data object Failed : CompatChartState
+    data class Ready(val facts: CompatFacts, val factsJson: JSONObject, val coupleKey: String) : CompatChartState
+}
+
+/** The personal writing for this couple. */
+private enum class CompatWriting { Idle, Writing, Failed }
+
+private const val COMPAT_UNLOCK_PREFS = "orbitara_compat_unlocks"
 
 /**
- * Full-screen luxury studio for previewing, purchasing, reading, and downloading the
- * Compatibility Blueprint Archival Dossier ($9.99).
+ * The couple's key, matching the server's couple id: the user's birth date, the partner's
+ * name and the partner's birth date. One purchase per couple, whatever else changes.
+ */
+private fun compatCoupleKey(facts: CompatFacts): String {
+    val raw = listOf(facts.user.birthDate.toString(), facts.partner.name, facts.partner.birthDate.toString())
+        .joinToString("|") { it.trim().lowercase() }
+    val digest = java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray())
+    return digest.joinToString("") { "%02x".format(it) }.take(32)
+}
+
+private fun isCoupleUnlockedLocally(context: android.content.Context, key: String): Boolean =
+    runCatching {
+        context.getSharedPreferences(COMPAT_UNLOCK_PREFS, android.content.Context.MODE_PRIVATE).getBoolean(key, false)
+    }.getOrDefault(false)
+
+private fun rememberCoupleUnlock(context: android.content.Context, key: String, unlocked: Boolean) {
+    runCatching {
+        context.getSharedPreferences(COMPAT_UNLOCK_PREFS, android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean(key, unlocked).apply()
+    }
+}
+
+/**
+ * Preview, unlock and download of the compatibility report for the user and their partner.
  *
- * Styled with quiet luxury aesthetics and robust responsiveness:
- * - Zero overflow top bar with compact paper stock selector (Ivory vs Midnight).
- * - Exact aspect-ratio matted proof cards with instantaneous in-memory bitmap cache.
- * - Responsive 2x2 feature grid that never overflows on any device width.
- * - Allowance-aware purchase / unlock handling.
- * - Celestial celebration overlay with certified 12-page archival field guide seal.
+ * A couple is unlocked only when the server says so. Opening the report with an allowance, or
+ * after buying one, asks /report-writing for the writing, which spends exactly one allowance on
+ * the server the first time for this couple and nothing ever after. The answer is remembered
+ * per couple so an unlocked report opens offline.
+ *
+ * When either birth date is missing the page says so and offers nothing to buy. Colours come
+ * from [rememberTodayColors] so the page reads correctly on the light and the dark canvas.
  */
 @Composable
 fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val haptic = rememberHapticFeedback()
+    val tc = rememberTodayColors()
+    val isDarkTheme = OrbitaraTheme.colors.isDark
 
     val billingManager = SubscriptionManager.billingManager
     val reportPackage by billingManager?.compatibilityReportPackage?.collectAsState(initial = null)
@@ -68,18 +128,200 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
     val purchaseState by billingManager?.purchaseState?.collectAsState(initial = BillingManager.PurchaseState())
         ?: remember { mutableStateOf(BillingManager.PurchaseState()) }
     val purchaseResult = purchaseState.result
-
-    var isPurchasedLocally by remember { mutableStateOf(false) }
-    val isUnlocked = isPurchasedLocally || SubscriptionManager.canOpenCompatibilityReport
-    val isProcessing = purchaseResult is PurchaseResult.InProgress
+    val isProcessing = purchaseResult is PurchaseResult.InProgress &&
+        purchaseState.surface == AnalyticsManager.PaywallSurface.CompatibilityReport
     val price = reportPackage?.product?.price?.formatted
 
-    var selectedStock by remember { mutableStateOf(PosterStock.Ivory) }
+    var selectedStock by remember { mutableStateOf(if (isDarkTheme) PosterStock.Midnight else PosterStock.Ivory) }
     var isDownloading by remember { mutableStateOf(false) }
     var showCelebration by remember { mutableStateOf(false) }
+    var restoreRequested by remember { mutableStateOf(false) }
 
-    // In-memory cache for rendered page preview bitmaps to prevent GC churn and repeated renders
-    val previewCache = remember { mutableStateMapOf<String, Bitmap>() }
+    ReportRestoreFeedback(
+        restoreRequested = restoreRequested,
+        onFinished = { restoreRequested = false },
+    )
+
+    // The user's profile, fresh on display. The partner comes ONLY from the compatibility
+    // tool (CompatibilityReportSubject), never from "Your person": the founder keeps the
+    // report and "your person" completely separate.
+    val paywallVisible by SubscriptionManager.showCompatibilityPaywall
+    val userProfile = remember(paywallVisible) { UserManager.loadProfile(context) }
+    val partnerProfile by CompatibilityReportSubject.current
+    val hasPartner = partnerProfile != null
+
+    val actualUserName = userProfile?.name?.takeIf { it.isNotBlank() } ?: "You"
+    val actualPartnerName = partnerProfile?.name?.takeIf { it.isNotBlank() } ?: "Partner"
+
+    val userDay = userProfile?.birthDay?.takeIf { it in 1..31 } ?: 0
+    val userMonth = userProfile?.birthMonth?.takeIf { it in 1..12 } ?: 0
+    val userYear = userProfile?.birthYear?.trim()?.toIntOrNull() ?: 0
+    val partnerDay = partnerProfile?.day?.takeIf { it in 1..31 } ?: 0
+    val partnerMonth = partnerProfile?.month?.takeIf { it in 1..12 } ?: 0
+    val partnerYear = partnerProfile?.year?.takeIf { it > 0 } ?: 0
+
+    val userHasBirthDate = userDay > 0 && userMonth > 0 && userYear > 0
+    val partnerHasBirthDate = partnerDay > 0 && partnerMonth > 0 && partnerYear > 0
+    val hasBothBirthDates = userHasBirthDate && partnerHasBirthDate
+
+    // ── Both charts and the report's facts (Western zodiac, calculated on the phone) ──
+    val chartState by produceState<CompatChartState>(
+        initialValue = CompatChartState.Loading,
+        userProfile, partnerProfile,
+    ) {
+        val up = userProfile
+        val pp = partnerProfile
+        if (!hasBothBirthDates || up == null || pp == null) {
+            value = CompatChartState.MissingDates
+            return@produceState
+        }
+        val userChart = runCatching { WesternCharts.castProfile(up) }.getOrNull()
+        val partnerDate = runCatching { LocalDate.of(partnerYear, partnerMonth, partnerDay) }.getOrNull()
+        if (userChart == null || partnerDate == null) {
+            value = CompatChartState.MissingDates
+            return@produceState
+        }
+        value = withContext(Dispatchers.Default) {
+            runCatching {
+                val partnerChart = WesternCharts.castDate(pp.name.trim(), partnerDate)
+                val facts = CompatibilityPrintRenderer.facts(userChart, partnerChart)
+                CompatChartState.Ready(facts, facts.toJson(), compatCoupleKey(facts))
+            }.getOrNull() ?: CompatChartState.Failed
+        }
+    }
+    val ready = chartState as? CompatChartState.Ready
+
+    // ── Unlock: the server's word, remembered per couple for offline ──
+    var coupleUnlocked by remember { mutableStateOf(false) }
+    var prose by remember { mutableStateOf<CompatProse?>(null) }
+    var writing by remember { mutableStateOf(CompatWriting.Idle) }
+    var writingAttempt by remember { mutableIntStateOf(0) }
+    var lastFetchAttempt by remember { mutableIntStateOf(-1) }
+
+    LaunchedEffect(ready) {
+        val r = ready ?: return@LaunchedEffect
+        coupleUnlocked = isCoupleUnlockedLocally(context, r.coupleKey)
+        val onServer = withContext(Dispatchers.IO) {
+            ReportWriting.isUnlockedOnServer(ReportWriting.Kind.COMPATIBILITY, r.factsJson)
+        }
+        if (onServer == true) {
+            coupleUnlocked = true
+            rememberCoupleUnlock(context, r.coupleKey, true)
+        } else if (onServer == false && prose == null) {
+            coupleUnlocked = false
+            rememberCoupleUnlock(context, r.coupleKey, false)
+        }
+    }
+
+    LaunchedEffect(coupleUnlocked) {
+        AnalyticsManager.logScreenView(
+            if (coupleUnlocked) "Studio_CompatibilityReportUnlocked" else "Paywall_CompatibilityUpsell",
+            "CompatibilityReportStudio",
+        )
+    }
+
+    /** Ask the server for the writing; [reconcile] adds one receipt sync and retry on 402. */
+    suspend fun fetchWriting(r: CompatChartState.Ready, reconcile: Boolean): ReportWriting.Result {
+        var result = withContext(Dispatchers.IO) {
+            ReportWriting.fetch(context, ReportWriting.Kind.COMPATIBILITY, r.factsJson)
+        }
+        if (result is ReportWriting.Result.NotEntitled && reconcile) {
+            BackendApiClient.refreshAccountState(reconcilePurchases = true)
+            delay(3_000)
+            result = withContext(Dispatchers.IO) {
+                ReportWriting.fetch(context, ReportWriting.Kind.COMPATIBILITY, r.factsJson)
+            }
+        }
+        return result
+    }
+
+    /** Apply a writing result; true when the couple is (now) unlocked. */
+    suspend fun applyWriting(r: CompatChartState.Ready, result: ReportWriting.Result): Boolean {
+        return when (result) {
+            is ReportWriting.Result.Written -> {
+                val json = result.prose
+                val parsed = withContext(Dispatchers.Default) {
+                    runCatching { ReportWriting.parseCompatibility(json) }.getOrNull()
+                }
+                prose = parsed
+                coupleUnlocked = true
+                rememberCoupleUnlock(context, r.coupleKey, true)
+                writing = if (parsed != null) CompatWriting.Idle else CompatWriting.Failed
+                true
+            }
+            is ReportWriting.Result.NotEntitled -> {
+                writing = CompatWriting.Idle
+                false
+            }
+            is ReportWriting.Result.Unavailable -> {
+                writing = CompatWriting.Failed
+                // The allowance may already be spent and the couple unlocked on the server even
+                // though the writing failed; the template report is then theirs to read.
+                val onServer = withContext(Dispatchers.IO) {
+                    ReportWriting.isUnlockedOnServer(ReportWriting.Kind.COMPATIBILITY, r.factsJson)
+                }
+                if (onServer == true) {
+                    coupleUnlocked = true
+                    rememberCoupleUnlock(context, r.coupleKey, true)
+                }
+                coupleUnlocked
+            }
+        }
+    }
+
+    /** Open the report on the server (spends one allowance, once) and celebrate on success. */
+    fun unlockOnServer(afterPurchase: Boolean) {
+        val r = ready ?: return
+        if (writing == CompatWriting.Writing) return
+        writing = CompatWriting.Writing
+        lastFetchAttempt = writingAttempt
+        coroutineScope.launch {
+            if (afterPurchase) BackendApiClient.refreshAccountState(reconcilePurchases = true)
+            val result = fetchWriting(r, reconcile = afterPurchase)
+            val unlocked = applyWriting(r, result)
+            if (unlocked) {
+                haptic.play(HapticFeedbackType.Success)
+                showCelebration = true
+            } else if (result is ReportWriting.Result.NotEntitled) {
+                Toast.makeText(
+                    context,
+                    if (afterPurchase) "Your purchase is still being confirmed. Open the report again in a moment."
+                    else "No reports left on this account.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            } else {
+                Toast.makeText(context, "Couldn't open the report right now. Please try again.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    // Already unlocked (earlier purchase, another device): fetch the writing, which is free.
+    LaunchedEffect(coupleUnlocked, ready, writingAttempt) {
+        val r = ready ?: return@LaunchedEffect
+        if (!coupleUnlocked || prose != null || writing == CompatWriting.Writing) return@LaunchedEffect
+        if (lastFetchAttempt == writingAttempt) return@LaunchedEffect
+        lastFetchAttempt = writingAttempt
+        writing = CompatWriting.Writing
+        applyWriting(r, fetchWriting(r, reconcile = false))
+    }
+
+    // A purchase made from this paywall: sync the receipt, then open the report on the server,
+    // which spends the allowance the purchase granted. The purchase state is shared across
+    // surfaces, so only this surface's result counts.
+    LaunchedEffect(purchaseResult, purchaseState.surface) {
+        if (purchaseState.surface != AnalyticsManager.PaywallSurface.CompatibilityReport) return@LaunchedEffect
+        when (purchaseResult) {
+            is PurchaseResult.Success -> {
+                billingManager?.consumePurchaseResult()
+                unlockOnServer(afterPurchase = true)
+            }
+            is PurchaseResult.Error -> {
+                Toast.makeText(context, purchaseResult.message, Toast.LENGTH_LONG).show()
+                billingManager?.consumePurchaseResult()
+            }
+            else -> Unit
+        }
+    }
 
     androidx.activity.compose.BackHandler {
         if (showCelebration) {
@@ -89,140 +331,86 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
         }
     }
 
-    LaunchedEffect(isUnlocked) {
-        AnalyticsManager.logScreenView(
-            if (isUnlocked) "Studio_CompatibilityReportUnlocked" else "Paywall_CompatibilityUpsell",
-            "CompatibilityReportStudio",
-        )
+    // ── The document: facts plus writing when there is some, otherwise the template ──
+    val currentProse = prose
+    val doc by produceState<ReportDocument?>(initialValue = null, ready, currentProse) {
+        val r = ready
+        value = if (r == null) null else withContext(Dispatchers.Default) {
+            runCatching { CompatibilityPrintRenderer.document(r.facts, currentProse) }.getOrNull()
+        }
     }
+    val docVersion = remember(doc) { doc?.let { System.identityHashCode(it) } ?: 0 }
 
-    LaunchedEffect(purchaseResult) {
-        if (purchaseResult is PurchaseResult.Success) {
-            isPurchasedLocally = true
-            showCelebration = true
-            billingManager?.consumePurchaseResult()
+    val totalPages by produceState(initialValue = 1, doc, selectedStock) {
+        val d = doc ?: return@produceState
+        value = withContext(Dispatchers.Default) {
+            runCatching { CompatibilityPrintRenderer.pageCount(d, selectedStock) }.getOrDefault(1)
+        }.coerceAtLeast(1)
+    }
+    val pagesShown = if (doc == null) 1 else totalPages
+
+    val pagerState = rememberPagerState(pageCount = { pagesShown })
+
+    // Rendered pages, per (page, stock, document version). Bounded in bytes: a page is ~2.7 MB.
+    val previewCache = remember {
+        object : android.util.LruCache<String, Bitmap>(40 * 1024 * 1024) {
+            override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
         }
     }
 
-    // Resolve user profile and partner profile fresh on display
-    val paywallVisible by SubscriptionManager.showCompatibilityPaywall
-    val userProfile = remember(paywallVisible) { UserManager.loadProfile(context) }
-    val partnerProfile = remember(paywallVisible) { PartnerManager.getPartner(context) }
+    val shareTitle = "$actualUserName & $actualPartnerName compatibility report"
 
-    val actualUserName = userProfile?.name?.takeIf { it.isNotBlank() } ?: "You"
-    val actualPartnerName = partnerProfile?.name?.takeIf { it.isNotBlank() } ?: "Partner"
-    val actualUserSign = userProfile?.zodiacSign?.name ?: "Leo"
-    val actualPartnerSign = partnerProfile?.zodiacSign?.name ?: "Libra"
-
-    val userDay = userProfile?.birthDay?.takeIf { it > 0 } ?: 24
-    val userMonth = userProfile?.birthMonth?.takeIf { it in 1..12 } ?: 8
-    val userYear = userProfile?.birthYear?.takeIf { it.isNotBlank() } ?: "1995"
-
-    val partnerDay = partnerProfile?.birthDay?.takeIf { it > 0 } ?: 15
-    val partnerMonth = partnerProfile?.birthMonth?.takeIf { it in 1..12 } ?: 10
-    val partnerYear = partnerProfile?.birthYear?.takeIf { it.isNotBlank() } ?: "1996"
-
-    val actualUserBirthDate = "$userDay ${monthName(userMonth)} $userYear"
-    val actualPartnerBirthDate = "$partnerDay ${monthName(partnerMonth)} $partnerYear"
-
-    // Synchronous non-null initial data so page 1 renders instantly without blank flickers
-    var sampleData by remember(actualUserName, actualPartnerName, actualUserBirthDate, actualPartnerBirthDate) {
-        val initialReading = CompatibilityEngine.read(
-            userSign = actualUserSign,
-            partnerSign = actualPartnerSign,
-            userDay = userDay,
-            userMonth = userMonth,
-            partnerDay = partnerDay,
-            partnerMonth = partnerMonth,
-        )
-        val initialAi = CompatibilityEngine.teaser(actualPartnerName, initialReading) +
-            " How your two charts align reveals a rare gravitational pull—balancing lessons you learn together with a deep, effortless understanding."
-        mutableStateOf(
-            CompatibilityReportService.assemble(
-                userName = actualUserName,
-                partnerName = actualPartnerName,
-                userSign = actualUserSign,
-                partnerSign = actualPartnerSign,
-                userBirthDate = actualUserBirthDate,
-                partnerBirthDate = actualPartnerBirthDate,
-                reading = initialReading,
-                aiInsight = initialAi,
-            )
-        )
-    }
-
-    // Personalised dossier prose is part of what the report purchase buys, so it is requested
-    // only once the report is unlocked; the preview shows the template pages. Keyed on
-    // isUnlocked and isPurchasedLocally so the pages upgrade in place the moment the report is
-    // opened (the server counts a report as unlocked once its allowance is spent).
-    LaunchedEffect(actualUserName, actualPartnerName, actualUserBirthDate, actualPartnerBirthDate, isUnlocked, isPurchasedLocally) {
-        if (!isUnlocked) return@LaunchedEffect
-        val previewReading = CompatibilityEngine.read(
-            userSign = actualUserSign,
-            partnerSign = actualPartnerSign,
-            userDay = userDay,
-            userMonth = userMonth,
-            partnerDay = partnerDay,
-            partnerMonth = partnerMonth,
-        )
-        val teaserInsight = CompatibilityEngine.teaser(actualPartnerName, previewReading)
-        val aiText = "$teaserInsight How your two charts align reveals a rare gravitational pull—balancing lessons you learn together with a deep, effortless understanding."
-        val assembled = withContext(Dispatchers.IO) {
-            CompatibilityReportService.assemblePersonalized(
-                userName = actualUserName,
-                partnerName = actualPartnerName,
-                userSign = actualUserSign,
-                partnerSign = actualPartnerSign,
-                userBirthDate = actualUserBirthDate,
-                partnerBirthDate = actualPartnerBirthDate,
-                reading = previewReading,
-                aiInsight = aiText,
-            )
+    fun saveOrShare(share: Boolean) {
+        val d = doc ?: return
+        if (isDownloading) return
+        isDownloading = true
+        coroutineScope.launch {
+            if (share) {
+                val file = withContext(Dispatchers.IO) {
+                    CompatibilityPrintRenderer.exportPdf(context = context, doc = d, stock = selectedStock)
+                }
+                isDownloading = false
+                if (file != null) {
+                    DownloadSaver.share(context = context, file = file, title = shareTitle)
+                } else {
+                    Toast.makeText(context, "Couldn't prepare the PDF. Please try again.", Toast.LENGTH_LONG).show()
+                }
+            } else {
+                val res = withContext(Dispatchers.IO) {
+                    CompatibilityPrintRenderer.downloadPdf(context = context, doc = d, stock = selectedStock)
+                }
+                isDownloading = false
+                when (res) {
+                    is SaveResult.Saved -> {
+                        haptic.play(HapticFeedbackType.Success)
+                        Toast.makeText(context, "Saved to Downloads: ${res.displayName}", Toast.LENGTH_LONG).show()
+                    }
+                    is SaveResult.NeedsShareFallback -> {
+                        DownloadSaver.share(context, res.file, title = shareTitle)
+                    }
+                    is SaveResult.Failed -> {
+                        Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
         }
-        sampleData = assembled
-        CompatibilityReportService.saveReport(context, assembled)
-        previewCache.clear() // Clear cache so enhanced pages render with deep details
     }
 
-    val pagerState = rememberPagerState(pageCount = { CompatibilityPrintRenderer.TOTAL_PAGES })
-
-    val pageTitles = listOf(
-        "Sacred Union Mandala & Source Charts",
-        "The Gravitational Signature & Synergy",
-        "Core Identity & Shared Purpose",
-        "Your Superpowers & Easy Harmonies",
-        "Emotional Resonance & Inner Sanctuary",
-        "How You Talk, Listen & Understand",
-        "Physical Chemistry, Passion & Drive",
-        "Navigating Differences with Grace",
-        "Long-Term Foundations & Enduring Bond",
-        "Your Future Together & Key Milestones",
-        "Practical Playbook & Heart-to-Heart Inquiries",
-        "Celestial Blessing & Sovereign Seal"
-    )
+    // The reader's own constellation, engraved and quiet behind the pages.
+    val skyPlate = remember(userProfile) {
+        userProfile?.zodiacSign?.name?.let { SkyPlate.forSign(it) } ?: SkyPlate.CASSIOPEIA
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0C0B10))
+            .background(OrbitaraTheme.colors.canvas)
     ) {
-        // Subtle celestial ambient radiance
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val centerTop = Offset(size.width * 0.5f, size.height * 0.15f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        EnergyLove.copy(alpha = 0.08f),
-                        StardustGold.copy(alpha = 0.05f),
-                        Color.Transparent
-                    ),
-                    center = centerTop,
-                    radius = size.width * 0.85f
-                ),
-                center = centerTop,
-                radius = size.width * 0.85f
-            )
-        }
+        EngravedSky(
+            plate = skyPlate,
+            placement = SkyPlacement.HeaderEnd,
+            intensity = 0.45f
+        )
 
         Column(
             modifier = Modifier
@@ -230,14 +418,13 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            // ── Top Bar (Zero Overflows Guaranteed) ──
+            // ── Top bar ──
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Circular frosted glass dismiss button
                 IconButton(
                     onClick = {
                         haptic.play(HapticFeedbackType.Light)
@@ -246,18 +433,16 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF1E1C25).copy(alpha = 0.85f))
-                        .border(0.8.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                        .border(0.8.dp, tc.hairline, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
-                        tint = AccentIvory,
+                        tint = tc.ink,
                         modifier = Modifier.size(20.dp)
                     )
                 }
 
-                // Centered Title Column with Flex Weight
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -265,219 +450,65 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "COMPATIBILITY DOSSIER",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            letterSpacing = 1.6.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AccentGold,
-                            fontSize = 10.5.sp
-                        ),
+                        text = "FOR THE TWO OF YOU",
+                        style = OrbitaraEyebrow,
+                        color = tc.gold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(1.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "$actualUserName & $actualPartnerName",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.5.sp
+                        text = if (hasPartner) "$actualUserName & $actualPartnerName" else "Compatibility report",
+                        style = MaterialTheme.typography.serifDisplayMedium.copy(
+                            fontSize = 20.sp,
+                            lineHeight = 24.sp
                         ),
+                        color = tc.ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    // Both Sun signs, calculated from the two birth dates.
+                    val signsLine = ready?.facts?.let { f -> "${f.user.sun.sign} and ${f.partner.sun.sign}" }
+                    if (signsLine != null) {
+                        Text(
+                            text = signsLine,
+                            style = TodayCaption.copy(fontSize = 12.sp),
+                            color = tc.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
-                // Segmented Paper Stock Selector (Ivory vs Midnight)
+                // Paper: light or dark stock for the PDF.
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFF1B1922))
-                        .border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                        .border(0.8.dp, tc.hairline, RoundedCornerShape(20.dp))
                         .padding(2.5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val isIvory = selectedStock == PosterStock.Ivory
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (isIvory) AccentGold else Color.Transparent)
-                            .clickable {
-                                if (!isIvory) {
-                                    haptic.play(HapticFeedbackType.Selection)
-                                    selectedStock = PosterStock.Ivory
-                                }
-                            }
-                            .padding(horizontal = 9.dp, vertical = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Ivory",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
-                                color = if (isIvory) Color(0xFF14140F) else Color.White.copy(alpha = 0.65f)
-                            )
-                        )
-                    }
-
-                    val isMidnight = selectedStock == PosterStock.Midnight
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (isMidnight) AccentGold else Color.Transparent)
-                            .clickable {
-                                if (!isMidnight) {
-                                    haptic.play(HapticFeedbackType.Selection)
-                                    selectedStock = PosterStock.Midnight
-                                }
-                            }
-                            .padding(horizontal = 9.dp, vertical = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Midnight",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
-                                color = if (isMidnight) Color(0xFF14140F) else Color.White.copy(alpha = 0.65f)
-                            )
-                        )
-                    }
-                }
-            }
-
-            // ── Swipeable Page Carousel (Exact Aspect Ratio Proof) ──
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 32.dp),
-                pageSpacing = 14.dp
-            ) { pageIdx ->
-                val pageNum = pageIdx + 1
-                val isPageLocked = !isUnlocked && pageNum > 1
-                val cacheKey = "${pageNum}_${selectedStock.name}"
-
-                var previewBitmap by remember(cacheKey, sampleData) {
-                    mutableStateOf(previewCache[cacheKey])
-                }
-
-                LaunchedEffect(cacheKey, sampleData) {
-                    if (previewBitmap == null) {
-                        val rendered = withContext(Dispatchers.Default) {
-                            CompatibilityPrintRenderer.renderPreview(
-                                data = sampleData,
-                                stock = selectedStock,
-                                widthPx = 720,
-                                pageNumber = pageNum
-                            )
-                        }
-                        previewCache[cacheKey] = rendered
-                        previewBitmap = rendered
-                    }
-                }
-
-                // Centered matted art frame bounded by exact PDF aspect ratio
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .aspectRatio(612f / 792f)
-                            .fillMaxHeight()
-                            .shadow(elevation = 10.dp, shape = RoundedCornerShape(16.dp), spotColor = Color.Black)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(selectedStock.paper))
-                            .border(1.dp, Color(selectedStock.accent).copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                    ) {
-                        val currentPreview = previewBitmap
-                        if (currentPreview != null) {
-                            Image(
-                                bitmap = currentPreview.asImageBitmap(),
-                                contentDescription = pageTitles.getOrElse(pageIdx) { "Report Page ${pageIdx + 1}" },
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .then(if (isPageLocked) Modifier.blur(16.dp) else Modifier),
-                                contentScale = ContentScale.Fit
-                            )
-                        } else {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(color = AccentGold, modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
-                            }
-                        }
-
-                        // Frosted Luxury Lock Overlay for locked pages
-                        if (isPageLocked) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.50f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
-                                    modifier = Modifier.padding(20.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(50.dp)
-                                            .background(
-                                                Brush.radialGradient(listOf(Color(0xFFF6E7C4), AccentGold)),
-                                                CircleShape
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Lock,
-                                            contentDescription = "Locked",
-                                            tint = Color(0xFF14140F),
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Text(
-                                        text = pageTitles.getOrElse(pageIdx) { "Report Page ${pageIdx + 1}" },
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp
-                                        ),
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(modifier = Modifier.height(3.dp))
-                                    Text(
-                                        text = "Page $pageNum of 12 • Archival Relationship Guide",
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            color = Color.White.copy(alpha = 0.8f),
-                                            fontSize = 11.5.sp
-                                        ),
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        }
-
-                        // Page tag badge bottom-right
+                    listOf(PosterStock.Ivory to "Light", PosterStock.Midnight to "Dark").forEach { (stock, label) ->
+                        val selected = selectedStock == stock
                         Box(
                             modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(10.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color.Black.copy(alpha = 0.65f))
-                                .padding(horizontal = 7.dp, vertical = 3.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (selected) tc.primaryFill else Color.Transparent)
+                                .clickable {
+                                    if (!selected) {
+                                        haptic.play(HapticFeedbackType.Selection)
+                                        selectedStock = stock
+                                    }
+                                }
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "$pageNum / 12",
+                                text = label,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    color = Color.White,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 10.sp
+                                    fontSize = 11.sp,
+                                    color = if (selected) tc.primaryInk else tc.inkSecondary
                                 )
                             )
                         }
@@ -485,313 +516,529 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                 }
             }
 
-            // ── Carousel Progress Track ──
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "Page ${pagerState.currentPage + 1} of 12  •  ${pageTitles.getOrElse(pagerState.currentPage) { "Field Guide" }}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = AccentIvoryMuted,
-                        letterSpacing = 0.4.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 11.sp
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
-                Spacer(modifier = Modifier.height(5.dp))
-                Box(
-                    modifier = Modifier
-                        .width(140.dp)
-                        .height(2.5.dp)
-                        .clip(RoundedCornerShape(1.5.dp))
-                        .background(Color.White.copy(alpha = 0.12f))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(fraction = (pagerState.currentPage + 1).toFloat() / CompatibilityPrintRenderer.TOTAL_PAGES)
-                            .fillMaxHeight()
-                            .background(AccentGold)
-                    )
-                }
-            }
-
-            // ── Floating Bottom Action Card (LiquidGlassCard) ──
-            LiquidGlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 10.dp)
-            ) {
+            if (!hasPartner) {
+                // Nothing to build without a partner, and nothing is guessed or borrowed from
+                // "Your person". Send the reader to the tool where the partner is entered.
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 28.dp),
+                    verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (!isUnlocked) {
-                        // Responsive 2x2 Feature Grid (Impossible to overflow)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Text(
+                        text = "Who is this report for?",
+                        style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 24.sp, lineHeight = 30.sp),
+                        color = tc.ink,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Add their name and birth date in Compatibility. " +
+                            "We'll read your two charts together, then bring you back here.",
+                        style = TodayBody,
+                        color = tc.inkSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(22.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(tc.primaryFill)
+                            .iosPressable {
+                                haptic.play(HapticFeedbackType.Medium)
+                                CompatibilityReportSubject.openToolRequested.value = true
+                                DeepLinkRouter.pendingTab.value = DeepLinkTab.Explore
+                                onDismiss()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Open Compatibility",
+                            style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+                            color = tc.primaryInk
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    TodaySecondaryPill(
+                        text = "Not now",
+                        onClick = onDismiss,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else if (chartState == CompatChartState.MissingDates || chartState == CompatChartState.Failed) {
+                // Say plainly what is missing; offer no purchase for a report we cannot build.
+                val missingLine = when {
+                    chartState == CompatChartState.Failed -> "This report couldn't be worked out."
+                    !userHasBirthDate && !partnerHasBirthDate -> "Both birth dates are missing."
+                    !userHasBirthDate -> "Your birth date is missing."
+                    else -> "$actualPartnerName's birth date is missing."
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 28.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = missingLine,
+                        style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 22.sp, lineHeight = 28.sp),
+                        color = tc.ink,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = if (chartState == CompatChartState.Failed) {
+                            "Something went wrong while calculating the two charts. Close this page and open it again."
+                        } else {
+                            "This report is worked out from both birth dates. Add the missing one, then open the report again."
+                        },
+                        style = TodayBody,
+                        color = tc.inkSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                    TodaySecondaryPill(
+                        text = "Close",
+                        onClick = onDismiss,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else {
+                // ── Swipeable page carousel ──
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 32.dp),
+                    pageSpacing = 14.dp
+                ) { pageIdx ->
+                    val pageNum = pageIdx + 1
+                    val isPageLocked = !coupleUnlocked && pageNum > CompatReportBuilder.FREE_PAGES
+                    val pageDoc = doc
+                    val cacheKey = "${pageNum}_${selectedStock.name}_$docVersion"
+
+                    var previewBitmap by remember(cacheKey) { mutableStateOf<Bitmap?>(previewCache.get(cacheKey)) }
+                    LaunchedEffect(cacheKey, pageDoc) {
+                        if (previewBitmap != null || pageDoc == null) return@LaunchedEffect
+                        val stock = selectedStock
+                        val rendered = withContext(Dispatchers.Default) {
+                            runCatching {
+                                CompatibilityPrintRenderer.renderPreview(
+                                    doc = pageDoc,
+                                    stock = stock,
+                                    widthPx = 720,
+                                    pageNumber = pageNum
+                                )
+                            }.getOrNull()
+                        }
+                        if (rendered != null) {
+                            previewCache.put(cacheKey, rendered)
+                            previewBitmap = rendered
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .aspectRatio(612f / 792f)
+                                .fillMaxHeight()
+                                .shadow(elevation = 4.dp, shape = RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(selectedStock.paper))
+                                .border(0.8.dp, tc.hairline, RoundedCornerShape(16.dp))
                         ) {
-                            FeatureBadge(
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.AutoMirrored.Rounded.MenuBook,
-                                title = "12 Archival Pages",
-                                subtitle = "Printable dossier"
+                            val currentPreview = previewBitmap
+                            if (currentPreview != null) {
+                                Image(
+                                    bitmap = currentPreview.asImageBitmap(),
+                                    contentDescription = "Page $pageNum of your compatibility report",
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .then(if (isPageLocked) Modifier.blur(16.dp) else Modifier),
+                                    contentScale = ContentScale.Fit
+                                )
+                            } else {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(color = tc.gold, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+                                }
+                            }
+
+                            // Locked pages sit under a canvas-coloured veil. It is near-opaque below
+                            // API 31, where Modifier.blur does nothing and the page would otherwise show.
+                            if (isPageLocked) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            OrbitaraTheme.colors.canvas.copy(
+                                                alpha = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) 0.96f else 0.78f
+                                            )
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(20.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .border(0.8.dp, tc.gold.copy(alpha = 0.6f), CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Lock,
+                                                contentDescription = null,
+                                                tint = tc.gold,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        Text(
+                                            text = "The rest is about the two of you",
+                                            style = TodayBody.copy(fontWeight = FontWeight.SemiBold),
+                                            color = tc.ink,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Page $pageNum of $pagesShown",
+                                            style = TodayCaption,
+                                            color = tc.inkSecondary,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (!coupleUnlocked && !isPageLocked && pageDoc != null) {
+                                ReportFreePageTag(
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(10.dp)
+                                )
+                            }
+
+                            if (pageDoc != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(10.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(OrbitaraTheme.colors.canvas.copy(alpha = 0.88f))
+                                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                                ) {
+                                    Text(
+                                        text = "$pageNum / $pagesShown",
+                                        style = TodayCaption.copy(fontSize = 11.sp),
+                                        color = tc.inkSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── Carousel progress track ──
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Page ${pagerState.currentPage + 1} of $pagesShown",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = tc.inkSecondary,
+                            letterSpacing = 0.4.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.sp
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 24.dp)
+                    )
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(140.dp)
+                            .height(2.5.dp)
+                            .clip(RoundedCornerShape(1.5.dp))
+                            .background(tc.hairline)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(fraction = ((pagerState.currentPage + 1).toFloat() / pagesShown).coerceIn(0f, 1f))
+                                .fillMaxHeight()
+                                .background(tc.gold)
+                        )
+                    }
+                }
+
+                // ── Bottom action area ──
+                TodayHairline()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .padding(top = 14.dp, bottom = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (!coupleUnlocked) {
+                        // The strongest real contact between the two charts, said plainly.
+                        val strongest = ready?.facts?.aspects?.firstOrNull()
+                        val contactCount = ready?.facts?.aspects?.size ?: 0
+                        if (strongest != null) {
+                            Text(
+                                text = "Your ${strongest.userBody} and $actualPartnerName's " +
+                                    "${strongest.partnerBody} ${compatAspectPhrase(strongest.aspect)}.",
+                                style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 19.sp, lineHeight = 25.sp),
+                                color = tc.ink,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth()
                             )
-                            FeatureBadge(
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Rounded.Stars,
-                                title = "Exact Synastry",
-                                subtitle = "Aspect geometry"
+                            Spacer(modifier = Modifier.height(6.dp))
+                        }
+                        Text(
+                            text = if (contactCount > 0) {
+                                "The report reads all $contactCount contacts between your charts: attraction, " +
+                                    "feelings, how you talk, where you rub and how to repair it, and the long run."
+                            } else {
+                                "Chapters on the two of you: attraction, feelings, how you talk, love, " +
+                                    "where you rub and how to repair it, and the long run. Worked out from both birth dates."
+                            },
+                            style = TodayCaption,
+                            color = tc.inkSecondary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (doc != null && totalPages > 1) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "$totalPages-page PDF · the first ${CompatReportBuilder.FREE_PAGES} pages are free to read",
+                                style = TodayCaption.copy(fontSize = 12.sp),
+                                color = tc.inkMuted,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            FeatureBadge(
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Rounded.Insights,
-                                title = "Conflict Repair",
-                                subtitle = "De-escalation guide"
-                            )
-                            FeatureBadge(
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Rounded.Favorite,
-                                title = "Five Discoveries",
-                                subtitle = "Core dynamics"
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         val canUseAllowance = SubscriptionManager.canOpenCompatibilityReport
+                        val busy = isProcessing || writing == CompatWriting.Writing
                         val unlockLabel = when {
-                            canUseAllowance -> "Open Dossier (Included in Allowance)"
-                            !price.isNullOrBlank() && price != PricingFormatter.PRICE_PENDING -> "Unlock Compatibility Dossier • $price"
-                            else -> "Unlock Compatibility Dossier • $9.99"
+                            writing == CompatWriting.Writing -> "Opening your report…"
+                            canUseAllowance -> "Open report (included)"
+                            !price.isNullOrBlank() && price != PricingFormatter.PRICE_PENDING -> "Unlock the report • $price"
+                            else -> "Unlock the report"
                         }
 
-                        // High-converting gold unlock CTA
+                        // The one primary action: solid ivory on dark, obsidian on light.
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp)
                                 .clip(RoundedCornerShape(26.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            Color(0xFFF6E7C4),
-                                            Color(0xFFD4AF37),
-                                            Color(0xFFC09B38)
-                                        )
-                                    )
-                                )
+                                .background(tc.primaryFill)
                                 .iosPressable {
-                                    if (!isProcessing) {
-                                        haptic.play(HapticFeedbackType.Medium)
-                                        if (canUseAllowance) {
-                                            coroutineScope.launch {
-                                                SubscriptionManager.consumeCompatibilityReportAuthoritative()
-                                                isPurchasedLocally = true
-                                                showCelebration = true
-                                            }
-                                        } else {
-                                            billingManager?.purchaseCompatibilityReport()
-                                        }
+                                    if (busy || ready == null) return@iosPressable
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    if (canUseAllowance) {
+                                        // The server spends the allowance, once, for this couple.
+                                        unlockOnServer(afterPurchase = false)
+                                    } else {
+                                        billingManager?.purchaseCompatibilityReport()
                                     }
                                 },
                             contentAlignment = Alignment.Center
                         ) {
                             if (isProcessing) {
-                                CircularProgressIndicator(color = Color(0xFF14140F), modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                CircularProgressIndicator(color = tc.primaryInk, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                             } else {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.LockOpen,
-                                        contentDescription = null,
-                                        tint = Color(0xFF14140F),
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = unlockLabel,
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            color = Color(0xFF14140F),
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.2.sp,
-                                            fontSize = 14.sp
-                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        Text(
-                            text = "Separate archival keepsake • Vector PDF export included",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = OrbitaraTheme.colors.textSecondary,
-                                fontSize = 10.5.sp
-                            ),
-                            textAlign = TextAlign.Center
-                        )
-
-                        val currentStreak = StreakManager.streakState.collectAsState().value.currentStreak
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = "• Or unlock free on Day 30 of your streak ($currentStreak/30 Days)",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = AccentGold.copy(alpha = 0.90f),
-                                fontSize = 10.sp
-                            ),
-                            textAlign = TextAlign.Center
-                        )
-                    } else {
-                        // Unlocked State: Direct Download & Share actions
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = AccentGold,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Compatibility Dossier Unlocked & Ready",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = AccentGold,
-                                    fontSize = 13.5.sp
+                                Text(
+                                    text = unlockLabel,
+                                    style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+                                    color = tc.primaryInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 20.dp)
                                 )
-                            )
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
 
+                        val remaining = SubscriptionManager.compatibilityReportsRemaining
+                        Text(
+                            text = if (canUseAllowance) {
+                                "You have $remaining report${if (remaining == 1) "" else "s"} included. Opening this one uses one."
+                            } else {
+                                "Downloads as a PDF you can keep and print."
+                            },
+                            style = TodayCaption.copy(fontSize = 12.sp),
+                            color = tc.inkMuted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        if (!canUseAllowance) {
+                            val currentStreak = StreakManager.streakState.value.currentStreak
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Or unlock it free on day 30 of your streak. You are on day $currentStreak.",
+                                style = TodayCaption.copy(fontSize = 12.sp),
+                                color = tc.gold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        ReportLegalRow(
+                            onRestore = {
+                                haptic.play(HapticFeedbackType.Light)
+                                restoreRequested = true
+                                billingManager?.restorePurchases()
+                            },
+                            restoreEnabled = !busy
+                        )
+                    } else {
+                        when (writing) {
+                            CompatWriting.Writing -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    CircularProgressIndicator(color = tc.gold, strokeWidth = 1.5.dp, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = "Writing your report… this takes about a minute",
+                                        style = TodayCaption,
+                                        color = tc.inkSecondary
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
+                            CompatWriting.Failed -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Your personal writing isn't ready yet",
+                                        style = TodayCaption,
+                                        color = tc.inkSecondary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = "Try again",
+                                        style = TodayCaption.copy(fontWeight = FontWeight.SemiBold),
+                                        color = tc.gold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                haptic.play(HapticFeedbackType.Light)
+                                                writingAttempt++
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                            }
+                            CompatWriting.Idle -> {
+                                Text(
+                                    text = "Your report is ready",
+                                    style = MaterialTheme.typography.serifDisplayMedium.copy(
+                                        fontSize = 22.sp,
+                                        lineHeight = 28.sp
+                                    ),
+                                    color = tc.ink,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                            }
+                        }
+
+                        // Hold the PDF while the writing is on its way, so nobody saves the
+                        // template copy thinking it is the finished report.
+                        val canSave = doc != null && writing != CompatWriting.Writing
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // Download Button
                             Button(
                                 onClick = {
-                                    val data = sampleData
-                                    if (isDownloading) return@Button
-                                    isDownloading = true
                                     haptic.play(HapticFeedbackType.Light)
-                                    coroutineScope.launch {
-                                        val res = withContext(Dispatchers.IO) {
-                                            CompatibilityReportService.saveReport(context, data)
-                                            CompatibilityPrintRenderer.downloadPdf(
-                                                context = context,
-                                                data = data,
-                                                stock = selectedStock
-                                            )
-                                        }
-                                        isDownloading = false
-                                        when (res) {
-                                            is SaveResult.Saved -> {
-                                                haptic.play(HapticFeedbackType.Success)
-                                                Toast.makeText(context, "Saved to Downloads: ${res.displayName}", Toast.LENGTH_LONG).show()
-                                            }
-                                            is SaveResult.NeedsShareFallback -> {
-                                                DownloadSaver.share(context, res.file, title = "${data.userName} & ${data.partnerName} Compatibility Blueprint")
-                                            }
-                                            is SaveResult.Failed -> {
-                                                Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
-                                            }
-                                        }
-                                    }
+                                    saveOrShare(share = false)
                                 },
+                                enabled = canSave,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentGold),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = tc.primaryFill,
+                                    contentColor = tc.primaryInk,
+                                    disabledContainerColor = tc.primaryFill.copy(alpha = 0.4f),
+                                    disabledContentColor = tc.primaryInk.copy(alpha = 0.7f)
+                                ),
                                 shape = RoundedCornerShape(24.dp)
                             ) {
                                 if (isDownloading) {
-                                    CircularProgressIndicator(color = Color(0xFF14140F), modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    CircularProgressIndicator(color = tc.primaryInk, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                                 } else {
-                                    Icon(imageVector = Icons.Rounded.Download, contentDescription = null, tint = Color(0xFF14140F), modifier = Modifier.size(18.dp))
+                                    Icon(imageVector = Icons.Rounded.Download, contentDescription = null, tint = tc.primaryInk, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Download PDF", color = Color(0xFF14140F), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("Download PDF", color = tc.primaryInk, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                 }
                             }
 
-                            // Share Button
                             OutlinedButton(
                                 onClick = {
-                                    val data = sampleData
                                     haptic.play(HapticFeedbackType.Light)
-                                    coroutineScope.launch {
-                                        val file = withContext(Dispatchers.IO) {
-                                            CompatibilityReportService.saveReport(context, data)
-                                            CompatibilityPrintRenderer.exportPdf(
-                                                context = context,
-                                                data = data,
-                                                stock = selectedStock
-                                            )
-                                        }
-                                        if (file != null) {
-                                            DownloadSaver.share(
-                                                context = context,
-                                                file = file,
-                                                title = "${data.userName} & ${data.partnerName} Compatibility Blueprint"
-                                            )
-                                        }
-                                    }
+                                    saveOrShare(share = true)
                                 },
+                                enabled = canSave,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp),
                                 shape = RoundedCornerShape(24.dp),
-                                border = BorderStroke(1.2.dp, AccentGold)
+                                border = BorderStroke(0.8.dp, tc.hairline)
                             ) {
-                                Icon(imageVector = Icons.Rounded.Share, contentDescription = null, tint = AccentGold, modifier = Modifier.size(18.dp))
+                                Icon(imageVector = Icons.Rounded.Share, contentDescription = null, tint = tc.ink, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Share", color = AccentGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("Share", color = tc.ink, fontWeight = FontWeight.Medium, fontSize = 14.sp)
                             }
                         }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        Text(
-                            text = "Saved in crisp 300 DPI vector fine-art stock directly to Downloads.",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = OrbitaraTheme.colors.textSecondary,
-                                fontSize = 10.sp
-                            ),
-                            textAlign = TextAlign.Center
-                        )
                     }
                 }
             }
         }
 
-        // ── Grand Celestial Celebration Overlay ──
+        // ── Unlock confirmation ──
         AnimatedVisibility(
             visible = showCelebration,
-            enter = fadeIn(tween(400)) + scaleIn(initialScale = 0.93f, animationSpec = tween(400, easing = FastOutSlowInEasing)),
-            exit = fadeOut(tween(280)) + scaleOut(targetScale = 0.95f, animationSpec = tween(280))
+            enter = fadeIn(tween(320)),
+            exit = fadeOut(tween(240))
         ) {
             CompatibilityCelebrationOverlay(
                 onExplore = {
@@ -802,34 +1049,12 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                     }
                 },
                 onDownload = {
-                    val data = sampleData
                     haptic.play(HapticFeedbackType.Light)
                     showCelebration = false
-                    if (!isDownloading) {
-                        isDownloading = true
-                        coroutineScope.launch {
-                            val res = withContext(Dispatchers.IO) {
-                                CompatibilityReportService.saveReport(context, data)
-                                CompatibilityPrintRenderer.downloadPdf(
-                                    context = context,
-                                    data = data,
-                                    stock = selectedStock
-                                )
-                            }
-                            isDownloading = false
-                            when (res) {
-                                is SaveResult.Saved -> {
-                                    haptic.play(HapticFeedbackType.Success)
-                                    Toast.makeText(context, "Saved to Downloads: ${res.displayName}", Toast.LENGTH_LONG).show()
-                                }
-                                is SaveResult.NeedsShareFallback -> {
-                                    DownloadSaver.share(context, res.file, title = "${data.userName} & ${data.partnerName} Compatibility Blueprint")
-                                }
-                                is SaveResult.Failed -> {
-                                    Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        }
+                    if (writing == CompatWriting.Writing) {
+                        Toast.makeText(context, "Your report is still being written. Save it in a minute.", Toast.LENGTH_LONG).show()
+                    } else {
+                        saveOrShare(share = false)
                     }
                 }
             )
@@ -837,346 +1062,145 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
     }
 }
 
-/**
- * Luxury feature badge for the bottom action card.
- * Structured with guaranteed flex width so it never overflows.
- */
-@Composable
-private fun FeatureBadge(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF1E1C25).copy(alpha = 0.8f))
-            .border(0.8.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 8.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = AccentGold,
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = AccentIvory,
-                    fontSize = 11.sp
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = AccentIvoryMuted,
-                    fontSize = 9.5.sp
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-/**
- * Luxury celebration overlay for the unlocked Compatibility Blueprint.
- * Pulsing gold rings, 12-star constellation rotation, and Sacred Union seal.
- */
 @Composable
 private fun CompatibilityCelebrationOverlay(
     onExplore: () -> Unit,
     onDownload: () -> Unit
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "compat_celebration")
-    val ringPulse by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ring_pulse"
-    )
-    val ringAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.7f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ring_alpha"
-    )
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(14000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "halo_rotation"
-    )
-
+    val tc = rememberTodayColors()
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xF50A090E))
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        contentAlignment = Alignment.Center
+            .background(OrbitaraTheme.colors.canvas)
+            // Take the taps so nothing underneath can be pressed through the overlay.
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {}
+            )
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width / 2f, size.height * 0.28f)
-            val maxRadius = size.width * 0.45f
-
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        StardustGold.copy(alpha = 0.22f),
-                        EnergyLove.copy(alpha = 0.28f),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = maxRadius * 1.8f
-                ),
-                center = center,
-                radius = maxRadius * 1.8f
-            )
-
-            drawCircle(
-                color = StardustGold.copy(alpha = ringAlpha * 0.65f),
-                radius = maxRadius * ringPulse,
-                center = center,
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-            )
-            drawCircle(
-                color = AccentIvory.copy(alpha = ringAlpha * 0.45f),
-                radius = maxRadius * (ringPulse * 0.75f),
-                center = center,
-                style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
-            )
-
-            for (i in 0 until 12) {
-                val angle = Math.toRadians((i * 30.0 + rotation))
-                val dotRadius = maxRadius * 0.82f
-                val dx = center.x + dotRadius * cos(angle).toFloat()
-                val dy = center.y + dotRadius * sin(angle).toFloat()
-                drawCircle(
-                    color = StardustGold.copy(alpha = 0.6f),
-                    radius = 2.5.dp.toPx(),
-                    center = Offset(dx, dy)
-                )
-            }
-        }
+        EngravedSky(
+            plate = SkyPlate.CASSIOPEIA,
+            placement = SkyPlacement.HeaderEnd,
+            intensity = 0.6f
+        )
 
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 28.dp)
         ) {
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(96.dp))
 
-            // Central Seal Emblem
-            Box(
-                modifier = Modifier
-                    .size(96.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(
-                                Color(0xFFF6E7C4),
-                                Color(0xFFD4AF37),
-                                Color(0xFF8A6A1C)
-                            )
-                        )
-                    )
-                    .border(2.dp, Color(0xFFF6E7C4).copy(alpha = 0.8f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(80.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF14140F).copy(alpha = 0.85f))
-                        .border(1.dp, StardustGold.copy(alpha = 0.5f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Favorite,
-                        contentDescription = "Seal of Sacred Union",
-                        tint = EnergyLove,
-                        modifier = Modifier.size(38.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Text(
-                text = "• SACRED UNION BOND SEALED •",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    letterSpacing = 2.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AccentGold
-                )
+            Icon(
+                imageVector = OrbitaraGlyphs.Orbit,
+                contentDescription = null,
+                tint = tc.gold,
+                modifier = Modifier.size(28.dp)
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(18.dp))
+            TodayEyebrow(text = "Report unlocked")
+            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = "Compatibility Field Guide",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = AccentIvory
-                ),
-                textAlign = TextAlign.Center
+                text = "Your compatibility report is ready",
+                style = MaterialTheme.typography.serifDisplayMedium,
+                color = tc.ink
             )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "Your complete 12-page bespoke relationship field guide is ready. Take your time with it — it contains deep observations, real-world conflict repair scripts, and daily practices for your partnership.",
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = AccentIvoryMuted,
-                    lineHeight = 20.sp
-                ),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 8.dp)
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    CelebrationFeatureRow(
-                        title = "12-Page Archival Field Guide",
-                        desc = "300 DPI vector typography, exact synastry ephemerides & Vesica Piscis mandala"
-                    )
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 0.8.dp)
-                    CelebrationFeatureRow(
-                        title = "Needs, Communication & Conflict",
-                        desc = "Concrete emotional needs, de-escalation protocols, and things to avoid"
-                    )
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 0.8.dp)
-                    CelebrationFeatureRow(
-                        title = "The Five Discoveries & Sacred Seal",
-                        desc = "5 Pivotal relationship insights, practical checklists, and certified archival seal"
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            // Primary CTA: Read Your Field Guide
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .clip(RoundedCornerShape(27.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                Color(0xFFF6E7C4),
-                                Color(0xFFD4AF37),
-                                Color(0xFFC09B38)
-                            )
-                        )
-                    )
-                    .iosPressable { onExplore() },
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                        contentDescription = null,
-                        tint = Color(0xFF14140F),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Read Your Field Guide",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            color = Color(0xFF14140F),
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.3.sp
-                        )
-                    )
-                }
-            }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Secondary CTA: Save PDF
-            OutlinedButton(
-                onClick = onDownload,
+            Text(
+                text = "Worked out from both of your birth dates. Take it a chapter at a time, " +
+                    "and read it together if you can.",
+                style = TodayBody,
+                color = tc.inkSecondary
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            TodayHairline()
+            CelebrationFeatureRow(
+                title = "Who you each are",
+                desc = "Sun, Moon and Mercury side by side, and what each means for the two of you"
+            )
+            TodayHairline()
+            CelebrationFeatureRow(
+                title = "Where you clash, and how to repair it",
+                desc = "Your harder contacts, and a three-step way back after an argument"
+            )
+            TodayHairline()
+            CelebrationFeatureRow(
+                title = "The long run",
+                desc = "What holds over time, the sky through 2027, and five questions to ask each other"
+            )
+            TodayHairline()
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(25.dp),
-                border = BorderStroke(1.2.dp, AccentGold)
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(tc.primaryFill)
+                    .iosPressable { onExplore() },
+                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Download,
-                    contentDescription = null,
-                    tint = AccentGold,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Save PDF",
-                    color = AccentGold,
-                    fontWeight = FontWeight.Bold
+                    text = "Read your report",
+                    style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+                    color = tc.primaryInk
                 )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            TodaySecondaryPill(
+                text = "Save PDF",
+                onClick = onDownload,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
 private fun CelebrationFeatureRow(title: String, desc: String) {
-    Row(verticalAlignment = Alignment.Top) {
+    val tc = rememberTodayColors()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 14.dp)
+    ) {
         Text(
-            text = "•",
-            color = AccentGold,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+            text = title,
+            style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
+            color = tc.ink
         )
-        Spacer(modifier = Modifier.width(10.dp))
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = AccentIvory
-                )
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = desc,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = AccentIvoryMuted,
-                    fontSize = 12.sp
-                )
-            )
-        }
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            text = desc,
+            style = TodayCaption,
+            color = tc.inkSecondary
+        )
     }
+}
+
+/** How two placements relate, in a few plain words. */
+private fun compatAspectPhrase(aspect: String): String = when (aspect.lowercase()) {
+    "conjunct" -> "sit together"
+    "sextile" -> "form a sextile"
+    "square" -> "form a square"
+    "trine" -> "form a trine"
+    "opposite" -> "sit opposite each other"
+    else -> "are in contact"
 }
 
 private fun monthName(month: Int): String {

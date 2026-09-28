@@ -362,7 +362,7 @@ object PlanetHouseInterpretations {
             superpower = "Instant initiative, physical drive, and fearless confidence.",
             watchOut = "Getting angry quickly or rushing into decisions without thinking.",
             wealthAndCareer = "Entrepreneurship, fitness, surgery, engineering, and defense.",
-            karmicAdvice = "Channel your fiery energy with cool patience; strategic action brings guaranteed victory."
+            karmicAdvice = "Channel your fiery energy with cool patience; strategic action brings lasting victory."
         ))
 
         put("mars_10", PlanetHouseInsight(

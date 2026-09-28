@@ -46,16 +46,43 @@ import com.orbitara.astrology.ui.premium.design.TermsAndPrivacySheet
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import com.orbitara.astrology.data.UserManager
+import com.orbitara.astrology.data.UserProfile
+import com.orbitara.astrology.data.hasUnknownBirthTime
+import com.orbitara.astrology.ui.components.sky.EngravedSky
+import com.orbitara.astrology.ui.components.sky.SkyPlacement
+import com.orbitara.astrology.ui.components.sky.SkyPlate
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import com.orbitara.astrology.ui.premium.design.rememberCachedNatalChart
+import com.orbitara.astrology.utils.ChartPrintRenderer
+import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.utils.PosterSize
+import com.orbitara.astrology.utils.PosterSpec
+import com.orbitara.astrology.utils.PosterStock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * High-conversion, honest Natal Chart Paywall.
+ * The natal chart unlock: one purchase, kept for life.
  *
- * Designed with modern iOS & Android best practices:
- * - Persistent/Sticky Bottom CTA in the thumb zone (never buried or lost).
- * - 100% Dual-Theme Native: Works flawlessly in Solar Parchment & Celestial Obsidian.
- * - Clear one-time pricing ($4.99) with zero subscription lock-in.
- * - Tangible feature breakdown (12 Houses, Vedic + Western, PDF Print Studio).
- * - Bespoke Orbitara Astrolabe centerpiece instead of generic illustrations.
+ * Value before price: the reader's own name and big three, their real poster rendered by the
+ * same function that writes the PDF, and a plain list of what the purchase opens. The price
+ * comes only from the store; while offerings load, no price is shown. The buying dock sits
+ * outside the scroll so the button and price are on screen from the first frame.
+ *
+ * Purchase, restore and dismissal logic are unchanged: buy through
+ * [com.orbitara.astrology.data.BillingManager.purchaseNatalChart], close once the receipt
+ * grants access.
  */
 @Composable
 fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
@@ -71,19 +98,14 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
     val haptic = rememberHapticFeedback()
     val isProcessing = purchaseResult is PurchaseResult.InProgress
 
-    val price = PricingFormatter.natalChartPrice(chartPackage)
-    val unlockCta = PricingFormatter.ctaWithPrice("Unlock Full Natal Chart", chartPackage, PricingFormatter.FALLBACK_NATAL_CHART_PRICE)
+    // The store's price, or nothing while offerings load. Never a guessed one.
+    val storePrice = chartPackage?.product?.price?.formatted
+    val unlockCta = PricingFormatter.ctaWithPrice("Unlock my full chart", chartPackage, null)
 
+    val tc = rememberTodayColors()
     val isDark = OrbitaraTheme.colors.isDark
-    val bgColor = OrbitaraTheme.colors.canvas
-    val cardBg = OrbitaraTheme.colors.cardElevated
-    val cardBorder = OrbitaraTheme.colors.separatorOpaque
-    val goldAccent = OrbitaraTheme.colors.accentGold
-    val textPrimary = OrbitaraTheme.colors.textPrimary
-    val textSecondary = OrbitaraTheme.colors.textSecondary
-    val textTertiary = OrbitaraTheme.colors.textMuted
-
-    var showTermsSheet by remember { mutableStateOf(false) }
+    val reduceMotion = LocalMotionPreferences.current.reduceMotion
+    val context = LocalContext.current
 
     LaunchedEffect(Unit) {
         AnalyticsManager.logScreenView("Paywall_NatalChart", "NatalChartUnlockScreen")
@@ -97,490 +119,386 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
         }
     }
 
-    if (showTermsSheet) {
-        TermsAndPrivacySheet(
-            palette = PaywallPalette.Chart,
-            onDismiss = { showTermsSheet = false }
-        )
+    // ── The reader: profile off the main thread, chart from the cache only ──
+    val profile by produceState<UserProfile?>(initialValue = null, context) {
+        value = withContext(Dispatchers.IO) { runCatching { UserManager.loadProfile(context) }.getOrNull() }
     }
+    val cachedChart by rememberCachedNatalChart()
+    val exactTime = profile?.let { !it.hasUnknownBirthTime() } ?: false
+    val firstName = profile?.name?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
+
+    // Sun always; Moon and rising only with a real birth time, where they are certain.
+    val bigThree = remember(cachedChart, exactTime) {
+        val c = cachedChart ?: return@remember null
+        buildList {
+            c.sunSign.takeIf { it.isNotBlank() }?.let { add("Sun in $it") }
+            if (exactTime) {
+                c.moonSign.takeIf { it.isNotBlank() }?.let { add("Moon in $it") }
+                c.ascendant.takeIf { it.isNotBlank() }?.let { add("$it rising") }
+            }
+        }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    }
+
+    val skyPlate = remember(profile) {
+        profile?.zodiacSign?.name?.let { SkyPlate.forSign(it) } ?: SkyPlate.ORION
+    }
+
+    // ── The real poster, drawn by the same renderer as the PDF ──
+    val posterStock = if (isDark) PosterStock.Midnight else PosterStock.Ivory
+    val poster by produceState<Bitmap?>(initialValue = null, cachedChart, profile, posterStock) {
+        val chart = cachedChart
+        val p = profile
+        if (chart == null || p == null) {
+            value = null
+            return@produceState
+        }
+        val birthDate = ChartPrintRenderer.formatBirthDate(p)
+        if (birthDate == null) {
+            value = null
+            return@produceState
+        }
+        value = withContext(Dispatchers.Default) {
+            runCatching {
+                ChartPrintRenderer.renderPreview(
+                    PosterSpec(
+                        name = p.name,
+                        chart = chart,
+                        style = "cosmic",
+                        size = PosterSize.Small,
+                        stock = posterStock,
+                        birthDate = birthDate,
+                        birthTime = ChartPrintRenderer.formatBirthTime(p),
+                        birthPlace = p.birthPlace,
+                        hasExactBirthTime = !p.hasUnknownBirthTime(),
+                    ),
+                    480,
+                )
+            }.getOrNull()
+        }
+    }
+    val posterAlpha by animateFloatAsState(
+        targetValue = if (poster != null) 1f else 0f,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 700),
+        label = "natal_poster_fade"
+    )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bgColor)
+            .background(OrbitaraTheme.colors.canvas)
     ) {
-        // Deep ambient glow
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                goldAccent.copy(alpha = if (isDark) 0.12f else 0.08f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width / 2f, size.height * 0.18f),
-                            radius = size.width * 0.85f
-                        )
-                    )
-                }
+        EngravedSky(
+            plate = skyPlate,
+            placement = SkyPlacement.HeaderEnd,
+            intensity = 0.6f
         )
 
-        // ── Main Scrollable Body ──
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .statusBarsPadding()
+                .navigationBarsPadding()
         ) {
-            Spacer(modifier = Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-
-            // ── Top Navigation Bar: Close + Restore ──
+            // ── Top bar ──
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
-                    onClick = onDismiss,
+                    onClick = {
+                        haptic.play(HapticFeedbackType.Light)
+                        onDismiss()
+                    },
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(38.dp)
                         .clip(CircleShape)
-                        .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f))
+                        .border(0.8.dp, tc.hairline, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
-                        tint = textSecondary,
-                        modifier = Modifier.size(18.dp)
+                        tint = tc.ink,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
+            }
 
-                TextButton(
-                    onClick = {
-                        haptic.play(HapticFeedbackType.Light)
-                        billingManager?.restorePurchases()
+            // ── Value first: scrolls for readers who want the detail ──
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp)
+            ) {
+                Spacer(modifier = Modifier.height(8.dp))
+                TodayEyebrow(text = "Your birth chart")
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = if (firstName != null) "$firstName, the whole of your chart" else "The whole of your chart",
+                    style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 30.sp, lineHeight = 36.sp),
+                    color = tc.ink
+                )
+                if (bigThree != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = bigThree,
+                        style = TodayBody.copy(fontWeight = FontWeight.Medium),
+                        color = tc.gold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Your Sun sign is the part people see. The Moon, the rising sign and all twelve " +
+                        "houses are the parts that explain you. This keeps all of it, for good.",
+                    style = TodayBody,
+                    color = tc.inkSecondary
+                )
+
+                // Three real computed facts from the reader's chart as the hook
+                val natalFacts = remember(cachedChart) {
+                    val c = cachedChart ?: return@remember emptyList()
+                    buildList {
+                        if (c.sunSign.isNotBlank()) {
+                            val sunHouse = c.getPlanet("Sun")?.house
+                            val houseText = if (sunHouse != null && sunHouse > 0) " in house $sunHouse" else ""
+                            add("Sun in ${c.sunSign}$houseText: your core vitality, purpose and identity")
+                        }
+                        if (c.moonSign.isNotBlank()) {
+                            val moonHouse = c.getPlanet("Moon")?.house
+                            val houseText = if (moonHouse != null && moonHouse > 0) " in house $moonHouse" else ""
+                            add("Moon in ${c.moonSign}$houseText: your emotional instinct and inner sanctuary")
+                        }
+                        if (c.ascendant.isNotBlank()) {
+                            add("Ascendant at ${c.ascendant}: your natural presence and how you meet new beginnings")
+                        } else {
+                            val jup = c.getPlanet("Jupiter")
+                            if (jup != null && jup.rasiName.isNotBlank()) {
+                                add("Jupiter in ${jup.rasiName}: where opportunities and personal growth expand naturally")
+                            }
+                        }
                     }
-                ) {
-                    Text(
-                        text = "RESTORE",
-                        style = OrbitaraEyebrow,
-                        color = textSecondary,
-                        fontSize = 11.sp,
-                        letterSpacing = 1.2.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
                 }
-            }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // ── Hero Section ──
-            OrbitaraAstrolabeMark(
-                size = 84.dp,
-                modifier = Modifier.size(84.dp)
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Eyebrow Pill
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(100.dp))
-                    .background(goldAccent.copy(alpha = if (isDark) 0.14f else 0.10f))
-                    .border(0.6.dp, goldAccent.copy(alpha = 0.35f), RoundedCornerShape(100.dp))
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
-            ) {
-                Text(
-                    text = "LIFETIME BLUEPRINT • CAST ONCE & KEEP",
-                    style = OrbitaraEyebrow,
-                    color = goldAccent,
-                    fontSize = 10.sp,
-                    letterSpacing = 1.2.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Text(
-                text = "Your Full Natal Blueprint",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = OrbitaraSerifFamily,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.3.sp
-                ),
-                color = textPrimary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 24.dp)
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = "The exact astronomical sky above your birthplace at the minute you arrived — translated into your personal Vedic & Western life map.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = textSecondary,
-                textAlign = TextAlign.Center,
-                lineHeight = 22.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 32.dp)
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // ── Prominent Value & Price Card ──
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(cardBg)
-                    .border(1.dp, cardBorder, RoundedCornerShape(20.dp))
-                    .padding(20.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "ONE-TIME PURCHASE",
-                        style = OrbitaraEyebrow,
-                        color = goldAccent,
-                        letterSpacing = 1.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = price,
-                        style = MaterialTheme.typography.displayMedium.copy(
-                            fontFamily = OrbitaraSerifFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 36.sp
-                        ),
-                        color = textPrimary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Pay once · Yours forever on every device",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = textSecondary,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 12.sp
-                    )
+                if (natalFacts.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(tc.primaryFill.copy(alpha = 0.08f))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        TodayEyebrow("From your chart", color = tc.gold)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        natalFacts.take(3).forEach { fact ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Text(
+                                    text = "•",
+                                    style = TodayBody.copy(fontWeight = FontWeight.Bold),
+                                    color = tc.gold,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                )
+                                Text(
+                                    text = fact,
+                                    style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                                    color = tc.ink,
+                                )
+                            }
+                        }
+                    }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // ── What You Unlock: High-Value Tangible Deliverables ──
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "WHAT YOU UNLOCK",
-                    style = OrbitaraEyebrow,
-                    color = textTertiary,
-                    letterSpacing = 1.4.sp,
-                    fontSize = 10.5.sp,
-                    modifier = Modifier.padding(start = 4.dp)
-                )
-
-                NatalFeatureRow(
-                    title = "House-by-House Destiny Blueprint",
-                    subtitle = "Deep interpretations for all 12 astrological houses: purpose, wealth, career, relationships, and karma.",
-                    isDark = isDark,
-                    goldAccent = goldAccent,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder
-                )
-
-                NatalFeatureRow(
-                    title = "Vedic Kundli & Western Wheels",
-                    subtitle = "Interactive dual-tradition chart wheels calculated via classical Lahiri sidereal ephemeris.",
-                    isDark = isDark,
-                    goldAccent = goldAccent,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder
-                )
-
-                NatalFeatureRow(
-                    title = "All Planetary Placements & Dignities",
-                    subtitle = "Exact degrees, signs, houses, nakshatras, and planetary dignities for Sun, Moon, and all 9 Grahas.",
-                    isDark = isDark,
-                    goldAccent = goldAccent,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder
-                )
-
-                NatalFeatureRow(
-                    title = "Vector PDF Print Studio",
-                    subtitle = "Export high-resolution, gallery-quality printable posters in A4, A3, and US Letter sizes anytime.",
-                    isDark = isDark,
-                    goldAccent = goldAccent,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder
-                )
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // ── Scientific Integrity Footnote ──
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "NASA JPL Ephemeris · Sub-arcsecond astronomical accuracy",
-                    style = OrbitaraTechnical,
-                    color = textTertiary,
-                    fontSize = 10.5.sp,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            // Purchase Error Banner
-            if (purchaseResult is PurchaseResult.Error) {
-                Spacer(modifier = Modifier.height(16.dp))
-                PurchaseResultBanner(
-                    result = purchaseResult,
-                    onDismiss = { billingManager?.consumePurchaseResult() },
-                    modifier = Modifier.padding(horizontal = 20.dp)
-                )
-            }
-
-            // Bottom spacer so content can scroll past the sticky dock
-            Spacer(modifier = Modifier.height(130.dp))
-        }
-
-        // ── Sticky Bottom Buying Dock (Always in the thumb zone) ──
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-        ) {
-            // Gradient fade behind sticky CTA
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Transparent,
-                                bgColor.copy(alpha = 0.88f),
-                                bgColor
+                if (poster != null) {
+                    Spacer(modifier = Modifier.height(22.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { alpha = posterAlpha },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val bmp = poster
+                        Box(
+                            modifier = Modifier
+                                .width(128.dp)
+                                .aspectRatio(PosterSize.Small.aspect)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(posterStock.paper))
+                                .border(0.8.dp, tc.hairline, RoundedCornerShape(6.dp))
+                        ) {
+                            if (bmp != null) {
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = "Your natal chart poster",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            TodayEyebrow(text = "Your poster")
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Your own chart, exactly as the PDF prints it. " +
+                                    "12 × 18 in, 18 × 24 in or A2, on ivory or midnight paper.",
+                                style = TodayCaption,
+                                color = tc.inkSecondary
                             )
-                        )
-                    )
-            )
+                        }
+                    }
+                }
 
+                Spacer(modifier = Modifier.height(26.dp))
+                TodayEyebrow(text = "What's inside", color = tc.inkMuted)
+                Spacer(modifier = Modifier.height(6.dp))
+                TodayHairline()
+                NatalInsideRow(
+                    title = "Your Vedic chart",
+                    desc = "The sidereal (Lahiri) kundli beside your Western wheel. Its signs can differ from your Western big three."
+                )
+                TodayHairline()
+                NatalInsideRow(
+                    title = "All twelve houses",
+                    desc = "Houses 6 to 12 open in full: work and health, partners, shared money, travel, career, friends and the hidden house."
+                )
+                TodayHairline()
+                NatalInsideRow(
+                    title = "A print-ready PDF poster",
+                    desc = "A vector file you can print at any size, at any print shop, or simply keep."
+                )
+                TodayHairline()
+                NatalInsideRow(
+                    title = "Pay once",
+                    desc = "No subscription. Restore it on a new phone any time."
+                )
+                TodayHairline()
+
+                // Purchase Error Banner
+                if (purchaseResult is PurchaseResult.Error) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    PurchaseResultBanner(
+                        result = purchaseResult,
+                        onDismiss = { billingManager?.consumePurchaseResult() }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+            }
+
+            // ── Buying dock: always on screen, price from the store ──
+            TodayHairline()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .windowInsetsPadding(WindowInsets.navigationBars),
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Persistent Golden Shimmer CTA Button
-                NatalShimmerBuyButton(
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "One-time purchase",
+                            style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
+                            color = tc.ink
+                        )
+                        Text(
+                            text = "Yours for life. Never renews.",
+                            style = TodayCaption,
+                            color = tc.inkSecondary
+                        )
+                    }
+                    if (!storePrice.isNullOrBlank()) {
+                        Text(
+                            text = storePrice,
+                            style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 26.sp, lineHeight = 30.sp),
+                            color = tc.ink,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                NatalBuyButton(
                     text = unlockCta,
                     isProcessing = isProcessing,
-                    isDark = isDark,
-                    goldAccent = goldAccent,
                     onClick = {
                         haptic.play(HapticFeedbackType.Medium)
                         billingManager?.purchaseNatalChart()
                     }
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "One-time purchase · Lifetime access · Never renews",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = textTertiary,
-                    fontSize = 11.sp,
-                    textAlign = TextAlign.Center
+                ReportLegalRow(
+                    onRestore = {
+                        haptic.play(HapticFeedbackType.Light)
+                        billingManager?.restorePurchases()
+                    },
+                    restoreEnabled = !isProcessing
                 )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Terms of Service",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = textSecondary.copy(alpha = 0.75f),
-                        fontSize = 10.5.sp,
-                        modifier = Modifier.clickable { showTermsSheet = true }
-                    )
-                    Text(
-                        text = "•",
-                        fontSize = 10.sp,
-                        color = textTertiary
-                    )
-                    Text(
-                        text = "Privacy Policy",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = textSecondary.copy(alpha = 0.75f),
-                        fontSize = 10.5.sp,
-                        modifier = Modifier.clickable { showTermsSheet = true }
-                    )
-                }
             }
         }
-
-        StatusBarScrim(modifier = Modifier.align(Alignment.TopCenter))
     }
 }
 
 @Composable
-private fun NatalFeatureRow(
-    title: String,
-    subtitle: String,
-    isDark: Boolean,
-    goldAccent: Color,
-    textPrimary: Color,
-    textSecondary: Color,
-    cardBg: Color,
-    cardBorder: Color
-) {
-    Row(
+private fun NatalInsideRow(title: String, desc: String) {
+    val tc = rememberTodayColors()
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(cardBg)
-            .border(0.8.dp, cardBorder, RoundedCornerShape(14.dp))
-            .padding(14.dp),
-        verticalAlignment = Alignment.Top
+            .padding(vertical = 14.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .padding(top = 2.dp)
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(goldAccent.copy(alpha = if (isDark) 0.18f else 0.14f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Check,
-                contentDescription = null,
-                tint = goldAccent,
-                modifier = Modifier.size(12.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = textPrimary,
-                fontSize = 13.5.sp
-            )
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = textSecondary,
-                lineHeight = 18.sp,
-                fontSize = 12.sp
-            )
-        }
+        Text(
+            text = title,
+            style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
+            color = tc.ink
+        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            text = desc,
+            style = TodayCaption,
+            color = tc.inkSecondary
+        )
     }
 }
 
+/** The one primary action: solid ivory on dark, obsidian on light. No gradient, no sweep. */
 @Composable
-private fun NatalShimmerBuyButton(
+private fun NatalBuyButton(
     text: String,
     isProcessing: Boolean,
-    isDark: Boolean,
-    goldAccent: Color,
     onClick: () -> Unit
 ) {
+    val tc = rememberTodayColors()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
+        targetValue = if (isPressed) 0.98f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
         label = "natal_cta_scale"
     )
 
-    val sweep = rememberInfiniteTransition(label = "natal_cta_sweep")
-    val sweepX by sweep.animateFloat(
-        initialValue = -0.5f,
-        targetValue = 1.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "sweep_x"
-    )
-
-    val buttonDarkText = Color(0xFF141310)
-
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(52.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(27.dp))
-            .background(
-                Brush.horizontalGradient(
-                    if (isProcessing) {
-                        listOf(goldAccent.copy(alpha = 0.5f), goldAccent.copy(alpha = 0.5f))
-                    } else {
-                        listOf(
-                            Color(0xFFE8C872),
-                            Color(0xFFD4AF37),
-                            Color(0xFFE8C872)
-                        )
-                    }
-                )
-            )
-            .drawBehind {
-                if (!isProcessing) {
-                    val bandWidth = size.width * 0.35f
-                    val start = size.width * sweepX
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = 0.45f),
-                                Color.Transparent
-                            ),
-                            startX = start,
-                            endX = start + bandWidth
-                        )
-                    )
-                }
-            }
+            .clip(RoundedCornerShape(26.dp))
+            .background(if (isProcessing) tc.primaryFill.copy(alpha = 0.6f) else tc.primaryFill)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -591,18 +509,18 @@ private fun NatalShimmerBuyButton(
     ) {
         if (isProcessing) {
             CircularProgressIndicator(
-                color = buttonDarkText,
-                strokeWidth = 2.5.dp,
-                modifier = Modifier.size(22.dp)
+                color = tc.primaryInk,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(20.dp)
             )
         } else {
             Text(
                 text = text,
-                style = MaterialTheme.typography.titleMedium,
-                color = buttonDarkText,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                letterSpacing = 0.3.sp
+                style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+                color = tc.primaryInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 20.dp)
             )
         }
     }

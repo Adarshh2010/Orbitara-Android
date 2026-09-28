@@ -83,30 +83,19 @@ async function claimWelcomeReading(uid) {
  * the scheduled horoscope generator must never burn a user's first impression on a
  * reading they did not ask for and may never open.
  */
-async function resolveModelForUser({ uid, isPremium, plan = 'monthly', welcomeEligible = false, dailyCount = 0 }) {
-  if (!isPremium) {
-    if (welcomeEligible && await claimWelcomeReading(uid)) {
-      return { modelId: pricing.DEEP_MODEL, tier: 'welcome', budgetRemainingUsd: 0 };
-    }
-    return { modelId: pricing.STANDARD_MODEL, tier: 'standard', budgetRemainingUsd: 0 };
+/**
+ * The Ask model. Quality first (product decision, Sep 2026): every question is answered by
+ * DEEP_MODEL, for free and Pro alike. Free usage is still bounded by the question wallet and
+ * Pro by the daily fair-use cap enforced in /ask, so the cost exposure stays capped per account.
+ * The Deep Reading switch now controls answer depth and length (see resolveResponseClass),
+ * not which model writes it. `uid`, `plan` and `dailyCount` stay in the signature for callers
+ * and logging.
+ */
+async function resolveModelForUser({ uid, isPremium, plan = 'monthly', deep = false, dailyCount = 0 }) {
+  if (isPremium) {
+    return { modelId: pricing.DEEP_MODEL, tier: deep ? 'deep' : 'premium_standard', budgetRemainingUsd: 100 };
   }
-
-  // As per Canonical Rules:
-  // Question 1-5 of the Pro user's daily allowance: GPT-4o (DEEP_MODEL)
-  // Question 6-30: GPT-4o mini (STANDARD_MODEL)
-  if (dailyCount <= 5) {
-    return {
-      modelId: pricing.DEEP_MODEL,
-      tier: 'premium',
-      budgetRemainingUsd: 100, // UX compatibility: no longer constrained by USD budget
-    };
-  }
-
-  return {
-    modelId: pricing.STANDARD_MODEL,
-    tier: 'standard_fair_use',
-    budgetRemainingUsd: 0,
-  };
+  return { modelId: pricing.DEEP_MODEL, tier: 'standard', budgetRemainingUsd: 0 };
 }
 
 /** Records the estimated cost of a completed call. Never throws. */

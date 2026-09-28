@@ -1,0 +1,671 @@
+package com.orbitara.astrology.ui.explore
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.R
+import com.orbitara.astrology.data.CosmicEventsRepository
+import com.orbitara.astrology.data.PlanetPosition
+import com.orbitara.astrology.data.ZodiacSign
+import com.orbitara.astrology.theme.OrbitaraHeroHeadline
+import com.orbitara.astrology.theme.OrbitaraRitual
+import com.orbitara.astrology.theme.OrbitaraSerifFamily
+import com.orbitara.astrology.theme.pressable
+import com.orbitara.astrology.ui.components.sky.SkyPlate
+import com.orbitara.astrology.ui.home.today.SkeletonLines
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayCard
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import com.orbitara.astrology.utils.LocalMotionPreferences
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tonight: the orbit ring
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The first thing on Explore, printed straight onto the page between two rules: the orbit
+ * ring of where the planets are right now, the three placements that matter most in words,
+ * and the next sky event on one line. No card around it; the rules are enough.
+ */
+@Composable
+internal fun TonightCard(
+    planets: List<PlanetPosition>?,
+    unavailableReason: String?,
+    nextEvent: CosmicEventsRepository.CelestialEvent?,
+    eventCount: Int,
+    onOpenSky: () -> Unit,
+    onOpenEvents: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    mercury: MercuryStatus? = null,
+    live: LiveSky? = null,
+    userSign: String? = null,
+) {
+    val c = rememberTodayColors()
+    Column(modifier.padding(horizontal = 20.dp)) {
+        TodayHairline()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pressable(scaleTo = 0.99f, role = Role.Button, onClick = { if (planets.isNullOrEmpty()) onRetry() else onOpenSky() })
+                .padding(vertical = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OrbitRing(
+                planets = planets.orEmpty(),
+                ascendant = live?.ascendant,
+                upNow = live?.upNow.orEmpty(),
+                modifier = Modifier.size(136.dp),
+            )
+            Spacer(Modifier.width(22.dp))
+            Column(Modifier.weight(1f)) {
+                Mark(live?.let { momentLabel(it.now) } ?: "Tonight")
+                Spacer(Modifier.height(8.dp))
+                when {
+                    planets == null && unavailableReason == null -> SkeletonLines(lines = 3, lineHeight = 16, lastLineFraction = 0.6f)
+                    planets.isNullOrEmpty() -> {
+                        Text(
+                            text = unavailableReason ?: "The sky couldn't be worked out just now.",
+                            style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                            color = c.inkSecondary,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text("Tap to try again", style = TodayCaption, color = c.inkMuted)
+                    }
+                    else -> {
+                        val ordered = remember(planets) { WesternSky.ordered(planets) }
+                        ordered.take(2).forEach { p ->
+                            Text(
+                                text = WesternSky.displayName(p.name) + " in " + WesternSky.sign(p),
+                                style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 26.sp),
+                                color = c.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        live?.moon?.let { m ->
+                            Text(moonLine(m), style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp), color = c.inkSecondary)
+                        }
+                        if (live?.ascendant != null) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(upNowLine(live.upNow), style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp), color = c.inkSecondary)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text("All planets  \u2192", style = TodayCaption.copy(fontSize = 13.sp), color = c.inkSecondary)
+                    }
+                }
+            }
+        }
+        if (mercury != null) {
+            TodayHairline()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenSky)
+                    .padding(vertical = 15.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Text(
+                    text = "\u263F",
+                    style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 22.sp),
+                    color = c.ink,
+                    modifier = Modifier.width(58.dp).padding(top = 2.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = mercuryLine(mercury),
+                        style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp),
+                        color = c.ink,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "An optical effect: Earth overtakes Mercury, so it appears to move backwards for about three weeks.",
+                        style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                        color = c.inkSecondary,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Tradition: Double-check travel, contracts and messages.",
+                        style = TodayCaption.copy(
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                        ),
+                        color = c.gold.copy(alpha = 0.9f),
+                    )
+                }
+            }
+        }
+        // For you: where today's Moon falls in the reader's own chart. Changes every two or
+        // three days as the Moon moves, so the page has something new to say.
+        val moonSignNow = live?.moon?.moonSignWestern?.takeIf { it.isNotBlank() }
+            ?: planets?.firstOrNull { it.name.equals("Moon", ignoreCase = true) }?.let { WesternSky.sign(it) }
+        val forYou = moonSignNow?.let { forYouLine("Moon", it, userSign) }
+        if (forYou != null) {
+            TodayHairline()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenSky)
+                    .padding(vertical = 15.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Text(
+                    text = "FOR YOU",
+                    style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold),
+                    color = c.ink,
+                    modifier = Modifier.width(58.dp).padding(top = 4.dp),
+                )
+                Text(
+                    text = forYou,
+                    style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 23.sp),
+                    color = c.ink,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        if (nextEvent != null) {
+            TodayHairline()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenEvents)
+                    .semantics { contentDescription = "Next in the sky: ${nextEvent.title}. $eventCount events coming up." }
+                    .padding(vertical = 15.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = shortDate(nextEvent.date).uppercase(),
+                    style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium),
+                    color = c.inkMuted,
+                    modifier = Modifier.width(58.dp),
+                )
+                Text(
+                    text = nextEvent.title,
+                    style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp),
+                    color = c.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = (live?.let { liveWhen(nextEvent, it.now) } ?: eventWhen(nextEvent).replaceFirstChar { it.lowercase() }) + "  \u2192",
+                    style = TodayCaption.copy(fontSize = 12.sp),
+                    color = c.inkMuted,
+                )
+            }
+        }
+        TodayHairline()
+    }
+}
+
+/**
+ * The zodiac as a ring, turned to this reader's horizon at this minute.
+ *
+ * Like a birth chart for right now: the sign rising in the east sits at nine o'clock and the
+ * horizon runs straight across. The ring turns a quarter of a degree a minute, one full turn
+ * a day, so opening Explore at breakfast and again at night shows a different sky. Planets
+ * above the horizon are drawn solid; those below it, faint. Before the location is known the
+ * ring is drawn with Aries at nine o'clock and every planet solid.
+ */
+@Composable
+internal fun OrbitRing(
+    planets: List<PlanetPosition>,
+    modifier: Modifier = Modifier,
+    ascendant: Double? = null,
+    upNow: Set<String> = emptySet(),
+) {
+    val c = rememberTodayColors()
+    val motion = LocalMotionPreferences.current
+    val measurer = rememberTextMeasurer()
+    val settle = remember { Animatable(if (motion.reduceMotion) 1f else 0f) }
+    LaunchedEffect(planets.isNotEmpty()) {
+        if (planets.isNotEmpty() && settle.value < 1f) {
+            settle.animateTo(1f, tween(1400, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
+        }
+    }
+    // Continuous rotation: each new minute moves the ring by the shortest way round, so the
+    // daily wrap from 359° to 0° never spins it backwards.
+    val turn = remember { Animatable(ascendant?.toFloat() ?: 0f) }
+    LaunchedEffect(ascendant) {
+        val target = ascendant?.toFloat() ?: return@LaunchedEffect
+        val delta = ((target - turn.value) % 360f + 540f) % 360f - 180f
+        if (motion.reduceMotion) turn.snapTo(turn.value + delta)
+        else turn.animateTo(turn.value + delta, tween(if (abs(delta) > 20f) 1200 else 900, easing = CubicBezierEasing(0.33f, 0f, 0.2f, 1f)))
+    }
+    val bodies = remember(planets) {
+        WesternSky.ordered(planets).mapNotNull { p -> WesternSky.tropical(p)?.let { p to it } }
+    }
+    val knowHorizon = ascendant != null
+    val glyphStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 11.sp, color = c.ink)
+    val sunMoonStyle = glyphStyle.copy(fontSize = 13.sp)
+    Canvas(modifier.semantics { contentDescription = "Where the planets are right now" }) {
+        val r = size.minDimension / 2f
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val hair = 0.8.dp.toPx()
+        val asc = turn.value.toDouble()
+        fun at(lon: Double) = angleFor(lon - asc)
+        drawCircle(c.ink.copy(alpha = 0.55f), r - hair, center, style = Stroke(hair))
+        drawCircle(c.ink.copy(alpha = 0.22f), r * 0.62f, center, style = Stroke(hair))
+        for (i in 0 until 12) {
+            val a = at(i * 30.0)
+            drawLine(
+                c.ink.copy(alpha = 0.22f),
+                center + Offset(cos(a) * r * 0.62f, -sin(a) * r * 0.62f),
+                center + Offset(cos(a) * (r - hair), -sin(a) * (r - hair)),
+                hair,
+            )
+        }
+        if (knowHorizon) {
+            // The horizon: a rule straight across, a little past the ring on both sides.
+            drawLine(c.ink.copy(alpha = 0.45f), Offset(center.x - r - 4.dp.toPx(), center.y), Offset(center.x + r + 4.dp.toPx(), center.y), hair)
+        }
+        val placed = mutableListOf<Double>()
+        bodies.forEach { (p, lon) ->
+            val crowd = placed.count { abs(((it - lon + 540) % 360) - 180) < 9 }
+            placed += lon
+            val key = p.name.lowercase()
+            val lit = !knowHorizon || key in upNow
+            val alpha = if (lit) 1f else 0.38f
+            val a = at(asc + (lon - asc) * settle.value)
+            val onRing = center + Offset(cos(a) * (r - hair), -sin(a) * (r - hair))
+            val big = key == "sun" || key == "moon"
+            drawCircle(c.ink, if (big) 2.6.dp.toPx() else 1.8.dp.toPx(), onRing, alpha = alpha)
+            val gr = r * (0.80f - 0.13f * crowd).coerceAtLeast(0.30f)
+            val g = center + Offset(cos(a) * gr, -sin(a) * gr)
+            val layout = measurer.measure(WesternSky.symbol(p.name), if (big) sunMoonStyle else glyphStyle)
+            drawText(layout, topLeft = g - Offset(layout.size.width / 2f, layout.size.height / 2f), alpha = settle.value * alpha)
+        }
+        drawCircle(c.ink.copy(alpha = 0.55f), 2.2.dp.toPx(), center, style = Stroke(hair))
+    }
+}
+
+/** 0° Aries at nine o'clock, counter-clockwise, as a birth chart is drawn. */
+private fun angleFor(longitude: Double): Float = (PI + longitude * PI / 180.0).toFloat()
+
+@Composable
+private fun DateBlock(date: LocalDate) {
+    val c = rememberTodayColors()
+    val month = remember { DateTimeFormatter.ofPattern("MMM", Locale.getDefault()) }
+    Column(
+        modifier = Modifier
+            .width(44.dp)
+            .border(0.8.dp, c.hairline.copy(alpha = if (c.isDark) 0.9f else 1f), RoundedCornerShape(10.dp))
+            .padding(vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(date.format(month).uppercase(), style = TodayCaption.copy(fontSize = 9.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium), color = c.inkMuted)
+        Text(date.dayOfMonth.toString(), style = OrbitaraHeroHeadline.copy(fontSize = 20.sp, lineHeight = 22.sp), color = c.ink)
+    }
+}
+
+internal fun eventWhen(event: CosmicEventsRepository.CelestialEvent): String {
+    if (event.isActive) return "Happening now"
+    val days = ChronoUnit.DAYS.between(LocalDate.now(), event.date)
+    return when {
+        days == 1L -> "Tomorrow"
+        days in 2..13 -> "In $days days"
+        days in 14..60 -> "In ${days / 7} weeks"
+        else -> event.displayDate
+    }
+}
+
+/** Every upcoming event, for the sheet behind the Tonight card. */
+@Composable
+internal fun EventsList(
+    events: List<CosmicEventsRepository.CelestialEvent>,
+    isUnread: (CosmicEventsRepository.CelestialEvent) -> Boolean,
+    onOpen: (CosmicEventsRepository.CelestialEvent) -> Unit,
+) {
+    val c = rememberTodayColors()
+    Column {
+        events.forEachIndexed { i, e ->
+            if (i > 0) TodayHairline()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressable(role = Role.Button, onClick = { onOpen(e) })
+                    .padding(vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DateBlock(e.date)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(e.title, style = TodayBody.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium), color = c.ink)
+                    if (e.subtitle.isNotBlank()) {
+                        Text(e.subtitle, style = TodayCaption.copy(fontSize = 13.sp), color = c.inkSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(eventWhen(e), style = TodayCaption.copy(fontSize = 12.sp), color = if (e.isActive) c.ink else c.inkMuted)
+                }
+                if (isUnread(e) && (e.isActive || e.isImminent)) {
+                    Spacer(Modifier.width(8.dp))
+                    Mark("New", strong = true)
+                }
+            }
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// The tools: nine constellation tiles
+// ─────────────────────────────────────────────────────────────────────────────
+
+internal data class ExploreFeature(
+    val title: String,
+    val hint: String,
+    @DrawableRes val night: Int,
+    @DrawableRes val day: Int,
+    val isPro: Boolean = false,
+    val onClick: () -> Unit,
+)
+
+/** The constellation that stands for each tool. One figure per feature, never repeated. */
+internal object FeaturePlates {
+    val tarot = R.drawable.engraving_draco to R.drawable.engraving_draco_ink
+    val birthChart = R.drawable.engraving_cassiopeia to R.drawable.engraving_cassiopeia_ink
+    val compatibility = R.drawable.engraving_hounds to R.drawable.engraving_hounds_ink
+    val palm = R.drawable.engraving_hercules to R.drawable.engraving_hercules_ink
+    val numerology = R.drawable.engraving_unicorn to R.drawable.engraving_unicorn_ink
+    val yearAhead = R.drawable.engraving_phoenix to R.drawable.engraving_phoenix_ink
+    val intimacy = R.drawable.engraving_dove to R.drawable.engraving_dove_ink
+    val orba = R.drawable.engraving_dolphin to R.drawable.engraving_dolphin_ink
+    val sound = R.drawable.engraving_lyra to R.drawable.engraving_lyra_ink
+    val journal = R.drawable.engraving_pegasus to R.drawable.engraving_pegasus_ink
+}
+
+/** One Explore group: a name, one line on what it is for, and its features. */
+internal data class ExploreGroup(
+    val title: String,
+    val line: String,
+    val features: List<ExploreFeature>,
+    /** Wellness moves at a slower, breathing tempo than the astrology groups. */
+    val wellness: Boolean = false,
+)
+
+@Composable
+internal fun ExploreGroupSection(group: ExploreGroup) {
+    val c = rememberTodayColors()
+    Column {
+        Text(
+            text = group.title,
+            style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
+            color = c.ink,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = group.line,
+            style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp),
+            color = c.inkMuted,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        Spacer(Modifier.height(18.dp))
+        FeatureGrid(group.features, breathe = group.wellness)
+    }
+}
+
+/** Three columns. Every feature in one place, each with its figure, name and what it does. */
+@Composable
+internal fun FeatureGrid(features: List<ExploreFeature>, modifier: Modifier = Modifier, breathe: Boolean = false) {
+    val motion = LocalMotionPreferences.current
+    // Once per app session the figures arrive one after another, reading order.
+    val play = remember { !motion.reduceMotion && !ExploreEntrance.played }
+    LaunchedEffect(Unit) { ExploreEntrance.played = true }
+    Column(modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
+        features.chunked(3).forEachIndexed { rowIndex, row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                row.forEachIndexed { col, f -> FeatureTile(f, Modifier.weight(1f), order = if (play) rowIndex * 3 + col else -1, breathe = breathe) }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1, breathe: Boolean = false) {
+    val c = rememberTodayColors()
+    val ink = if (c.isDark) Color(0xFFEDE3D0) else Color(0xFF4A3828)
+    val appear = remember { Animatable(if (order < 0) 1f else 0f) }
+    LaunchedEffect(order) {
+        if (order >= 0) {
+            kotlinx.coroutines.delay(120L + order * 60L)
+            appear.animateTo(1f, tween(520, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
+        }
+    }
+    // Depth: the figure sits a little behind its caption, drifting against the scroll by a
+    // few pixels depending on where the tile is on screen.
+    val window = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val motionPrefs = LocalMotionPreferences.current
+    val breath: androidx.compose.runtime.State<Float> = if (breathe && motionPrefs.allowAmbientMotion) {
+        androidx.compose.animation.core.rememberInfiniteTransition(label = "wellness_breath").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                tween(3500, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                androidx.compose.animation.core.RepeatMode.Reverse,
+            ),
+            label = "wellness_breath_phase",
+        )
+    } else {
+        remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    }
+    val y = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    Column(
+        modifier = modifier
+            .onGloballyPositioned { y.floatValue = it.positionInWindow().y }
+            .graphicsLayer {
+                alpha = appear.value
+                translationY = (1f - appear.value) * 14.dp.toPx()
+            }
+            .pressable(role = Role.Button, onClick = f.onClick)
+            .semantics { contentDescription = f.title + ", " + f.hint + if (f.isPro) ", Pro" else "" }
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // The figure stands on the caption like a print on a museum wall: bottom-aligned, so
+        // every caption in a row sits on the same line whatever the figure's shape.
+        Box(Modifier.fillMaxWidth().aspectRatio(1.1f), contentAlignment = Alignment.BottomCenter) {
+            Image(
+                painter = painterResource(if (c.isDark) f.night else f.day),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(ink),
+                contentScale = ContentScale.Fit,
+                alignment = Alignment.BottomCenter,
+                alpha = if (c.isDark) 0.9f else 0.92f,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 3.dp)
+                    .graphicsLayer {
+                        val centre = window.dp.toPx() / 2f
+                        translationY = ((y.floatValue - centre) * -0.035f).coerceIn(-10.dp.toPx(), 10.dp.toPx())
+                        // Wellness breathes: a 7-second in-and-out, the pace of a slow breath.
+                        val b = 1f + 0.025f * breath.value
+                        scaleX = b
+                        scaleY = b
+                    },
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = f.title,
+            style = OrbitaraRitual.copy(fontSize = 15.sp, lineHeight = 20.sp),
+            color = c.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = f.hint + if (f.isPro) " \u00B7 Pro" else "",
+            style = TodayCaption.copy(fontSize = 11.sp, lineHeight = 15.sp),
+            color = c.inkMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// The signs, in one row
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** The reader's own sign first, then the rest in order. */
+@Composable
+internal fun SignsRow(
+    signs: List<ZodiacSign>,
+    userSignName: String?,
+    onOpen: (Int) -> Unit,
+    moonSign: String? = null,
+    sunSign: String? = null,
+) {
+    val c = rememberTodayColors()
+    val ink = if (c.isDark) Color(0xFFEDE3D0) else Color(0xFF4A3828)
+    val order = remember(signs, userSignName) {
+        val mine = signs.indexOfFirst { it.name.equals(userSignName, ignoreCase = true) }
+        if (mine < 0) signs.indices.toList() else listOf(mine) + signs.indices.filter { it != mine }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        order.forEach { index ->
+            val sign = signs[index]
+            val mine = sign.name.equals(userSignName, ignoreCase = true)
+            val plate = remember(sign.name) { SkyPlate.forSign(sign.name) }
+            Column(
+                modifier = Modifier
+                    .width(96.dp)
+                    .pressable(role = Role.Button, onClick = { onOpen(index) })
+                    .semantics { contentDescription = sign.name + if (mine) ", your sign" else "" },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.fillMaxWidth().aspectRatio(1.1f), contentAlignment = Alignment.BottomCenter) {
+                    if (plate != null) {
+                        Image(
+                            painter = painterResource(if (c.isDark) plate.night else plate.day),
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(ink),
+                            contentScale = ContentScale.Fit,
+                            alignment = Alignment.BottomCenter,
+                            alpha = if (c.isDark) 0.88f else 0.9f,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(sign.name, style = OrbitaraRitual.copy(fontSize = 15.sp, lineHeight = 19.sp), color = c.ink, maxLines = 1)
+                Spacer(Modifier.height(2.dp))
+                val moonHere = sign.name.equals(moonSign, ignoreCase = true)
+                val season = sign.name.equals(sunSign, ignoreCase = true)
+                Text(
+                    text = when {
+                        mine -> "YOU"
+                        moonHere -> "\u263D Moon here now"
+                        season -> "\u2609 In season"
+                        else -> sign.dateRange
+                    },
+                    style = TodayCaption.copy(
+                        fontSize = 10.sp,
+                        letterSpacing = if (mine) 1.4.sp else 0.sp,
+                        fontWeight = if (mine) FontWeight.SemiBold else FontWeight.Normal,
+                    ),
+                    color = if (mine || moonHere || season) c.ink else c.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (mine && (moonHere || season)) {
+                    Text(
+                        text = if (moonHere) "\u263D Moon here now" else "\u2609 In season",
+                        style = TodayCaption.copy(fontSize = 10.sp),
+                        color = c.ink,
+                        maxLines = 1,
+                    )
+                }
+                if (mine) {
+                    Spacer(Modifier.height(5.dp))
+                    Box(Modifier.width(22.dp).height(1.dp).background(c.ink))
+                }
+            }
+        }
+    }
+}
+
+/** A plain section label: sentence case, one line. */
+@Composable
+internal fun ExploreLabel(text: String, modifier: Modifier = Modifier) {
+    val c = rememberTodayColors()
+    Text(
+        text = text,
+        style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
+        color = c.ink,
+        modifier = modifier.padding(horizontal = 20.dp),
+    )
+}
+
+/** Whether the tool figures have already made their entrance this session. */
+internal object ExploreEntrance {
+    @Volatile var played: Boolean = false
+}

@@ -1,0 +1,513 @@
+package com.orbitara.astrology.ui.home.today
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import kotlin.math.roundToInt
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.data.CosmicOracleManager
+import com.orbitara.astrology.theme.OrbitaraHeroHeadline
+import com.orbitara.astrology.theme.pressable
+import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.LocalMotionPreferences
+
+/**
+ * Today's reading for the user's sign — the hero of Home.
+ *
+ * Collapsed: headline, the first four lines, and the receipt (the placement the reading came
+ * from). That is the whole daily ritual for someone with ten seconds. Tapping anywhere on the
+ * card opens the rest in place — no sheet, no navigation — so the reading never leaves the
+ * surface it started on.
+ *
+ * [reading] null means still loading: skeleton lines hold the exact shape of the content so
+ * nothing below the card jumps when it arrives.
+ */
+@Composable
+fun HoroscopeCard(
+    signName: String,
+    dateLabel: String,
+    reading: CosmicOracleManager.DailyHoroscopeResult?,
+    modifier: Modifier = Modifier,
+    onShare: (() -> Unit)? = null,
+) {
+    val c = rememberTodayColors()
+    val motion = LocalMotionPreferences.current
+    var expanded by rememberSaveable(dateLabel) { mutableStateOf(false) }
+    val chevron by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = if (motion.reduceMotion) snap() else spring(dampingRatio = 0.85f, stiffness = 300f),
+        label = "reading_chevron",
+    )
+
+    val interactive = reading != null
+    // Open type on the canvas, not a card: the reading is the page.
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (interactive) {
+                    Modifier
+                        .pressable(
+                            scaleTo = 0.985f,
+                            haptic = HapticFeedbackType.Light,
+                            role = Role.Button,
+                            onClick = { expanded = !expanded },
+                        )
+                        .semantics { stateDescription = if (expanded) "Full reading shown" else "Summary shown" }
+                } else {
+                    Modifier
+                },
+            )
+            .animateContentSize(
+                animationSpec = if (motion.reduceMotion) snap() else spring(dampingRatio = 0.9f, stiffness = 220f),
+            ),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TodayEyebrow("Today · $signName", Modifier.weight(1f))
+            TodayEyebrow(dateLabel, color = c.inkMuted)
+        }
+        Spacer(Modifier.height(16.dp))
+
+        if (reading == null) {
+            SkeletonLines(lines = 2, lastLineFraction = 0.55f, lineHeight = 22)
+            Spacer(Modifier.height(18.dp))
+            SkeletonLines(lines = 4)
+            return@Column
+        }
+
+        val headline = reading.headline.ifBlank { reading.focus }.ifBlank { "Your day, read from the sky" }
+        Text(
+            text = headline,
+            style = OrbitaraHeroHeadline.copy(fontSize = 38.sp, lineHeight = 44.sp),
+            color = c.ink,
+        )
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = reading.text,
+            style = TodayBody.copy(fontSize = 17.sp, lineHeight = 27.sp),
+            color = c.inkSecondary,
+            maxLines = if (expanded) Int.MAX_VALUE else 4,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        if (!reading.isGeneralGuidance && reading.why.isNotBlank()) {
+            Spacer(Modifier.height(16.dp))
+            ReceiptLine(text = reading.why)
+        }
+
+        // Lean into / Let go of: the two short lists people actually screenshot. Always
+        // visible, set as two columns of plain type with a hairline between them.
+        if (!reading.isGeneralGuidance && (reading.embrace.isNotEmpty() || reading.release.isNotEmpty())) {
+            Spacer(Modifier.height(28.dp))
+            TodayHairline()
+            Spacer(Modifier.height(22.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+            ) {
+                TendencyColumn("Lean into", reading.embrace, Modifier.weight(1f))
+                Box(
+                    Modifier
+                        .padding(horizontal = 20.dp)
+                        .width(0.8.dp)
+                        .fillMaxHeight()
+                        .background(c.hairline),
+                )
+                TendencyColumn("Let go of", reading.release, Modifier.weight(1f))
+            }
+        }
+
+        if (!reading.isGeneralGuidance && reading.categoryScores.isNotEmpty()) {
+            Spacer(Modifier.height(22.dp))
+            TodayAtAGlance(
+                scores = reading.categoryScores,
+                signName = signName,
+                why = reading.why,
+                todo = reading.todo,
+            )
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn(tween(260, delayMillis = 60)) + expandVertically(),
+            exit = fadeOut(tween(160)) + shrinkVertically(),
+        ) {
+            ReadingDetails(reading, onShare = onShare?.takeIf { !reading.isGeneralGuidance })
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (expanded) "Show less" else "Read the full day",
+                style = TodayCaption.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                color = c.gold,
+            )
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = c.gold,
+                modifier = Modifier
+                    .size(18.dp)
+                    .graphicsLayer { rotationZ = chevron },
+            )
+        }
+    }
+}
+
+/**
+ * The line that makes the reading checkable: which placement it came from. Marked with a tiny
+ * orbit rather than an icon-font glyph, so it looks the same on every Android skin.
+ */
+@Composable
+private fun ReceiptLine(text: String) {
+    val c = rememberTodayColors()
+    Row(verticalAlignment = Alignment.Top) {
+        Canvas(
+            modifier = Modifier
+                .padding(top = 3.dp)
+                .size(13.dp),
+        ) {
+            val r = size.minDimension / 2f
+            drawCircle(c.gold.copy(alpha = 0.55f), radius = r - 0.6.dp.toPx(), style = Stroke(width = 1.dp.toPx()))
+            drawCircle(c.gold, radius = 2.dp.toPx(), center = Offset(size.width * 0.82f, size.height * 0.28f))
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = text,
+            style = TodayCaption,
+            color = c.inkMuted,
+        )
+    }
+}
+
+private data class StatRowData(
+    val label: String,
+    val value: String,
+    val useLine: String,
+    val isTradition: Boolean,
+)
+
+@Composable
+private fun ReadingDetails(
+    reading: CosmicOracleManager.DailyHoroscopeResult,
+    onShare: (() -> Unit)?,
+) {
+    val c = rememberTodayColors()
+    Column(Modifier.fillMaxWidth()) {
+        Spacer(Modifier.height(22.dp))
+        TodayHairline()
+
+        if (reading.todo.isNotBlank()) {
+            Spacer(Modifier.height(20.dp))
+            TodayEyebrow("One thing to do")
+            Spacer(Modifier.height(8.dp))
+            Text(reading.todo, style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium), color = c.ink)
+        }
+
+        val statRows = buildList {
+            if (reading.mood.isNotBlank()) {
+                add(
+                    StatRowData(
+                        label = "Mood",
+                        value = reading.mood,
+                        useLine = "Notice when you need a quiet minute before answering.",
+                        isTradition = false,
+                    )
+                )
+            }
+            if (reading.luckyColor.isNotBlank()) {
+                add(
+                    StatRowData(
+                        label = "Colour",
+                        value = reading.luckyColor,
+                        useLine = "Wear it or keep something ${reading.luckyColor.lowercase()} near you; people use colour as a simple daily reminder of the day's focus.",
+                        isTradition = true,
+                    )
+                )
+            }
+            if (reading.luckyNumber > 0) {
+                add(
+                    StatRowData(
+                        label = "Number",
+                        value = reading.luckyNumber.toString(),
+                        useLine = "Look for ${reading.luckyNumber} in small moments or decisions today to pause and check in.",
+                        isTradition = true,
+                    )
+                )
+            }
+            if (reading.bestTime.isNotBlank()) {
+                add(
+                    StatRowData(
+                        label = "Best time",
+                        value = reading.bestTime,
+                        useLine = "Put your most important call or message in ${reading.bestTime}.",
+                        isTradition = false,
+                    )
+                )
+            }
+        }
+
+        if (statRows.isNotEmpty()) {
+            Spacer(Modifier.height(22.dp))
+            TodayHairline()
+            Spacer(Modifier.height(16.dp))
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                statRows.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        pair.forEach { stat ->
+                            Column(Modifier.weight(1f)) {
+                                val labelText = if (stat.isTradition) "${stat.label} (tradition)".uppercase() else stat.label.uppercase()
+                                Text(
+                                    text = labelText,
+                                    style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
+                                    color = c.inkMuted,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = stat.value.replaceFirstChar { it.uppercase() },
+                                    style = TodayBody.copy(fontWeight = FontWeight.Medium, fontSize = 15.sp),
+                                    color = c.ink,
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = stat.useLine,
+                                    style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                                    color = c.inkSecondary,
+                                )
+                            }
+                        }
+                        if (pair.size == 1) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        if (onShare != null) {
+            Spacer(Modifier.height(22.dp))
+            TodaySecondaryPill(text = "Share today's reading", onClick = onShare)
+        }
+    }
+}
+
+@Composable
+private fun TendencyColumn(title: String, items: List<String>, modifier: Modifier = Modifier) {
+    val c = rememberTodayColors()
+    Column(modifier) {
+        TodayEyebrow(title, color = c.inkMuted)
+        Spacer(Modifier.height(10.dp))
+        items.take(3).forEach { item ->
+            Text(
+                text = item.replaceFirstChar { it.uppercase() },
+                style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                color = c.ink,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
+    }
+}
+
+/** The five life areas shown on Home, keyed by the names the server scores them under. */
+private val GLANCE_AREAS = listOf(
+    "relationship" to "Love",
+    "career" to "Work",
+    "finances" to "Money",
+    "health" to "Health",
+    "mind" to "Mind",
+)
+
+/**
+ * Today at a glance: five percentages from the shared reading, each with a thin bar that grows
+ * in once. Tapping any bar opens "What moves this today".
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun TodayAtAGlance(
+    scores: Map<String, Float>,
+    signName: String = "",
+    why: String = "",
+    todo: String = "",
+) {
+    val c = rememberTodayColors()
+    val motion = LocalMotionPreferences.current
+    val items = GLANCE_AREAS.mapNotNull { (key, label) -> scores[key]?.let { Triple(key, label, it.coerceIn(0f, 1f)) } }
+    if (items.isEmpty()) return
+
+    var selectedDriver by remember { mutableStateOf<com.orbitara.astrology.data.LocalEnergyScores.AreaDriver?>(null) }
+
+    val grow = remember { Animatable(if (motion.reduceMotion) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!motion.reduceMotion) {
+            grow.animateTo(1f, tween(1000, delayMillis = 250, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Today at a glance: " +
+                    items.joinToString { "${it.second} ${(it.third * 100).roundToInt()} percent" }
+            },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items.forEach { (key, label, value) ->
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                    .pressable(scaleTo = 0.96f, haptic = HapticFeedbackType.Light) {
+                        selectedDriver = com.orbitara.astrology.data.LocalEnergyScores.driverForCategory(
+                            categoryKey = key,
+                            signName = signName,
+                            fallbackWhy = why,
+                            fallbackTodo = todo,
+                        )
+                    }
+                    .padding(vertical = 4.dp),
+            ) {
+                Text(
+                    text = "${(value * 100).roundToInt()}%",
+                    style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                    color = c.ink,
+                )
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(c.inkMuted.copy(alpha = 0.18f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(value * grow.value)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(TodayPalette.area(label, c.isDark)),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(label, style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted)
+            }
+        }
+    }
+
+    selectedDriver?.let { driver ->
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { selectedDriver = null },
+            containerColor = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 36.dp),
+            ) {
+                TodayEyebrow("What moves this today")
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "${driver.areaLabel} · ${driver.scorePercent}%",
+                    style = OrbitaraHeroHeadline.copy(fontSize = 28.sp, lineHeight = 34.sp),
+                    color = c.ink,
+                )
+                Spacer(Modifier.height(16.dp))
+                TodayHairline()
+                Spacer(Modifier.height(16.dp))
+
+                Text(
+                    text = "THE TRANSIT BEHIND THIS",
+                    style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
+                    color = c.gold,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = driver.explanation,
+                    style = TodayBody.copy(fontSize = 16.sp, lineHeight = 24.sp),
+                    color = c.ink,
+                )
+
+                Spacer(Modifier.height(20.dp))
+                TodayHairline()
+                Spacer(Modifier.height(16.dp))
+
+                Text(
+                    text = "ONE THING TO DO TODAY",
+                    style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
+                    color = c.gold,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = driver.action,
+                    style = TodayBody.copy(fontSize = 16.sp, lineHeight = 24.sp),
+                    color = c.ink,
+                )
+
+                Spacer(Modifier.height(26.dp))
+                TodaySecondaryPill(
+                    text = "Done",
+                    onClick = { selectedDriver = null },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}

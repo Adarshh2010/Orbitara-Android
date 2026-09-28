@@ -25,10 +25,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * High-craft gold-leaf esoteric illustration engine for Tarot cards.
+ * Line artwork for a tarot card face.
  *
- * Renders bespoke archetypal sigils for each Major Arcana card and Minor Arcana suits,
- * transforming the card face from a generic star into an authentic luxury collector's deck.
+ * Draws a simple gold line mark for the best-known Major Arcana cards and one for each Minor
+ * Arcana suit. Other Major Arcana cards share a plain ring-and-orbit mark.
  */
 @Composable
 fun TarotCardArtwork(
@@ -43,18 +43,6 @@ fun TarotCardArtwork(
         Canvas(modifier = Modifier.size(size)) {
             val center = Offset(this.size.width / 2f, this.size.height / 2f)
             val maxR = this.size.minDimension / 2f - 2.dp.toPx()
-
-            // Subtle gold aura
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        AccentGold.copy(alpha = 0.22f),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = maxR * 1.15f
-                )
-            )
 
             // Outer decorative filigree ring
             drawCircle(
@@ -108,10 +96,6 @@ private fun DrawScope.drawMajorArcanaSigil(name: String, center: Offset, maxR: F
                 close()
             }
             drawPath(path = crescentPath, color = gold)
-            // 3 starlight droplets
-            drawCircle(color = ivory, radius = 1.8.dp.toPx(), center = Offset(center.x - maxR * 0.35f, center.y - maxR * 0.2f))
-            drawCircle(color = ivory, radius = 1.4.dp.toPx(), center = Offset(center.x - maxR * 0.45f, center.y + maxR * 0.15f))
-            drawCircle(color = ivory, radius = 1.6.dp.toPx(), center = Offset(center.x - maxR * 0.25f, center.y + maxR * 0.45f))
         }
 
         "the star" -> {
@@ -126,9 +110,7 @@ private fun DrawScope.drawMajorArcanaSigil(name: String, center: Offset, maxR: F
                 }
                 close()
             }
-            drawPath(path = starPath, color = gold.copy(alpha = 0.30f))
             drawPath(path = starPath, color = gold, style = Stroke(width = strokeWidth))
-            drawCircle(color = ivory, radius = 2.dp.toPx(), center = center)
         }
 
         "the magician" -> {
@@ -190,33 +172,22 @@ private fun DrawScope.drawMajorArcanaSigil(name: String, center: Offset, maxR: F
         "the world" -> {
             // Ouroboros Laurel Ellipse with Central Cosmic Axis
             drawCircle(color = gold, radius = maxR * 0.70f, style = Stroke(width = 1.2.dp.toPx()), center = center)
-            drawCircle(color = ivory.copy(alpha = 0.35f), radius = maxR * 0.45f, center = center)
-            // 4 Cardinal stars
-            listOf(
-                Offset(center.x, center.y - maxR * 0.70f),
-                Offset(center.x, center.y + maxR * 0.70f),
-                Offset(center.x - maxR * 0.70f, center.y),
-                Offset(center.x + maxR * 0.70f, center.y)
-            ).forEach { pt ->
-                drawCircle(color = gold, radius = 2.2.dp.toPx(), center = pt)
-            }
+            drawCircle(color = gold.copy(alpha = 0.55f), radius = maxR * 0.45f, style = Stroke(width = strokeWidth), center = center)
         }
 
         else -> {
-            // Universal Sacred Esoteric Hexagram & Compass
-            val starPath = Path().apply {
-                for (i in 0 until 12) {
-                    val r = if (i % 2 == 0) maxR * 0.72f else maxR * 0.38f
-                    val rad = Math.toRadians((i * 30.0) - 90.0)
-                    val px = center.x + r * cos(rad).toFloat()
-                    val py = center.y + r * sin(rad).toFloat()
-                    if (i == 0) moveTo(px, py) else lineTo(px, py)
-                }
-                close()
+            // Default mark: a ring crossed by a tilted orbit. Quiet, and not a star.
+            drawCircle(color = gold, radius = maxR * 0.38f, style = Stroke(width = strokeWidth), center = center)
+            rotate(degrees = -24f, pivot = center) {
+                val w = maxR * 1.5f
+                val h = maxR * 0.5f
+                drawOval(
+                    color = gold.copy(alpha = 0.7f),
+                    topLeft = Offset(center.x - w / 2f, center.y - h / 2f),
+                    size = androidx.compose.ui.geometry.Size(w, h),
+                    style = Stroke(width = strokeWidth)
+                )
             }
-            drawPath(path = starPath, color = gold.copy(alpha = 0.25f))
-            drawPath(path = starPath, color = gold, style = Stroke(width = strokeWidth))
-            drawCircle(color = ivory, radius = 2.dp.toPx(), center = center)
         }
     }
 }

@@ -30,14 +30,21 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.TarotManager
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.LiquidGlassCard
-import com.orbitara.astrology.ui.components.VideoBackground
 import com.orbitara.astrology.data.PaywallContext
 import androidx.compose.foundation.shape.CircleShape
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
-import kotlin.math.cos
-import kotlin.math.sin
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.ChevronRight
+import com.orbitara.astrology.ui.components.sky.EngravedSky
+import com.orbitara.astrology.ui.components.sky.SkyPlacement
+import com.orbitara.astrology.ui.components.sky.SkyPlate
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
 
 @Composable
 fun TarotScreen(
@@ -55,35 +62,28 @@ fun TarotScreen(
     }
 
     val canDrawDaily = TarotManager.canDrawDaily.value
-
-    val infiniteTransition = rememberInfiniteTransition(label = "float_cards")
-    val floatOffsetY by infiniteTransition.animateFloat(
-        initialValue = -5f,
-        targetValue = 5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "float_y"
-    )
+    val c = rememberTodayColors()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SystemDarkBackground)
+            .background(OrbitaraTheme.colors.canvas)
     ) {
-        VideoBackground(
-            rawResId = CosmicVideo.COSMIC_DEEP,
+        EngravedSky(
+            plate = SkyPlate.DRACO,
             modifier = Modifier.fillMaxSize(),
-            overlayColor = CosmicVideo.COSMIC_DEEP_SCRIM
+            placement = SkyPlacement.HeaderEnd,
+            intensity = 0.6f,
         )
-        com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 56.dp, start = 24.dp, end = 24.dp, bottom = 100.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 48.dp),
         ) {
             com.orbitara.astrology.ui.components.IosNavigationBar(
                 title = "Tarot",
@@ -91,292 +91,163 @@ fun TarotScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(40.dp))
+            Spacer(modifier = Modifier.height(36.dp))
 
-            // Title
+            TodayEyebrow(text = "Tarot")
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "The Cards Await",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = AccentIvory,
-                    letterSpacing = 0.5.sp
-                )
+                text = "Draw from the full deck",
+                style = MaterialTheme.typography.serifDisplayMedium,
+                color = c.ink,
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "78 classical archetypes synthesized with your natal sky",
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = LabelSecondary,
-                    textAlign = TextAlign.Center
-                ),
-                modifier = Modifier.padding(horizontal = 16.dp)
+                text = "All 78 cards, shuffled fresh for every draw. Each card comes with its traditional meaning.",
+                style = TodayBody,
+                color = c.inkSecondary,
             )
 
-            Spacer(modifier = Modifier.height(48.dp))
+            Spacer(modifier = Modifier.height(36.dp))
+            TodayHairline()
 
-            // ── Daily Whisper Card ──
-            val isDarkTarot = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
-            val tarotCardGradient = if (isDarkTarot) {
-                listOf(Color(0xFF1E1535), Color(0xFF130E22))
-            } else {
-                listOf(Color(0xFFFCFAF7), Color(0xFFF3ECE0))
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = tarotCardGradient
-                        )
-                    )
-                    .border(
-                        1.dp,
-                        Brush.verticalGradient(
-                            listOf(AccentGold.copy(alpha = 0.5f), AccentGold.copy(alpha = 0.1f))
-                        ),
-                        RoundedCornerShape(16.dp)
-                    )
-                    .pressable(haptic = HapticFeedbackType.HarmonicPulse) {
-                        onNavigateToReading("daily")
-                    }
-                    .padding(24.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Canvas-drawn single tarot card mini
-                    Box(modifier = Modifier.offset(y = floatOffsetY.dp)) {
-                        MiniTarotCardGraphic(modifier = Modifier.size(width = 44.dp, height = 66.dp))
-                    }
+            TarotSpreadRow(
+                eyebrow = "Daily \u00B7 Free",
+                title = "Card of the day",
+                body = if (canDrawDaily) {
+                    "One card each day. Tap to draw today\u2019s."
+                } else {
+                    "You\u2019ve drawn today\u2019s card. Tap to read it again."
+                },
+                cardCount = 1,
+                onClick = { onNavigateToReading("daily") },
+            )
 
-                    Spacer(modifier = Modifier.width(20.dp))
+            TodayHairline()
 
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Daily Whisper",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = AccentIvory,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(Color(0xFF2E7D32).copy(alpha = 0.8f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = "FREE",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color.White,
-                                    letterSpacing = 0.5.sp
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (canDrawDaily) "Draw your daily card — one free pull each day"
-                                   else "You\u2019ve drawn today\u2019s card. Return tomorrow.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LabelSecondary,
-                            lineHeight = 18.sp
+            TarotSpreadRow(
+                eyebrow = if (isPremium) "Three cards" else "Three cards \u00B7 Pro",
+                title = "Past, present, future",
+                body = "Three cards, each read in its place.",
+                cardCount = 3,
+                onClick = {
+                    if (isPremium) {
+                        onNavigateToReading("3card")
+                    } else {
+                        SubscriptionManager.showPaywall(
+                            PaywallContext.Tarot(spread = "three-card spread")
                         )
                     }
-                }
-            }
+                },
+            )
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // ── 3-Card Spread ──
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = tarotCardGradient
-                        )
-                    )
-                    .border(
-                        1.dp,
-                        Brush.verticalGradient(
-                            listOf(AccentGold.copy(alpha = 0.35f), Color.Transparent)
-                        ),
-                        RoundedCornerShape(16.dp)
-                    )
-                    .pressable(haptic = HapticFeedbackType.HarmonicPulse) {
-                        if (isPremium) {
-                            onNavigateToReading("3card")
-                        } else {
-                            SubscriptionManager.showPaywall(
-                                PaywallContext.Tarot(spread = "three-card spread")
-                            )
-                        }
-                    }
-                    .padding(24.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Canvas-drawn 3-card fan
-                    Box(modifier = Modifier.offset(y = (-floatOffsetY).dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy((-12).dp)) {
-                            repeat(3) {
-                                MiniTarotCardGraphic(
-                                    modifier = Modifier.size(width = 32.dp, height = 48.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(20.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Past, Present, Future",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = AccentIvory,
-                                fontWeight = FontWeight.Bold
-                            )
-                            if (!isPremium) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(AccentGold)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = "PRO",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = Color.Black,
-                                        letterSpacing = 0.5.sp
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "A deep 3-card cosmic spread revealing your timeline",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LabelSecondary,
-                            lineHeight = 18.sp
-                        )
-                    }
-                }
-
-                if (!isPremium) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = "Pro",
-                        tint = AccentGold.copy(alpha = 0.5f),
-                        modifier = Modifier
-                            .size(16.dp)
-                            .align(Alignment.TopEnd)
-                    )
-                }
-            }
+            TodayHairline()
         }
     }
 }
 
+/** One spread on the landing page: a quiet row between hairlines, not a boxed card. */
+@Composable
+private fun TarotSpreadRow(
+    eyebrow: String,
+    title: String,
+    body: String,
+    cardCount: Int,
+    onClick: () -> Unit,
+) {
+    val c = rememberTodayColors()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressable(haptic = HapticFeedbackType.Selection, onClick = onClick)
+            .padding(vertical = 22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier.width(64.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (cardCount <= 1) {
+                MiniTarotCardGraphic(modifier = Modifier.size(width = 38.dp, height = 57.dp))
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy((-14).dp)) {
+                    repeat(cardCount) {
+                        MiniTarotCardGraphic(modifier = Modifier.size(width = 28.dp, height = 42.dp))
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.width(16.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            TodayEyebrow(text = eyebrow)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.serifHeadline,
+                color = c.ink,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = body,
+                style = TodayCaption,
+                color = c.inkSecondary,
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = c.inkMuted,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// MINI TAROT CARD GRAPHIC — Canvas-drawn, no emojis
+// MINI TAROT CARD — a static card back in theme colours
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 @Composable
 fun MiniTarotCardGraphic(modifier: Modifier = Modifier) {
-    val infiniteTransition = rememberInfiniteTransition(label = "mini_tarot_float")
-    val floatOffsetY by infiniteTransition.animateFloat(
-        initialValue = -3.5f,
-        targetValue = 3.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "tarot_float"
-    )
-    val shimmerPhase by infiniteTransition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "tarot_shimmer"
-    )
+    val palette = OrbitaraTheme.colors
+    val gold = palette.accentGold
+    val shape = RoundedCornerShape(5.dp)
 
     Canvas(
         modifier = modifier
-            .graphicsLayer {
-                translationY = floatOffsetY * density
-            }
-            .clip(RoundedCornerShape(6.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF26194D), Color(0xFF140D26))
-                )
-            )
-            .border(0.8.dp, Color(0xFFD4A843).copy(alpha = 0.4f + 0.35f * shimmerPhase), RoundedCornerShape(6.dp))
+            .clip(shape)
+            .background(palette.cardElevated)
+            .border(0.8.dp, gold.copy(alpha = 0.55f), shape)
     ) {
         val cx = size.width / 2f
         val cy = size.height / 2f
-        val gold = Color(0xFFD4A843)
+        val inset = 3.dp.toPx()
 
-        // Subtle ambient starlight glow
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(gold.copy(alpha = 0.22f * shimmerPhase), Color.Transparent),
-                center = Offset(cx, cy),
-                radius = size.width * 0.6f
-            ),
-            radius = size.width * 0.6f,
-            center = Offset(cx, cy)
-        )
-
-        // Inner border
+        // Inner frame
         drawRoundRect(
-            color = gold.copy(alpha = 0.25f),
-            topLeft = Offset(3f, 3f),
-            size = androidx.compose.ui.geometry.Size(size.width - 6f, size.height - 6f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f),
-            style = Stroke(width = 0.6f)
+            color = gold.copy(alpha = 0.30f),
+            topLeft = Offset(inset, inset),
+            size = androidx.compose.ui.geometry.Size(size.width - inset * 2f, size.height - inset * 2f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
+            style = Stroke(width = 0.6.dp.toPx())
         )
 
-        // Central star sigil
-        val r = minOf(size.width, size.height) * 0.20f
-        val points = 6
-        val path = androidx.compose.ui.graphics.Path()
-        for (i in 0 until points * 2) {
-            val rad = if (i % 2 == 0) r else r * 0.45f
-            val angle = Math.PI / points * i - Math.PI / 2
-            val x = cx + rad * cos(angle).toFloat()
-            val y = cy + rad * sin(angle).toFloat()
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        path.close()
-        drawPath(path, color = gold.copy(alpha = 0.4f + 0.4f * shimmerPhase), style = Stroke(width = 0.9f))
-
-        // Small circle around star
+        // Two quiet rings
+        val r = minOf(size.width, size.height) * 0.22f
         drawCircle(
-            color = gold.copy(alpha = 0.20f),
-            radius = r * 1.5f,
+            color = gold.copy(alpha = 0.60f),
+            radius = r,
             center = Offset(cx, cy),
-            style = Stroke(width = 0.5f)
+            style = Stroke(width = 0.8.dp.toPx())
         )
-
-        // Core radiant diamond dot
         drawCircle(
-            color = Color(0xFFFFF9E6),
-            radius = 1.5f * shimmerPhase,
-            center = Offset(cx, cy)
+            color = gold.copy(alpha = 0.35f),
+            radius = r * 0.45f,
+            center = Offset(cx, cy),
+            style = Stroke(width = 0.6.dp.toPx())
         )
     }
 }

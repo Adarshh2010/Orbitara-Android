@@ -141,6 +141,7 @@ object CloudBackupManager {
                 backupData["profile_gender"] = profile.gender
                 backupData["profile_prof_status"] = profile.professionalStatus
                 backupData["profile_coreFocus"] = profile.coreFocus
+                if (profile.lifeScore in 0..10) backupData["profile_lifeScore"] = profile.lifeScore
             }
 
             // Journal entries are user-authored content — the one thing in this app a
@@ -155,6 +156,28 @@ object CloudBackupManager {
             firestore.collection("users").document(user.uid)
                 .collection("backups").document("latest")
                 .set(backupData)
+                .await()
+
+            // Also keep root users/{uid} document updated with identity & stats so the
+            // dashboard / console displays email, name, streak, pro, and credits like Supabase.
+            val rootDocData = hashMapOf<String, Any>(
+                "uid" to user.uid,
+                "userId" to user.uid,
+                "email" to (user.email ?: ""),
+                "streak" to streak,
+                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+            )
+            user.displayName?.takeIf { it.isNotBlank() }?.let { rootDocData["name"] = it }
+            if (profile != null) {
+                rootDocData["name"] = profile.name
+                rootDocData["zodiacSign"] = profile.zodiacSign?.name ?: ""
+                rootDocData["gender"] = profile.gender
+                rootDocData["birthDate"] = "${profile.birthYear}-${profile.birthMonth.toString().padStart(2, '0')}-${profile.birthDay.toString().padStart(2, '0')}"
+                rootDocData["birthPlace"] = profile.birthPlace
+            }
+
+            firestore.collection("users").document(user.uid)
+                .set(rootDocData, com.google.firebase.firestore.SetOptions.merge())
                 .await()
 
             true
@@ -172,24 +195,51 @@ object CloudBackupManager {
                 return false
             }
 
-            val doc = firestore.collection("users").document(user.uid)
+            var doc = firestore.collection("users").document(user.uid)
                 .collection("backups").document("latest")
                 .get()
                 .await()
 
-            if (doc.exists()) {
-                val name = doc.getString("profile_name")
-                var restoredProfile = false
-                val birthDay = doc.getLong("profile_birthDay")?.toInt() ?: 0
-                val birthMonth = doc.getLong("profile_birthMonth")?.toInt() ?: 0
-                val birthYear = doc.getString("profile_birthYear") ?: ""
-                val birthTime = doc.getString("profile_birthTime") ?: ""
-                val birthPlace = doc.getString("profile_birthPlace") ?: ""
-                val gender = doc.getString("profile_gender") ?: ""
-                val profStatus = doc.getString("profile_prof_status") ?: ""
-                val coreFocus = doc.getString("profile_coreFocus") ?: ""
+            val rootDoc = runCatching {
+                firestore.collection("users").document(user.uid).get().await()
+            }.getOrNull()
 
-                if (!name.isNullOrEmpty()) {
+            val sourceDoc = if (doc.exists() && !doc.getString("profile_name").isNullOrBlank()) {
+                doc
+            } else if (rootDoc != null && rootDoc.exists()) {
+                rootDoc
+            } else {
+                doc
+            }
+
+            if (sourceDoc.exists()) {
+                val name = sourceDoc.getString("profile_name")
+                    ?: sourceDoc.getString("name")
+                    ?: user.displayName
+                var restoredProfile = false
+                var birthDay = sourceDoc.getLong("profile_birthDay")?.toInt() ?: 0
+                var birthMonth = sourceDoc.getLong("profile_birthMonth")?.toInt() ?: 0
+                var birthYear = sourceDoc.getString("profile_birthYear") ?: ""
+
+                // If birth date was persisted as "YYYY-MM-DD" on root users/{uid}
+                val birthDateStr = sourceDoc.getString("birthDate")
+                if ((birthDay == 0 || birthMonth == 0 || birthYear.isBlank()) && !birthDateStr.isNullOrBlank()) {
+                    val parts = birthDateStr.split("-")
+                    if (parts.size == 3) {
+                        birthYear = parts[0]
+                        birthMonth = parts[1].toIntOrNull() ?: 0
+                        birthDay = parts[2].toIntOrNull() ?: 0
+                    }
+                }
+
+                val birthTime = sourceDoc.getString("profile_birthTime") ?: "12:00"
+                val birthPlace = sourceDoc.getString("profile_birthPlace") ?: sourceDoc.getString("birthPlace") ?: ""
+                val gender = sourceDoc.getString("profile_gender") ?: sourceDoc.getString("gender") ?: ""
+                val profStatus = sourceDoc.getString("profile_prof_status") ?: ""
+                val coreFocus = sourceDoc.getString("profile_coreFocus") ?: ""
+                val lifeScore = sourceDoc.getLong("profile_lifeScore")?.toInt()?.takeIf { it in 0..10 } ?: -1
+
+                if (!name.isNullOrEmpty() && birthDay in 1..31 && birthMonth in 1..12 && birthYear.isNotBlank()) {
                     val profile = UserProfile(
                         name = name,
                         birthDay = birthDay,
@@ -197,10 +247,11 @@ object CloudBackupManager {
                         birthYear = birthYear,
                         birthTime = birthTime,
                         birthPlace = birthPlace,
-                        zodiacSign = if (birthMonth in 1..12 && birthDay in 1..31) getZodiacByMonth(birthMonth, birthDay) else null,
+                        zodiacSign = getZodiacByMonth(birthMonth, birthDay),
                         gender = gender,
                         professionalStatus = profStatus,
-                        coreFocus = coreFocus
+                        coreFocus = coreFocus,
+                        lifeScore = lifeScore,
                     )
                     UserManager.saveProfile(context, profile)
                     restoredProfile = true

@@ -132,15 +132,20 @@ fun StreakRoadmapScreen(
         showMysteryDialog = true
         scope.launch {
             if (userProfile != null) {
-                val prompt = "Based on ${userProfile.name}'s birth profile (Zodiac: ${userProfile.zodiacSign?.name}, Birthplace: ${userProfile.birthPlace}), reveal a deep, secret cosmic truth about their destiny, karmic strength, and soul calling in 3 short, inspiring paragraphs."
-                mysteryText = com.orbitara.astrology.data.CosmicOracleManager.generateAskResponse(
-                    prompt,
-                    userProfile,
-                    "Astrology",
-                    true,
-                    PreGeneratedContent.hiddenMystery(userProfile),
-                    metered = false
-                )
+                val prompt = "Thirty days in a row: write ${userProfile.name.ifBlank { "this reader" }} a short reward reading from their chart. " +
+                    "Three short paragraphs: a strength they probably underuse, a pattern worth noticing in how they handle people, " +
+                    "and one thing to try this month. Warm, specific to their placements, plain words, no mystical filler."
+                mysteryText = runCatching {
+                    com.orbitara.astrology.data.CosmicOracleManager.generateAskResponse(
+                        prompt,
+                        userProfile,
+                        "streak_reveal",
+                        false,
+                        "",
+                        metered = false,
+                    )
+                }.getOrNull()?.takeIf { it.isNotBlank() }
+                    ?: "We couldn't reach Orbitara just now. Open this again in a moment and your reading will be here."
             }
             isFetchingMystery = false
         }
@@ -179,6 +184,8 @@ fun StreakRoadmapScreen(
                 currentStreak = currentStreak,
                 nextDay = nextMilestone.day,
                 previousDay = previousDay,
+                longestStreak = streakState.longestStreak,
+                rewardName = nextMilestone.rewardLabel,
             )
 
             if (streakState.recoverableStreak > 0) {
@@ -320,7 +327,13 @@ private fun StreakTopBar(onClose: () -> Unit, onShare: () -> Unit) {
  * segment ring shows real movement every single day.
  */
 @Composable
-private fun StreakHero(currentStreak: Int, nextDay: Int, previousDay: Int) {
+private fun StreakHero(
+    currentStreak: Int,
+    nextDay: Int,
+    previousDay: Int,
+    longestStreak: Int = 0,
+    rewardName: String = "",
+) {
     val span = (nextDay - previousDay).coerceAtLeast(1)
     val done = (currentStreak - previousDay).coerceIn(0, span)
     val target = done.toFloat() / span.toFloat()
@@ -449,16 +462,33 @@ private fun StreakHero(currentStreak: Int, nextDay: Int, previousDay: Int) {
             }
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
-        val remaining = (nextDay - currentStreak).coerceAtLeast(0)
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = when {
+            text = "Days in a row you opened your reading",
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+            color = LabelSecondary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        val remaining = (nextDay - currentStreak).coerceAtLeast(0)
+        val bestText = if (longestStreak > currentStreak) " · Best: $longestStreak days" else " · Your personal best"
+        val rewardNotice = if (rewardName.isNotBlank()) {
+            when {
+                remaining == 0 -> "Next reward: $rewardName · Ready to claim below"
+                remaining == 1 -> "Next reward: $rewardName in 1 day"
+                else -> "Next reward: $rewardName in $remaining days"
+            }
+        } else {
+            when {
                 remaining == 0 -> "Milestone reached. Claim your reward below."
                 remaining == 1 -> "1 day to your next reward"
                 else -> "$remaining days to your next reward"
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = LabelSecondary,
+            }
+        }
+        Text(
+            text = "$rewardNotice$bestText",
+            style = MaterialTheme.typography.bodySmall,
+            color = LabelTertiary,
             textAlign = TextAlign.Center,
         )
     }
@@ -501,7 +531,7 @@ private fun RecoveryCard(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "You missed a day and lost $lostStreak days.",
+                        text = "Your $lostStreak-day streak can be restored today.",
                         style = MaterialTheme.typography.bodySmall,
                         color = LabelSecondary,
                     )

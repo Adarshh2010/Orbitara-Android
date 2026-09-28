@@ -32,14 +32,20 @@ import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.LabelPrimary
 import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.LabelTertiary
+import com.orbitara.astrology.theme.serifHeadline
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import com.orbitara.astrology.utils.LocalMotionPreferences
 import kotlinx.coroutines.delay
 
 /**
  * One labelled part of a reading.
  *
  * @param label "Past", "Present", "Future", "Together", or null for unlabelled prose.
+ * @param title Optional heading shown under the label, such as the card's name.
  */
-data class ReadingSection(val label: String?, val body: String)
+data class ReadingSection(val label: String?, val body: String, val title: String? = null)
 
 /**
  * Split a reading into its labelled sections.
@@ -96,26 +102,45 @@ fun TarotReadingBody(
     modifier: Modifier = Modifier,
 ) {
     val sections = remember(reading) { parseReadingSections(reading) }
-    var visibleCount by remember(reading) { mutableIntStateOf(sections.size) }
+    TarotReadingSections(sections = sections, modifier = modifier)
+}
 
-    LaunchedEffect(reading) {
-        // Fast staggered reveal
-        visibleCount = 1
+/**
+ * Already-structured reading sections: label, optional title, body. Used directly by the
+ * three-card spread, which knows each card's position and does not need to parse text.
+ */
+@Composable
+fun TarotReadingSections(
+    sections: List<ReadingSection>,
+    modifier: Modifier = Modifier,
+) {
+    val c = rememberTodayColors()
+    val motion = LocalMotionPreferences.current
+    var visibleCount by remember(sections) {
+        mutableIntStateOf(if (motion.reduceMotion) sections.size else 0)
+    }
+
+    LaunchedEffect(sections) {
+        if (motion.reduceMotion) {
+            visibleCount = sections.size
+            return@LaunchedEffect
+        }
+        // Calm staggered reveal, one section at a time.
         for (i in 1..sections.size) {
             visibleCount = i
-            delay(100)
+            delay(120)
         }
         visibleCount = sections.size
     }
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
         sections.forEachIndexed { index, section ->
             AnimatedVisibility(
                 visible = index < visibleCount,
-                enter = fadeIn(tween(420)) + slideInVertically(tween(420)) { it / 6 },
+                enter = fadeIn(tween(420)) + slideInVertically(tween(420)) { it / 8 },
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (section.label != null) {
@@ -126,7 +151,7 @@ fun TarotReadingBody(
                             Text(
                                 text = section.label.uppercase(),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = AccentGold,
+                                color = c.gold,
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 1.4.sp,
                             )
@@ -134,21 +159,26 @@ fun TarotReadingBody(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(1.dp)
-                                    .clip(RoundedCornerShape(1.dp))
-                                    .background(AccentGold.copy(alpha = 0.18f)),
+                                    .height(0.8.dp)
+                                    .background(c.hairline),
                             )
                         }
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+                    if (section.title != null) {
+                        Text(
+                            text = section.title,
+                            style = MaterialTheme.typography.serifHeadline,
+                            color = c.ink,
+                        )
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                     Text(
                         text = section.body,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = TodayBody,
                         // The synthesis is the conclusion, so it carries the primary weight while
-                        // the three positions that lead to it sit one step back. Hierarchy doing
-                        // the job a heading alone cannot.
-                        color = if (section.label == "Together") LabelPrimary else LabelSecondary,
-                        lineHeight = 26.sp,
+                        // the positions that lead to it sit one step back.
+                        color = if (section.label == "Together") c.ink else c.inkSecondary,
                     )
                 }
             }
@@ -159,14 +189,12 @@ fun TarotReadingBody(
             enter = fadeIn(tween(500)),
         ) {
             Text(
-                // The disclosure the EU AI Act asks for, placed where it is actually read, and
-                // worded as a statement of method rather than a warning. The cards and their
-                // traditional meanings are a fixed deck; the reading over them is generated.
-                text = "Cards drawn at random from a full 78-card deck. " +
-                    "The reading is generated from those cards and your chart.",
-                style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary,
-                lineHeight = 16.sp,
+                // A plain statement of method. The draw is random; the text for each card is
+                // written in advance from its traditional meaning, not generated for this user.
+                text = "Cards are drawn at random from a full 78-card deck. " +
+                    "Each reading is based on the card\u2019s traditional meaning.",
+                style = TodayCaption,
+                color = c.inkMuted,
             )
         }
     }

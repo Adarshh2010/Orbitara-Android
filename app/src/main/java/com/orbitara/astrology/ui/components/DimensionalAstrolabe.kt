@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.*
@@ -606,7 +605,7 @@ fun DimensionalAstrolabe(
                                             fontSize = 13.sp
                                         )
                                         Text(
-                                            text = "${planet.degree} · House ${planet.house} · ${dignity.split("(").firstOrNull()?.trim() ?: "Direct"}",
+                                            text = listOfNotNull(planet.degree.ifBlank { null }, "House ${planet.house}", dignity.split("(").firstOrNull()?.trim()?.ifBlank { null }).joinToString(" · "),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = pColor,
                                             fontSize = 10.sp,
@@ -658,7 +657,7 @@ fun DimensionalAstrolabe(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            imageVector = Icons.Rounded.AutoAwesome,
+                                            imageVector = OrbitaraGlyphs.Orbit,
                                             contentDescription = null,
                                             tint = if (isDark) AccentGold else Color(0xFF735620),
                                             modifier = Modifier.size(12.dp)

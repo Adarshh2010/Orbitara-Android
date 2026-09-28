@@ -506,45 +506,16 @@ private fun PaywallFooter(
             )
             Spacer(modifier = Modifier.width(5.dp))
             Text(
-                text = "Cancel anytime in Google Play · Risk-free",
+                text = "Cancel anytime · Risk-free",
                 style = MaterialTheme.typography.labelSmall,
                 color = PaywallTokens.TextTertiary,
                 fontSize = 11.sp,
             )
         }
 
-        // On the shortest viewports the footer is trimmed rather than the type shrunk.
-        //
-        // Fully expanded this block is roughly 340dp — plan selector, CTA, disclosure, a
-        // secondary action and two text links plus the navigation inset. On a ~640dp window that
-        // is over half the screen, which squeezes the hero and the value proposition into a
-        // strip. Shrinking the text to fit would make a purchase surface harder to read; dropping
-        // genuinely secondary rows does not.
-        //
-        // What is removed is chosen carefully. `footerExtra` is an alternative offer, not the
-        // offer. "Restore purchases" is duplicated in the header, so it stays reachable — which
-        // is what Play requires and, more importantly, what a user with an unpropagated
-        // entitlement needs. The renewal disclosure and Terms are never removed at any size.
-        if (!metrics.compact) {
-            if (footerExtra != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                footerExtra()
-            }
-            Spacer(modifier = Modifier.height(2.dp))
-            // "Restore purchases" is deliberately not repeated here.
-            //
-            // It was in this row *and* in the header, so the densest part of the screen — the
-            // one directly under the price and the buy button — carried a duplicate of a
-            // control that is only relevant to someone who has already paid. Removing the
-            // duplicate returns a whole row of vertical space to the offer itself, which is
-            // what the page is for, and costs nothing: the header action is always mounted, at
-            // any viewport size, so restore never becomes unreachable.
-            //
-            // Terms stays. It is the one link here that a first-time buyer may actually need
-            // before paying, and unlike restore it has no second home.
-            PaywallTextAction(label = "Terms & Privacy", onClick = onShowTerms)
-        } else {
-            PaywallTextAction(label = "Terms & Privacy", onClick = onShowTerms)
+        if (!metrics.compact && footerExtra != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            footerExtra()
         }
     }
 }

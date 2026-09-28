@@ -53,70 +53,111 @@ data class ComparisonFeature(
     val isFreeSupported: Boolean,
 )
 
+/**
+ * Everything Orbitara Pro actually changes, and nothing it does not.
+ *
+ * Each row is enforced somewhere in the app; if a gate is removed, remove its row. The
+ * compatibility report, the natal chart PDF and Your 2027 are separate purchases and are
+ * deliberately absent (see the removal note in SubscriptionManager).
+ *
+ *  - Questions: AskViewModel sends `metered = !isPremium`; server caps Pro at fair use.
+ *  - Deep Reading: SubscriptionManager.isDeepAnalysisActive / the Ask header toggle.
+ *  - Pause: AskViewModel.validateSubmit cooldown, free users only.
+ *  - Intimacy: RecommendedQuestions.INTIMACY isPremiumOnly, Explore "Intimacy".
+ *  - Houses: ProfileScreen / DimensionalAstrolabe lock houses above 5.
+ *  - Palm reading: /palmistry answers 403 without Pro.
+ *  - Numerology: Explore opens Soul Metrics only for Pro.
+ *  - Tarot: TarotScreen's three-card spread.
+ *  - Planet stories: PlanetStoryDialog `story.isPremium`.
+ *  - Today in full: HomeScreen's daily reading and career/money guides.
+ *  - Sound: SoundSanctuaryScreen FREE_TONES.
+ *  - Streak repair: StreakManager.restoreStreak is free for Pro.
+ */
 val PAYWALL_COMPARISON_FEATURES = listOf(
     ComparisonFeature(
-        title = "Birth chart & houses",
-        description = "Every planet to the arc-second, with houses, aspects and the lunar nodes.",
-        freeTier = "Sun sign only",
-        proTier = "Complete",
-        isFreeSupported = true
-    ),
-    ComparisonFeature(
-        title = "Ask your astrologer",
-        description = "Questions about love, work and timing, answered from the placements in your own chart.",
-        freeTier = "1 a day",
+        title = "Questions",
+        description = "Love, work, timing. Answered from your own chart.",
+        freeTier = "Limited",
         proTier = "Unlimited",
         isFreeSupported = true
     ),
     ComparisonFeature(
-        title = "78-card Tarot",
-        description = "Draw from the full classical Rider-Waite-Smith deck with rich archetypal readings.",
-        freeTier = "1 daily",
-        proTier = "Full spreads",
-        isFreeSupported = true
-    ),
-    ComparisonFeature(
-        title = "Intimacy & passion",
-        description = "Mars-Venus erotic blueprint, passion resonance, and physical connection dynamics.",
+        title = "Deep Reading",
+        description = "Longer, more careful answers when a question deserves it.",
         freeTier = "Locked",
-        proTier = "Complete",
+        proTier = "Included",
         isFreeSupported = false
     ),
     ComparisonFeature(
-        title = "Sacred numerology",
-        description = "Life path, destiny, soul urge and karmic cycle numbers from your birth date.",
-        freeTier = "Life path only",
-        proTier = "Complete",
+        title = "No waiting",
+        description = "Ask the next thing the moment it comes to you.",
+        freeTier = "${com.orbitara.astrology.viewmodel.AskViewModel.COOLDOWN_SECONDS}s pause",
+        proTier = "No pause",
         isFreeSupported = true
     ),
     ComparisonFeature(
-        title = "Sound sanctuary",
-        description = "Nine tuned tracks for focus, sleep and winding down at the end of a day.",
-        freeTier = "1 track",
-        proTier = "All nine",
+        title = "Intimacy questions",
+        description = "The private questions about how you love and what you want.",
+        freeTier = "Locked",
+        proTier = "Included",
+        isFreeSupported = false
+    ),
+    ComparisonFeature(
+        title = "Your twelve houses",
+        description = "Every house of your birth chart, read in full.",
+        freeTier = "First five",
+        proTier = "All twelve",
         isFreeSupported = true
     ),
     ComparisonFeature(
         title = "Palm reading",
-        description = "Photograph your hand and read the major lines alongside your chart.",
+        description = "Scan your hand and read what each line means.",
+        freeTier = "Locked",
+        proTier = "Included",
+        isFreeSupported = false
+    ),
+    ComparisonFeature(
+        title = "Numerology",
+        description = "Your life path and the numbers in your birth date.",
+        freeTier = "Locked",
+        proTier = "Included",
+        isFreeSupported = false
+    ),
+    ComparisonFeature(
+        title = "Three-card tarot",
+        description = "Past, present and future, each card read in its place.",
+        freeTier = "Daily card",
+        proTier = "Three cards",
+        isFreeSupported = true
+    ),
+    ComparisonFeature(
+        title = "Planet stories",
+        description = "Each planet's story, chapter by chapter.",
+        freeTier = "Some",
+        proTier = "All",
+        isFreeSupported = true
+    ),
+    ComparisonFeature(
+        title = "Today in full",
+        description = "Your whole daily reading, with the career and money guides.",
         freeTier = "Preview",
-        proTier = "Full analysis",
+        proTier = "Full",
         isFreeSupported = true
     ),
     ComparisonFeature(
-        title = "Transit alerts",
-        description = "Told the day a planet changes sign or turns retrograde, not a week later.",
-        freeTier = "Weekly",
-        proTier = "Same day",
+        title = "Sound sanctuary",
+        description = "Steady tones for focus, rest and sleep.",
+        freeTier = "Two tones",
+        proTier = "All tones",
         isFreeSupported = true
     ),
     ComparisonFeature(
-        title = "Full natal chart synthesis",
-        description = "Deep planetary dignity and house overlay analysis.",
-        freeTier = "Summary",
-        proTier = "Unlimited deep",
+        title = "Streak repair",
+        description = "Bring a broken streak back.",
+        freeTier = "Uses credits",
+        proTier = "Free",
         isFreeSupported = true
-    )
+    ),
 )
 
 /**
@@ -354,7 +395,7 @@ fun PaywallComparisonTable(
 
         // Reassuring Trust Caption
         Text(
-            text = "14 days free on Annual, 7 on Monthly. Cancel any time from Google Play — no email, no retention call.",
+            text = "14 days free on Annual, 7 on Monthly. Cancel any time — no email, no retention call.",
             style = MaterialTheme.typography.labelSmall,
             color = palette.textSecondary,
             fontSize = 11.sp,

@@ -33,14 +33,22 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import com.orbitara.astrology.ui.components.sky.EngravedSky
+import com.orbitara.astrology.ui.components.sky.SkyPlacement
+import com.orbitara.astrology.ui.components.sky.SkyPlate
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
 
 /**
  * Full-screen bottom sheet showing details of a celestial event.
  *
- * Renders a high-quality hero image from local drawables (one per event type),
- * overlaid with event metadata, a detailed description, and an astrological
- * impact section. A "Know the impact on you" button at the bottom routes to
- * Ask with a pre-filled question about the event.
+ * Engraved sky behind a plain, editorial page: what the event is, when, what is happening
+ * astronomically, and what astrology makes of it. The one action routes to Ask with a
+ * pre-filled question. Event data comes from [CosmicEventsRepository] unchanged.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,271 +58,131 @@ fun CelestialEventDetailSheet(
     onAskAboutImpact: (String) -> Unit,
 ) {
     val haptic = rememberHapticFeedback()
+    val c = rememberTodayColors()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scrollState = rememberScrollState()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color.Transparent,
+        containerColor = OrbitaraTheme.colors.canvas,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = null,
         modifier = Modifier.fillMaxHeight(0.92f),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(SystemDarkBackground)
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            EngravedSky(
+                plate = SkyPlate.ORION,
+                placement = SkyPlacement.HeaderEnd,
+                intensity = 0.6f,
+                scrollPx = { scrollState.value },
+            )
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 10.dp, bottom = 44.dp)
             ) {
-                // ── Hero Visual (Canvas Illustration) ──
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(280.dp)
-                ) {
-                    com.orbitara.astrology.ui.components.CelestialEventVisual(
-                        eventType = event.type,
-                        modifier = Modifier.fillMaxSize()
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .width(36.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(c.inkMuted.copy(alpha = 0.35f))
                     )
-
-                    // Gradient scrim over the image for text legibility
-                    Box(
+                    IconButton(
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Selection)
+                            onDismiss()
+                        },
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.Transparent,
-                                        Color.Transparent,
-                                        SystemDarkBackground.copy(alpha = 0.6f),
-                                        SystemDarkBackground,
-                                    ),
-                                    startY = 0f,
-                                    endY = Float.POSITIVE_INFINITY
-                                )
-                            )
-                    )
-
-                    // Status badge (top-left)
-                    val statusColor = when {
-                        event.isActive -> Color(0xFF34C759)  // iOS green
-                        event.isImminent -> Color(0xFFFF9500) // iOS orange
-                        else -> AccentBlue
-                    }
-                    Box(
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .align(Alignment.TopStart)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(statusColor.copy(alpha = 0.9f))
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = event.statusLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                        )
-                    }
-
-                    // Close button (top-right)
-                    Box(
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .align(Alignment.TopEnd)
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.5f))
-                            .iosPressable(hapticType = HapticFeedbackType.Selection) {
-                                onDismiss()
-                            },
-                        contentAlignment = Alignment.Center
+                            .align(Alignment.CenterEnd)
+                            .size(40.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Close",
-                            tint = Color.White,
+                            tint = c.inkMuted,
                             modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    // Event type icon badge (bottom-right, overlapping image edge)
-                    val typeIcon = when (event.type) {
-                        CosmicEventsRepository.EventType.SOLAR_ECLIPSE -> Icons.Rounded.WbSunny
-                        CosmicEventsRepository.EventType.LUNAR_ECLIPSE -> Icons.Rounded.NightsStay
-                        CosmicEventsRepository.EventType.METEOR_SHOWER -> Icons.Rounded.WbTwilight
-                        CosmicEventsRepository.EventType.CONJUNCTION -> Icons.Rounded.JoinInner
-                        CosmicEventsRepository.EventType.OPPOSITION -> Icons.AutoMirrored.Rounded.CompareArrows
-                        CosmicEventsRepository.EventType.SUPERMOON -> Icons.Rounded.Brightness7
-                        CosmicEventsRepository.EventType.EQUINOX -> Icons.Rounded.Balance
-                    }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 20.dp)
-                            .offset(y = 24.dp)
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(SystemDarkElevated)
-                            .border(2.dp, statusColor.copy(alpha = 0.6f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = typeIcon,
-                            contentDescription = null,
-                            tint = statusColor,
-                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
 
-                // ── Content ──
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 32.dp)
-                ) {
-                    // Event type label
-                    Text(
-                        text = event.type.label.uppercase(),
-                        style = OrbitaraEyebrow,
-                        color = AccentBlue,
-                    )
+                Spacer(modifier = Modifier.height(20.dp))
+
+                val status = when {
+                    event.isActive -> "Happening now"
+                    event.isUpcoming -> event.statusLabel.lowercase().replaceFirstChar { it.uppercase() }
+                    else -> "Past"
+                }
+                TodayEyebrow(text = "${event.type.label} · $status")
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = event.title,
+                    style = MaterialTheme.typography.serifDisplayMedium,
+                    color = c.ink,
+                )
+                if (event.subtitle.isNotBlank()) {
                     Spacer(modifier = Modifier.height(6.dp))
-
-                    // Title
-                    Text(
-                        text = event.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = LabelPrimary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    // Subtitle
                     Text(
                         text = event.subtitle,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = LabelSecondary,
+                        style = TodayBody,
+                        color = c.inkSecondary,
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = event.displayDate,
+                    style = TodayCaption,
+                    color = c.inkMuted,
+                )
 
-                    // Date
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.CalendarMonth,
-                            contentDescription = null,
-                            tint = LabelTertiary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = event.displayDate,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = LabelTertiary,
-                        )
-                    }
+                Spacer(modifier = Modifier.height(24.dp))
+                TodayHairline()
+                Spacer(modifier = Modifier.height(20.dp))
 
+                TodayEyebrow(text = "What's happening", color = c.inkMuted)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = event.description,
+                    style = TodayBody,
+                    color = c.ink,
+                )
+
+                if (event.impact.isNotBlank()) {
                     Spacer(modifier = Modifier.height(24.dp))
-
-                    // Description section
-                    Text(
-                        text = "What's Happening",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = LabelPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    TodayEyebrow(text = "In astrology", color = c.inkMuted)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = event.description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LabelSecondary,
-                        lineHeight = 22.sp,
+                        text = event.impact,
+                        style = TodayBody,
+                        color = c.ink,
                     )
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    // Astrological impact section
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        AccentPurple.copy(alpha = 0.08f),
-                                        AccentBlue.copy(alpha = 0.06f),
-                                    )
-                                )
-                            )
-                            .border(
-                                0.5.dp,
-                                AccentPurple.copy(alpha = 0.2f),
-                                RoundedCornerShape(16.dp)
-                            )
-                            .padding(16.dp)
-                    ) {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "Astrological Significance",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = AccentIvory,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = event.impact,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = LabelSecondary,
-                                lineHeight = 22.sp,
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    // ── "Know the impact on you" CTA button ──
-                    Button(
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Medium)
-                            val question = "The ${event.title} is ${if (event.isActive) "happening right now" else "coming on ${event.displayDate}"}. " +
-                                "How will this ${event.type.label.lowercase()} specifically impact me based on my birth chart? " +
-                                "What should I be aware of, and what actions should I take?"
-                            onAskAboutImpact(question)
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AccentGold,
-                        ),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Insights,
-                            contentDescription = null,
-                            tint = Color.Black,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Know the Impact on You",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = Color.Black,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(40.dp))
                 }
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                TodayPrimaryPill(
+                    text = "Ask how it affects you",
+                    onClick = {
+                        haptic.play(HapticFeedbackType.Medium)
+                        val timing = when {
+                            event.isActive -> "is happening now"
+                            event.isUpcoming -> "is coming on ${event.displayDate}"
+                            else -> "was on ${event.displayDate}"
+                        }
+                        val question = "The ${event.title} $timing. " +
+                            "How does this ${event.type.label.lowercase()} affect me, based on my birth chart? " +
+                            "What should I keep in mind?"
+                        onAskAboutImpact(question)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

@@ -10,6 +10,15 @@ object UserFriendlyErrorFormatter {
         val lower = rawError.lowercase()
 
         return when {
+            // Google Sign-In specific messages
+            lower.contains("orbitara account") || lower.contains("google sign-in isn't available") ||
+                lower.contains("email and password don't match") || lower.contains("doesn't look quite right") ||
+                lower.contains("too many attempts") ->
+                rawError
+
+            lower.contains("signing sha-1") || lower.contains("firebase console") || lower.contains("configuration error") ->
+                rawError
+
             // Authentication Errors
             lower.contains("no account found") || lower.contains("user-not-found") || lower.contains("user_not_found") ->
                 "No account found with this email. Please tap 'Sign Up' to create your profile."
@@ -27,9 +36,9 @@ object UserFriendlyErrorFormatter {
                 "This account was registered with Google. Please tap 'Continue with Google'."
 
             lower.contains("sha-1") || lower.contains("sha1") || lower.contains("developer error") ||
-                lower.contains("developer console") || lower.contains("10:") || lower.contains("16:") ||
-                lower.contains("28444") || lower.contains("not configured for this build") ->
-                "Google Sign-In isn't set up for this build yet. The app's SHA-1 fingerprint needs to be added in Firebase Console."
+                lower.contains("developer console") || lower.contains("10:") || lower.contains("28444") ||
+                lower.contains("not configured for this build") || lower.contains("isn't configured for this build") ->
+                rawError
 
             lower.contains("no google account") || lower.contains("no credential") ||
                 lower.contains("type_no_credential") ->

@@ -557,7 +557,7 @@ private fun Realistic3DMoonOrb(
         modifier = modifier.size(100.dp),
         contentAlignment = Alignment.Center
     ) {
-        val moonPainter = painterResource(id = R.drawable.real_moon_hd)
+        val moonPainter = painterResource(id = R.drawable.planet_moon)
         
         Image(
             painter = moonPainter,

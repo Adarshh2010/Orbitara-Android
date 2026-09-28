@@ -45,8 +45,7 @@ import com.orbitara.astrology.data.LocalNatalChart
 import com.orbitara.astrology.data.NatalChartData
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.getZodiacByMonth
-import com.orbitara.astrology.theme.AccentGold
-import com.orbitara.astrology.theme.OrbitaraSerifFamily
+import com.orbitara.astrology.theme.*
 import kotlinx.coroutines.delay
 import java.time.ZoneOffset
 import kotlin.math.cos
@@ -72,12 +71,12 @@ fun CosmicProfileBuildingScreen(
 ) {
     val context = LocalContext.current
     val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()
+    val isDark = OrbitaraTheme.colors.isDark
 
     var progress by remember { mutableFloatStateOf(0f) }
     var chart by remember { mutableStateOf<NatalChartData?>(null) }
     var finished by remember { mutableStateOf(false) }
     var activeLightStage by remember { mutableIntStateOf(0) } // 1 = Sun, 2 = Moon, 3 = Rising
-    var showSoulmateBanner by remember { mutableStateOf(false) }
     var showBigThreeReveal by remember { mutableStateOf(false) }
 
     val year = remember(birthYear) { birthYear.toIntOrNull() ?: 2010 }
@@ -127,7 +126,9 @@ fun CosmicProfileBuildingScreen(
         // ── Stage 0: Horizon Calibration ──
         progress = 0.15f
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
-        delay(700)
+        // Paced around the real work below rather than padded in front of it: if geocoding
+        // is slow the user waits no longer than the lookup itself.
+        val geoStartedAt = android.os.SystemClock.uptimeMillis()
 
         val geo = if (birthPlace.isBlank()) {
             com.orbitara.astrology.data.GeoCoordinates(28.6692, 77.4538, "+05:30")
@@ -137,11 +138,13 @@ fun CosmicProfileBuildingScreen(
             }.getOrNull() ?: com.orbitara.astrology.data.GeoCoordinates(28.6692, 77.4538, "+05:30")
         }
 
+        com.orbitara.astrology.ui.onboarding.cinematic.holdAtLeast(geoStartedAt, 700)
+
         // ── Stage 1: Placing Sun Light ──
         activeLightStage = 1
         progress = 0.38f
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.CelestialResonance)
-        delay(950)
+        val castStartedAt = android.os.SystemClock.uptimeMillis()
 
         val iso = birthMoment.toLocalDate().toString() +
             "T" + "%02d:%02d:00".format(hour, minute) + geo.timezoneOffset
@@ -162,11 +165,13 @@ fun CosmicProfileBuildingScreen(
             )
         }
 
+        com.orbitara.astrology.ui.onboarding.cinematic.holdAtLeast(castStartedAt, 950)
+
         // ── Stage 2: Placing Moon Light ──
         activeLightStage = 2
         progress = 0.70f
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Light)
-        delay(950)
+        delay(600)
 
         if (castResult != null && castResult.planets.isNotEmpty()) {
             chart = castResult
@@ -181,7 +186,7 @@ fun CosmicProfileBuildingScreen(
         activeLightStage = 3
         progress = 0.95f
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Medium)
-        delay(850)
+        delay(600)
 
         // Save profile
         val profile = UserProfile(
@@ -201,10 +206,10 @@ fun CosmicProfileBuildingScreen(
 
         progress = 1.0f
         finished = true
-        showSoulmateBanner = true
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.CelestialResonance)
 
-        delay(1800)
+        // A held beat on the completed sky before the Big Three arrive — a payoff, not a wait.
+        delay(1200)
         showBigThreeReveal = true
     }
 
@@ -226,143 +231,95 @@ fun CosmicProfileBuildingScreen(
                 modifier = modifier
             )
         } else {
-            // Orbitara Signature Celestial Obsidian Sanctuary Ground
+            // Theme Adaptive Sanctuary Ground
             Box(
                 modifier = modifier
                     .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF07050E),
-                        Color(0xFF0F0B1E),
-                        Color(0xFF080612)
+                    .background(
+                        Brush.verticalGradient(
+                            if (isDark) {
+                                listOf(
+                                    Color(0xFF07050E),
+                                    Color(0xFF0F0B1E),
+                                    Color(0xFF080612)
+                                )
+                            } else {
+                                listOf(
+                                    Color(0xFFFAF7F2),
+                                    Color(0xFFF3ECE0),
+                                    Color(0xFFFAF7F2)
+                                )
+                            }
+                        )
                     )
-                )
-            )
-            .statusBarsPadding()
-            .navigationBarsPadding()
-    ) {
-        com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // ── Top Optional Floating Soulmate Banner (Orbitara Luxury Glass) ──
-            AnimatedVisibility(
-                visible = showSoulmateBanner,
-                enter = fadeIn(tween(400)) + slideInVertically(tween(400)) { -it },
-                exit = fadeOut(tween(300)) + slideOutVertically(tween(300)) { -it }
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFF171228).copy(alpha = 0.90f))
-                        .border(0.6.dp, AccentGold.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
+                // This stage keeps its own starfield in dark mode
+                if (isDark) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.orbitara.astrology.ui.onboarding.cinematic.LocalCinematicOnboarding provides false
                     ) {
-                        Text(
-                            text = "Give a friend a glimpse of their soulmate",
-                            fontFamily = OrbitaraSerifFamily,
-                            fontSize = 14.sp,
-                            color = com.orbitara.astrology.theme.AccentIvory,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Share,
-                            contentDescription = "Share",
-                            tint = AccentGold,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clickable {
-                                    val sendIntent = android.content.Intent().apply {
-                                        action = android.content.Intent.ACTION_SEND
-                                        putExtra(
-                                            android.content.Intent.EXTRA_TEXT,
-                                            "Discover your cosmic lights and soulmate blueprint on Orbitara: https://orbitara.app"
-                                        )
-                                        type = "text/plain"
-                                    }
-                                    context.startActivity(android.content.Intent.createChooser(sendIntent, null))
-                                }
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Dismiss",
-                            tint = com.orbitara.astrology.theme.LabelTertiary,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clickable { showSoulmateBanner = false }
-                        )
+                        com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(28.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(modifier = Modifier.height(28.dp))
 
-            // ── Primary Haute-Couture Title ──
-            Text(
-                text = "Placing your lights.",
-                fontFamily = OrbitaraSerifFamily,
-                fontSize = 36.sp,
-                fontWeight = FontWeight.Normal,
-                color = com.orbitara.astrology.theme.AccentIvory,
-                textAlign = TextAlign.Center,
-                lineHeight = 44.sp,
-            )
+                    // ── Primary Haute-Couture Title ──
+                    Text(
+                        text = "Placing your lights.",
+                        fontFamily = OrbitaraSerifFamily,
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = LabelPrimary,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 44.sp,
+                    )
 
-            Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
-            // ── Living Multi-Layered Engraved Astrolabe ──
-            LivingEngravedAstrolabe(
-                activeStage = activeLightStage,
-                sunSign = sunSignName,
-                moonSign = moonSign,
-                risingSign = risingSign,
-                progress = progress,
-                modifier = Modifier.size(260.dp)
-            )
+                    // ── Living Multi-Layered Engraved Astrolabe ──
+                    LivingEngravedAstrolabe(
+                        activeStage = activeLightStage,
+                        sunSign = sunSignName,
+                        moonSign = moonSign,
+                        risingSign = risingSign,
+                        progress = progress,
+                        modifier = Modifier.size(260.dp)
+                    )
 
-            Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
-            // ── Classical Coordinates & Birth Moment Subline ──
-            Text(
-                text = sublineText,
-                fontFamily = OrbitaraSerifFamily,
-                fontSize = 15.sp,
-                color = AccentGold.copy(alpha = 0.85f),
-                textAlign = TextAlign.Center,
-                letterSpacing = 1.1.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+                    // ── Classical Coordinates & Birth Moment Subline ──
+                    Text(
+                        text = sublineText,
+                        fontFamily = OrbitaraSerifFamily,
+                        fontSize = 15.sp,
+                        color = AccentGold.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center,
+                        letterSpacing = 1.1.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
 
-            Spacer(modifier = Modifier.height(44.dp))
+                    Spacer(modifier = Modifier.height(44.dp))
 
-            // ── 3 Illuminated Lumina Badges (Sun · Moon · Rising) ──
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.Top,
-            ) {
+                    // ── 3 Illuminated Lumina Badges (Sun · Moon · Rising) ──
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.Top,
+                    ) {
                 LuminaBadge(
                     label = "SUN",
                     sign = sunSignName,
@@ -408,6 +365,9 @@ private fun LuminaBadge(
     isIlluminated: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = OrbitaraTheme.colors.isDark
+    val palette = OrbitaraTheme.colors
+
     val scale by animateFloatAsState(
         targetValue = if (isIlluminated) 1f else 0.85f,
         animationSpec = spring(
@@ -432,17 +392,20 @@ private fun LuminaBadge(
             modifier = Modifier
                 .size(56.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF140F24).copy(alpha = if (isIlluminated) 0.95f else 0.45f))
+                .background(
+                    if (isDark) Color(0xFF140F24).copy(alpha = if (isIlluminated) 0.95f else 0.45f)
+                    else if (isIlluminated) palette.cardElevated else palette.cardInset
+                )
                 .border(
                     width = if (isIlluminated) 1.2.dp else 0.6.dp,
-                    color = if (isIlluminated) AccentGold else Color(0xFF382F4E),
+                    color = if (isIlluminated) AccentGold else if (isDark) Color(0xFF382F4E) else SeparatorColor,
                     shape = CircleShape
                 ),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.size(32.dp)) {
                 val center = Offset(size.width / 2f, size.height / 2f)
-                val strokeColor = if (isIlluminated) AccentGold else Color(0xFF8C7D9E)
+                val strokeColor = if (isIlluminated) AccentGold else if (isDark) Color(0xFF8C7D9E) else SeparatorColor.copy(alpha = 0.8f)
 
                 when (type) {
                     LuminaType.SUN -> {
@@ -551,7 +514,7 @@ private fun LuminaBadge(
             fontFamily = OrbitaraSerifFamily,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
-            color = com.orbitara.astrology.theme.AccentIvory.copy(alpha = alpha),
+            color = LabelPrimary.copy(alpha = alpha),
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -579,6 +542,7 @@ private fun LivingEngravedAstrolabe(
     progress: Float,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = OrbitaraTheme.colors.isDark
     val zodiacOrder = remember {
         listOf("Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces")
     }
@@ -740,11 +704,11 @@ private fun LivingEngravedAstrolabe(
 
         // ── Layer 4: Innermost Sanctuary Void ──
         drawCircle(
-            color = Color(0xFF0A0714),
+            color = if (isDark) Color(0xFF0A0714) else Color(0xFFF0EAE0),
             radius = innerVoidR - 0.5.dp.toPx()
         )
         drawCircle(
-            color = Color(0xFF161028),
+            color = if (isDark) Color(0xFF161028) else Color(0xFFE8DFCE),
             radius = innerVoidR * 0.65f
         )
         // Central sacred anchor point

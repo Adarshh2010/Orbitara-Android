@@ -30,6 +30,15 @@ import com.orbitara.astrology.ui.components.CelestialNode
 import com.orbitara.astrology.ui.components.IosGroupedCard
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import androidx.compose.runtime.remember
+import com.orbitara.astrology.data.PlanetHouseInsight
+import com.orbitara.astrology.data.withinSignDegreeLabel
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
 
 @Composable
 fun PlanetPlacementSheet(
@@ -39,8 +48,9 @@ fun PlanetPlacementSheet(
     modifier: Modifier = Modifier
 ) {
     val haptic = rememberHapticFeedback()
-    val planetColor = Color(getPlanetColor(planet.name))
-    val dignity = AspectEngine.getPlanetDignity(planet)
+    val c = rememberTodayColors()
+    val dignity = remember(planet) { classicalDignity(planet) }
+    val hasHouse = planet.house in 1..12
 
     Column(
         modifier = modifier
@@ -48,288 +58,211 @@ fun PlanetPlacementSheet(
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             .background(SystemDarkGrouped)
             .verticalScroll(rememberScrollState())
-            .padding(top = 12.dp, bottom = 36.dp)
-            .padding(horizontal = 20.dp)
+            .navigationBarsPadding()
+            .padding(top = 12.dp, bottom = 32.dp)
+            .padding(horizontal = 24.dp)
     ) {
-        // Drag handle & close
-        val isDark = OrbitaraTheme.colors.isDark
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(if (isDark) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.18f))
-                    .align(Alignment.CenterVertically)
-            )
-            IconButton(
-                onClick = {
-                    haptic.play(HapticFeedbackType.Light)
-                    onDismiss()
-                },
-                modifier = Modifier.size(28.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "Close",
-                    tint = LabelTertiary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
+        SheetTopBar(onClose = {
+            haptic.play(HapticFeedbackType.Light)
+            onDismiss()
+        })
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // ── 1. Hero Placement Header ──
+        // ── Who and where ──
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CelestialNode(planet = planet, size = 68.dp)
+            CelestialNode(planet = planet, size = 52.dp, showGlow = false, showGlyph = false)
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = planet.name,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = LabelPrimary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    if (planet.isRetrograde) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(DestructiveRed.copy(alpha = 0.18f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "RETROGRADE",
-                                style = OrbitaraTechnical,
-                                color = DestructiveRed,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(2.dp))
+                TodayEyebrow(text = if (hasHouse) "House ${planet.house} · sidereal" else "Sidereal position")
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${planet.rasiName} · ${planet.degree}" + if (planet.house in 1..12) " · House ${planet.house}" else "",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = planetColor,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = "Nakshatra: ${planet.nakshatraName} (${planet.nakshatraLord})",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LabelSecondary
+                    text = planet.name,
+                    style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 34.sp),
+                    color = c.ink
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Dignity Badge
-        val dignityEndColor = if (isDark) Color(0xFF161426) else Color(0xFFF3ECE0)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            planetColor.copy(alpha = 0.15f),
-                            dignityEndColor
-                        )
-                    )
-                )
-                .border(
-                    0.5.dp,
-                    if (isDark) planetColor.copy(alpha = 0.35f) else planetColor.copy(alpha = 0.5f),
-                    RoundedCornerShape(12.dp)
-                )
-                .padding(horizontal = 14.dp, vertical = 10.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = "DIGNITY:", style = OrbitaraEyebrow, color = LabelTertiary)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = dignity,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = LabelPrimary
-                )
-            }
+        val positionLine = listOfNotNull(
+            planet.rasiName.takeIf { it.isNotBlank() },
+            planet.withinSignDegreeLabel,
+            if (planet.isRetrograde && !isNode(planet)) "retrograde" else null
+        ).joinToString(" · ")
+        if (positionLine.isNotEmpty()) {
+            Text(text = positionLine, style = TodayBody, color = c.ink)
+        }
+        if (planet.nakshatraName.isNotBlank()) {
+            Text(
+                text = "Nakshatra ${planet.nakshatraName}" +
+                    if (planet.nakshatraLord.isNotBlank()) ", ruled by ${planet.nakshatraLord}" else "",
+                style = TodayCaption,
+                color = c.inkSecondary
+            )
+        }
+        if (dignity != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(text = dignity, style = TodayCaption, color = c.gold)
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // ── 2. Deep Predictive Placement Card ──
-        if (planet.house in 1..12) {
+        // ── The usual reading of this placement ──
+        if (hasHouse) {
             val insight = PlanetHouseInterpretations.getInsight(planet.name, planet.house)
             val houseOverview = PlanetHouseInterpretations.getHouseOverview(planet.house)
+            val hasWrittenReading = !isGenericInsight(insight, planet.house)
 
-            IosGroupedCard {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "HOUSE ${planet.house} • ${houseOverview.sanskrit.uppercase()}",
-                            style = OrbitaraEyebrow,
-                            color = StardustGold
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(planetColor.copy(alpha = 0.18f))
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "${planet.name.uppercase()} IN H${planet.house}",
-                                style = OrbitaraTechnical,
-                                color = planetColor,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = insight.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = LabelPrimary
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = insight.prediction,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LabelPrimary.copy(alpha = 0.95f),
-                        lineHeight = 22.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Structured Pillars (Superpower, Wealth & Career, Watch Out, Karmic Key)
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isDark) CardBackgroundElevated else Color(0xFFF8F4EC))
-                            .padding(12.dp)
-                    ) {
-                        // Superpower
-                        Row(verticalAlignment = Alignment.Top) {
-                            Text(
-                                text = "Superpower: ",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = StardustGold
-                            )
-                            Text(
-                                text = insight.superpower,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LabelSecondary,
-                                lineHeight = 17.sp
-                            )
-                        }
-
-                        // Money & Work
-                        Row(verticalAlignment = Alignment.Top) {
-                            Text(
-                                text = "Money & Work: ",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = SuccessGreen
-                            )
-                            Text(
-                                text = insight.wealthAndCareer,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LabelSecondary,
-                                lineHeight = 17.sp
-                            )
-                        }
-
-                        // Be Careful Of
-                        Row(verticalAlignment = Alignment.Top) {
-                            Text(
-                                text = "Be Careful Of: ",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = DestructiveRed
-                            )
-                            Text(
-                                text = insight.watchOut,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LabelSecondary,
-                                lineHeight = 17.sp
-                            )
-                        }
-
-                        // Simple Advice
-                        Row(verticalAlignment = Alignment.Top) {
-                            Text(
-                                text = "Simple Advice: ",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = AccentBlue
-                            )
-                            Text(
-                                text = insight.karmicAdvice,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LabelSecondary,
-                                lineHeight = 17.sp
-                            )
-                        }
-                    }
-                }
-            }
             Spacer(modifier = Modifier.height(24.dp))
+            TodayHairline()
+            Spacer(modifier = Modifier.height(20.dp))
+            TodayEyebrow(text = "House ${planet.house} · ${houseOverview.sanskrit}")
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = houseOverview.title,
+                style = OrbitaraHeroHeadline.copy(fontSize = 22.sp, lineHeight = 27.sp),
+                color = c.ink
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            if (hasWrittenReading) {
+                Text(text = insight.prediction, style = TodayBody, color = c.ink)
+                Spacer(modifier = Modifier.height(16.dp))
+                ReadingLine(label = "Strengths", text = insight.superpower)
+                ReadingLine(label = "Work and money", text = insight.wealthAndCareer)
+                ReadingLine(label = "Watch for", text = insight.watchOut)
+                ReadingLine(label = "Advice", text = insight.karmicAdvice)
+            } else {
+                Text(text = houseOverview.summary, style = TodayBody, color = c.ink)
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "This is the usual reading of ${planet.name} in house ${planet.house}. The rest of your chart can change how it plays out.",
+                style = TodayCaption,
+                color = c.inkMuted
+            )
         }
 
-        // ── 3. Ask Orbitara Button ──
-        Button(
+        Spacer(modifier = Modifier.height(28.dp))
+
+        TodayPrimaryPill(
+            text = "Ask about your ${planet.name}",
             onClick = {
                 haptic.play(HapticFeedbackType.Medium)
                 val prompt = buildString {
-                    append("Tell me in detail about my ${planet.name} in ${planet.rasiName}")
-                    if (planet.house in 1..12) append(" in House ${planet.house}")
-                    append(". How does this cosmic placement shape my personal evolution, career, and life direction?")
+                    append("Tell me about my ${planet.name}")
+                    if (planet.rasiName.isNotBlank()) append(" in ${planet.rasiName}")
+                    if (hasHouse) append(" in house ${planet.house}")
+                    append(" in my Vedic chart. How does it shape my personality, work and relationships?")
                 }
                 onAskOracle(prompt)
             },
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+/** Grabber and close button shared by the chart sheets. */
+@Composable
+internal fun SheetTopBar(onClose: () -> Unit) {
+    val c = rememberTodayColors()
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp),
-            shape = RoundedCornerShape(CosmicRadius.Medium.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AccentGold)
+                .align(Alignment.Center)
+                .width(36.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(c.inkMuted.copy(alpha = 0.35f))
+        )
+        IconButton(
+            onClick = onClose,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .size(40.dp)
         ) {
             Icon(
-                imageVector = Icons.Rounded.Psychology,
-                contentDescription = null,
-                tint = Color.Black,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "Ask Orbitara About ${planet.name}",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = Color.Black
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Close",
+                tint = c.inkMuted,
+                modifier = Modifier.size(20.dp)
             )
         }
+    }
+}
+
+/** One labelled line of a placement reading: a small label over plain body text. */
+@Composable
+internal fun ReadingLine(label: String, text: String) {
+    val c = rememberTodayColors()
+    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+        Text(text = label, style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(text = text, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp), color = c.ink)
+    }
+}
+
+/**
+ * [PlanetHouseInterpretations.getInsight] falls back to filler ("Natural talent with Venus in
+ * House 4") when it has no written reading for a pair. That filler is not worth presenting as a
+ * reading, so the sheets show the house summary instead. The fallback's title has a fixed shape.
+ */
+internal fun isGenericInsight(insight: PlanetHouseInsight, house: Int): Boolean =
+    insight.title.contains(" in House $house • ")
+
+private fun isNode(planet: PlanetPosition): Boolean =
+    planet.name.equals("Rahu", ignoreCase = true) || planet.name.equals("Ketu", ignoreCase = true)
+
+private val SIGN_NAMES = listOf(
+    listOf("aries", "mesha"),
+    listOf("taurus", "vrishabha", "vrishabh", "vrushabha"),
+    listOf("gemini", "mithuna", "mithun"),
+    listOf("cancer", "karka", "karkata", "karkataka"),
+    listOf("leo", "simha"),
+    listOf("virgo", "kanya"),
+    listOf("libra", "tula", "thula"),
+    listOf("scorpio", "vrishchika", "vrischika", "vrishchik"),
+    listOf("sagittarius", "dhanu", "dhanus"),
+    listOf("capricorn", "makara", "makar"),
+    listOf("aquarius", "kumbha", "kumbh"),
+    listOf("pisces", "meena", "mina", "meen"),
+)
+
+/** 0 = Aries … 11 = Pisces, from the real longitude when there is one, else from the sign name. */
+private fun signIndex(planet: PlanetPosition): Int? {
+    if (planet.withinSignDegreeLabel != null) {
+        val normalized = ((planet.longitude % 360.0) + 360.0) % 360.0
+        return (normalized / 30.0).toInt().coerceIn(0, 11)
+    }
+    val name = planet.rasiName.trim().lowercase()
+    if (name.isEmpty()) return null
+    val index = SIGN_NAMES.indexOfFirst { names -> names.any { it == name } }
+    return index.takeIf { it >= 0 }
+}
+
+/**
+ * Classical dignity (exaltation, own sign, debilitation) from the standard Parashari table.
+ * Null when none applies, and for Rahu, Ketu and the angles, where schools disagree.
+ */
+private fun classicalDignity(planet: PlanetPosition): String? {
+    val sign = signIndex(planet) ?: return null
+    data class Rule(val exalted: Int, val own: Set<Int>, val debilitated: Int)
+    val rule = when (planet.name.trim().lowercase()) {
+        "sun" -> Rule(0, setOf(4), 6)
+        "moon" -> Rule(1, setOf(3), 7)
+        "mars" -> Rule(9, setOf(0, 7), 3)
+        "mercury" -> Rule(5, setOf(2, 5), 11)
+        "jupiter" -> Rule(3, setOf(8, 11), 9)
+        "venus" -> Rule(11, setOf(1, 6), 5)
+        "saturn" -> Rule(6, setOf(9, 10), 0)
+        else -> return null
+    }
+    return when (sign) {
+        rule.exalted -> "Exalted: the sign where tradition holds ${planet.name} is strongest."
+        in rule.own -> "In its own sign, where ${planet.name} works comfortably."
+        rule.debilitated -> "Debilitated: the sign where tradition holds ${planet.name} is weakest."
+        else -> null
     }
 }

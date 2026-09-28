@@ -80,7 +80,8 @@ object NotificationEligibilityEngine {
         for (req in template.requiredContext) {
             when (req) {
                 ContextRequirement.HAS_PARTNER -> {
-                    if (!PartnerManager.hasPartner(context)) {
+                    com.orbitara.astrology.data.partner.YourPerson.load(context)
+                    if (com.orbitara.astrology.data.partner.YourPerson.current.value == null) {
                         return EligibilityResult.Ineligible("Template requires a registered partner")
                     }
                 }

@@ -69,6 +69,9 @@ class CosmicApplication : Application() {
             android.util.Log.e("CosmicApplication", "AppCheckProvider initialize failed", e)
         }
 
+        // Report artwork (engraving plates, paper grain, typefaces) loads lazily from this.
+        com.orbitara.astrology.utils.report.ReportArt.init(this)
+
         // Initialize UI sound pool for interactive micro-haptics (without background music)
         try {
             com.orbitara.astrology.utils.SoundEffectEngine.init(this)

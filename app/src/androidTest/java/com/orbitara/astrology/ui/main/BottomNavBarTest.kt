@@ -32,54 +32,48 @@ class BottomNavBarTest {
     @Test
     fun allFiveTabs_arePresent() {
         composeTestRule.setContent {
-            BottomNavBar(selectedIndex = 0, onItemSelected = {})
+            BottomNavBar(selectedDestination = MainDestination.Home, onItemSelected = {})
         }
 
-        // Driven off the real list rather than five hardcoded strings, so renaming or adding a
-        // destination fails here instead of silently leaving a tab untested.
-        assertEquals(5, bottomNavItems.size)
-        bottomNavItems.forEach { item ->
-            composeTestRule.onNodeWithContentDescription(item.label).assertExists()
+        assertEquals(5, MainDestination.entries.size)
+        listOf("Home", "Ask", "Journal", "Explore", "Profile").forEach { label ->
+            composeTestRule.onNodeWithContentDescription(label).assertExists()
         }
     }
 
     @Test
     fun onlyTheCurrentTab_reportsSelected() {
         composeTestRule.setContent {
-            BottomNavBar(selectedIndex = 2, onItemSelected = {})
+            BottomNavBar(selectedDestination = MainDestination.Journal, onItemSelected = {})
         }
 
-        // Selection is what a screen reader uses to say where you are. Without it the bar is
-        // unusable non-visually: every tab announces identically.
         composeTestRule.onNodeWithContentDescription("Journal").assertIsSelected()
-        bottomNavItems.filter { it.index != 2 }.forEach { other ->
-            composeTestRule.onNodeWithContentDescription(other.label).assertIsNotSelected()
+        listOf("Home", "Ask", "Explore", "Profile").forEach { other ->
+            composeTestRule.onNodeWithContentDescription(other).assertIsNotSelected()
         }
     }
 
     @Test
     fun tappingAnotherTab_reportsThatTabsIndex() {
-        var selected = 0
+        var selected = MainDestination.Home
         composeTestRule.setContent {
-            BottomNavBar(selectedIndex = 0, onItemSelected = { selected = it })
+            BottomNavBar(selectedDestination = MainDestination.Home, onItemSelected = { selected = it })
         }
 
         composeTestRule.onNodeWithContentDescription("Explore").performClick()
 
-        assertEquals(3, selected)
+        assertEquals(MainDestination.Explore, selected)
     }
 
     @Test
     fun tappingTheCurrentTab_doesNotRenavigate() {
         var callbacks = 0
         composeTestRule.setContent {
-            BottomNavBar(selectedIndex = 0, onItemSelected = { callbacks++ })
+            BottomNavBar(selectedDestination = MainDestination.Home, onItemSelected = { callbacks++ })
         }
 
         composeTestRule.onNodeWithContentDescription("Home").performClick()
 
-        // Re-selecting the open tab firing navigation again is how a tab bar ends up resetting
-        // scroll position or rebuilding a screen under the user's finger.
         assertEquals(0, callbacks)
     }
 }

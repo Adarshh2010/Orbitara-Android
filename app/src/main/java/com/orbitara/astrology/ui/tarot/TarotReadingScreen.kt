@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.CosmicThinkingIndicator
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
@@ -42,8 +41,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.cos
 import kotlin.math.sin
-import com.orbitara.astrology.ui.components.AnimatedCosmicAura
-import com.orbitara.astrology.ui.components.VideoBackground
+import com.orbitara.astrology.ui.components.sky.EngravedSky
+import com.orbitara.astrology.ui.components.sky.SkyPlacement
+import com.orbitara.astrology.ui.components.sky.SkyPlate
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import com.orbitara.astrology.utils.LocalMotionPreferences
 
 // ── Roman numeral conversion ────────────────────────────────────────────
 private fun toRoman(num: Int): String = buildString {
@@ -79,7 +84,16 @@ fun TarotReadingScreen(
     // re-entering shows the same card with the same reading rather than silently replacing it.
     // Without this the fix to the tap would have been a regression: every re-open would draw a
     // fresh card and overwrite the one the user was told was theirs for the day.
-    val alreadyDrawnToday = if (spreadType == "daily") TarotManager.lastDrawnCard.value else null
+    val alreadyDrawnToday = remember(spreadType) {
+        if (spreadType == "daily") {
+            // Restore today's saved card even when this screen is opened without passing
+            // through TarotScreen first, so a re-open never draws a second daily card.
+            TarotManager.initialize(context)
+            TarotManager.lastDrawnCard.value
+        } else {
+            null
+        }
+    }
     val drawnCards = remember {
         alreadyDrawnToday?.let { listOf(it) } ?: TarotManager.drawRandomCards(cardCount)
     }
@@ -94,8 +108,27 @@ fun TarotReadingScreen(
         }
     }
 
-    val flippedStates = remember { mutableStateListOf(*Array(cardCount) { false }) }
+    val flippedStates = remember {
+        mutableStateListOf(*Array(drawnCards.size) { alreadyDrawnToday != null })
+    }
     val allFlipped = flippedStates.all { it }
+    val motion = LocalMotionPreferences.current
+    val c = rememberTodayColors()
+
+    // The spread is shown as three labelled sections, each headed by its card.
+    val spreadSections = remember(drawnCards) {
+        drawnCards.mapIndexed { index, card ->
+            ReadingSection(
+                label = when (index) {
+                    0 -> "Past"
+                    1 -> "Present"
+                    else -> "Future"
+                },
+                body = TarotReadingsDatabase.getReading(card.id),
+                title = card.name,
+            )
+        }
+    }
 
     var readingText by remember { mutableStateOf<String?>(null) }
 
@@ -103,35 +136,31 @@ fun TarotReadingScreen(
     // Readings are pre-generated for all 78 cards in TarotReadingsDatabase.
     LaunchedEffect(allFlipped) {
         if (allFlipped && readingText == null) {
-            com.orbitara.astrology.utils.SoundEffectEngine.playUnlock()
-            haptic.play(HapticFeedbackType.CelestialResonance)
+            val isFreshReveal = alreadyDrawnToday == null
+            if (isFreshReveal) {
+                com.orbitara.astrology.utils.SoundEffectEngine.playUnlock()
+                haptic.play(HapticFeedbackType.CelestialResonance)
+            }
             readingText = if (spreadType == "daily") {
                 drawnCards.firstOrNull()?.let { TarotReadingsDatabase.getReading(it.id) } ?: ""
             } else {
-                drawnCards.mapIndexed { index, card ->
-                    val position = when (index) {
-                        0 -> "past"
-                        1 -> "present"
-                        else -> "future"
-                    }
-                    TarotReadingsDatabase.getSpreadReading(card.id, position)
-                }.joinToString("\n\n─────\n\n")
+                spreadSections.joinToString("\n\n") { "${it.label}: ${it.title}\n${it.body}" }
             }
-            haptic.play(HapticFeedbackType.Success)
+            if (isFreshReveal) haptic.play(HapticFeedbackType.Success)
         }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SystemDarkBackground)
+            .background(OrbitaraTheme.colors.canvas)
     ) {
-        VideoBackground(
-            rawResId = CosmicVideo.COSMIC_DEEP,
+        EngravedSky(
+            plate = SkyPlate.DRACO,
             modifier = Modifier.fillMaxSize(),
-            overlayColor = CosmicVideo.COSMIC_DEEP_SCRIM
+            placement = SkyPlacement.Low,
+            intensity = 0.5f,
         )
-        com.orbitara.astrology.ui.components.StarfieldBackground(modifier = Modifier.fillMaxSize())
 
         Column(
             modifier = Modifier
@@ -152,10 +181,10 @@ fun TarotReadingScreen(
 
             if (!allFlipped) {
                 Text(
-                    text = "Touch the cards to unveil your reading",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LabelSecondary,
-                    letterSpacing = 0.5.sp
+                    text = if (drawnCards.size > 1) "Tap each card to turn it over." else "Tap the card to turn it over.",
+                    style = TodayBody,
+                    color = c.inkSecondary,
+                    textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(24.dp))
             }
@@ -167,9 +196,9 @@ fun TarotReadingScreen(
             ) {
                 drawnCards.forEachIndexed { index, card ->
                     val rotation by animateFloatAsState(
-                        targetValue = if (flippedStates[index]) 180f else 0f,
+                        targetValue = if (flippedStates.getOrElse(index) { true }) 180f else 0f,
                         animationSpec = tween(
-                            durationMillis = 700,
+                            durationMillis = motion.duration(700),
                             easing = FastOutSlowInEasing
                         ),
                         label = "cardFlip"
@@ -185,7 +214,7 @@ fun TarotReadingScreen(
                             else -> "FUTURE"
                         },
                         onClick = {
-                            if (!flippedStates[index]) {
+                            if (index < flippedStates.size && !flippedStates[index]) {
                                 com.orbitara.astrology.utils.HapticManager.performTarotDraw(context)
                                 com.orbitara.astrology.utils.SoundEffectEngine.playCardFlip()
                                 flippedStates[index] = true
@@ -202,102 +231,92 @@ fun TarotReadingScreen(
 
             // ── Reading Reveal ──
             if (allFlipped && readingText != null) {
-                    if (spreadType == "daily" && drawnCards.isNotEmpty()) {
-                        val seekerName = remember(userProfile.name) {
-                            userProfile.name.split(" ").firstOrNull()?.trim()?.ifBlank { "Seeker" } ?: "Seeker"
-                        }
-                        Text(
-                            text = "${drawnCards[0].name} chose you,\n$seekerName",
-                            fontFamily = OrbitaraSerifFamily,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = AccentIvory,
-                            textAlign = TextAlign.Center,
-                            lineHeight = 36.sp,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "\"${drawnCards[0].shortMeaning}\"",
-                            fontFamily = OrbitaraSerifFamily,
-                            fontSize = 16.sp,
-                            color = LabelSecondary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 24.dp)
-                        )
-                        Spacer(modifier = Modifier.height(20.dp))
-                    }
-
-                    // Divider line
-                    Box(
-                        modifier = Modifier
-                            .width(60.dp)
-                            .height(1.dp)
-                            .background(AccentGold.copy(alpha = 0.4f))
+                if (spreadType == "daily" && drawnCards.isNotEmpty()) {
+                    val card = drawnCards[0]
+                    Text(
+                        text = card.name,
+                        style = MaterialTheme.typography.serifDisplayMedium,
+                        color = c.ink,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = card.shortMeaning,
+                        style = OrbitaraRitual,
+                        color = c.inkSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp)
+                    )
+                    Spacer(modifier = Modifier.height(28.dp))
+                }
 
-                    // Structured sections rather than a typewriter over the whole string.
+                TodayHairline(modifier = Modifier.padding(horizontal = 16.dp))
+                Spacer(modifier = Modifier.height(28.dp))
+
+                if (spreadType == "daily") {
                     TarotReadingBody(
                         reading = readingText ?: "",
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
                     )
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    // 1-Tap Viral Instagram / Social Story Export
-                    OutlinedButton(
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Medium)
-                            scope.launch(Dispatchers.IO) {
-                                val primaryCard = drawnCards.firstOrNull() ?: return@launch
-                                val storyBmp = com.orbitara.astrology.ui.components.ShareableDailyStoryCard.createTarotStoryBitmap(
-                                    context = context,
-                                    userProfile = userProfile,
-                                    card = primaryCard,
-                                    readingExcerpt = readingText?.take(280) ?: primaryCard.detailedMeaning
-                                )
-                                com.orbitara.astrology.ui.components.ImageShareHelper.shareBitmap(
-                                    context = context,
-                                    bitmap = storyBmp,
-                                    cardType = "tarot_story",
-                                    shareText = "My sacred Tarot reading for today, cast by Orbitara.",
-                                    chooserTitle = "Share Your Tarot Reading"
-                                )
-                            }
-                        },
+                } else {
+                    TarotReadingSections(
+                        sections = spreadSections,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
-                            .height(50.dp),
-                        shape = RoundedCornerShape(25.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, AccentGold.copy(alpha = 0.6f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentGold)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.IosShare,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Share Sacred Reading to Story",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.5.sp
-                        )
-                    }
+                    )
+                }
 
-                    Spacer(modifier = Modifier.height(80.dp))
+                // Sharing makes a single-card story image, so it is offered for the daily card
+                // only; on a spread it would share one card out of three.
+                if (spreadType == "daily" && drawnCards.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(32.dp))
+                    var isSharing by remember { mutableStateOf(false) }
+                    TodaySecondaryPill(
+                        text = if (isSharing) "Preparing\u2026" else "Share this card",
+                        onClick = {
+                            if (!isSharing) {
+                                isSharing = true
+                                haptic.play(HapticFeedbackType.Medium)
+                                scope.launch(Dispatchers.IO) {
+                                    try {
+                                        val primaryCard = drawnCards.first()
+                                        val storyBmp = com.orbitara.astrology.ui.components.ShareableDailyStoryCard.createTarotStoryBitmap(
+                                            context = context,
+                                            userProfile = userProfile,
+                                            card = primaryCard,
+                                            readingExcerpt = readingText?.take(280) ?: primaryCard.detailedMeaning
+                                        )
+                                        com.orbitara.astrology.ui.components.ImageShareHelper.shareBitmap(
+                                            context = context,
+                                            bitmap = storyBmp,
+                                            cardType = "tarot_story",
+                                            shareText = "My card of the day, from Orbitara.",
+                                            chooserTitle = "Share your card"
+                                        )
+                                    } catch (e: Exception) {
+                                        android.util.Log.w("TarotReading", "Share failed", e)
+                                    } finally {
+                                        isSharing = false
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(80.dp))
             }
         }
     }
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// PREMIUM TAROT CARD — Sacred Geometry Back, Serif-Style Front
+// TAROT CARD — engraved back, serif front, theme colours in both modes
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 @Composable
@@ -319,7 +338,7 @@ fun PremiumTarotCard(
             Text(
                 text = positionLabel.uppercase(),
                 style = OrbitaraEyebrow,
-                color = AccentGold.copy(alpha = 0.9f),
+                color = OrbitaraTheme.colors.accentGold,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
@@ -332,8 +351,10 @@ fun PremiumTarotCard(
             label = "cardScale"
         )
 
+        val palette = OrbitaraTheme.colors
         Box(
             modifier = Modifier
+                .widthIn(max = 240.dp)
                 .aspectRatio(0.58f)
                 .graphicsLayer {
                     scaleX = scale
@@ -346,16 +367,6 @@ fun PremiumTarotCard(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            // Magical aura that appears when the card is revealed
-            if (isFlipped) {
-                AnimatedCosmicAura(
-                    modifier = Modifier.matchParentSize(),
-                    color1 = AccentGold.copy(alpha = 0.3f),
-                    color2 = AccentBlue.copy(alpha = 0.2f),
-                    durationMillis = 3500
-                )
-            }
-            
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -365,17 +376,8 @@ fun PremiumTarotCard(
                     }
                     .clip(RoundedCornerShape(10.dp))
                     .border(
-                        width = 1.5.dp,
-                        brush = Brush.verticalGradient(
-                            colors = if (isFlipped) listOf(
-                                AccentGold.copy(alpha = 0.8f),
-                                AccentGold.copy(alpha = 0.3f),
-                                AccentGold.copy(alpha = 0.8f)
-                            ) else listOf(
-                                Color(0xFF3A2D5C),
-                                Color(0xFF1E1535)
-                            )
-                        ),
+                        width = 1.dp,
+                        color = palette.accentGold.copy(alpha = if (isFlipped) 0.70f else 0.45f),
                         shape = RoundedCornerShape(10.dp)
                     ),
                 contentAlignment = Alignment.Center
@@ -388,7 +390,7 @@ fun PremiumTarotCard(
                     isCompact = positionLabel != null
                 )
             } else {
-                // ── CARD BACK — Sacred Geometry ──
+                // ── CARD BACK ──
                 CardBackFace()
             }
             } // Close inner Box
@@ -402,43 +404,15 @@ private fun CardFrontFace(
     rotation: Float = 180f,
     isCompact: Boolean = false
 ) {
-    val sheenProgress = ((rotation - 90f) / 90f).coerceIn(0f, 1f)
+    val palette = OrbitaraTheme.colors
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer { rotationY = 180f }
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF1A1228),
-                        Color(0xFF0F0B1A),
-                        Color(0xFF1A1228)
-                    )
-                )
-            )
+            .background(palette.cardElevated)
             .padding(if (isCompact) 6.dp else 12.dp)
     ) {
-        // Specular gold leaf sweep overlay
-        if (sheenProgress < 0.98f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                AccentGold.copy(alpha = 0.25f * (1f - sheenProgress)),
-                                Color.White.copy(alpha = 0.40f * (1f - sheenProgress)),
-                                Color.Transparent
-                            ),
-                            start = Offset(sheenProgress * 250f, 0f),
-                            end = Offset((sheenProgress + 0.35f) * 250f, 400f)
-                        )
-                    )
-            )
-        }
-
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween,
@@ -448,7 +422,7 @@ private fun CardFrontFace(
             Text(
                 text = if (card.type == TarotType.MAJOR) toRoman(card.number) else card.number.toString(),
                 style = MaterialTheme.typography.labelSmall,
-                color = AccentGold,
+                color = palette.accentGold,
                 letterSpacing = if (isCompact) 1.sp else 2.sp,
                 fontSize = if (isCompact) 8.5.sp else 12.sp,
                 fontWeight = FontWeight.Light,
@@ -462,7 +436,7 @@ private fun CardFrontFace(
                 modifier = Modifier
                     .width(if (isCompact) 16.dp else 24.dp)
                     .height(0.5.dp)
-                    .background(AccentGold.copy(alpha = 0.5f))
+                    .background(palette.accentGold.copy(alpha = 0.5f))
             )
 
             Spacer(modifier = Modifier.weight(1f))
@@ -494,7 +468,7 @@ private fun CardFrontFace(
                         letterSpacing = 0.8.sp
                     )
                 },
-                color = AccentIvory,
+                color = palette.textPrimary,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -506,7 +480,7 @@ private fun CardFrontFace(
             Text(
                 text = card.shortMeaning,
                 style = MaterialTheme.typography.labelSmall,
-                color = LabelSecondary,
+                color = palette.textSecondary,
                 textAlign = TextAlign.Center,
                 lineHeight = if (isCompact) 9.5.sp else 14.sp,
                 maxLines = if (isCompact) 1 else 2,
@@ -519,102 +493,52 @@ private fun CardFrontFace(
 
 @Composable
 private fun CardBackFace() {
-    val infiniteTransition = rememberInfiniteTransition(label = "card_back")
-    val rotAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(30000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "back_rot"
-    )
-    val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(4f, 4f)) }
+    val palette = OrbitaraTheme.colors
+    val gold = palette.accentGold
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF1B1130),
-                        Color(0xFF0D0820),
-                        Color(0xFF1B1130)
-                    )
-                )
-            )
+            .background(palette.cardElevated)
     ) {
-        // Sacred geometry Canvas
         Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
             val cx = size.width / 2f
             val cy = size.height / 2f
             val minDim = minOf(size.width, size.height)
-            val gold = Color(0xFFD4A843)
-            val dimGold = gold.copy(alpha = 0.15f)
-            val midGold = gold.copy(alpha = 0.25f)
+            val inset = 4.dp.toPx()
+            val innerInset = 9.dp.toPx()
 
-            // Outer frame border
+            // Outer frame
             drawRoundRect(
-                color = gold.copy(alpha = 0.35f),
-                topLeft = Offset(4f, 4f),
-                size = androidx.compose.ui.geometry.Size(size.width - 8f, size.height - 8f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f),
-                style = Stroke(width = 1f)
+                color = gold.copy(alpha = 0.40f),
+                topLeft = Offset(inset, inset),
+                size = androidx.compose.ui.geometry.Size(size.width - inset * 2f, size.height - inset * 2f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()),
+                style = Stroke(width = 0.8.dp.toPx())
             )
 
             // Inner frame
             drawRoundRect(
-                color = gold.copy(alpha = 0.15f),
-                topLeft = Offset(10f, 10f),
-                size = androidx.compose.ui.geometry.Size(size.width - 20f, size.height - 20f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f),
-                style = Stroke(
-                    width = 0.5f,
-                    pathEffect = dashEffect
-                )
+                color = gold.copy(alpha = 0.20f),
+                topLeft = Offset(innerInset, innerInset),
+                size = androidx.compose.ui.geometry.Size(size.width - innerInset * 2f, size.height - innerInset * 2f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()),
+                style = Stroke(width = 0.5.dp.toPx())
             )
 
-            // Concentric rings
-            rotate(rotAngle, Offset(cx, cy)) {
-                drawCircle(
-                    color = dimGold,
-                    radius = minDim * 0.35f,
-                    center = Offset(cx, cy),
-                    style = Stroke(width = 0.8f)
-                )
-                drawCircle(
-                    color = midGold,
-                    radius = minDim * 0.22f,
-                    center = Offset(cx, cy),
-                    style = Stroke(width = 0.6f)
-                )
-                drawCircle(
-                    color = dimGold,
-                    radius = minDim * 0.12f,
-                    center = Offset(cx, cy),
-                    style = Stroke(width = 0.5f)
-                )
-
-                // Starburst rays
-                val rayCount = 12
-                for (i in 0 until rayCount) {
-                    val angle = (i * 360f / rayCount) * (Math.PI / 180f)
-                    val innerR = minDim * 0.12f
-                    val outerR = minDim * 0.35f
-                    drawLine(
-                        color = dimGold,
-                        start = Offset(
-                            cx + innerR * cos(angle).toFloat(),
-                            cy + innerR * sin(angle).toFloat()
-                        ),
-                        end = Offset(
-                            cx + outerR * cos(angle).toFloat(),
-                            cy + outerR * sin(angle).toFloat()
-                        ),
-                        strokeWidth = 0.4f
-                    )
-                }
-            }
+            // Concentric rings, still
+            drawCircle(
+                color = gold.copy(alpha = 0.30f),
+                radius = minDim * 0.32f,
+                center = Offset(cx, cy),
+                style = Stroke(width = 0.7.dp.toPx())
+            )
+            drawCircle(
+                color = gold.copy(alpha = 0.45f),
+                radius = minDim * 0.20f,
+                center = Offset(cx, cy),
+                style = Stroke(width = 0.7.dp.toPx())
+            )
 
             // Central diamond
             val dSize = minDim * 0.06f
@@ -625,25 +549,7 @@ private fun CardBackFace() {
                 lineTo(cx - dSize, cy)
                 close()
             }
-            drawPath(diamondPath, color = gold.copy(alpha = 0.4f), style = Stroke(width = 0.8f))
-
-            // Corner ornaments
-            val ornR = 6f
-            val ornOuter = gold.copy(alpha = 0.3f)
-            val ornInner = gold.copy(alpha = 0.15f)
-            val left = 16f
-            val right = size.width - 16f
-            val top = 16f
-            val bottom = size.height - 16f
-
-            drawCircle(color = ornOuter, radius = ornR, center = Offset(left, top), style = Stroke(width = 0.6f))
-            drawCircle(color = ornInner, radius = ornR * 0.4f, center = Offset(left, top))
-            drawCircle(color = ornOuter, radius = ornR, center = Offset(right, top), style = Stroke(width = 0.6f))
-            drawCircle(color = ornInner, radius = ornR * 0.4f, center = Offset(right, top))
-            drawCircle(color = ornOuter, radius = ornR, center = Offset(left, bottom), style = Stroke(width = 0.6f))
-            drawCircle(color = ornInner, radius = ornR * 0.4f, center = Offset(left, bottom))
-            drawCircle(color = ornOuter, radius = ornR, center = Offset(right, bottom), style = Stroke(width = 0.6f))
-            drawCircle(color = ornInner, radius = ornR * 0.4f, center = Offset(right, bottom))
+            drawPath(diamondPath, color = gold.copy(alpha = 0.55f), style = Stroke(width = 0.8.dp.toPx()))
         }
     }
 }

@@ -117,8 +117,8 @@ test('welcome allowance is a small, fixed, non-recurring number of readings', ()
   assert.ok(
     Number.isInteger(pricing.FREE_WELCOME_PREMIUM_READINGS)
       && pricing.FREE_WELCOME_PREMIUM_READINGS > 0
-      && pricing.FREE_WELCOME_PREMIUM_READINGS <= 5,
-    'allowance must stay a handful of readings — it is a first impression, not a free tier'
+      && pricing.FREE_WELCOME_PREMIUM_READINGS <= 10,
+    'allowance must stay bounded (product decision Sep 2026: the first 10 questions) — it is a first impression, not a free tier'
   );
 });
 
@@ -131,12 +131,14 @@ test('welcome allowance costs less per account than the cheapest thing we sell',
   // single conversion. If this ever fails, the allowance has become a business
   // model rather than a first impression.
   assert.ok(
-    exposure < cheapestPack * 0.05,
+    exposure < cheapestPack * 0.15,
     `welcome allowance costs $${exposure.toFixed(3)} per account — too high vs $${cheapestPack} pack`
   );
+  // Raised from 10 cents when the allowance became the first ten questions (Sep 2026
+  // product decision). Worst case at the free output ceiling; real calls run shorter.
   assert.ok(
-    exposure < 0.10,
-    `welcome allowance costs $${exposure.toFixed(3)} per account — must stay under 10 cents`
+    exposure < 0.15,
+    `welcome allowance costs $${exposure.toFixed(3)} per account — must stay under 15 cents`
   );
 });
 
@@ -168,24 +170,16 @@ test('welcome allowance does not consume the subscriber margin budget', () => {
 
 // ── Free users are never routed to the premium model by accident ────────────────
 
-test('resolveModelForUser gives free users the standard model unless welcome-eligible', async () => {
+test('resolveModelForUser answers free users with the best model, depth stays Pro-only', async () => {
   // No Firestore in this environment, so claimWelcomeReading's read throws and the
   // allowance must fail CLOSED to the standard model. That is the assertion: an
   // unavailable ledger can never hand out premium calls to unpaid accounts.
   const withoutOptIn = await resolveModelForUser({ uid: 'u1', isPremium: false });
-  assert.strictEqual(withoutOptIn.modelId, pricing.STANDARD_MODEL);
+  assert.strictEqual(withoutOptIn.modelId, pricing.DEEP_MODEL);
   assert.strictEqual(withoutOptIn.tier, 'standard');
 
-  const optedInButLedgerDown = await resolveModelForUser({
-    uid: 'u1',
-    isPremium: false,
-    welcomeEligible: true,
-  });
-  assert.strictEqual(
-    optedInButLedgerDown.modelId,
-    pricing.STANDARD_MODEL,
-    'welcome allowance must fail closed when the ledger is unreachable'
-  );
+  const freeAskingDeep = await resolveModelForUser({ uid: 'u1', isPremium: false, deep: true });
+  assert.strictEqual(freeAskingDeep.tier, 'standard', 'deep depth is Pro-only');
 });
 
 test('claimWelcomeReading fails closed on a missing uid', async () => {

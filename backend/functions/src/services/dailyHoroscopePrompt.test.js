@@ -1,0 +1,114 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { buildPrompt, parseGenerated, toWestern, lahiriAyanamsa } = require('../../dailyHoroscope');
+
+// Sidereal (as the ephemeris snapshot stores them), converted the way production does.
+const planets = toWestern([
+  { name: 'Moon', longitude: 212, signIndex: 7, rasi: 'Vrischika', retrograde: false },
+  { name: 'Saturn', longitude: 335, signIndex: 11, rasi: 'Meena', retrograde: true },
+], '2026-09-23');
+
+test('the prompt anchors the day on the Moon and its house from the sign', () => {
+  const { systemOverride } = buildPrompt('pisces', '2026-09-23', planets, '');
+  assert.match(systemOverride, /WHAT IS NEW TODAY: the Moon is in Scorpio, the 9th house from Pisces/);
+  assert.match(systemOverride, /learning, travel, beliefs and advice from mentors/);
+});
+
+test('the prompt tells the model not to repeat yesterday', () => {
+  const { systemOverride } = buildPrompt('pisces', '2026-09-23', planets, '', {
+    headline: 'Quiet Waters Run Deep',
+    todo: 'Call your sister tonight.',
+    opening: 'Today feels slow',
+  });
+  assert.match(systemOverride, /Quiet Waters Run Deep/);
+  assert.match(systemOverride, /Do not reuse that headline/);
+});
+
+test('without positions the prompt names nothing and has no Moon block', () => {
+  const { systemOverride } = buildPrompt('pisces', '2026-09-23', null, '');
+  assert.doesNotMatch(systemOverride, /WHAT IS NEW TODAY/);
+  assert.match(systemOverride, /No verified transit data/);
+});
+
+test('headline, embrace and release survive parsing (they were being dropped)', () => {
+  const parsed = parseGenerated(JSON.stringify({
+    headline: 'A message worth sending',
+    text: 'The Moon moves into your 9th house today. Plans feel bigger.',
+    embrace: ['Ask a mentor'],
+    release: ['Scrolling late'],
+    todo: 'Text one person you learn from.',
+  }));
+  assert.equal(parsed.headline, 'A message worth sending');
+  assert.deepEqual(parsed.embrace, ['Ask a mentor']);
+  assert.deepEqual(parsed.release, ['Scrolling late']);
+});
+
+test('positions are converted to the Western zodiac for Tier-1 readers', () => {
+  const ayanamsa = lahiriAyanamsa('2026-09-23');
+  assert.ok(ayanamsa > 24.1 && ayanamsa < 24.3, `ayanamsa ${ayanamsa}`);
+  // 350° sidereal (late Pisces) is early Aries in the tropical zodiac.
+  const [p] = toWestern([{ name: 'Sun', longitude: 350, signIndex: 11, rasi: 'Meena' }], '2026-09-23');
+  assert.equal(p.sign, 'Aries');
+  assert.equal(p.signIndex, 0);
+});
+
+test('the prompt is Western and names no Sanskrit signs', () => {
+  const { systemOverride } = buildPrompt('pisces', '2026-09-23', planets, '');
+  assert.match(systemOverride, /Western tropical zodiac/);
+  assert.doesNotMatch(systemOverride, /Vrischika|Meena|sidereal/);
+});
+
+test('mood and colour are kept to simple words anyone can picture', () => {
+  const { simpleColour, simpleMood } = require('../../dailyHoroscope');
+  assert.equal(simpleColour('Deep sapphire'), 'Blue');
+  assert.equal(simpleColour('rose gold'), 'Gold');
+  assert.equal(simpleColour('Charcoal grey'), 'Grey');
+  assert.equal(simpleColour('Lavender'), 'Purple');
+  assert.equal(simpleColour('Ultraviolet shimmer'), 'Purple');
+  assert.equal(simpleColour(''), '');
+  assert.equal(simpleMood('Quietly hopeful'), 'Hopeful');
+  assert.equal(simpleMood('calm'), 'Calm');
+  assert.equal(simpleMood('reflective, open'), 'Reflective');
+});
+
+test('parsed readings carry the simplified mood and colour', () => {
+  const parsed = parseGenerated(JSON.stringify({
+    headline: 'A good day to finish things',
+    text: 'Today feels steady and clear.',
+    mood: 'serenely confident',
+    luckyColor: 'Emerald',
+  }));
+  assert.equal(parsed.mood, 'Confident');
+  assert.equal(parsed.luckyColor, 'Green');
+});
+
+test('the prompt lists the last three days of advice so the todo never repeats', () => {
+  const { systemOverride } = buildPrompt('pisces', '2026-09-23', planets, '', {
+    headline: 'Slow start, strong finish',
+    todo: 'Reply to one message you have left unread.',
+    opening: 'Today starts slow',
+    recentTodos: ['Reply to one message you have left unread.', 'Take a ten minute walk after lunch.'],
+    recentMoods: ['Calm'],
+    recentColors: ['Blue'],
+  });
+  assert.match(systemOverride, /Take a ten minute walk after lunch/);
+  assert.match(systemOverride, /pick different ones today/);
+  assert.match(systemOverride, /12 words maximum/);
+  assert.match(systemOverride, /No idioms or slang/);
+});
+
+test('previousReading reads the last three days and skips missing ones', async () => {
+  const { previousReading } = require('../../dailyHoroscope');
+  const store = {
+    '2026-09-22_pisces': { status: 'ready', headline: 'H1', todo: 'Todo one', text: 'Open one. Rest.', mood: 'Calm', luckyColor: 'Blue' },
+    '2026-09-20_pisces': { status: 'ready', headline: 'H3', todo: 'Todo three', text: 'Open three.', mood: 'Busy', luckyColor: 'Red' },
+  };
+  const deps = { db: { collection: () => ({ doc: (id) => ({ get: async () => ({ exists: !!store[id], data: () => store[id] }) }) }) } };
+  const prev = await previousReading('pisces', '2026-09-23', deps);
+  assert.equal(prev.headline, 'H1');
+  assert.deepEqual(prev.recentTodos, ['Todo one', 'Todo three']);
+  assert.deepEqual(prev.recentMoods, ['Calm', 'Busy']);
+  assert.deepEqual(prev.recentColors, ['Blue', 'Red']);
+});

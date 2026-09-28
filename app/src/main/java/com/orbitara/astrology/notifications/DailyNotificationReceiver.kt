@@ -53,7 +53,7 @@ class DailyNotificationReceiver : BroadcastReceiver() {
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    com.orbitara.astrology.data.DailyHoroscopeRepository.preloadAll12SignsForWindow(context)
+                    com.orbitara.astrology.data.DailyHoroscopeRepository.warmOwnReadingWindow(context)
                     com.orbitara.astrology.widget.CosmicGlanceWidgetProvider.updateAllWidgets(context)
                     com.orbitara.astrology.widget.DailyHoroscopeWidget.updateAllWidgets(context)
                 } catch (e: Throwable) {
@@ -78,7 +78,7 @@ class DailyNotificationReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 // Pre-cache readings for all 12 signs in background so app/widget opens instantly
-                runCatching { com.orbitara.astrology.data.DailyHoroscopeRepository.preloadAll12SignsForWindow(context) }
+                runCatching { com.orbitara.astrology.data.DailyHoroscopeRepository.warmOwnReadingWindow(context) }
 
                 // Evaluate through the central 12-step eligibility engine and dispatch
                 val dispatched = NotificationScheduler.evaluateAndDispatchOpportunity(

@@ -58,7 +58,7 @@ object CosmicOracleManager {
      * the only available answer when a reader asked outright. See that file for why the
      * honest version is also the one that converts better.
      */
-    private val SAFETY_INSTRUCTION = AstrologerPersona.IDENTITY_AND_SAFETY
+    private val SAFETY_INSTRUCTION: String get() = OrbitaraPrompt.PERSONA_SHORT
 
     /**
      * Where one chat bubble ends and the next begins.
@@ -77,23 +77,12 @@ object CosmicOracleManager {
         val element = userProfile?.zodiacSign?.element ?: "Cosmic Energy"
         
         systemInstructionText = """
-            User: ${userProfile?.name ?: "a seeker"} ($sign sign, element: $element).
+            User: ${userProfile?.name ?: "a reader"} ($sign sign, element: $element).
 
-            $SAFETY_INSTRUCTION
-            ${AstrologerPersona.VOICE}
-            ${AstrologerPersona.PLAIN_LANGUAGE}
+            ${OrbitaraPrompt.PERSONA}
 
-            Rules:
-            1. THE PERCEPTIVE CONFIDANT: Be warm, direct, slightly intimate, and psychologically incisive. Cut straight to the emotional, relational, or practical core of their inquiry. Never offer hollow cheerleading, sycophantic agreement, or generic horoscope platitudes.
-            2. SUBSTANTIAL & SHARP: Provide rich, intelligent answers that leave the reader feeling deeply understood, respected as an adult, and fascinated by what their chart reveals.
-            3. GROUNDED IN ASTROLOGY: Connect your insights directly to their actual placements, active dasha cycle, or planetary transit. Explain the planetary tension and the practical resolution in everyday words.
-            4. Never invent or assume missing details.
-            5. Do NOT use markdown formatting (no bold/headers).
-            6. Use bullets ONLY when they genuinely improve readability.
-            7. The no-emoji rule above applies to the follow-up questions too.
-
-            CRITICAL: At the very end of your response, provide 4 or 5 follow-up questions as a raw JSON array on a new line. Each one 2 to 4 words, 30 characters maximum, same topic, reader's own voice:
-            ["Question 1?", "Question 2?", "Question 3?", "Question 4?"]
+            End with 4 follow-up questions as a raw JSON array alone on the last line, following these rules:
+            ${OrbitaraPrompt.FOLLOW_UPS}
         """.trimIndent()
         
         isInitialized = true
@@ -114,6 +103,7 @@ object CosmicOracleManager {
         metered: Boolean = true,
         requestId: String = java.util.UUID.randomUUID().toString(),
         structuredResponse: Boolean = false,
+        history: List<Pair<String, String>> = emptyList(),
     ): String {
         val fullSystemPrompt = buildDeepProfileContext(
             userProfile,
@@ -134,7 +124,8 @@ object CosmicOracleManager {
             deepAnalysis = deepAnalysis,
             metered = metered,
             requestId = requestId,
-            throwExceptions = true
+            throwExceptions = true,
+            history = history,
         )
     }
 
@@ -228,6 +219,8 @@ object CosmicOracleManager {
          * E.g. ["Scrolling their page at 2am", "The shortcut", "Rehearsing it perfectly"]
          */
         val release: List<String> = emptyList(),
+        /** Best two-hour window today, e.g. "4–6 PM". Shared by every reader of the sign. */
+        val bestTime: String = "",
     )
 
     suspend fun generateCosmicWhisper(userProfile: UserProfile, transitsContext: String, context: android.content.Context? = null): String {
@@ -381,7 +374,7 @@ object CosmicOracleManager {
                      "Make all questions sound extremely simple, conversational, and human-like, as if written by a caring astrologer. " +
                      "Reply strictly with a JSON array of 4 strings."
         
-        val systemOverride = "$SAFETY_INSTRUCTION ${AstrologerPersona.PLAIN_LANGUAGE} $deepProfile " +
+        val systemOverride = "$SAFETY_INSTRUCTION $deepProfile " +
             "Reply ONLY with a valid JSON array of 4 string questions. Write them the way the " +
             "reader would type them: first person, 4 to 9 words, everyday words, no chart jargon."
         
@@ -456,7 +449,8 @@ object CosmicOracleManager {
         deepAnalysis: Boolean = false,
         metered: Boolean = false,
         requestId: String = java.util.UUID.randomUUID().toString(),
-        throwExceptions: Boolean = false
+        throwExceptions: Boolean = false,
+        history: List<Pair<String, String>> = emptyList(),
     ): String {
         return withContext(Dispatchers.IO) {
             // askCosmos signals gating by *throwing*, and this is the boundary that has to
@@ -491,6 +485,7 @@ object CosmicOracleManager {
                     metered = metered,
                     requestId = requestId,
                     surfaceErrors = throwExceptions,
+                    history = history,
                 )?.takeIf { it.isNotBlank() } ?: fallbackResponse
                 enforceVoice(answer, category)
             } catch (e: PremiumRequiredException) {
@@ -530,7 +525,8 @@ object CosmicOracleManager {
         deepAnalysis: Boolean = false,
         metered: Boolean = false,
         requestId: String = java.util.UUID.randomUUID().toString(),
-        throwExceptions: Boolean = false
+        throwExceptions: Boolean = false,
+        history: List<Pair<String, String>> = emptyList(),
     ): String {
         return generateGeminiResponseRaw(
             prompt,
@@ -541,7 +537,8 @@ object CosmicOracleManager {
             deepAnalysis,
             metered,
             requestId,
-            throwExceptions
+            throwExceptions,
+            history,
         )
     }
 
@@ -554,24 +551,22 @@ object CosmicOracleManager {
         structuredResponse: Boolean = false,
     ): String {
         val selectedLang = if (context != null) UserManager.getSelectedLanguage(context) else "English"
-        val langInstruction = """
-            CRITICAL MULTILINGUAL MIRROR RULE (HIGHEST PRIORITY):
-            - Always detect the exact language and script of the user's latest message.
-            - If the user writes in Hindi (हिंदी, जैसे: "मेरा करियर कैसा रहेगा?", "मेरी शादी कब होगी?"), reply entirely in authentic, fluent Hindi (Devanagari script).
-            - If the user writes in Hinglish (Hindi words in English alphabet, e.g. "Mera career kaisa rahega? Meri shadi kab hogi?"), reply entirely in natural, conversational Hinglish!
-            - If the user writes in Spanish, French, German, Tamil, Telugu, Marathi, or any other language, reply in that exact same language!
-            - If the user selected $selectedLang as their app language and asks in English, reply in $selectedLang.
-            - ABSOLUTE REQUIREMENT FOR FOLLOW-UPS: The suggested follow-up questions array MUST be generated in the EXACT SAME LANGUAGE and SCRIPT as your response!
-              * Hindi example: ["शादी का सही समय क्या है?", "जीवनसाथी कैसा मिलेगा?", "करियर में क्या बदलाव आएगा?"]
-              * Hinglish example: ["Shaadi ka sahi time kab hai?", "Mera jeevansathi kaisa hoga?", "Job switch kab karu?"]
-        """.trimIndent()
+        val langInstruction = OrbitaraPrompt.language(selectedLang)
 
-        val ageStr = try {
-            val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-            val by = userProfile.birthYear.toIntOrNull() ?: currentYear
-            val a = currentYear - by
-            if (a in 1..120) "($a years old)" else ""
-        } catch (e: Exception) { "" }
+        // Exact age from the full birth date when it is known, so a reader born in December is
+        // not a year older in the prompt for most of the year.
+        val ageYears: Int? = try {
+            val by = userProfile.birthYear.trim().toIntOrNull()
+            if (by == null) null else {
+                val today = java.time.LocalDate.now()
+                val birth = runCatching {
+                    java.time.LocalDate.of(by, userProfile.birthMonth, userProfile.birthDay)
+                }.getOrNull()
+                val a = if (birth != null) java.time.Period.between(birth, today).years else today.year - by
+                a.takeIf { it in 1..120 }
+            }
+        } catch (e: Exception) { null }
+        val ageStr = ageYears?.let { "($it years old)" } ?: ""
 
         // Locale.US pins the digits. This date of birth is written into the prompt the
         // model reads, not onto the screen: on an ar-EG or ne-NP device the default
@@ -601,17 +596,34 @@ object CosmicOracleManager {
             }
         } else "Not specified"
         val signStr = if (userProfile.zodiacSign != null) userProfile.zodiacSign.name else "Unknown"
-        val elementStr = if (userProfile.zodiacSign != null) userProfile.zodiacSign.element else "Cosmic Energy"
+        val elementStr = if (userProfile.zodiacSign != null) userProfile.zodiacSign.element else "Unknown"
 
         val todayDate = java.time.LocalDate.now().toString()
 
-        val focus = if (userProfile.coreFocus.isNotEmpty()) userProfile.coreFocus else "Self-Discovery"
+        val focus = if (userProfile.coreFocus.isNotEmpty()) userProfile.coreFocus else "Not specified"
         val profession = if (userProfile.professionalStatus.isNotEmpty()) userProfile.professionalStatus else "Not specified"
+        val genderStr = userProfile.gender.trim().takeIf { it.isNotEmpty() } ?: "Not specified"
+        // The profile handed to Ask is usually rebuilt from the navigation key, which does not
+        // carry the self-rating, so fall back to the stored value.
+        val lifeScore = userProfile.lifeScore.takeIf { it in 0..10 }
+            ?: context?.let { UserManager.getLifeScore(it) }?.takeIf { it in 0..10 }
+        val lifeScoreStr = lifeScore?.let { "$it/10 (their own onboarding rating of how life feels right now)" }
+            ?: "Not given"
         val liveTransits = AstrologyApiClient.getLiveTransitsSummary(userProfile)
+        val westernBlock = buildWesternBigThreeBlock(userProfile, context)
+
+        // One short example sentence the model can pattern on. Built only from fields the
+        // user actually gave, so it never models personalisation around an invented fact.
+        val personalisationExample = buildString {
+            append("for a ")
+            if (ageYears != null) append("$ageYears-year-old") else append("reader")
+            if (userProfile.coreFocus.isNotBlank()) append(" whose goal is ${userProfile.coreFocus.trim().lowercase()}")
+            append(", ...")
+        }
 
         // The natal chart and dasha the persona already claims the model receives.
         //
-        // [AstrologerPersona.VOICE] — interpolated a few lines below — tells the model that
+        // [OrbitaraPrompt.PERSONA] — interpolated below — tells the model it reads the real chart. The old persona said
         // Orbitara "derives your ascendant, your houses, every planet's rasi and nakshatra
         // with their lords, and your Vimshottari dasha periods. None of that is estimated
         // or invented", and then instructs it to say things like "you are in a Saturn
@@ -628,26 +640,22 @@ object CosmicOracleManager {
         // might narrate around.
         val chartBlock = buildChartAndDashaBlock(userProfile, context)
 
+        // "Your person" (YourPerson), not the compatibility tool's partner: the two are kept
+        // separate. Only a date of birth is known for them, so their placements are cast for
+        // that day with no birth time: no rising sign, no houses, and a Moon only when it kept
+        // one sign all day.
         val partnerBlock = if (context != null) {
-            val p = PartnerManager.getPartner(context)
-            if (p != null) {
-                """
-                Verified Partner Profile (Committed Relationship):
-                Partner Name: ${p.name}
-                Partner DOB: ${p.birthDay}/${p.birthMonth}/${p.birthYear}
-                Partner Sign: ${p.zodiacSign?.name ?: "Unknown"} (${p.zodiacSign?.element ?: "Unknown"})
-                (User has permanently locked in this partner)
-                Relationship Guidance Instructions:
-                - Address questions regarding love, relationship, or marriage with ${p.name} using their exact Sun sign (${p.zodiacSign?.name ?: "Unknown"}), element (${p.zodiacSign?.element ?: "Unknown"}), and mutual planetary harmony with the user's chart.
-                - Give deeply insightful, emotionally resonant, and culturally authentic advice on their bond.
-                """.trimIndent()
+            com.orbitara.astrology.data.partner.YourPerson.load(context)
+            val person = com.orbitara.astrology.data.partner.YourPerson.current.value
+            val personChart = com.orbitara.astrology.data.partner.YourPerson.chartOf(person)
+            if (person != null && personChart != null) {
+                buildYourPersonBlock(userProfile, person, personChart)
             } else {
                 """
-                Partner Status: NO PARTNER SAVED IN PROFILE.
-                CRITICAL LOVE & RELATIONSHIP RULE:
-                - If the user asks about their partner, relationship compatibility, crush, or marriage, do NOT guess or give generic answers.
-                - Instead, respond in a friendly, clingy, and playful touchy tone: "Why hide your partner from me? How can I see what's really happening between your stars without their chart? Add their name and birth date below so we can check your real connection & chart compatibility!"
-                - Follow-ups must include ["Add partner details", "When will I meet someone?", "Check love timeline"].
+                Relationship: the reader has not added their person in the app.
+                LOVE & RELATIONSHIP RULE:
+                - For marriage timing, when they will meet someone, or what kind of partner suits them, answer straight from the user's own chart below.
+                - For a question about a specific person, never guess that person's chart. Say what the user's own chart shows about how they love, then add one short sentence that adding that person's name and date of birth under "Your person" gives a read of the two of them.
                 """.trimIndent()
             }
         } else ""
@@ -666,44 +674,32 @@ object CosmicOracleManager {
             """
 
 
-            RESPONSE METADATA (required). After the visible answer, add $MESSAGE_BREAK_META and
-            one compact JSON object on the final line. Do not mention this metadata in the answer.
+            RESPONSE METADATA (required). After the visible answer, write $MESSAGE_BREAK_META alone
+            on its own line, then one compact JSON object on the final line. Never mention it.
 
-            For a casual greeting, thanks, banter or general feeling, return {"followUps":[]}
-            and omit basis. Do not invent astrological evidence for casual conversation.
+            Small talk, a greeting, thanks or venting: return {"followUps":[]} with no basis. Do not
+            invent astrological evidence for casual conversation. An everyday non-astrology answer
+            gets followUps but no basis.
 
-            For a normal reading:
-            {"followUps":["..."],"basis":{"label":"...","personalised":true,
+            A reading:
+            {"followUps":["...","...","...","..."],"basis":{"label":"...","personalised":true,
             "evidence":[{"title":"...","detail":"..."}],"limitation":"..."}}
 
-            Choose 2 to 4 evidence items that actually drove your answer. Use only exact facts
-            present anywhere in this prompt under Verified Natal Chart, Vimshottari Dasha,
-            Transit windows, or Today/Transits. Never invent a placement, house, date or period. Keep each title under 24
-            characters and each detail under 100 characters. Set personalised=false when no
-            Verified Natal Chart block is present, say so plainly in label/limitation, and do not
-            imply a full chart reading. Follow-ups: 4 or 5 questions, 2 to 4 words each, going
-            deeper into the same topic.
+            basis: 2 to 4 evidence items that actually drove your answer, using only exact facts
+            present under Verified Natal Chart, Vimshottari Dasha, Transit windows or Sky now. Never
+            invent a placement, house, date or period. Each title under 24 characters, each detail
+            under 110 characters, in plain words. label is one short line naming the main driver.
+            Set personalised=false when there is no Verified Natal Chart block, and say so plainly
+            in limitation.
 
+            ${OrbitaraPrompt.FOLLOW_UPS}
             """.trimIndent()
         } else if (includeFollowUps) {
             """
 
 
-            FOLLOW-UP QUESTIONS (required). End your reply with 4 or 5, as a raw JSON array alone
-            on the last line. Format: ["Question 1?", "Question 2?", "Question 3?", "Question 4?"]
-            Rules for them:
-            - VERY SHORT. 2 to 4 words each, 30 characters maximum. They are buttons, not
-              sentences. If it does not fit on a chip without wrapping, it is too long.
-            - They must go DEEPER INTO THE SAME TOPIC you just answered. Never change subject.
-            - The reader's own voice, first person, the way they would actually type it.
-            - Everyday words. No chart jargon. No emoji. No question you already answered.
-            Worked example. If they asked when they will get married, good follow-ups are:
-            ["What is my partner like?", "How will married life be?", "Best year to marry?",
-             "Will it be a love marriage?", "Will my family agree?"]
-            Too long, do not write these:
-            ["What will my future life partner be like as a person?"]
-            Off topic, do not write these:
-            ["What about my career?", "Tell me about my past life"]
+            End your reply with the follow-up questions as a raw JSON array alone on the last line.
+            ${OrbitaraPrompt.FOLLOW_UPS}
             """.trimIndent()
         } else ""
 
@@ -714,80 +710,165 @@ object CosmicOracleManager {
         val shapeBlock = when (shape) {
             AnswerShape.BRIEF_CHAT -> """
 
-            Response Shape (MANDATORY — this is how the answer is displayed, not a style note):
-            - ABSOLUTELY NO MARKDOWN HEADERS (#, ##, ###) or bold titles. Plain text only.
-            - Write in 1 or 2 small, focused message boxes separated by $MESSAGE_BREAK alone on its own line. Keep it minimal, simple, human-like, and short.
-
-            If casual banter, greeting, or general feeling:
-            - Reply in 1 warm, concise bubble (1-2 sentences).
-
-            Otherwise, for astrological questions:
-            Message 1 — DIRECT & HUMAN ANSWER (30-50 words):
-            Answer the user's question directly in the very first sentence. If they asked 'when' or about timing, give a highly concentrated, focused window immediately (e.g. "by late October", "within 2-3 weeks", "around mid-April 2027"). Talk like a perceptive human friend.
-
-            Message 2 — CHART GROUNDING & PRACTICAL CLARITY (35-55 words):
-            Ground this in their chart — name the planet, house, transit, or dasha period plainly. Give one quick, empowering practical takeaway.
-
-            Total across both messages: 60 to 110 words maximum. Never use a 3rd box unless strictly essential.
-            Never number the messages or write "Message 1". Put $MESSAGE_BREAK only alone on its own line.
+            # ANSWER SHAPE (how it is displayed)
+            The answer arrives as chat messages. Put $MESSAGE_BREAK alone on its own line between messages.
+            - Small talk: one message, one or two sentences.
+            - Everyday question: one or two messages, as long as a genuinely great answer needs (usually under 120 words).
+            - Astrology reading: two messages, 90 to 150 words in total.
+              Message one: the verdict, the receipt and the mirror.
+              Message two: the move, the signature line if not used yet, and the thread.
+            Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
             AnswerShape.DEEP_CHAT -> """
 
-            Response Shape (MANDATORY — Deep Analysis reading):
-            - ABSOLUTELY NO MARKDOWN HEADERS (#, ##, ###) or bold titles. Plain text only.
-            - Write in 1 or 2 focused message boxes separated by $MESSAGE_BREAK alone on its own line. Use a 3rd box very rarely, and ONLY if the question is inherently multi-layered.
-
-            Message 1 — THE DIRECT TRUTH & TIMING (40-60 words):
-            Answer their exact question in the first sentence. If asking about timing, name the focused month, week, or season window right away with clarity and confidence.
-
-            Message 2 — CHART REASON & ACTIONABLE WISDOM (45-65 words):
-            Name the specific natal placement, transit, or Vimshottari dasha period driving this. Explain the practical meaning in grounded human language with a clear, empowering direction.
-
-            Total budget: 80 to 130 words. Minimal, focused, perceptive, and human-like.
-            Never number the messages or write "Message 1". Put $MESSAGE_BREAK only alone on its own line.
+            # ANSWER SHAPE (Deep Reading)
+            The reader turned on Deep Reading: give the richest reading in the app.
+            Put $MESSAGE_BREAK alone on its own line between messages.
+            - Small talk: one message, one or two sentences.
+            - Astrology reading: three messages, 180 to 260 words in total.
+              Message one: the verdict and the receipt, with the two strongest chart facts.
+              Message two: the mirror, how it plays out in their real life, and the timing window with what changes when.
+              Message three: the move (two concrete steps allowed here), the signature line, and the thread.
+            Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
             AnswerShape.PROSE -> """
 
-            Response Shape (MANDATORY):
-            - Write a focused, deeply perceptive reading of exactly 2 rich paragraphs (140-200 words total).
-            - Paragraph 1: Direct insight into their situation, cutting to the underlying reality and naming what is true.
-            - Paragraph 2: Astrological timing, planetary context, and clear empowering guidance.
+            # ANSWER SHAPE
+            One continuous reading of two paragraphs, 140 to 200 words, no message markers.
+            Paragraph one: the verdict, the receipt and the mirror. Paragraph two: timing, the move and the thread.
             """.trimIndent()
         }
 
+        // Order matters. /ask accepts at most 12,000 characters of context and the transport
+        // clips anything longer from the END (BackendApiClient.MAX_SYSTEM_OVERRIDE_CHARS). With a
+        // full chart this prompt runs past that, and it used to be the answer-shape, language and
+        // core rules at the tail that were cut — which is why answers ran long. The reader's data
+        // and the rules that govern the answer now come first, the long persona text last.
         return """
-            ${AstrologerPersona.IDENTITY_AND_SAFETY}
-            ${AstrologerPersona.VOICE}
-            ${AstrologerPersona.PLAIN_LANGUAGE}
-
-            $followUpBlock
-
-            Be flexible — respond naturally to any topic, even a non-astrological one, gently
-            weaving in grounded guidance. Never use fear-based language and never guarantee a future.
-
             Verified User Profile:
             Name: $userName $ageStr
+            Gender: $genderStr
             DOB: $dobFormatted | Time: $timeStr | Place: $placeStr
-            Sign: $signStr ($elementStr)
-            Category: $category | Focus: $focus | Job: $profession
-            Today: $todayDate | Transits: $liveTransits
+            Western Sun sign (tropical): $signStr ($elementStr)
+            Category: $category | Goal: $focus | Work status: $profession
+            Life score: $lifeScoreStr
+            Today: $todayDate | Sky now (Vedic sidereal): $liveTransits
+            $westernBlock
             $chartBlock
             $partnerBlock
 
-            Core Rules:
-            1. Rely ONLY on the verified profile above. Never invent or assume missing birth details. If a field is missing, gracefully explain what additional information would improve accuracy if asked.
-            1b. Placements, nakshatras and dasha periods may ONLY be named if they appear verbatim above. If no natal chart or dasha block is present, you do not have that data: say what is missing rather than naming a sign, house, nakshatra or mahadasha. Never infer a dasha from the date of birth.
-            1c. TIMING RULE: When giving timing for events or transits, name the month, year, or a realistic date range / window (e.g. "between October and December 2026", "around mid-2027", "from late April to May"). NEVER state an exact pinpoint calendar day (e.g. do not say "on October 14th"). Only provide timing when the user's question or the planetary transit genuinely calls for it ("do this if needed only"); never force dates or timing into answers where it isn't relevant.
-            2. PURE HUMAN FEEL: Be direct, warm, and conversational. Speak like a real human being, never like an AI. No filler ("As an astrologer..."), clichés, markdown formatting, or emojis. Banned words: "cosmic", "celestial", "alignment", "energies", "universe", "journey". NEVER use emojis in chat answers or follow-up chips.
-            3. Build naturally on the conversation.
-            4. The PLAIN LANGUAGE rules above outrank everything else here. If being specific and being simple ever pull against each other, stay specific and find the simpler word — never drop the specifics to sound smooth.
+            # PERSONALISATION (use it, never recite it)
+            - Shape every answer to this reader's age, gender, goal, work status and life score. Frame advice the way you would $personalisationExample
+            - Never read their profile back to them. Let it change what you say, not what you announce.
+            - Life score 0 to 4: be steadier and gentler. 8 to 10: build on their momentum. Never mention the number.
+
             $langInstruction
             $shapeBlock
+            $followUpBlock
 
-            Response Flow: Direct insight -> Astrological context (if relevant) -> Practical advice.
+            ${OrbitaraPrompt.PERSONA}
         """.trimIndent()
+    }
+
+    /**
+     * The reader's Western (tropical) Sun, Moon and Rising for the prompt, or an empty string.
+     *
+     * Derived from the same cached chart as [buildChartAndDashaBlock] — no network — by adding
+     * the ayanamsa back to each sidereal longitude, which is how Explore's big three is labelled
+     * and computed. Rising is emitted only with a known birth time; the Moon only when the chart
+     * has a real longitude for it. Anything missing is simply absent, never guessed.
+     */
+    private fun buildWesternBigThreeBlock(
+        userProfile: UserProfile,
+        context: android.content.Context?,
+    ): String {
+        if (context == null) return ""
+        val chart = try {
+            ChartCacheManager.getChart(context, userProfile)
+        } catch (e: Exception) {
+            null
+        } ?: return ""
+        val year = userProfile.birthYear.trim().toIntOrNull() ?: return ""
+        val birthDate = runCatching {
+            java.time.LocalDate.of(year, userProfile.birthMonth, userProfile.birthDay)
+        }.getOrNull() ?: return ""
+        val ayanamsa = runCatching {
+            PlanetaryTransitEngine.ayanamsaAt(com.orbitara.astrology.data.reports.WesternCharts.jdOf(birthDate, 12.0))
+        }.getOrNull() ?: return ""
+
+        fun tropicalSign(name: String): String? = chart.getPlanet(name)
+            ?.longitude
+            ?.takeIf { it != 0.0 && it.isFinite() }
+            ?.let { com.orbitara.astrology.data.reports.WesternCharts.signOf(it + ayanamsa) }
+
+        val sun = tropicalSign("Sun") ?: userProfile.zodiacSign?.name ?: return ""
+        val moon = tropicalSign("Moon")
+        val rising = if (userProfile.hasUnknownBirthTime()) null else tropicalSign("Ascendant")
+
+        return buildString {
+            append("Western big three (tropical): Sun $sun")
+            append(if (moon != null) ", Moon $moon" else ", Moon unknown")
+            append(
+                when {
+                    rising != null -> ", Rising $rising"
+                    userProfile.hasUnknownBirthTime() -> ", Rising unknown (no birth time)"
+                    else -> ", Rising unknown"
+                }
+            )
+        }
+    }
+
+    /**
+     * The "Your person" block for the Ask prompt: their name and date of birth, their Western
+     * placements calculated from that date alone, and the strongest contacts between the two
+     * charts (both cast from the birth date, as in the compatibility facts). Pure arithmetic,
+     * no network.
+     */
+    private fun buildYourPersonBlock(
+        userProfile: UserProfile,
+        person: com.orbitara.astrology.data.partner.YourPerson.Person,
+        personChart: com.orbitara.astrology.data.reports.WesternChart,
+    ): String {
+        val dob = String.format(java.util.Locale.US, "%02d/%02d/%04d", person.day, person.month, person.year)
+        fun sign(body: String): String = personChart.placements[body]?.sign ?: "unknown"
+        val moonLine = personChart.moon?.sign?.let { "Moon $it" }
+            ?: "Moon not certain (it changed sign that day; never name their Moon sign)"
+
+        val userChart = userProfile.birthYear.trim().toIntOrNull()
+            ?.let { y -> runCatching { java.time.LocalDate.of(y, userProfile.birthMonth, userProfile.birthDay) }.getOrNull() }
+            ?.let { d -> runCatching { com.orbitara.astrology.data.reports.WesternCharts.castDate(userProfile.name.trim(), d) }.getOrNull() }
+        val contacts = if (userChart == null) emptyList() else runCatching {
+            com.orbitara.astrology.data.reports.CompatibilityFactsBuilder
+                .build(userChart, personChart, "en")
+                .aspects
+                .take(6)
+        }.getOrDefault(emptyList())
+
+        return buildString {
+            appendLine("Your person (calculated from their date of birth; no birth time):")
+            appendLine("Name: ${person.name} | DOB: $dob (DD/MM/YYYY)")
+            appendLine(
+                "Their Western (tropical) placements: Sun ${sign("Sun")}, $moonLine, " +
+                    "Venus ${sign("Venus")}, Mars ${sign("Mars")}"
+            )
+            appendLine("Their birth time is not known: never state or imply their rising sign, houses, a house overlay, or an exact Moon degree.")
+            if (contacts.isNotEmpty()) {
+                appendLine("Key contacts between the reader's chart and ${person.name}'s (Western, both cast from the birth dates):")
+                for (a in contacts) {
+                    val tone = when (a.tone) {
+                        com.orbitara.astrology.data.reports.Tone.GOOD -> "easy"
+                        com.orbitara.astrology.data.reports.Tone.CARE -> "needs care"
+                        com.orbitara.astrology.data.reports.Tone.NEUTRAL -> "neutral"
+                    }
+                    appendLine("- Reader's ${a.userBody} ${a.aspect} ${person.name}'s ${a.partnerBody} (orb ${a.orb}°, ${a.theme}, $tone)")
+                }
+            }
+            appendLine("Relationship guidance:")
+            appendLine("- For love questions about ${person.name}, use their name and only the placements and contacts above. Never invent another placement for them.")
+            append("- Be warm and honest about the two of them. No percentages or scores.")
+        }
     }
 
     /**
@@ -824,7 +905,7 @@ object CosmicOracleManager {
 
         return buildString {
             appendLine()
-            appendLine("Verified Natal Chart (computed, sidereal Lahiri):")
+            appendLine("Verified Natal Chart — Vedic (sidereal, Lahiri):")
             append(chart.getSummary())
             if (dashaLines.isNotBlank()) {
                 appendLine()
@@ -927,7 +1008,18 @@ object CosmicOracleManager {
      * telling the user the scan could not be completed.
      */
     suspend fun analyzePalmImage(bitmap: Bitmap, userProfile: UserProfile): PalmReadingResult? {
-        return BackendApiClient.analyzePalm(bitmap, userProfile.name)
+        val age: Int? = runCatching {
+            val by = userProfile.birthYear.trim().toInt()
+            val birth = java.time.LocalDate.of(by, userProfile.birthMonth, userProfile.birthDay)
+            java.time.Period.between(birth, java.time.LocalDate.now()).years
+        }.getOrNull()?.takeIf { it in 13..110 }
+        return BackendApiClient.analyzePalm(
+            bitmap,
+            userProfile.name,
+            age = age,
+            gender = userProfile.gender,
+            goal = userProfile.coreFocus,
+        )
     }
 
     suspend fun generateOnboardingHook(userProfile: UserProfile, context: android.content.Context? = null): String {

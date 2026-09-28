@@ -97,7 +97,7 @@ fun HistoryScreen(
                                 Text(
                                     text = era.year,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = AccentIvory,
+                                    color = AccentGold,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.widthIn(min = 64.dp),
                                 )

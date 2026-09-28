@@ -1,0 +1,751 @@
+package com.orbitara.astrology.ui.ask
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.orbitara.astrology.data.AskQuestionBank
+import com.orbitara.astrology.data.AskQuestionBank.Topic
+import com.orbitara.astrology.theme.OrbitaraEyebrow
+import com.orbitara.astrology.theme.pressable
+import com.orbitara.astrology.ui.components.blockTouchesBelow
+import com.orbitara.astrology.ui.components.sky.SkyPlate
+import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.LocalMotionPreferences
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/*
+ * "Where should we begin?" and the question library.
+ *
+ * Redesigned (Sep 2026) as a deck of doors rather than a list of strings: each topic is a card
+ * with its own engraved constellation and a line that says what it is good for, questions are
+ * set in the reading serif, and "Surprise me" hands the choice to chance, which is often the
+ * most fun way to start. The popup and the library only report what was tapped; routing, the
+ * Love and Pro gates and sending all live in AskScreen.
+ */
+
+/** Questions per topic in the popup. */
+private const val POPUP_QUESTIONS = 4
+
+/** What each topic is for, and the engraving that stands for it. */
+private data class TopicLook(val plate: SkyPlate, val tagline: String)
+
+private fun lookOf(topic: Topic): TopicLook = when (topic) {
+    Topic.LOVE -> TopicLook(SkyPlate.LIBRA, "Who, when, and why it feels this way")
+    Topic.CAREER -> TopicLook(SkyPlate.CAPRICORN, "Direction, timing, the next move")
+    Topic.MONEY -> TopicLook(SkyPlate.TAURUS, "Earning, spending, feeling safe")
+    Topic.HEALTH -> TopicLook(SkyPlate.VIRGO, "Energy, rest, looking after you")
+    Topic.GROWTH -> TopicLook(SkyPlate.SAGITTARIUS, "Who you are becoming")
+    Topic.INTIMACY -> TopicLook(SkyPlate.SCORPIO, "What you rarely say out loud")
+    Topic.FAMILY -> TopicLook(SkyPlate.CANCER, "Home, parents, the people you came from")
+}
+
+@OptIn(ExperimentalAnimationApi::class)
+@Composable
+internal fun AskNotSurePopup(
+    visible: Boolean,
+    personName: String?,
+    isPremium: Boolean,
+    initialTopic: Topic?,
+    bottomPadding: Dp,
+    onDismiss: () -> Unit,
+    onPick: (question: String, topic: Topic) -> Unit,
+    onMore: (topic: Topic) -> Unit,
+) {
+    val motion = LocalMotionPreferences.current
+    val a = rememberAskPalette()
+    val scrimInteraction = remember { MutableInteractionSource() }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (motion.reduceMotion) EnterTransition.None else fadeIn(tween(220)),
+        exit = if (motion.reduceMotion) ExitTransition.None else fadeOut(tween(160)),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .blockTouchesBelow()
+                .background(a.canvas.copy(alpha = if (a.isDark) 0.72f else 0.6f))
+                .clickable(interactionSource = scrimInteraction, indication = null, onClick = onDismiss),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            BeginCard(
+                personName = personName,
+                isPremium = isPremium,
+                initialTopic = initialTopic,
+                onDismiss = onDismiss,
+                onPick = onPick,
+                onMore = onMore,
+                modifier = Modifier
+                    .animateEnterExit(
+                        enter = if (motion.reduceMotion) EnterTransition.None
+                        else slideInVertically(spring(dampingRatio = 0.86f, stiffness = 320f)) { it / 4 },
+                        exit = if (motion.reduceMotion) ExitTransition.None
+                        else slideOutVertically(tween(180)) { it / 6 },
+                    )
+                    .padding(start = 12.dp, end = 12.dp, bottom = bottomPadding),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BeginCard(
+    personName: String?,
+    isPremium: Boolean,
+    initialTopic: Topic?,
+    onDismiss: () -> Unit,
+    onPick: (String, Topic) -> Unit,
+    onMore: (Topic) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val a = rememberAskPalette()
+    val topics = AskQuestionBank.topics
+    var selected by remember { mutableStateOf(initialTopic ?: topics.first()) }
+    // A fresh handful every time the card opens, and a fresh one when "Shuffle" is tapped.
+    var shuffleSeed by remember { mutableStateOf(0) }
+    val questions = remember(personName, selected, shuffleSeed) {
+        AskQuestionBank.shuffled(selected, personName, POPUP_QUESTIONS)
+    }
+    val totalQuestions = remember(personName) {
+        topics.sumOf { AskQuestionBank.questions(it, personName).size }
+    }
+    val cardInteraction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(30.dp)
+    val locked = selected.isPro && !isPremium
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 560.dp)
+            .clip(shape)
+            .background(a.surfaceRaised)
+            .border(0.8.dp, a.hairline, shape)
+            .clickable(interactionSource = cardInteraction, indication = null) { }
+            .padding(top = 20.dp, bottom = 14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 22.dp, end = 10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = "QUESTIONS", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Where should we begin?",
+                    style = AskSerif.copy(fontSize = 26.sp, lineHeight = 31.sp),
+                    color = a.ink,
+                )
+            }
+            CloseButton(onClick = onDismiss)
+        }
+
+        Spacer(Modifier.height(16.dp))
+        TopicDoors(
+            topics = topics,
+            selected = selected,
+            isPremium = isPremium,
+            onSelect = { selected = it },
+        )
+        Spacer(Modifier.height(8.dp))
+
+        AnimatedContent(
+            targetState = Triple(selected, questions, locked),
+            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
+            label = "begin_questions",
+        ) { (topic, list, isLocked) ->
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+                if (isLocked) {
+                    Text(
+                        text = "The questions people rarely say out loud. Part of Orbitara Pro.",
+                        style = AskSans.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                        color = a.gold,
+                        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+                    )
+                } else if (topic == Topic.LOVE && personName == null) {
+                    Text(
+                        text = "Add your person and these become about the two of you.",
+                        style = AskSans.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                        color = a.inkMuted,
+                        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+                    )
+                }
+                list.forEachIndexed { index, q ->
+                    QuestionLine(
+                        index = index,
+                        text = q,
+                        dim = isLocked,
+                        compact = true,
+                        onClick = { onPick(q, topic) },
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PillButton(
+                text = "Surprise me",
+                icon = Icons.Rounded.Shuffle,
+                filled = true,
+                onClick = {
+                    // A locked topic still routes through onPick, which opens the Pro gate.
+                    val q = if (!locked) AskQuestionBank.shuffled(selected, personName, 1).firstOrNull()
+                    else questions.firstOrNull()
+                    if (q != null) onPick(q, selected)
+                },
+            )
+            Spacer(Modifier.width(8.dp))
+            PillButton(text = "Shuffle", icon = null, filled = false, onClick = { shuffleSeed++ })
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "All $totalQuestions",
+                style = AskSans.copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
+                color = a.gold,
+                modifier = Modifier
+                    .pressable { onMore(selected) }
+                    .padding(vertical = 8.dp, horizontal = 4.dp),
+            )
+        }
+    }
+}
+
+/** The topics as small engraved doors. The chosen one lifts and takes the gold edge. */
+@Composable
+private fun TopicDoors(
+    topics: List<Topic>,
+    selected: Topic,
+    isPremium: Boolean,
+    onSelect: (Topic) -> Unit,
+) {
+    val a = rememberAskPalette()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        topics.forEach { topic ->
+            val look = lookOf(topic)
+            val isSelected = topic == selected
+            val edge by animateColorAsState(
+                targetValue = if (isSelected) a.gold else a.hairline,
+                animationSpec = tween(200),
+                label = "door_edge",
+            )
+            val lift = remember { Animatable(0f) }
+            LaunchedEffect(isSelected) {
+                lift.animateTo(if (isSelected) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 420f))
+            }
+            Box(
+                modifier = Modifier
+                    .width(112.dp)
+                    .height(128.dp)
+                    .graphicsLayer {
+                        translationY = -lift.value * 3.dp.toPx()
+                    }
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (isSelected) a.goldSoft else a.surface)
+                    .border(if (isSelected) 1.2.dp else 0.8.dp, edge, RoundedCornerShape(20.dp))
+                    .pressable(haptic = HapticFeedbackType.Selection) { onSelect(topic) },
+            ) {
+                Image(
+                    painter = painterResource(if (a.isDark) look.plate.night else look.plate.day),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = if (isSelected) 0.42f else 0.22f },
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = topic.label,
+                            style = AskSerif.copy(fontSize = 19.sp, fontWeight = FontWeight.Medium),
+                            color = a.ink,
+                        )
+                        if (topic.isPro && !isPremium) {
+                            Spacer(Modifier.width(4.dp))
+                            Text(text = "PRO", style = OrbitaraEyebrow.copy(fontSize = 8.sp), color = a.gold)
+                        }
+                    }
+                    Text(
+                        text = look.tagline,
+                        style = AskSans.copy(fontSize = 10.5.sp, lineHeight = 13.sp),
+                        color = a.inkSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuestionLine(index: Int, text: String, dim: Boolean, compact: Boolean, onClick: () -> Unit) {
+    val a = rememberAskPalette()
+    val motion = LocalMotionPreferences.current
+    val animate = !motion.reduceMotion && index < 10
+    val appear = remember(text) { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(text) {
+        if (animate) {
+            delay(index * 45L)
+            appear.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
+        }
+    }
+    Column(
+        modifier = Modifier.graphicsLayer {
+            alpha = appear.value
+            translationY = (1f - appear.value) * 10.dp.toPx()
+        },
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pressable(haptic = HapticFeedbackType.Light, scaleTo = 0.98f, onClick = onClick)
+                .padding(vertical = if (compact) 13.dp else 17.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Text(
+                text = (index + 1).toString().padStart(2, '0'),
+                style = OrbitaraEyebrow.copy(fontSize = 10.sp),
+                color = a.gold,
+                modifier = Modifier.width(32.dp).padding(top = if (compact) 5.dp else 7.dp),
+            )
+            Text(
+                text = text,
+                style = AskSerif.copy(
+                    fontSize = if (compact) 18.sp else 21.sp,
+                    lineHeight = if (compact) 24.sp else 28.sp,
+                ),
+                color = if (dim) a.inkSecondary else a.ink,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                Icons.Rounded.NorthEast,
+                contentDescription = null,
+                tint = a.gold.copy(alpha = 0.8f),
+                modifier = Modifier.padding(start = 8.dp, top = if (compact) 4.dp else 6.dp).size(15.dp),
+            )
+        }
+        Box(Modifier.fillMaxWidth().height(0.8.dp).background(a.hairline))
+    }
+}
+
+@Composable
+private fun PillButton(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector?,
+    filled: Boolean,
+    onClick: () -> Unit,
+) {
+    val a = rememberAskPalette()
+    val onGold = if (a.isDark) Color(0xFF14120F) else Color(0xFFFFFCF5)
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (filled) a.gold else Color.Transparent)
+            .border(0.8.dp, if (filled) a.gold else a.hairline, RoundedCornerShape(50))
+            .pressable(haptic = HapticFeedbackType.Light, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = if (filled) onGold else a.gold, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text = text,
+            style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+            color = if (filled) onGold else a.ink,
+        )
+    }
+}
+
+/**
+ * The full question library: search across every topic, or browse topic by topic. A separate
+ * window, so it covers the tab bar and nothing behind it can be tapped.
+ */
+@Composable
+internal fun AskQuestionLibrary(
+    personName: String?,
+    isPremium: Boolean,
+    initialTopic: Topic,
+    onDismiss: () -> Unit,
+    onPick: (question: String, topic: Topic) -> Unit,
+    onLockedTopic: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        val a = rememberAskPalette()
+        val topics = AskQuestionBank.topics
+        val questions = remember(personName) {
+            topics.associateWith { AskQuestionBank.shuffled(it, personName) }
+        }
+        val pager = rememberPagerState(initialPage = topics.indexOf(initialTopic).coerceAtLeast(0)) { topics.size }
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        var query by remember { mutableStateOf("") }
+        val results = remember(query, questions) {
+            val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.length >= 2 }
+            if (words.isEmpty()) emptyList()
+            else questions.flatMap { (topic, list) -> list.map { topic to it } }
+                .filter { (topic, q) -> !(topic.isPro && !isPremium) && words.all { w -> q.lowercase().contains(w) } }
+                .take(40)
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .blockTouchesBelow()
+                .background(a.canvas),
+        ) {
+            AskLivingSky(thinking = false)
+            Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "THE QUESTION LIBRARY",
+                        style = OrbitaraEyebrow.copy(fontSize = 10.sp),
+                        color = a.gold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    CloseButton(onClick = onDismiss)
+                }
+                Text(
+                    text = "What do you want to know?",
+                    style = AskSerif.copy(fontSize = 34.sp, lineHeight = 40.sp),
+                    color = a.ink,
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp),
+                )
+                Spacer(Modifier.height(16.dp))
+                SearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+                Spacer(Modifier.height(14.dp))
+
+                if (query.isNotBlank()) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 4.dp, bottom = navBottom + 40.dp),
+                    ) {
+                        if (results.isEmpty()) {
+                            item(key = "none") {
+                                Text(
+                                    text = "Nothing matches yet. Close this and ask it in your own words: Orbitara answers anything.",
+                                    style = AskSans.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                                    color = a.inkSecondary,
+                                    modifier = Modifier.padding(top = 12.dp),
+                                )
+                            }
+                        }
+                        itemsIndexed(results, key = { _, r -> r.first.name + r.second }) { index, (topic, q) ->
+                            Column {
+                                Text(
+                                    text = topic.label.uppercase(),
+                                    style = OrbitaraEyebrow.copy(fontSize = 9.sp),
+                                    color = a.inkMuted,
+                                    modifier = Modifier.padding(top = 10.dp),
+                                )
+                                QuestionLine(index = index, text = q, dim = false, compact = false, onClick = { onPick(q, topic) })
+                            }
+                        }
+                    }
+                } else {
+                    LibraryTabs(topics = topics, pager = pager, isPremium = isPremium, onLockedTopicTap = onLockedTopic)
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(0.8.dp).background(a.hairline))
+                    HorizontalPager(
+                        state = pager,
+                        verticalAlignment = Alignment.Top,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    ) { page ->
+                        val topic = topics[page]
+                        val locked = topic.isPro && !isPremium
+                        val list = questions[topic] ?: emptyList()
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 4.dp, bottom = navBottom + 110.dp),
+                        ) {
+                            item(key = "intro_${topic.name}") {
+                                Text(
+                                    text = lookOf(topic).tagline + ".",
+                                    style = AskSerif.copy(fontSize = 17.sp, fontStyle = FontStyle.Italic),
+                                    color = a.inkSecondary,
+                                    modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
+                                )
+                            }
+                            if (locked) {
+                                item(key = "locked") {
+                                    Column(modifier = Modifier.padding(top = 10.dp, bottom = 10.dp)) {
+                                        Text(
+                                            text = "The questions people rarely say out loud. Part of Orbitara Pro.",
+                                            style = AskSans.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                                            color = a.inkSecondary,
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        PillButton(text = "See Pro", icon = null, filled = true, onClick = onLockedTopic)
+                                    }
+                                }
+                            } else if (topic == Topic.LOVE && personName == null) {
+                                item(key = "no_person") {
+                                    Text(
+                                        text = "Add your person and these become about the two of you.",
+                                        style = AskSans.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                                        color = a.inkMuted,
+                                        modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
+                                    )
+                                }
+                            }
+                            itemsIndexed(list, key = { _, q -> q }) { index, q ->
+                                QuestionLine(
+                                    index = index,
+                                    text = q,
+                                    dim = locked,
+                                    compact = false,
+                                    onClick = { if (locked) onLockedTopic() else onPick(q, topic) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Surprise me: the fastest way from "not sure" to a reading.
+            if (query.isBlank()) {
+                val current = topics[pager.currentPage.coerceIn(0, topics.lastIndex)]
+                val currentLocked = current.isPro && !isPremium
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = navBottom + 24.dp),
+                ) {
+                    PillButton(
+                        text = if (currentLocked) "See Pro" else "Surprise me",
+                        icon = if (currentLocked) null else Icons.Rounded.Shuffle,
+                        filled = true,
+                        onClick = {
+                            if (currentLocked) {
+                                onLockedTopic()
+                            } else {
+                                val q = AskQuestionBank.shuffled(current, personName, 1).firstOrNull()
+                                if (q != null) onPick(q, current)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val a = rememberAskPalette()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(50))
+            .background(a.surfaceRaised)
+            .border(0.8.dp, a.hairline, RoundedCornerShape(50))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Search, contentDescription = null, tint = a.inkMuted, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = AskSans.copy(fontSize = 15.sp, color = a.ink),
+            cursorBrush = SolidColor(a.gold),
+            modifier = Modifier.weight(1f),
+            decorationBox = { inner ->
+                Box {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = "Search: marriage, job, money, sleep…",
+                            style = AskSans.copy(fontSize = 15.sp),
+                            color = a.inkMuted,
+                        )
+                    }
+                    inner()
+                }
+            },
+        )
+        if (value.isNotEmpty()) {
+            Icon(
+                Icons.Rounded.Close,
+                contentDescription = "Clear search",
+                tint = a.inkMuted,
+                modifier = Modifier
+                    .size(18.dp)
+                    .pressable { onValueChange("") },
+            )
+        }
+    }
+}
+
+/** Topic labels with a gold rule that follows the pager both ways. */
+@Composable
+private fun LibraryTabs(
+    topics: List<Topic>,
+    pager: PagerState,
+    isPremium: Boolean,
+    onLockedTopicTap: () -> Unit,
+) {
+    val a = rememberAskPalette()
+    val motion = LocalMotionPreferences.current
+    val scope = rememberCoroutineScope()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(22.dp),
+    ) {
+        topics.forEachIndexed { index, topic ->
+            val isSelected = pager.currentPage == index
+            val locked = topic.isPro && !isPremium
+            Column(
+                modifier = Modifier
+                    .pressable(haptic = HapticFeedbackType.Selection) {
+                        if (locked) {
+                            onLockedTopicTap()
+                        } else {
+                            scope.launch {
+                                if (motion.reduceMotion) pager.scrollToPage(index) else pager.animateScrollToPage(index)
+                            }
+                        }
+                    }
+                    .padding(top = 4.dp),
+            ) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(
+                        text = topic.label,
+                        style = AskSans.copy(fontSize = 15.sp, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal),
+                        color = if (isSelected) a.ink else a.inkMuted,
+                    )
+                    if (topic.isPro) {
+                        Spacer(Modifier.width(3.dp))
+                        Text(text = "PRO", style = OrbitaraEyebrow.copy(fontSize = 8.sp), color = a.gold)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .width(if (isSelected) 22.dp else 0.dp)
+                        .height(1.5.dp)
+                        .background(a.gold),
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CloseButton(onClick: () -> Unit) {
+    val a = rememberAskPalette()
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .pressable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Close,
+            contentDescription = "Close",
+            tint = a.inkMuted,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}

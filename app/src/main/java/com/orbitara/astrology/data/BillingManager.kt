@@ -112,7 +112,15 @@ class BillingManager(context: Context) {
      * localised store price, not a hardcoded "$5".
      */
     private val _compatibilityReportPackage = MutableStateFlow<Package?>(null)
+
+    /** The one-time "Your 2027" report, resolved from RevenueCat, for its localised price. */
+    private val _forecast2027Package = MutableStateFlow<Package?>(null)
+    val forecast2027Package: StateFlow<Package?> = _forecast2027Package.asStateFlow()
     val compatibilityReportPackage: StateFlow<Package?> = _compatibilityReportPackage.asStateFlow()
+
+    /** One extra change of "your person" (consumable), for its localised store price. */
+    private val _partnerChangePackage = MutableStateFlow<Package?>(null)
+    val partnerChangePackage: StateFlow<Package?> = _partnerChangePackage.asStateFlow()
 
     /**
      * Resolved credit-pack packages, keyed by [CreditPack.productId].
@@ -341,6 +349,10 @@ class BillingManager(context: Context) {
                     findPackage(offerings, SubscriptionManager.NATAL_CHART_PRODUCT_ID)
                 _compatibilityReportPackage.value =
                     findPackage(offerings, SubscriptionManager.COMPAT_REPORT_PRODUCT_ID)
+                _forecast2027Package.value =
+                    findPackage(offerings, SubscriptionManager.FORECAST_2027_PRODUCT_ID)
+                _partnerChangePackage.value =
+                    findPackage(offerings, SubscriptionManager.PARTNER_CHANGE_PRODUCT_ID)
                 if (com.orbitara.astrology.BuildConfig.DEBUG) {
                     android.util.Log.d("BillingManager",
                         "Resolved: natalChart=${_natalChartPackage.value?.product?.id ?: "NULL"} " +
@@ -451,6 +463,52 @@ class BillingManager(context: Context) {
     }
 
     /**
+     * Buy the one-time "Your 2027" report.
+     *
+     * The paywall used to call [SubscriptionManager.unlockForecast2027] straight from its
+     * button: a $14.99 report granted to anyone who tapped, with no checkout at all. It now
+     * goes through the store like the natal chart, and the unlock follows the receipt.
+     */
+    fun purchaseForecast2027() {
+        val surface = AnalyticsManager.PaywallSurface.YearForecast
+        val activity = currentActivity()
+        if (activity == null) {
+            failBeforeCheckout(surface, "Couldn't open checkout. Please reopen the app and try again.")
+            return
+        }
+        val pkg = _forecast2027Package.value
+        if (pkg == null) {
+            refreshOfferings()
+            failBeforeCheckout(surface, "Your 2027 isn't available for purchase right now. Please try again shortly.")
+            return
+        }
+
+        beginPurchase(surface)
+        AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+        Purchases.sharedInstance.purchase(
+            purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
+            callback = object : PurchaseCallback {
+                override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
+                    handleCustomerInfo(customerInfo)
+                    // Same reasoning as the natal chart: a completed transaction is paid for,
+                    // even if RevenueCat's view of it lags by a moment.
+                    SubscriptionManager.activateForecast2027()
+                    CloudBackupManager.autoSync(appContext)
+                    _purchaseState.value = _purchaseState.value.copy(
+                        result = PurchaseResult.Success("Your 2027 is unlocked — yours to keep.")
+                    )
+                }
+
+                override fun onError(error: PurchasesError, userCancelled: Boolean) {
+                    reportPurchaseFailure(
+                        SubscriptionManager.FORECAST_2027_PRODUCT_ID, error, userCancelled
+                    )
+                }
+            }
+        )
+    }
+
+    /**
      * Buy one extra compatibility report.
      *
      * Consumable, so unlike [purchaseNatalChart] this can be bought over and over. The
@@ -500,6 +558,64 @@ class BillingManager(context: Context) {
                 override fun onError(error: PurchasesError, userCancelled: Boolean) {
                     reportPurchaseFailure(
                         SubscriptionManager.COMPAT_REPORT_PRODUCT_ID, error, userCancelled
+                    )
+                }
+            }
+        )
+    }
+
+    /**
+     * Buy one extra change of "your person".
+     *
+     * Consumable, like [purchaseCompatibilityReport]. The grant is server-side only: the
+     * backend's RevenueCat reconciliation adds one `partnerChangeCredits` per transaction,
+     * idempotently. So after the store confirms, this reconciles, re-reads the partner state,
+     * and only then reports success, so the page can open the edit with the credit in hand.
+     */
+    fun purchasePartnerChange() {
+        val surface = AnalyticsManager.PaywallSurface.PartnerChange
+        val activity = currentActivity()
+        if (activity == null) {
+            failBeforeCheckout(surface, "Couldn't open checkout. Please reopen the app and try again.")
+            return
+        }
+        val pkg = _partnerChangePackage.value
+        if (pkg == null) {
+            refreshOfferings()
+            failBeforeCheckout(surface, "This isn't available right now. Please try again shortly.")
+            return
+        }
+
+        beginPurchase(surface)
+        AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+        Purchases.sharedInstance.purchase(
+            purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
+            callback = object : PurchaseCallback {
+                override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
+                    handleCustomerInfo(customerInfo)
+                    scope.launch {
+                        BackendApiClient.refreshAccountState(reconcilePurchases = true)
+                        com.orbitara.astrology.data.partner.YourPerson.refresh(appContext)
+                        val delivered =
+                            com.orbitara.astrology.data.partner.YourPerson.credits.value > 0 ||
+                                com.orbitara.astrology.data.partner.YourPerson.changesLeft.value > 0
+                        _purchaseState.value = _purchaseState.value.copy(
+                            result = if (delivered) {
+                                PurchaseResult.Success("One more change is yours.")
+                            } else {
+                                PurchaseResult.Success(
+                                    "Your purchase went through. We're still confirming it, " +
+                                        "so give it a moment before you save.",
+                                    deliveryPending = true,
+                                )
+                            }
+                        )
+                    }
+                }
+
+                override fun onError(error: PurchasesError, userCancelled: Boolean) {
+                    reportPurchaseFailure(
+                        SubscriptionManager.PARTNER_CHANGE_PRODUCT_ID, error, userCancelled
                     )
                 }
             }
@@ -668,6 +784,18 @@ class BillingManager(context: Context) {
             SubscriptionManager.activateNatalChart()
         }
 
+        // "Your 2027" is a non-consumable one-time product. It is granted from the verified
+        // transaction list (or an entitlement, if the dashboard attaches one), so a reinstall
+        // restores it. Only ever grants, like the chart.
+        val ownsForecast = customerInfo.nonSubscriptionTransactions.any {
+            it.productIdentifier.substringBefore(':') == SubscriptionManager.FORECAST_2027_PRODUCT_ID
+        } || customerInfo.entitlements.active.values.any {
+            it.productIdentifier.substringBefore(':') == SubscriptionManager.FORECAST_2027_PRODUCT_ID
+        }
+        if (ownsForecast) {
+            SubscriptionManager.activateForecast2027()
+        }
+
         // Extra compatibility reports are consumables, so they never appear as an active
         // entitlement — they arrive as non-subscription transactions and have to be
         // counted. Replaying the full list on every launch is intentional: it is how a
@@ -681,7 +809,17 @@ class BillingManager(context: Context) {
                 }
                 .map { it.transactionIdentifier }
         )
-        scope.launch { BackendApiClient.refreshAccountState(reconcilePurchases = true) }
+        // Partner changes are consumables granted only by the server's reconciliation, so
+        // when the customer holds any, the partner state is re-read once that has run.
+        val holdsPartnerChange = customerInfo.nonSubscriptionTransactions.any {
+            it.productIdentifier.substringBefore(':') == SubscriptionManager.PARTNER_CHANGE_PRODUCT_ID
+        }
+        scope.launch {
+            BackendApiClient.refreshAccountState(reconcilePurchases = true)
+            if (holdsPartnerChange) {
+                com.orbitara.astrology.data.partner.YourPerson.refresh(appContext)
+            }
+        }
     }
 
     fun launchBillingFlow(activity: Activity) {

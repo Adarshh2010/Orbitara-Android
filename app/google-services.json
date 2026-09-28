@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "707810943785-u1pqm0p1ge4m49lf30ulvjufto2neubp.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.cosmicpath",
+            "certificate_hash": "35f43d0ab98460b20f0329980d58b3227ab78766"
+          }
+        },
+        {
           "client_id": "707810943785-3sl0p6g0facmgbnfp42b1pcui0t2butr.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -64,6 +72,14 @@
           "android_info": {
             "package_name": "com.orbitara.astrology",
             "certificate_hash": "35f43d0ab98460b20f0329980d58b3227ab78766"
+          }
+        },
+        {
+          "client_id": "707810943785-sbctr8fo7p1rm0hqmii4evbh4ts62in1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.orbitara.astrology",
+            "certificate_hash": "d2d0fa6469f2dd8c6d941cad8cb4c60590fcef3f"
           }
         },
         {

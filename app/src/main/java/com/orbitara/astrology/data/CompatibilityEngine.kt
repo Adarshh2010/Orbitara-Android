@@ -168,7 +168,10 @@ object CompatibilityEngine {
 
         // No salt and no jitter: a facet is its aspect weight plus its own bonuses, and nothing
         // else. See the removal note above `METHODOLOGY` for why the offset had to go.
-        fun facet(weight: Int, bonus: Int): Int = (weight + bonus).coerceIn(58, 98)
+        // Clamped to the 0..100 scale only. The old 58..98 range hid the top of the scale and
+        // existed to keep every score looking "good"; the paid report now reuses this number
+        // as its headline, so it must be the plain arithmetic.
+        fun facet(weight: Int, bonus: Int): Int = (weight + bonus).coerceIn(0, 100)
 
         // Every conditional term below is parenthesised on purpose. An `if` is an
         // expression in Kotlin, so `a + if (p) 6 else 0 + if (q) 3 else 0` parses as
@@ -202,7 +205,7 @@ object CompatibilityEngine {
                 (if (elemA == "Air" || elemB == "Air") 3 else 0),
         )
 
-        // Longevity is Saturn's column: fixed signs and earth hold, cardinal clashes cost.
+        // Longevity: earth signs add steadiness, two cardinal signs cost a little.
         val longevity = facet(
             weight = aspectWeight,
             bonus = elemBonus +
@@ -210,7 +213,7 @@ object CompatibilityEngine {
                 (if (sameModality && modality(userSign) == "Cardinal") 5 else 0),
         )
 
-        val overall = ((passion + trust + communication + longevity) / 4).coerceIn(58, 98)
+        val overall = ((passion + trust + communication + longevity) / 4).coerceIn(0, 100)
 
         val houseInUserChart = ((SIGN_ORDER.indexOf(partnerSign).coerceAtLeast(0) - SIGN_ORDER.indexOf(userSign).coerceAtLeast(0) + 12) % 12) + 1
         val houseDomain = when (houseInUserChart) {
@@ -221,18 +224,18 @@ object CompatibilityEngine {
             5 -> "Romantic Passion & Creative Joy"
             6 -> "Practical Support & Daily Habits"
             7 -> "Committed Partnership & Marriage"
-            8 -> "Intimacy & Deep Psychological Renewal"
+            8 -> "Intimacy & Shared Resources"
             9 -> "Life Philosophy & Shared Adventures"
             10 -> "Ambition & Mutual Life Goals"
             11 -> "Friendship, Hopes & Social Circles"
-            12 -> "Spiritual Bond & Subconscious Ease"
+            12 -> "Privacy & Rest"
             else -> "Partnership"
         }
 
         val highlights = listOf(
             SynastryHighlight(
-                title = "Solar House Activation (${ordinal(houseInUserChart)} House)",
-                description = "Their Sun activates your solar house of $houseDomain, creating a distinctive magnetic focus in this area of life.",
+                title = "Their Sun in your ${ordinal(houseInUserChart)} solar house",
+                description = "Counting from your sun sign, their sun sign falls in your ${ordinal(houseInUserChart)} solar house, which traditionally covers ${houseDomain.lowercase()}.",
                 icon = "☉"
             ),
             SynastryHighlight(
@@ -271,27 +274,27 @@ object CompatibilityEngine {
 
     private fun elementalDynamic(a: String, b: String): String = when {
         a == b -> "Shared $a element creates natural understanding without translation needed."
-        (a == "Fire" && b == "Air") || (a == "Air" && b == "Fire") -> "Fire and Air ignite each other—ideas turn into passionate momentum quickly."
-        (a == "Earth" && b == "Water") || (a == "Water" && b == "Earth") -> "Earth and Water nourish one another—practical stability meets emotional depth."
-        (a == "Fire" && b == "Water") || (a == "Water" && b == "Fire") -> "Steam dynamic: intense emotional currents that require conscious patience."
-        (a == "Earth" && b == "Air") || (a == "Air" && b == "Earth") -> "Theory meets tangible reality: requires respecting different pacing."
-        else -> "Balanced dynamic where individual strengths complement the other."
+        (a == "Fire" && b == "Air") || (a == "Air" && b == "Fire") -> "Fire and Air tend to energise each other. Ideas turn into action quickly."
+        (a == "Earth" && b == "Water") || (a == "Water" && b == "Earth") -> "Earth and Water tend to support each other. Practical steadiness meets emotional depth."
+        (a == "Fire" && b == "Water") || (a == "Water" && b == "Fire") -> "Fire and Water run at different speeds. One reacts fast, the other feels things through. Patience helps."
+        (a == "Earth" && b == "Air") || (a == "Air" && b == "Earth") -> "Air and Earth think differently: one in ideas, the other in practical steps. Respect each other's pace."
+        else -> "Different elements, each bringing something the other lacks."
     }
 
     private fun modalityDynamic(a: String, b: String): String = when {
-        a == b && a == "Cardinal" -> "Both take initiative—take turns leading to prevent friction."
-        a == b && a == "Fixed" -> "Both value immense loyalty—unbreakable once established, but watch for stubborn stalemates."
-        a == b && a == "Mutable" -> "High flexibility and curiosity—anchoring practical routines keeps you grounded."
-        a != b -> "Complementary balance between initiating action, sustaining structure, and adapting to change."
+        a == b && a == "Cardinal" -> "Both like to take the lead. Taking turns prevents friction."
+        a == b && a == "Fixed" -> "Both value steadiness and loyalty. Watch for stubborn standoffs."
+        a == b && a == "Mutable" -> "Both are flexible and curious. A few fixed routines help keep things steady."
+        a != b -> "Different modalities: one of you tends to start things, keep them going or adapt more readily than the other."
         else -> "Natural rhythm between decision-making and flow."
     }
 
     private fun verdictFor(score: Int): String = when {
-        score >= 92 -> "Written in the chart"
-        score >= 85 -> "Rare alignment"
-        score >= 78 -> "Strong match"
-        score >= 70 -> "Worth the work"
-        else -> "A slow burn"
+        score >= 92 -> "Very strong match"
+        score >= 85 -> "Strong match"
+        score >= 78 -> "Good match"
+        score >= 70 -> "Workable match"
+        else -> "Takes more effort"
     }
 
     private fun passionNote(score: Int): String = when {
@@ -313,7 +316,7 @@ object CompatibilityEngine {
     }
 
     private fun longevityNote(score: Int): String = when {
-        score >= 88 -> "Saturn is kind to this pairing. Time makes it heavier in the good sense."
+        score >= 88 -> "Your signs suit a long relationship. Time tends to make it steadier."
         score >= 76 -> "This can go the distance, provided neither of you mistakes routine for the end of it."
         else -> "The long game needs deliberate effort here — chosen, not assumed."
     }
@@ -325,18 +328,21 @@ object CompatibilityEngine {
      * printed underneath it.
      */
     fun teaser(partnerName: String, reading: CompatibilityReading): String {
-        val who = partnerName.ifBlank { "they" }
+        val who = partnerName.ifBlank { "your partner" }
+        val aspect = reading.aspect.lowercase()
+        // Only what read() computed: the sign angle and the score band. No planets beyond the
+        // two sun signs are calculated here, so none are mentioned.
         return when {
             reading.overall >= 92 ->
-                "Saturn holds this one. You and $who are built to last."
+                "You and $who score very high on the sun-sign check. Your signs form a $aspect."
             reading.overall >= 85 ->
-                "The ${reading.aspect.lowercase()} between you is unusually strong — $who is not a coincidence."
+                "Your signs form a $aspect, and the score between you and $who is strong."
             reading.overall >= 78 ->
-                "There's real gravity between you and $who. The chart is on your side."
+                "You and $who are a good match on sun signs, with a $aspect between you."
             reading.overall >= 70 ->
-                "You and $who have a ${reading.aspect.lowercase()} to work with. Nothing about this is boring."
+                "You and $who have a $aspect between your signs. Some things will take work."
             else ->
-                "You and $who take the slow road. What's built that way tends to stay built."
+                "You and $who have a $aspect between your signs. This pairing takes more effort than most."
         }
     }
 }

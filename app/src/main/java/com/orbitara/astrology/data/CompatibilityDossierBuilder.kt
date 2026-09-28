@@ -722,7 +722,7 @@ object CompatibilityDossierBuilder {
     }
 
     /**
-     * Attempts LLM-personalised dossier first, falls back to template pages.
+     * The template dossier pages (no model call any more).
      *
      * The LLM generates deeply unique prose for the most impactful sections:
      * executive overview, emotional language, communication, conflict patterns,
@@ -734,20 +734,10 @@ object CompatibilityDossierBuilder {
         profile: CompatibilitySynastryEngine.SynastryProfile,
         baseReport: CompatibilityReportData,
     ): List<DossierPage> {
-        val templatePages = build30Pages(profile, baseReport)
-
-        val result = try {
-            BackendApiClient.generateCompatibilityDossier(profile, baseReport)
-        } catch (_: Exception) { null }
-
-        if (result == null) return templatePages
-
-        return try {
-            val json = org.json.JSONObject(result.dossierJson)
-            applyLlmDossier(templatePages, json)
-        } catch (_: Exception) {
-            templatePages
-        }
+        // The /compatibility-dossier route is gone: the paid report's writing now comes from
+        // /report-writing (see data/reports). This keeps its callers compiling and never
+        // touches the network.
+        return build30Pages(profile, baseReport)
     }
 
     /**

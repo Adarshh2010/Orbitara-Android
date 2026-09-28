@@ -81,8 +81,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
 @OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The previous Home, kept intact for reference and quick rollback. Not called anywhere:
+ * [HomeScreen] in TodayHomeScreen.kt replaced it.
+ */
 @Composable
-fun HomeScreen(
+internal fun LegacyHomeScreen(
     userProfile: UserProfile,
     onAskQuestion: () -> Unit,
     onNavigateToVoid: () -> Unit,
@@ -197,7 +201,7 @@ fun HomeScreen(
         // Preload and cache daily readings for all 12 signs for today & tomorrow
         scope.launch {
             runCatching {
-                DailyHoroscopeRepository.preloadAll12SignsForWindow(context)
+                DailyHoroscopeRepository.warmOwnReadingWindow(context)
             }
         }
 
@@ -1076,12 +1080,11 @@ fun HomeScreen(
                                                 haptic.play(HapticFeedbackType.Selection)
                                                 SubscriptionManager.autoSubmitQuestion.value = question
                                                 SubscriptionManager.autoCategory.value = when (selectedInsightCategory) {
-                                                    com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.LOVE,
-                                                    com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.INTIMACY -> "Love"
+                                                    com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.LOVE -> "Love"
+                                                    com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.INTIMACY -> "Intimacy"
                                                     com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.WORK -> "Career"
                                                     com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.PRESSURE -> "Career"
-                                                    com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.SPIRITUALITY -> "Spirituality"
-                                                    else -> "Astrology"
+                                                    else -> "Growth"
                                                 }
                                                 onAskQuestion()
                                             }
@@ -2198,7 +2201,7 @@ private fun CosmicWeatherCard(icon: androidx.compose.ui.graphics.vector.ImageVec
  * move is to ask for the missing piece.
  */
 @Composable
-private fun MissingBirthDateRecovery(modifier: Modifier = Modifier) {
+internal fun MissingBirthDateRecovery(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
