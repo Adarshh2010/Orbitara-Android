@@ -97,6 +97,11 @@ fun NorthIndianKundaliChart(
     modifier: Modifier = Modifier,
     showKey: Boolean = true,
     ascendantIsApproximate: Boolean = false,
+    /**
+     * When set, a tapped house is reported here instead of opening the built-in inspector, so
+     * the caller can apply the same free/Pro rules the wheel uses.
+     */
+    onHouseSelected: ((Int) -> Unit)? = null,
 ) {
     var selectedHouse by remember { mutableStateOf<Int?>(null) }
     val haptic = rememberHapticFeedback()
@@ -122,7 +127,7 @@ fun NorthIndianKundaliChart(
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
-                    text = "Tap any house to inspect its planetary rulers",
+                    text = "Tap any house to read it",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelSecondary,
                     fontWeight = FontWeight.Medium
@@ -135,7 +140,7 @@ fun NorthIndianKundaliChart(
             selectedHouse = selectedHouse,
             onHouseTapped = { house ->
                 haptic.play(HapticFeedbackType.Light)
-                selectedHouse = house
+                if (onHouseSelected != null) onHouseSelected(house) else selectedHouse = house
             }
         )
 

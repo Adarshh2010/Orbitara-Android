@@ -77,7 +77,7 @@ fun PlanetPlacementSheet(
             CelestialNode(planet = planet, size = 52.dp, showGlow = false, showGlyph = false)
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
-                TodayEyebrow(text = if (hasHouse) "House ${planet.house} · sidereal" else "Sidereal position")
+                TodayEyebrow(text = if (hasHouse) "House ${planet.house}" else "Placement")
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = planet.name,
@@ -155,7 +155,7 @@ fun PlanetPlacementSheet(
                     append("Tell me about my ${planet.name}")
                     if (planet.rasiName.isNotBlank()) append(" in ${planet.rasiName}")
                     if (hasHouse) append(" in house ${planet.house}")
-                    append(" in my Vedic chart. How does it shape my personality, work and relationships?")
+                    append(" in my birth chart. How does it shape my personality, work and relationships?")
                 }
                 onAskOracle(prompt)
             },

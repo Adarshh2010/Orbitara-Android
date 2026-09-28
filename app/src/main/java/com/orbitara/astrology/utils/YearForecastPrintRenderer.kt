@@ -271,7 +271,7 @@ object YearForecastPrintRenderer {
                     ),
                 ),
             ),
-            frameNote = "Western (tropical) zodiac.",
+            frameNote = "Calculated by Orbitara from your birth details.",
         )
 
     /** Letter for the standard size, A4 for anything larger. */

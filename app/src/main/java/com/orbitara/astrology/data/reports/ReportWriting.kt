@@ -16,7 +16,7 @@ import java.security.MessageDigest
  */
 object ReportWriting {
 
-    enum class Kind(val wire: String) { YEAR_2027("year2027"), COMPATIBILITY("compatibility") }
+    enum class Kind(val wire: String) { YEAR_2027("year2027"), COMPATIBILITY("compatibility"), NATAL("natal") }
 
     sealed class Result {
         data class Written(val prose: JSONObject, val cached: Boolean) : Result()

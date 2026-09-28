@@ -268,7 +268,7 @@ fun BigThreeRevealView(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = "NASA JPL & Swiss Ephemeris Synchronized",
+                text = "Calculated for your exact birth moment",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelTertiary,
                 fontSize = 10.5.sp,

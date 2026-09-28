@@ -338,7 +338,7 @@ fun ProfileScreen(
                         .verticalScroll(profileScrollState),
                 ) {
                 // ── Hero: who this is, and what they hold ──
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -346,18 +346,11 @@ fun ProfileScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(contentAlignment = Alignment.BottomEnd) {
-                        // A single gold hairline ring. The old halo orbited forever; a portrait
-                        // frame does not need to move to feel considered.
-                        Box(
-                            modifier = Modifier
-                                .size(100.dp)
-                                .border(0.8.dp, tc.gold.copy(alpha = 0.6f), CircleShape)
-                                .padding(6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
+                        // A slow gold arc around the portrait: the one moving thing in the hero.
+                        ProfilePortraitRing(isPro = isPremiumMember) {
                             UserAvatarView(
                                 avatarId = currentAvatarId,
-                                size = 86.dp,
+                                size = 88.dp,
                                 userName = userProfile.name,
                                 onClick = {
                                     val now = System.currentTimeMillis()
@@ -392,7 +385,7 @@ fun ProfileScreen(
 
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(30.dp)
                                 .clip(CircleShape)
                                 .background(OrbitaraTheme.colors.canvas)
                                 .border(0.8.dp, tc.gold, CircleShape)
@@ -405,11 +398,11 @@ fun ProfileScreen(
                                 imageVector = Icons.Rounded.Edit,
                                 contentDescription = "Change profile picture",
                                 tint = tc.gold,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
@@ -423,7 +416,7 @@ fun ProfileScreen(
                     ) {
                         Text(
                             text = effectiveUserProfile.name.ifBlank { "Add your name" },
-                            style = OrbitaraRitual.copy(fontSize = 30.sp, lineHeight = 36.sp),
+                            style = OrbitaraRitual.copy(fontSize = 32.sp, lineHeight = 38.sp),
                             color = if (effectiveUserProfile.name.isBlank()) tc.inkMuted else tc.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -437,87 +430,186 @@ fun ProfileScreen(
                             modifier = Modifier.size(16.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = if (isPremiumMember) "Orbitara Pro member" else "Free plan",
-                        style = OrbitaraEyebrow,
-                        color = if (isPremiumMember) tc.gold else tc.inkMuted,
+                    Spacer(modifier = Modifier.height(10.dp))
+                    MembershipChip(
+                        isPro = isPremiumMember,
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Light)
+                            if (!isPremiumMember) {
+                                SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Profile Insights"))
+                            }
+                        },
                     )
                     if (bigThree == null && sign != null) {
-                        // Only until the big three below can be worked out. Labelled Western,
-                        // because the chart further down is sidereal and names a different sign
-                        // for most people.
-                        Spacer(modifier = Modifier.height(6.dp))
+                        // Until the big three below can be worked out.
+                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "${sign.name} Sun · Western zodiac",
+                            text = "${sign.name} Sun",
                             style = TodayCaption,
                             color = tc.inkSecondary,
                         )
                     }
                 }
 
-                // ── Streak ──
-                Spacer(modifier = Modifier.height(28.dp))
-                Column(
+                // ── Big three ──
+                bigThree?.let { b ->
+                    Spacer(modifier = Modifier.height(8.dp))
+                    BigThreeRow(bigThree = b, modifier = Modifier.entrance(1, entrance))
+                }
+
+                // ── At a glance: streak, readings, journal ──
+                Spacer(modifier = Modifier.height(20.dp))
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
-                        .entrance(1, entrance),
+                        .entrance(2, entrance),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    TodayHairline()
+                    ProfileStatTile(
+                        value = currentStreak.toString(),
+                        label = "day streak",
+                        caption = "Best $longestStreak",
+                        leading = { CosmicStreakFlame(size = 18.dp, isActive = currentStreak > 0) },
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Medium)
+                            showStreakRoadmap = true
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ProfileStatTile(
+                        value = savedCompatibilityCount.toString(),
+                        label = if (savedCompatibilityCount == 1) "match read" else "matches read",
+                        caption = if (savedCompatibilityCount == 0) "Try one" else "Open",
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Light)
+                            if (savedCompatibilityCount == 0) showCompatibilityOverlay = true
+                            else showSavedCompatibilityOverlay = true
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ProfileStatTile(
+                        value = journalEntryCount.toString(),
+                        label = if (journalEntryCount == 1) "journal entry" else "journal entries",
+                        caption = if (journalEntryCount == 0) "Write one" else "Open",
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Light)
+                            val openJournal = onNavigateToJournal
+                            if (openJournal != null) openJournal() else showJournalOverlay = true
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                // ── Birth chart ──
+                Spacer(modifier = Modifier.height(40.dp))
+                if (sign != null) {
+                    val chartUnlocked = com.orbitara.astrology.ui.natal.ChartAccess.unlocked
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .pressable(scaleTo = 0.985f, haptic = HapticFeedbackType.Medium) {
-                                showStreakRoadmap = true
-                            }
-                            .padding(vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .entrance(3, entrance)
+                            .padding(start = 20.dp, end = 12.dp, bottom = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CosmicStreakFlame(size = 30.dp, isActive = currentStreak > 0)
-                        Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (currentStreak == 1) "1-day streak" else "$currentStreak-day streak",
-                                style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
+                                text = "Your birth chart",
+                                style = OrbitaraRitual.copy(fontSize = 26.sp, lineHeight = 32.sp),
                                 color = tc.ink,
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = buildString {
-                                    append("Longest: ")
-                                    append(if (longestStreak == 1) "1 day" else "$longestStreak days")
-                                    if (streakState.freezesAvailable > 0) {
-                                        append(" · ")
-                                        append(
-                                            if (streakState.freezesAvailable == 1) "1 freeze saved"
-                                            else "${streakState.freezesAvailable} freezes saved"
+                                text = "Tap any planet or house to read what it means for you.",
+                                style = TodayCaption,
+                                color = tc.inkSecondary,
+                            )
+                        }
+                        // Only offered once there is something to share.
+                        val shareableChart = chartData
+                        if (shareableChart != null) {
+                            IconButton(
+                                onClick = {
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    coroutineScope.launch {
+                                        com.orbitara.astrology.utils.ShareUtils.shareNatalChart(
+                                            context, userProfile.name, shareableChart, selectedChartStyle
                                         )
                                     }
                                 },
-                                style = TodayCaption,
-                                color = tc.inkMuted,
-                            )
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Icon(imageVector = Icons.Rounded.Share, contentDescription = "Share your chart", tint = tc.gold, modifier = Modifier.size(20.dp))
+                            }
                         }
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = "Open streak roadmap",
-                            tint = tc.inkMuted,
-                            modifier = Modifier.size(18.dp),
-                        )
                     }
-                    TodayHairline()
-                }
 
-                // ── Western big three ──
-                bigThree?.let { b ->
-                    Spacer(modifier = Modifier.height(12.dp))
-                    BigThreeRow(bigThree = b, modifier = Modifier.entrance(2, entrance))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .entrance(4, entrance)
+                    ) {
+                        val chart = chartData
+                        val failure = chartFailure
+                        when {
+                            chart != null -> com.orbitara.astrology.ui.natal.NatalChartExplorer(
+                                chart = chart,
+                                birthDate = effectiveUserProfile.birthDateOrNull(),
+                                birthTimeUnknown = effectiveUserProfile.hasUnknownBirthTime(),
+                                onAskOracle = { prompt ->
+                                    SubscriptionManager.autoSubmitQuestion.value = prompt
+                                    onNavigateToAsk()
+                                },
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                            )
+
+                            failure != null -> ChartUnavailableCallout(
+                                failure = failure,
+                                onRetry = {
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    chartAttempt++
+                                },
+                                onContactSupport = {
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    showSupportDialog = true
+                                },
+                            )
+
+                            else -> ChartCastingPlaceholder(phase = chartPhase)
+                        }
+
+                        if (chart != null) {
+                            if (effectiveUserProfile.hasUnknownBirthTime()) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                UnknownBirthTimeNotice()
+                            }
+                            Spacer(modifier = Modifier.height(20.dp))
+                            if (!chartUnlocked) {
+                                // The wheel is already drawn and free. What is sold here is
+                                // the reading of it, where the reader just looked at their own
+                                // planets.
+                                NatalReadingLockedCallout(
+                                    onClick = {
+                                        haptic.play(HapticFeedbackType.Medium)
+                                        SubscriptionManager.showNatalChartUnlock.value = true
+                                    },
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
+                        }
+                    }
+                    if (chartData != null) {
+                        PrintStudioCallout(onClick = {
+                            haptic.play(HapticFeedbackType.Medium)
+                            showPrintStudio = true
+                        })
+                    }
                 }
 
                 // ── Birth details ──
-                Spacer(modifier = Modifier.height(36.dp))
-                Column(modifier = Modifier.entrance(3, entrance)) {
+                Spacer(modifier = Modifier.height(44.dp))
+                Column(modifier = Modifier.entrance(5, entrance)) {
                     ProfileSectionHeader(
                         title = "Your birth details",
                         caption = "Every reading is worked out from these.",
@@ -552,290 +644,6 @@ fun ProfileScreen(
                             onClick = { showFixedBirthDetailsAlert = true },
                             modifier = Modifier.padding(horizontal = 20.dp),
                         )
-                    } else {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        TodaySecondaryPill(
-                            text = "Edit birth details",
-                            onClick = { showFixedBirthDetailsAlert = true },
-                            modifier = Modifier.padding(horizontal = 20.dp),
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(40.dp))
-
-                // Birth Chart section
-                if (sign != null) {
-                    // Reads ONLY the one-time unlock state. The chart and its PDF are a 
-                    // separate purchase from the Pro subscription (as defined in SubscriptionManager).
-                    val hasChartAccess = SubscriptionManager.hasNatalChartAccess
-
-                    // Losing access while the kundli is on screen (sign-out, or a refund
-                    // landing mid-session) would otherwise leave the paid chart rendered
-                    // until the next navigation. Fall back to the free wheel instead.
-                    LaunchedEffect(hasChartAccess) {
-                        if (!hasChartAccess && selectedChartStyle == "vedic") {
-                            selectedChartStyle = "cosmic"
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .entrance(4, entrance)
-                            .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Labelled apart from the Western big three above: this chart is
-                        // sidereal, so its signs differ for most people, and unlabelled the page
-                        // appeared to contradict itself.
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Your Vedic chart",
-                                style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp),
-                                color = tc.ink,
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Sidereal zodiac (Lahiri). Its signs can differ from your Western big three.",
-                                style = TodayCaption,
-                                color = tc.inkSecondary,
-                            )
-                        }
-                        // Only offered once there is something to share. A share button
-                        // that silently does nothing reads as a broken app.
-                        val shareableChart = chartData
-                        if (shareableChart != null) {
-                            IconButton(
-                                onClick = {
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    coroutineScope.launch {
-                                        com.orbitara.astrology.utils.ShareUtils.shareNatalChart(
-                                            context, userProfile.name, shareableChart, selectedChartStyle
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.size(24.dp)
-                            ) {
-                                Icon(imageVector = Icons.Rounded.Share, contentDescription = "Share", tint = tc.gold)
-                            }
-                        }
-                    }
-
-                    // Chart style toggle. Hidden while there is no chart — switching
-                    // between two views of nothing is not a choice worth offering.
-                    if (chartData != null) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = CosmicSpacing.Medium.dp)
-                                .padding(bottom = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf("cosmic" to "Wheel", "signs" to "Signs", "vedic" to "Kundali").forEach { (style, label) ->
-                                // The wheel is free for everyone. Only the kundli is gated, so
-                                // every user still sees their own planets placed before being
-                                // asked for anything.
-                                val locked = style == "vedic" && !hasChartAccess
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-                                        .border(
-                                            0.8.dp,
-                                            if (selectedChartStyle == style) tc.gold.copy(alpha = 0.7f) else tc.hairline,
-                                            RoundedCornerShape(CosmicRadius.Medium.dp),
-                                        )
-                                        .clickable {
-                                            haptic.play(HapticFeedbackType.Light)
-                                            if (locked) {
-                                                SubscriptionManager.showNatalChartUnlock.value = true
-                                            } else {
-                                                selectedChartStyle = style
-                                            }
-                                        }
-                                        .padding(vertical = 8.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        if (locked) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Lock,
-                                                contentDescription = null,
-                                                tint = StardustGold,
-                                                modifier = Modifier.size(CosmicIconSize.XXSmall.dp)
-                                            )
-                                        }
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = when {
-                                                selectedChartStyle == style -> tc.gold
-                                                locked -> tc.inkMuted
-                                                else -> tc.inkSecondary
-                                            },
-                                            fontWeight = if (selectedChartStyle == style) FontWeight.Bold else FontWeight.Normal
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = CosmicSpacing.Medium.dp)
-                    ) {
-                        LiquidGlassCard {
-                            Column {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(8.dp)
-                                ) {
-                                    val chart = chartData
-                                    val failure = chartFailure
-                                    
-                                    when {
-                                        chart != null -> AnimatedContent(
-                                            targetState = selectedChartStyle,
-                                            label = "chartStyleSwitch",
-                                            transitionSpec = {
-                                                fadeIn(tween(300)) togetherWith fadeOut(tween(300))
-                                            }
-                                        ) { style ->
-                                            when (style) {
-                                                "cosmic" -> DimensionalAstrolabe(
-                                                    natalChart = chart,
-                                                    selectedPlanet = selectedPlanet,
-                                                    onSelectPlanet = {
-                                                        selectedPlanet = it
-                                                        if (it != null) selectedHouse = null
-                                                    },
-                                                    selectedHouse = selectedHouse,
-                                                    onSelectHouse = {
-                                                        selectedHouse = it
-                                                        if (it != null) selectedPlanet = null
-                                                    }
-                                                )
-                                                "signs" -> PlacementsListDetailedView(
-                                                    natalChart = chart,
-                                                    onSelectPlanet = {
-                                                        selectedPlanet = it
-                                                        if (it != null) selectedHouse = null
-                                                    }
-                                                )
-                                                // Guarded as well as toggle-gated: paid
-                                                // content should not depend on a single
-                                                // check holding.
-                                                "vedic" -> if (hasChartAccess) {
-                                                    NorthIndianKundaliChart(
-                                                        chartData = chart,
-                                                        // A noon-cast chart must not present
-                                                        // its lagna as settled fact.
-                                                        ascendantIsApproximate =
-                                                            userProfile.hasUnknownBirthTime(),
-                                                    )
-                                                } else {
-                                                    DimensionalAstrolabe(
-                                                        natalChart = chart,
-                                                        selectedPlanet = selectedPlanet,
-                                                        onSelectPlanet = {
-                                                            selectedPlanet = it
-                                                            if (it != null) selectedHouse = null
-                                                        },
-                                                        selectedHouse = selectedHouse,
-                                                        onSelectHouse = {
-                                                            selectedHouse = it
-                                                            if (it != null) selectedPlanet = null
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        failure != null -> ChartUnavailableCallout(
-                                            failure = failure,
-                                            onRetry = {
-                                                haptic.play(HapticFeedbackType.Medium)
-                                                chartAttempt++
-                                            },
-                                            onContactSupport = {
-                                                haptic.play(HapticFeedbackType.Medium)
-                                                showSupportDialog = true
-                                            },
-                                        )
-
-                                        else -> ChartCastingPlaceholder(phase = chartPhase)
-                                    }
-                                }
-                                val chart = chartData
-                                if (chart != null) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "NASA JPL Ephemeris · High-precision planetary calculations",
-                                            style = OrbitaraTechnical,
-                                            color = LabelTertiary,
-                                            fontSize = 10.sp
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(14.dp))
-
-                                    if (userProfile.hasUnknownBirthTime()) {
-                                        // Disclosed, not hidden. Without a birth time the
-                                        // chart is cast for noon — the sign placements are
-                                        // right, the ascendant and the houses are only as
-                                        // right as noon happens to be. Saying so is the
-                                        // difference between a convention and a fiction.
-                                        UnknownBirthTimeNotice()
-                                        Spacer(modifier = Modifier.height(12.dp))
-                                    }
-
-                                    if (!hasChartAccess) {
-                                        // The wheel above is already drawn and free. What is
-                                        // sold here is the reading of it, so the pitch sits
-                                        // where the user just looked at their own planets.
-                                        NatalReadingLockedCallout(
-                                            onClick = {
-                                                haptic.play(HapticFeedbackType.Medium)
-                                                SubscriptionManager.showNatalChartUnlock.value = true
-                                            },
-                                        )
-                                    } else if (!showPlacements) {
-                                        TodaySecondaryPill(
-                                            text = "Show my placements",
-                                            onClick = { showPlacements = true },
-                                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-                                        )
-                                    } else {
-                                        Text(
-                                            text = "YOUR NATAL PLACEMENTS",
-                                            style = OrbitaraEyebrow,
-                                            color = LabelSecondary,
-                                            modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp)
-                                        )
-                                        Spacer(modifier = Modifier.height(12.dp))
-                                        PlacementsCarousel(
-                                            placements = chart.plottableBodies(),
-                                            onPlanetClick = { planet -> 
-                                                selectedPlanet = planet
-                                            },
-                                            modifier = Modifier.padding(bottom = 8.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
 
@@ -887,13 +695,6 @@ fun ProfileScreen(
                             if (openJournal != null) openJournal() else showJournalOverlay = true
                         },
                     )
-                    if (chartData != null) {
-                        ProfileRow(
-                            title = "Chart as a PDF",
-                            subtitle = "Print-ready, from your exact birth data",
-                            onClick = { showPrintStudio = true },
-                        )
-                    }
                 }
 
                 // ── Membership ──
@@ -931,7 +732,7 @@ fun ProfileScreen(
                         onClick = { SubscriptionManager.showWalletDialog.value = true },
                     )
                     ProfileRow(
-                        title = "Vedic chart reading",
+                        title = "Birth chart reading",
                         value = if (SubscriptionManager.hasNatalChartAccess) "Owned" else "Not purchased",
                         showChevron = !SubscriptionManager.hasNatalChartAccess,
                         enabled = !SubscriptionManager.hasNatalChartAccess,
@@ -1667,7 +1468,7 @@ fun ProfileScreen(
         // House Detail Modal Bottom Sheet
         selectedHouse?.let { house ->
             val isPro = SubscriptionManager.isProUser.value || SubscriptionManager.hasNatalChartAccess
-            if (house > 5 && !isPro) {
+            if (!com.orbitara.astrology.ui.natal.ChartAccess.houseOpen(house, isPro)) {
                 LaunchedEffect(house) {
                     selectedHouse = null
                     SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("House $house Analysis"))
@@ -1706,6 +1507,114 @@ fun ProfileScreen(
     }
 
 /**
+ * The portrait frame: a hairline ring with one slow gold arc turning around it. Pro members
+ * get a full gold ring; the motion stops when the reader has asked for less movement.
+ */
+@Composable
+private fun ProfilePortraitRing(isPro: Boolean, content: @Composable () -> Unit) {
+    val tc = rememberTodayColors()
+    val reduceMotion = LocalMotionPreferences.current.reduceMotion
+    val spin = if (reduceMotion) {
+        remember { mutableFloatStateOf(0f) }
+    } else {
+        rememberInfiniteTransition(label = "portraitRing").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart),
+            label = "portraitSpin",
+        )
+    }
+    Box(modifier = Modifier.size(108.dp), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = 1.dp.toPx()
+            val inset = stroke * 2
+            val arcSize = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2)
+            val topLeft = Offset(inset, inset)
+            drawArc(
+                color = if (isPro) tc.gold.copy(alpha = 0.55f) else tc.hairline,
+                startAngle = 0f, sweepAngle = 360f, useCenter = false,
+                topLeft = topLeft, size = arcSize, style = Stroke(width = stroke),
+            )
+            drawArc(
+                brush = Brush.sweepGradient(listOf(Color.Transparent, tc.gold, Color.Transparent)),
+                startAngle = spin.value, sweepAngle = 70f, useCenter = false,
+                topLeft = topLeft, size = arcSize, style = Stroke(width = stroke * 2.2f),
+            )
+        }
+        content()
+    }
+}
+
+/** "Pro member" in gold, or a quiet "Free plan · Upgrade" that opens the paywall. */
+@Composable
+private fun MembershipChip(isPro: Boolean, onClick: () -> Unit) {
+    val tc = rememberTodayColors()
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (isPro) tc.gold.copy(alpha = 0.10f) else Color.Transparent)
+            .border(0.8.dp, if (isPro) tc.gold.copy(alpha = 0.55f) else tc.hairline, shape)
+            .clickable(enabled = !isPro, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (isPro) "ORBITARA PRO" else "FREE PLAN",
+            style = OrbitaraEyebrow,
+            color = if (isPro) tc.gold else tc.inkMuted,
+        )
+        if (!isPro) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = "Upgrade", style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = tc.gold)
+        }
+    }
+}
+
+/** One number that matters, what it counts, and where tapping it goes. */
+@Composable
+private fun ProfileStatTile(
+    value: String,
+    label: String,
+    caption: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val tc = rememberTodayColors()
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(OrbitaraTheme.colors.card.copy(alpha = if (tc.isDark) 0.55f else 1f))
+            .border(0.8.dp, tc.hairline, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = value,
+                style = OrbitaraRitual.copy(fontSize = 26.sp, lineHeight = 30.sp),
+                color = tc.ink,
+                maxLines = 1,
+            )
+            if (leading != null) {
+                Spacer(modifier = Modifier.width(6.dp))
+                leading()
+            }
+        }
+        Text(
+            text = label,
+            style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 15.sp),
+            color = tc.inkSecondary,
+            maxLines = 2,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(text = caption, style = TodayCaption.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), color = tc.gold, maxLines = 1)
+    }
+}
+
+/**
  * Entry point to the chart studio, where the chart is downloaded as a PDF.
  *
  * Deliberately quiet — a gold-bordered row rather than a promotional banner. The chart
@@ -1741,7 +1650,7 @@ private fun PrintStudioCallout(onClick: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "Print-ready, your exact birth data",
+                text = "A print-ready poster and your written reading",
                 style = MaterialTheme.typography.bodySmall,
                 color = LabelSecondary,
             )
@@ -2158,8 +2067,8 @@ private fun NatalReadingLockedCallout(onClick: () -> Unit) {
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Every placement interpreted, the Vedic kundli, and the PDF " +
-                "download — unlocked for life.",
+            text = "Every planet and all twelve houses read in full, plus a multi-page PDF " +
+                "reading written from your exact chart. Pay once, keep it for life.",
             style = MaterialTheme.typography.bodySmall,
             color = LabelSecondary,
             lineHeight = 18.sp,

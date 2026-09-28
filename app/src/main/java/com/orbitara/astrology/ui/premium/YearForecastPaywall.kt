@@ -707,38 +707,17 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // The one primary action: solid ivory on dark, obsidian on light.
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(26.dp))
-                                .background(tc.primaryFill)
-                                .iosPressable {
-                                    if (isProcessing) return@iosPressable
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    billingManager?.purchaseForecast2027()
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (isProcessing) "Opening checkout…" else unlockCta,
-                                style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
-                                color = tc.primaryInk,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 20.dp)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "One-time purchase. Yours to keep as a PDF.",
-                            style = TodayCaption.copy(fontSize = 12.sp),
-                            color = tc.inkMuted,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
+                        PaywallCtaButton(
+                            text = unlockCta,
+                            loading = isProcessing,
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Medium)
+                                billingManager?.purchaseForecast2027()
+                            }
                         )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                        PaywallAssurances(listOf("One-time purchase", "Yours to keep", "PDF, light or dark"))
                         ReportLegalRow(
                             onRestore = {
                                 haptic.play(HapticFeedbackType.Light)

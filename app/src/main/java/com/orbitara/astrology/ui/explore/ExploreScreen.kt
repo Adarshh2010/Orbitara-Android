@@ -255,7 +255,7 @@ fun ExploreScreen(
                     title = "Your chart",
                     line = "What the sky looked like when you were born, and what the year ahead holds.",
                     features = listOf(
-                        ExploreFeature("Vedic chart", "Your Kundali", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
+                        ExploreFeature("Birth chart", "Your chart", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
                         ExploreFeature(
                             "Year ahead", "2027 forecast", FeaturePlates.yearAhead.first, FeaturePlates.yearAhead.second,
                             onClick = { SubscriptionManager.showForecast2027Paywall.value = true },

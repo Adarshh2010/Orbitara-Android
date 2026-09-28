@@ -217,7 +217,7 @@ internal fun SkyNowCard(
                 }
                 TodayHairline()
                 Text(
-                    text = "Western zodiac · worked out for right now · tap a planet to read what it means",
+                    text = "Worked out for right now · tap a planet to read what it means",
                     style = TodayCaption.copy(fontSize = 11.sp),
                     color = c.inkMuted,
                     modifier = Modifier.padding(vertical = 12.dp),

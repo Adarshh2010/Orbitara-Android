@@ -93,10 +93,11 @@ sealed class Block {
             val aspect = ReportArt.plateAspect(key, theme.stock) ?: return
             val plateTop = (top - theme.spaceSm).coerceAtLeast(page.margin)
             val maxH = minOf(page.heightPt * 0.30f, page.contentBottom - plateTop)
-            var w = page.contentWidth * (if (page == ReportPage.Compact) 0.50f else 0.40f)
+            var w = page.contentWidth * (if (page == ReportPage.Compact) 0.42f else 0.32f)
             if (w * aspect > maxH) w = maxH / aspect
-            if (w < page.contentWidth * 0.18f) return // no room worth drawing into
-            val alpha = if (theme.onLight) 0.10f else 0.12f
+            if (w < page.contentWidth * 0.16f) return // no room worth drawing into
+            // Faint enough that a heading drawn over it stays fully legible on both papers.
+            val alpha = if (theme.onLight) 0.055f else 0.07f
             ReportArt.drawPlate(canvas, key, theme.stock, x + width - w, plateTop, w, alpha)
         }
     }
@@ -158,7 +159,7 @@ sealed class Block {
             if (!eyebrow.isNullOrBlank()) {
                 val p = theme.eyebrowPaint()
                 y += theme.sizeMicro * 1.1f
-                canvas.drawText(eyebrow.uppercase(), x, y, p)
+                canvas.drawText(fitLine(eyebrow.uppercase(), p, width), x, y, p)
                 y += theme.spaceSm
             }
             val tp = theme.sectionPaint()
@@ -262,7 +263,7 @@ sealed class Block {
                 val ap = theme.smallPaint()
                 y += theme.sizeSmall * 1.6f
                 val aw = ap.measureText(attribution)
-                canvas.drawText(attribution, x + (width - aw) / 2f, y, ap)
+                canvas.drawText(fitLine(attribution, ap, width), x + ((width - aw).coerceAtLeast(0f)) / 2f, y, ap)
             }
             // Hairlines above and below, inset from the measure.
             val stroke = theme.strokePaint(theme.accentPrimary, 0.8f * theme.page.scale)
@@ -285,19 +286,32 @@ sealed class Block {
         val marker: Boolean = true,
     ) : Block() {
 
+        private fun labelPaint(theme: ReportTheme) = theme.paint(theme.sizeBody, theme.serifBold, theme.ink)
+
+        /**
+         * A label wider than 45% of the measure is set on its own line(s), with the body below.
+         * Setting it inline left no room on the first line, and a label wider than the column
+         * ran straight past the margin.
+         */
+        private fun stacked(theme: ReportTheme, w: Float, label: String) =
+            labelPaint(theme).measureText("$label  ") > w * 0.45f
+
         private fun itemHeight(theme: ReportTheme, width: Float, item: Pair<String, String>): Float {
             val indent = if (marker) theme.spaceMd else 0f
-            val labelPaint = theme.paint(theme.sizeBody, theme.serifBold, theme.ink)
             val bodyPaint = theme.bodyPaint()
             val w = width - indent
+            val body = item.second.trim()
+            if (stacked(theme, w, item.first)) {
+                val labelLines = wrapText(item.first, labelPaint(theme), w).size.coerceAtLeast(1)
+                val bodyLines = if (body.isEmpty()) 0 else wrapText(body, bodyPaint, w).size
+                return (labelLines + bodyLines) * theme.leadingBody + theme.spaceSm
+            }
             // Label and body are laid out as one flowed run: measure the label, then wrap the
             // body into the remainder of the first line and full width thereafter.
-            val labelW = labelPaint.measureText(item.first + "  ")
-            val firstLineRoom = w - labelW
-            val bodyWords = item.second.trim()
-            if (bodyWords.isEmpty()) return theme.leadingBody + theme.spaceSm
-            val firstChunk = takeThatFits(bodyWords, bodyPaint, firstLineRoom)
-            val rest = bodyWords.removePrefix(firstChunk).trim()
+            val labelW = labelPaint(theme).measureText(item.first + "  ")
+            if (body.isEmpty()) return theme.leadingBody + theme.spaceSm
+            val firstChunk = takeThatFits(body, bodyPaint, w - labelW)
+            val rest = body.removePrefix(firstChunk).trim()
             val restLines = if (rest.isEmpty()) 0 else wrapText(rest, bodyPaint, w).size
             return (1 + restLines) * theme.leadingBody + theme.spaceSm
         }
@@ -308,23 +322,30 @@ sealed class Block {
         override fun draw(canvas: Canvas, theme: ReportTheme, x: Float, top: Float, width: Float) {
             var y = top
             val indent = if (marker) theme.spaceMd else 0f
-            val labelPaint = theme.paint(theme.sizeBody, theme.serifBold, theme.ink)
+            val lp = labelPaint(theme)
             val bodyPaint = theme.bodyPaint()
             val w = width - indent
             for (item in items) {
                 val baseY = y + theme.leadingBody
                 if (marker) {
-                    val r = theme.spaceXs * 0.42f
                     canvas.drawCircle(
                         x + theme.spaceSm * 0.5f,
                         baseY - theme.sizeBody * 0.32f,
-                        r,
+                        theme.spaceXs * 0.42f,
                         theme.fillPaint(theme.accentPrimary),
                     )
                 }
-                val labelW = labelPaint.measureText(item.first + "  ")
-                canvas.drawText(item.first, x + indent, baseY, labelPaint)
                 val body = item.second.trim()
+                if (stacked(theme, w, item.first)) {
+                    y = drawLines(canvas, wrapText(item.first, lp, w), x + indent, y, lp, theme.leadingBody)
+                    if (body.isNotEmpty()) {
+                        y = drawLines(canvas, wrapText(body, bodyPaint, w), x + indent, y, bodyPaint, theme.leadingBody)
+                    }
+                    y += theme.spaceSm
+                    continue
+                }
+                val labelW = lp.measureText(item.first + "  ")
+                canvas.drawText(item.first, x + indent, baseY, lp)
                 if (body.isEmpty()) { y = baseY + theme.spaceSm; continue }
                 val firstChunk = takeThatFits(body, bodyPaint, w - labelW)
                 if (firstChunk.isNotEmpty()) {
@@ -372,7 +393,7 @@ sealed class Block {
             var y = top
             if (!title.isNullOrBlank()) {
                 y += theme.sizeMicro * 1.1f
-                canvas.drawText(title.uppercase(), x, y, theme.eyebrowPaint())
+                canvas.drawText(fitLine(title.uppercase(), theme.eyebrowPaint(), width), x, y, theme.eyebrowPaint())
                 y += theme.spaceSm
             }
             val bodyPaint = theme.bodyPaint()
@@ -444,7 +465,7 @@ sealed class Block {
             var y = top + theme.spaceMd
             if (!eyebrow.isNullOrBlank()) {
                 y += theme.sizeMicro * 1.05f
-                canvas.drawText(eyebrow.uppercase(), ix, y, theme.eyebrowPaint(accent))
+                canvas.drawText(fitLine(eyebrow.uppercase(), theme.eyebrowPaint(accent), w), ix, y, theme.eyebrowPaint(accent))
                 y += theme.spaceXs
             }
             val tp = theme.subPaint()
@@ -502,7 +523,7 @@ sealed class Block {
             val ix = x + theme.spaceMd
             val inner = w - theme.spaceMd * 2f
             var y = top + theme.spaceMd + theme.sizeMicro * 1.05f
-            canvas.drawText(title.uppercase(), ix, y, theme.eyebrowPaint(accent))
+            canvas.drawText(fitLine(title.uppercase(), theme.eyebrowPaint(accent), inner), ix, y, theme.eyebrowPaint(accent))
             y += theme.spaceSm
             val bp = theme.bodyPaint()
             for (item in items) {
@@ -543,52 +564,83 @@ sealed class Block {
         val monoValue: Boolean = false,
     ) : Block() {
 
-        private fun rowH(theme: ReportTheme) = theme.leadingBody + theme.spaceSm * 0.7f
+        // Row heights follow their content. The previous version gave every row one line of
+        // height and then drew wrapped values below it anyway, so any value longer than the
+        // column printed over the rows beneath it (the "dates" page of Your 2027 was the
+        // visible case). Both columns now wrap, and a row is as tall as its taller column.
 
-        override fun measure(theme: ReportTheme, width: Float): Float {
-            var h = 0f
-            if (header != null) h += theme.sizeMicro * 1.4f + theme.spaceSm
-            h += rows.size * rowH(theme)
-            return h + theme.spaceSm
+        private fun labelW(width: Float) = width * 0.34f
+        private fun valueX(width: Float) = width * 0.37f
+        private fun valueW(width: Float) = width - valueX(width)
+
+        private fun labelPaint(theme: ReportTheme) = theme.bodyPaint(theme.subtle)
+        private fun valuePaint(theme: ReportTheme) = theme.paint(
+            theme.sizeBody,
+            if (monoValue) android.graphics.Typeface.MONOSPACE else theme.serif,
+            theme.ink,
+        )
+
+        private fun headerH(theme: ReportTheme) =
+            if (header != null) theme.sizeMicro * 1.4f + theme.spaceSm else 0f
+
+        private fun rowH(theme: ReportTheme, width: Float, row: Pair<String, String>): Float {
+            val l = wrapText(row.first, labelPaint(theme), labelW(width)).size.coerceAtLeast(1)
+            val v = wrapText(row.second, valuePaint(theme), valueW(width)).size.coerceAtLeast(1)
+            return maxOf(l, v) * theme.leadingBody + theme.spaceSm
         }
+
+        override fun measure(theme: ReportTheme, width: Float): Float =
+            headerH(theme) + rows.sumOf { rowH(theme, width, it).toDouble() }.toFloat() + theme.spaceSm
 
         override fun draw(canvas: Canvas, theme: ReportTheme, x: Float, top: Float, width: Float) {
             var y = top
-            val valueX = x + width * 0.44f
+            val vx = x + valueX(width)
             if (header != null) {
                 y += theme.sizeMicro * 1.1f
-                canvas.drawText(header.first.uppercase(), x, y, theme.eyebrowPaint(theme.subtle))
-                canvas.drawText(header.second.uppercase(), valueX, y, theme.eyebrowPaint(theme.subtle))
+                canvas.drawText(fitLine(header.first.uppercase(), theme.eyebrowPaint(theme.subtle), labelW(width)), x, y, theme.eyebrowPaint(theme.subtle))
+                canvas.drawText(fitLine(header.second.uppercase(), theme.eyebrowPaint(theme.subtle), valueW(width)), vx, y, theme.eyebrowPaint(theme.subtle))
                 y += theme.spaceXs
                 canvas.drawLine(x, y, x + width, y, theme.strokePaint())
-                y += theme.spaceXs
+                y = top + headerH(theme)
             }
-            val labelPaint = theme.bodyPaint(theme.subtle)
-            val valuePaint = theme.paint(
-                theme.sizeBody,
-                if (monoValue) android.graphics.Typeface.MONOSPACE else theme.serif,
-                theme.ink,
-            )
-            for ((label, value) in rows) {
-                val baseY = y + theme.leadingBody
-                canvas.drawText(label, x, baseY, labelPaint)
-                for ((i, line) in wrapText(value, valuePaint, width - width * 0.44f).withIndex()) {
-                    canvas.drawText(line, valueX, baseY + i * theme.leadingBody, valuePaint)
-                }
-                y = baseY + theme.spaceSm * 0.7f
-                canvas.drawLine(x, y - theme.spaceSm * 0.35f, x + width, y - theme.spaceSm * 0.35f,
-                    theme.strokePaint(blend(theme.rule, theme.paper, 0.45f)))
+            val lp = labelPaint(theme)
+            val vp = valuePaint(theme)
+            val hair = theme.strokePaint(blend(theme.rule, theme.paper, 0.45f))
+            for (row in rows) {
+                val h = rowH(theme, width, row)
+                drawLines(canvas, wrapText(row.first, lp, labelW(width)), x, y, lp, theme.leadingBody)
+                drawLines(canvas, wrapText(row.second, vp, valueW(width)), vx, y, vp, theme.leadingBody)
+                y += h
+                canvas.drawLine(x, y - theme.spaceSm * 0.4f, x + width, y - theme.spaceSm * 0.4f, hair)
             }
         }
 
         override fun split(theme: ReportTheme, width: Float, availableHeight: Float): Pair<Block, Block>? {
             if (rows.size < 3) return null
-            val headerH = if (header != null) theme.sizeMicro * 1.4f + theme.spaceSm else 0f
-            val fits = ((availableHeight - headerH) / rowH(theme)).toInt()
+            var used = headerH(theme)
+            var fits = 0
+            for (row in rows) {
+                val h = rowH(theme, width, row)
+                if (used + h > availableHeight) break
+                used += h
+                fits++
+            }
             if (fits < 2 || rows.size - fits < 2) return null
             return DataTable(header, rows.take(fits), monoValue) to
                 DataTable(header, rows.drop(fits), monoValue)
         }
+    }
+
+    /**
+     * Starts a new page only when less than [minRemainingFraction] of the page is left.
+     *
+     * Chapters used to force a hard page break each, so a 120-word chapter left two thirds of
+     * its page empty and a 13-page report looked unfinished. A soft break keeps a new chapter
+     * from starting at the foot of a page, and otherwise lets it follow on with generous air.
+     */
+    data class SoftPageBreak(val minRemainingFraction: Float = 0.42f) : Block() {
+        override fun measure(theme: ReportTheme, width: Float) = 0f
+        override fun draw(canvas: Canvas, theme: ReportTheme, x: Float, top: Float, width: Float) = Unit
     }
 
     /**
@@ -676,6 +728,16 @@ fun flowBlocks(theme: ReportTheme, blocks: List<Block>): List<LaidOutPage> {
 
         if (block is Block.PageBreak) {
             if (current.isNotEmpty()) closePage()
+            continue
+        }
+
+        if (block is Block.SoftPageBreak) {
+            val left = page.contentBottom - y
+            if (current.isNotEmpty() && left < page.contentHeight * block.minRemainingFraction) {
+                closePage()
+            } else if (current.isNotEmpty()) {
+                y += theme.spaceXl
+            }
             continue
         }
 
