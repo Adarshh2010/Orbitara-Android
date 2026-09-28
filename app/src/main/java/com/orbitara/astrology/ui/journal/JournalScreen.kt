@@ -410,6 +410,22 @@ private fun JournalEmptySanctuary(
     modifier: Modifier = Modifier,
 ) {
     val c = rememberTodayColors()
+    val moonSky = remember { runCatching { com.orbitara.astrology.data.LocalMoon.at(0.0, 0.0) }.getOrNull() }
+    val moonPrompt = remember(moonSky) {
+        if (moonSky != null) {
+            val phase = moonSky.phaseName
+            val question = when {
+                moonSky.illuminatedPercent >= 94 -> "what are you ready to finish or let go of?"
+                moonSky.illuminatedPercent <= 6 -> "what intention are you setting for this month?"
+                moonSky.isWaxing -> "what are you ready to build, begin, or say yes to?"
+                else -> "what are you clearing out, resting from, or reviewing?"
+            }
+            "$phase: $question"
+        } else {
+            "Write a few lines about your day, what went well, or what is on your mind."
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -434,11 +450,24 @@ private fun JournalEmptySanctuary(
                 color = c.ink,
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = "Write a few lines about your day, what went well, or what is on your mind. A sentence is enough.",
-                style = TodayBody.copy(textAlign = TextAlign.Center),
+                text = moonPrompt,
+                style = TodayBody.copy(
+                    fontSize = 16.sp,
+                    lineHeight = 24.sp,
+                    textAlign = TextAlign.Center,
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                ),
+                color = c.gold,
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "A sentence is enough to anchor your thoughts.",
+                style = TodayCaption.copy(textAlign = TextAlign.Center),
                 color = c.inkSecondary,
             )
 

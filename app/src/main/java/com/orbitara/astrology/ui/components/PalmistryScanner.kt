@@ -1031,6 +1031,29 @@ private fun PalmReportCanvas(
     }
 }
 
+private fun palmTraditionContext(title: String): Pair<String, String> = when (title.lowercase()) {
+    "life line" -> Pair(
+        "Traditionally read as vitality, physical rhythm, and major life transitions.",
+        "Notice your daily energy cycles and what genuinely restores your stamina."
+    )
+    "heart line" -> Pair(
+        "Traditionally read as emotional style, empathy, and how affection is shared.",
+        "Notice how you express feelings and whether your boundaries feel comfortable."
+    )
+    "head line" -> Pair(
+        "Traditionally read as mental focus, decision-making style, and intellectual drive.",
+        "Notice when your thinking feels clearest and how you navigate complex choices."
+    )
+    "mounts" -> Pair(
+        "Traditionally read as planetary focal points indicating natural predispositions.",
+        "Notice which activities feel energizing and natural rather than forced."
+    )
+    else -> Pair(
+        "Traditionally read as symbolic reflections of personal character and temperament.",
+        "Notice how this theme manifests in your everyday routines and choices."
+    )
+}
+
 @Composable
 private fun LineRow(
     title: String,
@@ -1064,6 +1087,23 @@ private fun LineRow(
         Spacer(modifier = Modifier.height(8.dp))
         if (isPremium) {
             Text(text = text, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 23.sp), color = c.ink)
+            val (tradition, notice) = palmTraditionContext(title)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "What people traditionally read here: $tradition",
+                style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                color = c.inkSecondary,
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = "What to notice in your own life: $notice",
+                style = TodayCaption.copy(
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                ),
+                color = c.gold.copy(alpha = 0.9f),
+            )
         } else {
             RedactedLines()
         }
@@ -1132,7 +1172,7 @@ private fun PalmistryDisclosure(modifier: Modifier = Modifier) {
         Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = "Palmistry is an interpretive tradition, not a measurement. This reading " +
-                "was written by Orbitara's AI from your photo. It says nothing about health, " +
+                "was written by Orbitara from your photo. It says nothing about health, " +
                 "illness or lifespan. For anything about your health, talk to a doctor.",
             style = TodayCaption,
             color = c.inkMuted,

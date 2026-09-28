@@ -11,7 +11,9 @@ data class TarotCard(
     val number: Int, // 0-21 for Major, 1-14 for Minor
     val shortMeaning: String,
     val detailedMeaning: String,
-    val reverseMeaning: String
+    val reverseMeaning: String,
+    val howToUseToday: String = "",
+    val questionToSitWith: String = "",
 )
 
 enum class TarotType { MAJOR, MINOR }
@@ -49,7 +51,35 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
         Triple("The World", "Cosmic completion, wholeness, evolutionary mastery, triumphant integration, and travel.", "Seeking personal closure, delayed milestones, shortcuts, or unfinished lessons.")
     )
 
+    val majorActions = listOf(
+        "Take one spontaneous, small step today that feels fresh rather than calculated." to "Where am I holding back out of habit rather than real necessity?",
+        "Start the project or task you have all the tools for right now." to "What resource do I already have that I am not actively using?",
+        "Spend ten quiet minutes in silence before making your biggest decision today." to "What is my quiet gut instinct saying underneath the chatter?",
+        "Nurture your physical environment or prepare a nourishing meal with full presence." to "How can I be kinder and more patient with my own process today?",
+        "Set a clear boundary or bring order to one messy corner or schedule." to "Where in my life is structure an act of care rather than control?",
+        "Consult a proven mentor, book, or grounded tradition before improvising." to "Which core value is guiding my current choices?",
+        "Make one conscious choice that aligns directly with your deeper values." to "Am I choosing from harmony and mutual respect, or convenience?",
+        "Focus entirely on one single objective today and eliminate minor distractions." to "Where is disciplined focus needed most in my life right now?",
+        "Respond with calm gentleness where you would normally feel reactive." to "How can quiet patience accomplish more than force today?",
+        "Take a walk alone or turn off your phone for an hour tonight to reflect." to "What truth becomes clear only when everything else goes quiet?",
+        "Accept today's unexpected shifts with curiosity rather than resistance." to "What lesson is this recurring cycle inviting me to finally understand?",
+        "Be completely honest and fair in one difficult conversation or financial matter." to "Am I looking at this situation with objective clarity and self-accountability?",
+        "Step back from pushing an outcome and view the problem from the opposite angle." to "What happens if I stop trying to control this and simply observe?",
+        "Clear out one physical, digital, or emotional thing you have outgrown." to "What chapter am I ready to peacefully close so something new can begin?",
+        "Practice moderation in your speech, spending, and energy expenditure today." to "Where is balance needed between what I give and what I keep for myself?",
+        "Notice a compulsive habit today without judgment, and choose one conscious pause." to "What belief or attachment is keeping me feeling stuck or restricted?",
+        "Embrace a sudden change as clearing the way for a more honest foundation." to "What outdated assumption is ready to be completely dismantled?",
+        "Do one hopeful, generous act that restores your sense of peace and optimism." to "What gives me quiet faith when things feel uncertain?",
+        "Pay close attention to your gut feelings; delay signing until clarity arrives." to "What subconscious fear might be clouding my perception right now?",
+        "Celebrate a small win openly and share your warmth with someone nearby." to "Where can I bring more honest joy and lightness into my day?",
+        "Forgive yourself for a past misstep and answer the calling to start fresh." to "What is my higher self asking me to step up and claim?",
+        "Acknowledge a completed cycle or project with genuine gratitude today." to "How has this past journey shaped the person I am today?",
+    )
+
     majorArcana.forEachIndexed { index, data ->
+        val guidance = majorActions.getOrElse(index) {
+            "Act with conscious clarity today." to "What lesson is present for me today?"
+        }
         add(TarotCard(
             id = "major_$index",
             name = data.first,
@@ -58,7 +88,9 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
             number = index,
             shortMeaning = data.second.split(",").first(),
             detailedMeaning = data.second,
-            reverseMeaning = data.third
+            reverseMeaning = data.third,
+            howToUseToday = guidance.first,
+            questionToSitWith = guidance.second,
         ))
     }
 
@@ -138,6 +170,72 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
         Pair("Enterprise mastery, financial abundance, worldly authority, security, and provider.", "Greed, financial corruption, material arrogance, or stubborn authoritarianism.")
     )
 
+    val minorActions: Map<Pair<TarotSuit, Int>, Pair<String, String>> = mapOf(
+        // ── Wands ──
+        (TarotSuit.WANDS to 1) to ("Channel fresh creative energy into one bold beginning." to "What idea genuinely lights me up right now?"),
+        (TarotSuit.WANDS to 2) to ("Plan your next move with a long-term perspective." to "Where is fear of the unknown keeping me too small?"),
+        (TarotSuit.WANDS to 3) to ("Keep momentum steady while waiting for recent efforts to mature." to "What signs of progress can I celebrate today?"),
+        (TarotSuit.WANDS to 4) to ("Celebrate harmony at home or with close friends tonight." to "Who creates a sense of safe belonging for me?"),
+        (TarotSuit.WANDS to 5) to ("Pick your battles carefully and stay grounded in disputes." to "Is this conflict worth my energy or better walked away from?"),
+        (TarotSuit.WANDS to 6) to ("Acknowledge your progress with healthy confidence." to "Can I receive genuine recognition without defensiveness?"),
+        (TarotSuit.WANDS to 7) to ("Stand up calmly for your boundaries without aggression." to "What core principle is non-negotiable for me today?"),
+        (TarotSuit.WANDS to 8) to ("Act swiftly on clear news and clear out lingering messages." to "Where is prompt action needed to clear the path?"),
+        (TarotSuit.WANDS to 9) to ("Draw on your quiet resilience; you are closer than you feel." to "How can I protect my energy while finishing this stretch?"),
+        (TarotSuit.WANDS to 10) to ("Delegate or drop one unnecessary responsibility today." to "What heavy expectation am I carrying that isn't mine?"),
+        (TarotSuit.WANDS to 11) to ("Explore a playful new curiosity with an open mind." to "What would I try if I wasn't worried about looking clumsy?"),
+        (TarotSuit.WANDS to 12) to ("Direct your drive toward one tangible target without rushing." to "Is my enthusiasm focused, or scattered across too much?"),
+        (TarotSuit.WANDS to 13) to ("Lead with vibrant warmth and unapologetic self-trust." to "How can I radiate confidence without seeking external approval?"),
+        (TarotSuit.WANDS to 14) to ("Take decisive, visionary responsibility for your path." to "What does principled leadership look like in my daily routine?"),
+
+        // ── Cups ──
+        (TarotSuit.CUPS to 1) to ("Open your heart to fresh compassion and emotional renewal." to "Where can I bring more tenderness to myself or others?"),
+        (TarotSuit.CUPS to 2) to ("Share an honest, vulnerable conversation with someone you trust." to "Where is mutual understanding ready to deepen?"),
+        (TarotSuit.CUPS to 3) to ("Gather, laugh, or connect with community and friends." to "How can I share joy with the people in my circle today?"),
+        (TarotSuit.CUPS to 4) to ("Notice the quiet gifts right in front of you that you've overlooked." to "What blessing am I ignoring while focusing on what's missing?"),
+        (TarotSuit.CUPS to 5) to ("Acknowledge feelings of loss, then turn toward what remains." to "What remaining goodness is waiting for my attention?"),
+        (TarotSuit.CUPS to 6) to ("Reconnect with a sweet memory or an old friend who feels like home." to "What childhood innocence or joy is ready to return?"),
+        (TarotSuit.CUPS to 7) to ("Ground your daydreams in one real, practical choice." to "Which option actually aligns with my reality, not just fantasy?"),
+        (TarotSuit.CUPS to 8) to ("Walk away with dignity from what has served its time." to "What am I continuing to hold onto simply out of familiarity?"),
+        (TarotSuit.CUPS to 9) to ("Allow yourself to savor a moment of genuine satisfaction." to "What quiet wish has already come true in my life?"),
+        (TarotSuit.CUPS to 10) to ("Cherish the simple peace of home, family, or lasting bonds." to "Where do I feel deeply anchored and emotionally secure?"),
+        (TarotSuit.CUPS to 11) to ("Listen closely to an intuitive whisper or gentle prompt." to "What is my heart quietly trying to tell me today?"),
+        (TarotSuit.CUPS to 12) to ("Follow an authentic romantic or creative impulse." to "How can I express what I truly feel without pretense?"),
+        (TarotSuit.CUPS to 13) to ("Honor your deep empathy while keeping healthy emotional bounds." to "Am I holding emotional space for others at my own expense?"),
+        (TarotSuit.CUPS to 14) to ("Respond to emotional turbulence with steady, compassionate calm." to "How can I anchor peace in the room when others feel ungrounded?"),
+
+        // ── Swords ──
+        (TarotSuit.SWORDS to 1) to ("Cut through confusion with one clear, decisive truth." to "What fact am I avoiding that would set me free if faced?"),
+        (TarotSuit.SWORDS to 2) to ("Weigh opposing views calmly, then break indecision." to "What am I afraid of deciding right now?"),
+        (TarotSuit.SWORDS to 3) to ("Give yourself permission to grieve and begin healing." to "How can I treat my tender spots with gentle care today?"),
+        (TarotSuit.SWORDS to 4) to ("Step back into mental stillness and protect quiet rest." to "Where is stepping back the most constructive thing to do?"),
+        (TarotSuit.SWORDS to 5) to ("Walk away from petty arguments; winning an ego battle costs too much." to "Would I rather be right, or would I rather have peace?"),
+        (TarotSuit.SWORDS to 6) to ("Trust that calmer waters lie ahead as you transition." to "What emotional baggage can I leave behind on this crossing?"),
+        (TarotSuit.SWORDS to 7) to ("Act with discretion and keep your plans private for now." to "Where do I need to be more strategic and observant?"),
+        (TarotSuit.SWORDS to 8) to ("Recognize that the mental walls keeping you trapped are self-made." to "What limiting story about myself am I ready to stop believing?"),
+        (TarotSuit.SWORDS to 9) to ("Turn on the light: discuss anxious worries with someone grounded." to "Is this dread based on actual facts or night-time fear?"),
+        (TarotSuit.SWORDS to 10) to ("Accept that a difficult phase is over; dawn is arriving." to "What ending can I finally surrender to so new life can grow?"),
+        (TarotSuit.SWORDS to 11) to ("Ask thoughtful questions and observe without jumping to conclusions." to "What can I learn by simply watching and listening today?"),
+        (TarotSuit.SWORDS to 12) to ("Speak up clearly and courageously for what is true." to "Am I being direct, or am I letting frustration make me sharp?"),
+        (TarotSuit.SWORDS to 13) to ("Discern facts from feelings with fair, clear boundaries." to "Where is clean honesty needed without unnecessary harshness?"),
+        (TarotSuit.SWORDS to 14) to ("Make a principled decision based on logic, ethics, and clarity." to "What is the most fair and objective path forward here?"),
+
+        // ── Pentacles ──
+        (TarotSuit.PENTACLES to 1) to ("Take a practical step toward financial or physical well-being." to "What realistic seed can I plant today for long-term security?"),
+        (TarotSuit.PENTACLES to 2) to ("Stay adaptable with priorities; keep your daily schedule flexible." to "Which balls in the air need to be caught, and which can pause?"),
+        (TarotSuit.PENTACLES to 3) to ("Work collaboratively and respect the skills of teammates." to "How does pooled craftsmanship elevate what I build today?"),
+        (TarotSuit.PENTACLES to 4) to ("Hold healthy financial boundaries without falling into scarcity fear." to "Am I saving out of wisdom, or clinging out of fear?"),
+        (TarotSuit.PENTACLES to 5) to ("Reach out for support if you need it; you are not alone." to "Where is shelter or warmth available that I haven't asked for?"),
+        (TarotSuit.PENTACLES to 6) to ("Give or receive help with grace, fairness, and mutual dignity." to "How can I practice generous reciprocity in my interactions?"),
+        (TarotSuit.PENTACLES to 7) to ("Evaluate your progress with patience; real growth takes time." to "Can I trust the slow, quiet harvest of my daily efforts?"),
+        (TarotSuit.PENTACLES to 8) to ("Dedicate focused craftsmanship to your work without cutting corners." to "Where does disciplined daily practice bring quiet mastery?"),
+        (TarotSuit.PENTACLES to 9) to ("Enjoy the self-reliant fruits of your honest labor in comfort." to "What independence have I built that deserves quiet appreciation?"),
+        (TarotSuit.PENTACLES to 10) to ("Invest in lasting family foundations and long-term security." to "What legacy of stability and care am I contributing to?"),
+        (TarotSuit.PENTACLES to 11) to ("Study a new practical skill or review your personal accounts." to "What useful lesson is waiting for me in the physical realm?"),
+        (TarotSuit.PENTACLES to 12) to ("Show up reliably and complete the methodical tasks on your desk." to "Where does steady persistence beat fast shortcuts today?"),
+        (TarotSuit.PENTACLES to 13) to ("Create a grounded, comfortable, and nurturing physical space." to "How can I care for my physical body with simple luxury today?"),
+        (TarotSuit.PENTACLES to 14) to ("Manage resources with generous authority and reliable stewardship." to "Where can my stability provide a foundation for others to thrive?")
+    )
+
     val minorSuits = listOf(
         Triple(TarotSuit.WANDS, "Wands", wandsData),
         Triple(TarotSuit.CUPS, "Cups", cupsData),
@@ -159,6 +257,10 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
                 else -> "$num of $suitName"
             }
 
+            val guidance = minorActions[suit to num] ?: (
+                "Act with mindful care in this area today." to "What is this moment calling for?"
+            )
+
             add(TarotCard(
                 id = "${suit.name.lowercase()}_$num",
                 name = cardName,
@@ -167,7 +269,9 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
                 number = num,
                 shortMeaning = upright.split(",").first(),
                 detailedMeaning = upright,
-                reverseMeaning = reversed
+                reverseMeaning = reversed,
+                howToUseToday = guidance.first,
+                questionToSitWith = guidance.second,
             ))
         }
     }

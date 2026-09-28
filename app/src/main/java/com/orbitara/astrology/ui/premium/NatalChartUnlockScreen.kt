@@ -259,6 +259,63 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                     color = tc.inkSecondary
                 )
 
+                // Three real computed facts from the reader's chart as the hook
+                val natalFacts = remember(cachedChart) {
+                    val c = cachedChart ?: return@remember emptyList()
+                    buildList {
+                        if (c.sunSign.isNotBlank()) {
+                            val sunHouse = c.getPlanet("Sun")?.house
+                            val houseText = if (sunHouse != null && sunHouse > 0) " in house $sunHouse" else ""
+                            add("Sun in ${c.sunSign}$houseText: your core vitality, purpose and identity")
+                        }
+                        if (c.moonSign.isNotBlank()) {
+                            val moonHouse = c.getPlanet("Moon")?.house
+                            val houseText = if (moonHouse != null && moonHouse > 0) " in house $moonHouse" else ""
+                            add("Moon in ${c.moonSign}$houseText: your emotional instinct and inner sanctuary")
+                        }
+                        if (c.ascendant.isNotBlank()) {
+                            add("Ascendant at ${c.ascendant}: your natural presence and how you meet new beginnings")
+                        } else {
+                            val jup = c.getPlanet("Jupiter")
+                            if (jup != null && jup.rasiName.isNotBlank()) {
+                                add("Jupiter in ${jup.rasiName}: where opportunities and personal growth expand naturally")
+                            }
+                        }
+                    }
+                }
+
+                if (natalFacts.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(tc.primaryFill.copy(alpha = 0.08f))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        TodayEyebrow("From your chart", color = tc.gold)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        natalFacts.take(3).forEach { fact ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Text(
+                                    text = "•",
+                                    style = TodayBody.copy(fontWeight = FontWeight.Bold),
+                                    color = tc.gold,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                )
+                                Text(
+                                    text = fact,
+                                    style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                                    color = tc.ink,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (poster != null) {
                     Spacer(modifier = Modifier.height(22.dp))
                     Row(
