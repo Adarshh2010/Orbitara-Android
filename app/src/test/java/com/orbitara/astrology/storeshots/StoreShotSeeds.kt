@@ -82,16 +82,16 @@ object StoreShotSeeds {
     }
 
     fun conversation() {
-        val q = "How can I stop spending money impulsively?"
-        val a = "Your Moon sits in Sagittarius: you feel things big, so a good mood can turn into a full cart.\n\n" +
-            "Tonight the Moon crosses Aries, your house of money, so the urge will feel louder than usual.\n\n" +
-            "Try this: add it to the cart, close the app, sleep on it. If you still want it tomorrow, it was never an impulse."
+        val q = System.getProperty("storeshots.question") ?: "Will I ever get over my ex?"
+        val a = "Yes, and you are closer than it feels. Your Moon in Sagittarius heals by moving: new places, new people, new plans.\n\n" +
+            "Venus turns retrograde on 3 October, which often brings an ex back to mind. Treat it as a review, not a sign to reach out.\n\n" +
+            "Try this: write the message you want to send, then keep it in your journal instead."
         val history = mapOf(
             "Astrology" to listOf(
                 ChatMessage(id = "u1", sender = "user", text = q),
                 ChatMessage(
                     id = "c1", sender = "cosmos", text = a,
-                    followUps = listOf("When is a good week for a big purchase?", "What is my money strength?"),
+                    followUps = listOf("Is my ex thinking about me?", "When will I meet someone new?"),
                 ),
             )
         )
