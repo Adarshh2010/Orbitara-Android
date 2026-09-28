@@ -437,7 +437,7 @@ fun OrbitaraQuestionChip(
 @Composable
 fun OrbitaraReadingReceipt(
     placements: List<String>,
-    calculationSource: String = "Swiss Ephemeris • Lahiri Ayanamsa",
+    calculationSource: String = "Calculated by Orbitara",
     modifier: Modifier = Modifier,
     initiallyExpanded: Boolean = false
 ) {

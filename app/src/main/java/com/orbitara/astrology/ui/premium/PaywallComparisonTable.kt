@@ -64,7 +64,7 @@ data class ComparisonFeature(
  *  - Deep Reading: SubscriptionManager.isDeepAnalysisActive / the Ask header toggle.
  *  - Pause: AskViewModel.validateSubmit cooldown, free users only.
  *  - Intimacy: RecommendedQuestions.INTIMACY isPremiumOnly, Explore "Intimacy".
- *  - Houses: ProfileScreen / DimensionalAstrolabe lock houses above 5.
+ *  - Chart: ui/natal/ChartAccess opens Sun, Moon, Mercury, Venus and houses 1-4 free.
  *  - Palm reading: /palmistry answers 403 without Pro.
  *  - Numerology: Explore opens Soul Metrics only for Pro.
  *  - Tarot: TarotScreen's three-card spread.
@@ -103,10 +103,10 @@ val PAYWALL_COMPARISON_FEATURES = listOf(
         isFreeSupported = false
     ),
     ComparisonFeature(
-        title = "Your twelve houses",
-        description = "Every house of your birth chart, read in full.",
-        freeTier = "First five",
-        proTier = "All twelve",
+        title = "Your whole birth chart",
+        description = "Every planet and all twelve houses, read in full.",
+        freeTier = "4 planets, 4 houses",
+        proTier = "Everything",
         isFreeSupported = true
     ),
     ComparisonFeature(

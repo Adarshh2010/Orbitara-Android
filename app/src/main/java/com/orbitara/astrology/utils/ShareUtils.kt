@@ -13,6 +13,8 @@ import com.orbitara.astrology.data.KundaliChartLayout
 import com.orbitara.astrology.data.ReferralManager
 import com.orbitara.astrology.data.ascendantLongitudeOrNull
 import com.orbitara.astrology.data.plottableBodies
+import com.orbitara.astrology.data.birthDateOrNull
+import com.orbitara.astrology.data.westernView
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
@@ -266,17 +268,22 @@ object ShareUtils {
 
         val centerY = 900f
         val radius = 400f
+        // The wheel and its big three read the same zodiac as the app's wheel.
+        val shown = if (style == "vedic") chart else chart.westernView(
+            runCatching { com.orbitara.astrology.data.UserManager.loadProfile(context)?.birthDateOrNull() }.getOrNull()
+        )
         if (style == "vedic") {
             drawVedicSquare(canvas, chart, CARD_W / 2f, centerY, radius)
         } else {
-            drawCosmicWheel(canvas, chart, CARD_W / 2f, centerY, radius)
+            val layout = NatalWheelRenderer.layout(shown, CARD_W / 2f, centerY, radius / 1.12f)
+            NatalWheelRenderer.draw(canvas, layout, NatalWheelRenderer.Colors.dark())
         }
 
         // The big three — the part people actually screenshot.
         val bigThree = listOf(
-            "☉ Sun" to chart.sunSign,
-            "☽ Moon" to chart.moonSign,
-            "↑ Rising" to chart.ascendant,
+            "☉ Sun" to shown.sunSign,
+            "☽ Moon" to shown.moonSign,
+            "↑ Rising" to shown.ascendant,
         )
         val labelPaint = Paint().apply {
             color = Color.parseColor(MUTED)

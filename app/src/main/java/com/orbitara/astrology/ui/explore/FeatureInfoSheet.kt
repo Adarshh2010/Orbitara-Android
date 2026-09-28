@@ -53,8 +53,8 @@ object ExploreFeatureCatalog {
         eyebrow = "Your chart",
         icon = Icons.Rounded.DonutLarge,
         accentColor = Color(0xFFC8A96E),
-        summary = "Where the planets were at the minute and place you were born, drawn as a Vedic (sidereal) chart.",
-        astrologicalSignificance = "Calculated in the sidereal zodiac with the Lahiri ayanamsa. It shows your ascendant (lagna), your Moon sign, the twelve houses and the angles between planets.",
+        summary = "Where the planets were at the minute and place you were born, drawn as a wheel and a North Indian chart.",
+        astrologicalSignificance = "It shows your ascendant (lagna), your Moon sign, the twelve houses and the angles between planets.",
         howToUse = "Switch between the round wheel and the North Indian square chart. Tap a planet or a house to read about it.",
         actionLabel = "Open your chart"
     )

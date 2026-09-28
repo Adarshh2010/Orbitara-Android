@@ -122,7 +122,7 @@ object ReportValidator {
     fun verifyLayout(doc: ReportDocument, pages: List<LaidOutPage>): Result {
         val findings = mutableListOf<Finding>()
         val placed = pages.sumOf { it.placements.size }
-        val submitted = doc.toBlocks().count { it !is Block.PageBreak && it !is Block.Space }
+        val submitted = doc.toBlocks().count { it !is Block.PageBreak && it !is Block.SoftPageBreak && it !is Block.Space }
         if (placed < submitted) {
             findings.add(Finding(
                 Severity.BLOCKER, null,

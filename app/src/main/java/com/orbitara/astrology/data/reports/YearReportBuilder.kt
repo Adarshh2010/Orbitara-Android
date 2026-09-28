@@ -191,11 +191,11 @@ object YearReportBuilder {
                 plates = listOf(sunKey),
                 stats = stats,
             ),
-            frameNote = "Western (tropical) zodiac. Every date and sign in this report was " +
-                "calculated from the positions of the planets; none was written by hand.",
+            frameNote = "Every date and sign in this report was calculated from the real positions " +
+                "of the planets; none was written by hand.",
             provenance = listOf(
                 "Planet positions, sign changes, retrograde dates, New and Full Moons and eclipses " +
-                    "were calculated by Orbitara's own ephemeris for 2027 in the Western zodiac.",
+                    "were calculated by Orbitara's own ephemeris for 2027.",
                 if (facts.houseBasis == "rising")
                     "Houses are counted from your rising sign, found from your birth time and place."
                 else

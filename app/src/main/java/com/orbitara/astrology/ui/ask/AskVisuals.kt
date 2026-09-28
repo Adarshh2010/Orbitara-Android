@@ -809,7 +809,7 @@ internal fun AskReadingReceipt(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "Planet positions computed on your phone from JPL/Standish orbital elements, sidereal (Lahiri).",
+                    text = "Planet positions computed on your phone from published orbital elements.",
                     style = AskSans.copy(fontSize = 11.sp, lineHeight = 15.sp),
                     color = a.inkMuted,
                 )
@@ -824,7 +824,7 @@ internal fun AskReadingReceipt(
                             appendLine(basis.label)
                             basis.evidence.forEach { appendLine("- ${it.title}: ${it.detail}") }
                             basis.limitation?.takeIf { it.isNotBlank() }?.let { appendLine(it) }
-                            append("Computed from JPL/Standish orbital elements, sidereal (Lahiri).")
+                            append("Computed from published orbital elements.")
                         }
                         onShareBasis(shareText)
                     },

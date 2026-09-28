@@ -189,12 +189,6 @@ fun ZodiacDetailSheet(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
-                Text(
-                    text = "Western signs follow the seasons (the tropical zodiac). Your Vedic chart uses the sidereal zodiac, so it can show the sign before this one.",
-                    style = TodayCaption,
-                    color = c.inkMuted,
-                )
             }
 
             // Fixed floating action button docked perfectly above the BottomNavBar

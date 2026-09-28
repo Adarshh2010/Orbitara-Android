@@ -25,7 +25,7 @@ const purchaseService = require('./purchaseService');
  * A cached report is returned for free and never regenerated.
  */
 
-const KINDS = ['year2027', 'compatibility'];
+const KINDS = ['year2027', 'compatibility', 'natal'];
 const COLLECTION = 'reportWriting';
 const UNLOCKS = 'compatibilityUnlocks';
 
@@ -69,7 +69,10 @@ const MAX_FACTS_CHARS = 60_000;
 const SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio',
   'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
 const BODIES = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus',
-  'Neptune', 'Pluto', 'Rising', 'Ascendant', 'Chiron', 'North Node', 'South Node'];
+  'Neptune', 'Pluto', 'Rising', 'Ascendant', 'Chiron', 'North Node', 'South Node', 'Rahu', 'Ketu'];
+/** Bodies a natal reading writes a chapter for, in reading order. */
+const NATAL_BODIES = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Rahu', 'Ketu',
+  'Uranus', 'Neptune', 'Pluto'];
 const ASPECTS = ['conjunct', 'conjunction', 'sextile', 'square', 'trine', 'opposite',
   'opposition', 'quincunx', 'inconjunct', 'semi-sextile'];
 const TONES = ['good', 'care', 'neutral'];
@@ -337,6 +340,61 @@ function validateCompatFacts(f) {
   };
 }
 
+/**
+ * The natal reading: the reader's own calculated chart. Signs are as the app computed them;
+ * houses are whole-sign from the rising sign and are null when the birth time is unknown.
+ */
+function validateNatalFacts(f) {
+  obj(f, 'facts');
+  const birthTimeKnown = f.birthTimeKnown === true;
+  const placements = list(f.placements, 'facts.placements', 13, (v, p) => {
+    obj(v, p);
+    const b = body(v.body, `${p}.body`);
+    if (!NATAL_BODIES.includes(b)) fail(`${p}.body`, 'is not a planet this reading covers');
+    const deg = v.degree === undefined || v.degree === null ? null : Number(v.degree);
+    if (deg !== null && (!Number.isFinite(deg) || deg < 0 || deg >= 30)) fail(`${p}.degree`, 'must be 0 to under 30');
+    return {
+      body: b,
+      sign: sign(v.sign, `${p}.sign`),
+      house: birthTimeKnown && v.house !== undefined && v.house !== null ? house(v.house, `${p}.house`) : null,
+      degree: deg === null ? null : Math.round(deg * 10) / 10,
+      retrograde: v.retrograde === true,
+      nakshatra: text(v.nakshatra, `${p}.nakshatra`, 30),
+    };
+  }, { min: 3 });
+  const seen = new Set();
+  placements.forEach((pl, i) => {
+    if (seen.has(pl.body)) fail(`facts.placements[${i}].body`, 'is listed twice');
+    seen.add(pl.body);
+  });
+  if (!seen.has('Sun')) fail('facts.placements', 'must include the Sun');
+
+  const elements = {};
+  const e = f.elements === undefined || f.elements === null ? {} : obj(f.elements, 'facts.elements');
+  for (const el of ELEMENTS) {
+    const c = e[el] === undefined ? 0 : Number(e[el]);
+    if (!Number.isInteger(c) || c < 0 || c > 20) fail(`facts.elements.${el}`, 'must be a count from 0 to 20');
+    elements[el] = c;
+  }
+  return {
+    name: text(f.name, 'facts.name', 60),
+    locale: locale(f.locale),
+    reader: readerFacts(f.reader),
+    birthTimeKnown,
+    rising: birthTimeKnown ? sign(f.rising, 'facts.rising', { nullable: true }) : null,
+    placements,
+    elements,
+    aspects: list(f.aspects, 'facts.aspects', 14, (v, p) => {
+      obj(v, p);
+      const aspect = typeof v.aspect === 'string' ? v.aspect.trim().toLowerCase() : '';
+      if (!ASPECTS.includes(aspect)) fail(`${p}.aspect`, 'is not a known aspect');
+      const orb = Number(v.orb);
+      if (!Number.isFinite(orb) || orb < 0 || orb > 12) fail(`${p}.orb`, 'must be a number from 0 to 12');
+      return { a: body(v.a, `${p}.a`), b: body(v.b, `${p}.b`), aspect, orb: Math.round(orb * 10) / 10 };
+    }),
+  };
+}
+
 /** Validates and normalises the client's facts. Throws FactsError on bad input. */
 function validateFacts(kind, facts) {
   if (!isPlainObject(facts)) throw new FactsError('facts must be an object');
@@ -345,6 +403,7 @@ function validateFacts(kind, facts) {
   if (size > MAX_FACTS_CHARS) throw new FactsError('facts are too large');
   if (kind === 'year2027') return validateYearFacts(facts);
   if (kind === 'compatibility') return validateCompatFacts(facts);
+  if (kind === 'natal') return validateNatalFacts(facts);
   throw new FactsError('unknown report kind');
 }
 
@@ -413,7 +472,12 @@ function voiceRules(kind, loc) {
     `- ${spellingRule(loc)}`,
     '',
     'EXAMPLES OF THE VOICE (for tone only; never reuse these sentences):',
-    ...(kind === 'compatibility'
+    ...(kind === 'natal'
+      ? [
+        '"Mars in your 6th house, the part of your chart about daily work and habits, is why an unfinished to-do list feels like an itch: you work best with a hard deadline and a clear finish line."',
+        '"With the Moon in Cancer you recharge at home, not out; the evening you cancel plans to cook something slow is not you being antisocial, it is you refilling."',
+      ]
+      : kind === 'compatibility'
       ? [
         '"Your Venus in Libra wants to be courted properly, and their Mars in Taurus is slow to start and hard to stop, which is why a long dinner may suit you two better than a spontaneous plan." (In the report, use the partner\'s name instead of "their".)',
         '"When one of you goes quiet, it is rarely a verdict; with Mercury in Scorpio it is usually the sound of someone choosing their words, so ask once, then wait."',
@@ -530,8 +594,72 @@ function compatParts() {
   ];
 }
 
+/** The natal reading in two parts, so each finishes well inside the time budget. */
+function natalParts(facts) {
+  const planet = (b) => ({
+    body: b,
+    title: '3 to 8 words: a vivid, specific title for this placement in their life',
+    essence: `${w(70)}: what this placement means for them, translating the planet, sign${facts.birthTimeKnown ? ', house' : ''} and nakshatra in plain words`,
+    inLife: `${w(90)}: exactly how it shows up in their real life: at work, in love, with money, at home, in their habits, with concrete scenes`,
+    gift: 'their strength from this placement, about 25 words',
+    watch: 'the pattern to watch for, kindly and honestly, about 25 words',
+    move: 'one concrete thing to do that works with this placement, about 20 words',
+  });
+  const bodies = facts.placements.map((p) => p.body);
+  const firstHalf = bodies.filter((b) => ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars'].includes(b));
+  const secondHalf = bodies.filter((b) => !firstHalf.includes(b));
+  const rules = [
+    'Each planet object is about that planet only, as listed in "placements" (sign, house when present, degree, retrograde, nakshatra). Name the sign in the essence. When a house is present, name it and what that house governs. When the nakshatra is given, weave in one line on what it adds, translated.',
+    'If a planet is retrograde, explain in one sentence what that means for how the energy is expressed (turned inward, revisited, slower to show), never as bad luck.',
+    'Use aspects from "aspects" that involve the planet when they sharpen the reading; name the other planet and the aspect in plain words.',
+    'Every planet must read differently: vary openings, rhythm and images. No two titles share a pattern.',
+  ].join('\n');
+  return [
+    {
+      key: 'overview',
+      maxTokens: 3400,
+      template: {
+        openingTitle: '5 to 9 words: the title of their whole chart',
+        opening: [`paragraph 1, ${w(120)}`, `paragraph 2, ${w(120)}`, `paragraph 3, ${w(110)}`],
+        bigThree: `${w(170)}: how their Sun, Moon${facts.rising ? ' and rising sign' : ''} work together as one person`,
+        elements: `${w(110)}: what their balance of Fire, Earth, Air and Water feels like day to day`,
+        strengths: [1, 2, 3].map(() => ({ title: '3 to 6 words', body: w(55) })),
+        growth: [1, 2, 3].map(() => ({ title: '3 to 6 words', body: w(55) })),
+        love: `${w(140)}: how they love and what they need, from Venus, Moon${facts.birthTimeKnown ? ' and the 7th house' : ''}`,
+        work: `${w(140)}: work and vocation, from Sun, Saturn, Mars${facts.birthTimeKnown ? ' and the 10th and 6th houses' : ''}`,
+        money: `${w(110)}: money habits and security${facts.birthTimeKnown ? ', from the 2nd house' : ''}, Venus and Jupiter; habits, not investments`,
+        planets: firstHalf.map(planet),
+      },
+      instructions: [
+        'Write the opening, the overview chapters and the first planets of their birth chart reading.',
+        'opening: paragraph 1 is the big picture of who they are from the strongest facts in the chart; paragraph 2 is the central tension or gift that runs through the chart; paragraph 3 is how to use this reading.',
+        'strengths are three different gifts of the chart; growth are three different growing edges, each grounded in named placements.',
+        rules,
+      ].join('\n'),
+    },
+    {
+      key: 'planets',
+      maxTokens: 3600,
+      template: {
+        planets: secondHalf.map(planet),
+        letter: `${w(170)}: a closing letter to them by first name, from someone who has read their whole chart; warm and specific; it ends with one line for them to keep`,
+      },
+      instructions: [
+        'Write the remaining planets of their birth chart reading and the closing letter.',
+        'Rahu and Ketu, when present, are the lunar nodes: Rahu is where life pulls them to grow, Ketu is what already comes easily and can be let go of. Explain them plainly.',
+        'Uranus, Neptune and Pluto move slowly and are shared by everyone born within a few years; read them mainly through their house when a house is present, and keep them shorter.',
+        rules,
+      ].join('\n'),
+    },
+  ];
+}
+
 function nullNotes(kind, facts) {
   const notes = [];
+  if (kind === 'natal') {
+    if (!facts.birthTimeKnown) notes.push('Their birth time is not known: there are no houses and no rising sign. Never mention a house number, a rising sign or an ascendant. Read each planet through its sign and nakshatra only.');
+    return notes;
+  }
   if (kind === 'year2027') {
     if (!facts.natal.moon) notes.push('Their Moon sign is not known (null): do not mention a Moon sign for them at all.');
     if (!facts.natal.rising) notes.push('Their rising sign is not known (null): do not mention a rising sign or ascendant. Houses here are solar houses, counted from their Sun sign.');
@@ -560,7 +688,13 @@ function readerNotes(facts) {
 
 /** The two messages for one part. The facts only ever travel in the user message, fenced as data. */
 function buildPrompt(kind, facts, part) {
-  const context = kind === 'year2027'
+  const context = kind === 'natal'
+    ? [
+      'THIS REPORT: their personal birth chart reading, a keepsake they will reread for years. Every sign, house, degree and nakshatra in the data was calculated from their exact birth details.',
+      'Do not mention which zodiac system or calculation method is used; just read the chart.',
+      facts.birthTimeKnown ? 'Houses are whole-sign houses counted from their rising sign.' : '',
+    ].filter(Boolean)
+    : kind === 'year2027'
     ? [
       'THIS REPORT: "Your 2027", a personal year-ahead report in the Western (tropical) zodiac.',
       facts.houseBasis === 'rising'
@@ -600,7 +734,8 @@ function buildPrompt(kind, facts, part) {
   return { system, user };
 }
 
-function partsFor(kind) {
+function partsFor(kind, facts) {
+  if (kind === 'natal') return natalParts(facts);
   return kind === 'year2027' ? yearParts() : compatParts();
 }
 
@@ -652,6 +787,15 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** What the sanitiser must know about the facts: whose Moon and rising are unknown. */
 function sanitiseContext(kind, facts) {
+  if (kind === 'natal') {
+    const moon = facts.placements.find((p) => p.body === 'Moon');
+    return {
+      moonOwners: [],
+      allowedMoonSigns: moon ? [moon.sign] : [],
+      anyMoonNull: !moon,
+      risingNull: !facts.rising,
+    };
+  }
   if (kind === 'year2027') {
     const owners = facts.natal.moon ? [] : ['your', ...(facts.name ? [`${facts.name}'s`] : [])];
     return {
@@ -823,6 +967,18 @@ const COMPAT_SPEC = O({
   letter: S(170),
 });
 
+const NATAL_PLANET_SPEC = O({ title: T(8), essence: S(70), inLife: S(90), gift: S(25, false), watch: S(25, false), move: S(20, false) });
+const NATAL_SPEC = O({
+  openingTitle: T(9),
+  opening: A(3, S(120)),
+  bigThree: S(170),
+  elements: S(110),
+  strengths: A(3, O({ title: T(6), body: S(55) })),
+  growth: A(3, O({ title: T(6), body: S(55) })),
+  love: S(140), work: S(140), money: S(110),
+  letter: S(170),
+});
+
 function isEmpty(v) {
   if (typeof v === 'string') return !v;
   if (Array.isArray(v)) return v.every(isEmpty);
@@ -869,6 +1025,20 @@ function unwrap(part, keys) {
  * always exactly 12.
  */
 function mergeParts(kind, parts, ctx) {
+  if (kind === 'natal') {
+    const overview = unwrap(parts.overview, ['openingTitle', 'opening', 'bigThree']);
+    const second = unwrap(parts.planets, ['planets', 'letter']);
+    const base = coerce({ ...overview, letter: second.letter }, NATAL_SPEC, ctx);
+    const planets = {};
+    [overview.planets, second.planets].forEach((arr) => {
+      (Array.isArray(arr) ? arr : []).forEach((pl) => {
+        if (!isPlainObject(pl)) return;
+        const b = BODIES.find((x) => typeof pl.body === 'string' && x.toLowerCase() === pl.body.trim().toLowerCase());
+        if (b && !planets[b]) planets[b] = coerce(pl, NATAL_PLANET_SPEC, ctx);
+      });
+    });
+    return { ...base, planets };
+  }
   if (kind === 'year2027') {
     const main = unwrap(parts.main, Object.keys(YEAR_SPEC.fields));
     const base = coerce(main, YEAR_SPEC, ctx);
@@ -936,7 +1106,9 @@ async function recordCallSpend(uid, prompt, text, usage) {
 /** One part: a call, and one retry if it fails, within the request's time budget. */
 async function runPart({ uid, kind, facts, part, deadline }) {
   const prompt = buildPrompt(kind, facts, part);
-  const accepts = part.key.startsWith('months')
+  const accepts = kind === 'natal'
+    ? (v) => isPlainObject(v) && (Array.isArray(unwrap(v, ['planets']).planets) || 'openingTitle' in unwrap(v, ['openingTitle']))
+    : part.key.startsWith('months')
     ? (v) => monthsIn(v).some(isPlainObject)
     : (v) => Object.keys(part.template).some((k) => k in unwrap(v, Object.keys(part.template)));
   let lastError = null;
@@ -970,7 +1142,7 @@ class GenerationError extends Error {}
  */
 async function writeReport({ uid, kind, version, id, facts, savedParts = {} }) {
   const deadline = Date.now() + REQUEST_BUDGET_MS;
-  const parts = partsFor(kind);
+  const parts = partsFor(kind, facts);
   const results = { ...savedParts };
   const pending = parts.filter((p) => !isPlainObject(results[p.key]));
   const settled = await Promise.allSettled(pending.map((part) => runPart({ uid, kind, facts, part, deadline })));
@@ -1080,6 +1252,8 @@ async function handleReportWriting({ uid, body }) {
     if (kind === 'year2027') {
       const snap = await userRef.get();
       unlocked = snap.exists && (snap.data() || {}).forecast2027Unlocked === true;
+    } else if (kind === 'natal') {
+      unlocked = (await questionService.getAccountState(uid)).natalChartUnlocked === true;
     } else {
       unlocked = (await userRef.collection(UNLOCKS).doc(coupleId).get()).exists;
     }
@@ -1093,7 +1267,12 @@ async function handleReportWriting({ uid, body }) {
   }
 
   let account = null;
-  if (kind === 'year2027') {
+  if (kind === 'natal') {
+    account = await questionService.getAccountState(uid);
+    if (account.natalChartUnlocked !== true) {
+      return { status: 402, body: { error: 'Your birth chart reading is not unlocked', account } };
+    }
+  } else if (kind === 'year2027') {
     account = await questionService.getAccountState(uid);
     if (account.forecast2027Unlocked !== true) {
       return { status: 402, body: { error: 'Your 2027 is not unlocked', account } };

@@ -603,7 +603,7 @@ fun CosmicWheel(
         // other would change either the kundali or every daily horoscope lookup.
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Sidereal · Lahiri ayanamsa (Vedic)",
+            text = "Tap a planet to read it",
             style = MaterialTheme.typography.labelSmall,
             color = LabelTertiary,
             textAlign = TextAlign.Center,

@@ -237,7 +237,7 @@ object CompatibilityPrintRenderer {
                     ),
                 ),
             ),
-            frameNote = "Western (tropical) zodiac.",
+            frameNote = "Calculated by Orbitara from both birth details.",
         )
 
     /**
