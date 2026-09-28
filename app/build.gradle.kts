@@ -270,6 +270,20 @@ android {
             // anywhere in a code path under test fails the test for a reason that has
             // nothing to do with the behaviour being asserted.
             isReturnDefaultValues = true
+            isIncludeAndroidResources = true
+            // Robolectric downloads its Android runtime from Maven Central at test time. That
+            // host rate-limits CI and cloud IPs, so a mirror can be supplied with
+            // -ProbolectricRepo=<url>; storeshots write wherever -PstoreshotsOut points.
+            val robolectricRepo = providers.gradleProperty("robolectricRepo")
+            val storeshotsOut = providers.gradleProperty("storeshotsOut")
+            all { test ->
+                robolectricRepo.orNull?.let { test.systemProperty("robolectric.dependency.repo.url", it) }
+                storeshotsOut.orNull?.let {
+                    test.systemProperty("storeshots.out", it)
+                    test.systemProperty("roborazzi.test.record", "true")
+                }
+                test.maxHeapSize = "4g"
+            }
         }
     }
 
@@ -333,6 +347,14 @@ dependencies {
   testImplementation("org.mockito:mockito-inline:5.2.0")
   testImplementation("org.mockito.kotlin:mockito-kotlin:5.1.0")
   testImplementation("androidx.arch.core:core-testing:2.2.0")
+
+  // Store screenshot capture (see src/test/.../storeshots). Renders the real composables on
+  // the JVM with Robolectric native graphics, so listing art never drifts from the shipped UI.
+  testImplementation("org.robolectric:robolectric:4.16")
+  testImplementation("io.github.takahirom.roborazzi:roborazzi:1.50.0")
+  testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.50.0")
+  testImplementation(composeBom)
+  testImplementation(libs.androidx.compose.ui.test.junit4)
 
   // Instrumented tests: jUnit rules and runners
   androidTestImplementation(libs.androidx.test.core)
