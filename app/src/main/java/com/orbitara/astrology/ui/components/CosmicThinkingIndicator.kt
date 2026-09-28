@@ -66,25 +66,15 @@ fun CosmicThinkingIndicator(modifier: Modifier = Modifier) {
         entrance.animateTo(1f, tween(400, easing = FastOutSlowInEasing))
     }
 
-    // Pen stroke line that extends and retracts slowly
-    val lineTransition = rememberInfiniteTransition(label = "penLine")
-    val lineFraction by lineTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "lineWidth"
-    )
-
-    val lineColor = OrbitaraTheme.colors.accentGold.copy(alpha = 0.35f)
-
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer { alpha = entrance.value.coerceIn(0f, 1f) },
+        horizontalArrangement = Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        AuthenticMoonLoader(size = 20.dp)
+        Spacer(modifier = Modifier.width(10.dp))
         AnimatedContent(
             targetState = phraseIndex,
             transitionSpec = {
@@ -98,24 +88,6 @@ fun CosmicThinkingIndicator(modifier: Modifier = Modifier) {
                 color = LabelSecondary,
                 fontSize = 14.sp,
                 letterSpacing = 0.15.sp,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        // Subtle extending pen line — like a hand drawing a mark
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth(0.35f)
-                .height(1.5.dp)
-        ) {
-            val lineEnd = size.width * lineFraction
-            drawLine(
-                color = lineColor,
-                start = Offset(0f, size.height / 2f),
-                end = Offset(lineEnd, size.height / 2f),
-                strokeWidth = size.height,
-                cap = StrokeCap.Round
             )
         }
     }

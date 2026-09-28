@@ -13,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -466,9 +468,13 @@ fun SoundSanctuaryScreen(
                             }
                         }
                         .padding(vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp)
+                    ) {
                         Text(
                             text = "${tone.hz} Hz",
                             style = TextStyle(
@@ -479,44 +485,85 @@ fun SoundSanctuaryScreen(
                             ),
                             color = if (isSelected) c.gold else c.ink,
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(3.dp))
                         Text(
                             text = tone.description,
                             style = TodayCaption,
                             color = c.inkSecondary,
+                            lineHeight = 18.sp,
                         )
                         androidx.compose.animation.AnimatedVisibility(
                             visible = isSelected && tone.benefits.isNotEmpty(),
                         ) {
-                            Column {
-                                Spacer(Modifier.height(6.dp))
+                            Column(modifier = Modifier.padding(top = 8.dp)) {
                                 tone.benefits.forEach { benefit ->
-                                    Text(
-                                        text = "• $benefit",
-                                        style = TodayCaption,
-                                        color = c.inkMuted,
-                                        lineHeight = 18.sp,
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(vertical = 2.dp),
+                                        verticalAlignment = Alignment.Top,
+                                    ) {
+                                        Text(
+                                            text = "•",
+                                            style = TodayCaption,
+                                            color = c.gold.copy(alpha = 0.7f),
+                                            modifier = Modifier.padding(end = 6.dp),
+                                        )
+                                        Text(
+                                            text = benefit,
+                                            style = TodayCaption,
+                                            color = c.inkMuted,
+                                            lineHeight = 18.sp,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                    when {
-                        isLocked -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lock,
-                                contentDescription = null,
-                                tint = c.inkMuted,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(text = "Pro", style = TodayCaption, color = c.inkMuted)
+                    Box(
+                        modifier = Modifier.padding(top = 2.dp),
+                        contentAlignment = Alignment.TopEnd,
+                    ) {
+                        when {
+                            isLocked -> Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(c.inkMuted.copy(alpha = 0.12f))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = null,
+                                    tint = c.inkMuted,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "Pro",
+                                    style = TodayCaption.copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = c.inkMuted
+                                )
+                            }
+                            isSelected -> {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(c.gold.copy(alpha = if (isPlaying) 0.18f else 0.10f))
+                                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = if (isPlaying) "Playing" else "Selected",
+                                        style = TodayCaption.copy(
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                        ),
+                                        color = c.gold,
+                                    )
+                                }
+                            }
                         }
-                        isSelected -> Text(
-                            text = if (isPlaying) "Playing" else "Selected",
-                            style = TodayCaption,
-                            color = c.gold,
-                        )
                     }
                 }
             }
@@ -542,7 +589,7 @@ fun SoundSanctuaryScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(140.dp))
         }
     }
 
