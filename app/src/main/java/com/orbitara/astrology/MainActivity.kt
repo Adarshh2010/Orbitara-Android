@@ -50,15 +50,25 @@ class MainActivity : ComponentActivity() {
 
         // A saved-state bundle from an older build can fail to unparcel. That used to be
         // handled by catching the failure and calling super.onCreate a second time, which
-        // Android does not support (the first call may already have attached fragments and
-        // the lifecycle). Instead the bundle is probed up front and dropped if unreadable,
-        // so super.onCreate runs exactly once.
+        // Android does not support. Instead, deeply inspect the bundle and its inner bundles
+        // to detect any BadParcelableException or ClassNotFoundException from older versions
+        // before passing to super.onCreate. If unreadable, pass null so the app launches fresh.
         val restorableState = savedInstanceState?.takeIf { bundle ->
-            runCatching { bundle.keySet().isNotEmpty() || bundle.isEmpty }
-                .onFailure { e ->
-                    android.util.Log.e("MainActivity", "Discarding unreadable saved state", e)
+            runCatching {
+                bundle.classLoader = classLoader
+                for (key in bundle.keySet()) {
+                    val value = bundle.get(key)
+                    if (value is android.os.Bundle) {
+                        value.classLoader = classLoader
+                        for (innerKey in value.keySet()) {
+                            value.get(innerKey)
+                        }
+                    }
                 }
-                .getOrDefault(false)
+                true
+            }.onFailure { e ->
+                android.util.Log.e("MainActivity", "Discarding unreadable/incompatible saved state", e)
+            }.getOrDefault(false)
         }
         super.onCreate(restorableState)
 
