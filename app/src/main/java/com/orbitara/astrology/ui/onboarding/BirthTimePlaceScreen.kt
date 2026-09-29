@@ -530,7 +530,7 @@ private fun CelestialLocationRadarCard(
                 lonDir
             )
         } else {
-            "Locating sidereal coordinates…"
+            "Finding your birthplace on the map…"
         }
     }
 

@@ -137,16 +137,14 @@ internal fun BigThreeRow(
     onOpenChart: (() -> Unit)? = null,
 ) {
     val c = rememberTodayColors()
-    // Not a link: the birth chart in Orbitara is the Vedic chart, whose signs differ from
-    // these for most people. Sending a reader from "Sun in Leo" to "Sun in Cancer" would
-    // read as an error, so the two stay separate and each says which system it uses.
+    // The birth chart wheel reads the same zodiac (see westernView), so these three always
+    // match the wheel and can link to it.
     val baseModifier = modifier.padding(horizontal = 20.dp)
     val clickModifier = if (onOpenChart != null) baseModifier.pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenChart) else baseModifier
     Column(clickModifier) {
         Spacer(Modifier.height(18.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Mark("Your big three") }
-            Mark("Western zodiac")
         }
         Row(
             modifier = Modifier

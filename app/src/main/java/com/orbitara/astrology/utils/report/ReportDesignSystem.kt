@@ -243,6 +243,21 @@ fun wrapText(text: String, paint: Paint, maxWidth: Float): List<String> {
     return out
 }
 
+/**
+ * [text] shortened with an ellipsis until it fits [maxWidth] under [paint].
+ *
+ * Every single-line label in the reports (eyebrows, table headers, running header, folio)
+ * goes through this. A single-line drawText never wraps, so an over-long label used to run
+ * over whatever sat to its right, or past the page edge.
+ */
+fun fitLine(text: String, paint: Paint, maxWidth: Float): String {
+    if (maxWidth <= 0f) return ""
+    if (paint.measureText(text) <= maxWidth) return text
+    var t = text
+    while (t.length > 1 && paint.measureText("${t.trimEnd()}…") > maxWidth) t = t.dropLast(1)
+    return "${t.trimEnd()}…"
+}
+
 /** Draw pre-wrapped [lines] from baseline-top [top], returning the y after the last line. */
 fun drawLines(
     canvas: Canvas,

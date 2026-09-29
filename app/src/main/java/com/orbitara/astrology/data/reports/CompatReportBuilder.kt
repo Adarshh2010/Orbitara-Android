@@ -157,10 +157,10 @@ object CompatReportBuilder {
                 plates = listOf(uSun.lowercase(), pSun.lowercase()),
                 stats = listOf(you to uSun, f.partner.name.ifBlank { "Partner" } to pSun, "Score" to "${f.score} / 100"),
             ),
-            frameNote = "Western (tropical) zodiac. Planet positions were calculated for each birth " +
-                "date; contacts between the two charts were measured, not guessed.",
+            frameNote = "Planet positions were calculated for each birth date; contacts between " +
+                "the two charts were measured, not guessed.",
             provenance = listOf(
-                "Both charts were calculated by Orbitara's ephemeris from the two birth dates, in the Western zodiac.",
+                "Both charts were calculated by Orbitara's ephemeris from the two birth dates.",
                 "Without birth times, positions are taken at midday. The Moon moves about 13 degrees a day, so a Moon " +
                     "sign is only named where it could not have changed sign during the birth day.",
                 "The score is the same Sun-sign score the app shows. Contacts between the charts use standard orbs.",

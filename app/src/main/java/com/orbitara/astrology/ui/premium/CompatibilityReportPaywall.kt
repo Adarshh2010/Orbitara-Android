@@ -853,38 +853,20 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                             else -> "Unlock the report"
                         }
 
-                        // The one primary action: solid ivory on dark, obsidian on light.
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(26.dp))
-                                .background(tc.primaryFill)
-                                .iosPressable {
-                                    if (busy || ready == null) return@iosPressable
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    if (canUseAllowance) {
-                                        // The server spends the allowance, once, for this couple.
-                                        unlockOnServer(afterPurchase = false)
-                                    } else {
-                                        billingManager?.purchaseCompatibilityReport()
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isProcessing) {
-                                CircularProgressIndicator(color = tc.primaryInk, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                            } else {
-                                Text(
-                                    text = unlockLabel,
-                                    style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
-                                    color = tc.primaryInk,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 20.dp)
-                                )
+                        PaywallCtaButton(
+                            text = unlockLabel,
+                            loading = isProcessing,
+                            onClick = {
+                                if (busy || ready == null) return@PaywallCtaButton
+                                haptic.play(HapticFeedbackType.Medium)
+                                if (canUseAllowance) {
+                                    // The server spends the allowance, once, for this couple.
+                                    unlockOnServer(afterPurchase = false)
+                                } else {
+                                    billingManager?.purchaseCompatibilityReport()
+                                }
                             }
-                        }
+                        )
 
                         Spacer(modifier = Modifier.height(10.dp))
 

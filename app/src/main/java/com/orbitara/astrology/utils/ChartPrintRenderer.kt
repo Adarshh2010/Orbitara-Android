@@ -11,6 +11,7 @@ import com.orbitara.astrology.data.NatalChartData
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.getPlanetSymbol
 import com.orbitara.astrology.data.parseBirthTimeTo24Hour
+import com.orbitara.astrology.data.westernView
 import java.io.File
 import java.io.FileOutputStream
 
@@ -106,6 +107,8 @@ data class PosterSpec(
      * used to commit — so the poster says so instead.
      */
     val hasExactBirthTime: Boolean = true,
+    /** The birth date, for the precession offset the wheel's seasonal zodiac needs. */
+    val birthLocalDate: java.time.LocalDate? = null,
 )
 
 /**
@@ -182,7 +185,7 @@ object ChartPrintRenderer {
      * Lands in `cacheDir/prints`, which `file_paths.xml` exposes to the FileProvider.
      * This is the staging copy; [downloadPdf] is what puts it in Downloads.
      */
-    fun exportPdf(context: Context, spec: PosterSpec): File? {
+    fun exportPdf(context: Context, spec: PosterSpec, reading: NatalReading? = null): File? {
         val document = PdfDocument()
         return try {
             val info = PdfDocument.PageInfo
@@ -197,21 +200,40 @@ object ChartPrintRenderer {
             )
             document.finishPage(page)
 
+            // The written reading follows the poster, on A4 pages in the same paper stock, so
+            // the file is one keepsake: the chart to frame, then what it means.
+            if (reading != null) {
+                val written = com.orbitara.astrology.utils.report.ReportPdfRenderer.appendTo(
+                    pdf = document,
+                    doc = reading.document,
+                    stock = spec.stock,
+                    page = com.orbitara.astrology.utils.report.ReportPage.A4,
+                    firstPageNumber = 2,
+                    minSections = com.orbitara.astrology.data.reports.NatalReportBuilder.MIN_SECTIONS,
+                    availableData = reading.availableData,
+                )
+                if (written == null) {
+                    android.util.Log.w("ChartPrintRenderer", "Natal reading failed its checks; poster only")
+                }
+            }
+
             val dir = File(context.cacheDir, "prints").apply { mkdirs() }
             val file = File(dir, "orbitara-natal-chart-${spec.size.name.lowercase()}.pdf")
             FileOutputStream(file).use { document.writeTo(it) }
             file
         } catch (e: Exception) {
-            // The caller can only tell the user "couldn't be rendered", so without this
-            // line a field report about a blank download would be undiagnosable. Realistic
-            // causes are a full cache partition and a cacheDir evicted between mkdirs and
-            // the write, neither of which is reproducible from the UI.
             android.util.Log.e("ChartPrintRenderer", "PDF export failed for ${spec.size.name}", e)
             null
         } finally {
             document.close()
         }
     }
+
+    /** The written reading that follows the poster in the downloaded PDF. */
+    data class NatalReading(
+        val document: com.orbitara.astrology.utils.report.ReportDocument,
+        val availableData: Set<String>,
+    )
 
     /**
      * The name the file carries into the user's Downloads folder.
@@ -236,8 +258,8 @@ object ChartPrintRenderer {
      * has to still be there tomorrow in a file manager, not live only as long as a
      * chooser dialog. Blocking IO — callers run it off the main thread.
      */
-    fun downloadPdf(context: Context, spec: PosterSpec): SaveResult =
-        downloadPdfKeepingFile(context, spec).result
+    fun downloadPdf(context: Context, spec: PosterSpec, reading: NatalReading? = null): SaveResult =
+        downloadPdfKeepingFile(context, spec, reading).result
 
     /**
      * What a download attempt produced, including the staging copy.
@@ -256,8 +278,8 @@ object ChartPrintRenderer {
      * is the thing people most want to do with it. Rendering a second time to obtain the file
      * would mean drawing a 1296×1728pt page twice for one tap.
      */
-    fun downloadPdfKeepingFile(context: Context, spec: PosterSpec): DownloadOutcome {
-        val file = exportPdf(context, spec)
+    fun downloadPdfKeepingFile(context: Context, spec: PosterSpec, reading: NatalReading? = null): DownloadOutcome {
+        val file = exportPdf(context, spec, reading)
             ?: return DownloadOutcome(
                 result = SaveResult.Failed("The chart couldn't be rendered. Please try again."),
                 stagedFile = null,
@@ -321,13 +343,20 @@ object ChartPrintRenderer {
         // ── The chart ──
         val radius = w * 0.310f
         val centerY = h * 0.400f
-        if (spec.style == "vedic") {
+        val bodySpec = if (spec.style == "vedic") {
             ShareUtils.drawVedicSquare(canvas, spec.chart, w / 2f, centerY, radius, stock.chartPalette)
+            spec
         } else {
-            ShareUtils.drawCosmicWheel(canvas, spec.chart, w / 2f, centerY, radius, stock.chartPalette)
+            // The same wheel as the app, in the same zodiac, so the print and the screen agree.
+            val western = spec.chart.westernView(spec.birthLocalDate)
+            val base = if (stock == PosterStock.Midnight) NatalWheelRenderer.Colors.dark() else NatalWheelRenderer.Colors.light()
+            val colors = base.copy(ink = stock.ink, subtle = stock.subtle, accent = stock.accent)
+            val layout = NatalWheelRenderer.layout(western, w / 2f, centerY, radius / 1.06f)
+            NatalWheelRenderer.draw(canvas, layout, colors, labelTypeface = Display)
+            spec.copy(chart = western)
         }
 
-        drawPosterBody(canvas, spec, w, h)
+        drawPosterBody(canvas, bodySpec, w, h)
     }
 
     /**

@@ -1128,7 +1128,7 @@ private fun PersonColumn(
 private fun aspectExplainer(aspect: String): String = when (aspect.lowercase()) {
     "conjunction" -> "Conjunction: 0° apart, sharing the same sign; deep natural resonance and a mirror dynamic."
     "sextile" -> "Sextile: 60° apart, harmonious elements; easy conversation and mutual encouragement."
-    "square" -> "Square: 90° apart, conflicting modes; dynamic tension that sparks growth when resolved consciously."
+    "square" -> "Square: 90° apart, same pace but clashing elements; friction that turns into growth when you both name it."
     "trine" -> "Trine: 120° apart, same element; effortless flow, shared instincts, and organic understanding."
     "quincunx", "inconjunct" -> "Quincunx: 150° apart, signs that don't share an element or mode; it works when you both adjust on purpose."
     "opposition" -> "Opposition: 180° apart, complementary polarities; strong magnetic pull and balance of opposites."

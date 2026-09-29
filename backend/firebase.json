@@ -26,5 +26,13 @@
     "ui": {
       "enabled": true
     }
+  },
+  "hosting": {
+    "public": "website",
+    "cleanUrls": true,
+    "ignore": [
+      "README.md",
+      "**/.*"
+    ]
   }
 }

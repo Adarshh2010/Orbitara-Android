@@ -293,22 +293,9 @@ object ReportArt {
         val h = theme.page.heightPt
         canvas.drawRect(0f, 0f, w, h, Paint().apply { color = theme.paper; style = Paint.Style.FILL })
 
-        val tile = grainTile()
-        if (tile != null) {
-            try {
-                val shader = BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-                // About 0.45 pt per grain pixel: fine enough to read as paper, not as noise.
-                val k = 0.45f * theme.page.scale.coerceAtLeast(0.6f)
-                shader.setLocalMatrix(Matrix().apply { setScale(k, k) })
-                val p = Paint(Paint.FILTER_BITMAP_FLAG).apply {
-                    this.shader = shader
-                    alpha = if (theme.onLight) 150 else 90
-                }
-                canvas.drawRect(0f, 0f, w, h, p)
-            } catch (t: Throwable) {
-                Log.w(TAG, "Grain draw failed", t)
-            }
-        }
+        // No grain. A bitmap grain tiled over every page printed as grey static on ivory,
+        // looked like noise on screen, and added megabytes to each file. The paper colour
+        // alone reads as paper.
 
         if (!theme.onLight) {
             try {

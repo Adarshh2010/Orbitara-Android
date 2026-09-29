@@ -35,8 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.DimensionalAstrolabe
-import com.orbitara.astrology.ui.components.NorthIndianKundaliChart
 import com.orbitara.astrology.ui.components.IosGroupedCard
 import com.orbitara.astrology.ui.components.IosRowDivider
 import com.orbitara.astrology.ui.components.CelestialNode
@@ -68,9 +66,8 @@ fun NatalWheelScreen(
         NatalChartCache.get(userProfile)?.let { NatalChartResult.Success(it) }
     }
     var chartResult by remember(userProfile) { mutableStateOf<NatalChartResult?>(initialChartResult) }
-    var selectedPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
-    var selectedHouse by remember { mutableStateOf<Int?>(null) }
-    var chartPerspective by remember { mutableStateOf("cosmic") }
+    var focusPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
+    var focusKey by remember { mutableIntStateOf(0) }
     var showPrintStudio by remember { mutableStateOf(false) }
     var loadAttempt by remember { mutableIntStateOf(0) }
 
@@ -88,7 +85,8 @@ fun NatalWheelScreen(
     }
 
     val chartData = (chartResult as? NatalChartResult.Success)?.chart
-    val plottedPlanets = remember(chartData) { chartData?.plottableBodies().orEmpty() }
+    val westernChart = remember(chartData, userProfile) { chartData?.westernView(userProfile.birthDateOrNull()) }
+    val plottedPlanets = remember(westernChart) { westernChart?.plottableBodies().orEmpty() }
     val allAspects = remember(plottedPlanets) { AspectEngine.calculateAspects(plottedPlanets) }
     // Rahu and Ketu are always exactly opposite, so listing them says nothing about this chart.
     // A body without a real longitude (0.0) would produce angles that were never measured.
@@ -100,8 +98,8 @@ fun NatalWheelScreen(
                 aspect.planet2.withinSignDegreeLabel != null
         }
     }
-    val ascendantBody = remember(chartData) {
-        chartData?.planets?.firstOrNull { it.name.equals("Ascendant", ignoreCase = true) }
+    val ascendantBody = remember(westernChart) {
+        westernChart?.planets?.firstOrNull { it.name.equals("Ascendant", ignoreCase = true) }
     }
     val birthTimeUnknown = remember(userProfile) { userProfile.hasUnknownBirthTime() }
     val c = rememberTodayColors()
@@ -111,10 +109,8 @@ fun NatalWheelScreen(
     // The rows below point at a body on the wheel. The North Indian chart has no planet
     // selection of its own, so switch to the wheel and bring it into view.
     val showOnWheel: (PlanetPosition) -> Unit = { planet ->
-        chartPerspective = "cosmic"
-        selectedHouse = null
-        selectedPlanet = planet
-        scope.launch { scrollState.animateScrollTo(0) }
+        focusPlanet = planet
+        focusKey += 1
     }
 
     Box(
@@ -175,23 +171,40 @@ fun NatalWheelScreen(
             }
 
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                TodayEyebrow(text = "Vedic chart · sidereal")
+                TodayEyebrow(text = "Birth chart")
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Your birth chart",
+                    text = "Your sky, the moment you arrived",
                     style = MaterialTheme.typography.serifDisplayMedium,
                     color = c.ink
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                val bigThree = remember(chartData, ascendantBody) {
+                    val sun = plottedPlanets.firstOrNull { it.name.equals("Sun", true) }
+                    val moon = plottedPlanets.firstOrNull { it.name.equals("Moon", true) }
+                    listOfNotNull(
+                        sun?.let { "Sun ${it.englishSign()}" },
+                        moon?.let { "Moon ${it.englishSign()}" },
+                        ascendantBody?.takeIf { !birthTimeUnknown }?.let { "Rising ${it.englishSign()}" },
+                    ).joinToString("  ·  ")
+                }
+                if (bigThree.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = bigThree,
+                        style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                        color = c.gold
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Drawn in the sidereal zodiac with the Lahiri ayanamsa, the way Indian (Jyotish) astrology reads a chart. Your signs here can be one sign earlier than your Western sign.",
+                    text = "Tap any planet or house to read what it means for you.",
                     style = TodayCaption,
                     color = c.inkSecondary
                 )
                 if (chartData != null && birthTimeUnknown) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Your birth time isn't saved, so the ascendant and houses are approximate. Add it in Profile to fix them.",
+                        text = "Your birth time isn't saved, so the rising sign and houses are approximate. Add it in Profile to fix them.",
                         style = TodayCaption,
                         color = c.inkMuted
                     )
@@ -248,96 +261,19 @@ fun NatalWheelScreen(
                     }
                 }
             } else {
-                // Chart style: the 360° sidereal wheel or the North Indian square chart.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(28.dp)
-                ) {
-                    listOf("cosmic" to "Wheel", "vedic" to "North Indian").forEach { (style, label) ->
-                        val selected = chartPerspective == style
-                        Column(
-                            modifier = Modifier
-                                .pressable { chartPerspective = style }
-                                .padding(vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = label,
-                                style = TodayBody.copy(
-                                    fontSize = 15.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                                ),
-                                color = if (selected) c.ink else c.inkMuted
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .width(22.dp)
-                                    .height(1.5.dp)
-                                    .background(if (selected) c.gold else Color.Transparent)
-                            )
-                        }
-                    }
-                }
+                NatalChartExplorer(
+                    chart = chartData,
+                    birthDate = userProfile.birthDateOrNull(),
+                    birthTimeUnknown = birthTimeUnknown,
+                    onAskOracle = onAskOracle,
+                    externalSelection = focusPlanet,
+                    externalSelectionKey = focusKey,
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                ) {
-                    if (chartPerspective == "vedic") {
-                        NorthIndianKundaliChart(
-                            chartData = chartData,
-                            ascendantIsApproximate = birthTimeUnknown
-                        )
-                    } else {
-                        DimensionalAstrolabe(
-                            natalChart = chartData,
-                            selectedPlanet = selectedPlanet,
-                            onSelectPlanet = {
-                                selectedPlanet = it
-                                if (it != null) selectedHouse = null
-                            },
-                            selectedHouse = selectedHouse,
-                            onSelectHouse = {
-                                selectedHouse = it
-                                if (it != null) selectedPlanet = null
-                            },
-                            onAskOracle = onAskOracle,
-                            showInlineDetail = true
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                    val sun = plottedPlanets.firstOrNull { it.name.equals("Sun", ignoreCase = true) }
-                    val moon = plottedPlanets.firstOrNull { it.name.equals("Moon", ignoreCase = true) }
-                    val keyPlacements = listOfNotNull(
-                        ascendantBody?.let { Triple("Ascendant (lagna)", it, birthTimeUnknown) },
-                        moon?.let { Triple("Moon sign (rashi)", it, false) },
-                        sun?.let { Triple("Sun sign", it, false) },
-                    ).filter { it.second.rasiName.isNotBlank() }
-
-                    if (keyPlacements.isNotEmpty()) {
-                        TodayEyebrow(text = "Ascendant, Moon and Sun")
-                        Spacer(modifier = Modifier.height(12.dp))
-                        TodayHairline()
-                        keyPlacements.forEach { (label, body, approximate) ->
-                            KeyPlacementRow(
-                                label = label,
-                                body = body,
-                                approximate = approximate,
-                                onClick = { showOnWheel(body) }
-                            )
-                            TodayHairline()
-                        }
-                    }
-
                     if (closeAngles.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(36.dp))
                         TodayEyebrow(text = "Close angles")
@@ -388,59 +324,12 @@ fun NatalWheelScreen(
             com.orbitara.astrology.ui.profile.ChartPrintStudioSheet(
                 userProfile = userProfile,
                 chart = chartData,
-                chartStyle = chartPerspective,
+                chartStyle = "cosmic",
                 latitude = userProfile.latitude,
                 longitude = userProfile.longitude,
                 onDismissRequest = { showPrintStudio = false },
                 modifier = Modifier.fillMaxSize()
             )
-        }
-    }
-}
-
-/**
- * One key placement as a line of type: what it is on the left, the sign and its real degree
- * on the right. Tapping it points at the body on the wheel.
- */
-@Composable
-private fun KeyPlacementRow(
-    label: String,
-    body: PlanetPosition,
-    approximate: Boolean,
-    onClick: () -> Unit
-) {
-    val c = rememberTodayColors()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .pressable(onClick = onClick)
-            .padding(vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = TodayCaption,
-            color = c.inkSecondary,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = body.rasiName,
-                style = TodayBody.copy(fontFamily = OrbitaraSerifFamily, fontSize = 20.sp, lineHeight = 24.sp),
-                color = c.ink
-            )
-            val meta = listOfNotNull(
-                body.withinSignDegreeLabel,
-                if (approximate) "approximate" else null
-            ).joinToString(" · ")
-            if (meta.isNotEmpty()) {
-                Text(
-                    text = meta,
-                    style = TodayCaption.copy(fontSize = 12.sp),
-                    color = c.inkMuted
-                )
-            }
         }
     }
 }
