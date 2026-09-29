@@ -1,0 +1,254 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbitara Audit, Before and After</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --ground:#F5F4F8; --paper:#FFFFFF; --ink:#1C1A2B; --muted:#5E5A70; --rule:#E2DFEA;
+  --accent:#8A6A24; --accent-soft:#F3ECDB;
+  --crit:#B3261E; --crit-bg:#FBE9E7; --high:#B85C0A; --high-bg:#FCEFE2;
+  --med:#7A6400; --med-bg:#F7F1D6; --good:#2E7048; --good-bg:#E4F2E9;
+  --code-bg:#EEECF3;
+  --serif:"Literata",Georgia,"Times New Roman",serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --ground:#131220; --paper:#1B1A2B; --ink:#ECEAF4; --muted:#A7A2BA; --rule:#2F2D44;
+    --accent:#D9B461; --accent-soft:#2B2618;
+    --crit:#FF8A80; --crit-bg:#3A1C1C; --high:#FFB26B; --high-bg:#3A2715;
+    --med:#E8CF5A; --med-bg:#322D12; --good:#7FD6A0; --good-bg:#15301F;
+    --code-bg:#252438;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#131220; --paper:#1B1A2B; --ink:#ECEAF4; --muted:#A7A2BA; --rule:#2F2D44;
+  --accent:#D9B461; --accent-soft:#2B2618;
+  --crit:#FF8A80; --crit-bg:#3A1C1C; --high:#FFB26B; --high-bg:#3A2715;
+  --med:#E8CF5A; --med-bg:#322D12; --good:#7FD6A0; --good-bg:#15301F;
+  --code-bg:#252438;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:16px/1.6 var(--sans);padding-inline:16px;padding-block:32px 64px}
+.wrap{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:48px}
+h1,h2,h3{font-family:var(--serif);text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:clamp(2rem,5vw,2.8rem);font-weight:700}
+h2{font-size:1.6rem;font-weight:700;padding-bottom:8px;border-bottom:1px solid var(--rule)}
+h3{font-size:1.1rem;font-weight:700}
+p{margin:0;max-width:70ch}
+section{display:flex;flex-direction:column;gap:16px}
+.eyebrow{font:500 .75rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.lede{font-size:1.1rem;color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:.85rem;color:var(--muted)}
+code{font:.85em var(--mono);background:var(--code-bg);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+a{color:var(--accent)}
+ul,ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px;max-width:72ch}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px}
+nav.toc a{font-size:.85rem;text-decoration:none;color:var(--ink);border:1px solid var(--rule);background:var(--paper);padding:4px 10px;border-radius:999px}
+nav.toc a:hover,nav.toc a:focus-visible{border-color:var(--accent);outline:none}
+.verdict{background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.stat{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.stat .n{font:700 1.5rem/1.1 var(--serif);font-variant-numeric:tabular-nums}
+.stat .n s{color:var(--muted);font-weight:500;font-size:1rem;margin-right:6px}
+.stat .l{font-size:.85rem;color:var(--muted)}
+.tbl{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:var(--paper)}
+table{border-collapse:collapse;width:100%;font-size:.88rem;min-width:680px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;background:var(--accent-soft)}
+tr:last-child td{border-bottom:none}
+td.g{font:700 1.05rem var(--serif);white-space:nowrap}
+.crit{color:var(--crit)} .high{color:var(--high)} .med{color:var(--med)} .good{color:var(--good)}
+.pill{display:inline-block;font:600 .68rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:999px;white-space:nowrap}
+.pill.crit{background:var(--crit-bg)} .pill.high{background:var(--high-bg)} .pill.med{background:var(--med-bg)} .pill.good{background:var(--good-bg)}
+td code{font-size:.8em}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px}
+.box{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.box.open{border-left:4px solid var(--high)}
+.sources li{font-size:.85rem;overflow-wrap:anywhere}
+footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--rule);padding-top:16px}
+</style>
+
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:14px">
+  <div class="eyebrow">Audit v2 · What was fixed, how it was verified, what is left</div>
+  <h1>Orbitara, before and after the fixes</h1>
+  <p class="lede">The first audit found money leaks, two broken paid features and a set of UX problems. Every item in it has been worked. This report shows each one before and after, the test that proves it, and an honest account of what code alone can't fix.</p>
+  <div class="meta"><span>Before: <code>7dd43a9</code></span><span>After: <code>e241b15</code> on <code>claude/clever-tesla-0isof7</code>, merged with <code>main</code> at <code>08be401</code></span><span>28 Sep 2026</span></div>
+  <nav class="toc" aria-label="Sections">
+    <a href="#summary">Summary</a><a href="#merge">Merge with main</a><a href="#scores">Scorecard</a><a href="#fixes">Every fix</a><a href="#verify">Verification</a><a href="#open">Still open</a><a href="#arr">$5M ARR</a><a href="#next">Next steps</a><a href="#sources">Sources</a>
+  </nav>
+</header>
+
+<section id="summary">
+  <h2>Summary</h2>
+  <div class="stats">
+    <div class="stat"><span class="n"><s>10</s>0</span><span class="l">open critical/high holes, including 3 found in the merge</span></div>
+    <div class="stat"><span class="n"><s>2</s>0</span><span class="l">broken paid features</span></div>
+    <div class="stat"><span class="n"><s>107</s>198</span><span class="l">backend tests, all passing</span></div>
+    <div class="stat"><span class="n"><s>0</s>9</span><span class="l">Firestore rules tests (real emulator)</span></div>
+    <div class="stat"><span class="n"><s>253</s>264</span><span class="l">Android unit tests, all passing</span></div>
+    <div class="stat"><span class="n"><s>6</s>0</span><span class="l">Android lint errors</span></div>
+  </div>
+  <div class="verdict">
+    <p><strong>The app no longer gives away what it sells.</strong> All seven exploits from the first audit are closed on the server, where the client can't undo them. Each one has an end-to-end test that replays the original attack against the real routes and asserts that it fails. I also reintroduced three of the original bugs on purpose and confirmed the tests catch them.</p>
+    <p><strong>Both broken paid features work.</strong> The $14.99 2027 forecast now unlocks after purchase, and palm photo readings succeed, charge once, and refund on failure.</p>
+    <p><strong>Engineering and security are production-grade now. The product itself isn't A+ yet, and code can't get it there.</strong> The remaining gaps are feature focus, positioning, and knowing whether users stay. Those need usage data and decisions from you. They're listed under <a href="#open">Still open</a> rather than being given grades they haven't earned.</p>
+  </div>
+</section>
+
+<section id="merge">
+  <h2>Merged with main: 60 new commits</h2>
+  <p>While this work was in progress, about 60 commits landed on <code>main</code> (Ask v2, paid reports v2, "Your person", release 1.8.0). I merged them and audited the new code the same way before anything went back to <code>main</code>. Some of the original findings had already been fixed there. The merge also brought in three new holes.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Severity</th><th>Found in main</th><th>Resolution</th><th>Proved by</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pill crit crit">Critical</span></td><td>Reconciliation treats <code>manualPro: true</code> on the user document as a live Pro subscription, and <code>main</code>'s blocklist rules let any client write that field</td><td>Allowlist rules: clients may write only their push token and an identity mirror whose <code>uid</code> must match the caller</td><td>Rules tests <code>a user cannot grant themselves…</code> (now covers <code>manualPro</code>), <code>the identity mirror…</code></td></tr>
+        <tr><td><span class="pill crit crit">Critical</span></td><td><code>AdminAccess.allowed()</code> returned <code>true</code> in every build and the debug-unlock guards were removed, so any user could tap the avatar five times and force Pro locally in the release app</td><td>Allow-list restored: debug builds, or a signed-in account listed in <code>ADMIN_EMAILS</code>. Every debug override, and the persisted "force" flag, now checks it.</td><td>Code review and the release build</td></tr>
+        <tr><td><span class="pill high high">High</span></td><td>New <code>/report-writing</code>: the report id hashes client-sent facts and a client-chosen <code>version</code> (1–1000), so one purchase could write unlimited multi-part GPT-4o reports</td><td>Each purchase writes at most 2 distinct reports (the buyer's own plus one correction). Re-opens are free and cached.</td><td><code>one 2027 purchase writes…</code>, <code>an unlocked couple cannot be rewritten…</code> (both fail when the limit is removed)</td></tr>
+        <tr><td><span class="pill med med">Medium</span></td><td>New free app-initiated readings were capped per local day, which the timezone header could reset</td><td>Capped per UTC day, released on failure</td><td><code>free app-initiated readings are capped…</code></td></tr>
+        <tr><td><span class="pill med med">Medium</span></td><td>Email and name were written to Firestore on every authenticated request</td><td>Once per user per server instance</td><td>Code review</td></tr>
+        <tr><td><span class="pill good good">Kept</span></td><td><code>main</code> made App Check monitor-only until <code>APPCHECK_REQUIRED=true</code>, because enforcing it broke chat on builds without Play Integrity</td><td>Adopted. My version had enforced it unconditionally, which would have repeated that outage.</td><td><code>App Check is monitor-only until…</code></td></tr>
+        <tr><td><span class="pill good good">Already fixed</span></td><td>2027 unlock on purchase, the palm <code>dailyCount</code> scope bug, and the visible admin row</td><td>Kept <code>main</code>'s versions. The palm refund-on-failure bug was still there, and my fix for it stays.</td><td><code>a failed palm reading…</code></td></tr>
+        <tr><td><span class="pill good good">Removed</span></td><td><code>/year-forecast-2027</code> and <code>/compatibility-dossier</code> were deleted on <code>main</code></td><td>My fixes to those endpoints were dropped along with them. The same protections now apply to <code>/report-writing</code>.</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><b>Cost note from the merge:</b> <code>main</code> now answers every question with the deep model ("quality first"), including free users' questions, plus a small follow-up model call. Spend is now recorded per call from provider-reported tokens, so the Pro budget floor in <code>pricing.js</code> tracks the real cost. Watch free-tier model spend in the first weeks.</p>
+</section>
+
+<section id="scores">
+  <h2>Scorecard</h2>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Area</th><th>Before</th><th>After</th><th>Why this grade, and what stops it being A+</th></tr></thead>
+      <tbody>
+        <tr><td>Backend security</td><td class="g crit">D</td><td class="g good">A−</td><td>Every known exploit is closed and tested, and the rules are an allowlist tested in the emulator. Not A+ yet: no external penetration test, and burst rate limits are still per instance (money limits are global, in Firestore).</td></tr>
+        <tr><td>Payments correctness</td><td class="g crit">D</td><td class="g good">A−</td><td>The forecast unlock, palm charge/refund and streak rewards are tested end to end. Not A+ yet: no real sandbox purchase has run through RevenueCat → webhook → app, which needs your store accounts.</td></tr>
+        <tr><td>Cost management</td><td class="g good">B+</td><td class="g good">A</td><td>Spend is recorded from provider-reported tokens, and every model call is gated or capped (previews 10/day, ephemeris daily cap, forecast bound to one chart). Memory is halved.</td></tr>
+        <tr><td>Caching</td><td class="g good">B+</td><td class="g good">A</td><td>The astrology proxy now caches identical requests for 30 days, and paid replays are served from the ledger.</td></tr>
+        <tr><td>Tests and build</td><td class="g med">B−</td><td class="g good">A−</td><td>26 new route tests, 8 rules tests, and a mutation check. The release build is shrunk with R8. Not A+ yet: no instrumented UI tests were run (this container has no Android emulator).</td></tr>
+        <tr><td>Visual design</td><td class="g good">A−</td><td class="g good">A−</td><td>Unchanged. It was already the app's strongest area.</td></tr>
+        <tr><td>UX and information architecture</td><td class="g med">C+</td><td class="g med">B</td><td>The admin panel is hidden, sign-up comes before the paywall, and the weekly price is shown per month. Not higher yet: there are still 15+ features, 4 paywalls and 2 currencies. Cutting them is a data-driven product decision.</td></tr>
+        <tr><td>Market position</td><td class="g med">C+</td><td class="g med">C+</td><td>No code change moves this. It needs one clear promise (see <a href="#next">Next steps</a>).</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="fixes">
+  <h2>Every finding, before and after</h2>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Severity</th><th>Finding</th><th>Before</th><th>After</th><th>Proved by</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pill crit crit">Critical</span></td><td>Unlimited free questions via timezone header</td><td>Any offset accepted, so every request could be a "new day"</td><td>Only real UTC offsets (−12h…+14h) accepted, and the day can't move backwards. The Pro cap uses the UTC day.</td><td><code>an out-of-range timezone offset…</code>, <code>switching between valid offsets…</code>, <code>the Pro fair-use cap…</code></td></tr>
+        <tr><td><span class="pill crit crit">Critical</span></td><td>Replayed request ID = unlimited answers</td><td>A replay counted as paid and generated a new answer</td><td>A replay returns the stored answer. After a refund it returns 409. The model is called once.</td><td><code>replaying a paid request…</code>, <code>a failed reading is refunded…</code></td></tr>
+        <tr><td><span class="pill crit crit">Critical</span></td><td>Streak rewards claimable without a streak</td><td>The server paid whatever <code>day</code> it was sent</td><td>The server counts distinct days of use on its own clock and pays only if that count is at least the milestone day. Existing users are seeded from account age.</td><td><code>a new account cannot claim the day-30 report…</code> and 4 more</td></tr>
+        <tr><td><span class="pill crit crit">Critical</span></td><td>$14.99 forecast never unlocked</td><td>No code handled the product</td><td>Reconciliation unlocks it. A request right after purchase re-syncs once.</td><td><code>reconciliation unlocks the 2027 forecast…</code></td></tr>
+        <tr><td><span class="pill crit crit">Critical</span></td><td>Palm photo readings always crashed</td><td>ReferenceError, no refund, request hung for 60 seconds</td><td>Works, charges once, replay is free, refunds on failure</td><td><code>a palm photo reading succeeds…</code>, <code>a failed palm reading…</code></td></tr>
+        <tr><td><span class="pill high high">High</span></td><td>Dossier generated without purchase</td><td>Ungated, and called from the paywall preview</td><td>Each unlocked report pays for one couple, and re-opens are free. The app requests the dossier only after unlock.</td><td><code>the dossier requires an unlocked report…</code></td></tr>
+        <tr><td><span class="pill high high">High</span></td><td>Astrology proxy unmetered</td><td>No App Check, no rate limit, no cap, no cache</td><td>All four added. Identical requests are served from cache.</td><td><code>the astrology proxy requires App Check…</code></td></tr>
+        <tr><td><span class="pill high high">High</span></td><td>One forecast purchase, unlimited charts</td><td>Keyed on client birth data</td><td>Bound to the buyer's chart plus one correction</td><td><code>one forecast purchase covers…</code></td></tr>
+        <tr><td><span class="pill high high">High</span></td><td>Admin & QA panel visible in production</td><td>Listed in every user's Profile</td><td>Compiled in for debug builds only</td><td>Code review, plus the release build</td></tr>
+        <tr><td><span class="pill high high">High</span></td><td>Paywall before sign-up</td><td>Purchases attached to anonymous IDs</td><td>Chart reveal → sign-up → paywall. Back navigation skips the auto-advancing step.</td><td>Code review, plus the Android build</td></tr>
+        <tr><td><span class="pill med med">Medium</span></td><td>Any user could trigger horoscope warm-up</td><td>Dozens of model calls per request</td><td>Service key only</td><td><code>a signed-in user cannot trigger…</code></td></tr>
+        <tr><td><span class="pill med med">Medium</span></td><td>Referral farming, and clients writing referrals</td><td>Referrer paid at sign-up, and the app could self-pay</td><td>Referrer paid on the referee's first reading, server-side only. Rules block client writes.</td><td><code>a referrer is paid when…</code>, rules tests</td></tr>
+        <tr><td><span class="pill med med">Medium</span></td><td>Firestore rules blocklist</td><td>Missed <code>forecast2027Unlocked</code> and others</td><td>Allowlist: clients may write only their push token</td><td>8 emulator tests</td></tr>
+        <tr><td><span class="pill med med">Medium</span></td><td>Daily cap failed open</td><td>A Firestore error meant unlimited calls</td><td>Fails closed with 503, and quota is released when generation fails</td><td>Code review</td></tr>
+        <tr><td><span class="pill med med">Medium</span></td><td>Spend estimated from characters</td><td>System prompt and profile context not counted</td><td>Provider-reported token counts (OpenRouter, Gemini)</td><td><code>recorded model spend uses provider-reported tokens</code></td></tr>
+        <tr><td><span class="pill med med">Medium</span></td><td>Free report previews unbounded</td><td>Vary the name, get a new report-model call</td><td>10 new previews a day, cached re-opens free</td><td><code>free report previews are bounded…</code></td></tr>
+        <tr><td><span class="pill med med">Medium</span></td><td>Prompt injection via name</td><td>Raw text went into the system prompt</td><td>Control characters and prompt syntax stripped, letters only</td><td><code>the palmist name is stripped…</code></td></tr>
+        <tr><td><span class="pill med med">Medium</span></td><td>CORS, body size, secrets</td><td>Any origin with credentials, 10 MB bodies everywhere, <code>!==</code> secret compare</td><td>CORS closed, 64 KB (4 MB for palm photos only), constant-time compare, JSON errors</td><td><code>unknown routes and oversized…</code>, <code>the RevenueCat webhook rejects…</code></td></tr>
+        <tr><td><span class="pill med med">Medium</span></td><td>Release not shrunk</td><td>R8 off</td><td>R8 code and resource shrinking on, with raw media kept and a name-based resource lookup replaced</td><td>Release APK built with R8 (35.8 MB)</td></tr>
+        <tr><td><span class="pill med med">Medium</span></td><td>Lint errors</td><td>6, including a double <code>super.onCreate</code></td><td>0 errors (warnings 607 → 597)</td><td>lintDebug</td></tr>
+        <tr><td><span class="pill med med">Medium</span></td><td>Weekly price hides real cost</td><td>"$6.99 Weekly"</td><td>Adds "about $30.29 a month"</td><td>New unit test</td></tr>
+        <tr><td><span class="pill med med">Medium</span></td><td>Account deletion left referral codes</td><td>Codes kept after deletion</td><td>Codes, referral records and all subcollections deleted</td><td><code>account deletion erases…</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="verify">
+  <h2>How this was verified</h2>
+  <ul>
+    <li><b>Backend: 198/198 tests pass</b> after the merge (29 route tests plus <code>main</code>'s new report-writing, Ask and horoscope suites). The routes moved into <code>src/app.js</code> so tests can boot the real Express app against an in-memory Firestore that enforces Firestore's transaction rules. Only token checks and outbound HTTP are stubbed.</li>
+    <li><b>Mutation check.</b> I reintroduced the old timezone, streak and replay bugs one at a time, and the matching tests failed each time. Then I restored the fixes.</li>
+    <li><b>Firestore rules: 9/9 pass</b> in the official Firestore emulator (<code>backend/rules-test</code>).</li>
+    <li><b>Android (after the merge):</b> the debug build and the R8-shrunk release build both succeed, <b>264/264 unit tests</b> pass (one new pricing test, and one streak test updated because rewards now come from the server), and lint reports <b>0 errors</b>. The release was signed with a throwaway local key and placeholder config purely to exercise R8; nothing from that is committed.</li>
+    <li><b>Not verified here:</b> a real Google Play purchase through RevenueCat, App Check tokens on a physical device, and on-device UI flows. This container has no Android emulator or store credentials. Those checks are the first items under <a href="#next">Next steps</a>.</li>
+  </ul>
+</section>
+
+<section id="open">
+  <h2>Still open, and why code can't close it</h2>
+  <div class="cols">
+    <div class="box open">
+      <h3>Feature focus</h3>
+      <p>There are still 15+ experiences, 4 paywalls and 2 currencies. Deleting features blind would be guessing. Pull the feature-usage report (<code>logFeatureUsed</code>, <code>logScreenView</code>) and demote or cut the bottom third.</p>
+    </div>
+    <div class="box open">
+      <h3>Do users stay?</h3>
+      <p>The repository has no usage data. Retention, the onboarding funnel and trial-to-paid live in Firebase and RevenueCat. This is the single biggest unknown for any revenue target.</p>
+    </div>
+    <div class="box open">
+      <h3>Positioning</h3>
+      <p>"Western and Vedic astrology, beautifully designed, with billing you can trust" is an open lane, but the store listing and first screen need to say it. That's a copy and brand decision.</p>
+    </div>
+    <div class="box open">
+      <h3>Deploy steps only you can run</h3>
+      <p>Deploy functions and rules, set <code>STREAK_TRACKING_LAUNCH</code> to the deploy date, confirm App Check enforcement in the Firebase console, and make one sandbox purchase of each product.</p>
+    </div>
+  </div>
+</section>
+
+<section id="arr">
+  <h2>What a $5M ARR target implies</h2>
+  <p>These numbers are arithmetic from your price list, not a forecast. They show the scale the product has to reach.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Input</th><th>Value</th><th>Basis</th></tr></thead>
+      <tbody>
+        <tr><td>Net revenue per annual subscriber</td><td>$68/yr</td><td>$79.99 minus the 15% store fee</td></tr>
+        <tr><td>Net revenue per active monthly subscriber</td><td>$132/yr</td><td>$12.99 × 12 minus 15%</td></tr>
+        <tr><td>Blended, assuming a 60/40 annual/monthly mix</td><td>≈ $94/yr</td><td>Assumption; check the real mix in RevenueCat</td></tr>
+        <tr><td><b>Active paying subscribers needed</b></td><td><b>≈ 53,000</b></td><td>$5M ÷ $94</td></tr>
+        <tr><td>Installs per year at 2–6% install-to-paid</td><td>≈ 0.9M–2.7M</td><td>Range brackets the RevenueCat freemium (2.1%) and hard-paywall (10.7% of trials) medians</td></tr>
+        <tr><td>Annual retention to plan for</td><td>21–31%</td><td>RevenueCat 2026: AI apps 21.1%, non-AI apps 30.7%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The implication: the target needs roughly one to three million Tier-1 installs a year, and it's won or lost on renewals. AI apps convert better and churn about 30% faster. That makes the daily habit loop and answer quality worth more than new features. CHANI, the top-grossing US astrology app in Q1 2026, has a much narrower feature set.</p>
+</section>
+
+<section id="next">
+  <h2>Next steps, in order</h2>
+  <ol>
+    <li><b>Deploy and smoke-test.</b> Run the two test suites, deploy functions and rules, and make one sandbox purchase each of Pro, a question pack, the compatibility report and the 2027 forecast.</li>
+    <li><b>Measure for two weeks.</b> Track the onboarding funnel (now with sign-up before the paywall), D1/D7/D30 retention, paywall conversion per surface, and feature usage.</li>
+    <li><b>Focus.</b> Pick one daily loop (reading → one question → journal → streak) and move everything else into Explore. Merge the 4 paywalls into Pro plus premium reports.</li>
+    <li><b>Position.</b> Rewrite the store listing and first screen around Western plus Vedic astrology with transparent billing.</li>
+    <li><b>Growth loop.</b> Friend compatibility invites, now safe to reward because referrals are paid server-side on first use.</li>
+  </ol>
+</section>
+
+<section id="sources">
+  <h2>Sources</h2>
+  <ul class="sources">
+    <li><a href="https://www.revenuecat.com/state-of-subscription-apps">RevenueCat: State of Subscription Apps 2026</a></li>
+    <li><a href="https://www.revenuecat.com/blog/growth/ai-app-retention-study">RevenueCat: AI app retention study</a> · <a href="https://www.technewsworld.com/story/ai-apps-generate-revenue-but-struggle-with-retention-180236.html">TechNewsWorld coverage</a></li>
+    <li><a href="https://www.statista.com/statistics/1451664/top-horoscope-apps-us-market-revenue/">Statista: highest-grossing astrology apps, US 2026</a></li>
+    <li><a href="https://blog.funnelfox.com/subscription-app-compliance-2026/">FunnelFox: 2026 compliance guide for subscription apps</a></li>
+    <li><a href="https://claude.ai/artifact/CNyEGHdZz4BZfNtyCry5Pt">Orbitara audit v1 (the "before" report)</a></li>
+  </ul>
+</section>
+
+<footer>Findings cite tests by name. They're in <code>backend/functions/src/app.test.js</code> and <code>backend/rules-test/rules.test.js</code>.</footer>
+</div>
+</html>
