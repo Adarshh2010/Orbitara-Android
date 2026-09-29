@@ -44,6 +44,13 @@ class CosmicApplication : Application() {
             android.util.Log.e("CosmicApplication", "FirebaseApp initialize failed", e)
         }
 
+        // Initialize Analytics & Crashlytics as early as possible for crash diagnostics
+        try {
+            com.orbitara.astrology.data.AnalyticsManager.initialize(this)
+        } catch (e: Throwable) {
+            android.util.Log.e("CosmicApplication", "AnalyticsManager initialize failed", e)
+        }
+
         // Must run before any backend call so requests carry x-client-id and are
         // throttled per user rather than per shared carrier IP. Cheap and synchronous:
         // it only stores the application context.
@@ -70,7 +77,11 @@ class CosmicApplication : Application() {
         }
 
         // Report artwork (engraving plates, paper grain, typefaces) loads lazily from this.
-        com.orbitara.astrology.utils.report.ReportArt.init(this)
+        try {
+            com.orbitara.astrology.utils.report.ReportArt.init(this)
+        } catch (e: Throwable) {
+            android.util.Log.e("CosmicApplication", "ReportArt initialize failed", e)
+        }
 
         // Initialize UI sound pool for interactive micro-haptics (without background music)
         try {

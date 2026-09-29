@@ -71,7 +71,7 @@ object AppCheckProvider {
                 TimeUnit.SECONDS
             )
             token?.token?.takeIf { it.isNotBlank() }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             null
         }
     }

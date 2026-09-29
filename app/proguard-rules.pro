@@ -10,6 +10,11 @@
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions
 
 # ============================================================================
+# Optimization Control (CRITICAL to prevent R8 inlining and coroutine/compose crashes)
+# ============================================================================
+-dontoptimize
+
+# ============================================================================
 # Orbitara Application Core (CRITICAL for Stability, Reflection & Navigation)
 # ============================================================================
 # Preserves all app classes, navigation routes, models, serializers, and entry points.
@@ -24,6 +29,12 @@
 -keep class * implements androidx.navigation3.runtime.NavKey { *; }
 -keep class androidx.navigation3.** { *; }
 -keepclassmembers class androidx.navigation3.** { *; }
+
+# ============================================================================
+# Compose Runtime
+# ============================================================================
+-keep class androidx.compose.runtime.** { *; }
+-keepclassmembers class androidx.compose.runtime.** { *; }
 
 # ============================================================================
 # kotlinx.serialization
@@ -42,6 +53,17 @@
 -keepclassmembers class * {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keep class *$$serializer { *; }
+-keepclassmembers class *$$serializer { *; }
+-keep class * implements kotlinx.serialization.internal.GeneratedSerializer { *; }
+-keepclassmembers class * implements kotlinx.serialization.internal.GeneratedSerializer { *; }
+
+# ============================================================================
+# Kotlin Coroutines
+# ============================================================================
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
+-keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+-dontwarn kotlinx.coroutines.**
 
 # ============================================================================
 # RevenueCat SDK
@@ -146,10 +168,28 @@
 -dontwarn androidx.camera.**
 
 # ============================================================================
+# OkHttp & Okio
+# ============================================================================
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-keepnames class okhttp3.internal.publicsuffix.PublicSuffixDatabase
+
+# ============================================================================
+# Google Maps & Play Services Maps
+# ============================================================================
+-keep class com.google.maps.android.** { *; }
+-keepclassmembers class com.google.maps.android.** { *; }
+-dontwarn com.google.maps.android.**
+-keep class com.google.android.gms.maps.** { *; }
+-keepclassmembers class com.google.android.gms.maps.** { *; }
+-dontwarn com.google.android.gms.maps.**
+
+# ============================================================================
 # Warning suppression
 # ============================================================================
 -dontwarn org.bouncycastle.**
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
 -dontwarn org.codehaus.mojo.animal_sniffer.**
+
 

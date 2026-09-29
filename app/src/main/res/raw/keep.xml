@@ -6,4 +6,4 @@
   silent track missing from a release build.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@raw/*" />
+    tools:keep="@raw/*,@font/*,@drawable/engraving_*,@drawable/paper_grain" />
