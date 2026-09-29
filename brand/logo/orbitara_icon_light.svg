@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 432 432">
+<defs><mask id="outside"><rect width="432" height="432" fill="white"/><circle cx="215.8" cy="216.2" r="99.4" fill="black"/></mask></defs>
+<rect width="432" height="432" fill="#F2EDE2"/>
+<g fill="none" stroke="#1F273C" stroke-width="12" stroke-linecap="round">
+<path d="M92.90,276.51 A136.9,41.0 -26.14 0 1 338.70,155.89" mask="url(#outside)"/>
+<circle cx="215.8" cy="216.2" r="93.4"/>
+<path d="M338.70,155.89 A136.9,41.0 -26.14 0 1 92.90,276.51"/>
+</g></svg>
