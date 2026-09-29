@@ -1,0 +1,398 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbitara App Audit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --ground:#F5F4F8; --paper:#FFFFFF; --ink:#1C1A2B; --muted:#5E5A70; --rule:#E2DFEA;
+  --accent:#8A6A24; --accent-soft:#F3ECDB;
+  --crit:#B3261E; --crit-bg:#FBE9E7; --high:#B85C0A; --high-bg:#FCEFE2;
+  --med:#7A6400; --med-bg:#F7F1D6; --good:#2E7048; --good-bg:#E4F2E9;
+  --code-bg:#EEECF3;
+  --serif:"Literata",Georgia,"Times New Roman",serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --ground:#131220; --paper:#1B1A2B; --ink:#ECEAF4; --muted:#A7A2BA; --rule:#2F2D44;
+    --accent:#D9B461; --accent-soft:#2B2618;
+    --crit:#FF8A80; --crit-bg:#3A1C1C; --high:#FFB26B; --high-bg:#3A2715;
+    --med:#E8CF5A; --med-bg:#322D12; --good:#7FD6A0; --good-bg:#15301F;
+    --code-bg:#252438;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#131220; --paper:#1B1A2B; --ink:#ECEAF4; --muted:#A7A2BA; --rule:#2F2D44;
+  --accent:#D9B461; --accent-soft:#2B2618;
+  --crit:#FF8A80; --crit-bg:#3A1C1C; --high:#FFB26B; --high-bg:#3A2715;
+  --med:#E8CF5A; --med-bg:#322D12; --good:#7FD6A0; --good-bg:#15301F;
+  --code-bg:#252438;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:16px/1.6 var(--sans);padding-inline:16px;padding-block:32px 64px}
+.wrap{max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:48px}
+h1,h2,h3{font-family:var(--serif);text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:clamp(2rem,5vw,2.8rem);font-weight:700}
+h2{font-size:1.6rem;font-weight:700;padding-bottom:8px;border-bottom:1px solid var(--rule)}
+h3{font-size:1.15rem;font-weight:700}
+p{margin:0;max-width:68ch}
+section{display:flex;flex-direction:column;gap:16px}
+.eyebrow{font:500 .75rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.lede{font-size:1.1rem;color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:.85rem;color:var(--muted)}
+code{font:.85em var(--mono);background:var(--code-bg);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+a{color:var(--accent)}
+ul,ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px;max-width:70ch}
+.verdict{background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:14px}
+.verdict strong{color:var(--ink)}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px}
+nav.toc a{font-size:.85rem;text-decoration:none;color:var(--ink);border:1px solid var(--rule);background:var(--paper);padding:4px 10px;border-radius:999px}
+nav.toc a:hover,nav.toc a:focus-visible{border-color:var(--accent);outline:none}
+.grades{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.grade{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.grade .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.grade .name{font-weight:600}
+.grade .g{font:700 1.4rem/1 var(--serif)}
+.grade p{font-size:.88rem;color:var(--muted)}
+.g.crit{color:var(--crit)} .g.high{color:var(--high)} .g.med{color:var(--med)} .g.good{color:var(--good)}
+.finding{background:var(--paper);border:1px solid var(--rule);border-left:4px solid var(--sev);border-radius:6px;padding:16px 18px;display:flex;flex-direction:column;gap:8px}
+.finding.crit{--sev:var(--crit)} .finding.high{--sev:var(--high)} .finding.med{--sev:var(--med)} .finding.good{--sev:var(--good)}
+.finding .head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.pill{font:600 .7rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:999px}
+.pill.crit{background:var(--crit-bg);color:var(--crit)} .pill.high{background:var(--high-bg);color:var(--high)}
+.pill.med{background:var(--med-bg);color:var(--med)} .pill.good{background:var(--good-bg);color:var(--good)}
+.finding .where{font:.8rem var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.finding p{font-size:.95rem}
+.finding .fix{font-size:.9rem;color:var(--muted)}
+.finding .fix b{color:var(--ink);font-weight:600}
+.tbl{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:var(--paper)}
+table{border-collapse:collapse;width:100%;font-size:.88rem;min-width:640px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;background:var(--accent-soft)}
+tr:last-child td{border-bottom:none}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.us td{background:var(--accent-soft)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.box{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.phase{display:flex;flex-direction:column;gap:10px}
+.phase h3 span{font:500 .8rem var(--mono);color:var(--muted);margin-left:8px}
+.sources li{font-size:.85rem;overflow-wrap:anywhere}
+footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--rule);padding-top:16px}
+</style>
+
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:14px">
+  <div class="eyebrow">Product and code audit · Android + Firebase backend</div>
+  <h1>Orbitara: where the app stands, and what to fix first</h1>
+  <p class="lede">A full read of the Orbitara repository (about 114,000 lines of Kotlin and 2,500 lines of backend JavaScript), checked against the astrology app market as of September 2026.</p>
+  <div class="meta"><span>Commit <code>7dd43a9</code> (main)</span><span>28 Sep 2026</span><span>Scope: UI/UX, backend, security, cost, caching, market</span></div>
+  <nav class="toc" aria-label="Sections">
+    <a href="#verdict">Verdict</a><a href="#scores">Scorecard</a><a href="#security">Security</a><a href="#revenue">Paid features</a><a href="#cost">Cost and caching</a><a href="#ux">UI/UX</a><a href="#users">Users and goals</a><a href="#market">Competitors</a><a href="#pricing">Pricing</a><a href="#eng">Engineering</a><a href="#plan">Action plan</a><a href="#sources">Sources</a>
+  </nav>
+</header>
+
+<section id="verdict">
+  <h2>Verdict</h2>
+  <div class="verdict">
+    <p><strong>The product is ambitious and well crafted, but it isn't ready to take real money.</strong> The design work, the cost model and the caching are better than most indie apps in this category. The problem is that the backend trusts the client in a few places where it shouldn't, and each of those can be used to get paid things for free: unlimited questions, free $9.99 reports and unmetered AI calls. One paid product ($14.99, the 2027 forecast) doesn't unlock after purchase, and palm photo readings fail on every request.</p>
+    <p><strong>None of this is hard to fix.</strong> Every item below is a small, local change of a few lines to a few dozen. Fix the eight critical and high items before any paid marketing. Scaling installs first would scale the leaks with them.</p>
+    <p><strong>The strategic risk is scope.</strong> Orbitara has natal charts, Vedic kundli, tarot, palmistry, numerology, Vastu, gemstones, sound healing, a journal, "The Void", compatibility, a 2027 dossier and streaks. Market leaders each win on one clear promise. The repo can't show whether users actually use these features, because no analytics data is stored in it. Deciding what to cut needs that data (see <a href="#users">Users and goals</a>).</p>
+  </div>
+</section>
+
+<section id="scores">
+  <h2>Scorecard</h2>
+  <div class="grades">
+    <div class="grade"><div class="top"><span class="name">Visual design and polish</span><span class="g good">A−</span></div><p>Custom celestial visuals, consistent dark theme, haptics and motion. Much more distinctive than template astrology apps.</p></div>
+    <div class="grade"><div class="top"><span class="name">UX and information architecture</span><span class="g med">C+</span></div><p>Too many features competing for attention. The 10-step onboarding shows a paywall before sign-up, and a QA admin row is visible in production.</p></div>
+    <div class="grade"><div class="top"><span class="name">Backend security</span><span class="g crit">D</span></div><p>Solid foundations (App Check, ID tokens, ledger, Firestore rules), undone by several trust-the-client holes.</p></div>
+    <div class="grade"><div class="top"><span class="name">Payments correctness</span><span class="g crit">D</span></div><p>A $14.99 product never unlocks, palm photo readings always fail, and paid reports can be claimed for free.</p></div>
+    <div class="grade"><div class="top"><span class="name">Cost management</span><span class="g good">B+</span></div><p>Budgets are derived from price, and there's model routing and worst-case pricing. Two ungated LLM endpoints and estimated (not measured) token counts are the gaps.</p></div>
+    <div class="grade"><div class="top"><span class="name">Caching</span><span class="g good">B+</span></div><p>Shared per-sign horoscopes, permanent report caches and a Prokerala cache. The live proxy route is not cached or rate limited.</p></div>
+    <div class="grade"><div class="top"><span class="name">Tests and build</span><span class="g med">B−</span></div><p>107/107 backend tests pass. The Android build could not finish here (see <a href="#eng">Engineering</a>), and none of the holes below have a test.</p></div>
+    <div class="grade"><div class="top"><span class="name">Market position</span><span class="g med">C+</span></div><p>Western and Vedic astrology in one app is a real gap in the market, but the product doesn't say so clearly and it competes on too many fronts at once.</p></div>
+  </div>
+</section>
+
+<section id="security">
+  <h2>Security: ways to get paid things for free</h2>
+  <p>Each finding below was confirmed by reading the code. Line numbers refer to <code>backend/functions/index.js</code> unless another file is named.</p>
+
+  <div class="finding crit">
+    <div class="head"><span class="pill crit">Critical</span><h3>Unlimited free questions by changing the timezone header</h3></div>
+    <div class="where">src/services/questionService.js · resolveTodayDate / checkAndCreditDailyFreeQuestionSafe</div>
+    <p>The daily free question is keyed by "today", and "today" is computed from the client's <code>x-timezone-offset</code> header, which has no bounds. Sending offset <code>1440</code>, then <code>2880</code>, then <code>4320</code> produces a new date each time, so a user with 0 questions gets another free one on every request. The same trick resets the Pro 30-per-day cap (<code>checkDailyAiLimit</code>).</p>
+    <p class="fix"><b>Fix:</b> clamp the offset to −720…+840 minutes and store it on the user document the first time. After that, only accept changes of at most ±1 day, or derive the day from the stored IANA timezone.</p>
+  </div>
+
+  <div class="finding crit">
+    <div class="head"><span class="pill crit">Critical</span><h3>Replaying a request ID gives unlimited paid answers</h3></div>
+    <div class="where">questionService.spendCredits · /ask (line ~470) · /palmistry · /streak/restore</div>
+    <p><code>spendCredits</code> returns <code>true</code> when the ledger entry for that request ID already exists. It treats a replay as "already paid". <code>/ask</code> then runs the model again. So a user can pay for one question and resend the same <code>requestId</code> forever, getting a new AI answer each time for free.</p>
+    <p class="fix"><b>Fix:</b> on replay, return the stored answer (save the response text on the ledger entry) or reject with 409. Never generate a second answer for the same paid request ID.</p>
+  </div>
+
+  <div class="finding crit">
+    <div class="head"><span class="pill crit">Critical</span><h3>Streak rewards can be claimed without a streak</h3></div>
+    <div class="where">POST /streak/claim (line ~740)</div>
+    <p>The server takes <code>day</code> from the request body and grants that milestone's reward. It never checks that the user actually has that streak, because streaks exist only on the device. Anyone can POST <code>{"day":30}</code> and receive a free compatibility report (your $9.99 product), plus every question milestone. Idempotency limits this to once per account, and new Google accounts are free to create.</p>
+    <p class="fix"><b>Fix:</b> track check-ins on the server (one Firestore write per day on app open, using the server clock) and verify <code>day ≤ server streak</code> before granting.</p>
+  </div>
+
+  <div class="finding high">
+    <div class="head"><span class="pill high">High</span><h3>Compatibility dossier generates AI text without any entitlement</h3></div>
+    <div class="where">POST /compatibility-dossier (line ~410)</div>
+    <p>This endpoint calls the report model on every request with no purchase check. The cache key is built from names and signs, so changing a name forces a fresh (paid-for-by-you) generation. The only limit is 100 requests per 15 minutes per user, which is up to about 9,600 report-model calls per user per day.</p>
+    <p class="fix"><b>Fix:</b> require a paid compatibility report for the same couple (reuse the <code>reportId</code> from <code>/compatibility-report</code> with <code>paid === true</code>).</p>
+  </div>
+
+  <div class="finding high">
+    <div class="head"><span class="pill high">High</span><h3>Astrology proxy has no rate limit and no App Check</h3></div>
+    <div class="where">app.all('/astrology/*') (line ~890)</div>
+    <p>This is the only AI or data route without <code>verifyAppCheck</code> or <code>apiLimiter</code>. Any signed-in user, or a script holding their ID token, can call Prokerala as fast as they like on your API quota. Responses aren't cached here either.</p>
+    <p class="fix"><b>Fix:</b> add <code>verifyAppCheck</code> and <code>apiLimiter</code>, enforce the <code>FREE/PRO_DAILY_EPHEMERIS_CAP</code> that pricing.js already defines but nothing enforces, and route through <code>fetchProkeralaJsonWithCache</code>.</p>
+  </div>
+
+  <div class="finding high">
+    <div class="head"><span class="pill high">High</span><h3>One 2027 forecast purchase unlocks unlimited forecasts</h3></div>
+    <div class="where">POST /year-forecast-2027 (line ~340)</div>
+    <p>The unlock is a single boolean, while the cache and "paid" key is derived from birth data sent by the client. Each new birthday produces a new report-model generation. One purchase can generate forecasts for any number of people.</p>
+    <p class="fix"><b>Fix:</b> bind the entitlement to the first <code>reportId</code> generated. Later re-opens of that ID are free, and new IDs need a new purchase.</p>
+  </div>
+
+  <div class="finding med">
+    <div class="head"><span class="pill med">Medium</span><h3>Smaller hardening items</h3></div>
+    <ul>
+      <li><b>Rate limits don't hold at scale.</b> <code>express-rate-limit</code> uses in-memory storage, and the function runs up to 200 instances with 80 concurrent requests each, so every instance keeps its own count. Move limits to Firestore or Redis, or rely on the per-day ledger caps.</li>
+      <li><b>The Pro daily cap fails open.</b> <code>checkDailyAiLimit</code> returns <code>allowed: true</code> on any Firestore error.</li>
+      <li><b>The client writes the prompt.</b> <code>/ask</code> accepts any prompt up to 6,000 characters, so the app can be used as a general-purpose chatbot on your budget. Send structured fields (question, category) and build the prompt on the server.</li>
+      <li><b>Prompt injection.</b> <code>userName</code> goes directly into the palmistry system prompt. Strip or quote it.</li>
+      <li><b>Referral farming.</b> Each new Google account earns 3 questions for the referrer (up to 25 times) and 3 for itself. Consider granting only after the referee's first purchase or a 3-day streak.</li>
+      <li><b>Firestore rules.</b> <code>forecast2027Unlocked</code>, <code>lastDailyFreeQuestionDate</code> and <code>adReward*</code> aren't in <code>protectedKeys()</code>, so clients can write them. Switch to an allowlist of client-writable fields. <code>/chats</code> has no size or shape limits.</li>
+      <li><b>Other.</b> CORS reflects any origin with credentials. A 10&nbsp;MB JSON body limit applies to every route. The webhook secret is compared with <code>!==</code> instead of <code>crypto.timingSafeEqual</code>. Release builds ship with <code>isMinifyEnabled = false</code>.</li>
+    </ul>
+  </div>
+
+  <div class="finding good">
+    <div class="head"><span class="pill good">Done well</span><h3>What's already solid</h3></div>
+    <ul>
+      <li>Release builds strip every third-party secret. The app talks only to your backend, protected by App Check and Firebase ID tokens.</li>
+      <li>Credits, entitlements and the ledger are server-only in Firestore rules, and the ledger is idempotent.</li>
+      <li>Report IDs are derived on the server, so users can't point a paid generation at someone else's document.</li>
+      <li>The debug unlock functions are guarded by <code>BuildConfig.DEBUG</code>, and fake testimonials were deliberately removed.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="revenue">
+  <h2>Paid features that are broken</h2>
+  <div class="finding crit">
+    <div class="head"><span class="pill crit">Critical</span><h3>The $14.99 2027 forecast never unlocks on the server</h3></div>
+    <div class="where">src/services/subscriptionService.js · reconcileRevenueCatUser</div>
+    <p><code>FORECAST_2027_PRODUCT</code> (<code>orbitara_forecast_2027</code>) is defined in constants.js, but reconciliation only handles question packs, the compatibility report and the natal chart. Nothing in the backend ever sets <code>forecast2027Unlocked</code>. Every buyer who calls <code>/year-forecast-2027</code> gets <code>402 Year forecast not unlocked</code>, so paying customers get the template fallback instead of the personalised forecast they bought. That's a refund and 1-star review risk.</p>
+    <p class="fix"><b>Fix:</b> add a <code>FORECAST_2027_PRODUCT</code> branch that sets <code>forecast2027Unlocked: true</code>, add the field to <code>protectedKeys()</code>, and add a test for it.</p>
+  </div>
+  <div class="finding crit">
+    <div class="head"><span class="pill crit">Critical</span><h3>Every palm photo reading crashes, and free users lose a question</h3></div>
+    <div class="where">POST /palmistry (lines 586, 633, catch block)</div>
+    <p><code>aiLimitCheck</code> is declared with <code>const</code> inside the <code>if (account.isPremium)</code> block but read in the image branch (<code>dailyCount: aiLimitCheck.currentCount</code>). That throws <code>ReferenceError</code> for every photo upload, from free and Pro users alike. The catch block then reads <code>account</code>, which only exists inside <code>try</code>, and throws again. The refund never runs, and Express 4 never sends a response, so the request hangs until the 60-second timeout.</p>
+    <p class="fix"><b>Fix:</b> declare <code>let account, aiLimitCheck</code> above the <code>try</code>, and add a supertest case that posts an image.</p>
+  </div>
+</section>
+
+<section id="cost">
+  <h2>Cost management and caching</h2>
+  <div class="cols">
+    <div class="box">
+      <h3>What works</h3>
+      <ul>
+        <li>Model budgets are derived from price in <code>pricing.js</code>: price, minus the 15% store fee, minus a 62% margin target, minus $0.20 infrastructure. Pro users fall back to the cheaper model when their budget runs out instead of being blocked.</li>
+        <li>Unknown model IDs are priced at the worst known rate, so a model swap can't accidentally record $0 spend.</li>
+        <li>Daily horoscopes are generated once per sign per day and shared by everyone. That's 12 LLM calls a day instead of one per user.</li>
+        <li>Reports, dossiers and forecasts are cached permanently, so re-opening one costs nothing.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>What to change</h3>
+      <ul>
+        <li><b>Record real token usage.</b> Spend is estimated as <code>characters ÷ 4</code>. OpenRouter returns <code>usage.prompt_tokens</code> and <code>completion_tokens</code> on every response, so record those. The estimate ignores the system prompt and profile context, so real input is higher than the recorded number.</li>
+        <li><b>Review the model choice.</b> The standard tier is <code>gpt-4o-mini</code> ($0.15/$0.60 per 1M tokens). Newer small models such as Gemini 2.5 Flash-Lite ($0.10/$0.40) are cheaper. Run an A/B test on answer quality before switching.</li>
+        <li><b>Resize the function.</b> The API runs at 1&nbsp;GiB memory with <code>minInstances: 0</code>. An Express proxy rarely needs more than 256–512&nbsp;MiB. Consider <code>minInstances: 1</code> during peak hours to avoid cold starts on first open.</li>
+        <li><b>Cache the proxy.</b> Route <code>/astrology/*</code> through the existing Firestore cache. Planet positions for a given minute and place never change.</li>
+        <li><b>Add alerts.</b> Set a GCP budget alert and a daily per-user spend alert (for example, any uid above $1/day) so abuse like the items above shows up within hours.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Request type</th><th>Model</th><th>Approx. cost per call</th><th>Note</th></tr></thead>
+      <tbody>
+        <tr><td>Free question</td><td>gpt-4o-mini</td><td class="num">~$0.0006</td><td>~1.5k tokens in, 600 out</td></tr>
+        <tr><td>Pro question (in budget)</td><td>gpt-4o</td><td class="num">~$0.011</td><td>At the 30/day cap, 900 calls ≈ $10/month, about the net revenue of a $12.99 plan. That's why the budget fallback matters.</td></tr>
+        <tr><td>Palm photo</td><td>vision, routed</td><td class="num">~$0.001–$0.01</td><td>+~1,100 image tokens</td></tr>
+        <tr><td>Daily horoscopes</td><td>standard</td><td class="num">~$0.01/day total</td><td>12 signs × 4 warmups, shared by all users</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:.85rem;color:var(--muted)">Estimates use the rates in <code>pricing.js</code> and typical prompt sizes. Measure real numbers once usage is recorded.</p>
+</section>
+
+<section id="ux">
+  <h2>UI/UX review</h2>
+  <p>This is based on the Compose source and screen structure, not on a device session. The Android build couldn't be run here.</p>
+  <div class="finding high">
+    <div class="head"><span class="pill high">High</span><h3>A QA admin row is visible to every user in production</h3></div>
+    <div class="where">ui/profile/ProfileScreen.kt:874 and avatar 5-tap at :285</div>
+    <p>Profile shows "Admin & QA Testing Panel — Force Pro, Question Grants & Streak Overrides" to everyone. The buttons do nothing in release builds, but users will see it, it invites reviewers to poke at it, and it looks unfinished to Play reviewers.</p>
+    <p class="fix"><b>Fix:</b> wrap the row, the 5-tap shortcut and the <code>AdminPanelScreen</code> call in <code>if (BuildConfig.DEBUG)</code>.</p>
+  </div>
+  <div class="finding high">
+    <div class="head"><span class="pill high">High</span><h3>Paywall before sign-up in a 10-step onboarding</h3></div>
+    <div class="where">ui/onboarding/OnboardingScreen.kt (steps 0–9)</div>
+    <p>The order is Welcome → Birth date → Time → Place → Focus → Self-rating → Community → Chart building → <b>Paywall</b> → Sign-up. RevenueCat's 2026 data shows hard paywalls convert far better (10.7% vs 2.1% trial-to-paid), so an early paywall is reasonable. But asking for payment <i>before</i> the account exists means purchases get attached to an anonymous RevenueCat ID and must be merged later. It's also where Nebula-style "surprise subscription" complaints start.</p>
+    <p class="fix"><b>Fix:</b> move sign-up before the chart reveal, show the Big Three reveal (the "aha" moment) before the paywall, and keep price, billing period, trial end date and how to cancel on the paywall itself, as ROSCA and EU rules require.</p>
+  </div>
+  <div class="finding med">
+    <div class="head"><span class="pill med">Medium</span><h3>Feature sprawl dilutes the core loop</h3></div>
+    <p>The five tabs (Home, Ask, Journal, Explore, Profile) are sensible. Behind them sit 15+ experiences, 4 separate paywalls (Pro, question packs, compatibility, 2027 forecast) and two currencies (subscription and question wallet). New users have to learn several pricing models before they've formed a habit. The screen files are also very large (HomeScreen, ProfileScreen and AskScreen are about 2,400 lines each), which makes UX iteration slow and risky.</p>
+    <p class="fix"><b>Fix:</b> pick one daily loop (for example: daily reading → one question → journal note → streak) and make everything else secondary in Explore. Use feature-usage data to retire the bottom third of features.</p>
+  </div>
+  <div class="finding med">
+    <div class="head"><span class="pill med">Medium</span><h3>Smaller UX items</h3></div>
+    <ul>
+      <li>Palm photo reading, the most "magical" feature, is currently broken (see <a href="#revenue">Paid features</a>). It's the first thing to demo in ads, so fix it first.</li>
+      <li>Keep notification frequency low. Co-Star's biggest 2026 complaint is 2–3 pushes a day with disguised upsells.</li>
+      <li>Explain the difference between "question" and "Pro" in one line wherever both appear.</li>
+      <li>Add an accessibility pass: content descriptions exist on icon badges, but the heavy motion needs a check against the system's reduce-motion setting.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="users">
+  <h2>Do users use it? Does it meet their goals?</h2>
+  <p><strong>The repository can't answer this.</strong> There's no analytics export, crash data, Play Console data or review corpus in it, and I have no access to your Firebase or RevenueCat dashboards. Anything more specific would be made up. What the code does show is that the instrumentation is already good. <code>AnalyticsManager</code> logs onboarding steps, paywall views, CTA taps, dismissals, plan selection, purchases, questions, answers, streaks, shares, notification opens and fallback content.</p>
+  <div class="cols">
+    <div class="box">
+      <h3>Pull these numbers first</h3>
+      <ol>
+        <li>Onboarding funnel: drop-off per step 0–9 (<code>logOnboardingStepCompleted</code>).</li>
+        <li>D1 / D7 / D30 retention (Firebase Analytics retention cohorts).</li>
+        <li>Share of weekly actives who used each feature at least once (<code>logFeatureUsed</code>, <code>logScreenView</code>).</li>
+        <li>Paywall view → purchase rate, per paywall.</li>
+        <li><code>logFallbackContentServed</code> rate. A high rate means users are seeing canned text instead of AI answers.</li>
+        <li>Trial-to-paid and refund rate (RevenueCat).</li>
+      </ol>
+    </div>
+    <div class="box">
+      <h3>Benchmarks to compare against</h3>
+      <ul>
+        <li>Hard-paywall apps: median 10.7% trial-to-paid. Freemium: 2.1% (RevenueCat 2026).</li>
+        <li>AI apps convert better (8.5% vs 5.6%) but churn about 30% faster. Annual retention is 21.1% vs 30.7%, and refunds are about 20% higher.</li>
+        <li>For Orbitara, this means answer quality and daily habit matter more than new features. AI apps win the first purchase and lose the renewal.</li>
+      </ul>
+    </div>
+  </div>
+  <p>If you can export a Firebase Analytics or RevenueCat CSV into the repo, I can write this section with real numbers.</p>
+</section>
+
+<section id="market">
+  <h2>Competitor comparison</h2>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>App</th><th>Pricing</th><th>Main strength</th><th>Main weakness (from reviews)</th><th>What Orbitara can take from it</th></tr></thead>
+      <tbody>
+        <tr><td><b>Co-Star</b></td><td>Free core, Plus sub, "Void" AI credits</td><td>Brand voice, social friend graph, viral push copy</td><td>Google Play ~3.9. "Became just another paywall"; 2–3 pushes a day</td><td>Friend compatibility as a growth loop. Avoid their notification fatigue.</td></tr>
+        <tr><td><b>CHANI</b></td><td>$11.99/mo, $107.99/yr</td><td>Human-written content, rituals, meditations; top US grossing Q1 2026</td><td>Weak predictive tools, charts and compatibility</td><td>Orbitara is stronger on tools and weaker on authored voice. Consider named, human-edited content.</td></tr>
+        <tr><td><b>Nebula</b></td><td>$7.99/wk, $24.99/mo + psychic chat coins</td><td>Top US revenue (~$516k/mo), huge funnel, human psychics</td><td>"$1 teaser → surprise $49.99 subscription" billing complaints</td><td>Proof that funnels work. Also a warning: transparent billing is a real differentiator.</td></tr>
+        <tr><td><b>The Pattern</b></td><td>~$14.99/mo, $83.99/yr</td><td>Deep psychological framing, relationship timing</td><td>Expensive, and the free tier has shrunk</td><td>Framing charts as self-understanding rather than prediction.</td></tr>
+        <tr><td><b>Astrotalk</b></td><td>Pay-per-minute human astrologers</td><td>₹1,214 Cr FY25 revenue (+85%), 60M+ users claimed, IPO planned</td><td>Mostly India, human cost per minute</td><td>Vedic demand is large and paying. Orbitara's kundli and Vastu fit here.</td></tr>
+        <tr><td><b>AstroSage Kundli</b></td><td>Mostly free, paid questions (~$4)</td><td>~12M monthly users in India, "AI astrologer", full Vedic toolset</td><td>Dense, dated UI</td><td>A premium-designed Vedic app is an open lane.</td></tr>
+        <tr class="us"><td><b>Orbitara</b></td><td>$6.99/wk, $12.99/mo, $79.99/yr, packs $2.99–$16.99, $9.99 report, $14.99 forecast</td><td>Best-in-class visuals, Western and Vedic in one app, honest fair-use copy</td><td>Too many features and prices; payment bugs</td><td>Lead with one promise and one habit loop.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><b>Positioning suggestion.</b> "A beautifully designed app with Western and Vedic astrology plus an AI astrologer you can trust with billing" is a lane nobody clearly owns. CHANI and Co-Star are Western-only, AstroSage and Astrotalk are Vedic with dated or transactional UX, and Nebula has trust problems.</p>
+</section>
+
+<section id="pricing">
+  <h2>Pricing</h2>
+  <ul>
+    <li><b>Subscriptions are in line with the market.</b> $12.99/mo sits between CHANI ($11.99) and The Pattern ($14.99). $79.99/yr undercuts all of them.</li>
+    <li><b>Question packs are expensive per unit.</b> $2.99 for 4 questions is $0.75 each, $0.50 at the largest pack, against about $0.0006 in model cost. That's fine for margin, but it makes the monthly plan look like the obvious choice, so show that comparison directly in the pack sheet.</li>
+    <li><b>Weekly at $6.99 works out to about $30/month.</b> Weekly plans drive refunds and "scam" reviews in this category (see Nebula). If you keep it, make the per-month equivalent visible.</li>
+    <li><b>Simplify the offer.</b> Four paywalls and two currencies is a lot. A reasonable end state is Pro (monthly/annual) plus one-off premium reports, with questions included in Pro.</li>
+  </ul>
+</section>
+
+<section id="eng">
+  <h2>Engineering health</h2>
+  <ul>
+    <li><b>Backend tests:</b> 107/107 pass (<code>npm test</code> in <code>backend/functions</code>). None of the tests exercise the Express handlers, so the palmistry crash and the replay hole weren't caught. Add supertest coverage for each route.</li>
+    <li><b>Android build:</b> I installed the Android SDK (platform 36) and started <code>./gradlew assembleDebug testDebugUnitTest lintDebug</code>, but Maven Central returned <code>429 Too Many Requests</code> to this container, so dependency download didn't finish. That's a rate limit on this environment, not a problem in your project. There are 44 unit test files and 5 instrumented test files in the repo.</li>
+    <li><b>Code size:</b> 304 Kotlin files, about 114k lines, several screens over 2,000 lines, and state held in singletons (<code>SubscriptionManager</code>, <code>StreakManager</code>). Split the largest screens into state holders and smaller composables before adding more features.</li>
+    <li><b>Release config:</b> turn on R8 (<code>isMinifyEnabled</code>, <code>isShrinkResources</code>) for release. It shrinks the APK and makes the app harder to reverse-engineer.</li>
+  </ul>
+</section>
+
+<section id="plan">
+  <h2>Action plan</h2>
+  <div class="phase">
+    <h3>This week<span>stop the leaks</span></h3>
+    <ol>
+      <li>Clamp and persist the timezone offset (daily free question and Pro cap).</li>
+      <li>Make request-ID replays return the stored answer instead of generating a new one.</li>
+      <li>Validate streak claims against a server-side streak.</li>
+      <li>Gate <code>/compatibility-dossier</code>. Add App Check and a rate limit to <code>/astrology/*</code>.</li>
+      <li>Unlock the 2027 forecast in RevenueCat reconciliation, and bind it to one report ID.</li>
+      <li>Fix the palmistry scoping crash.</li>
+      <li>Hide the admin panel in release builds.</li>
+      <li>Add a test for each of the above, and set a GCP budget alert.</li>
+    </ol>
+  </div>
+  <div class="phase">
+    <h3>Next 30 days<span>measure</span></h3>
+    <ol>
+      <li>Record real token usage from OpenRouter responses.</li>
+      <li>Build the funnel, retention and feature-usage dashboards listed above.</li>
+      <li>Move sign-up before the paywall and show the chart reveal first.</li>
+      <li>Allowlist the client-writable fields in Firestore rules, move rate limits to shared storage, and enable R8.</li>
+    </ol>
+  </div>
+  <div class="phase">
+    <h3>60–90 days<span>focus</span></h3>
+    <ol>
+      <li>Use the usage data to cut or demote the least-used third of features.</li>
+      <li>Simplify to Pro plus premium reports, and reconsider the weekly plan.</li>
+      <li>Build one growth loop (friend compatibility invites) and one retention loop (daily reading → streak → journal).</li>
+      <li>A/B test a cheaper standard model on answer quality.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="sources">
+  <h2>Sources</h2>
+  <ul class="sources">
+    <li><a href="https://www.revenuecat.com/state-of-subscription-apps">RevenueCat: State of Subscription Apps 2026</a></li>
+    <li><a href="https://www.revenuecat.com/blog/growth/ai-app-retention-study">RevenueCat: AI app retention study</a> and <a href="https://www.technewsworld.com/story/ai-apps-generate-revenue-but-struggle-with-retention-180236.html">TechNewsWorld coverage</a></li>
+    <li><a href="https://www.statista.com/statistics/1451664/top-horoscope-apps-us-market-revenue/">Statista: highest-grossing astrology apps, US 2026</a></li>
+    <li><a href="https://www.researchandmarkets.com/reports/6090017/astrology-app-market-report">Research and Markets: Astrology App Market Report 2026</a></li>
+    <li><a href="https://developerbazaar.com/cost-to-create-ai-astrology-app/">DeveloperBazaar: Nebula and CHANI monthly US revenue estimates</a></li>
+    <li><a href="https://www.auraeastrology.com/blog/co-star-app-review-2026-an-astrologers-honest-opinion">Aurae: Co-Star review 2026</a> · <a href="https://en.wikipedia.org/wiki/Co%E2%80%93Star">Wikipedia: Co–Star (The Void)</a></li>
+    <li><a href="https://chaninicholas.zendesk.com/hc/en-us/articles/1500001732281-App-Pricing">CHANI: app pricing</a> · <a href="https://www.auraeastrology.com/blog/chani-app-review-2026-an-astrologers-honest-opinion">Aurae: CHANI review</a></li>
+    <li><a href="https://www.top10.com/psychic-reading/reviews/nebula">Top10: Nebula review 2026</a> · <a href="https://unstar.app/blog/is-nebula-legit-astrology-app-reviews-2026">Unstar: Nebula billing complaints</a></li>
+    <li><a href="https://www.outlookbusiness.com/news/astrotalk-reports-85-revenue-growth-in-fy25-as-tier-i-cities-boost-platform-activity">Outlook Business: Astrotalk FY25 revenue</a></li>
+    <li><a href="https://www.astrosage.com/mobileapps/astrosage-kundli-best-astrology-app-by-astrosage.asp">AstroSage Kundli: app page and usage figures</a></li>
+    <li><a href="https://openrouter.ai/openai/gpt-4o-mini">OpenRouter: GPT-4o-mini pricing</a> · <a href="https://openrouter.ai/google/gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite pricing</a></li>
+    <li><a href="https://blog.funnelfox.com/subscription-app-compliance-2026/">FunnelFox: 2026 compliance guide for subscription apps</a></li>
+  </ul>
+  <p style="font-size:.85rem;color:var(--muted)">Market figures come from third-party estimates and vary by source. Treat them as directional.</p>
+</section>
+
+<footer>Prepared from a full read of the repository at commit 7dd43a9. Findings cite file and line so each one can be checked independently.</footer>
+</div>
+</html>
