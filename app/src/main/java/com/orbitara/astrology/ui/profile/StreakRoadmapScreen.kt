@@ -46,7 +46,6 @@ import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.LiquidGlassCard
-import com.orbitara.astrology.ui.components.ShimmerTextBlock
 import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.deviceTiltParallax
@@ -108,9 +107,7 @@ fun StreakRoadmapScreen(
         onClose()
     }
 
-    var showMysteryDialog by remember { mutableStateOf(false) }
-    var mysteryText by remember { mutableStateOf("") }
-    var isFetchingMystery by remember { mutableStateOf(false) }
+    var openBox by remember { mutableStateOf<com.orbitara.astrology.data.MysteryBoxKind?>(null) }
     var restoreError by remember { mutableStateOf<String?>(null) }
 
     val currentStreak = streakState.currentStreak
@@ -123,32 +120,6 @@ fun StreakRoadmapScreen(
     }
     val previousDay = remember(currentStreak, milestones) {
         milestones.lastOrNull { it.day <= currentStreak }?.day ?: 0
-    }
-
-    // The day-30 reveal is reachable twice — once when the milestone is claimed and
-    // again from "View Treasury Box" afterwards — so the fetch lives in one place.
-    val revealMystery: () -> Unit = {
-        isFetchingMystery = true
-        showMysteryDialog = true
-        scope.launch {
-            if (userProfile != null) {
-                val prompt = "Thirty days in a row: write ${userProfile.name.ifBlank { "this reader" }} a short reward reading from their chart. " +
-                    "Three short paragraphs: a strength they probably underuse, a pattern worth noticing in how they handle people, " +
-                    "and one thing to try this month. Warm, specific to their placements, plain words, no mystical filler."
-                mysteryText = runCatching {
-                    com.orbitara.astrology.data.CosmicOracleManager.generateAskResponse(
-                        prompt,
-                        userProfile,
-                        "streak_reveal",
-                        false,
-                        "",
-                        metered = false,
-                    )
-                }.getOrNull()?.takeIf { it.isNotBlank() }
-                    ?: "We couldn't reach Orbitara just now. Open this again in a moment and your reading will be here."
-            }
-            isFetchingMystery = false
-        }
     }
 
     Column(
@@ -258,9 +229,12 @@ fun StreakRoadmapScreen(
                     // The question amount is not passed in: StreakManager looks it up from
                     // the same table this card rendered, so what was advertised is what
                     // gets granted.
-                    StreakManager.claimMilestone(context, milestone.day)
-                    if (milestone.day == 30) {
-                        revealMystery()
+                    val box = com.orbitara.astrology.data.MysteryBoxKind.forDay(milestone.day)
+                    // Day 15 has nothing to claim on the server except its box, which the
+                    // box screen opens. Day 30 claims its report and then opens its box.
+                    if (milestone.day != 15) StreakManager.claimMilestone(context, milestone.day)
+                    if (box != null) {
+                        openBox = box
                     } else if (milestone.day >= REVIEW_PROMPT_FROM_DAY) {
                         // The best moment this app ever gets to ask for a rating: a reward
                         // just landed, on a screen the user opened themselves, on the
@@ -271,9 +245,9 @@ fun StreakRoadmapScreen(
                         ReviewPrompter.requestReview(context, "streak_milestone_${milestone.day}")
                     }
                 },
-                onViewTreasury = {
+                onOpenBox = { day ->
                     haptic.play(HapticFeedbackType.Medium)
-                    revealMystery()
+                    openBox = com.orbitara.astrology.data.MysteryBoxKind.forDay(day)
                 },
             )
 
@@ -281,12 +255,17 @@ fun StreakRoadmapScreen(
         }
     }
 
-    if (showMysteryDialog) {
-        MysteryDialog(
-            isFetching = isFetchingMystery,
-            text = mysteryText,
-            onDismiss = { showMysteryDialog = false },
-        )
+    openBox?.let { box ->
+        // A full-screen window of its own, so it covers whatever hosts this roadmap.
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { openBox = null },
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            MysteryBoxScreen(kind = box, onClose = { openBox = null })
+        }
     }
 }
 @Composable
@@ -993,7 +972,7 @@ private fun MilestoneTimeline(
     currentStreak: Int,
     unlockedMilestones: Set<Int>,
     onClaim: (StreakMilestone) -> Unit,
-    onViewTreasury: () -> Unit,
+    onOpenBox: (Int) -> Unit,
 ) {
     Text(
         text = "MILESTONES",
@@ -1089,75 +1068,35 @@ private fun MilestoneTimeline(
                         color = if (isUnlocked) LabelTertiary else AccentGold,
                     )
 
+                    val hasBox = milestone.day == 15 || milestone.day == 30
                     if (isClaimable) {
                         Spacer(modifier = Modifier.height(10.dp))
                         GoldenButton(
-                            text = if (milestone.day == 30) "Open Treasury Box" else "Claim Reward",
+                            text = when (milestone.day) {
+                                15 -> "Open the box"
+                                30 -> "Claim and open the box"
+                                else -> "Claim Reward"
+                            },
                             onClick = { onClaim(milestone) },
                             modifier = Modifier.height(38.dp),
                         )
-                    } else if (milestone.day == 30 && isUnlocked) {
+                    } else if (hasBox) {
                         Spacer(modifier = Modifier.height(10.dp))
                         OutlinedButton(
-                            onClick = onViewTreasury,
+                            onClick = { onOpenBox(milestone.day) },
                             modifier = Modifier.height(38.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentPurple),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, AccentPurple),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentGold),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, AccentGold.copy(alpha = 0.7f)),
                         ) {
-                            Icon(
-                                Icons.Rounded.CardGiftcard,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp),
+                            Text(
+                                if (isReached) "Reread the box" else "See the sealed box",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("View Treasury Box", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun MysteryDialog(isFetching: Boolean, text: String, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = SystemDarkElevated,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Visibility, contentDescription = null, tint = AccentGold)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Celestial Revelation", color = LabelPrimary)
-            }
-        },
-        text = {
-            if (isFetching) {
-                // Paragraph-shaped placeholder rather than a spinner: the dialog keeps
-                // roughly the height of the finished text, so it does not jump when the
-                // revelation arrives.
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    ShimmerTextBlock(lines = 5, lineHeight = 16.dp)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "The cosmos is gathering your secrets...",
-                        color = LabelSecondary,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            } else {
-                Text(
-                    text = text,
-                    color = LabelPrimary,
-                    style = MaterialTheme.typography.bodyLarge,
-                    lineHeight = 24.sp,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = AccentGold, fontWeight = FontWeight.SemiBold)
-            }
-        },
-    )
 }

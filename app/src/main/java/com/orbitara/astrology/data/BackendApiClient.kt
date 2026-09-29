@@ -798,6 +798,97 @@ object BackendApiClient {
         }
     }
 
+    /** One streak mystery box as the server reports it. */
+    data class MysteryBoxState(
+        val id: String,
+        val day: Int,
+        val eligible: Boolean,
+        val opened: Boolean,
+        val content: JSONObject?,
+    )
+
+    /** What an open request came back with. */
+    sealed class MysteryBoxOpen {
+        data class Opened(val content: JSONObject) : MysteryBoxOpen()
+        /** The server's own day count has not reached the box yet. */
+        data class Locked(val activeDays: Int, val needed: Int) : MysteryBoxOpen()
+        /** Another request is opening it right now. */
+        object Busy : MysteryBoxOpen()
+        /** Too many failed attempts today. */
+        object TryTomorrow : MysteryBoxOpen()
+        object Failed : MysteryBoxOpen()
+    }
+
+    /** Both mystery boxes, with eligibility counted on the server. Null on failure. */
+    suspend fun mysteryBoxes(currentStreak: Int): List<MysteryBoxState>? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext null
+        try {
+            val request = Request.Builder()
+                .url("$BACKEND_URL/mystery-box?currentStreak=${currentStreak.coerceAtLeast(0)}")
+                .withStandardHeaders()
+                .get()
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val json = response.body?.let { readBounded(it) }
+                    ?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@withContext null
+                val arr = json.optJSONArray("boxes") ?: return@withContext null
+                (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    MysteryBoxState(
+                        id = o.optString("id"),
+                        day = o.optInt("day"),
+                        eligible = o.optBoolean("eligible"),
+                        opened = o.optBoolean("opened"),
+                        content = o.optJSONObject("content"),
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Opens a box. The server decides everything: whether its own day count reaches the box,
+     * whether another request holds it, and the words inside, which it writes once and keeps.
+     */
+    suspend fun openMysteryBox(box: String, currentStreak: Int, facts: JSONObject): MysteryBoxOpen =
+        withContext(Dispatchers.IO) {
+            if (!isBackendAvailable()) return@withContext MysteryBoxOpen.Failed
+            try {
+                val body = JSONObject()
+                    .put("box", box)
+                    .put("currentStreak", currentStreak)
+                    .put("facts", facts)
+                    .toString()
+                    .toRequestBody("application/json".toMediaType())
+                val request = Request.Builder()
+                    .url("$BACKEND_URL/mystery-box/open")
+                    .withStandardHeaders()
+                    .addHeader("content-type", "application/json")
+                    .post(body)
+                    .build()
+                reportWritingClient.newCall(request).execute().use { response ->
+                    val json = response.body?.let { readBounded(it) }
+                        ?.let { runCatching { JSONObject(it) }.getOrNull() }
+                    val content = json?.optJSONObject("content")
+                    when {
+                        response.isSuccessful && content != null -> MysteryBoxOpen.Opened(content)
+                        response.code == 403 -> MysteryBoxOpen.Locked(
+                            activeDays = json?.optInt("activeDays") ?: 0,
+                            needed = json?.optInt("needed") ?: 0,
+                        )
+                        response.code == 409 -> MysteryBoxOpen.Busy
+                        response.code == 429 -> MysteryBoxOpen.TryTomorrow
+                        else -> MysteryBoxOpen.Failed
+                    }
+                }
+            } catch (e: Exception) {
+                MysteryBoxOpen.Failed
+            }
+        }
+
     /**
      * Records today's app open on the server's clock. The server counts distinct days of use
      * and pays streak milestones against that count. Returns the count, or null on failure.

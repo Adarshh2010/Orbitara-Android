@@ -88,7 +88,7 @@ class SubscriptionManagerTest {
 
     @Test
     fun `initialize sets default values`() {
-        assertEquals(5, SubscriptionManager.questionsRemaining.intValue)
+        assertEquals(3, SubscriptionManager.questionsRemaining.intValue)
         assertFalse(SubscriptionManager.isPremiumUser.value)
     }
 
@@ -348,7 +348,7 @@ class SubscriptionManagerTest {
 
         SubscriptionManager.resetLocalState()
 
-        assertEquals(5, SubscriptionManager.questionsRemaining.intValue)
+        assertEquals(3, SubscriptionManager.questionsRemaining.intValue)
         assertFalse(SubscriptionManager.isPremiumUser.value)
         assertFalse(SubscriptionManager.natalChartUnlocked.value)
         assertEquals(0, SubscriptionManager.compatibilityReportsPurchased.intValue)
@@ -397,7 +397,7 @@ class SubscriptionManagerTest {
 
         // The balance resets to the free-tier starting balance on sign-out, and no cycle may add
         // anything on top of it.
-        assertEquals(5, SubscriptionManager.questionsRemaining.intValue)
+        assertEquals(3, SubscriptionManager.questionsRemaining.intValue)
         assertEquals(50, walletBefore)
 
         // One purchase, still one report — and the report spent before signing out stays

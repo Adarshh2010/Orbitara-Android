@@ -158,11 +158,11 @@ test('ZERO-ADS: confirms zero ad services, zero ad units, and zero ad endpoints'
 test('FREE TIER: new user starts with 5 welcome questions and initial_grant ledger', async () => {
   const { questionService } = setupHarness({});
   const state = await questionService.getAccountState('new_free_user_1');
-  assert.strictEqual(state.questions, 5, 'Free user must receive 5 welcome gift questions');
+  assert.strictEqual(state.questions, 3, 'Free user must receive 3 welcome questions');
   assert.strictEqual(state.isPremium, false);
 });
 
-test('FREE TIER: depleted balance (0) receives 1 free daily question on next calendar day', async () => {
+test('FREE TIER: depleted balance (0) is topped up to 2 free questions on the next day', async () => {
   const { questionService } = setupHarness({
     'users/free_user_depleted': {
       questions: 0,
@@ -177,7 +177,7 @@ test('FREE TIER: depleted balance (0) receives 1 free daily question on next cal
 
   // Reconcile on a new day
   const state = await questionService.getAccountState('free_user_depleted');
-  assert.strictEqual(state.questions, 1, 'Free user with 0 balance must get 1 daily free question');
+  assert.strictEqual(state.questions, 2, 'Free user with 0 balance is topped up to 2');
 });
 
 test('FREE TIER: remaining balance (>= 1) is preserved on next calendar day', async () => {

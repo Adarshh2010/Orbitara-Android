@@ -150,9 +150,10 @@ test('every question pack maps to a wallet grant and divides evenly into questio
   }
 });
 
-test('the free welcome grant buys a usable number of questions', () => {
-  const welcomeQuestions = Math.floor(constants.STARTING_QUESTIONS / constants.QUESTION_COST);
-  assert.ok(welcomeQuestions >= 5, 'a new user must get enough questions to feel the product');
+test('free accounts start with 3 questions and are topped up to 2 each day', () => {
+  // Product decision (Sep 2026). Changing either number is a pricing change, not a refactor.
+  assert.equal(constants.STARTING_QUESTIONS, 3);
+  assert.equal(constants.DAILY_FREE_QUESTIONS, 2);
 });
 
 test('the app is completely ad-free with zero ad units', () => {

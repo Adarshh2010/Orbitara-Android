@@ -578,11 +578,15 @@ object StreakManager {
             StreakMilestone(3, "3-Day Ignition", questions = 1),
             StreakMilestone(7, "7-Day Orbit", questions = 3),
             StreakMilestone(14, "14-Day Constellation", questions = 5),
+            // Day 15 pays a sealed mystery box (a reading about who you are); day 30 pays the
+            // compatibility report and the second box (how you love). Boxes are opened and
+            // written by the server: see MysteryBoxes and mysteryBoxService.js.
+            StreakMilestone(15, "15-Day Seal", questions = 0, perk = "Mystery box: who you really are"),
             StreakMilestone(
                 day = 30,
                 title = "30-Day Master",
                 questions = 0,
-                perk = "Full Compatibility Report"
+                perk = "Compatibility report + mystery box: how you love"
             )
         )
 

@@ -96,7 +96,10 @@ object SubscriptionManager {
     // nothing reads it, and it is harmless. It is called out here so a future reader who finds
     // the orphaned pref in a device dump knows what wrote it and that it is inert.
     /** The free tier's opening question balance for every new seeker. */
-    private const val FREE_STARTING_QUESTIONS = 5
+    private const val FREE_STARTING_QUESTIONS = 3
+
+    /** Each new day a free account is topped up to this many questions (server-authoritative). */
+    const val DAILY_FREE_QUESTIONS = 2
 
     /**
      * Set while the Admin Panel is holding every paid surface open for testing.
@@ -733,8 +736,8 @@ object SubscriptionManager {
     }
 
     /**
-     * Ensures free tier users receive 1 free question daily.
-     * If a new calendar day has arrived and the user has 0 questions, grant 1 free question.
+     * Free accounts are topped up to [DAILY_FREE_QUESTIONS] each new day. This is the local
+     * preview of the server's rule, which grants them and overwrites this on the next sync.
      */
     fun grantDailyFreeQuestionIfDue(context: Context) {
         if (isPremiumUser.value) return
@@ -743,8 +746,8 @@ object SubscriptionManager {
         val lastDate = prefs.getString(writeKey(KEY_LAST_DAILY_FREE_QUESTION_DATE), null)
 
         if (lastDate != today) {
-            if (questionsRemaining.intValue < 1) {
-                questionsRemaining.intValue = 1
+            if (questionsRemaining.intValue < DAILY_FREE_QUESTIONS) {
+                questionsRemaining.intValue = DAILY_FREE_QUESTIONS
                 persist()
             }
             prefs.edit().putString(writeKey(KEY_LAST_DAILY_FREE_QUESTION_DATE), today).apply()

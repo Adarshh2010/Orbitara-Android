@@ -1648,7 +1648,7 @@ private fun DailyQuestionDepletedSheet(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "NEXT FREE QUESTION IN",
+                        text = "2 FREE QUESTIONS IN",
                         style = OrbitaraEyebrow,
                         color = AccentGold,
                         fontSize = 10.5.sp,
@@ -1782,7 +1782,7 @@ private fun DailyQuestionDepletedSheet(
 
             // Option 3: Return Tomorrow Reassurance Text
             Text(
-                text = "Or come back tomorrow when your free questions reset.",
+                text = "Or come back tomorrow for 2 free questions.",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelTertiary,
                 textAlign = TextAlign.Center,
@@ -1840,7 +1840,7 @@ private fun DailyQuestionCountdownBanner(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Next free question: $countdownFormatted",
+                    text = "2 free questions in $countdownFormatted",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelSecondary,
                     fontSize = 11.sp,

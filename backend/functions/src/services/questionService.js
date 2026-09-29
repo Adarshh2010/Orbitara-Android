@@ -146,8 +146,9 @@ function resolveTodayDate(offsetMinutesString) {
 }
 
 /**
- * Ensures free tier users receive 1 free question daily.
- * If a new calendar day has arrived and the user has 0 questions, grant 1 free question.
+ * Free accounts get DAILY_FREE_QUESTIONS each day: on the first request of a new local day
+ * the balance is topped up to that number. Bought and earned questions above it are kept;
+ * unused free ones do not pile up.
  *
  * @param {FirebaseFirestore.Transaction} transaction
  * @param {FirebaseFirestore.DocumentReference} userRef
@@ -161,7 +162,7 @@ async function grantDailyFreeQuestionSafe(transaction, userRef, userData, timezo
   const lastDate = userData.lastDailyFreeQuestionDate;
 
   // First time seeing this user doc with no lastDailyFreeQuestionDate set:
-  // record today without granting on Day 1 (they already have their 5 welcome questions).
+  // record today without granting on day 1 (they already have their welcome questions).
   if (!lastDate) {
     transaction.update(userRef, {
       lastDailyFreeQuestionDate: today,
@@ -175,25 +176,26 @@ async function grantDailyFreeQuestionSafe(transaction, userRef, userData, timezo
   // among yesterday, today and tomorrow; refusing to move backwards means switching
   // offsets can at most claim tomorrow's question early, never an extra one.
   if (isLaterDay(today, lastDate)) {
+    const { DAILY_FREE_QUESTIONS } = require('../constants');
     const currentQuestions = Number(userData.questions ?? 0);
     const dailyGrantRef = userRef.collection('ledger').doc(`daily_free_${today}`);
     const dailyGrantDoc = await transaction.get(dailyGrantRef);
 
     if (!dailyGrantDoc.exists) {
-      if (currentQuestions < 1) {
+      if (currentQuestions < DAILY_FREE_QUESTIONS) {
         transaction.set(dailyGrantRef, {
           type: 'grant',
-          amount: 1,
+          amount: DAILY_FREE_QUESTIONS - currentQuestions,
           reason: 'DAILY_FREE',
           createdAt: FieldValue.serverTimestamp(),
           idempotencyKey: `daily_free_${today}`
         });
         transaction.update(userRef, {
-          questions: 1,
+          questions: DAILY_FREE_QUESTIONS,
           lastDailyFreeQuestionDate: today,
           updatedAt: FieldValue.serverTimestamp()
         });
-        userData.questions = 1;
+        userData.questions = DAILY_FREE_QUESTIONS;
         userData.lastDailyFreeQuestionDate = today;
       } else {
         transaction.update(userRef, {

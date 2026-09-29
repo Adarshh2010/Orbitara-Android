@@ -30,6 +30,7 @@ const compatibilityReportService = require('./services/compatibilityReportServic
 const reportWritingService = require('./services/reportWritingService');
 const partnerService = require('./services/partnerService');
 const streakService = require('./services/streakService');
+const mysteryBoxService = require('./services/mysteryBoxService');
 const { getStreakMilestoneReward } = require('./streakMilestones');
 const { registerDailyHoroscopeRoutes } = require('../dailyHoroscope');
 
@@ -42,7 +43,7 @@ const REPORT_PREVIEWS_PER_DAY = 10;
  * one-line compatibility insight, a transit notification's wording, the day-30 streak
  * reveal). Small and capped per UTC day, so they can never become a free chat.
  */
-const FREE_SYSTEM_CATEGORIES = new Set(['compat_insight', 'transit_notification', 'streak_reveal']);
+const FREE_SYSTEM_CATEGORIES = new Set(['compat_insight', 'transit_notification']);
 const FREE_SYSTEM_DAILY_CAP = 8;
 const REFERRAL_REWARD_QUESTIONS = 3;
 const MAX_REFERRER_PAYOUTS = 25;
@@ -850,6 +851,42 @@ function createApp() {
     } catch (error) {
       console.error('Streak claim error:', error.message);
       return res.status(503).json({ error: 'Could not claim streak reward' });
+    }
+  });
+
+  // ── Streak mystery boxes (day 15 and day 30) ──────────────────────────────
+
+  /** Both boxes: sealed, ready or open. Every rule is in mysteryBoxService. */
+  app.get('/mystery-box', ...userRoute, async (req, res) => {
+    try {
+      const clientStreak = Number(req.query?.currentStreak);
+      const result = await mysteryBoxService.status({
+        uid: req.user.uid,
+        tz: req.headers['x-timezone-offset'],
+        clientStreak: Number.isInteger(clientStreak) ? clientStreak : 0,
+      });
+      return res.json(result);
+    } catch (error) {
+      console.error('Mystery box status error:', error.message);
+      return res.status(503).json({ error: 'Could not load your boxes' });
+    }
+  });
+
+  /** Opens a box once; later calls return the same stored reading. */
+  app.post('/mystery-box/open', ...userRoute, async (req, res) => {
+    try {
+      const result = await mysteryBoxService.open({
+        uid: req.user.uid,
+        tz: req.headers['x-timezone-offset'],
+        body: req.body || {},
+      });
+      return res.json(result);
+    } catch (error) {
+      if (error instanceof mysteryBoxService.BoxError) {
+        return res.status(error.status).json({ error: error.message, code: error.code, ...error.extra });
+      }
+      console.error('Mystery box open error:', error.message);
+      return res.status(503).json({ error: 'The box could not be opened just now', code: 'unavailable' });
     }
   });
 

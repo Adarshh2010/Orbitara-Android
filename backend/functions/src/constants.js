@@ -3,7 +3,7 @@
  *
  * Monetization model:
  *
- *   Free tier   → question packs. 5 to start, 1 per question, topped up by 
+ *   Free tier   → 3 questions to start, topped up to 2 each new day, more from streaks and
  *                 question packs. Standard model, 20 questions/day ceiling.
  *   Pro tier    → questions are unmetered up to a disclosed
  *                 30/day fair-use bound, answered by the premium model until the
@@ -15,7 +15,9 @@ const pricing = require('./pricing');
 
 module.exports = {
   // Questions Configuration (free tier only)
-  STARTING_QUESTIONS: 5,
+  STARTING_QUESTIONS: 3,
+  // Each new local day a free account is topped up to this many questions.
+  DAILY_FREE_QUESTIONS: 2,
   QUESTION_COST: 1,
 
 
