@@ -50,7 +50,7 @@ data class MethodClaim(
 val methodClaims = listOf(
     MethodClaim(
         title = "Your exact birth sky, not your birth month",
-        detail = "Your chart is cast from the date, time and coordinates of your birth — " +
+        detail = "Your chart is cast from the date, time and coordinates of your birth, " +
             "ascendant, house cusps and every planet placed from that moment.",
         reference = "AstrologyApiClient.getPlanetPositions, GeoLocationProvider.getCoordinates",
     ),
@@ -58,7 +58,7 @@ val methodClaims = listOf(
         title = "Sidereal positions on the Lahiri ayanamsa",
         detail = "The same reference frame classical Vedic texts are read against, rather than " +
             "the tropical zodiac most apps use.",
-        reference = "AstrologyApiClient — ayanamsa=1",
+        reference = "AstrologyApiClient: ayanamsa=1",
     ),
     MethodClaim(
         title = "Nakshatra and Vimshottari dasha",

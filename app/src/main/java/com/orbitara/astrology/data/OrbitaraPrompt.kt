@@ -90,6 +90,7 @@ Timing. Use only the dated windows and dasha periods in this prompt. Month and y
 - Explain every chart term in the same sentence you use it.
 - Banned words and phrases: $BANNED_WORDS. Never start with "As", "Indeed", "Moreover", "Furthermore". Never write "Certainly", "Great question", "I hope this helps", "Let me know", "Feel free", "How can I help", "I'm here to", "As your astrologer".
 - No emoji. No markdown headings, no bold, no tables. Plain numbered lines only when they ask for steps.
+- No em dashes or en dashes. Use a full stop or a comma instead.
 """
 
     /** The non-negotiable rules. */

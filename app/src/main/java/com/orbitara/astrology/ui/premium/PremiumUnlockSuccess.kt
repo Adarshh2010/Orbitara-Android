@@ -92,7 +92,7 @@ sealed interface UnlockedProduct {
         override val eyebrow = "Unlocked for life"
         override val headline = "Your chart is\nyours to keep"
         override val detail =
-            "Every placement, the North Indian kundli, and the print-ready PDF — " +
+            "Every placement, the North Indian kundli, and the print-ready PDF, " +
                 "on every device you sign in to."
         override val primaryAction = "Open my chart"
     }
@@ -103,7 +103,7 @@ sealed interface UnlockedProduct {
         override val headline = "The whole sky\nis open"
         override val detail =
             "Daily readings against your own chart, Orbitara Wellness therapies, and every " +
-                "premium reading — with no ads."
+                "premium reading: with no ads."
         override val primaryAction = "Start exploring"
     }
 

@@ -139,7 +139,7 @@ fun PassionScreen(
                         // have swapped one false claim for another.
                         Text(
                             text = "Your sun sign is the surface. Orbitara reads your ascendant, " +
-                                "your moon and all twelve houses — which is where the specifics are.",
+                                "your moon and all twelve houses, which is where the specifics are.",
                             style = MaterialTheme.typography.bodySmall,
                             color = LabelSecondary,
                             textAlign = TextAlign.Center,

@@ -42,7 +42,7 @@ object Transit2027Engine {
     const val YEAR = 2027
 
     val ayanamsaNote: String =
-        "Positions are sidereal, on the Lahiri ayanamsa (~24 degrees) — the same frame as your " +
+        "Positions are sidereal, on the Lahiri ayanamsa (~24 degrees). The same frame as your " +
             "birth chart. Dates therefore differ from a Western tropical almanac by close to one sign."
 
     /** A slow planet's stay in one sidereal sign during the year window. */

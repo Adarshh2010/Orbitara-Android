@@ -251,7 +251,7 @@ fun WelcomeScreen(
 
                 // Editorial Subtitle
                 Text(
-                    text = "Your definitive celestial companion. High-precision birth charts, daily horoscopes, Vedic wisdom, Tarot, and Palmistry — unified.",
+                    text = "Your birth chart, read every day. Ask anything, any time.",
                     style = MaterialTheme.typography.bodyMedium.copy(
                         lineHeight = 21.sp,
                         letterSpacing = 0.2.sp

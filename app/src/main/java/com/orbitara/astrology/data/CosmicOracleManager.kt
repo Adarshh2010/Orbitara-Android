@@ -356,7 +356,7 @@ object CosmicOracleManager {
                 "derive their Sun sign from that date and nothing else. You do NOT have the " +
                 "partner's birth time, ascendant, houses, Moon, Venus, Mars, or any other " +
                 "placement. Never state or imply a partner placement, a house overlay, or an " +
-                "aspect between two specific planets — you would be inventing it. Work from the " +
+                "aspect between two specific planets. You would be inventing it. Work from the " +
                 "two Sun signs, their elements and the angle between them. Be encouraging and " +
                 "frame challenges as growth opportunities, but never promise or rule out a " +
                 "relationship outcome."
@@ -370,7 +370,7 @@ object CosmicOracleManager {
             return QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 4)
         }
         val prompt = "Based on this user's profile and chat history: '$chatContext', generate exactly 4 highly personalized short questions they would want to ask right now. " +
-                     "Each question must be 2 to 4 words and 30 characters maximum — they are displayed as small tappable chips, so anything longer wraps and breaks the layout. " +
+                     "Each question must be 2 to 4 words and 30 characters maximum. They are displayed as small tappable chips, so anything longer wraps and breaks the layout. " +
                      "Make all questions sound extremely simple, conversational, and human-like, as if written by a caring astrologer. " +
                      "Reply strictly with a JSON array of 4 strings."
         
@@ -902,7 +902,7 @@ object CosmicOracleManager {
 
         return buildString {
             appendLine()
-            appendLine("Verified Natal Chart — Vedic (sidereal, Lahiri):")
+            appendLine("Verified Natal Chart: Vedic (sidereal, Lahiri):")
             append(chart.getSummary())
             if (dashaLines.isNotBlank()) {
                 appendLine()
@@ -955,7 +955,7 @@ object CosmicOracleManager {
             ?.coerceIn(0, 11)
 
         return buildString {
-            appendLine("Transit windows (computed, sidereal Lahiri — these dates are real, use them):")
+            appendLine("Transit windows (computed, sidereal Lahiri, these dates are real, use them):")
             stays.forEach { stay ->
                 val house = ascendantIndex?.let { asc ->
                     ((stay.rashiIndex - asc + 12) % 12) + 1

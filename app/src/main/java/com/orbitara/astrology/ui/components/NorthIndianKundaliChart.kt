@@ -511,7 +511,7 @@ private fun KundaliKey(chart: NatalChartData, ascendantIsApproximate: Boolean) {
                         "positions are approximate."
 
                 else ->
-                    "House 1 is the top diamond — your " +
+                    "House 1 is the top diamond. Your " +
                         "${KundaliChartLayout.signLabel(ascendant)} lagna. Houses run " +
                         "anticlockwise; the numbers are signs, 1 Aries to 12 Pisces."
             },

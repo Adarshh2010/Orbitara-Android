@@ -526,7 +526,7 @@ object QuickQuestionsPool {
         "Does my partner still see me as their true soul companion?",
         "How can we support our children while keeping our own bond first?",
         "Will my partner find joy in their hobbies, passions, and interests?",
-        "Can my partner and I handle family responsibilities with seamless unity?",
+        "Can my partner and I handle family responsibilities together without falling out?",
         "Does my partner feel listened to and deeply valued by me?",
         "Will an upcoming anniversary or milestone bring immense joy to us?",
         "How do we create quiet, magical moments together in our daily routine?",

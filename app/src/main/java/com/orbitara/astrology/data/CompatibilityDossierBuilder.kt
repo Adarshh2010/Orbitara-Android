@@ -56,7 +56,7 @@ object CompatibilityDossierBuilder {
                 subtitle = "$you & $them",
                 leadParagraph = "A Personalized Compatibility Report",
                 paragraphs = listOf(
-                    "A private field guide to understanding this relationship — how you connect, where you misunderstand each other, what makes each other feel loved, and how to navigate friction with intention.",
+                    "A private field guide to understanding this relationship, how you connect, where you misunderstand each other, what makes each other feel loved, and how to navigate friction with intention.",
                     "Prepared with astronomical precision from Keplerian orbital ephemerides for $you ($uSun Sun, $uMoon Moon) and $them ($pSun Sun, $pMoon Moon)."
                 ),
                 calloutTitle = "RELATIONSHIP MANDATE",
@@ -496,13 +496,13 @@ object CompatibilityDossierBuilder {
                 bulletPoints = listOf(
                     "The Six-Second Kiss" to "Never leave or enter the house with a routine peck. Six seconds allows oxytocin to flood your nervous system.",
                     "The Weekly Sync (The State of the Union)" to "Every Sunday, spend twenty minutes reviewing the calendar, finances, and asking: 'How can I love you better this week?'",
-                    "The Evening Screen Blackout" to "Dedicate the final thirty minutes before sleep to conversation, touch, or silence—no glowing phones.",
+                    "The Evening Screen Blackout" to "Dedicate the final thirty minutes before sleep to conversation, touch, or silence, no glowing phones.",
                     "Unsolicited Admiration" to "Send one message every day that simply praises something specific and admirable about their character.",
                 ),
                 checklist = listOf(
                     "Ask what they actually need before jumping in with logical solutions.",
                     "Plan one quiet experience this week that gives both of you room to breathe.",
-                    "Notice your reaction when disagreement begins — slow the conversation down.",
+                    "Notice your reaction when disagreement begins, slow the conversation down.",
                     "Say one genuine appreciation out loud every single day."
                 ),
                 calloutTitle = "THIS WEEK'S PRACTICAL FOCUS",
@@ -540,7 +540,7 @@ object CompatibilityDossierBuilder {
                 subtitle = "How $them Can Anchor $you When Your Reserves Run Low",
                 leadParagraph = "When $you is depleted, stressed, or carrying an overwhelming burden, the manifestation looks very different.",
                 paragraphs = listOf(
-                    "You do not typically collapse into tears; you become quiet, intensely focused, and emotionally austere. $them needs to understand that your silence is not anger—it is your system conserving vital energy.",
+                    "You do not typically collapse into tears; you become quiet, intensely focused, and emotionally austere. $them needs to understand that your silence is not anger, it is your system conserving vital energy.",
                 ),
                 bulletPoints = listOf(
                     "Step 1: Do Not Take Silence Personally" to "Recognize that your quietness is mental processing, not rejection or withdrawal of love.",
@@ -698,7 +698,7 @@ object CompatibilityDossierBuilder {
                 discoveries = listOf(
                     "You communicate through structure and clarity; they communicate through emotional resonance and narrative tone.",
                     "Your quietness under stress is nervous-system self-preservation, not emotional abandonment.",
-                    "Their sensitivity is not fragility — it is an acute radar for the emotional atmosphere between you.",
+                    "Their sensitivity is not fragility. It is an acute radar for the emotional atmosphere between you.",
                     "Conflict in this pairing is almost always an unexpressed bid for closeness, not proof of incompatibility.",
                     "Small, consistent signals of daily remembrance mean far more to both of you than rare theatrical gestures."
                 ),
@@ -714,7 +714,7 @@ object CompatibilityDossierBuilder {
                 ),
                 calloutTitle = "ONE CONVERSATION WORTH HAVING",
                 calloutBody = "\"What is one way I can support your peace of mind this month that I might not have noticed?\"",
-                footerQuote = "This relationship doesn't need to fit a perfect pattern to be meaningful. The useful part is knowing where you naturally understand each other — and where a little more intention can change everything.",
+                footerQuote = "This relationship doesn't need to fit a perfect pattern to be meaningful. The useful part is knowing where you naturally understand each other, and where a little more intention can change everything.",
             )
         )
 

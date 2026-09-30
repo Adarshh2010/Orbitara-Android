@@ -206,7 +206,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                 // "no subscription" is the reason they are here, not a caveat.
                 Text(
                     text = "One-time packs, no subscription. Each question is answered against " +
-                        "your own chart — career, relationships, timing, whatever you bring.",
+                        "your own chart: career, relationships, timing, whatever you bring.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = textSecondaryColor,
                     fontSize = 15.sp,
@@ -401,7 +401,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Orbitara Pro answers without a balance — fair use is " +
+                                    text = "Orbitara Pro answers without a balance, fair use is " +
                                         "${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} " +
                                         "questions a day, more than the largest pack here.",
                                     style = MaterialTheme.typography.bodySmall,

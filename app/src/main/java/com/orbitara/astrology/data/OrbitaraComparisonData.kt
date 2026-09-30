@@ -98,7 +98,7 @@ object OrbitaraComparisonData {
         ComparisonDimension(
             title = "Dual Vedic & Western Synthesis",
             description = "Depth of philosophical frameworks and chart systems.",
-            orbitaraAdvantage = "Full Eastern Jyotish (Kundali, Nakshatras, Dasha cycles) seamlessly united with Western psychological archetypes.",
+            orbitaraAdvantage = "Full Eastern Jyotish (Kundali, Nakshatras, Dasha cycles) read alongside Western psychological archetypes.",
             chatGptFlaw = "Confuses tropical and sidereal zodiacs; combines conflicting traditions without mathematical consistency.",
             coStarFlaw = "Most apps pick one tradition and never say which one they are using.",
             astrotalkFlaw = "Fragmented: requires booking separate astrologers for Vedic, Western, or Tarot readings.",
@@ -118,7 +118,7 @@ object OrbitaraComparisonData {
         ComparisonDimension(
             title = "Personalized Contextual Intelligence",
             description = "Conversational depth and guidance grounded in your birth chart.",
-            orbitaraAdvantage = "The Orbitara astrologer, at any hour, reasoning only from placements computed in your own chart — and naming which ones it used.",
+            orbitaraAdvantage = "The Orbitara astrologer, at any hour, reasoning only from placements computed in your own chart, and naming which ones it used.",
             chatGptFlaw = "Gives boilerplate horoscope advice unrelated to your rising sign or planetary houses.",
             coStarFlaw = "A daily feed cannot answer the question you actually have.",
             astrotalkFlaw = "Subjective human practitioner moods, upsells for expensive gems and rituals.",
@@ -143,7 +143,7 @@ object OrbitaraComparisonData {
             coStarFlaw = "Chart, tarot and questions usually live in separate apps that disagree.",
             astrotalkFlaw = "Fragmented marketplace with per-minute fees for every distinct service.",
             genericAppFlaw = "Disjointed single-feature apps littered with banner advertisements.",
-            technicalCitation = "One chart in one sidereal frame, shared by every feature — the kundali and the natal wheel never disagree",
+            technicalCitation = "One chart in one sidereal frame, shared by every feature. The kundali and the natal wheel never disagree",
         ),
     )
 
@@ -175,7 +175,7 @@ object OrbitaraComparisonData {
         const val SUBHEADLINE = "Everything unified under one precision celestial engine."
 
         const val THE_PROBLEM =
-            "Orbitara began with a bad reading. Not an unkind one — a vague one. " +
+            "Orbitara began with a bad reading. Not an unkind one. A vague one. " +
             "Every line of it was true, and not one of it was about anybody in particular. " +
             "That is the trick most of this industry runs on: say something broad enough and " +
             "the reader does the personalising for you, then credits the app for the insight."
@@ -186,7 +186,7 @@ object OrbitaraComparisonData {
             "force that day rather than today's, in the Lahiri sidereal frame used by the " +
             "official Indian panchang. Positions are solved planet by planet from orbital " +
             "elements published by NASA's Jet Propulsion Laboratory. Every method, and every " +
-            "limit, is named in the app — you can go and check them."
+            "limit, is named in the app. You can go and check them."
 
         const val THE_RECEIPT =
             "Then every reading tells you where it came from. Not a disclaimer at the bottom: " +
@@ -219,7 +219,7 @@ object OrbitaraComparisonData {
         TrustMetric(
             value = "0.01°",
             label = "Solar Precision",
-            detail = "The Sun to about a hundredth of a degree, the Moon to about one — stated, not rounded",
+            detail = "The Sun to about a hundredth of a degree, the Moon to about one, stated, not rounded",
         ),
         TrustMetric(
             value = "1 minute",

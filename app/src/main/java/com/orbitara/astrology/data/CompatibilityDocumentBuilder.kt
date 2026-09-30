@@ -172,10 +172,10 @@ object CompatibilityDocumentBuilder {
             startsOnNewPage = true,
             blocks = listOf(
                 Block.Paragraph(
-                    "Your Sun signs describe who each of you is at the core — the non-negotiable truth of what you need from a life, how you make decisions under pressure, and what you are ultimately unwilling to compromise away.",
+                    "Your Sun signs describe who each of you is at the core. The non-negotiable truth of what you need from a life, how you make decisions under pressure, and what you are ultimately unwilling to compromise away.",
                     lead = true,
                 ),
-                Block.SubHeading("$you — ${inSign("Sun", uSun)}"),
+                Block.SubHeading("$you: ${inSign("Sun", uSun)}"),
                 Block.Paragraph(
                     uSunR.essence,
                     lead = true,
@@ -186,7 +186,7 @@ object CompatibilityDocumentBuilder {
                 Block.Paragraph(
                     "Core inner need: " + uSunR.need + " " + uSunR.whatHelps,
                 ),
-                Block.SubHeading("$them — ${inSign("Sun", pSun)}"),
+                Block.SubHeading("$them: ${inSign("Sun", pSun)}"),
                 Block.Paragraph(
                     pSunR.essence,
                     lead = true,
@@ -295,7 +295,7 @@ object CompatibilityDocumentBuilder {
                     "The Moon describes your emotional instincts: what soothes you when you feel overwhelmed, and what makes you feel cared for and safe. Without birth times, each Moon sign is taken at noon on the birth date. The Moon changes sign every two to three days, so if either of you was born near a change, the true sign may be the neighbouring one.",
                     lead = true,
                 ),
-                Block.SubHeading("$you — ${inSign("Moon", uMoon)}"),
+                Block.SubHeading("$you: ${inSign("Moon", uMoon)}"),
                 Block.Paragraph(
                     uMoonR.essence,
                     lead = true,
@@ -306,7 +306,7 @@ object CompatibilityDocumentBuilder {
                 Block.Paragraph(
                     "What $you needs when stressed: " + uMoonR.need + " " + uMoonR.whatHelps,
                 ),
-                Block.SubHeading("$them — ${inSign("Moon", pMoon)}"),
+                Block.SubHeading("$them: ${inSign("Moon", pMoon)}"),
                 Block.Paragraph(
                     pMoonR.essence,
                     lead = true,
@@ -343,7 +343,7 @@ object CompatibilityDocumentBuilder {
                     "Mercury describes how you put feelings into words, how fast you speak, how much you edit internally, and whether you process thoughts out loud or in quiet reflection.",
                     lead = true,
                 ),
-                Block.SubHeading("$you — ${inSign("Mercury", uMerc)}"),
+                Block.SubHeading("$you: ${inSign("Mercury", uMerc)}"),
                 Block.Paragraph(
                     uMercR.essence,
                     lead = true,
@@ -354,7 +354,7 @@ object CompatibilityDocumentBuilder {
                 Block.Paragraph(
                     "Mental needs: " + uMercR.need + " " + uMercR.whatHelps,
                 ),
-                Block.SubHeading("$them — ${inSign("Mercury", pMerc)}"),
+                Block.SubHeading("$them: ${inSign("Mercury", pMerc)}"),
                 Block.Paragraph(
                     pMercR.essence,
                     lead = true,
@@ -676,14 +676,14 @@ object CompatibilityDocumentBuilder {
             startsOnNewPage = true,
             blocks = listOf(
                 Block.Paragraph(lead, lead = true),
-                Block.SubHeading("$you — $planet in ${a.sign}"),
+                Block.SubHeading("$you: $planet in ${a.sign}"),
                 Block.Paragraph(ar.essence, lead = true),
                 Block.Paragraph(ar.inDailyLife),
                 Block.DefinitionList(listOf(
                     "What you need" to ar.need,
                     "What helps" to ar.whatHelps,
                 )),
-                Block.SubHeading("$them — $planet in ${b.sign}"),
+                Block.SubHeading("$them: $planet in ${b.sign}"),
                 Block.Paragraph(br.essence, lead = true),
                 Block.Paragraph(br.inDailyLife),
                 Block.DefinitionList(listOf(
@@ -712,7 +712,7 @@ object CompatibilityDocumentBuilder {
         return when {
             ae == be ->
                 "you run on the same element here, which means $domain rarely needs explaining " +
-                    "between you — and that you share the same blind spot. Neither of you is the " +
+                    "between you: and that you share the same blind spot. Neither of you is the " +
                     "one who notices what this temperament misses, so it goes unnoticed by both."
             setOf(ae, be) in compatible ->
                 "your elements cooperate. $you brings ${elementGift(ae)}, $them brings " +
@@ -741,10 +741,10 @@ object CompatibilityDocumentBuilder {
 
     private fun missingElementNote(el: CompatibilitySynastryEngine.ElementTally, you: String, them: String): String {
         val missing = buildList {
-            if (el.fire == 0) add("fire — the impulse to start, push, and want loudly")
-            if (el.earth == 0) add("earth — the instinct to make things concrete and keep them running")
-            if (el.air == 0) add("air — the step back into perspective and words")
-            if (el.water == 0) add("water — the read on what is actually being felt")
+            if (el.fire == 0) add("fire: the impulse to start, push, and want loudly")
+            if (el.earth == 0) add("earth: the instinct to make things concrete and keep them running")
+            if (el.air == 0) add("air: the step back into perspective and words")
+            if (el.water == 0) add("water: the read on what is actually being felt")
         }
         return if (missing.isEmpty()) {
             "All four elements are represented across your charts, which means that between the " +
@@ -755,7 +755,7 @@ object CompatibilityDocumentBuilder {
         } else {
             "Neither chart carries ${missing.joinToString("; ")}. That is not a deficiency, but " +
                 "it does mean this is the quality you will most often have to import " +
-                "deliberately — from friends, from habit, or by one of you agreeing to cover it " +
+                "deliberately: from friends, from habit, or by one of you agreeing to cover it " +
                 "consciously even though it does not come naturally to either."
         }
     }
@@ -782,7 +782,7 @@ object CompatibilityDocumentBuilder {
         return when {
             profile.keyAspects.isEmpty() ->
                 "Your charts make few close angular contacts. In practice that often describes a " +
-                    "relationship with less automatic pull and less automatic friction — one " +
+                    "relationship with less automatic pull and less automatic friction. One " +
                     "where what you build together will come from choice and attention rather " +
                     "than from chemistry doing the work for you."
             easy > hard * 2 ->
@@ -792,7 +792,7 @@ object CompatibilityDocumentBuilder {
                     "to watch is complacency: when things flow, couples stop practising the " +
                     "skills they will need when they do not."
             hard > easy ->
-                "The dominant note between $you and $them is friction — and read that word " +
+                "The dominant note between $you and $them is friction, and read that word " +
                     "carefully, because friction is also what generates heat. Several of the " +
                     "measured contacts between your charts are dynamic ones, which typically " +
                     "means strong attraction alongside a real need to learn each other's " +
@@ -821,15 +821,15 @@ object CompatibilityDocumentBuilder {
         val tight = a.orbDeg < 3.0
         val strength = if (tight)
             "This contact is close to exact, which tends to mean it is one of the loudest things " +
-                "between you — noticeable early and hard to ignore."
+                "between you: noticeable early and hard to ignore."
         else
             "This contact is within range but not exact, so it colours the relationship rather " +
                 "than dominating it."
         val domain = domainOf(a.planetA, a.planetB)
         return "$strength Where you will notice it is $domain. When this contact is working, " +
             "$you and $them handle that area with less effort than most couples. When it is " +
-            "under strain — during stress, illness, overwork, or any stretch where you are both " +
-            "running short — it is also the first place the strain will show."
+            "under strain: during stress, illness, overwork, or any stretch where you are both " +
+            "running short: it is also the first place the strain will show."
     }
 
     private fun domainOf(a: String, b: String): String {
@@ -859,7 +859,7 @@ object CompatibilityDocumentBuilder {
     ): String = when (a.aspectName) {
         "Square" ->
             "Squares do not resolve; they get managed. The move is to stop trying to win this " +
-                "one. Next time it surfaces, say what you need rather than what they did wrong — " +
+                "one. Next time it surfaces, say what you need rather than what they did wrong, " +
                 "\"I need to know when you're coming back\" lands where \"you always walk away\" " +
                 "cannot. The friction stays. The damage does not have to."
         "Opposition" ->
@@ -875,7 +875,7 @@ object CompatibilityDocumentBuilder {
                 "than riding it, because neither of you is naturally the brake here."
         else ->
             "Easy contacts fade from view precisely because they work. Put this one to use " +
-                "deliberately — when something harder is going wrong elsewhere, this is the " +
+                "deliberately: when something harder is going wrong elsewhere, this is the " +
                 "area where you can still reach each other, and using it on purpose is often " +
                 "what gets a couple through a bad month."
     }
@@ -897,11 +897,11 @@ object CompatibilityDocumentBuilder {
                     "feeling it reads as pressure, not care. Give it the extra hour."
             be in fast && ae !in fast ->
                 "The likely mismatch: $them is probably ready to resolve things before $you is. " +
-                    "That speed is not indifference — it is how they process. Saying \"I need " +
+                    "That speed is not indifference. It is how they process. Saying \"I need " +
                     "longer, I'm not withdrawing\" prevents most of the second argument."
             ae in fast && be in fast ->
                 "The likely mismatch: neither of you cools down first. Two quick tempers means " +
-                    "arguments escalate fast and also end fast — the risk is what gets said in " +
+                    "arguments escalate fast and also end fast. The risk is what gets said in " +
                     "between, which is harder to take back than either of you expects."
             else ->
                 "The likely mismatch: both of you tend to go quiet rather than escalate, which " +
@@ -916,13 +916,13 @@ object CompatibilityDocumentBuilder {
     ): List<String> {
         val out = mutableListOf<String>()
         profile.userPlacements["Venus"]?.let {
-            out.add("What makes you feel most loved — and when did you last get it?")
+            out.add("What makes you feel most loved, and when did you last get it?")
         }
         profile.userPlacements["Mars"]?.let {
             out.add("When we argue, what do you need from me in the first ten minutes?")
         }
         profile.userPlacements["Moon"]?.let {
-            out.add("When you go quiet, what does it usually mean — and what should I do?")
+            out.add("When you go quiet, what does it usually mean, and what should I do?")
         }
         profile.userPlacements["Mercury"]?.let {
             out.add("Is there something I say often that lands worse than I intend?")

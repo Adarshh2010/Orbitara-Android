@@ -555,11 +555,11 @@ private fun StudioOption(
 @Composable
 private fun StudioIncludes() {
     val lines = listOf(
-        "Vector PDF at true page size — sharp at any enlargement",
+        "Vector PDF at true page size, sharp at any enlargement",
         "Your exact birth time, place and coordinates",
         "Planets plotted from your calculated chart",
         "Print it at any shop, or keep the file",
-        "Yours for life — re-download it any time",
+        "Yours for life: re-download it any time",
     )
     Column(
         modifier = Modifier

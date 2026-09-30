@@ -154,7 +154,7 @@ val SELF_RATING_LEVELS: List<SelfRatingLevel> = listOf(
         title = "Running on reserves",
         recognition = "You still function. Work gets done, messages get answered, and it takes " +
             "nearly everything you have to look unremarkable while doing it. This tiredness isn't " +
-            "from one bad week — it has been accumulating.",
+            "from one bad week. It has been accumulating.",
         next = "We look for what has been draining, rather than for what is wrong with you.",
     ),
     SelfRatingLevel(
@@ -176,7 +176,7 @@ val SELF_RATING_LEVELS: List<SelfRatingLevel> = listOf(
         recognition = "You can't return to who you were two years ago, and the newer version isn't " +
             "load-bearing yet. Standing between the two is the least comfortable place on this " +
             "scale, and most people pass through it rather than live here.",
-        next = "The midpoint is where a chart earns its keep — it tells you which direction is " +
+        next = "The midpoint is where a chart earns its keep. It tells you which direction is " +
             "actually yours.",
     ),
     SelfRatingLevel(
@@ -202,7 +202,7 @@ val SELF_RATING_LEVELS: List<SelfRatingLevel> = listOf(
     SelfRatingLevel(
         title = "In your stride",
         recognition = "You're not braced against anything at the moment. That is rarer than it " +
-            "sounds — and if you've been here before, you already know it behaves like a season " +
+            "sounds: and if you've been here before, you already know it behaves like a season " +
             "rather than a personality.",
         next = "We'll mark what is carrying this, so you recognise the shift when it comes.",
     ),

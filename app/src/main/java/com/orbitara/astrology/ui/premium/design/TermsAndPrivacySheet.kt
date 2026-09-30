@@ -59,7 +59,7 @@ private val PolicySections = listOf(
         heading = "Billing",
         body = "Purchases are processed by Google Play in your local currency. " +
             "Subscriptions renew automatically until cancelled, and can be cancelled at any " +
-            "time from your Google Play account — cancelling stops the next renewal and " +
+            "time from your Google Play account. Cancelling stops the next renewal and " +
             "leaves the current period intact. One-time unlocks are permanent and are " +
             "automatically synced to the cloud when you sign in.",
     ),

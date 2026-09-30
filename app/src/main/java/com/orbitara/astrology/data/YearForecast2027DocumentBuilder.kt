@@ -83,7 +83,7 @@ object YearForecast2027DocumentBuilder {
                     "What it is: a description of the year's weather, and of how that weather " +
                         "tends to interact with the particular chart you were born with. Weather " +
                         "does not decide what you do. It decides what will be easier and what " +
-                        "will take more out of you — which is genuinely useful if you are " +
+                        "will take more out of you, which is genuinely useful if you are " +
                         "choosing when to push and when to consolidate.",
                 ),
                 Block.Paragraph(
@@ -97,7 +97,7 @@ object YearForecast2027DocumentBuilder {
                     body = "The ingresses, retrograde windows, stations and eclipses in this " +
                         "report were computed from planetary positions at generation time, in " +
                         "the sidereal Lahiri frame this app uses throughout. They will therefore " +
-                        "differ by roughly one sign from a Western tropical almanac — that is a " +
+                        "differ by roughly one sign from a Western tropical almanac. That is a " +
                         "difference of reference frame, not an error. Where a span runs past the " +
                         "edge of the calculation window, the report says it continues rather " +
                         "than inventing an end date.",
@@ -119,14 +119,14 @@ object YearForecast2027DocumentBuilder {
                         "consolidated. Here is where each of them sits during 2027.",
                     lead = true,
                 ))
-                add(Block.SubHeading("Jupiter — where the year opens up"))
+                add(Block.SubHeading("Jupiter: where the year opens up"))
                 add(Block.DataTable(
                     header = "Sign" to "Dates (sidereal)",
                     rows = sky.jupiter.map { w -> w.sign to windowLabel(w) },
                     monoValue = true,
                 ))
                 add(Block.Paragraph(jupiterNarrative(sky)))
-                add(Block.SubHeading("Saturn — where the year asks for proof"))
+                add(Block.SubHeading("Saturn: where the year asks for proof"))
                 add(Block.DataTable(
                     header = "Sign" to "Dates (sidereal)",
                     rows = sky.saturn.map { w -> w.sign to windowLabel(w) },
@@ -146,7 +146,7 @@ object YearForecast2027DocumentBuilder {
                 title = "The retrograde windows",
                 blocks = listOf(
                     Block.Paragraph(
-                        "A retrograde is an apparent backward motion — a planet does not reverse, " +
+                        "A retrograde is an apparent backward motion. A planet does not reverse, " +
                             "but from where we stand it looks that way as Earth overtakes it. " +
                             "Traditionally these are read as review periods rather than " +
                             "catastrophes, and that is the reading used here. Nothing on this " +
@@ -186,7 +186,7 @@ object YearForecast2027DocumentBuilder {
                 title = "The eclipses",
                 blocks = listOf(
                     Block.Paragraph(
-                        "Eclipses are the year's punctuation — moments when something that has " +
+                        "Eclipses are the year's punctuation, moments when something that has " +
                             "been building becomes visible. They are traditionally read as " +
                             "turning points, and they tend to be remembered in hindsight rather " +
                             "than felt on the day.",
@@ -284,7 +284,7 @@ object YearForecast2027DocumentBuilder {
                 Block.Paragraph(
                     "Every year asks for something back. Saturn's position this year points at " +
                         "where effort has been going into something that has stopped returning " +
-                        "it — a commitment kept out of habit, a standard you set for yourself at " +
+                        "it: a commitment kept out of habit, a standard you set for yourself at " +
                         "a time when it made sense.",
                     lead = true,
                 ),
@@ -326,7 +326,7 @@ object YearForecast2027DocumentBuilder {
             practices = listOf(
                 "Pick the one project that would matter most if finished, and protect time for it before anything else takes that time.",
                 "Write down what you would need to see to call this year a success. Vague goals cannot be met.",
-                "Ask for the thing — the raise, the brief, the introduction — in a month you feel steady rather than a month you feel desperate.",
+                "Ask for the thing, the raise, the brief, the introduction, in a month you feel steady rather than a month you feel desperate.",
             ),
         ))
 
@@ -334,8 +334,8 @@ object YearForecast2027DocumentBuilder {
             id = "money-2027",
             title = "Money and resources",
             eyebrow = "Life areas",
-            lead = "This section is about your relationship with resources — how you decide, what " +
-                "you avoid looking at — and not about what markets will do. Nothing here is " +
+            lead = "This section is about your relationship with resources, how you decide, what " +
+                "you avoid looking at, and not about what markets will do. Nothing here is " +
                 "financial advice, and no chart forecasts returns.",
             body = moneyNarrative(sky),
             practices = listOf(
@@ -349,7 +349,7 @@ object YearForecast2027DocumentBuilder {
             id = "energy-2027",
             title = "Energy and rhythm",
             eyebrow = "Life areas",
-            lead = "This is about pacing and rhythm across the year — where your energy is likely " +
+            lead = "This is about pacing and rhythm across the year, where your energy is likely " +
                 "to be plentiful and where it may need protecting. It is not medical guidance, " +
                 "makes no claims about your health, and is not a substitute for a doctor.",
             body = energyNarrative(sky),
@@ -450,7 +450,7 @@ object YearForecast2027DocumentBuilder {
                             "date, and this year-reading is built from sign placements alone. It " +
                             "uses no houses and no rising sign, so it cannot say which area of " +
                             "your life a given transit lands in. That is the single biggest " +
-                            "thing a birth time and place would add — and it is where your natal " +
+                            "thing a birth time and place would add, and it is where your natal " +
                             "report goes deeper.")
                     add("The Moon is approximate" to
                         "It moves about thirteen degrees a day, and the placements here were " +
@@ -459,7 +459,7 @@ object YearForecast2027DocumentBuilder {
                             "most likely reason.")
                     add("Sidereal frame" to
                         "All positions are sidereal on the Lahiri ayanamsa. A Western tropical " +
-                            "almanac will give different dates for the same events — about one " +
+                            "almanac will give different dates for the same events, about one " +
                             "sign apart. Neither is wrong; they measure from different starting " +
                             "points.")
                     add("No events, no outcomes" to
@@ -487,7 +487,7 @@ object YearForecast2027DocumentBuilder {
                 .fileName(ReportDocument.Kind.YEAR_AHEAD, name),
             cover = ReportDocument.Cover(
                 title = "Your 2027",
-                subtitle = "A month-by-month reading of the year ahead — what it is good for, " +
+                subtitle = "A month-by-month reading of the year ahead: what it is good for, " +
                     "where to put your attention, and what to leave alone.",
                 subjectLine = name,
                 dateLine = "Born $birthLabel",
@@ -495,8 +495,8 @@ object YearForecast2027DocumentBuilder {
             ),
             frameNote = sky.ayanamsaNote,
             provenance = listOf(
-                "Every date in this report — ingresses, retrograde windows, stations and " +
-                    "eclipses — was computed at generation time from Orbitara's own ephemeris, " +
+                "Every date in this report, ingresses, retrograde windows, stations and " +
+                    "eclipses: was computed at generation time from Orbitara's own ephemeris, " +
                     "the same routines behind the app's natal charts and transit alerts. None of " +
                     "it was copied from a table or written by hand.",
                 "Eclipses were classified from the Moon's computed ecliptic latitude at the " +
@@ -629,7 +629,7 @@ object YearForecast2027DocumentBuilder {
                     "quietly becomes hard to keep ignoring."
             t.stations.count { it.retrograde } > 0 ->
                 "$name contains a planet turning retrograde, which usually registers as a " +
-                    "stalling sensation — plans that were moving need revisiting, and pushing " +
+                    "stalling sensation: plans that were moving need revisiting, and pushing " +
                     "harder is less effective than usual."
             t.stations.count { !it.retrograde } > 0 ->
                 "$name contains a planet turning direct. Whatever has felt stuck in that area " +
@@ -689,13 +689,13 @@ object YearForecast2027DocumentBuilder {
                     "working last quarter."
             ing != null && ing.planet == "Saturn" ->
                 "Saturn changes sign this month. Where you have been putting effort is about to " +
-                    "be tested differently — worth reviewing your commitments before the test " +
+                    "be tested differently: worth reviewing your commitments before the test " +
                     "arrives rather than during."
             t.eclipses.isNotEmpty() ->
                 "On whatever you have been postponing a decision about. You do not need to decide " +
                     "this month, but you would benefit from admitting what you already know."
             else ->
-                "On ${solarEmphasis(solarSign)} — and on one thing rather than several. Months " +
+                "On ${solarEmphasis(solarSign)}: and on one thing rather than several. Months " +
                     "with less structure to them reward focus and punish scatter."
         }
     }
@@ -717,7 +717,7 @@ object YearForecast2027DocumentBuilder {
                     "responding to what you heard."
             t.eclipses.isNotEmpty() ->
                 "Something unspoken in a close relationship tends to surface around an eclipse. " +
-                    "It is usually not new — it is the thing both people have been avoiding " +
+                    "It is usually not new. It is the thing both people have been avoiding " +
                     "naming."
             t.activeRetrogrades.any { it.planet == "Mars" } ->
                 "Conflict runs cooler and slower this month. Frustration is likelier to be " +
@@ -732,7 +732,7 @@ object YearForecast2027DocumentBuilder {
 
     private fun monthWork(month: Int, t: Transit2027Engine.MonthTransits, mercRetro: Boolean): String = when {
         mercRetro ->
-            "Double-check anything you sign, send, or schedule. Not because of superstition — " +
+            "Double-check anything you sign, send, or schedule. Not because of superstition, " +
                 "because this is a documented review window and the practical cost of one extra " +
                 "read-through is near zero."
         t.stations.any { !it.retrograde && it.planet == "Mars" } ->
@@ -789,7 +789,7 @@ object YearForecast2027DocumentBuilder {
                 "act on it this month. Read it again in four weeks and see whether it held. " +
                 "Eclipse clarity is real about half the time, and the four weeks tell you which half."
         mercRetro ->
-            "Pick one unfinished thing and finish it. Not a new thing — an old one. This is the " +
+            "Pick one unfinished thing and finish it. Not a new thing. An old one. This is the " +
                 "month that rewards that, and finishing something stalled changes how the rest " +
                 "of the year feels more than starting something new would."
         t.stations.any { !it.retrograde } ->
@@ -861,7 +861,7 @@ object YearForecast2027DocumentBuilder {
             )
             if (retroExit) {
                 append(
-                    " Note that Saturn leaves a sign while retrograde this year — it crosses the " +
+                    " Note that Saturn leaves a sign while retrograde this year. It crosses the " +
                         "boundary, turns back, and returns later. Practically that means a theme " +
                         "you thought was finished comes back for a second pass. That is normal " +
                         "and it is not a failure; the second pass is usually where the thing " +
@@ -877,7 +877,7 @@ object YearForecast2027DocumentBuilder {
         return buildString {
             append(
                 if (merc > 0)
-                    "Mercury turns retrograde $merc times in 2027 — the usual count for any year. " +
+                    "Mercury turns retrograde $merc times in 2027. The usual count for any year. " +
                         "These are the windows where communication, paperwork and travel " +
                         "arrangements benefit from a second look."
                 else
@@ -919,7 +919,7 @@ object YearForecast2027DocumentBuilder {
                 "calculation. ")
             if (!hasTotalLunar && lunar > 0) {
                 append(
-                    "None of the lunar eclipses this year is total — the Moon does not pass close " +
+                    "None of the lunar eclipses this year is total. The Moon does not pass close " +
                         "enough to the centre of Earth's shadow. If you see 2027 described " +
                         "elsewhere as containing a \"blood moon\", that description does not " +
                         "match the geometry. "
@@ -947,7 +947,7 @@ object YearForecast2027DocumentBuilder {
                     "spending it on the opportunity."
             jupiterOnYou ->
                 "Jupiter passes through your own sign during 2027. Traditionally this is read as " +
-                    "one of the more favourable transits — a stretch where doors open with less " +
+                    "one of the more favourable transits. A stretch where doors open with less " +
                     "pushing. The caveat worth knowing is that Jupiter expands whatever it finds, " +
                     "including habits you would rather not scale up."
             saturnOnYou ->
@@ -959,7 +959,7 @@ object YearForecast2027DocumentBuilder {
                 "Neither Jupiter nor Saturn occupies your own sign during 2027, which means the " +
                     "year's pressure and opportunity land in other areas of your life rather " +
                     "than on your sense of self. Practically, that tends to make for a steadier " +
-                    "year — less internal upheaval, and more scope to work on something outside " +
+                    "year: less internal upheaval, and more scope to work on something outside " +
                     "yourself."
         }
     }
@@ -1008,7 +1008,7 @@ object YearForecast2027DocumentBuilder {
         val saturnSign = sky.saturn.firstOrNull()?.sign
         return "Saturn's position this year points toward " +
             (saturnSign?.let { releaseDomain(it) } ?: "commitments that have outlasted their reason") +
-            ". The pattern to watch for is effort that continues on momentum — something you " +
+            ". The pattern to watch for is effort that continues on momentum, something you " +
             "keep up because stopping would require a conversation, or because you would have " +
             "to admit it is not working. Saturn does not usually take things away " +
             "dramatically; it makes the cost of continuing visible until you choose."
@@ -1042,8 +1042,8 @@ object YearForecast2027DocumentBuilder {
             }
             append(
                 "Across 2027 the months to pay most attention to relationally are the eclipse " +
-                    "months — there ${if (eclipseCount == 1) "is one" else "are $eclipseCount"} " +
-                    "this year — because that is when unspoken things tend to surface. Nothing " +
+                    "months: there ${if (eclipseCount == 1) "is one" else "are $eclipseCount"} " +
+                    "this year: because that is when unspoken things tend to surface. Nothing " +
                     "about that is a forecast of trouble. Most of what surfaces at an eclipse " +
                     "was already known by both people and simply had no moment."
             )
@@ -1089,11 +1089,11 @@ object YearForecast2027DocumentBuilder {
             )
             if (mercWindows.isNotEmpty()) {
                 append(
-                    "The Mercury review windows this year — " +
+                    "The Mercury review windows this year, " +
                         mercWindows.joinToString("; ") {
                             "${it.begins.format(DATE_FMT)} to ${it.ends?.format(DATE_FMT) ?: "year end"}"
                         } +
-                        " — are reasonable periods to re-read contracts, check renewal dates, and " +
+                        ", are reasonable periods to re-read contracts, check renewal dates, and " +
                         "postpone anything that can wait a fortnight without cost. "
                 )
             }
@@ -1119,7 +1119,7 @@ object YearForecast2027DocumentBuilder {
             if (heavy.isNotEmpty()) {
                 append(
                     "By this year's structure, the months carrying the most at once are " +
-                        "${heavy.joinToString(", ")}. That does not mean they will be difficult — " +
+                        "${heavy.joinToString(", ")}. That does not mean they will be difficult, " +
                         "it means they have more in them, and are the ones worth not " +
                         "over-committing. "
                 )
@@ -1137,13 +1137,13 @@ object YearForecast2027DocumentBuilder {
         val out = mutableListOf<Pair<String, String>>()
         val jupiterFirst = sky.jupiter.firstOrNull()?.sign
         out.add(
-            "First — finish one thing" to
+            "First: finish one thing" to
                 "Pick the single unfinished thing whose completion would change how the rest of " +
                     "the year feels, and finish it before starting anything new. Most years are " +
                     "lost to accumulation rather than to any particular failure."
         )
         out.add(
-            "Second — use the review windows" to
+            "Second: use the review windows" to
                 (if (sky.retrogrades.any { it.planet == "Mercury" })
                     "Three times this year the sky is structurally suited to going back over " +
                         "things rather than pushing forward. Put the editing, the tidying and " +
@@ -1153,7 +1153,7 @@ object YearForecast2027DocumentBuilder {
                         "without a look back is a quarter you cannot learn from.")
         )
         out.add(
-            "Third — protect the quiet months" to
+            "Third: protect the quiet months" to
                 "The structurally quiet months in the pages above are the only time you get to " +
                     "choose what to work on. They fill up with other people's priorities unless " +
                     "you claim them first" +

@@ -105,15 +105,15 @@ val TeaserData = mapOf(
         slides = listOf(
             TeaserSlide(
                 "The sign-level reading, done properly",
-                "The angle between your two signs, your elements, and your modalities — interpreted consistently as a traditional pattern, without a made-up percentage.",
+                "The angle between your two signs, your elements, and your modalities, interpreted consistently as a traditional pattern, without a made-up percentage.",
             ),
             TeaserSlide(
                 "Both kinds of aspect",
-                "The trines and sextiles you can lean on, and the squares and oppositions that take work — each one named, with what it tends to look like in an ordinary week.",
+                "The trines and sextiles you can lean on, and the squares and oppositions that take work. Each one named, with what it tends to look like in an ordinary week.",
             ),
             TeaserSlide(
                 "What it won't tell you",
-                "It reads your signs, not your birth times, so it describes a dynamic rather than two full charts. And it won't tell you whether to stay or go — that decision is yours, and no chart can make it.",
+                "It reads your signs, not your birth times, so it describes a dynamic rather than two full charts. And it won't tell you whether to stay or go. That decision is yours, and no chart can make it.",
             ),
         ),
     ),
@@ -124,11 +124,11 @@ val TeaserData = mapOf(
         slides = listOf(
             TeaserSlide(
                 "Derived from your full birth date",
-                "Your life path, expression and personality numbers are calculated from the whole date you were born — not just the year or the month.",
+                "Your life path, expression and personality numbers are calculated from the whole date you were born. Not just the year or the month.",
             ),
             TeaserSlide(
                 "Read alongside your chart",
-                "Your numbers are interpreted next to your placements, so the two either agree or they don't — and where they disagree is usually the interesting part.",
+                "Your numbers are interpreted next to your placements, so the two either agree or they don't, and where they disagree is usually the interesting part.",
             ),
             TeaserSlide(
                 "A lens, not a forecast",
@@ -143,7 +143,7 @@ val TeaserData = mapOf(
         slides = listOf(
             TeaserSlide(
                 "Read from the lunar nodes",
-                "This reading works from Rahu and Ketu — the nodes of the Moon — which classical jyotish treats as the axis of what is carried in and what is being worked out.",
+                "This reading works from Rahu and Ketu, the nodes of the Moon, which classical jyotish treats as the axis of what is carried in and what is being worked out.",
             ),
             TeaserSlide(
                 "Told as a story",
@@ -162,7 +162,7 @@ val TeaserData = mapOf(
         slides = listOf(
             TeaserSlide(
                 "Where your chart keeps pointing",
-                "Drawn from your Moon, your ascendant and the vowels of your full birth name — the places both traditions locate motivation rather than behaviour.",
+                "Drawn from your Moon, your ascendant and the vowels of your full birth name. The places both traditions locate motivation rather than behaviour.",
             ),
             TeaserSlide(
                 "Motivation, not achievement",

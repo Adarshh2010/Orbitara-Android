@@ -310,12 +310,12 @@ fun CompatibilityMatcher(
                         "${partnerName.ifBlank { "their partner" }} ($partnerSign). " +
                         "This is a SIGN-LEVEL reading only: the two sun signs stand " +
                         "${reading.aspect.lowercase()} apart, scoring ${reading.overall} " +
-                        "overall — passion ${reading.facets[0].score}, trust " +
+                        "overall: passion ${reading.facets[0].score}, trust " +
                         "${reading.facets[1].score}, communication " +
                         "${reading.facets[2].score}, longevity ${reading.facets[3].score}. " +
                         "You do NOT have either person's birth time, ascendant, houses, or any " +
                         "planet other than the Sun. Never mention a specific placement, degree, " +
-                        "house or planetary contact — you would be inventing it. Work only from " +
+                        "house or planetary contact. You would be inventing it. Work only from " +
                         "the two signs, their elements and the angle between them. Name one real " +
                         "strength and one thing they will have to work at. No emojis.",
                     "",
@@ -450,7 +450,7 @@ fun CompatibilityMatcher(
                                 partnerName.isBlank() ->
                                     errorMessage = "Add their name so the reading knows who it is for."
                                 !validDate ->
-                                    errorMessage = "Enter their full date of birth — the reading is calculated from it."
+                                    errorMessage = "Enter their full date of birth. The reading is calculated from it."
                                 else -> {
                                     errorMessage = null
                                     statusIndex = 0

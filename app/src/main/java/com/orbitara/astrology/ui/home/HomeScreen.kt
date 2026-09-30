@@ -1654,7 +1654,7 @@ internal fun LegacyHomeScreen(
                             }
                             append(
                                 if (p.isRetrograde) {
-                                    "A retrograde pass tends to turn this area inward — review " +
+                                    "A retrograde pass tends to turn this area inward. Review " +
                                         "and revise rather than launch."
                                 } else {
                                     "Direct motion here supports forward movement in this area " +
@@ -1872,9 +1872,9 @@ internal fun LegacyHomeScreen(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = if (event.isActive)
-                                            "${event.type.label} happening now — ${event.subtitle}"
+                                            "${event.type.label} happening now, ${event.subtitle}"
                                         else
-                                            "${event.type.label} on ${event.displayDate} — ${event.subtitle}",
+                                            "${event.type.label} on ${event.displayDate}, ${event.subtitle}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = LabelSecondary,
                                     )

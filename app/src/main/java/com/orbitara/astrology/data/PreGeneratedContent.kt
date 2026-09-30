@@ -6,17 +6,17 @@ object PreGeneratedContent {
 
     private val dailyGuidanceBySign = mapOf(
         "Aries" to "Today brings positive momentum in your professional life. An important task or discussion with superiors will lean in your favor by afternoon. In business, double-check contracts before signing. Personal life remains harmonious, but avoid impulsive arguments over small domestic matters in the evening. Finances are steady, though unexpected expenses regarding travel or gadgets may arise. Favorable Color: Warm Terracotta. Focus Practice: Take 5 minutes of quiet breathwork before major conversations to balance bold initiative with thoughtful composure.",
-        "Taurus" to "A productive and reassuring day for career and financial planning. Steady effort will be recognized at work, and pending payments or dues are likely to clear. In love and family life, your partner will offer strong emotional support—plan a quiet dinner together. Health is sound, but watch your diet and prioritize clean nutrition today. Favorable Color: Soft Cream Ivory. Focus Practice: Take a grounding walk in nature or declutter your workspace to invite calm, steady focus.",
-        "Gemini" to "Favorable day for communications, networking, and creative presentations. A new contact or email received before noon may open doors to a fresh opportunity. Be mindful of multitasking—finishing one priority yields immediate financial relief. In relationships, honest and clear dialogue will resolve a lingering misunderstanding. Health remains energetic. Favorable Color: Emerald Green. Focus Practice: Journal your morning thoughts for 5 minutes to channel scattered curiosity into sharp, singular focus.",
-        "Cancer" to "A day of intuitive clarity and domestic comfort. At work, your calm and composed nature will help resolve a workplace tension. Financial matters require conservative planning—avoid high-risk speculative investments today. Family support will be your greatest strength this evening. Take time to relax and stay hydrated. Favorable Color: Pearl Silver / White. Focus Practice: Set clear boundaries around your evening time with a relaxing, screen-free wind-down ritual.",
+        "Taurus" to "A productive and reassuring day for career and financial planning. Steady effort will be recognized at work, and pending payments or dues are likely to clear. In love and family life, your partner will offer strong emotional support, plan a quiet dinner together. Health is sound, but watch your diet and prioritize clean nutrition today. Favorable Color: Soft Cream Ivory. Focus Practice: Take a grounding walk in nature or declutter your workspace to invite calm, steady focus.",
+        "Gemini" to "Favorable day for communications, networking, and creative presentations. A new contact or email received before noon may open doors to a fresh opportunity. Be mindful of multitasking, finishing one priority yields immediate financial relief. In relationships, honest and clear dialogue will resolve a lingering misunderstanding. Health remains energetic. Favorable Color: Emerald Green. Focus Practice: Journal your morning thoughts for 5 minutes to channel scattered curiosity into sharp, singular focus.",
+        "Cancer" to "A day of intuitive clarity and domestic comfort. At work, your calm and composed nature will help resolve a workplace tension. Financial matters require conservative planning, avoid high-risk speculative investments today. Family support will be your greatest strength this evening. Take time to relax and stay hydrated. Favorable Color: Pearl Silver / White. Focus Practice: Set clear boundaries around your evening time with a relaxing, screen-free wind-down ritual.",
         "Leo" to "Your leadership and creative authority shine brightly today. Seniors and colleagues will look to you for direction on a critical project. If dealing with government or administrative tasks, success is indicated. On the personal front, spend quality time with loved ones and avoid dominating family conversations. Health is vigorous. Favorable Color: Radiant Gold. Focus Practice: Pause before group discussions; let your natural warmth and presence inspire others effortlessly.",
-        "Virgo" to "A highly organized and detail-oriented day. You will successfully clear pending backlogs and bring order to your finances. Those seeking new job opportunities or promotions will receive encouraging news. In relationships, avoid over-analyzing your partner's words—warmth matters more than precision. Maintain good posture during work. Favorable Color: Sage Green. Focus Practice: Embrace intentional stillness for 10 minutes, releasing the impulse to critique small details.",
-        "Libra" to "Balance, diplomacy, and profitable partnerships define your day. A business collaboration or joint venture will make promising progress. Financial gains through creative work or secondary sources are indicated. In love, romance is highlighted—an honest gesture of affection will strengthen your bond. Health is stable. Favorable Color: Rose Quartz / Pastel Blue. Focus Practice: Practice diaphragmatic breathwork before social commitments to anchor your internal equilibrium.",
-        "Scorpio" to "A powerful day for breakthroughs and overcoming obstacles. Your focus is sharp, allowing you to solve complex technical or strategic problems that others struggled with. Keep business plans confidential until executed. In relationships, deep emotional bonding is favored—speak from the heart. Favorable Color: Deep Plum / Obsidian. Focus Practice: Engage in physical stretching or mindfulness to release tension held in the lower back and shoulders.",
+        "Virgo" to "A highly organized and detail-oriented day. You will successfully clear pending backlogs and bring order to your finances. Those seeking new job opportunities or promotions will receive encouraging news. In relationships, avoid over-analyzing your partner's words, warmth matters more than precision. Maintain good posture during work. Favorable Color: Sage Green. Focus Practice: Embrace intentional stillness for 10 minutes, releasing the impulse to critique small details.",
+        "Libra" to "Balance, diplomacy, and profitable partnerships define your day. A business collaboration or joint venture will make promising progress. Financial gains through creative work or secondary sources are indicated. In love, romance is highlighted, an honest gesture of affection will strengthen your bond. Health is stable. Favorable Color: Rose Quartz / Pastel Blue. Focus Practice: Practice diaphragmatic breathwork before social commitments to anchor your internal equilibrium.",
+        "Scorpio" to "A powerful day for breakthroughs and overcoming obstacles. Your focus is sharp, allowing you to solve complex technical or strategic problems that others struggled with. Keep business plans confidential until executed. In relationships, deep emotional bonding is favored, speak from the heart. Favorable Color: Deep Plum / Obsidian. Focus Practice: Engage in physical stretching or mindfulness to release tension held in the lower back and shoulders.",
         "Sagittarius" to "An optimistic, expansive day filled with good fortune and learning. Opportunities regarding higher education, travel, or long-term investments will present themselves. Your guidance will be sought by friends or younger colleagues. Domestic atmosphere remains joyful and supportive. Moderate exercise will keep energy high. Favorable Color: Warm Amber / Gold. Focus Practice: Spend 15 minutes immersed in a book or insightful longform article outside your usual domain.",
         "Capricorn" to "A rewarding day for career ambitions and long-term milestones. Hard work done in the past will yield tangible recognition or financial stability. A senior authority figure will support your vision. In family life, fulfill your domestic commitments on time to avoid friction. Stay active to prevent stiffness. Favorable Color: Slate Charcoal. Focus Practice: Acknowledge three tangible milestones you achieved recently before setting your next goals.",
         "Aquarius" to "An inventive and socially rewarding day. Innovative solutions will earn you appreciation from peers and clients. Teamwork and group discussions will be especially fruitful. Financial inflows look promising, but avoid impulsive online shopping. An old friend may reach out with exciting news. Favorable Color: Celestial Cobalt. Focus Practice: Step away from screens during midday to give your mind spacious, uninterrupted contemplation.",
-        "Pisces" to "Intuition and creative imagination are at their peak today. You will find clarity regarding an important personal or artistic decision. At work, follow your instincts—they will guide you through complex interpersonal dynamics. Financial situation improves steadily. In romance, warmth and compassion create deep harmony. Favorable Color: Sea Green / Aquamarine. Focus Practice: Hydrate deeply and spend 10 minutes in quiet visualization, channeling your intuition into grounded action."
+        "Pisces" to "Intuition and creative imagination are at their peak today. You will find clarity regarding an important personal or artistic decision. At work, follow your instincts, they will guide you through complex interpersonal dynamics. Financial situation improves steadily. In romance, warmth and compassion create deep harmony. Favorable Color: Sea Green / Aquamarine. Focus Practice: Hydrate deeply and spend 10 minutes in quiet visualization, channeling your intuition into grounded action."
     )
 
     private val cosmicWhisperBySign = mapOf(
@@ -281,7 +281,7 @@ object PreGeneratedContent {
     private val dailyReadingsMatrix: Map<String, List<DailyTransitTemplate>> = mapOf(
         "Aries" to listOf(
             DailyTransitTemplate(
-                text = "Today brings strategic momentum to your career and long-term milestones. A conversation with superiors or collaborators around midday leans heavily in your favor if you present facts calmly. Financial decisions require disciplined review—avoid impulsive purchases before verifying long-term utility. In romance, warmth replaces impatience when you invite your partner to share their perspective. Take 15 minutes this evening for brisk movement or stretching to channel physical energy into deep rest.",
+                text = "Today brings strategic momentum to your career and long-term milestones. A conversation with superiors or collaborators around midday leans heavily in your favor if you present facts calmly. Financial decisions require disciplined review, avoid impulsive purchases before verifying long-term utility. In romance, warmth replaces impatience when you invite your partner to share their perspective. Take 15 minutes this evening for brisk movement or stretching to channel physical energy into deep rest.",
                 why = "The Sun illuminates your career sector while Mars aligns harmoniously, granting decisive authority without friction.",
                 todo = "Finalize your top work deliverable before 2 PM; practice 5 minutes of measured breathwork before critical calls.",
                 mood = "Decisive Authority",
@@ -313,7 +313,7 @@ object PreGeneratedContent {
                 release = listOf("Multitasking chaos", "Speaking over others")
             ),
             DailyTransitTemplate(
-                text = "Expansive energy surrounds your financial planning and higher learning today. An opportunity to expand your skill set or collaborate on a broader platform presents itself. In personal relationships, generosity of spirit bridges any recent gaps—be the first to offer an encouraging word. Finances look promising, though budgeting for upcoming travel or education is wise. Maintain a balanced diet rich in fresh nutrition to sustain your high output.",
+                text = "Expansive energy surrounds your financial planning and higher learning today. An opportunity to expand your skill set or collaborate on a broader platform presents itself. In personal relationships, generosity of spirit bridges any recent gaps, be the first to offer an encouraging word. Finances look promising, though budgeting for upcoming travel or education is wise. Maintain a balanced diet rich in fresh nutrition to sustain your high output.",
                 why = "Jupiter casts a beneficent ray into your solar ninth house, opening doors of wisdom and fortuitous timing.",
                 todo = "Map out your three-month learning or investment goals; spend 15 minutes outside under open skies.",
                 mood = "Expansive Vision",
@@ -321,7 +321,7 @@ object PreGeneratedContent {
                 release = listOf("Overpromising", "Careless expenditures")
             ),
             DailyTransitTemplate(
-                text = "Social grace and diplomatic charm unlock doors that pure effort could not budge today. Collaboration with partners yields inspiring creative solutions. In romance, this is one of the most harmonious days of the cycle—plan something memorable together or express heartfelt appreciation. Finances stabilize as an anticipated payment clears smoothly. Conclude your workday on time to savor relaxing personal moments.",
+                text = "Social grace and diplomatic charm unlock doors that pure effort could not budge today. Collaboration with partners yields inspiring creative solutions. In romance, this is one of the most harmonious days of the cycle, plan something memorable together or express heartfelt appreciation. Finances stabilize as an anticipated payment clears smoothly. Conclude your workday on time to savor relaxing personal moments.",
                 why = "Venus transits your relationship angle, softening competitive edges and drawing mutual goodwill.",
                 todo = "Compliment a colleague genuinely; create a warm, inviting environment for your evening unwind.",
                 mood = "Harmonious Warmth",
@@ -405,7 +405,7 @@ object PreGeneratedContent {
                 release = listOf("Hiding your light", "Defensive retreat")
             ),
             DailyTransitTemplate(
-                text = "Profound intuitive depth and emotional discernment guide your steps today. You will sense subtle undercurrents in conversations before words are even spoken—trust your instincts when navigating workplace or family dynamics. At work, behind-the-scenes planning yields superior results to rushing public announcements. Financial inflows look stable. Spend quiet evening time near water or in gentle reflection to restore vitality.",
+                text = "Profound intuitive depth and emotional discernment guide your steps today. You will sense subtle undercurrents in conversations before words are even spoken, trust your instincts when navigating workplace or family dynamics. At work, behind-the-scenes planning yields superior results to rushing public announcements. Financial inflows look stable. Spend quiet evening time near water or in gentle reflection to restore vitality.",
                 why = "Ruling planet Moon glides through a sympathetic water trine, amplifying your empathetic radar and personal sanctuary.",
                 todo = "Protect 20 minutes for quiet meditation or reflective journaling; establish clear boundaries around your evening hours.",
                 mood = "Intuitive Sanctuary",
@@ -495,7 +495,7 @@ object PreGeneratedContent {
                 release = listOf("Arrogant assumptions", "Careless expenditures")
             ),
             DailyTransitTemplate(
-                text = "Irresistible charm, artistic inspiration, and romantic warmth illuminate your world today. Connections with loved ones feel effortless, tender, and deeply celebratory. If navigating a creative project, your aesthetic instincts are operating at peak brilliance—trust your taste implicitly. Financial matters flow smoothly, with delightful perks or gifts indicated. Enjoy a glamorous, joyful dinner or cultural outing.",
+                text = "Irresistible charm, artistic inspiration, and romantic warmth illuminate your world today. Connections with loved ones feel effortless, tender, and deeply celebratory. If navigating a creative project, your aesthetic instincts are operating at peak brilliance, trust your taste implicitly. Financial matters flow smoothly, with delightful perks or gifts indicated. Enjoy a glamorous, joyful dinner or cultural outing.",
                 why = "Venus highlights your sector of creative romance and beauty, drawing adoration and aesthetic abundance.",
                 todo = "Dress in a way that honors your regal confidence; plan a memorable evening date or celebration with close friends.",
                 mood = "Regal Romance",
@@ -513,7 +513,7 @@ object PreGeneratedContent {
         ),
         "Virgo" to listOf(
             DailyTransitTemplate(
-                text = "Superb analytical clarity, pragmatic problem-solving, and professional excellence highlight your day. You will effortlessly spot discrepancies and optimize workflows that had confused others for days. In personal conversations, balance sharp logic with genuine warmth—kindness will achieve far more than surgical precision. Finances remain solid as pending receivables or accounts settle smoothly. Maintain upright posture while working.",
+                text = "Superb analytical clarity, pragmatic problem-solving, and professional excellence highlight your day. You will effortlessly spot discrepancies and optimize workflows that had confused others for days. In personal conversations, balance sharp logic with genuine warmth, kindness will achieve far more than surgical precision. Finances remain solid as pending receivables or accounts settle smoothly. Maintain upright posture while working.",
                 why = "The Sun lights your sector of analytical craftsmanship and daily service, magnifying precision and mental clarity.",
                 todo = "Streamline one recurring workflow or spreadsheet before midday; take a conscious 5-minute stretch every two hours.",
                 mood = "Flawless Precision",
@@ -553,7 +553,7 @@ object PreGeneratedContent {
                 release = listOf("Imposter syndrome", "Excessive frugality")
             ),
             DailyTransitTemplate(
-                text = "Sensory grace, soothing aesthetics, and heartfelt affection soften your demanding routines today. Stepping away from productivity pressures to enjoy beautiful art, fragrant tea, or a walk in nature restores your soul. In romance, gentle vulnerability brings deep intimacy—allow someone to pamper you for a change. Finances flow smoothly, with unexpected savings or discounts indicated. Treat yourself with loving compassion.",
+                text = "Sensory grace, soothing aesthetics, and heartfelt affection soften your demanding routines today. Stepping away from productivity pressures to enjoy beautiful art, fragrant tea, or a walk in nature restores your soul. In romance, gentle vulnerability brings deep intimacy, allow someone to pamper you for a change. Finances flow smoothly, with unexpected savings or discounts indicated. Treat yourself with loving compassion.",
                 why = "Venus graces your solar sector of personal equilibrium, harmonizing mental focus with deep emotional pleasure.",
                 todo = "Indulge in a warm aromatic bath or calming tea ritual; accept a compliment gracefully without downplaying it.",
                 mood = "Serene Grace",
@@ -603,7 +603,7 @@ object PreGeneratedContent {
                 release = listOf("Over-thinking choices", "Sugar-coating tough facts")
             ),
             DailyTransitTemplate(
-                text = "Auspicious growth, legal validation, and expansive prosperity surround your endeavors today. A mentor, partner, or business associate offers valuable resources that elevate your creative trajectory. In personal relationships, generous goodwill bridges any recent divides—be the first to offer an encouraging perspective. Financial prospects look remarkably bright. Step out under open skies to absorb the universe's abundant flow.",
+                text = "Auspicious growth, legal validation, and expansive prosperity surround your endeavors today. A mentor, partner, or business associate offers valuable resources that elevate your creative trajectory. In personal relationships, generous goodwill bridges any recent divides, be the first to offer an encouraging perspective. Financial prospects look remarkably bright. Step out under open skies to absorb the universe's abundant flow.",
                 why = "Jupiter casts a beneficent ray into your sector of horizons, expanding your vision, fortune, and relational blessings.",
                 todo = "Map out your next artistic or professional milestone; express gratitude to those who open doors for you.",
                 mood = "Fortunate Abundance",
@@ -637,7 +637,7 @@ object PreGeneratedContent {
                 release = listOf("Premature disclosure", "Unnecessary suspicion")
             ),
             DailyTransitTemplate(
-                text = "Visionary intuition, spiritual discernment, and emotional renewal set the tone today. A hunch regarding an investment, career pivot, or personal connection proves remarkably accurate—honor your inner knowing. At work, behind-the-scenes research yields valuable leverage. In love, deep empathy dissolves old defenses and restores passionate closeness. Conclude your day with relaxing music or quiet contemplation near water.",
+                text = "Visionary intuition, spiritual discernment, and emotional renewal set the tone today. A hunch regarding an investment, career pivot, or personal connection proves remarkably accurate, honor your inner knowing. At work, behind-the-scenes research yields valuable leverage. In love, deep empathy dissolves old defenses and restores passionate closeness. Conclude your day with relaxing music or quiet contemplation near water.",
                 why = "The Moon moves through a sympathetic water trine in your ninth house, granting uncanny foresight and profound emotional peace.",
                 todo = "Write down your intuitive impressions before acting; enjoy an unhurried, screen-free dinner with someone you trust.",
                 mood = "Profound Insight",
@@ -645,7 +645,7 @@ object PreGeneratedContent {
                 release = listOf("Brooding on the past", "Refusing to forgive")
             ),
             DailyTransitTemplate(
-                text = "Unstoppable drive, transformative courage, and competitive dominance energize your day. Ruling planet Mars grants you the stamina to break through barriers and complete ambitious tasks that require fearless determination. In professional negotiations, your conviction inspires confidence; just make sure to confirm all commitments in writing. Physical energy is surging—channel it into an intense workout or outdoor run.",
+                text = "Unstoppable drive, transformative courage, and competitive dominance energize your day. Ruling planet Mars grants you the stamina to break through barriers and complete ambitious tasks that require fearless determination. In professional negotiations, your conviction inspires confidence; just make sure to confirm all commitments in writing. Physical energy is surging, channel it into an intense workout or outdoor run.",
                 why = "Ruling planet Mars charges your sector of personal power, giving you the force to conquer obstacles decisively.",
                 todo = "Tackle the single most intimidating task on your agenda before noon; engage in 25 minutes of vigorous physical movement.",
                 mood = "Fierce Resolve",
@@ -753,7 +753,7 @@ object PreGeneratedContent {
                 release = listOf("Micromanagement", "Cold emotional detachment")
             ),
             DailyTransitTemplate(
-                text = "Partnership harmony, empathetic dialogue, and shared goals take center stage today. In business or personal ventures, listening attentively to your collaborator's perspective reveals a creative compromise that benefits both sides. In romance, gentle vulnerability deepens intimacy—let down your guard and share what brings you peace. Financial matters favor conservative long-term investments. Enjoy a tranquil dinner with loved ones.",
+                text = "Partnership harmony, empathetic dialogue, and shared goals take center stage today. In business or personal ventures, listening attentively to your collaborator's perspective reveals a creative compromise that benefits both sides. In romance, gentle vulnerability deepens intimacy, let down your guard and share what brings you peace. Financial matters favor conservative long-term investments. Enjoy a tranquil dinner with loved ones.",
                 why = "The Moon transits your seventh house of partnership, softening boundaries and cultivating mutual loyalty and trust.",
                 todo = "Invite your partner or top collaborator to share their thoughts first; enjoy an unhurried, home-cooked evening meal.",
                 mood = "Harmonious Trust",
@@ -877,7 +877,7 @@ object PreGeneratedContent {
                 release = listOf("Self-sacrificing patterns", "Second-guessing your feelings")
             ),
             DailyTransitTemplate(
-                text = "Courageous financial clarity, material grounding, and purposeful determination invigorate your day. You find the quiet confidence to state your professional worth, send pending invoices, and protect your material interests decisively. In relationships, direct honesty spoken with warmth dissolves lingering doubts. Physical energy is resilient—enjoy a brisk nature walk or mindful movement to ground your spirit.",
+                text = "Courageous financial clarity, material grounding, and purposeful determination invigorate your day. You find the quiet confidence to state your professional worth, send pending invoices, and protect your material interests decisively. In relationships, direct honesty spoken with warmth dissolves lingering doubts. Physical energy is resilient, enjoy a brisk nature walk or mindful movement to ground your spirit.",
                 why = "Mars charges your second house of value and income, granting determined follow-through and healthy self-worth boundaries.",
                 todo = "Follow up on a financial or contractual matter with calm confidence; engage in 20 minutes of grounding physical exercise.",
                 mood = "Grounded Worth",
@@ -920,7 +920,7 @@ object PreGeneratedContent {
 ,
         "Taurus" to listOf(
             DailyTransitTemplate(
-                text = "Steady, grounding energy highlights your financial and career sectors today. A long-awaited project or financial transaction receives encouraging validation from decision-makers. In partnerships, practical support speaks louder than grandiose promises—cook a wholesome meal or assist with a practical matter. Physical health is strong, but avoid skipping meals during busy hours. Evening brings profound peace when you step away from productivity pressures.",
+                text = "Steady, grounding energy highlights your financial and career sectors today. A long-awaited project or financial transaction receives encouraging validation from decision-makers. In partnerships, practical support speaks louder than grandiose promises, cook a wholesome meal or assist with a practical matter. Physical health is strong, but avoid skipping meals during busy hours. Evening brings profound peace when you step away from productivity pressures.",
                 why = "Venus forms a grounded trine to your ascendant, harmonizing material security and emotional calm.",
                 todo = "Review your financial accounts calmly; spend 15 minutes walking barefoot or connecting with nature.",
                 mood = "Steadfast Abundance",
@@ -1105,7 +1105,7 @@ object PreGeneratedContent {
     fun askResponse(category: String): String {
         return when (category.lowercase()) {
             "love", "relationship", "relationships", "partner" ->
-                "You are holding an expectation that someone else will read what you are afraid to voice directly. Real intimacy does not come from waiting for telepathy — it comes from surviving the awkwardness of naming what hurts.\n" +
+                "You are holding an expectation that someone else will read what you are afraid to voice directly. Real intimacy does not come from waiting for telepathy. It comes from surviving the awkwardness of naming what hurts.\n" +
                 "[[NEXT]]\n" +
                 "Your chart points to a tension between emotional safety and passion. As your current cycle tests your boundaries, stop evaluating whether they are worthy and ask whether you are actually showing up honestly. The shift begins when you speak before resentment builds.\n\n" +
                 "[\"Why do I hide what I want?\", \"What pattern keeps repeating in love?\", \"When will this connection clarify?\", \"Am I ready for deep commitment?\"]"
@@ -1119,11 +1119,11 @@ object PreGeneratedContent {
             "career", "work", "job", "success" ->
                 "You are confusing motion with progress. You have been grinding against an old benchmark of success that no longer reflects what you actually care about, and that misalignment is what feels like exhaustion.\n" +
                 "[[NEXT]]\n" +
-                "Your 10th house tension and active transit cycle demand leverage, not longer hours. Stop doing the low-stakes busywork that keeps you safely hidden from real scrutiny. A strategic opening emerges in your chart over the coming months — prepare your proposal now.\n\n" +
+                "Your 10th house tension and active transit cycle demand leverage, not longer hours. Stop doing the low-stakes busywork that keeps you safely hidden from real scrutiny. A strategic opening emerges in your chart over the coming months, prepare your proposal now.\n\n" +
                 "[\"What am I ready to walk away from?\", \"When is my best window to pivot?\", \"How to negotiate my worth?\", \"What is my true career ambition?\"]"
 
             "money", "finance", "wealth" ->
-                "Your anxiety around money rarely comes from the actual numbers on your screen — it comes from using financial security to compensate for feelings of instability elsewhere in your life.\n" +
+                "Your anxiety around money rarely comes from the actual numbers on your screen. It comes from using financial security to compensate for feelings of instability elsewhere in your life.\n" +
                 "[[NEXT]]\n" +
                 "Saturn and Jupiter transits indicate a need to consolidate rather than gamble on quick shortcuts. Eliminate the silent financial leaks that drain you, set clean boundaries with shared resources, and build the foundation that lets you breathe easily at night.\n\n" +
                 "[\"What is my money blindspot?\", \"Best timing for long-term investments?\", \"How to build sustainable wealth?\", \"Why do I feel financial panic?\"]"
@@ -1135,7 +1135,7 @@ object PreGeneratedContent {
                 "[\"What can I put down today?\", \"Where am I over-functioning?\", \"How to reset my nervous system?\", \"What is this stress teaching me?\"]"
 
             "communication" ->
-                "Notice what you edit out before you hit send. The hesitation is not politeness — it is the fear that your unvarnished opinion will cost you belonging.\n" +
+                "Notice what you edit out before you hit send. The hesitation is not politeness. It is the fear that your unvarnished opinion will cost you belonging.\n" +
                 "[[NEXT]]\n" +
                 "Mercury's placement in your chart functions best when you are concise, direct, and unhurried. Stop over-explaining your boundaries. One clear, steady sentence carries ten times the authority of an apology dressed as an explanation.\n\n" +
                 "[\"What conversation am I avoiding?\", \"Why do I over-explain myself?\", \"How to speak without apologizing?\", \"What truth needs to be said?\"]"
@@ -1149,7 +1149,7 @@ object PreGeneratedContent {
             "spirituality" ->
                 "The quiet ache you feel is not a deficit; it is an invitation to withdraw from the noise and listen to what has been drowned out by your daily notifications.\n" +
                 "[[NEXT]]\n" +
-                "Your lunar nakshatra thrives when you give yourself deliberate silence. You do not need an elaborate ritual or another book — you need ten minutes of stillness without reaching for your phone.\n\n" +
+                "Your lunar nakshatra thrives when you give yourself deliberate silence. You do not need an elaborate ritual or another book. You need ten minutes of stillness without reaching for your phone.\n\n" +
                 "[\"What is my soul asking for?\", \"How to cultivate inner stillness?\", \"What transit is activating my spirit?\", \"How to trust my intuition?\"]"
 
             else ->

@@ -82,7 +82,7 @@ val TIER_1_INSIGHT_PROMPTS = listOf(
     CosmicInsightPrompt(
         category = "SATURN RETURN",
         badge = "Karmic Master",
-        insightTemplate = "Saturn is testing your emotional boundaries — an old chapter is closing permanently.",
+        insightTemplate = "Saturn is testing your emotional boundaries. An old chapter is closing permanently.",
         questionTemplate = "What karmic lesson am I finally finishing so I can move forward?"
     ),
     CosmicInsightPrompt(
@@ -142,7 +142,7 @@ val TIER_1_INSIGHT_PROMPTS = listOf(
     CosmicInsightPrompt(
         category = "HEALING RETROGRADE",
         badge = "Mercury Clarity",
-        insightTemplate = "Mercury clears a past misunderstanding — expect an unexpected text or message.",
+        insightTemplate = "Mercury clears a past misunderstanding. Expect an unexpected text or message.",
         questionTemplate = "Will that person from my past reach out to apologize or reconnect?"
     ),
     CosmicInsightPrompt(
@@ -160,7 +160,7 @@ val TIER_1_INSIGHT_PROMPTS = listOf(
     CosmicInsightPrompt(
         category = "CREATIVE BRILLIANCE",
         badge = "Uranus Spark",
-        insightTemplate = "Uranus sends sudden intuitive flashes — write down the idea you had this morning.",
+        insightTemplate = "Uranus sends sudden intuitive flashes. Write down the idea you had this morning.",
         questionTemplate = "Which creative project of mine will succeed beyond my expectations?"
     ),
     CosmicInsightPrompt(

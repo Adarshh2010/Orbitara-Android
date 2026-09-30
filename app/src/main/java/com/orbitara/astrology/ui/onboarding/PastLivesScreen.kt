@@ -43,7 +43,7 @@ fun PastLivesScreen(
         ),
         Pair(
             "Echoes of Past Lives",
-            "The talents you have, the fears you carry, the people you're drawn to — patterns that repeat through lives."
+            "The talents you have, the fears you carry, the people you're drawn to, patterns that repeat through lives."
         ),
         Pair(
             "Your Karmic Map",
@@ -75,7 +75,7 @@ fun PastLivesScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "Your Soul's\nAncient Journey",
+                        text = "What you\ncarried in",
                         style = MaterialTheme.typography.displaySmall,
                         color = LabelPrimary,
                         textAlign = TextAlign.Center,

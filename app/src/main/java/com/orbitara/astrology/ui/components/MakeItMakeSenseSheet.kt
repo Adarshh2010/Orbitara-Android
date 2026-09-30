@@ -185,7 +185,7 @@ private fun PlanetsDecodedList(chartData: NatalChartData?) {
             DecodedItem("♅", "Uranus", "Where you innovate, break traditions, and express radical personal freedom.", "Uranus", R.drawable.planet_uranus),
             DecodedItem("♆", "Neptune", "Where you dissolve boundaries, access spiritual dreams, and imagine the sacred.", "Neptune", R.drawable.planet_neptune),
             DecodedItem("♇", "Pluto", "Where you experience deep psychological rebirth, empowerment, and metamorphosis.", "Pluto", R.drawable.planet_pluto),
-            DecodedItem("⚷", "Chiron", "Your sacred vulnerability—where your healing journey becomes wisdom for others.", "Chiron", null)
+            DecodedItem("⚷", "Chiron", "Your sacred vulnerability, where your healing journey becomes wisdom for others.", "Chiron", null)
         )
     }
 
@@ -217,7 +217,7 @@ private fun AnglesDecodedList(chartData: NatalChartData?) {
         listOf(
             DecodedItem("AC", "Ascendant (Rising / AC)", "The lens through which you meet reality and the energetic aura people first perceive when you enter a room.", ""),
             DecodedItem("MC", "Midheaven (MC)", "Your public reputation, legacy, career calling, and the contribution you are destined to offer the world.", ""),
-            DecodedItem("DC", "Descendant (DC)", "Your relationship mirror—clarifies the qualities you seek and attract in committed one-on-one partnerships.", ""),
+            DecodedItem("DC", "Descendant (DC)", "Your relationship mirror. It shows the qualities you seek and attract in committed one-on-one partnerships.", ""),
             DecodedItem("IC", "Imum Coeli (IC)", "Your emotional foundation, private sanctuary, ancestral roots, and what restores you in quiet solitude.", "")
         )
     }

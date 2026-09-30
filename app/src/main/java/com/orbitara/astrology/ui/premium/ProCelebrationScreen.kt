@@ -282,7 +282,7 @@ fun ProCelebrationScreen(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "Your balance is gone because you no longer need one. " +
-                                    "Ask freely — fair use is ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day.",
+                                    "Ask freely: fair use is ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = AccentIvory,
                                 fontSize = 12.sp,

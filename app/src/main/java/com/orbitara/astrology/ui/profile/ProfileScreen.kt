@@ -2108,7 +2108,7 @@ private fun ChartUnavailableCallout(
 
         else ->
             "Your chart could not be calculated" to
-                "We could not connect to the planetary calculation service. Nothing is lost — your birth " +
+                "We could not connect to the planetary calculation service. Nothing is lost. Your birth " +
                     "details are saved, and the chart will be cast as soon as connection is restored."
     }
 
@@ -2242,7 +2242,7 @@ private fun NatalReadingLockedCallout(onClick: () -> Unit) {
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "Every placement interpreted, the Vedic kundli, and the PDF " +
-                "download — unlocked for life.",
+                "download: unlocked for life.",
             style = MaterialTheme.typography.bodySmall,
             color = LabelSecondary,
             lineHeight = 18.sp,

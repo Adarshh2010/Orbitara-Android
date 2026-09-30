@@ -853,7 +853,7 @@ object PlanetHouseInterpretations {
 
         put("saturn_3", PlanetHouseInsight(
             title = "The Patient Craftsman",
-            prediction = "You believe in hard work, practice, and practical skills. You don't depend on quick luck—you prepare so well that you naturally succeed. You are great with technical details, coding, research, or structured writing.",
+            prediction = "You believe in hard work, practice, and practical skills. You don't depend on quick luck, you prepare so well that you naturally succeed. You are great with technical details, coding, research, or structured writing.",
             superpower = "Deep concentration, practical skills, and calm courage.",
             watchOut = "Overthinking before starting or being blunt with siblings.",
             wealthAndCareer = "Software coding, engineering, technical writing, and logistics.",
@@ -961,7 +961,7 @@ object PlanetHouseInterpretations {
 
         put("sun_3", PlanetHouseInsight(
             title = "The Brave Initiator",
-            prediction = "You have huge courage, energy, and a bold communication style. You don't wait for luck to strike—you take initiative and get things done. You do very well in competitive work where quick decisions bring success.",
+            prediction = "You have huge courage, energy, and a bold communication style. You don't wait for luck to strike, you take initiative and get things done. You do very well in competitive work where quick decisions bring success.",
             superpower = "Taking bold initiative and inspiring people with words.",
             watchOut = "Getting impatient or dominating close peers.",
             wealthAndCareer = "Media, digital content, sales leadership, sports, and business ventures.",
@@ -1186,7 +1186,7 @@ object PlanetHouseInterpretations {
 
         put("neptune_7", PlanetHouseInsight(
             title = "The Soulmate Seeker",
-            prediction = "You seek a spiritual union in relationships—a bond of unconditional love and soulful understanding. Your challenge and greatest victory lie in loving real human beings with healthy boundaries rather than seeking fantasy perfection.",
+            prediction = "You seek a spiritual union in relationships, a bond of unconditional love and soulful understanding. Your challenge and greatest victory lie in loving real human beings with healthy boundaries rather than seeking fantasy perfection.",
             superpower = "Unconditional compassion, romantic forgiveness, and deep partnership empathy.",
             watchOut = "Sacrificing your needs to rescue a partner or overlooking incompatibility.",
             wealthAndCareer = "Artistic collaborations, diplomatic mediation, and client counseling.",

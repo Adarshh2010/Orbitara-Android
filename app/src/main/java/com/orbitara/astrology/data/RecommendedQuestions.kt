@@ -175,7 +175,7 @@ object RecommendedQuestions {
         "What does your intuition keep whispering?",
         "What would you do if you fully trusted the timing?",
         "What are you being protected from that you don't see yet?",
-        "What does sacred mean to you — honestly?",
+        "What does sacred mean to you, honestly?",
         "What feels like it was meant to happen?",
         "Where does your skepticism end and your faith begin?",
         "What are you being pulled toward that scares you?",

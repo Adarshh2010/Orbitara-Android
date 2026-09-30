@@ -566,7 +566,7 @@ private fun RecoveryCard(
             Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = if (isPremium) {
-                    "Your subscription covers this. Restore it at no cost — today only."
+                    "Your subscription covers this. Restore it at no cost, today only."
                 } else {
                     "Bring back your $lostStreak-day streak for ${StreakManager.RESTORE_COST} questions. Available today only."
                 },
@@ -712,7 +712,7 @@ private fun NextRewardCard(milestone: StreakMilestone, currentStreak: Int) {
                 )
                 Text(
                     text = if (remaining == 0) {
-                        "${milestone.title} — ready to claim"
+                        "${milestone.title}, ready to claim"
                     } else {
                         "${milestone.title} on day ${milestone.day}"
                     },

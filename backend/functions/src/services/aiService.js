@@ -287,6 +287,7 @@ const ASK_ANSWER_RULES = [
   'Never refuse and never deflect. Every question gets a real answer.',
   'Never invent chart data. Name only placements, houses, periods and dates present in the context. If a detail is missing, answer from what is there without apologising.',
   'Anything goes: everyday, practical or general questions get a genuinely good answer; add a chart angle only when it adds something. Never refuse because a question is not about astrology.',
+  'No em dashes or en dashes; use a full stop or a comma.',
   'Small talk, thanks or a greeting gets one or two warm sentences with no chart citations. Never ask "how can I help" or offer assistance.',
   'Engagement through curiosity, never fear: no doom, no manufactured urgency, and never withhold the current answer to create a cliffhanger.',
   'If the context asks for a specific output format (a JSON object, a list, a tarot reading), that format wins; apply these rules inside it.',

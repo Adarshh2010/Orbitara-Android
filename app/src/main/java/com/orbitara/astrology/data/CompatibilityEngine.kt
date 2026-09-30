@@ -79,11 +79,11 @@ object CompatibilityEngine {
      * the hard one, an opposition is magnetic and exhausting in equal measure.
      */
     private fun aspectFor(separation: Int): Triple<String, Int, String> = when (separation) {
-        0 -> Triple("Conjunction", 88, "Same sign — you recognise each other instantly, including the parts you'd rather not see.")
+        0 -> Triple("Conjunction", 88, "Same sign: you recognise each other instantly, including the parts you'd rather not see.")
         1 -> Triple("Semi-sextile", 72, "Neighbouring signs. You want similar things and go about them differently enough to grate.")
         2 -> Triple("Sextile", 84, "An easy angle. Friendship underneath the romance, which is the part that survives a bad year.")
         3 -> Triple("Square", 74, "A square. The tension is real and it's also the reason neither of you gets bored.")
-        4 -> Triple("Trine", 93, "A trine — the kindest angle in the book. Things that cost other couples effort cost you almost none.")
+        4 -> Triple("Trine", 93, "A trine: the kindest angle in the book. Things that cost other couples effort cost you almost none.")
         5 -> Triple("Quincunx", 70, "An awkward angle. You'll each have to translate yourself; the ones who bother end up unusually close.")
         else -> Triple("Opposition", 86, "Opposite signs. You hold the half of life the other one dropped, and the pull between you never fully settles.")
     }
@@ -311,14 +311,14 @@ object CompatibilityEngine {
 
     private fun communicationNote(score: Int): String = when {
         score >= 88 -> "You finish each other's reasoning, not just each other's sentences."
-        score >= 76 -> "You talk well when it's calm. Under stress, one of you goes quiet — name it early."
+        score >= 76 -> "You talk well when it's calm. Under stress, one of you goes quiet, name it early."
         else -> "You speak different dialects of the same language. Slower conversations, fewer assumptions."
     }
 
     private fun longevityNote(score: Int): String = when {
         score >= 88 -> "Your signs suit a long relationship. Time tends to make it steadier."
         score >= 76 -> "This can go the distance, provided neither of you mistakes routine for the end of it."
-        else -> "The long game needs deliberate effort here — chosen, not assumed."
+        else -> "The long game needs deliberate effort here, chosen, not assumed."
     }
 
     /**

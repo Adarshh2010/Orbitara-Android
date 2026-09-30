@@ -65,7 +65,7 @@ object CalculationProvenance {
             title = "Planetary positions, from NASA JPL orbital elements",
             body = "Kepler's equation is solved iteratively for each planet, and again for " +
                 "Earth's own orbit, and the two position vectors are differenced. That is " +
-                "what produces a true geocentric longitude — the sky as seen from here, not " +
+                "what produces a true geocentric longitude. The sky as seen from here, not " +
                 "from the Sun. Retrograde motion falls straight out of that geometry instead " +
                 "of being applied as a correction, because it is the real effect of Earth " +
                 "overtaking a planet or being overtaken by one. No averaged tables and no " +
@@ -95,7 +95,7 @@ object CalculationProvenance {
         ),
         Method(
             title = "Lahiri sidereal frame, the Indian national standard",
-            body = "Orbitara works in the Lahiri (Chitrapaksha) ayanamsa — the one established " +
+            body = "Orbitara works in the Lahiri (Chitrapaksha) ayanamsa. The one established " +
                 "through the Government of India's Calendar Reform Committee and used in the " +
                 "official Rashtriya Panchang, which is why placements here agree with a " +
                 "traditional Indian panchang rather than with a Western tropical chart. Every " +
@@ -124,7 +124,7 @@ object CalculationProvenance {
             body = "Your birth offset is resolved for the moment you were born, not for " +
                 "today. That matters more than it sounds: a winter birth in a country that " +
                 "observes summer time is a full hour out if you use today's offset, and an " +
-                "hour moves the ascendant about 15° — half a sign. Countries that changed " +
+                "hour moves the ascendant about 15°, half a sign. Countries that changed " +
                 "their standard offset are handled the same way.",
             source = "IANA time zone database, via java.time",
             implementedBy = "GeoLocationProvider, ObserverLocation",
@@ -132,7 +132,7 @@ object CalculationProvenance {
         Method(
             title = "The Moon where you are",
             body = "The illuminated percentage is the same for everyone on Earth at a given " +
-                "moment — phase is set by the Sun, Earth and Moon, so we do not pretend it " +
+                "moment: phase is set by the Sun, Earth and Moon, so we do not pretend it " +
                 "differs by country. What genuinely differs is computed for your location: " +
                 "moonrise and moonset, whether the Moon is above your horizon, and the tilt " +
                 "of its lit edge, which is why a crescent lies on its back near the equator " +
@@ -176,7 +176,7 @@ object CalculationProvenance {
             "positions are only as right as noon happens to be. The app labels the chart when " +
             "this applies rather than letting you read a noon ascendant as your own.",
         "On-device positions are good to roughly a degree. That is ample for signs, houses, " +
-            "nakshatras and transits, and it is not arc-second work — we do not claim it is.",
+            "nakshatras and transits, and it is not arc-second work. We do not claim it is.",
         "If the ephemeris cannot be reached, the app says so. It will not fill the gap with a " +
             "chart derived from your sun sign, which is the one failure that would be " +
             "invisible to you.",
@@ -198,7 +198,7 @@ object CalculationProvenance {
     val FAQS: List<Faq> = listOf(
         Faq(
             question = "Where does the planetary data actually come from?",
-            answer = "From orbital elements published by NASA's Jet Propulsion Laboratory — " +
+            answer = "From orbital elements published by NASA's Jet Propulsion Laboratory, " +
                 "the Solar System Dynamics group's \"Approximate Positions of the Planets\" " +
                 "table, which you can look up at ssd.jpl.nasa.gov. Orbitara solves Kepler's " +
                 "equation from those elements for every planet and for Earth, then differences " +
@@ -211,7 +211,7 @@ object CalculationProvenance {
             question = "Does Orbitara track the planets live, or is it a fixed table?",
             answer = "Live. Nothing in the app is a stored table of averages. Every launch " +
                 "recomputes all seven visible bodies from their orbital elements and checks " +
-                "what has changed since last time — retrograde and direct stations, sign " +
+                "what has changed since last time, retrograde and direct stations, sign " +
                 "ingresses, conjunctions closing within orb, the Moon's phase, and any transit " +
                 "touching your own natal placements. That monitoring runs with astronomical precision, so " +
                 "it keeps working with no signal, and it is what drives your alerts rather " +
@@ -241,7 +241,7 @@ object CalculationProvenance {
         ),
         Faq(
             question = "Do I need my exact birth time?",
-            answer = "For your Sun, Moon and planetary signs, no — those are right regardless. " +
+            answer = "For your Sun, Moon and planetary signs, no, those are right regardless. " +
                 "For your ascendant and your twelve houses, yes, because those depend on the " +
                 "rotation of the Earth and move about one degree every four minutes. Without a " +
                 "birth time Orbitara casts your chart for noon, which is the standard " +

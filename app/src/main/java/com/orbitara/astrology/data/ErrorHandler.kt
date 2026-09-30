@@ -197,7 +197,7 @@ sealed class AppError(
     
     data class UnknownError(val context: ErrorContext, val details: String? = null) : AppError(
         title = "Something didn't work.",
-        message = details ?: "Try again — it usually does.",
+        message = details ?: "Try again: it usually does.",
         actionText = "Try again",
         isRetryable = true
     )

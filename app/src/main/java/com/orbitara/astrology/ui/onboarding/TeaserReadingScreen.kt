@@ -143,7 +143,7 @@ fun TeaserReadingScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Preview only — full reading appears after chart calculation",
+                        text = "Preview only: full reading appears after chart calculation",
                         style = MaterialTheme.typography.bodyMedium,
                         color = LabelSecondary,
                         textAlign = TextAlign.Center,

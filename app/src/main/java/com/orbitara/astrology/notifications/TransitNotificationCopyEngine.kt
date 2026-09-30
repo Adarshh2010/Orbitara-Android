@@ -62,7 +62,7 @@ object TransitNotificationCopyEngine {
         return when (event.type) {
 
             TransitEventType.MOON_NEW -> NotificationCopy(
-                title = "NEW MOON in $rashi — $name, reset time",
+                title = "NEW MOON in $rashi: $name, reset time",
                 body  = "This moon wipes the slate. What you plant in the next 48 hours grows. Don't waste it.",
                 autoAskQuestion = "The New Moon is in $rashi right now. How can I use this energy to start something new as a $sign?"
             )
@@ -74,7 +74,7 @@ object TransitNotificationCopyEngine {
             )
 
             TransitEventType.MOON_QUARTER -> NotificationCopy(
-                title = "QUARTER MOON — course-correct now",
+                title = "QUARTER MOON: course-correct now",
                 body  = "Mid-cycle tension. A decision you've been stalling? The stars say it's time, $name.",
                 autoAskQuestion = "Quarter Moon tension is active. What decision have my stars been waiting for me to make?"
             )
@@ -84,16 +84,16 @@ object TransitNotificationCopyEngine {
                 when (planet) {
                     "Mercury" -> NotificationCopy(
                         title = "MERCURY RETROGRADE starts NOW",
-                        body  = "Back up everything. Do not sign contracts. $name — reread every message before sending.",
+                        body  = "Back up everything. Do not sign contracts. $name, reread every message before sending.",
                         autoAskQuestion = "Mercury just went retrograde. What specific areas of my life as a $sign will be most affected, and what should I avoid?"
                     )
                     "Venus" -> NotificationCopy(
-                        title = "VENUS Rx in $rashi — love gets complicated",
+                        title = "VENUS Rx in $rashi: love gets complicated",
                         body  = "Exes resurface. Old feelings return. $name, don't make permanent decisions in temporary feelings.",
                         autoAskQuestion = "Venus retrograde just started in $rashi. What does this mean for my relationships and finances as a $sign?"
                     )
                     "Mars" -> NotificationCopy(
-                        title = "MARS Rx — your drive stalls in $rashi",
+                        title = "MARS Rx: your drive stalls in $rashi",
                         body  = "Pushing hard right now backfires. $name, this is a strategy phase, not an action phase.",
                         autoAskQuestion = "Mars went retrograde in $rashi. How should I redirect my ambition and energy as a $sign during this period?"
                     )
@@ -106,7 +106,7 @@ object TransitNotificationCopyEngine {
             }
 
             TransitEventType.DIRECT_STATION -> NotificationCopy(
-                title = "${event.primaryPlanet} goes Direct — unblocked",
+                title = "${event.primaryPlanet} goes Direct: unblocked",
                 body  = "The hold is lifted, $name. Move on whatever you paused during retrograde. Window is open.",
                 autoAskQuestion = "${event.primaryPlanet} just turned direct in $rashi. What can I finally move forward with as a $sign?"
             )
@@ -117,18 +117,18 @@ object TransitNotificationCopyEngine {
                 val priority = event.priority
                 when {
                     p1 == "Jupiter" || p2 == "Jupiter" -> NotificationCopy(
-                        title = "JUPITER meets $p2 — expansion unlocked",
+                        title = "JUPITER meets $p2: expansion unlocked",
                         body  = "$name, this conjunction opens a rare growth window in ${event.rashiName ?: sign}. Act before it passes.",
                         autoAskQuestion = "Jupiter is conjunct $p2 right now in ${event.rashiName}. What opportunities does this create for me as a $sign, and how long does the window last?"
                     )
                     p1 == "Saturn" || p2 == "Saturn" -> NotificationCopy(
-                        title = "SATURN-$p2 conjunction — reality check",
+                        title = "SATURN-$p2 conjunction: reality check",
                         body  = "Hard truths surface, $name. But Saturn rewards those who face them. What structure needs fixing?",
                         autoAskQuestion = "Saturn is conjunct $p2 in ${event.rashiName}. What hard lesson or structural change is this asking of me as a $sign?"
                     )
                     p1 == "Mars" || p2 == "Mars" -> NotificationCopy(
-                        title = "MARS conjunct $p2 — peak energy day",
-                        body  = "This is a power window, $name. Attack your biggest challenge today — the stars are at your back.",
+                        title = "MARS conjunct $p2: peak energy day",
+                        body  = "This is a power window, $name. Attack your biggest challenge today. The stars are at your back.",
                         autoAskQuestion = "Mars is conjunct $p2 in ${event.rashiName}. How can I use this intense energy most effectively as a $sign today?"
                     )
                     else -> NotificationCopy(
@@ -158,7 +158,7 @@ object TransitNotificationCopyEngine {
                 val houseStr = if (house != null) " (House $house)" else ""
                 NotificationCopy(
                     title = "$transit activates your natal $natal$houseStr",
-                    body  = "Personal activation, $name — this transit is hitting your chart directly. It's not background noise.",
+                    body  = "Personal activation, $name: this transit is hitting your chart directly. It's not background noise.",
                     autoAskQuestion = "Transit $transit is conjunct my natal $natal in house $house right now as a $sign. What does this personal activation mean and what should I pay attention to?"
                 )
             }
@@ -290,7 +290,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
                 if (celestialEvent != null) {
                     val statusText = if (celestialEvent.isActive) "happening now" else "in ${celestialEvent.daysUntil} days"
                     return NotificationCopy(
-                        title = "${celestialEvent.title} — $statusText",
+                        title = "${celestialEvent.title}: $statusText",
                         body = "$name, see how this ${celestialEvent.type.label.lowercase()} affects your chart and what to expect.",
                         autoAskQuestion = "The ${celestialEvent.title} is $statusText. How does this specifically impact me based on my birth chart?"
                     )
@@ -338,7 +338,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
                 } else {
                     NotificationCopy(
                         title  = "$name, how was the sky treating you today?",
-                        body   = "Moon is ${PlanetaryTransitEngine.moonPhaseName()}. Drop one line before you sleep — future you will thank you.",
+                        body   = "Moon is ${PlanetaryTransitEngine.moonPhaseName()}. Drop one line before you sleep, future you will thank you.",
                         autoAskQuestion = null  // opens journal, not ask screen
                     )
                 }
@@ -412,7 +412,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
             TransitEventType.MOON_FULL -> NotificationCopy(
                 title = "Full Moon in $rashi",
                 body  = "Something peaks. $name, let go of what you already know is over.",
-                autoAskQuestion = "Full Moon in $rashi — what is peaking in my life as a $sign, and what should I release?"
+                autoAskQuestion = "Full Moon in $rashi, what is peaking in my life as a $sign, and what should I release?"
             )
             TransitEventType.MOON_QUARTER -> NotificationCopy(
                 title = "Quarter Moon tension",
@@ -522,7 +522,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
             "A price is being decided somewhere" to
                 "Venus hour is a poor time to undervalue your work, $name.",
             "Moon is $moon, and Venus is listening" to
-                "The thing you would say if you were braver — say a smaller version of it.",
+                "The thing you would say if you were braver, say a smaller version of it.",
             "$name, attraction is not only romantic" to
                 "Notice what your attention keeps returning to this afternoon.",
             "Comfort has a cost and a value" to
@@ -547,7 +547,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
 
         val bank = listOf(
             "Mars window, $name" to
-                "The task you moved to tomorrow — Mars says it takes twenty minutes.",
+                "The task you moved to tomorrow, Mars says it takes twenty minutes.",
             "Your drive peaks and then it goes" to
                 "$name, use it on the hard thing, not the easy one. Moon is $moon.",
             "Finish one thing before you rest" to
@@ -559,7 +559,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
             "The evening is for the unfinished" to
                 "$name, pick the smallest piece of the biggest task.",
             "Mars does not reward hesitation" to
-                "The decision you keep re-opening — close it tonight, $name.",
+                "The decision you keep re-opening, close it tonight, $name.",
             "$name, your body has an opinion" to
                 "Mars hour is a good time to move it. Even ten minutes.",
             "One hard conversation is cheaper than ten soft ones" to
