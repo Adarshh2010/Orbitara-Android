@@ -77,8 +77,8 @@ val PAYWALL_COMPARISON_FEATURES = listOf(
     ComparisonFeature(
         title = "Questions",
         description = "Love, work, timing. Answered from your own chart.",
-        freeTier = "Limited",
-        proTier = "Unlimited",
+        freeTier = "${com.orbitara.astrology.data.SubscriptionManager.DAILY_FREE_QUESTIONS} a day",
+        proTier = "${com.orbitara.astrology.data.SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day",
         isFreeSupported = true
     ),
     ComparisonFeature(
@@ -351,7 +351,7 @@ fun PaywallComparisonTable(
                             text = item.freeTier,
                             style = MaterialTheme.typography.labelSmall,
                             color = palette.textMuted,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center
@@ -381,7 +381,7 @@ fun PaywallComparisonTable(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.textPrimary,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center
@@ -395,10 +395,10 @@ fun PaywallComparisonTable(
 
         // Reassuring Trust Caption
         Text(
-            text = "14 days free on Annual, 7 on Monthly. Cancel any time — no email, no retention call.",
+            text = "Cancel any time in Google Play.",
             style = MaterialTheme.typography.labelSmall,
             color = palette.textSecondary,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             lineHeight = 15.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()

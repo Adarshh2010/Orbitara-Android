@@ -81,7 +81,7 @@ private data class StoryBeat(val line: String, val fact: String)
 private val STORY = listOf(
     StoryBeat(
         "This is the sky right now.",
-        "Every planet on this wheel is where it is tonight, worked out on your phone.",
+        "Every planet on this wheel is where it is right now, worked out on your phone.",
     ),
     StoryBeat(
         "Yours happened once.",
@@ -127,16 +127,6 @@ fun WelcomeScreen(
                 }
             )
         }.getOrNull()
-    }
-    val moonLine = remember(jd) {
-        runCatching {
-            val elong = LocalMoon.elongationDeg(jd)
-            val lit = ((1 - cos(Math.toRadians(elong))) / 2 * 100).roundToInt()
-            "${LocalMoon.phaseNameFor(elong)} · $lit% lit"
-        }.getOrNull()
-    }
-    val dateLine = remember {
-        LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm", Locale.getDefault())).uppercase()
     }
 
     // ── Entrance and story timing ──
@@ -213,16 +203,6 @@ fun WelcomeScreen(
                 )
             }
 
-            // ── Margin notes: the live date and the Moon ──
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = enter.value },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MarginNote(label = "The sky at", value = dateLine, alignEnd = false)
-                Spacer(modifier = Modifier.weight(1f))
-                if (moonLine != null) MarginNote(label = "Moon", value = moonLine.uppercase(), alignEnd = true)
-            }
 
             // ── The live wheel ──
             BoxWithConstraints(
@@ -326,8 +306,8 @@ fun WelcomeScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "About a minute · your birth date, time and place",
-                style = TextStyle(fontSize = 12.sp, letterSpacing = 0.2.sp),
-                color = c.inkMuted,
+                style = TextStyle(fontSize = 13.sp),
+                color = c.inkSecondary,
                 textAlign = TextAlign.Center,
             )
             TextButton(onClick = onLoginClick) {
@@ -341,19 +321,3 @@ fun WelcomeScreen(
     }
 }
 
-@Composable
-private fun MarginNote(label: String, value: String, alignEnd: Boolean) {
-    val c = rememberTodayColors()
-    Column(horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
-        Text(
-            text = label.uppercase(),
-            style = TextStyle(fontSize = 9.5.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
-            color = c.gold,
-        )
-        Text(
-            text = value,
-            style = TextStyle(fontSize = 11.sp, letterSpacing = 0.8.sp),
-            color = c.inkSecondary,
-        )
-    }
-}

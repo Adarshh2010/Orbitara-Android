@@ -112,7 +112,7 @@ fun AdminPanelScreen(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Opens Orbitara Pro, the natal chart, compatibility reports, " +
-                                "and the 2027 Celestial Year-Ahead Dossier without a purchase. " +
+                                "and your 2027 forecast without a purchase. " +
                                 "Test mode also stops the store check on launch from taking entitlements back.",
                             style = MaterialTheme.typography.bodySmall,
                             color = LabelSecondary
@@ -212,7 +212,7 @@ fun AdminPanelScreen(
                     IosRowDivider()
                     // Compatibility Blueprint Dossier
                     IosListRow(
-                        title = "Compatibility Dossier ($9.99)",
+                        title = "Compatibility Dossier",
                         subtitle = "$reportsRemaining left · Not included with Pro",
                         trailingContent = {
                             IosSwitch(
@@ -412,7 +412,7 @@ fun AdminPanelScreen(
                                     if (file != null && file.exists()) {
                                         haptic.play(HapticFeedbackType.Success)
                                         Toast.makeText(context, "Generated PDF (${file.length() / 1024} KB): ${file.name}", Toast.LENGTH_LONG).show()
-                                        DownloadSaver.share(context, file, title = "2027 Celestial Year-Ahead Dossier")
+                                        DownloadSaver.share(context, file, title = "Your 2027 forecast")
                                     } else {
                                         Toast.makeText(context, "PDF generation failed", Toast.LENGTH_SHORT).show()
                                     }

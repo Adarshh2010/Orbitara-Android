@@ -70,23 +70,9 @@ fun BottomNavBar(
 
     val isDark = OrbitaraTheme.colors.isDark
     val spotlightColor = OrbitaraTheme.colors.accentGold
-    val navBg = if (isDark) Color(0xF2101015) else Color(0xF8FAF7F0)
-    val dissolveBg = OrbitaraTheme.colors.canvas
-    val rimBrush = if (isDark) {
-        Brush.verticalGradient(
-            listOf(
-                Color(0x35FFFFFF),
-                Color(0x10FFFFFF)
-            )
-        )
-    } else {
-        Brush.verticalGradient(
-            listOf(
-                Color(0xFFC4B8A2),
-                Color(0xFFDCD4C4)
-            )
-        )
-    }
+    val palette = OrbitaraTheme.colors
+    val navBg = palette.cardElevated.copy(alpha = 0.96f)
+    val rimColor = palette.separator
 
     val cachedBeamPath = remember { Path() }
 
@@ -107,7 +93,7 @@ fun BottomNavBar(
                     .background(navBg)
                     .border(
                         width = 0.8.dp,
-                        brush = rimBrush,
+                        color = rimColor,
                         shape = RoundedCornerShape(32.dp)
                     )
             ) {
@@ -168,13 +154,13 @@ fun BottomNavBar(
                     val indicatorWidth = 34.dp.toPx()
                     val indicatorHeight = 3.5.dp.toPx()
 
-                    // Outer illuminated indicator body
+                    // Indicator bar in the accent colour; no white core so it reads in both themes.
                     drawRoundRect(
                         brush = Brush.horizontalGradient(
                             colors = listOf(
-                                spotlightColor.copy(alpha = 0.40f),
-                                Color.White.copy(alpha = 0.95f),
-                                spotlightColor.copy(alpha = 0.40f)
+                                spotlightColor.copy(alpha = 0.45f),
+                                spotlightColor.copy(alpha = 0.95f),
+                                spotlightColor.copy(alpha = 0.45f)
                             ),
                             startX = centerX - indicatorWidth / 2f,
                             endX = centerX + indicatorWidth / 2f
@@ -182,16 +168,6 @@ fun BottomNavBar(
                         topLeft = Offset(centerX - indicatorWidth / 2f, 0f),
                         size = Size(indicatorWidth, indicatorHeight),
                         cornerRadius = CornerRadius(indicatorHeight / 2f, indicatorHeight / 2f)
-                    )
-
-                    // Intense incandescent white-hot core
-                    val coreWidth = 16.dp.toPx()
-                    val coreHeight = 2.0.dp.toPx()
-                    drawRoundRect(
-                        color = Color.White.copy(alpha = 0.95f),
-                        topLeft = Offset(centerX - coreWidth / 2f, 0f),
-                        size = Size(coreWidth, coreHeight),
-                        cornerRadius = CornerRadius(coreHeight / 2f, coreHeight / 2f)
                     )
                 }
 
@@ -234,9 +210,9 @@ private fun BottomNavItemView(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.90f else if (isSelected) 1.06f else 1.0f,
+        targetValue = if (isPressed) 0.96f else 1.0f,
         animationSpec = spring(
-            dampingRatio = 0.72f,
+            dampingRatio = 1f,
             stiffness = Spring.StiffnessMedium,
         ),
         label = "nav_scale",
@@ -298,7 +274,7 @@ private fun BottomNavItemView(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                 letterSpacing = 0.2.sp,
             ),

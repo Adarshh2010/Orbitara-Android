@@ -402,7 +402,7 @@ fun ExploreScreen(
                     "vastu" -> {
                         {
                             activeFeatureDetail = null
-                            SubscriptionManager.autoSubmitQuestion.value = "Analyze the energetic layout and Vastu balance of my current living space."
+                            SubscriptionManager.autoSubmitQuestion.value = "How can I arrange my home using Vastu?"
                             SubscriptionManager.autoCategory.value = "Vastu"
                             onNavigateToAsk()
                         }

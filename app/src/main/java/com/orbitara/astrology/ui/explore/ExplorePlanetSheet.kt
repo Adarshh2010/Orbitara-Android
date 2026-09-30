@@ -123,11 +123,9 @@ internal fun PlanetSheet(
                             color = c.ink,
                         )
 
-                        Spacer(Modifier.height(18.dp))
-                        TodayHairline()
-                        Spacer(Modifier.height(14.dp))
-                        Mark("Astronomy")
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(26.dp))
+                        Text("In the sky", style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = c.ink)
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = planetAstronomyFact(story.id, story.id in upNow),
                             style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
@@ -135,11 +133,9 @@ internal fun PlanetSheet(
                         )
 
                         forYouLine(story.name, sign, userSign)?.let { line ->
-                            Spacer(Modifier.height(18.dp))
-                            TodayHairline()
-                            Spacer(Modifier.height(14.dp))
-                            Mark("Your house")
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(26.dp))
+                            Text("For you", style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = c.ink)
+                            Spacer(Modifier.height(4.dp))
                             Text(line, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp), color = c.ink)
                         }
                     }
@@ -183,7 +179,7 @@ private fun planetAstronomyFact(planetId: String, isUpNow: Boolean): String {
         "uranus" -> "An ice giant planet; faint enough to require very dark skies or binoculars."
         "neptune" -> "The outermost major planet; always requires optical aid to resolve."
         "rahu", "ketu" -> return "Not a body but a point: where the Moon's orbit crosses the Sun's yearly path. Eclipses happen near it."
-        else -> "A major celestial body tracked in both astronomical ephemerides and ancient tradition."
+        else -> "One of the planets astrologers read."
     }
     val horizon = if (isUpNow) " Visible above your horizon now." else " Currently below your horizon."
     return base + horizon

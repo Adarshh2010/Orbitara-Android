@@ -30,10 +30,27 @@ data class ReadingBasis(
     val limitation: String? = null,
 )
 
+/** A dated window the answer relies on, e.g. "Best time to ask" · "3 Nov – 7 Dec 2026". */
+@Serializable
+@Immutable
+data class ReadingWindow(
+    val label: String,
+    val dates: String,
+)
+
 internal data class ParsedAskResponse(
     val body: String,
     val followUps: List<String> = emptyList(),
     val basis: ReadingBasis? = null,
+    val moves: List<String> = emptyList(),
+    val windows: List<ReadingWindow> = emptyList(),
+)
+
+private data class AskMetadata(
+    val followUps: List<String>,
+    val basis: ReadingBasis?,
+    val moves: List<String>,
+    val windows: List<ReadingWindow>,
 )
 
 internal data class ImmediateSafetyResponse(
@@ -87,28 +104,45 @@ internal fun immediateSafetyResponse(raw: String): ImmediateSafetyResponse? {
     return null
 }
 
-private fun extractMetadataFromElement(metadata: JsonObject): Pair<List<String>, ReadingBasis?> {
-    val followUps = metadata["followUps"]?.jsonArray.orEmpty().mapNotNull { value ->
-        value.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
-    }
-
-    val basis = metadata["basis"]?.jsonObject?.let { value ->
-        val label = value["label"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-        val evidence = value["evidence"]?.jsonArray.orEmpty().mapNotNull { element ->
-            val item = element.jsonObject
-            val title = item["title"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-            val detail = item["detail"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-            if (title.isEmpty() || detail.isEmpty()) null else ReadingEvidence(title, detail)
+private fun extractMetadataFromElement(metadata: JsonObject): AskMetadata {
+    fun strings(key: String): List<String> = runCatching {
+        metadata[key]?.jsonArray.orEmpty().mapNotNull { value ->
+            value.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
         }
-        if (label.isEmpty() || evidence.isEmpty()) null else ReadingBasis(
-            label = label,
-            personalised = value["personalised"]?.jsonPrimitive?.booleanOrNull ?: false,
-            evidence = evidence.take(4),
-            limitation = value["limitation"]?.jsonPrimitive?.contentOrNull
-                ?.trim()?.takeIf(String::isNotEmpty),
-        )
-    }
-    return Pair(followUps, basis)
+    }.getOrDefault(emptyList())
+
+    val followUps = strings("followUps")
+    val moves = strings("moves").filter { it.length <= 160 }.distinct().take(3)
+    val windows = runCatching {
+        metadata["when"]?.jsonArray.orEmpty().mapNotNull { element ->
+            val item = element.jsonObject
+            val label = item["label"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val dates = item["dates"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            // A window without a digit is not a date; drop it rather than show "soon".
+            if (label.isEmpty() || dates.isEmpty() || dates.none(Char::isDigit) || label.length > 48 || dates.length > 48) null
+            else ReadingWindow(label, dates)
+        }.take(3)
+    }.getOrDefault(emptyList())
+
+    val basis = runCatching {
+        metadata["basis"]?.jsonObject?.let { value ->
+            val label = value["label"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val evidence = value["evidence"]?.jsonArray.orEmpty().mapNotNull { element ->
+                val item = element.jsonObject
+                val title = item["title"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                val detail = item["detail"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                if (title.isEmpty() || detail.isEmpty()) null else ReadingEvidence(title, detail)
+            }
+            if (label.isEmpty() || evidence.isEmpty()) null else ReadingBasis(
+                label = label,
+                personalised = value["personalised"]?.jsonPrimitive?.booleanOrNull ?: false,
+                evidence = evidence.take(4),
+                limitation = value["limitation"]?.jsonPrimitive?.contentOrNull
+                    ?.trim()?.takeIf(String::isNotEmpty),
+            )
+        }
+    }.getOrNull()
+    return AskMetadata(followUps, basis, moves, windows)
 }
 
 /** Separates the visible answer from its model-generated explanation metadata. */
@@ -116,6 +150,8 @@ internal fun parseAskResponse(raw: String): ParsedAskResponse {
     var text = raw.trim()
     var followUps = emptyList<String>()
     var basis: ReadingBasis? = null
+    var moves = emptyList<String>()
+    var windows = emptyList<ReadingWindow>()
 
     // 1. Explicit [[ORBITARA_META]] marker
     val markerIndex = text.lastIndexOf(CosmicOracleManager.MESSAGE_BREAK_META)
@@ -123,23 +159,25 @@ internal fun parseAskResponse(raw: String): ParsedAskResponse {
         val metaStr = text.substring(markerIndex + CosmicOracleManager.MESSAGE_BREAK_META.length).trim()
         text = text.substring(0, markerIndex).trim()
         runCatching {
-            val metadata = Json.parseToJsonElement(metaStr).jsonObject
-            val (extractedFollowUps, extractedBasis) = extractMetadataFromElement(metadata)
-            followUps = extractedFollowUps
-            basis = extractedBasis
+            val meta = extractMetadataFromElement(Json.parseToJsonElement(metaStr).jsonObject)
+            followUps = meta.followUps
+            basis = meta.basis
+            moves = meta.moves
+            windows = meta.windows
         }
     }
 
     // 2. Trailing or isolated JSON object (e.g. {"followUps":[]}) even if [[ORBITARA_META]] was omitted by model
-    val jsonObjectRegex = Regex("""(?s)\{\s*"(?:followUps|basis)".*?\}\s*$""")
+    val jsonObjectRegex = Regex("""(?s)\{\s*"(?:followUps|basis|moves|when)".*\}\s*$""")
     val objMatch = jsonObjectRegex.find(text)
     if (objMatch != null) {
         val matchedJson = objMatch.value.trim()
         runCatching {
-            val metadata = Json.parseToJsonElement(matchedJson).jsonObject
-            val (extractedFollowUps, extractedBasis) = extractMetadataFromElement(metadata)
-            if (followUps.isEmpty()) followUps = extractedFollowUps
-            if (basis == null) basis = extractedBasis
+            val meta = extractMetadataFromElement(Json.parseToJsonElement(matchedJson).jsonObject)
+            if (followUps.isEmpty()) followUps = meta.followUps
+            if (basis == null) basis = meta.basis
+            if (moves.isEmpty()) moves = meta.moves
+            if (windows.isEmpty()) windows = meta.windows
         }
         text = text.substring(0, objMatch.range.first).trim()
     }
@@ -176,5 +214,5 @@ internal fun parseAskResponse(raw: String): ParsedAskResponse {
         .replace(CosmicOracleManager.MESSAGE_BREAK_META, "")
         .trim()
 
-    return ParsedAskResponse(text, followUps, basis)
+    return ParsedAskResponse(text, followUps, basis, moves, windows)
 }

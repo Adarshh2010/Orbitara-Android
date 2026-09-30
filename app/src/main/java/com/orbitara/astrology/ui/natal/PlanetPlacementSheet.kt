@@ -77,20 +77,32 @@ fun PlanetPlacementSheet(
             CelestialNode(planet = planet, size = 52.dp, showGlow = false, showGlyph = false)
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
-                TodayEyebrow(text = if (hasHouse) "House ${planet.house}" else "Placement")
-                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = planet.name,
                     style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 34.sp),
                     color = c.ink
                 )
+                if (hasHouse) {
+                    Text(
+                        text = "House ${planet.house}",
+                        style = TodayCaption,
+                        color = c.inkSecondary
+                    )
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        val signEnglish = planet.englishSign()
+        val signLabel = when {
+            signEnglish.isBlank() -> null
+            planet.rasiName.isNotBlank() && !planet.rasiName.equals(signEnglish, ignoreCase = true) ->
+                "$signEnglish (${planet.rasiName})"
+            else -> signEnglish
+        }
         val positionLine = listOfNotNull(
-            planet.rasiName.takeIf { it.isNotBlank() },
+            signLabel,
             planet.withinSignDegreeLabel,
             if (planet.isRetrograde && !isNode(planet)) "retrograde" else null
         ).joinToString(" · ")
@@ -99,8 +111,8 @@ fun PlanetPlacementSheet(
         }
         if (planet.nakshatraName.isNotBlank()) {
             Text(
-                text = "Nakshatra ${planet.nakshatraName}" +
-                    if (planet.nakshatraLord.isNotBlank()) ", ruled by ${planet.nakshatraLord}" else "",
+                text = "Birth star: ${planet.nakshatraName}" +
+                    if (planet.nakshatraLord.isNotBlank()) " (ruled by ${planet.nakshatraLord})" else "",
                 style = TodayCaption,
                 color = c.inkSecondary
             )
@@ -119,13 +131,18 @@ fun PlanetPlacementSheet(
             Spacer(modifier = Modifier.height(24.dp))
             TodayHairline()
             Spacer(modifier = Modifier.height(20.dp))
-            TodayEyebrow(text = "House ${planet.house} · ${houseOverview.sanskrit}")
-            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = houseOverview.title,
+                text = "House ${planet.house} · ${houseOverview.title}",
                 style = OrbitaraHeroHeadline.copy(fontSize = 22.sp, lineHeight = 27.sp),
                 color = c.ink
             )
+            if (houseOverview.sanskrit.isNotBlank()) {
+                Text(
+                    text = houseOverview.sanskrit,
+                    style = TodayCaption,
+                    color = c.inkMuted
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
             if (hasWrittenReading) {
                 Text(text = insight.prediction, style = TodayBody, color = c.ink)

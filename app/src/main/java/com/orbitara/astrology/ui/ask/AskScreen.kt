@@ -141,6 +141,12 @@ fun AskScreen(
     var showSuggestedSheet by rememberSaveable { mutableStateOf(false) }
     
     val questionsRemaining = SubscriptionManager.questionsRemaining.intValue
+    // Past the known refill instant the stored count is yesterday's; show a full day until the
+    // next account sync corrects it.
+    val proLeftToday = SubscriptionManager.proQuestionsLeftToday.intValue.let { left ->
+        val resetAt = SubscriptionManager.proQuestionsResetAtMs.value
+        if (resetAt > 0L && System.currentTimeMillis() >= resetAt) SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS else left
+    }
     val streakDays = StreakManager.streakState.collectAsState().value.currentStreak
 
     var showOutOfQuestionsSheet by rememberSaveable { mutableStateOf(false) }
@@ -390,6 +396,14 @@ fun AskScreen(
             )
             haptic.play(HapticFeedbackType.Warning)
             showOutOfQuestionsSheet = true
+            return
+        }
+        // Pro: the server's count for today says none are left. Say when they come back instead
+        // of sending a request that can only be refused.
+        if (isPremium && proLeftToday < 1) {
+            haptic.play(HapticFeedbackType.Warning)
+            snackbarMessage = "That's all ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} for today. " +
+                "Your next ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} arrive ${com.orbitara.astrology.viewmodel.proRefillLabel()}."
             return
         }
 
@@ -721,14 +735,24 @@ fun AskScreen(
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     DeepReadingPill(isPremium = isPremium)
-                    AnimatedVisibility(visible = readingsToday > 0, enter = fadeIn(), exit = fadeOut()) {
-                        ReadingsTodayCounter(count = readingsToday)
-                    }
                 }
             }
             skyLine?.let {
                 AskSkyLine(text = it, modifier = Modifier.entrance(1, entrance).padding(start = 20.dp, top = 6.dp, end = 20.dp))
             }
+            AskPlanStrip(
+                isPremium = isPremium,
+                proLeft = proLeftToday,
+                proCap = SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS,
+                freeLeft = questionsRemaining,
+                onUpgrade = { SubscriptionManager.showPaywall(PaywallContext.AskLimit) },
+                onQuestions = {
+                    haptic.play(HapticFeedbackType.Selection)
+                    if (questionsRemaining < 1) showOutOfQuestionsSheet = true
+                    else SubscriptionManager.showPaywall(PaywallContext.AskLimit)
+                },
+                modifier = Modifier.entrance(1, entrance).padding(start = 20.dp, end = 20.dp, top = 12.dp),
+            )
             Spacer(Modifier.height(12.dp))
             AskCategoryRail(
                 categories = AskQuestionBank.askTabs,
@@ -798,24 +822,33 @@ fun AskScreen(
                             titleOverride = msg.noticeTitle,
                         )
                         else -> {
-                            val prev = chatMessages.getOrNull(index - 1)
-                            val next = chatMessages.getOrNull(index + 1)
-                            val isFirstBeat = prev == null || prev.sender == "user" || prev.type != MessageType.TEXT
-                            val isLastBeat = next == null || next.sender == "user" || next.type != MessageType.TEXT
                             val cleanText = remember(msg.text) {
                                 msg.text.replace("**", "").replace("## ", "").replace("### ", "").trim()
                             }
                             Column(modifier = Modifier.fillMaxWidth()) {
-                                AskAnswerBeat(
+                                AskAnswerCard(
                                     id = msg.id,
                                     text = cleanText,
                                     typing = msg.showTypewriter,
-                                    isFirstBeat = isFirstBeat,
+                                    windows = msg.windows,
+                                    moves = msg.moves,
                                     onTypingDone = { viewModel.onTypewriterComplete(msg.id) },
                                 )
-                                if (isLastBeat && !msg.showTypewriter && cleanText.length > 30) {
-                                    val fullAnswer = remember(chatMessages.size, msg.id) { answerTextEndingAt(chatMessages, index) }
-                                    Spacer(Modifier.height(14.dp))
+                                if (!msg.showTypewriter && cleanText.length > 30) {
+                                    val fullAnswer = remember(chatMessages.size, msg.id) {
+                                        buildString {
+                                            append(answerTextEndingAt(chatMessages, index))
+                                            if (msg.windows.isNotEmpty()) {
+                                                append("\n\nWhen:\n")
+                                                append(msg.windows.joinToString("\n") { "${it.dates}: ${it.label}" })
+                                            }
+                                            if (msg.moves.isNotEmpty()) {
+                                                append("\n\nYour move:\n")
+                                                append(msg.moves.joinToString("\n") { "- $it" })
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(12.dp))
                                     AskAnswerActions(
                                         text = fullAnswer,
                                         onShare = {
@@ -870,6 +903,7 @@ fun AskScreen(
                         AskFollowUpDeck(
                             questions = lastMsg.followUps,
                             onPick = { submitQuestion(it) },
+                            costHint = if (isPremium) "$proLeftToday left today" else "1 question each",
                         )
                     }
                 }
@@ -945,7 +979,7 @@ fun AskScreen(
                 cooldownProgress = if (isInCooldown) cooldownRemaining.toFloat() / AskViewModel.COOLDOWN_SECONDS.toFloat() else 0f,
                 caption = when {
                     showWordCount -> "$wordCount / ${AskViewModel.FREE_WORD_LIMIT} words"
-                    !isPremium && questionsRemaining in 1..3 -> "$questionsRemaining questions left today"
+                    isPremium && proLeftToday in 1..3 -> "$proLeftToday of ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} Pro questions left today"
                     else -> null
                 },
                 captionIsWarning = isOverWordLimit,
@@ -1222,8 +1256,8 @@ private fun AskEmptyHero(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Your chart is open. Ask about love, work, money or timing, or anything else on your mind: what to text back, what to decide, what to do next.",
-            style = AskSans.copy(fontSize = 15.sp, lineHeight = 22.sp),
+            text = "Ask about anything real: a person, a job offer, money, a decision. You get a straight answer, the dates that matter and what to do next.",
+            style = AskSans.copy(fontSize = 16.sp, lineHeight = 24.sp),
             color = a.inkSecondary,
         )
 
@@ -1252,11 +1286,11 @@ private fun AskEmptyHero(
                         text = (index + 1).toString().padStart(2, '0'),
                         style = OrbitaraEyebrow.copy(fontSize = 11.sp),
                         color = a.gold,
-                        modifier = Modifier.width(34.dp).padding(top = 6.dp),
+                        modifier = Modifier.width(34.dp).padding(top = 5.dp),
                     )
                     Text(
                         text = q,
-                        style = AskSerif.copy(fontSize = 21.sp, lineHeight = 27.sp),
+                        style = AskSans.copy(fontSize = 18.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium),
                         color = a.ink,
                         modifier = Modifier.weight(1f),
                     )
@@ -1702,7 +1736,7 @@ private fun DailyQuestionDepletedSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Unlock Pro for unlimited questions",
+                        text = "Get Pro: ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day",
                         style = MaterialTheme.typography.titleMedium,
                         color = SystemBlack,
                         fontWeight = FontWeight.Bold,

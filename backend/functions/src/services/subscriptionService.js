@@ -49,6 +49,27 @@ function findEntitlement(entitlements, acceptedIds) {
   return undefined;
 }
 
+const PRO_PRODUCTS = new Set([PRO_WEEKLY_PRODUCT, PRO_MONTHLY_PRODUCT, PRO_ANNUAL_PRODUCT]);
+
+/**
+ * The live Pro subscription from RevenueCat's `subscriptions` map, shaped like an entitlement
+ * (`{ product_identifier, expires_date }`), or undefined. Refunded or expired records are skipped.
+ */
+function activeProSubscription(subscriptions, nowMs = Date.now()) {
+  if (!subscriptions || typeof subscriptions !== 'object') return undefined;
+  let best;
+  for (const [productId, sub] of Object.entries(subscriptions)) {
+    if (!PRO_PRODUCTS.has(normalizeProductId(productId)) || !sub || typeof sub !== 'object') continue;
+    if (sub.refunded_at) continue;
+    const expires = sub.expires_date ? Date.parse(sub.expires_date) : NaN;
+    if (!Number.isFinite(expires) || expires <= nowMs) continue;
+    if (!best || expires > Date.parse(best.expires_date)) {
+      best = { product_identifier: productId, expires_date: sub.expires_date };
+    }
+  }
+  return best;
+}
+
 async function fetchRevenueCatSubscriber(uid) {
   const secret = process.env.REVENUECAT_SECRET_KEY;
   if (!secret) throw new Error('RevenueCat server verification is not configured');
@@ -79,7 +100,10 @@ async function reconcileRevenueCatUser(uid) {
     .map(s => s.trim())
     .filter(Boolean);
     
-  const premiumEntitlement = findEntitlement(subscriber.entitlements, PREMIUM_ENTITLEMENT_IDS);
+  const entitlementMatch = findEntitlement(subscriber.entitlements, PREMIUM_ENTITLEMENT_IDS);
+  // A Pro subscription bought in Play counts even when the product was never attached to the
+  // entitlement in the RevenueCat dashboard: the subscription record itself is verified.
+  const premiumEntitlement = entitlementMatch || activeProSubscription(subscriber.subscriptions);
 
   const premiumExpiresAtMs = premiumEntitlement?.expires_date ? Date.parse(premiumEntitlement.expires_date) : 0;
   const isPro = Boolean(premiumEntitlement) && (premiumExpiresAtMs === 0 || premiumExpiresAtMs > Date.now());
@@ -219,4 +243,5 @@ module.exports = {
   normalizeProductId,
   subscriptionPlanForProduct,
   subscriptionQuestionGrantFor,
+  activeProSubscription,
 };

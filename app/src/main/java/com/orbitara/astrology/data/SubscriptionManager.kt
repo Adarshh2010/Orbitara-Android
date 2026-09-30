@@ -238,7 +238,24 @@ object SubscriptionManager {
      * what actually enforces it, and a client that advertises a different figure is lying in
      * one direction or the other. [SubscriptionManagerTest] pins the pair.
      */
-    const val PREMIUM_FAIR_USE_DAILY_QUESTIONS = 30
+    const val PREMIUM_FAIR_USE_DAILY_QUESTIONS = 15
+
+    /**
+     * Pro questions left today, from the server's own counter (`proDaily.remaining` on every
+     * account-state response). Shown in Ask as "N of 15 left today". Starts full and is
+     * corrected by the first account sync, so a fresh launch never shows a scary zero.
+     */
+    var proQuestionsLeftToday = mutableIntStateOf(PREMIUM_FAIR_USE_DAILY_QUESTIONS)
+        private set
+
+    /** Epoch millis when the Pro daily count refills (next midnight UTC), or 0 when unknown. */
+    var proQuestionsResetAtMs = mutableStateOf(0L)
+        private set
+
+    internal fun applyProDaily(remaining: Int, resetsAtMs: Long) {
+        proQuestionsLeftToday.intValue = remaining.coerceIn(0, PREMIUM_FAIR_USE_DAILY_QUESTIONS)
+        if (resetsAtMs > 0L) proQuestionsResetAtMs.value = resetsAtMs
+    }
 
     var questionsRemaining = mutableIntStateOf(FREE_STARTING_QUESTIONS)
         private set

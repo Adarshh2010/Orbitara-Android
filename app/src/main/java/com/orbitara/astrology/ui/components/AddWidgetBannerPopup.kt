@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.R
 import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.OrbitaraEyebrow
+import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.StardustGold
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -52,7 +53,7 @@ import com.orbitara.astrology.widget.WidgetPromptManager
 /**
  * High-converting, non-intrusive floating banner popup shown on every 4th app open.
  *
- * Informs the user that they can pin the Orbitara cosmic widget to their home screen
+ * Informs the user that they can pin the Orbitara widget to their home screen
  * with a single tap, equipped with a clear cross ('X') button to dismiss cleanly.
  */
 @Composable
@@ -62,6 +63,7 @@ fun AddWidgetBannerPopup(
     val isVisible = WidgetPromptManager.showPrompt.value
     val context = LocalContext.current
     val haptic = rememberHapticFeedback()
+    val palette = OrbitaraTheme.colors
 
     AnimatedVisibility(
         visible = isVisible,
@@ -74,25 +76,9 @@ fun AddWidgetBannerPopup(
                 .fillMaxWidth()
                 .shadow(elevation = 20.dp, shape = RoundedCornerShape(22.dp), spotColor = AccentGold.copy(alpha = 0.3f))
                 .clip(RoundedCornerShape(22.dp))
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFF151829),
-                            Color(0xFF0C0E1A),
-                        )
-                    )
-                )
+                .background(palette.card)
                 .border(
-                    BorderStroke(
-                        width = 1.dp,
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                StardustGold.copy(alpha = 0.55f),
-                                AccentGold.copy(alpha = 0.2f),
-                                StardustGold.copy(alpha = 0.55f),
-                            )
-                        )
-                    ),
+                    BorderStroke(width = 1.dp, color = palette.separator),
                     shape = RoundedCornerShape(22.dp)
                 )
                 .padding(16.dp)
@@ -126,12 +112,12 @@ fun AddWidgetBannerPopup(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .background(Color(0x22FFFFFF))
+                            .background(palette.separator.copy(alpha = 0.6f))
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Dismiss widget prompt",
-                            tint = Color(0xFFC5BFD4),
+                            tint = palette.textSecondary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -148,7 +134,7 @@ fun AddWidgetBannerPopup(
                         modifier = Modifier
                             .size(46.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF1B1E30))
+                            .background(palette.cardElevated)
                             .border(BorderStroke(1.dp, StardustGold.copy(alpha = 0.4f)), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
@@ -163,15 +149,15 @@ fun AddWidgetBannerPopup(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Cosmic Glance on Your Phone",
-                            color = Color.White,
+                            text = "See today's moon on your home screen",
+                            color = palette.textPrimary,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
-                            text = "Get live moon illumination, transits & your daily horoscope right on your home screen.",
-                            color = Color(0xFFA89EBA),
+                            text = "Add the Orbitara widget to check the moon phase at a glance.",
+                            color = palette.textSecondary,
                             fontSize = 12.sp,
                             lineHeight = 16.sp
                         )

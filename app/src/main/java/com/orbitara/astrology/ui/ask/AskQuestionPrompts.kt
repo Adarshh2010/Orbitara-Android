@@ -203,8 +203,6 @@ private fun BeginCard(
             verticalAlignment = Alignment.Top,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = "QUESTIONS", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
-                Spacer(Modifier.height(6.dp))
                 Text(
                     text = "Where should we begin?",
                     style = AskSerif.copy(fontSize = 26.sp, lineHeight = 31.sp),
@@ -347,13 +345,13 @@ private fun TopicDoors(
                             color = a.ink,
                         )
                         if (topic.isPro && !isPremium) {
-                            Spacer(Modifier.width(4.dp))
-                            Text(text = "PRO", style = OrbitaraEyebrow.copy(fontSize = 8.sp), color = a.gold)
+                            Spacer(Modifier.width(6.dp))
+                            ProPill(gold = a.gold)
                         }
                     }
                     Text(
                         text = look.tagline,
-                        style = AskSans.copy(fontSize = 10.5.sp, lineHeight = 13.sp),
+                        style = AskSans.copy(fontSize = 12.sp, lineHeight = 15.sp),
                         color = a.inkSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -391,7 +389,7 @@ private fun QuestionLine(index: Int, text: String, dim: Boolean, compact: Boolea
         ) {
             Text(
                 text = (index + 1).toString().padStart(2, '0'),
-                style = OrbitaraEyebrow.copy(fontSize = 10.sp),
+                style = OrbitaraEyebrow.copy(fontSize = 12.sp),
                 color = a.gold,
                 modifier = Modifier.width(32.dp).padding(top = if (compact) 5.dp else 7.dp),
             )
@@ -490,12 +488,7 @@ internal fun AskQuestionLibrary(
                     modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "THE QUESTION LIBRARY",
-                        style = OrbitaraEyebrow.copy(fontSize = 10.sp),
-                        color = a.gold,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Spacer(Modifier.weight(1f))
                     CloseButton(onClick = onDismiss)
                 }
                 Text(
@@ -520,7 +513,7 @@ internal fun AskQuestionLibrary(
                         if (results.isEmpty()) {
                             item(key = "none") {
                                 Text(
-                                    text = "Nothing matches yet. Close this and ask it in your own words: Orbitara answers anything.",
+                                    text = "Nothing matches yet. Close this and ask it in your own words.",
                                     style = AskSans.copy(fontSize = 14.sp, lineHeight = 20.sp),
                                     color = a.inkSecondary,
                                     modifier = Modifier.padding(top = 12.dp),
@@ -530,8 +523,8 @@ internal fun AskQuestionLibrary(
                         itemsIndexed(results, key = { _, r -> r.first.name + r.second }) { index, (topic, q) ->
                             Column {
                                 Text(
-                                    text = topic.label.uppercase(),
-                                    style = OrbitaraEyebrow.copy(fontSize = 9.sp),
+                                    text = topic.label,
+                                    style = AskSans.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
                                     color = a.inkMuted,
                                     modifier = Modifier.padding(top = 10.dp),
                                 )
@@ -714,8 +707,8 @@ private fun LibraryTabs(
                         color = if (isSelected) a.ink else a.inkMuted,
                     )
                     if (topic.isPro) {
-                        Spacer(Modifier.width(3.dp))
-                        Text(text = "PRO", style = OrbitaraEyebrow.copy(fontSize = 8.sp), color = a.gold)
+                        Spacer(Modifier.width(6.dp))
+                        ProPill(gold = a.gold)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -748,4 +741,18 @@ private fun CloseButton(onClick: () -> Unit) {
             modifier = Modifier.size(20.dp),
         )
     }
+}
+
+/** Small "PRO" marker, sized to stay legible (11sp) inside a soft pill. */
+@Composable
+private fun ProPill(gold: androidx.compose.ui.graphics.Color) {
+    Text(
+        text = "PRO",
+        style = AskSans.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp),
+        color = gold,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(gold.copy(alpha = 0.14f))
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
 }

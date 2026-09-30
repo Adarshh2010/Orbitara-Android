@@ -335,7 +335,7 @@ test('a question pack pays out its questions, once per transaction', async () =>
   const { fake, subscriptions } = harness(existingAccount());
 
   await withRevenueCat(
-    { entitlements: {}, non_subscriptions: { orbitara_questions_4: [{ id: 'txn_C3' }] } },
+    { entitlements: {}, non_subscriptions: { orbitara_questions_4_: [{ id: 'txn_C3' }] } },
     async () => {
       await subscriptions.reconcileRevenueCatUser(UID);
       await subscriptions.reconcileRevenueCatUser(UID);

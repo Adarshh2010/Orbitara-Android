@@ -175,10 +175,9 @@ test('no Pro plan carries a question grant', () => {
 test('the fair-use cap the client is told matches the one the server enforces', () => {
   assert.strictEqual(constants.PREMIUM_DAILY_AI_LIMIT, pricing.PRO_DAILY_QUESTION_CAP);
   assert.strictEqual(constants.FREE_DAILY_AI_LIMIT, pricing.FREE_DAILY_QUESTION_CAP);
-  assert.ok(
-    constants.PREMIUM_DAILY_AI_LIMIT > constants.FREE_DAILY_AI_LIMIT,
-    'Pro must allow strictly more than free'
-  );
+  // Product decision (Sep 2026): Pro is 15 questions a day, shown live in the app.
+  assert.strictEqual(pricing.PRO_DAILY_QUESTION_CAP, 15);
+  assert.ok(pricing.PRO_DAILY_DEEP_QUESTIONS < pricing.PRO_DAILY_QUESTION_CAP);
 });
 
 test('2027 forecast dossier clears the gross margin floor with headroom', () => {

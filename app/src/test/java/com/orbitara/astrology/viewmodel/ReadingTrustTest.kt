@@ -28,6 +28,19 @@ class ReadingTrustTest {
     }
 
     @Test
+    fun `moves and dated windows are parsed and undated windows dropped`() {
+        val raw = "Yes, and sooner than you think.\n[[ORBITARA_META]]" +
+            """{"followUps":["a","b"],"moves":["Send the portfolio before Friday","Ask for the offer in writing"],""" +
+            """"when":[{"label":"Best time to apply","dates":"3 Nov – 7 Dec 2026"},{"label":"Soon","dates":"soon"}]}"""
+
+        val result = parseAskResponse(raw)
+
+        assertEquals("Yes, and sooner than you think.", result.body)
+        assertEquals(2, result.moves.size)
+        assertEquals(listOf(ReadingWindow("Best time to apply", "3 Nov – 7 Dec 2026")), result.windows)
+    }
+
+    @Test
     fun `malformed metadata is hidden rather than leaked into chat`() {
         val result = parseAskResponse("Useful answer.\n[[ORBITARA_META]]not-json")
 

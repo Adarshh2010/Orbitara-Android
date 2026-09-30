@@ -161,7 +161,7 @@ fun LiveSkyPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color.White.copy(alpha = 0.04f))
+                .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.separator.copy(alpha = 0.35f))
                 .padding(vertical = 10.dp, horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {

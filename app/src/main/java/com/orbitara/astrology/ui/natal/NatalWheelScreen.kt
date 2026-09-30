@@ -171,8 +171,6 @@ fun NatalWheelScreen(
             }
 
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                TodayEyebrow(text = "Birth chart")
-                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Your sky, the moment you arrived",
                     style = MaterialTheme.typography.serifDisplayMedium,
@@ -195,12 +193,6 @@ fun NatalWheelScreen(
                         color = c.gold
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Tap any planet or house to read what it means for you.",
-                    style = TodayCaption,
-                    color = c.inkSecondary
-                )
                 if (chartData != null && birthTimeUnknown) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -276,7 +268,12 @@ fun NatalWheelScreen(
                 Column(modifier = Modifier.padding(horizontal = 24.dp)) {
                     if (closeAngles.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(36.dp))
-                        TodayEyebrow(text = "Close angles")
+                        Text(
+                            text = "Close angles",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = c.ink
+                        )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Pairs of planets sitting at a classic angle to each other, tightest first. Measured from your own positions.",
@@ -299,17 +296,19 @@ fun NatalWheelScreen(
                                         style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
                                         color = c.ink
                                     )
+                                    val gloss = when (aspect.type) {
+                                        com.orbitara.astrology.data.AspectType.CONJUNCTION -> "blended"
+                                        com.orbitara.astrology.data.AspectType.SEXTILE -> "helpful"
+                                        com.orbitara.astrology.data.AspectType.SQUARE -> "tension"
+                                        com.orbitara.astrology.data.AspectType.TRINE -> "easy flow"
+                                        com.orbitara.astrology.data.AspectType.OPPOSITION -> "push-pull"
+                                    }
                                     Text(
-                                        text = "${aspect.type.label}, ${aspect.type.angle.toInt()}°",
-                                        style = TodayCaption.copy(fontSize = 12.sp),
-                                        color = c.inkMuted
+                                        text = "${aspect.type.label}: $gloss",
+                                        style = TodayCaption.copy(fontSize = 13.sp),
+                                        color = c.inkSecondary
                                     )
                                 }
-                                Text(
-                                    text = String.format(java.util.Locale.US, "%.1f° off", aspect.orb),
-                                    style = OrbitaraTechnical,
-                                    color = c.inkMuted
-                                )
                             }
                             TodayHairline()
                         }

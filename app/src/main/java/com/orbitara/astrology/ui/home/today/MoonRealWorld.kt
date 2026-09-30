@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.LocalMoonSky
-import com.orbitara.astrology.theme.OrbitaraEyebrow
 
 /**
  * What tonight's Moon means in the physical world, next to what astrology says about it.
@@ -57,8 +56,6 @@ internal fun MoonInRealLife(sky: LocalMoonSky, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
     val meaning = moonMeaning(sky)
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(text = "IN REAL LIFE", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = c.gold)
-        Spacer(Modifier.height(6.dp))
         Text(text = meaning.realLife, style = TodayCaption.copy(fontSize = 14.sp, lineHeight = 20.sp), color = c.ink)
         Spacer(Modifier.height(10.dp))
         Row {

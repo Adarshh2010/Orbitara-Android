@@ -170,7 +170,7 @@ fun StoryPage(
         if (story.backgroundImageRes != 0) {
             Image(
                 painter = painterResource(id = story.backgroundImageRes),
-                contentDescription = "Cosmic Background",
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
@@ -400,14 +400,14 @@ fun StoryPage(
                         }
                         Spacer(modifier = Modifier.height(24.dp))
                         Text(
-                            text = "Premium Transit",
+                            text = "Pro reading",
                             style = MaterialTheme.typography.headlineMedium,
                             color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Unlock deep cosmic insights for ${story.name} and all other planetary transits.",
+                            text = "Read what ${story.name} is doing in your chart with Pro.",
                             style = MaterialTheme.typography.bodyLarge,
                             color = Color.White.copy(alpha = 0.8f),
                             textAlign = TextAlign.Center,
@@ -421,7 +421,7 @@ fun StoryPage(
                             modifier = Modifier.height(56.dp).padding(horizontal = 32.dp).fillMaxWidth()
                         ) {
                             Text(
-                                text = "Unlock Orbitara Premium",
+                                text = "Get Pro",
                                 color = Color.Black,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold

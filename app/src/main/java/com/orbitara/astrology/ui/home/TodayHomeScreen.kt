@@ -104,7 +104,7 @@ fun HomeScreen(
 ) {
     val sign = userProfile.zodiacSign
     if (sign == null) {
-        MissingBirthDateRecovery(modifier = modifier)
+        MissingBirthDateRecovery(modifier = modifier, onAddBirthDate = onNavigateToProfile)
         return
     }
 
@@ -411,7 +411,7 @@ private fun HomeStreakMark(
     }
     Row(
         modifier = Modifier
-            .pressable(scaleTo = 0.92f, haptic = HapticFeedbackType.Light, onClick = onClick)
+            .pressable(scaleTo = 0.96f, haptic = HapticFeedbackType.Light, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = description }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

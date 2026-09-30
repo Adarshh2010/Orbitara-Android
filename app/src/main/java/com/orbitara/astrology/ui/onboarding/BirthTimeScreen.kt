@@ -84,7 +84,7 @@ fun BirthTimeScreen(
     }
 
     val isDark = OrbitaraTheme.colors.isDark
-    val bgCanvas = if (isDark) SystemDarkBackground else Color(0xFFFAF7F2)
+    val bgCanvas = OrbitaraTheme.colors.canvas
 
     Box(
         modifier = modifier
@@ -106,20 +106,9 @@ fun BirthTimeScreen(
         ) {
             Spacer(modifier = Modifier.height(58.dp))
 
-            // Eyebrow
-            Text(
-                text = "TIME OF ARRIVAL",
-                style = OrbitaraEyebrow,
-                color = AccentGold,
-                letterSpacing = 1.4.sp,
-                fontSize = 10.5.sp,
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
             // Primary Title
             Text(
-                text = "When did you take your first breath?",
+                text = "What time were you born?",
                 fontFamily = OrbitaraSerifFamily,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Normal,
@@ -132,11 +121,11 @@ fun BirthTimeScreen(
 
             // Subtitle
             Text(
-                text = "Your exact birth time calculates your Rising sign and the twelve houses of your sky.",
+                text = "Your birth time sets your rising sign: how others first see you.",
                 fontFamily = OrbitaraSansFamily,
-                fontSize = 12.5.sp,
+                fontSize = 14.sp,
                 color = LabelSecondary,
-                lineHeight = 17.sp,
+                lineHeight = 20.sp,
                 textAlign = TextAlign.Center,
             )
 
@@ -202,7 +191,7 @@ fun BirthTimeScreen(
                     if (!isTimeKnown) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "We will calibrate your chart to solar noon (12:00 PM) for precise planetary alignments.",
+                            text = "No problem. We'll use 12:00 noon. Your rising sign may be less exact.",
                             style = MaterialTheme.typography.bodySmall,
                             color = AccentGold.copy(alpha = 0.85f),
                             lineHeight = 16.sp,
@@ -234,7 +223,6 @@ fun BirthTimeScreen(
             CinematicContinueButton(
                 text = "Continue",
                 onClick = {
-                    haptic.play(HapticFeedbackType.Selection)
                     onTimeCollected(getTimeString())
                     onNext()
                 },

@@ -877,7 +877,7 @@ private fun ReadyPane(
     val billingManager = SubscriptionManager.billingManager
     val reportPackage by billingManager?.compatibilityReportPackage?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
-    val compatPrice = reportPackage?.product?.price?.formatted
+    val compatPrice = reportPackage?.price?.formatted
     val c = rememberTodayColors()
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {

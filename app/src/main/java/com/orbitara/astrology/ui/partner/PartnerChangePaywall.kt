@@ -86,7 +86,7 @@ fun PartnerChangePaywall(
     val result = purchaseState.result
     val mine = purchaseState.surface == surface
     val processing = mine && result is PurchaseResult.InProgress
-    val price = pkg?.product?.price?.formatted
+    val price = pkg?.price?.formatted
 
     var message by remember { mutableStateOf<String?>(null) }
     var restoreTapped by remember { mutableStateOf(false) }
@@ -173,10 +173,8 @@ fun PartnerChangePaywall(
                     .padding(horizontal = 28.dp),
             ) {
                 Spacer(Modifier.height(36.dp))
-                TodayEyebrow("One more change")
-                Spacer(Modifier.height(14.dp))
                 Text(
-                    text = "Letting go isn't easy.",
+                    text = "Want to change again?",
                     style = TextStyle(
                         fontFamily = OrbitaraSerifFamily,
                         fontWeight = FontWeight.Normal,
@@ -187,7 +185,7 @@ fun PartnerChangePaywall(
                 )
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = "You've already changed your person twice this fortnight.",
+                    text = "You've already changed your person twice in the last 15 days.",
                     style = TodayBody,
                     color = c.inkSecondary,
                 )
@@ -198,7 +196,7 @@ fun PartnerChangePaywall(
                         if (nextFreeChangeAt != null) {
                             append("Your next free change opens on ${formatPartnerMillis(nextFreeChangeAt)}.")
                         } else {
-                            append("A free change opens again once 15 days have passed.")
+                            append("A free change opens again 15 days after the first of those two.")
                         }
                     },
                     style = TodayBody,

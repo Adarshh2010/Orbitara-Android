@@ -23,7 +23,8 @@ data class QuestionPack(
 object QuestionPacks {
 
     val packs = listOf(
-        QuestionPack(productId = "orbitara_questions_4", questions = 4),
+        // Play Console ID has a trailing underscore: "orbitara_questions_4" was unavailable.
+        QuestionPack(productId = "orbitara_questions_4_", questions = 4),
         QuestionPack(productId = "orbitara_questions_12", questions = 12),
         QuestionPack(productId = "orbitara_questions_20", questions = 20, isPopular = true),
         QuestionPack(productId = "orbitara_questions_40", questions = 40)

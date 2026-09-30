@@ -156,13 +156,21 @@ internal fun TonightCard(
                 }
             }
         }
-        if (mercury != null) {
+        // Everything below the ring sits in one group under a single rule, spaced rather than
+        // divided, so the block reads as one calm list.
+        val moonSignNow = live?.moon?.moonSignWestern?.takeIf { it.isNotBlank() }
+            ?: planets?.firstOrNull { it.name.equals("Moon", ignoreCase = true) }?.let { WesternSky.sign(it) }
+        val forYou = moonSignNow?.let { forYouLine("Moon", it, userSign) }
+        if (mercury != null || forYou != null || nextEvent != null) {
             TodayHairline()
+            Spacer(Modifier.height(6.dp))
+        }
+        if (mercury != null) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenSky)
-                    .padding(vertical = 15.dp),
+                    .padding(vertical = 11.dp),
                 verticalAlignment = Alignment.Top,
             ) {
                 Text(
@@ -179,43 +187,24 @@ internal fun TonightCard(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "An optical effect: Earth overtakes Mercury, so it appears to move backwards for about three weeks.",
-                        style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                        text = "Double-check travel plans, contracts and messages.",
+                        style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp),
                         color = c.inkSecondary,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "Tradition: Double-check travel, contracts and messages.",
-                        style = TodayCaption.copy(
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                        ),
-                        color = c.gold.copy(alpha = 0.9f),
                     )
                 }
             }
         }
         // For you: where today's Moon falls in the reader's own chart. Changes every two or
         // three days as the Moon moves, so the page has something new to say.
-        val moonSignNow = live?.moon?.moonSignWestern?.takeIf { it.isNotBlank() }
-            ?: planets?.firstOrNull { it.name.equals("Moon", ignoreCase = true) }?.let { WesternSky.sign(it) }
-        val forYou = moonSignNow?.let { forYouLine("Moon", it, userSign) }
         if (forYou != null) {
-            TodayHairline()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenSky)
-                    .padding(vertical = 15.dp),
+                    .padding(vertical = 11.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                Text(
-                    text = "FOR YOU",
-                    style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold),
-                    color = c.ink,
-                    modifier = Modifier.width(58.dp).padding(top = 4.dp),
-                )
+                Spacer(Modifier.width(58.dp))
                 Text(
                     text = forYou,
                     style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 23.sp),
@@ -225,18 +214,17 @@ internal fun TonightCard(
             }
         }
         if (nextEvent != null) {
-            TodayHairline()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenEvents)
                     .semantics { contentDescription = "Next in the sky: ${nextEvent.title}. $eventCount events coming up." }
-                    .padding(vertical = 15.dp),
+                    .padding(vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = shortDate(nextEvent.date).uppercase(),
-                    style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium),
+                    text = shortDate(nextEvent.date),
+                    style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
                     color = c.inkMuted,
                     modifier = Modifier.width(58.dp),
                 )
@@ -255,6 +243,9 @@ internal fun TonightCard(
                     color = c.inkMuted,
                 )
             }
+        }
+        if (mercury != null || forYou != null || nextEvent != null) {
+            Spacer(Modifier.height(6.dp))
         }
         TodayHairline()
     }
@@ -355,7 +346,7 @@ private fun DateBlock(date: LocalDate) {
             .padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(date.format(month).uppercase(), style = TodayCaption.copy(fontSize = 9.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium), color = c.inkMuted)
+        Text(date.format(month), style = TodayCaption.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium), color = c.inkMuted)
         Text(date.dayOfMonth.toString(), style = OrbitaraHeroHeadline.copy(fontSize = 20.sp, lineHeight = 22.sp), color = c.ink)
     }
 }
@@ -557,7 +548,7 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1, 
         Spacer(Modifier.height(3.dp))
         Text(
             text = f.hint + if (f.isPro) " \u00B7 Pro" else "",
-            style = TodayCaption.copy(fontSize = 11.sp, lineHeight = 15.sp),
+            style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
             color = c.inkMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -622,28 +613,19 @@ internal fun SignsRow(
                 val season = sign.name.equals(sunSign, ignoreCase = true)
                 Text(
                     text = when {
-                        mine -> "YOU"
-                        moonHere -> "\u263D Moon here now"
-                        season -> "\u2609 In season"
+                        mine -> "Your sign"
+                        moonHere -> "Moon here now"
+                        season -> "In season"
                         else -> sign.dateRange
                     },
                     style = TodayCaption.copy(
-                        fontSize = 10.sp,
-                        letterSpacing = if (mine) 1.4.sp else 0.sp,
+                        fontSize = 12.sp,
                         fontWeight = if (mine) FontWeight.SemiBold else FontWeight.Normal,
                     ),
                     color = if (mine || moonHere || season) c.ink else c.inkMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (mine && (moonHere || season)) {
-                    Text(
-                        text = if (moonHere) "\u263D Moon here now" else "\u2609 In season",
-                        style = TodayCaption.copy(fontSize = 10.sp),
-                        color = c.ink,
-                        maxLines = 1,
-                    )
-                }
                 if (mine) {
                     Spacer(Modifier.height(5.dp))
                     Box(Modifier.width(22.dp).height(1.dp).background(c.ink))

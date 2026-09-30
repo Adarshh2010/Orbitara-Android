@@ -210,7 +210,7 @@ fun StreakPulseBurst(
             scale.snapTo(0.9f)
             alpha.snapTo(0.5f)
             scale.animateTo(
-                targetValue = 1.3f,
+                targetValue = 1.05f,
                 animationSpec = tween(400, easing = FastOutSlowInEasing)
             )
             alpha.animateTo(

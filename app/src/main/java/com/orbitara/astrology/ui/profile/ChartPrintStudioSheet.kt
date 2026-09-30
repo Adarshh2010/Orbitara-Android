@@ -452,14 +452,6 @@ private fun StudioHeader(onClose: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "CHART STUDIO",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AccentGold,
-                    letterSpacing = 2.sp,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
                     text = "Your chart, as a PDF",
                     style = MaterialTheme.typography.titleMedium,
                     color = LabelPrimary,

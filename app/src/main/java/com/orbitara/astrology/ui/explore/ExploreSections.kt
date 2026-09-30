@@ -108,8 +108,8 @@ internal fun ExploreHeader(dateLine: String, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
     Column(modifier.padding(horizontal = 20.dp)) {
         Text(
-            text = dateLine.uppercase(),
-            style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
+            text = dateLine,
+            style = TodayCaption.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
             color = c.inkMuted,
         )
         Spacer(Modifier.height(6.dp))
@@ -121,13 +121,13 @@ internal fun ExploreHeader(dateLine: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Small tracked caps used for status words ("Now", "New", "Pro"). Ink, never a colour. */
+/** A small sentence-case status word ("Now", "New", "Pro"). Ink, never a colour. */
 @Composable
 internal fun Mark(text: String, strong: Boolean = false) {
     val c = rememberTodayColors()
     Text(
-        text = text.uppercase(),
-        style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold),
+        text = text,
+        style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
         color = if (strong) c.ink else c.inkMuted,
     )
 }
@@ -216,12 +216,6 @@ internal fun SkyNowCard(
                     }
                 }
                 TodayHairline()
-                Text(
-                    text = "Worked out for right now · tap a planet to read what it means",
-                    style = TodayCaption.copy(fontSize = 11.sp),
-                    color = c.inkMuted,
-                    modifier = Modifier.padding(vertical = 12.dp),
-                )
             }
         }
     }

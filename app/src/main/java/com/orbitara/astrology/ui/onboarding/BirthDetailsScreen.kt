@@ -138,7 +138,7 @@ fun BirthDetailsScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "When did you arrive?",
+                        text = "Tell us about you",
                         fontFamily = OrbitaraSerifFamily,
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Normal,
@@ -147,7 +147,7 @@ fun BirthDetailsScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Your chart is drawn from the sky above your first breath.",
+                        text = "We use your birth date to draw your chart.",
                         fontFamily = OrbitaraSerifFamily,
                         fontSize = 16.sp,
                         color = LabelSecondary,
@@ -270,7 +270,7 @@ fun BirthDetailsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
-                                        text = "${sign.name} Sun · ${getArchetypeForSign(sign.name)}",
+                                        text = "You're a ${sign.name}",
                                         fontFamily = OrbitaraSerifFamily,
                                         fontSize = 19.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -323,8 +323,8 @@ fun BirthDetailsScreen(
                         Brush.verticalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                (if (isDark) SystemDarkBackground else Color(0xFFFAF7F2)).copy(alpha = 0.88f),
-                                if (isDark) SystemDarkBackground else Color(0xFFFAF7F2),
+                                OrbitaraTheme.colors.canvas.copy(alpha = 0.88f),
+                                OrbitaraTheme.colors.canvas,
                             )
                         )
                     )
@@ -492,7 +492,7 @@ private fun zodiacTease(signName: String): String = when (signName.lowercase()) 
     "capricorn" -> "Incredibly capable, secretly sentimental, carries everyone's weight, and needs to unclench your jaw."
     "aquarius" -> "Original thinker, delightfully eccentric, cares deeply about humanity, but takes 3 days to text back."
     "pisces" -> "Poetic soul, dangerously empathetic, lives half in this world and half in your dreams."
-    else -> "A rare, captivating cosmic soul... let's see what the stars hold."
+    else -> "Let's see what your chart says."
 }
 
 private fun getArchetypeForSign(signName: String): String = when (signName.lowercase()) {

@@ -78,7 +78,7 @@ fun SignupScreen(
     fun startLegacyGoogleFallback() {
         val intent = AuthManager.legacyGoogleSignInIntent(context)
         if (intent == null) {
-            errorMessage = "Google Sign-In configuration missing. Please sign up with email instead."
+            errorMessage = "Google sign-in isn't available right now. Please use email."
             isLoading = false
         } else {
             legacyGoogleLauncher.launch(intent)
@@ -95,10 +95,10 @@ fun SignupScreen(
         label = "signup_screen_visibility",
     ) {
         PremiumAuthScaffold(
-            title = "Save your stars",
+            title = "Save your chart",
             subtitle = "Create your private account so your birth chart, readings, and progress stay with you.",
-            eyebrow = "SECURE PROFILE",
-            primaryActionText = "Save My Profile & Continue",
+            eyebrow = "",
+            primaryActionText = "Create account",
             isLoading = isLoading,
             errorMessage = errorMessage,
             topInset = 48,

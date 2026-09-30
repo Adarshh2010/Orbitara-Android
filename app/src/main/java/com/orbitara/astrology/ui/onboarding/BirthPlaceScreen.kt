@@ -193,7 +193,7 @@ fun BirthPlaceScreen(
             .fillMaxSize()
             .background(
                 com.orbitara.astrology.ui.onboarding.cinematic.onboardingGround(
-                    if (isDark) Color(0xFF080808) else Color(0xFFFAF7F2)
+                    OrbitaraTheme.colors.canvas
                 )
             )
     ) {
@@ -210,17 +210,6 @@ fun BirthPlaceScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(modifier = Modifier.height(60.dp))
-
-            // Eyebrow
-            Text(
-                text = "PLACE OF ARRIVAL",
-                style = OrbitaraEyebrow,
-                color = AccentGold,
-                letterSpacing = 1.6.sp,
-                fontSize = 11.sp,
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
 
             // Primary Title
             Text(
@@ -312,7 +301,7 @@ fun BirthPlaceScreen(
                                 coordinates = GeoCoordinates(
                                     latitude = matchedSuggestion.latitude,
                                     longitude = matchedSuggestion.longitude,
-                                    timezoneOffset = "+00:00"
+                                    timezoneOffset = offlineTimezoneFor(matchedSuggestion.displayName)
                                 )
                                 isPlaceConfirmed = true
                                 isSearchFocused = false
@@ -362,14 +351,13 @@ fun BirthPlaceScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .iosPressable(hapticType = HapticFeedbackType.Selection) {
-                                        haptic.play(HapticFeedbackType.Selection)
                                         suppressLookup = true
                                         selectedPlace = item.displayName
                                         searchQuery = item.displayName
                                         coordinates = GeoCoordinates(
                                             latitude = item.latitude,
                                             longitude = item.longitude,
-                                            timezoneOffset = "+00:00",
+                                            timezoneOffset = offlineTimezoneFor(item.displayName),
                                         )
                                         isPlaceConfirmed = true
                                         isSearchFocused = false
@@ -449,7 +437,7 @@ fun BirthPlaceScreen(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     Text(
-                        text = "Geographic coordinates determine your rising sign and the precise placement of your astrological houses.",
+                        text = "Your birthplace helps us place your rising sign.",
                         fontFamily = OrbitaraSansFamily,
                         fontSize = 13.sp,
                         color = LabelSecondary,
@@ -468,16 +456,6 @@ fun BirthPlaceScreen(
                 ) {
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Text(
-                        text = "POPULAR CITIES",
-                        style = OrbitaraEyebrow,
-                        color = LabelSecondary,
-                        fontSize = 11.sp,
-                        letterSpacing = 1.4.sp,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
 
                     // Row 1 of popular cities
                     Row(
@@ -577,8 +555,8 @@ fun BirthPlaceScreen(
                     Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            if (isDark) Color(0xFF080808).copy(alpha = 0.92f) else Color(0xFFFAF7F2).copy(alpha = 0.88f),
-                            if (isDark) Color(0xFF080808) else Color(0xFFFAF7F2),
+                            OrbitaraTheme.colors.canvas.copy(alpha = 0.9f),
+                            OrbitaraTheme.colors.canvas,
                         )
                     )
                 )
@@ -588,7 +566,6 @@ fun BirthPlaceScreen(
             CinematicContinueButton(
                 text = "Continue",
                 onClick = {
-                    haptic.play(HapticFeedbackType.Selection)
                     keyboardController?.hide()
                     onPlaceCollected(selectedPlace)
                     onNext()
@@ -631,17 +608,9 @@ private fun SelectedPlaceCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "BIRTHPLACE",
-                    style = OrbitaraEyebrow,
-                    color = AccentGold,
-                    fontSize = 11.sp,
-                    letterSpacing = 1.4.sp
-                )
-
                 Text(
                     text = "Change",
                     fontFamily = OrbitaraSansFamily,
@@ -650,7 +619,7 @@ private fun SelectedPlaceCard(
                     color = AccentGold,
                     modifier = Modifier
                         .clickable { onChangeClick() }
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .padding(horizontal = 8.dp, vertical = 12.dp)
                 )
             }
 
@@ -752,106 +721,6 @@ private fun SelectedPlaceCard(
                 )
             }
 
-            // ── Astrological Precision Coordinates Bar (Increases Trust & Credibility) ──
-            if (effectiveCoords != null) {
-                val latDir = if (effectiveCoords.latitude >= 0) "N" else "S"
-                val lonDir = if (effectiveCoords.longitude >= 0) "E" else "W"
-                val latFormatted = String.format(java.util.Locale.US, "%.4f° %s", abs(effectiveCoords.latitude), latDir)
-                val lonFormatted = String.format(java.util.Locale.US, "%.4f° %s", abs(effectiveCoords.longitude), lonDir)
-                val tzFormatted = remember(effectiveCoords.timezoneOffset) {
-                    val raw = effectiveCoords.timezoneOffset
-                    if (raw.isBlank()) null
-                    else if (raw.startsWith("UTC") || raw.startsWith("GMT")) raw
-                    else "UTC $raw"
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (isDark) Color(0xFF141312) else CardBackgroundSubtle)
-                        .border(
-                            0.7.dp,
-                            if (isDark) StardustGold.copy(alpha = 0.28f) else SeparatorColor,
-                            RoundedCornerShape(12.dp)
-                        )
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "LATITUDE",
-                            style = OrbitaraEyebrow,
-                            fontSize = 9.sp,
-                            color = AccentGold.copy(alpha = 0.85f),
-                            letterSpacing = 1.2.sp
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = latFormatted,
-                            fontFamily = OrbitaraSansFamily,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = LabelPrimary
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .width(0.8.dp)
-                            .height(22.dp)
-                            .background(if (isDark) StardustGold.copy(alpha = 0.22f) else SeparatorColor)
-                    )
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "LONGITUDE",
-                            style = OrbitaraEyebrow,
-                            fontSize = 9.sp,
-                            color = AccentGold.copy(alpha = 0.85f),
-                            letterSpacing = 1.2.sp
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = lonFormatted,
-                            fontFamily = OrbitaraSansFamily,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = LabelPrimary
-                        )
-                    }
-
-                    if (tzFormatted != null) {
-                        Box(
-                            modifier = Modifier
-                                .width(0.8.dp)
-                                .height(22.dp)
-                                .background(if (isDark) StardustGold.copy(alpha = 0.22f) else SeparatorColor)
-                        )
-
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "TIME ZONE",
-                                style = OrbitaraEyebrow,
-                                fontSize = 9.sp,
-                                color = AccentGold.copy(alpha = 0.85f),
-                                letterSpacing = 1.2.sp
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = tzFormatted,
-                                fontFamily = OrbitaraSansFamily,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = LabelPrimary
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -893,6 +762,15 @@ private fun CityChip(
             )
         }
     }
+}
+
+/** Offset from the bundled offline city list, or blank when unknown (never a made-up UTC). */
+private fun offlineTimezoneFor(displayName: String): String {
+    val city = displayName.split(",").firstOrNull()?.trim().orEmpty()
+    if (city.isBlank()) return ""
+    return com.orbitara.astrology.data.OFFLINE_CITIES_BACKUP.firstOrNull {
+        it.name.equals(city, ignoreCase = true) || it.name.split(",").firstOrNull()?.trim().equals(city, ignoreCase = true)
+    }?.timezoneOffset.orEmpty()
 }
 
 private const val DARK_MAP_STYLE_JSON = """

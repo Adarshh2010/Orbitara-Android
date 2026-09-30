@@ -55,6 +55,7 @@ import com.orbitara.astrology.theme.DeepSpace
 import com.orbitara.astrology.theme.LabelPrimary
 import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.LabelTertiary
+import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.SeparatorColor
 import com.orbitara.astrology.ui.components.GoldenButton
@@ -78,7 +79,7 @@ private val Categories = listOf(
     CategoryOption("Love & Relationships", Icons.Rounded.Favorite, Color(0xFFFF375F), "Love & Relationships"),
     CategoryOption("Career & Work", Icons.Rounded.WorkOutline, Color(0xFF5AC8FA), "Career & Work"),
     CategoryOption("Personal Growth", Icons.Rounded.Spa, Color(0xFF34C759), "Personal Growth"),
-    CategoryOption("Future Telling", Icons.Rounded.Explore, AccentGold, "Future Telling")
+    CategoryOption("What's ahead", Icons.Rounded.Explore, AccentGold, "What's ahead")
 )
 
 // Sentiment icons run bright-warm (good) to cool-muted (low) so the row reads as a
@@ -91,6 +92,11 @@ private val Moods = listOf(
     MoodOption("Hurting", Icons.Rounded.SentimentVeryDissatisfied, Color(0xFFFF375F)),
     MoodOption("Confused", Icons.Rounded.Psychology, Color(0xFFAF7CFF))
 )
+
+/** The pale "Okay" green washes out on the light canvas, so it deepens there. */
+@Composable
+private fun MoodOption.themedTint(): Color =
+    if (label == "Okay" && !OrbitaraTheme.colors.isDark) Color(0xFF3E8E2F) else tint
 
 /** Openers per topic, so step three is relevant to what was chosen rather than generic. */
 private val IcebreakersByTopic = mapOf(
@@ -109,7 +115,7 @@ private val IcebreakersByTopic = mapOf(
         "What is my true potential?",
         "Which habit is quietly holding me back?"
     ),
-    "Future Telling" to listOf(
+    "What's ahead" to listOf(
         "What is coming in the next six months?",
         "Where is my life pointing right now?",
         "What should I prepare for?"
@@ -137,18 +143,29 @@ private fun buildConsultationRequest(
     mood: MoodOption?,
     question: String
 ): String {
-    val name = userProfile.name.ifEmpty { "User" }
-    val gender = userProfile.gender.ifEmpty { "Not specified" }
-    val timeStr = userProfile.birthTime.ifEmpty { "Time unknown" }
-    val dob = "${userProfile.birthMonth}/${userProfile.birthDay}/${userProfile.birthYear} $timeStr"
-    val pob = userProfile.birthPlace.ifEmpty { "Unknown Location" }
+    // Only details the user actually gave are included; no placeholder filler.
+    val name = userProfile.name.trim()
+    val gender = userProfile.gender.trim()
+    val year = userProfile.birthYear.trim().toIntOrNull()
+    val birthDate = if (year != null && userProfile.birthMonth in 1..12 && userProfile.birthDay in 1..31) {
+        runCatching {
+            java.time.LocalDate.of(year, userProfile.birthMonth, userProfile.birthDay)
+                .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH))
+        }.getOrNull()
+    } else null
+    val birthTime = userProfile.birthTime.trim()
+    val pob = userProfile.birthPlace.trim()
     val query = question.trim().ifEmpty { "What does my chart reveal?" }
 
     return buildString {
-        append("Hi, my name is $name.\n")
-        append("Gender: $gender\n")
-        append("Date and time of birth: $dob\n")
-        append("Place of birth: $pob\n")
+        if (name.isNotEmpty()) append("My name is $name.\n")
+        if (gender.isNotEmpty()) append("Gender: $gender\n")
+        if (birthDate != null) {
+            append("Date of birth: $birthDate")
+            if (birthTime.isNotEmpty()) append(", $birthTime")
+            append("\n")
+        }
+        if (pob.isNotEmpty()) append("Place of birth: $pob\n")
         topic?.let { append("Area of focus: ${it.topicName}\n") }
         mood?.let { append("How I feel today: ${it.label}\n") }
         append("\nI'd like to know: $query")
@@ -199,7 +216,7 @@ fun ConsultationWizardDialog(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(DeepSpace, Color(0xFF11121C), DeepSpace)
+                        listOf(OrbitaraTheme.colors.canvas, OrbitaraTheme.colors.cardElevated)
                     )
                 )
                 .statusBarsPadding()
@@ -268,7 +285,8 @@ fun ConsultationWizardDialog(
                         else -> ReviewStep(
                             topic = selectedTopic,
                             mood = selectedMood,
-                            message = compiledMessage,
+                            // Shown: just the question. Birth details still go with the request.
+                            message = selectedQuestion.trim(),
                             onEditQuestion = {
                                 haptics.play(HapticFeedbackType.Light)
                                 goTo(3)
@@ -317,18 +335,7 @@ private fun WizardHeader(
             modifier = Modifier.weight(1f),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = "CONSULTATION",
-                style = MaterialTheme.typography.labelSmall,
-                color = AccentGold,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 2.sp
-            )
-            Text(
-                text = "Step $step of 4  ·  ${StageLabels[step - 1]}",
-                style = MaterialTheme.typography.bodySmall,
-                color = LabelSecondary
-            )
+            // Progress is carried by the stage rail below; no extra caption here.
         }
 
         Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
@@ -475,7 +482,7 @@ private fun MoodStep(
                         OptionTile(
                             label = mood.label,
                             icon = mood.icon,
-                            tint = mood.tint,
+                            tint = mood.themedTint(),
                             isSelected = selected == mood,
                             height = 104.dp,
                             iconShape = CircleShape,
@@ -623,10 +630,9 @@ private fun QuestionStep(
         Spacer(modifier = Modifier.height(18.dp))
 
         Text(
-            text = if (topic != null) "OPENERS FOR ${topic.topicName.uppercase()}" else "OPENERS",
-            style = MaterialTheme.typography.labelSmall,
+            text = "Try one of these",
+            style = MaterialTheme.typography.labelLarge,
             color = LabelSecondary,
-            letterSpacing = 1.5.sp,
             modifier = Modifier.padding(bottom = 10.dp)
         )
 
@@ -706,7 +712,7 @@ private fun ReviewStep(
 ) {
     StepScaffold(
         title = "Ready to send",
-        subtitle = "This is exactly what your reading will be based on."
+        subtitle = "Your birth details are included automatically."
     ) {
         if (topic != null || mood != null) {
             Row(
@@ -714,7 +720,7 @@ private fun ReviewStep(
                 modifier = Modifier.padding(bottom = 14.dp)
             ) {
                 topic?.let { SummaryChip(it.topicName, it.icon, it.tint) }
-                mood?.let { SummaryChip(it.label, it.icon, it.tint) }
+                mood?.let { SummaryChip(it.label, it.icon, it.themedTint()) }
             }
         }
 
@@ -731,10 +737,9 @@ private fun ReviewStep(
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    text = "YOUR REQUEST",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AccentGold,
-                    letterSpacing = 1.8.sp
+                    text = "Your question",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = AccentGold
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(

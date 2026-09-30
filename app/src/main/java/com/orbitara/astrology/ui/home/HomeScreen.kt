@@ -97,7 +97,7 @@ internal fun LegacyHomeScreen(
     val motionPolicy = LocalMotionPolicy.current
     val sign = userProfile.zodiacSign
     if (sign == null) {
-        MissingBirthDateRecovery(modifier = modifier)
+        MissingBirthDateRecovery(modifier = modifier, onAddBirthDate = onNavigateToProfile)
         return
     }
 
@@ -2201,7 +2201,10 @@ private fun CosmicWeatherCard(icon: androidx.compose.ui.graphics.vector.ImageVec
  * move is to ask for the missing piece.
  */
 @Composable
-internal fun MissingBirthDateRecovery(modifier: Modifier = Modifier) {
+internal fun MissingBirthDateRecovery(
+    modifier: Modifier = Modifier,
+    onAddBirthDate: (() -> Unit)? = null,
+) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -2245,17 +2248,28 @@ internal fun MissingBirthDateRecovery(modifier: Modifier = Modifier) {
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Deliberately an instruction rather than a button. Tabs are owned by
-            // MainScreen, and a Home-level composable reaching up to switch them would mean
-            // threading a callback through for a state that should not occur — whereas the
-            // Profile tab is one tap away and already visible below this text.
-            Text(
-                text = "Open the Profile tab to add it",
-                style = MaterialTheme.typography.labelLarge,
-                color = AccentBlue,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-            )
+            if (onAddBirthDate != null) {
+                TextButton(
+                    onClick = onAddBirthDate,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = "Add my birth date",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = AccentBlue,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
+                Text(
+                    text = "Add it in Profile.",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = AccentBlue,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

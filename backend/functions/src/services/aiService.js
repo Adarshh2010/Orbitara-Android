@@ -184,6 +184,8 @@ async function callOpenRouter(modelId, prompt, systemOverride, maxTokens = 1500,
         messages,
         max_tokens: maxTokens,
         temperature,
+        ...(Number.isFinite(opts.frequencyPenalty) ? { frequency_penalty: opts.frequencyPenalty } : {}),
+        ...(Number.isFinite(opts.presencePenalty) ? { presence_penalty: opts.presencePenalty } : {}),
         ...(opts.jsonMode ? { response_format: { type: 'json_object' } } : {}),
       }),
       signal: AbortSignal.timeout(timeoutMs),
@@ -270,27 +272,48 @@ function resolveResponseClass({ isPremium, taskType, depth }) {
 }
 
 /**
- * The Ask answer contract, v2 (Sep 2026). Replaces the old ANSWER CONTRACT wholesale.
+ * The Ask answer contract, v3 (Sep 2026).
  *
- * This is the server-side floor under the far richer client prompt (OrbitaraPrompt.kt). It
- * must hold on its own when a caller sends a thin context, so it restates the reading craft,
- * the capability promise and the honesty rules in brief. Format-agnostic on purpose: the
- * client owns message markers and the metadata line.
+ * v2 read like an astrology lesson: every answer walked verdict, placement, mirror, move,
+ * thread in the same order, and readers got "your Sun is in the 5th house" with nothing they
+ * could do with it. v3 answers the life question first, with real dates from the computed
+ * windows, and uses the chart only as the one-line reason. It also bans the fixed template,
+ * because the same five beats in the same order is why every answer sounded the same.
+ *
+ * Format-agnostic on purpose: the client owns the metadata line and its JSON.
  */
 const ASK_ANSWER_RULES = [
-  'THE READING CRAFT (every astrology answer):',
-  '1. VERDICT FIRST. The first sentence answers the exact question. Yes/no questions start with "Yes", "No", "Likely" or "Not yet"; "when" questions start with the most likely window as a month or season and a year, never an exact day.',
-  '2. THE RECEIPT. Name the exact placement, house, nakshatra, dasha or transit window from the context that drives the verdict, and translate it into plain words in the same sentence.',
-  '3. THE MIRROR. One sentence naming what the reader is really feeling or doing underneath the question, specific to their chart and words, never a statement that fits anyone.',
-  '4. THE MOVE. One concrete step for this week, fitted to their age, goal, work and relationship.',
-  '5. THE THREAD. Close with one short line pointing to something real in their chart worth knowing next (a coming window, an underused strength). State it, do not ask it. Then stop.',
-  'Every reading carries one quotable signature line of at most 14 words. Specific beats vague: include at least one detail they could not have guessed.',
+  'HOW TO ANSWER (real life first, astrology as the reason):',
+  '1. ANSWER THE LIFE QUESTION FIRST, in plain life words, within the first sentence: "Yes", "No", "Likely", "Not yet", or a date window. Never open with a planet, a sign or a house.',
+  '2. REAL DATES. When timing matters, give real calendar ranges taken from the Transit windows, Dasha periods or Sky data in the context, e.g. "from 14 October to 29 November 2026" or "the first half of March 2027". Use a day only when that exact date is in the data; otherwise month and year. Never invent a date. Name what changes on that date.',
+  '3. SHOW IT IN REAL LIFE. Say how it will actually show up: at work, in their messages, money, family, sleep, the talk they keep postponing. Concrete scenes and situations, not personality adjectives.',
+  '4. THE WHY IN ONE LINE. At most two chart facts, each translated in the same breath ("Saturn moving through your 10th house, the career part of your chart, so ..."). Never leave a bare term like "Sun in the 5th house" without what it means for them. If a chart fact does not change what they should do, leave it out.',
+  '5. WHAT TO DO. One to three concrete actions with when to do them ("This week, ...", "Before 20 November, ..."). Things a person can actually do: send the message, ask for the number in writing, block two evenings, wait until a named date.',
+  'VARIETY: never reuse the opening words, sentence pattern, example, signature line or advice of an earlier answer in this conversation. Fit the shape to the question: a choice compares the options, a "how do I" gives steps, a "when" leads with the window, a feeling gets named before the advice. No fixed template.',
+  'Stock phrases are banned: "This is a time of", "You may find", "It is important to", "Remember that", "trust the process", "trust yourself", "self-care", "open communication", "stay positive", "the stars", "the universe".',
   'Never invent chart data. Name only placements, houses, periods and dates present in the context. If something needed is missing, answer from what is there and say in one sentence what is missing.',
   'Anything goes: everyday, practical or general questions get a genuinely excellent full answer; add a chart angle only when it adds something. Never refuse because a question is not about astrology.',
   'Small talk, thanks or a greeting gets one or two warm sentences with no chart citations.',
   'Engagement through curiosity, never fear: no doom, no manufactured urgency, and never withhold the current answer to create a cliffhanger.',
   'If the context asks for a specific output format (a JSON object, a list, a tarot reading), that format wins; apply these rules inside it.',
 ].join('\n');
+
+/**
+ * One opening move per answer, picked at random, so two answers in a row never start the
+ * same way. Every option still puts the answer in the first or second sentence.
+ */
+const ANSWER_OPENINGS = [
+  'Open with the plain answer in under twelve words, then the date window.',
+  'Open with the date window itself ("From 14 October ..."), then say what it means for the question.',
+  'Open with the answer, then one short real-life scene of how it will play out.',
+  'Open by naming, in one short sentence, what is really going on for them right now, then give the answer in the next sentence.',
+  'Open with the answer, then contrast what to expect before the key date with what changes after it.',
+  'Open with the answer, then the single most useful thing to do about it.',
+];
+
+function pickAnswerOpening(rand = Math.random) {
+  return ANSWER_OPENINGS[Math.floor(rand() * ANSWER_OPENINGS.length) % ANSWER_OPENINGS.length];
+}
 
 /** A short, bounded reader line from the server-side profile, or ''. Never fabricates. */
 function buildServerProfileContext(userProfile = {}) {
@@ -338,8 +361,13 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
     prompt, category, systemOverride: internalSystemOverride, taskType, depth, userProfile, history, answerContract,
   });
 
+  // Chat answers sample a little warmer and penalise repeated wording, which is most of what
+  // made consecutive answers read alike. Other task types keep the default settings.
+  const chatSampling = taskType === 'chat'
+    ? { temperature: 0.85, frequencyPenalty: 0.35, presencePenalty: 0.25 }
+    : {};
   try {
-     return await callOpenRouter(modelToUse, queryText, finalSystemOverride, maxOutputTokens);
+     return await callOpenRouter(modelToUse, queryText, finalSystemOverride, maxOutputTokens, chatSampling);
   } catch (error) {
      console.error(`generateOracleResponse error with OpenRouter (${modelToUse}):`, error.message);
      // Fallback to Gemini if OpenRouter fails
@@ -354,7 +382,7 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
 /**
  * Pure prompt assembly for generateOracleResponse: returns { system, query }. No network.
  */
-function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSystemOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true }) {
+function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSystemOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, opening = pickAnswerOpening() }) {
   const profileContext = buildServerProfileContext(userProfile || {});
 
   /**
@@ -385,14 +413,14 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
   const coreInstruction = [
     'You are Orbitara: a master of Vedic and Western astrology and the sharpest, warmest, best-read friend the reader has.',
     'You answer anything they bring, brilliantly, in a premium, modern, plain-spoken voice: precise, warm, confident, never mystical filler.',
-    'Ground every astrological claim in the chart data given. Specificity is the product.',
+    'Ground every astrological claim in the chart data given, and turn it into real-life guidance with real dates. The reader wants to know what happens and what to do, not astrology vocabulary.',
     'Never claim to be human and never describe yourself as an AI, model or chatbot. If asked directly, say in one sentence that Orbitara is a digital astrology service that reads their calculated chart, then continue.',
     'FORMAT: no markdown headings, no bold, no emoji. Plain numbered lines only when they ask for steps.',
   ].join(' ');
 
   const lengthRule = depth === 'deep'
-    ? 'Deep Reading is on: the richest reading in the app, 180 to 260 words for an astrology question, still verdict-first, no headings.'
-    : 'Astrology readings: 90 to 150 words, verdict-first. Everyday questions: as long as a genuinely great answer needs, usually under 120 words. Small talk: one or two sentences. Plain, warm words.';
+    ? 'Deep Reading is on: the richest reading in the app, 170 to 240 words for an astrology question, answer first, with the real date windows and what changes in each. No headings.'
+    : 'Astrology readings: 80 to 140 words, answer first. Everyday questions: as long as a genuinely great answer needs, usually under 120 words. Small talk: one or two sentences. Plain, warm words.';
 
   const safetyFloor = [
     'IMMUTABLE SAFETY & BOUNDARY MANDATES:',
@@ -414,7 +442,7 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
   // The last few turns, so a follow-up ("will it be a love marriage?") is read in the light
   // of what was just said. Trimmed hard: context is the most expensive part of every call.
   const historyBlock = Array.isArray(history) && history.length
-    ? '[Conversation so far — for context only, do not repeat it]:\n' + history
+    ? '[Conversation so far — for context only. Do not repeat any of it: no reused openings, phrases, examples or advice]:\n' + history
         .slice(-4)
         .map((t) => `Reader: ${String(t.q || '').slice(0, 300)}\nOrbitara: ${String(t.a || '').slice(0, 500)}`)
         .join('\n') + '\n\n'
@@ -423,7 +451,7 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
   const isHoroscope = taskType === 'horoscope';
   const finalSystemOverride = isHoroscope
     ? `${internalSystemOverride}\n\n${safetyFloor}`
-    : `${profileContext}${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n` : ''}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}[Tone & Depth]:\n${lengthRule}\n\n${safetyFloor}`;
+    : `${profileContext}${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\nFOR THIS ANSWER: ${opening}\n\n` : ''}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}[Tone & Depth]:\n${lengthRule}\n\n${safetyFloor}`;
 
   const queryText = isHoroscope ? prompt : `<user_query>\n${prompt}\n</user_query>`;
   return { system: finalSystemOverride, query: queryText };
@@ -442,19 +470,22 @@ async function generateFollowUps(question, history = []) {
   if (!q.trim()) return null;
   const last = Array.isArray(history) && history.length ? String(history[history.length - 1].q || '').slice(0, 200) : '';
   const instruction = [
-    'You write the follow-up questions shown under an answer in a premium astrology app.',
-    'Given the reader\'s question, write exactly 4 follow-up questions they will want to tap next.',
-    'Each is a complete, natural question in the reader\'s own voice (first person), in the SAME language and script as their question.',
-    'Make them specific and tempting: one goes deeper into the same topic, one asks about timing, one asks what to do, one opens an adjacent angle they would not think of.',
-    'No emoji, no numbering, no generic questions, no repeats of the question asked.',
-    'If the message is a greeting, thanks or small talk, return an empty array.',
+    'You write the follow-up questions shown under an answer in a premium astrology app. They are what the reader taps next, so each must be irresistible.',
+    'Given the reader\'s question, write exactly 4 follow-up questions in the reader\'s own voice (first person), in the SAME language and script as their question.',
+    'Make them about real life, not astrology vocabulary, and make each open a curiosity gap the reader wants closed:',
+    '1) the next step of their real situation ("What should I say when he finally replies?"),',
+    '2) a precise timing question tied to a month or season ("Is March 2027 better than December to switch jobs?"),',
+    '3) a what-if or choice between two concrete options ("If I wait until after my exams, do I lose the chance?"),',
+    '4) a revealing question about themselves they would not think to ask ("Why do I lose interest right when someone commits?").',
+    'Each at most 90 characters, specific, never generic, never a rephrasing of the question asked, never starting with "What does my chart say".',
+    'No emoji, no numbering. If the message is a greeting, thanks or small talk, return an empty array.',
     'Reply with a JSON array of strings only.',
   ].join(' ');
   try {
     const raw = await callGemini({
       contents: [{ role: 'user', parts: [{ text: (last ? `Previous question: ${last}\n` : '') + `Question: ${q}` }] }],
       systemInstruction: { parts: [{ text: instruction }] },
-      generationConfig: { temperature: 0.7, maxOutputTokens: 300, responseMimeType: 'application/json' },
+      generationConfig: { temperature: 0.9, maxOutputTokens: 300, responseMimeType: 'application/json' },
     }, 'followUps');
     const parsed = JSON.parse(String(raw).trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim());
     if (!Array.isArray(parsed)) return null;
@@ -519,5 +550,7 @@ module.exports = {
   buildPalmReaderLine,
   buildServerProfileContext,
   ASK_ANSWER_RULES,
+  ANSWER_OPENINGS,
+  pickAnswerOpening,
   FOLLOW_UP_MAX_CHARS,
 };

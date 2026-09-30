@@ -237,7 +237,7 @@ class SubscriptionManagerTest {
         assertEquals(
             "PREMIUM_FAIR_USE_DAILY_QUESTIONS must match PRO_DAILY_QUESTION_CAP " +
                 "in backend/functions/src/pricing.js",
-            30,
+            15,
             SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS,
         )
     }

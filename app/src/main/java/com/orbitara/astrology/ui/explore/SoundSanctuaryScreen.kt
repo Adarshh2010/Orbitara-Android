@@ -24,8 +24,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -237,7 +235,6 @@ fun SoundSanctuaryScreen(
     val motion = LocalMotionPreferences.current
     val showVideo = !motion.reduceMotion
 
-    val pager = rememberPagerState(initialPage = 0) { TONES.size }
     var selectedIndex by remember { mutableIntStateOf(0) }
     val selectedTone = TONES[selectedIndex]
     var isPlaying by remember { mutableStateOf(false) }
@@ -259,19 +256,6 @@ fun SoundSanctuaryScreen(
         }
         if (index != selectedIndex) {
             selectedIndex = index
-            elapsedSeconds = 0
-            finished = false
-        }
-        scope.launch {
-            if (motion.reduceMotion) pager.scrollToPage(index) else pager.animateScrollToPage(index)
-        }
-    }
-
-    // Swiping the tone cards selects the tone, unless it is locked.
-    LaunchedEffect(pager.settledPage) {
-        val page = pager.settledPage
-        if (!isLocked(page) && page != selectedIndex) {
-            selectedIndex = page
             elapsedSeconds = 0
             finished = false
         }
@@ -371,10 +355,12 @@ fun SoundSanctuaryScreen(
         wavePhase = 0f
     }
 
-    com.orbitara.astrology.theme.ForceDarkTheme {
-        val palette = com.orbitara.astrology.theme.CelestialObsidianPalette
+    run {
+        val palette = com.orbitara.astrology.theme.OrbitaraTheme.colors
         val c = rememberTodayColors()
         val onGold = Color(0xFF14120F)
+        // The sky video is a night scene; in the light theme the engraved sky carries the page.
+        val showSky = showVideo && c.isDark
 
         Box(
             modifier = modifier
@@ -386,7 +372,7 @@ fun SoundSanctuaryScreen(
                     onClick = {},
                 ),
         ) {
-            if (showVideo) {
+            if (showSky) {
                 Box(modifier = Modifier.fillMaxSize().alpha(0.55f)) {
                     com.orbitara.astrology.ui.components.CosmicVideoLoopPlayer(
                         videoResId = com.orbitara.astrology.R.raw.wellness_sky_loop,
@@ -405,7 +391,7 @@ fun SoundSanctuaryScreen(
                         ),
                     ),
             )
-            EngravedSky(plate = SkyPlate.DRACO, placement = SkyPlacement.HeaderEnd, intensity = 0.45f, dark = true)
+            EngravedSky(plate = SkyPlate.DRACO, placement = SkyPlacement.HeaderEnd, intensity = 0.45f)
 
             Column(
                 modifier = Modifier
@@ -424,30 +410,20 @@ fun SoundSanctuaryScreen(
                 }
 
                 Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                    Text(text = "ORBITARA WELLNESS", style = OrbitaraEyebrow, color = c.gold)
-                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = "Sound Sanctuary",
-                        style = SerifDisplay.copy(fontSize = 38.sp, lineHeight = 44.sp),
+                        style = SerifDisplay.copy(fontSize = 36.sp, lineHeight = 42.sp),
                         color = c.ink,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "A steady tone and a slow breath. Pick what you need right now and give it ten minutes.",
-                        style = Sans.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                        text = "Pick what you need, press play and breathe with the circle.",
+                        style = Sans.copy(fontSize = 16.sp, lineHeight = 23.sp),
                         color = c.inkSecondary,
                     )
                 }
 
-                // ── What do you need right now? ──
-                Spacer(Modifier.height(22.dp))
-                Text(
-                    text = "WHAT DO YOU NEED RIGHT NOW?",
-                    style = OrbitaraEyebrow.copy(fontSize = 10.sp),
-                    color = c.gold,
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(18.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -466,12 +442,12 @@ fun SoundSanctuaryScreen(
                                 .background(bg)
                                 .border(0.8.dp, if (active) c.gold else c.hairline, RoundedCornerShape(50))
                                 .pressable(haptic = HapticFeedbackType.Selection) { choose(index) }
-                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                                .padding(horizontal = 15.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = need,
-                                style = Sans.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
+                                style = Sans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
                                 color = if (active) onGold else c.ink,
                             )
                             if (locked) {
@@ -539,9 +515,9 @@ fun SoundSanctuaryScreen(
                 }
 
                 Text(
-                    text = "${selectedTone.hz} Hz  ·  ${selectedTone.name}  ·  $timeText",
-                    style = Sans.copy(fontSize = 12.5.sp),
-                    color = c.inkMuted,
+                    text = "${selectedTone.hz} Hz · $timeText",
+                    style = Sans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                    color = c.inkSecondary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                 )
@@ -619,88 +595,49 @@ fun SoundSanctuaryScreen(
                     }
                 }
 
-                // ── The tones, one card each ──
-                Spacer(Modifier.height(34.dp))
+                // What to do while it plays, for the tone that is selected.
+                Spacer(Modifier.height(22.dp))
                 Text(
-                    text = "THE SEVEN TONES",
-                    style = OrbitaraEyebrow.copy(fontSize = 10.sp),
-                    color = c.gold,
-                    modifier = Modifier.padding(horizontal = 24.dp),
+                    text = selectedTone.ritual,
+                    style = Sans.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                    color = c.inkSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
                 )
-                Spacer(Modifier.height(12.dp))
-                HorizontalPager(
-                    state = pager,
-                    contentPadding = PaddingValues(horizontal = 24.dp),
-                    pageSpacing = 12.dp,
-                    verticalAlignment = Alignment.Top,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { page ->
-                    ToneCard(
-                        tone = TONES[page],
-                        selected = page == selectedIndex,
-                        playing = page == selectedIndex && isPlaying,
-                        locked = isLocked(page),
-                        onUse = { choose(page) },
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    TONES.indices.forEach { i ->
-                        val active = i == pager.currentPage
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = 3.dp)
-                                .size(width = if (active) 16.dp else 6.dp, height = 6.dp)
-                                .clip(CircleShape)
-                                .background(if (active) c.gold else c.hairline),
-                        )
-                    }
-                }
 
-                // ── Why breathing with it helps ──
+                // ── All tones, as a simple list ──
                 Spacer(Modifier.height(30.dp))
                 Column(
                     modifier = Modifier
-                        .padding(horizontal = 24.dp)
+                        .padding(horizontal = 16.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Color(0xFF15151C).copy(alpha = 0.85f))
-                        .border(0.8.dp, c.hairline, RoundedCornerShape(22.dp))
-                        .padding(20.dp),
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(palette.card.copy(alpha = if (c.isDark) 0.72f else 1f))
+                        .border(0.6.dp, c.hairline, RoundedCornerShape(18.dp)),
                 ) {
-                    Text(text = "WHY THE CIRCLE", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = c.gold)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "Four seconds in, hold, out, rest.",
-                        style = SerifDisplay.copy(fontSize = 21.sp, lineHeight = 27.sp),
-                        color = c.ink,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "This is box breathing, taught by clinicians, athletes and the military to settle the body under stress. Research on slow breathing links it to a lower heart rate and a calmer mood. The tone is there to give your attention somewhere steady to rest.",
-                        style = Sans.copy(fontSize = 14.sp, lineHeight = 21.sp),
-                        color = c.inkSecondary,
-                    )
+                    TONES.forEachIndexed { i, tone ->
+                        ToneRow(
+                            tone = tone,
+                            selected = i == selectedIndex,
+                            playing = i == selectedIndex && isPlaying,
+                            locked = isLocked(i),
+                            onClick = { choose(i) },
+                        )
+                        if (i < TONES.lastIndex) {
+                            Box(Modifier.fillMaxWidth().padding(start = 76.dp).height(0.6.dp).background(c.hairline))
+                        }
+                    }
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(18.dp))
                 Text(
-                    text = "Each option is a plain, steady tone for rest and focus. It is not a medical treatment. For pain that is severe or new, please see a doctor.",
+                    text = "Steady tones for rest and focus, not a medical treatment." +
+                        if (showSky) " Sky: ESO/B. Tafreshi (CC BY 4.0)." else "",
                     style = Sans.copy(fontSize = 12.sp, lineHeight = 17.sp),
                     color = c.inkMuted,
-                    modifier = Modifier.padding(horizontal = 24.dp),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
                 )
-                if (showVideo) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "Sky: ESO/B. Tafreshi (CC BY 4.0)",
-                        style = Sans.copy(fontSize = 10.sp, textAlign = TextAlign.Center),
-                        color = c.inkMuted.copy(alpha = 0.6f),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
                 Spacer(Modifier.height(140.dp))
             }
         }
@@ -715,113 +652,54 @@ fun SoundSanctuaryScreen(
 }
 
 @Composable
-private fun ToneCard(
+private fun ToneRow(
     tone: Tone,
     selected: Boolean,
     playing: Boolean,
     locked: Boolean,
-    onUse: () -> Unit,
+    onClick: () -> Unit,
 ) {
     val c = rememberTodayColors()
-    val onGold = Color(0xFF14120F)
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF1B1A22).copy(alpha = 0.95f), Color(0xFF111117).copy(alpha = 0.95f)),
-                ),
-            )
-            .border(if (selected) 1.2.dp else 0.8.dp, if (selected) c.gold else c.hairline, RoundedCornerShape(26.dp))
-            .padding(22.dp),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.Bottom) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(if (selected) c.gold.copy(alpha = 0.16f) else Color.Transparent)
+                .border(0.8.dp, if (selected) c.gold else c.hairline, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
             Text(
                 text = tone.hz.toString(),
-                style = SerifDisplay.copy(fontSize = 60.sp, lineHeight = 60.sp, fontWeight = FontWeight.Light),
+                style = Sans.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
                 color = if (selected) c.gold else c.ink,
             )
-            Spacer(Modifier.width(6.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Hz",
-                style = SerifDisplay.copy(fontSize = 20.sp),
+                text = tone.name.removePrefix("The ").replaceFirstChar { it.uppercase() },
+                style = Sans.copy(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold),
+                color = c.ink,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = tone.oneLine,
+                style = Sans.copy(fontSize = 14.sp, lineHeight = 19.sp),
                 color = c.inkSecondary,
-                modifier = Modifier.padding(bottom = 9.dp),
             )
-            Spacer(Modifier.weight(1f))
-            EvidenceBadge(tone.evidence)
         }
-        Text(
-            text = tone.name,
-            style = SerifDisplay.copy(fontSize = 22.sp, fontStyle = FontStyle.Italic),
-            color = c.ink,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(text = tone.oneLine, style = Sans.copy(fontSize = 14.sp, lineHeight = 20.sp), color = c.inkSecondary)
-
-        Spacer(Modifier.height(18.dp))
-        Text(text = "PEOPLE USE IT FOR", style = OrbitaraEyebrow.copy(fontSize = 9.5.sp), color = c.gold)
-        Spacer(Modifier.height(8.dp))
-        tone.moments.forEach { m ->
-            Row(modifier = Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(5.dp).clip(CircleShape).background(c.gold))
-                Spacer(Modifier.width(10.dp))
-                Text(text = m, style = Sans.copy(fontSize = 14.5.sp), color = c.ink)
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-        Text(text = "TRY IT TONIGHT", style = OrbitaraEyebrow.copy(fontSize = 9.5.sp), color = c.gold)
-        Spacer(Modifier.height(6.dp))
-        Text(text = tone.ritual, style = Sans.copy(fontSize = 14.sp, lineHeight = 21.sp), color = c.inkSecondary)
-
-        Spacer(Modifier.height(16.dp))
-        Text(text = "THE STORY", style = OrbitaraEyebrow.copy(fontSize = 9.5.sp), color = c.gold)
-        Spacer(Modifier.height(6.dp))
-        Text(text = tone.story, style = Sans.copy(fontSize = 13.5.sp, lineHeight = 20.sp), color = c.inkSecondary)
-        Spacer(Modifier.height(8.dp))
-        Text(text = tone.evidenceNote, style = Sans.copy(fontSize = 12.5.sp, lineHeight = 18.sp), color = c.inkMuted)
-
-        Spacer(Modifier.height(18.dp))
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(if (selected && !locked) Color.Transparent else c.gold)
-                .border(0.8.dp, c.gold, RoundedCornerShape(50))
-                .pressable(haptic = HapticFeedbackType.Selection, onClick = onUse)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (locked) {
-                Icon(Icons.Rounded.Lock, contentDescription = null, tint = onGold, modifier = Modifier.size(13.dp))
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(
-                text = when {
-                    locked -> "Unlock with Pro"
-                    playing -> "Playing now"
-                    selected -> "Selected"
-                    else -> "Use this tone"
-                },
-                style = Sans.copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
-                color = if (selected && !locked) c.gold else onGold,
-            )
+        Spacer(Modifier.width(10.dp))
+        when {
+            locked -> Icon(Icons.Rounded.Lock, contentDescription = "Pro", tint = c.inkMuted, modifier = Modifier.size(16.dp))
+            playing -> Icon(Icons.Rounded.Pause, contentDescription = "Playing", tint = c.gold, modifier = Modifier.size(20.dp))
+            selected -> Icon(Icons.Rounded.PlayArrow, contentDescription = "Selected", tint = c.gold, modifier = Modifier.size(20.dp))
         }
     }
-}
-
-@Composable
-private fun EvidenceBadge(evidence: Evidence) {
-    val c = rememberTodayColors()
-    val strong = evidence == Evidence.EARLY_RESEARCH
-    Text(
-        text = evidence.label,
-        style = Sans.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp),
-        color = if (strong) c.gold else c.inkMuted,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .border(0.8.dp, if (strong) c.gold.copy(alpha = 0.6f) else c.hairline, RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-    )
 }

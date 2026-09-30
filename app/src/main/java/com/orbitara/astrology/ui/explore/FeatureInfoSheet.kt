@@ -230,7 +230,11 @@ fun FeatureInfoSheet(
                 verticalAlignment = Alignment.Top
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    TodayEyebrow(text = detail.eyebrow)
+                    Text(
+                        text = detail.eyebrow,
+                        style = TodayBody.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
+                        color = c.inkSecondary
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = detail.title,
@@ -258,12 +262,20 @@ fun FeatureInfoSheet(
             TodayHairline()
             Spacer(modifier = Modifier.height(20.dp))
 
-            TodayEyebrow(text = "Background", color = c.inkMuted)
+            Text(
+                text = "Background",
+                style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+                color = c.ink
+            )
             Spacer(modifier = Modifier.height(6.dp))
             Text(text = detail.astrologicalSignificance, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 23.sp), color = c.inkSecondary)
 
             Spacer(modifier = Modifier.height(20.dp))
-            TodayEyebrow(text = "How to use it", color = c.inkMuted)
+            Text(
+                text = "How to use it",
+                style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+                color = c.ink
+            )
             Spacer(modifier = Modifier.height(6.dp))
             Text(text = detail.howToUse, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 23.sp), color = c.inkSecondary)
 

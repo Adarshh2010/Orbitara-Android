@@ -464,7 +464,7 @@ fun DimensionalAstrolabe(
                 val planetColor = getCuratedPlanetTone(planet.name, isDark)
 
                 val tokenScale by animateFloatAsState(
-                    targetValue = if (isSelected) 1.22f else 1.0f,
+                    targetValue = if (isSelected) 1.06f else 1.0f,
                     animationSpec = if (motion.reduceMotion) snap() else tween(
                         durationMillis = 200,
                         easing = FastOutSlowInEasing

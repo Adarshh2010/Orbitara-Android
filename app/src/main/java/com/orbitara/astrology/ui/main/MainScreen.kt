@@ -194,6 +194,7 @@ fun MainScreen(
             androidx.compose.foundation.pager.HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 0,
+                userScrollEnabled = false,
                 flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
                     state = pagerState,
                     snapAnimationSpec = androidx.compose.animation.core.spring(

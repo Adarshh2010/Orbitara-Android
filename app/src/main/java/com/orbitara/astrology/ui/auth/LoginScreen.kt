@@ -100,7 +100,7 @@ fun LoginScreen(
     fun startLegacyGoogleFallback() {
         val intent = AuthManager.legacyGoogleSignInIntent(context)
         if (intent == null) {
-            errorMessage = "Google Sign-In configuration missing. Please sign in with email instead."
+            errorMessage = "Google sign-in isn't available right now. Please use email."
             isLoading = false
         } else {
             legacyGoogleLauncher.launch(intent)
@@ -119,8 +119,8 @@ fun LoginScreen(
     ) {
         PremiumAuthScaffold(
             title = "Welcome back",
-            subtitle = "Your saved charts, streaks, questions, and cosmic guidance are waiting.",
-            eyebrow = "ORBITARA",
+            subtitle = "Your saved charts, streaks, questions, and daily readings are waiting.",
+            eyebrow = "",
             primaryActionText = "Log In",
             isLoading = isLoading,
             errorMessage = errorMessage,

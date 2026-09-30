@@ -141,7 +141,7 @@ fun CosmicFocusScreen(
         }
 
         // Pinned Bottom Continue Button with Gradient Scrim
-        val scrimCanvas = if (isDark) SystemDarkBackground else Color(0xFFFAF7F2)
+        val scrimCanvas = OrbitaraTheme.colors.canvas
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -159,7 +159,7 @@ fun CosmicFocusScreen(
                 .padding(horizontal = 24.dp, vertical = 14.dp),
         ) {
             CinematicContinueButton(
-                text = "Read my mind",
+                text = "Continue",
                 onClick = {
                     onFocusSelected(selectedOptions.joinToString(", "))
                     onNext()

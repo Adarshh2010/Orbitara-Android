@@ -110,7 +110,7 @@ fun CelestialVoiceRecordingSheet(
     val animatedRms by animateFloatAsState(
         targetValue = if (isRecording) liveRms else 0.05f,
         animationSpec = spring(
-            dampingRatio = 0.62f,
+            dampingRatio = 0.9f,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "animated_rms"
@@ -484,7 +484,7 @@ fun CelestialVoiceRecordingSheet(
                                     Color(0xFFFFE082),
                                     Color(0xFFC8A96E),
                                     Color(0xFF5D4037).copy(alpha = 0.70f),
-                                    Color(0xFF14141A)
+                                    Color.Transparent
                                 ),
                                 center = Offset(center.x - dynamicRadius * 0.20f, center.y - dynamicRadius * 0.22f),
                                 radius = dynamicRadius

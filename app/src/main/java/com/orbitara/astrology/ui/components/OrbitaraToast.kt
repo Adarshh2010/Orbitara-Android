@@ -126,7 +126,7 @@ fun OrbitaraToastHost(
             visible = activeToast != null,
             enter = slideInVertically(
                 initialOffsetY = { -it },
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
             ) + fadeIn(),
             exit = slideOutVertically(
                 targetOffsetY = { -it },
@@ -155,8 +155,8 @@ fun OrbitaraToastCard(
     val (icon, iconTint, iconBg) = when (data.type) {
         OrbitaraToastType.Success -> Triple(
             Icons.Rounded.Check,
-            Color(0xFF0F5132),
-            Color(0xFFD1E7DD)
+            if (isDark) Color(0xFF75D6A0) else Color(0xFF0F5132),
+            if (isDark) Color(0xFF16352A) else Color(0xFFD1E7DD)
         )
         OrbitaraToastType.Cosmic -> Triple(
             OrbitaraGlyphs.Orbit,

@@ -49,3 +49,27 @@ test('spending and granting touch only the question balance', async () => {
   assert.equal(doc.questions, 5);
   assert.equal('credits' in doc, false);
 });
+
+test('a Pro account state carries today\'s remaining count from the same counter /ask spends', async () => {
+  const { utcDateId } = require('../time');
+  const { questionService } = harness({
+    'users/u_pro': { questions: 0, isPremium: true },
+    'users/u_pro/ledger/initial_grant': { type: 'grant', amount: 3 },
+    [`users/u_pro/daily_limits/${utcDateId()}`]: { aiCount: 4 },
+  });
+  const state = await questionService.getAccountState('u_pro');
+  assert.equal(state.proDaily.cap, 15);
+  assert.equal(state.proDaily.used, 4);
+  assert.equal(state.proDaily.remaining, 11);
+  assert.equal(state.proDaily.deepRemaining, 6);
+  assert.ok(state.proDaily.resetsAtMs > Date.now());
+});
+
+test('a free account state has no Pro count', async () => {
+  const { questionService } = harness({
+    'users/u_free': { questions: 2, isPremium: false },
+    'users/u_free/ledger/initial_grant': { type: 'grant', amount: 3 },
+  });
+  const state = await questionService.getAccountState('u_free');
+  assert.equal('proDaily' in state, false);
+});

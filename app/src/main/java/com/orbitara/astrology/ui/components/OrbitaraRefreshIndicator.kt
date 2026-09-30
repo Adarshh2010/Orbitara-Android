@@ -196,7 +196,7 @@ fun OrbitaraRefreshIndicator(
     val animatedTopPadding by animateDpAsState(
         targetValue = if (isRefreshing) 26.dp else (10.dp + (smoothPullProgress * 20f).dp).coerceAtMost(42.dp),
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
+            dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "animatedTopPadding"

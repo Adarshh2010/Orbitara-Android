@@ -132,7 +132,7 @@ fun PremiumOverlayDialogs() {
     // Topmost Celebratory Overlay (zIndex 150)
     AnimatedVisibility(
         visible = showCelebration,
-        enter = fadeIn(tween(300)) + scaleIn(initialScale = 0.92f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 400f)),
+        enter = fadeIn(tween(300)) + scaleIn(initialScale = 0.92f, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 400f)),
         exit = fadeOut(tween(200)) + scaleOut(targetScale = 0.95f),
         modifier = Modifier
             .fillMaxSize()

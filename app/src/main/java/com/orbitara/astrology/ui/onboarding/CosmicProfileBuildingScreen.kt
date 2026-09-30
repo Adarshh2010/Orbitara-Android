@@ -111,8 +111,9 @@ fun CosmicProfileBuildingScreen(
     // Resolved placements
     val defaultSunZodiac = remember(validMonth, validDay) { getZodiacByMonth(validMonth, validDay) }
     var sunSignName by remember { mutableStateOf(defaultSunZodiac.name) }
-    var moonSign by remember { mutableStateOf("Libra") }
-    var risingSign by remember { mutableStateOf("Gemini") }
+    // Unknown until calculated. Never show a made-up sign as fact.
+    var moonSign by remember { mutableStateOf("—") }
+    var risingSign by remember { mutableStateOf("—") }
 
     LaunchedEffect(birthPlace, birthDay, birthMonth, birthYear, birthTime) {
         val timeParts = birthTime.split(":")
@@ -130,13 +131,22 @@ fun CosmicProfileBuildingScreen(
         // is slow the user waits no longer than the lookup itself.
         val geoStartedAt = android.os.SystemClock.uptimeMillis()
 
-        val geo = if (birthPlace.isBlank()) {
-            com.orbitara.astrology.data.GeoCoordinates(28.6692, 77.4538, "+05:30")
+        // No invented location: without real coordinates the rising sign is skipped.
+        val geo: com.orbitara.astrology.data.GeoCoordinates? = if (birthPlace.isBlank()) {
+            null
         } else {
             runCatching {
                 GeoLocationProvider.getCoordinates(birthPlace, at = birthMoment)
-            }.getOrNull() ?: com.orbitara.astrology.data.GeoCoordinates(28.6692, 77.4538, "+05:30")
+            }.getOrNull()
         }
+        // Sun and Moon signs don't depend on location, only on the moment. Without a place,
+        // use the device's time zone and a neutral point purely to place Sun and Moon.
+        val tzOffset = geo?.timezoneOffset ?: runCatching {
+            java.time.ZoneId.systemDefault().rules
+                .getOffset(birthMoment).id.let { if (it == "Z") "+00:00" else it }
+        }.getOrDefault("+00:00")
+        val calcLat = geo?.latitude ?: 0.0
+        val calcLon = geo?.longitude ?: 0.0
 
         com.orbitara.astrology.ui.onboarding.cinematic.holdAtLeast(geoStartedAt, 700)
 
@@ -147,21 +157,21 @@ fun CosmicProfileBuildingScreen(
         val castStartedAt = android.os.SystemClock.uptimeMillis()
 
         val iso = birthMoment.toLocalDate().toString() +
-            "T" + "%02d:%02d:00".format(hour, minute) + geo.timezoneOffset
+            "T" + "%02d:%02d:00".format(hour, minute) + tzOffset
 
         var castResult = runCatching {
-            AstrologyApiClient.getPlanetPositions(iso, geo.timezoneOffset, geo.latitude, geo.longitude)
+            AstrologyApiClient.getPlanetPositions(iso, tzOffset, calcLat, calcLon)
         }.getOrNull()
 
         if (castResult == null || castResult.planets.isEmpty()) {
-            val zoneOffset = runCatching { ZoneOffset.of(geo.timezoneOffset) }
-                .getOrElse { ZoneOffset.ofHoursMinutes(5, 30) }
+            val zoneOffset = runCatching { ZoneOffset.of(tzOffset) }
+                .getOrElse { ZoneOffset.UTC }
             castResult = LocalNatalChart.cast(
                 birthDate = birthMoment.toLocalDate(),
                 birthTime24 = "%02d:%02d".format(hour, minute),
                 utcOffset = zoneOffset,
-                latitude = geo.latitude,
-                longitude = geo.longitude
+                latitude = calcLat,
+                longitude = calcLon
             )
         }
 
@@ -177,7 +187,7 @@ fun CosmicProfileBuildingScreen(
             chart = castResult
             castResult.getPlanet("Sun")?.let { sunSignName = it.rasiName }
             castResult.getPlanet("Moon")?.let { moonSign = it.rasiName }
-            if (castResult.ascendant.isNotBlank()) {
+            if (geo != null && castResult.ascendant.isNotBlank()) {
                 risingSign = castResult.ascendant
             }
         }
@@ -197,11 +207,12 @@ fun CosmicProfileBuildingScreen(
             birthTime = birthTime,
             birthPlace = birthPlace,
             zodiacSign = defaultSunZodiac,
-            latitude = geo.latitude,
-            longitude = geo.longitude,
+            latitude = geo?.latitude,
+            longitude = geo?.longitude,
         )
         runCatching {
-            if (castResult != null) ChartCacheManager.saveChart(context, profile, castResult)
+            // Only cache a chart drawn for a real place; one drawn without it has no valid houses.
+            if (castResult != null && geo != null) ChartCacheManager.saveChart(context, profile, castResult)
         }
 
         progress = 1.0f
@@ -226,6 +237,7 @@ fun CosmicProfileBuildingScreen(
                 sunSign = sunSignName,
                 moonSign = moonSign,
                 risingSign = risingSign,
+                hasExactBirthTime = birthTime.isNotBlank(),
                 onComplete = onNext,
                 onSkip = onNext,
                 modifier = modifier
@@ -237,19 +249,11 @@ fun CosmicProfileBuildingScreen(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            if (isDark) {
-                                listOf(
-                                    Color(0xFF07050E),
-                                    Color(0xFF0F0B1E),
-                                    Color(0xFF080612)
-                                )
-                            } else {
-                                listOf(
-                                    Color(0xFFFAF7F2),
-                                    Color(0xFFF3ECE0),
-                                    Color(0xFFFAF7F2)
-                                )
-                            }
+                            listOf(
+                                OrbitaraTheme.colors.canvas,
+                                OrbitaraTheme.colors.card,
+                                OrbitaraTheme.colors.canvas
+                            )
                         )
                     )
                     .statusBarsPadding()
@@ -275,7 +279,7 @@ fun CosmicProfileBuildingScreen(
 
                     // ── Primary Haute-Couture Title ──
                     Text(
-                        text = "Placing your lights.",
+                        text = "Drawing your chart…",
                         fontFamily = OrbitaraSerifFamily,
                         fontSize = 36.sp,
                         fontWeight = FontWeight.Normal,
@@ -321,7 +325,7 @@ fun CosmicProfileBuildingScreen(
                         verticalAlignment = Alignment.Top,
                     ) {
                 LuminaBadge(
-                    label = "SUN",
+                    label = "Sun",
                     sign = sunSignName,
                     type = LuminaType.SUN,
                     isIlluminated = activeLightStage >= 1,
@@ -329,7 +333,7 @@ fun CosmicProfileBuildingScreen(
                 )
 
                 LuminaBadge(
-                    label = "MOON",
+                    label = "Moon",
                     sign = moonSign,
                     type = LuminaType.MOON,
                     isIlluminated = activeLightStage >= 2,
@@ -337,7 +341,7 @@ fun CosmicProfileBuildingScreen(
                 )
 
                 LuminaBadge(
-                    label = "RISING",
+                    label = "Rising",
                     sign = risingSign,
                     type = LuminaType.RISING,
                     isIlluminated = activeLightStage >= 3,
@@ -371,7 +375,7 @@ private fun LuminaBadge(
     val scale by animateFloatAsState(
         targetValue = if (isIlluminated) 1f else 0.85f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
+            dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessLow
         ),
         label = "lumina_scale"
@@ -393,19 +397,18 @@ private fun LuminaBadge(
                 .size(56.dp)
                 .clip(CircleShape)
                 .background(
-                    if (isDark) Color(0xFF140F24).copy(alpha = if (isIlluminated) 0.95f else 0.45f)
-                    else if (isIlluminated) palette.cardElevated else palette.cardInset
+                    if (isIlluminated) palette.cardElevated else palette.cardInset
                 )
                 .border(
                     width = if (isIlluminated) 1.2.dp else 0.6.dp,
-                    color = if (isIlluminated) AccentGold else if (isDark) Color(0xFF382F4E) else SeparatorColor,
+                    color = if (isIlluminated) AccentGold else palette.separatorOpaque,
                     shape = CircleShape
                 ),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.size(32.dp)) {
                 val center = Offset(size.width / 2f, size.height / 2f)
-                val strokeColor = if (isIlluminated) AccentGold else if (isDark) Color(0xFF8C7D9E) else SeparatorColor.copy(alpha = 0.8f)
+                val strokeColor = if (isIlluminated) AccentGold else palette.textMuted
 
                 when (type) {
                     LuminaType.SUN -> {
@@ -499,10 +502,9 @@ private fun LuminaBadge(
         Text(
             text = label,
             fontFamily = OrbitaraSerifFamily,
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             color = AccentGold.copy(alpha = if (isIlluminated) 0.90f else 0.45f),
-            letterSpacing = 2.4.sp,
             textAlign = TextAlign.Center,
         )
 
@@ -542,7 +544,7 @@ private fun LivingEngravedAstrolabe(
     progress: Float,
     modifier: Modifier = Modifier,
 ) {
-    val isDark = OrbitaraTheme.colors.isDark
+    val palette = OrbitaraTheme.colors
     val zodiacOrder = remember {
         listOf("Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces")
     }
@@ -555,9 +557,10 @@ private fun LivingEngravedAstrolabe(
         else -> sunSign
     }
 
-    val targetSignIndex = remember(targetSign) {
+    val targetSignIndex = remember(targetSign, sunSign) {
         val idx = zodiacOrder.indexOfFirst { it.equals(targetSign, ignoreCase = true) }
-        if (idx != -1) idx else 11 // Pisces by default
+        if (idx != -1) idx
+        else zodiacOrder.indexOfFirst { it.equals(sunSign, ignoreCase = true) }.coerceAtLeast(0)
     }
 
     val targetAngleDeg = remember(targetSignIndex) {
@@ -571,17 +574,9 @@ private fun LivingEngravedAstrolabe(
         label = "astrolabe_node_angle"
     )
 
-    // Breathing solar aura transition
+    // Still aura: no breathing.
+    val auraBreath = 1f
     val infiniteTransition = rememberInfiniteTransition(label = "astrolabe_life")
-    val auraBreath by infiniteTransition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.18f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "aura_breath"
-    )
 
     // Slow mechanical gear drift
     val tickDriftAngle by infiniteTransition.animateFloat(
@@ -704,11 +699,11 @@ private fun LivingEngravedAstrolabe(
 
         // ── Layer 4: Innermost Sanctuary Void ──
         drawCircle(
-            color = if (isDark) Color(0xFF0A0714) else Color(0xFFF0EAE0),
+            color = palette.canvas,
             radius = innerVoidR - 0.5.dp.toPx()
         )
         drawCircle(
-            color = if (isDark) Color(0xFF161028) else Color(0xFFE8DFCE),
+            color = palette.cardInset,
             radius = innerVoidR * 0.65f
         )
         // Central sacred anchor point

@@ -124,15 +124,10 @@ fun NotificationSettingsSheet(
                     ) {
                         Column {
                             Text(
-                                text = "Astrological Notifications",
+                                text = "Notifications",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = LabelPrimary,
                                 fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Quiet, intentional rhythm aligned to the sky",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LabelSecondary
                             )
                         }
                         IconButton(
@@ -182,7 +177,7 @@ fun NotificationSettingsSheet(
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = "To receive morning astrological guidance and celestial transit alerts, allow notifications in system settings.",
+                                        text = "Turn on notifications to get your morning reading.",
                                         color = LabelSecondary,
                                         fontSize = 13.sp,
                                         lineHeight = 17.sp
@@ -206,10 +201,10 @@ fun NotificationSettingsSheet(
 
                         // Section 0: Local Timezone & Delivery Schedule
                         Text(
-                            text = "LOCAL TIMEZONE & SCHEDULE",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Time zone & schedule",
+                            style = MaterialTheme.typography.labelLarge,
                             color = AccentGold,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Card(
@@ -238,22 +233,10 @@ fun NotificationSettingsSheet(
                                             fontWeight = FontWeight.Medium
                                         )
                                     }
-                                    Box(
-                                        modifier = Modifier
-                                            .background(AccentGold.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(
-                                            text = "Synchronized",
-                                            color = AccentGold,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "All notifications are strictly synchronized to your local wall clock and timezone.",
+                                    text = "Times follow your phone's time zone.",
                                     color = LabelSecondary,
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp
@@ -357,10 +340,10 @@ fun NotificationSettingsSheet(
 
                         // Section 1: Frequency Mode
                         Text(
-                            text = "DELIVERY FREQUENCY",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "How often",
+                            style = MaterialTheme.typography.labelLarge,
                             color = AccentGold,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
@@ -403,7 +386,7 @@ fun NotificationSettingsSheet(
                         Text(
                             text = when (frequencyMode) {
                                 NotificationFrequencyMode.ALL -> "Up to 3 timely insights daily, including rare celestial shifts."
-                                NotificationFrequencyMode.PERSONALIZED_ONLY -> "Recommended. High-resonance transit alerts and daily rhythm."
+                                NotificationFrequencyMode.PERSONALIZED_ONLY -> "Only what matters for your chart"
                                 NotificationFrequencyMode.MINIMAL -> "Strict 1-per-day cap for peaceful focus."
                                 NotificationFrequencyMode.OFF -> "Completely silent. No notifications will be delivered."
                             },
@@ -414,10 +397,10 @@ fun NotificationSettingsSheet(
 
                         // Section 2: Categories
                         Text(
-                            text = "CELESTIAL THEMES",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Topics",
+                            style = MaterialTheme.typography.labelLarge,
                             color = AccentGold,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(8.dp))
 
@@ -433,7 +416,7 @@ fun NotificationSettingsSheet(
 
                         CategoryToggleRow(
                             title = "Daily Card & Solar Forecast",
-                            desc = "Morning cosmic climate and tarot card for the day",
+                            desc = "Today's reading and tarot card each morning",
                             checked = dailyCardEnabled,
                             onCheckedChange = {
                                 dailyCardEnabled = it
@@ -444,7 +427,7 @@ fun NotificationSettingsSheet(
 
                         CategoryToggleRow(
                             title = "Habit Streak & Daily Rhythm",
-                            desc = "Gentle evening reminder to keep your cosmic chain intact",
+                            desc = "A gentle evening reminder to keep your streak going",
                             checked = streakEnabled,
                             onCheckedChange = {
                                 streakEnabled = it
@@ -474,7 +457,7 @@ fun NotificationSettingsSheet(
                         )
 
                         CategoryToggleRow(
-                            title = "Membership & Rare Celestial Perks",
+                            title = "Offers & new features",
                             desc = "Occasional seasonal perks and feature reveals",
                             checked = promoEnabled,
                             onCheckedChange = {
@@ -487,10 +470,10 @@ fun NotificationSettingsSheet(
 
                         // Section 3: Lock Screen Privacy Mode
                         Text(
-                            text = "LOCK SCREEN PRIVACY",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Lock screen privacy",
+                            style = MaterialTheme.typography.labelLarge,
                             color = AccentGold,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
@@ -542,10 +525,10 @@ fun NotificationSettingsSheet(
 
                         // Section 4: Sound Mode
                         Text(
-                            text = "CHIME & HAPTICS",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Sound & vibration",
+                            style = MaterialTheme.typography.labelLarge,
                             color = AccentGold,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
@@ -589,10 +572,10 @@ fun NotificationSettingsSheet(
 
                         // Section 5: Quiet Hours
                         Text(
-                            text = "QUIET HOURS",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Quiet hours",
+                            style = MaterialTheme.typography.labelLarge,
                             color = AccentGold,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Card(

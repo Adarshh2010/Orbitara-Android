@@ -130,7 +130,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
     val purchaseResult = purchaseState.result
     val isProcessing = purchaseResult is PurchaseResult.InProgress &&
         purchaseState.surface == AnalyticsManager.PaywallSurface.CompatibilityReport
-    val price = reportPackage?.product?.price?.formatted
+    val price = reportPackage?.price?.formatted
 
     var selectedStock by remember { mutableStateOf(if (isDarkTheme) PosterStock.Midnight else PosterStock.Ivory) }
     var isDownloading by remember { mutableStateOf(false) }

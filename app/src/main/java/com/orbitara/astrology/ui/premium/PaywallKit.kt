@@ -275,11 +275,7 @@ fun PaywallPlanCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = 1f + lift * 0.012f
-                    scaleY = 1f + lift * 0.012f
-                }
-                .pressable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
+                .pressable(enabled = enabled, role = Role.RadioButton, scaleTo = 0.99f, onClick = onClick)
                 .clip(shape)
                 .background(fill)
                 .border(if (isSelected) 1.4.dp else 0.8.dp, border, shape)
@@ -328,8 +324,8 @@ fun PaywallPlanCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = detail,
-                        style = TodayCaption.copy(fontSize = 12.5.sp, lineHeight = 17.sp),
-                        color = c.inkMuted,
+                        style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                        color = c.inkSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -340,7 +336,7 @@ fun PaywallPlanCard(
                 if (price != null) {
                     Text(
                         text = price,
-                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 24.sp),
+                        style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 22.sp),
                         color = c.ink,
                         maxLines = 1,
                     )
@@ -366,7 +362,7 @@ fun PaywallPlanCard(
         if (ribbon != null) {
             Text(
                 text = ribbon.uppercase(),
-                style = OrbitaraEyebrow.copy(fontSize = 9.5.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold),
+                style = OrbitaraEyebrow.copy(fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold),
                 color = c.primaryInk,
                 maxLines = 1,
                 modifier = Modifier
@@ -383,8 +379,7 @@ fun PaywallPlanCard(
 // ─────────────────────────────────────────────────────────────── button
 
 /**
- * The one primary action: solid ivory on dark, obsidian on light, with a single soft band of
- * light crossing it every few seconds so the eye finds it. Still when motion is reduced.
+ * The one primary action: solid ivory on dark, obsidian on light. Deliberately still.
  */
 @Composable
 fun PaywallCtaButton(
@@ -394,43 +389,13 @@ fun PaywallCtaButton(
     modifier: Modifier = Modifier,
 ) {
     val c = rememberTodayColors()
-    val reduceMotion = LocalMotionPreferences.current.reduceMotion
-    val sweep = if (reduceMotion || loading) {
-        remember { mutableFloatStateOf(-1f) }
-    } else {
-        rememberInfiniteTransition(label = "ctaSweep").animateFloat(
-            initialValue = -0.6f,
-            targetValue = 2.4f,
-            animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart),
-            label = "ctaSweepX",
-        )
-    }
-    val sheen = if (c.isDark) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.22f)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
             .pressable(enabled = !loading, haptic = null, onClick = onClick)
             .clip(CircleShape)
-            .background(c.primaryFill)
-            .drawWithContent {
-                drawContent()
-                val x = sweep.value
-                if (x in -0.5f..1.5f) {
-                    val w = size.width
-                    rotate(18f, pivot = Offset(w * x, size.height / 2f)) {
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                listOf(Color.Transparent, sheen, Color.Transparent),
-                                startX = w * x - 60f,
-                                endX = w * x + 60f,
-                            ),
-                            topLeft = Offset(w * x - 60f, -size.height),
-                            size = Size(120f, size.height * 3f),
-                        )
-                    }
-                }
-            },
+            .background(c.primaryFill),
         contentAlignment = Alignment.Center,
     ) {
         if (loading) {

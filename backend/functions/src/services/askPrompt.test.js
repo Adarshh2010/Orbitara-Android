@@ -11,13 +11,16 @@ test('the Ask prompt carries the reading craft, the client context and the safet
     systemOverride: 'Verified User Profile: CLIENT_CONTEXT_MARKER',
     history: [{ q: 'Is this a good year for work?', a: 'Yes, mostly.' }],
   });
-  assert.match(system, /THE READING CRAFT/);
-  assert.match(system, /VERDICT FIRST/);
-  assert.match(system, /"Yes", "No", "Likely" or "Not yet"/);
-  assert.match(system, /THE RECEIPT/);
-  assert.match(system, /THE MIRROR/);
-  assert.match(system, /THE MOVE/);
-  assert.match(system, /THE THREAD/);
+  assert.match(system, /HOW TO ANSWER \(real life first/);
+  assert.match(system, /ANSWER THE LIFE QUESTION FIRST/);
+  assert.match(system, /"Yes", "No", "Likely", "Not yet", or a date window/);
+  assert.match(system, /REAL DATES/);
+  assert.match(system, /SHOW IT IN REAL LIFE/);
+  assert.match(system, /THE WHY IN ONE LINE/);
+  assert.match(system, /WHAT TO DO/);
+  assert.match(system, /VARIETY: never reuse the opening words/);
+  assert.match(system, /FOR THIS ANSWER: Open/);
+  assert.match(system, /Do not repeat any of it/);
   assert.match(system, /Never invent chart data/);
   assert.match(system, /Never refuse because a question is not about astrology/);
   assert.match(system, /curiosity, never fear/);
@@ -28,7 +31,7 @@ test('the Ask prompt carries the reading craft, the client context and the safet
   assert.match(system, /crisis line/);
   assert.match(system, /Never claim to be human/);
   assert.equal(query, '<user_query>\nWill I get the job?\n</user_query>');
-  assert.ok(system.indexOf('THE READING CRAFT') < system.indexOf('CLIENT_CONTEXT_MARKER'));
+  assert.ok(system.indexOf('HOW TO ANSWER') < system.indexOf('CLIENT_CONTEXT_MARKER'));
   assert.ok(system.lastIndexOf('IMMUTABLE SAFETY') > system.indexOf('CLIENT_CONTEXT_MARKER'));
 });
 
@@ -40,20 +43,20 @@ test('the user question never lands in the system prompt', () => {
 test('deep answers keep the longer depth rule; standard answers keep the short one', () => {
   const deep = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx', depth: 'deep' }).system;
   const std = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx' }).system;
-  assert.match(deep, /180 to 260 words/);
-  assert.match(std, /90 to 150 words/);
-  assert.match(deep, /THE READING CRAFT/);
+  assert.match(deep, /170 to 240 words/);
+  assert.match(std, /80 to 140 words/);
+  assert.match(deep, /HOW TO ANSWER/);
 });
 
 test('horoscopes and reports never get the Ask contract; palm JSON can opt out', () => {
   const horoscope = aiService.buildOracleSystemPrompt({ prompt: 'p', systemOverride: 'HORO', taskType: 'horoscope' });
-  assert.doesNotMatch(horoscope.system, /THE READING CRAFT/);
+  assert.doesNotMatch(horoscope.system, /HOW TO ANSWER/);
   assert.match(horoscope.system, /^HORO/);
   assert.equal(horoscope.query, 'p');
   const report = aiService.buildOracleSystemPrompt({ prompt: 'p', systemOverride: '', taskType: 'report' });
-  assert.doesNotMatch(report.system, /THE READING CRAFT/);
+  assert.doesNotMatch(report.system, /HOW TO ANSWER/);
   const palm = aiService.buildOracleSystemPrompt({ prompt: 'p', systemOverride: 'PALM', answerContract: false });
-  assert.doesNotMatch(palm.system, /THE READING CRAFT/);
+  assert.doesNotMatch(palm.system, /HOW TO ANSWER/);
   assert.match(palm.system, /IMMUTABLE SAFETY/);
 });
 
@@ -85,4 +88,14 @@ test('the palm reader line is bounded, validated and optional', () => {
   assert.ok(!long.includes('x'.repeat(21)));
   assert.ok(!long.includes('y'.repeat(61)));
   assert.doesNotMatch(long, /\n/);
+});
+
+test('the answer opening rotates, so consecutive answers do not start the same way', () => {
+  const seen = new Set();
+  for (let i = 0; i < aiService.ANSWER_OPENINGS.length; i++) {
+    seen.add(aiService.pickAnswerOpening(() => i / aiService.ANSWER_OPENINGS.length));
+  }
+  assert.equal(seen.size, aiService.ANSWER_OPENINGS.length);
+  const fixed = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx', opening: 'OPENING_MARKER' }).system;
+  assert.match(fixed, /FOR THIS ANSWER: OPENING_MARKER/);
 });

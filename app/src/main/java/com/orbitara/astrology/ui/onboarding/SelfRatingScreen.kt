@@ -161,7 +161,7 @@ val SELF_RATING_LEVELS: List<SelfRatingLevel> = listOf(
         title = "Waiting for it to lift",
         recognition = "Some part of you knows this isn't permanent. The problem is that nobody has " +
             "given you a date, and waiting without one is its own kind of work.",
-        next = "Timing is the part of a chart worth having. That is what step two is for.",
+        next = "Timing is the part of a chart worth having.",
     ),
     SelfRatingLevel(
         title = "Outgrown the life",
@@ -208,7 +208,7 @@ val SELF_RATING_LEVELS: List<SelfRatingLevel> = listOf(
     ),
     SelfRatingLevel(
         title = "You chose ten",
-        recognition = "Ten is a claim. Either this is the clearest run of your life, or you're " +
+        recognition = "Ten. A great stretch. Either this is the clearest run of your life, or you're " +
             "simply not a person who hedges. Both are true of someone, and both are worth reading " +
             "properly.",
         next = "A ten gets the same honest chart as a zero. There is no flattery built into it.",
@@ -618,26 +618,13 @@ private fun RatingInsightCard(
     data: SelfRatingLevel,
     modifier: Modifier = Modifier,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val reduceMotion = LocalMotionPreferences.current.reduceMotion
     val palette = OrbitaraTheme.colors
     val isDark = palette.isDark
-
-    val cardScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.985f else 1f,
-        animationSpec = if (reduceMotion) snap() else OrbitaraMotion.responsive(),
-        label = "rating_card_scale",
-    )
 
     val shape = RoundedCornerShape(18.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = cardScale
-                scaleY = cardScale
-            }
             .clip(shape)
             .background(
                 if (isDark) Color(0xFF141624).copy(alpha = 0.85f)

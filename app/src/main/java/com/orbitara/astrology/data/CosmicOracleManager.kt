@@ -598,7 +598,9 @@ object CosmicOracleManager {
         val signStr = if (userProfile.zodiacSign != null) userProfile.zodiacSign.name else "Unknown"
         val elementStr = if (userProfile.zodiacSign != null) userProfile.zodiacSign.element else "Unknown"
 
-        val todayDate = java.time.LocalDate.now().toString()
+        val todayDate = java.time.LocalDate.now().let {
+            it.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", java.util.Locale.US))
+        }
 
         val focus = if (userProfile.coreFocus.isNotEmpty()) userProfile.coreFocus else "Not specified"
         val profession = if (userProfile.professionalStatus.isNotEmpty()) userProfile.professionalStatus else "Not specified"
@@ -677,20 +679,34 @@ object CosmicOracleManager {
             RESPONSE METADATA (required). After the visible answer, write $MESSAGE_BREAK_META alone
             on its own line, then one compact JSON object on the final line. Never mention it.
 
-            Small talk, a greeting, thanks or venting: return {"followUps":[]} with no basis. Do not
-            invent astrological evidence for casual conversation. An everyday non-astrology answer
-            gets followUps but no basis.
+            Small talk, a greeting, thanks or venting: return {"followUps":[]} with nothing else.
+            Do not invent astrological evidence for casual conversation. An everyday non-astrology
+            answer gets followUps and moves but no basis and no when.
 
             A reading:
-            {"followUps":["...","...","...","..."],"basis":{"label":"...","personalised":true,
-            "evidence":[{"title":"...","detail":"..."}],"limitation":"..."}}
+            {"followUps":["...","...","...","..."],
+             "moves":["...","..."],
+             "when":[{"label":"...","dates":"..."}],
+             "basis":{"label":"...","personalised":true,"evidence":[{"title":"...","detail":"..."}],"limitation":"..."}}
+
+            moves: 1 to 3 concrete actions, each starting with a verb and saying when ("Send the
+            message before Friday", "Ask for the offer in writing by 20 November"). Under 90
+            characters each. They are shown as a checklist under the answer, so do not list the
+            same steps again in the visible text.
+
+            when: 0 to 3 dated windows that matter for this question, earliest first, taken only
+            from the Transit windows, Near-term windows or Vimshottari Dasha data. label is 2 to 5
+            plain words on what the window is good or hard for ("Best time to ask", "Keep it
+            low-key"). dates is a short real range like "3 Nov – 7 Dec 2026" or "from Mar 2027".
+            Leave it empty rather than invent a date.
 
             basis: 2 to 4 evidence items that actually drove your answer, using only exact facts
-            present under Verified Natal Chart, Vimshottari Dasha, Transit windows or Sky now. Never
-            invent a placement, house, date or period. Each title under 24 characters, each detail
-            under 110 characters, in plain words. label is one short line naming the main driver.
-            Set personalised=false when there is no Verified Natal Chart block, and say so plainly
-            in limitation.
+            present under Verified Natal Chart, Vimshottari Dasha, Transit windows, Near-term
+            windows or Sky now. Never invent a placement, house, date or period. Each title under
+            24 characters, each detail under 110 characters, in plain words saying what it means
+            for them. label is one short line naming the main driver in life terms. Set
+            personalised=false when there is no Verified Natal Chart block, and say so plainly in
+            limitation.
 
             ${OrbitaraPrompt.FOLLOW_UPS}
             """.trimIndent()
@@ -711,26 +727,23 @@ object CosmicOracleManager {
             AnswerShape.BRIEF_CHAT -> """
 
             # ANSWER SHAPE (how it is displayed)
-            The answer arrives as chat messages. Put $MESSAGE_BREAK alone on its own line between messages.
-            - Small talk: one message, one or two sentences.
-            - Everyday question: one or two messages, as long as a genuinely great answer needs (usually under 120 words).
-            - Astrology reading: two messages, 90 to 150 words in total.
-              Message one: the verdict, the receipt and the mirror.
-              Message two: the move, the signature line if not used yet, and the thread.
-            Never label or number the messages. No headings, no bold.
+            One answer card. Short paragraphs separated by a blank line. No message markers, no
+            headings, no bold, no bullet lists in the text.
+            - Small talk: one or two sentences.
+            - Everyday question: as long as a genuinely great answer needs, usually under 120 words.
+            - Astrology reading: two or three short paragraphs, 80 to 140 words in total. The first
+              sentence is the answer. The action steps go in "moves", the dated windows in "when".
             """.trimIndent()
 
             AnswerShape.DEEP_CHAT -> """
 
             # ANSWER SHAPE (Deep Reading)
-            The reader turned on Deep Reading: give the richest reading in the app.
-            Put $MESSAGE_BREAK alone on its own line between messages.
-            - Small talk: one message, one or two sentences.
-            - Astrology reading: three messages, 180 to 260 words in total.
-              Message one: the verdict and the receipt, with the two strongest chart facts.
-              Message two: the mirror, how it plays out in their real life, and the timing window with what changes when.
-              Message three: the move (two concrete steps allowed here), the signature line, and the thread.
-            Never label or number the messages. No headings, no bold.
+            The reader turned on Deep Reading: the richest answer in the app, as one card.
+            Short paragraphs separated by a blank line. No message markers, no headings, no bold.
+            - Small talk: one or two sentences.
+            - Astrology reading: three or four short paragraphs, 170 to 240 words in total. The
+              first sentence is the answer. Walk through each dated window and what changes in
+              real life in each one. Up to three moves and three when windows.
             """.trimIndent()
 
             AnswerShape.PROSE -> """
@@ -966,17 +979,82 @@ object CosmicOracleManager {
                 append("${stay.planet} in ${stay.rashiName}")
                 if (house != null) append(", your ${ordinal(house)} house")
                 if (stay.isRetrograde) append(", currently retrograde")
-                stay.enteredOn?.let { append(", since $it") }
+                stay.enteredOn?.let { append(", since ${humanDate(it)}") }
                 stay.leavesOn?.let {
                     // A retrograde crossing is a dip, not a departure. Stated as such so the
                     // reading cannot tell someone their window shuts in November when the
                     // planet turns round and comes back into the same sign weeks later.
                     if (stay.leavesWhileRetrograde) {
-                        append(", briefly dips back out around $it then returns")
+                        append(", briefly dips back out around ${humanDate(it)} then returns")
                     } else {
-                        append(", leaves around $it")
+                        append(", leaves around ${humanDate(it)}")
                     }
                 }
+                appendLine(".")
+            }
+            val near = nearTermWindows(ascendantIndex)
+            if (near.isNotBlank()) append(near)
+        }
+    }
+
+    /** "14 October 2026". Locale.US so the model always reads English month names and ASCII digits. */
+    private fun humanDate(d: java.time.LocalDate): String =
+        d.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.US))
+
+    private var nearTermCacheDay: java.time.LocalDate? = null
+    private var nearTermCache: List<PlanetaryTransitEngine.SignStay> = emptyList()
+
+    /**
+     * Dated windows for the next six months from the fast personal planets, so an answer can say
+     * "from 3 November to 7 December 2026" for love (Venus), drive and conflict (Mars) and
+     * messages, contracts and decisions (Mercury), instead of only Jupiter and Saturn's
+     * year-long stays. Each stay is found by the same bisection as [PlanetaryTransitEngine.signStays],
+     * chained forward from one exit to the next. Cached for the day: pure arithmetic, no network.
+     */
+    private fun nearTermWindows(ascendantIndex: Int?): String {
+        val today = java.time.LocalDate.now()
+        if (nearTermCacheDay != today) {
+            nearTermCache = runCatching {
+                val horizon = today.plusDays(183)
+                listOf("Venus", "Mars", "Mercury").flatMap { planet ->
+                    val stays = mutableListOf<PlanetaryTransitEngine.SignStay>()
+                    var atMs = System.currentTimeMillis()
+                    for (i in 0 until 4) {
+                        val stay = PlanetaryTransitEngine.signStays(
+                            names = listOf(planet),
+                            atMs = atMs,
+                            horizonDays = 200,
+                            lookbackDays = if (i == 0) 90 else 3,
+                            stepDays = 1.0,
+                        ).firstOrNull() ?: break
+                        // A later stay's entry is the previous exit, found by the forward search.
+                        stays += if (i == 0) stay else stay.copy(enteredOn = stays.last().leavesOn)
+                        val leaves = stay.leavesOn ?: break
+                        if (leaves.isAfter(horizon)) break
+                        atMs = leaves.plusDays(2).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                    }
+                    stays.distinctBy { it.rashiIndex to it.enteredOn }
+                        .filter { it.enteredOn == null || !it.enteredOn.isAfter(horizon) }
+                }
+            }.getOrDefault(emptyList())
+            nearTermCacheDay = today
+        }
+        if (nearTermCache.isEmpty()) return ""
+        val theme = mapOf(
+            "Venus" to "love, attraction, money you enjoy spending",
+            "Mars" to "drive, courage, arguments, starting things",
+            "Mercury" to "messages, paperwork, interviews, deals, travel plans",
+        )
+        return buildString {
+            appendLine("Near-term windows, next 6 months (computed; real dates, use them for timing):")
+            nearTermCache.forEach { stay ->
+                append("${stay.planet} (${theme[stay.planet]}) in ${stay.rashiName}")
+                ascendantIndex?.let { asc -> append(", your ${ordinal(((stay.rashiIndex - asc + 12) % 12) + 1)} house") }
+                append(": ")
+                append(stay.enteredOn?.let { humanDate(it) } ?: "already there")
+                append(" to ")
+                append(stay.leavesOn?.let { humanDate(it) } ?: "beyond the next 6 months")
+                if (stay.leavesWhileRetrograde) append(" (retrograde, returns soon after)")
                 appendLine(".")
             }
         }

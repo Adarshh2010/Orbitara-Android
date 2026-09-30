@@ -54,34 +54,14 @@ fun ProCelebrationScreen(
         haptic.play(HapticFeedbackType.Success)
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "CelebrationGlow")
-    val ringPulse by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ring_pulse"
-    )
-    val ringAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.7f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ring_alpha"
-    )
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(12000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "halo_rotation"
-    )
+    // One calm ring expands once on entry and fades out; nothing loops afterwards.
+    val ringProgress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        ringProgress.animateTo(1f, animationSpec = tween(1600, easing = FastOutSlowInEasing))
+    }
+    val ringPulse = 0.85f + 0.45f * ringProgress.value
+    val ringAlpha = 0.7f * (1f - ringProgress.value)
+    val rotation = 0f
 
     Box(
         modifier = modifier
@@ -229,7 +209,7 @@ fun ProCelebrationScreen(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = "Your connection to the cosmos is now fully activated.",
+                    text = "Everything in Pro is now yours.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = LabelSecondary,
                     textAlign = TextAlign.Center,
@@ -263,7 +243,7 @@ fun ProCelebrationScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.AllInclusive,
+                                imageVector = Icons.Rounded.CheckCircle,
                                 contentDescription = null,
                                 tint = StardustGold,
                                 modifier = Modifier.size(24.dp)
@@ -272,15 +252,15 @@ fun ProCelebrationScreen(
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "NO MORE COUNTING QUESTIONS",
-                                style = OrbitaraEyebrow,
+                                text = "${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day",
+                                style = MaterialTheme.typography.titleSmall,
                                 color = StardustGold,
-                                fontSize = 11.sp
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Your balance is gone because you no longer need one. " +
-                                    "Ask freely — fair use is ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day.",
+                                text = "Your questions refresh every day, so ask whenever something is on your mind.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = AccentIvory,
                                 fontSize = 12.sp,
@@ -299,13 +279,13 @@ fun ProCelebrationScreen(
                 ) {
                     UnlockedFeatureRow(
                         icon = Icons.Rounded.Psychology,
-                        title = "Unmetered Readings",
-                        subtitle = "Ask without a balance to watch, at reader-grade depth."
+                        title = "${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day",
+                        subtitle = "Longer, deeper answers"
                     )
                     UnlockedFeatureRow(
                         icon = Icons.Rounded.Explore,
                         title = "Live Transits & Dasha Timing",
-                        subtitle = "Track active planetary cycles influencing your wealth & career."
+                        subtitle = "What the sky is doing for you now"
                     )
                     UnlockedFeatureRow(
                         icon = Icons.Rounded.Favorite,
@@ -314,8 +294,8 @@ fun ProCelebrationScreen(
                     )
                     UnlockedFeatureRow(
                         icon = Icons.Rounded.Verified,
-                        title = "Priority Astrological Insight",
-                        subtitle = "Zero wait times with high-precision planetary calculations."
+                        title = "No pause between questions",
+                        subtitle = "Ask your next question as soon as you're ready."
                     )
                 }
 
@@ -329,7 +309,7 @@ fun ProCelebrationScreen(
                     .padding(bottom = 24.dp)
             ) {
                 GoldenButton(
-                    text = "Step Into Your Destiny",
+                    text = "Continue",
                     onClick = {
                         haptic.play(HapticFeedbackType.Medium)
                         onDismiss()

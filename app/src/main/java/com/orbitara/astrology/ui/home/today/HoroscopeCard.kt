@@ -110,10 +110,7 @@ fun HoroscopeCard(
                 animationSpec = if (motion.reduceMotion) snap() else spring(dampingRatio = 0.9f, stiffness = 220f),
             ),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TodayEyebrow("Today · $signName", Modifier.weight(1f))
-            TodayEyebrow(dateLabel, color = c.inkMuted)
-        }
+        SmallLabel("Today for $signName")
         Spacer(Modifier.height(16.dp))
 
         if (reading == null) {
@@ -249,7 +246,7 @@ private fun ReadingDetails(
 
         if (reading.todo.isNotBlank()) {
             Spacer(Modifier.height(20.dp))
-            TodayEyebrow("One thing to do")
+            SmallLabel("One thing to do")
             Spacer(Modifier.height(8.dp))
             Text(reading.todo, style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium), color = c.ink)
         }
@@ -298,9 +295,7 @@ private fun ReadingDetails(
         }
 
         if (statRows.isNotEmpty()) {
-            Spacer(Modifier.height(22.dp))
-            TodayHairline()
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(24.dp))
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -313,10 +308,9 @@ private fun ReadingDetails(
                     ) {
                         pair.forEach { stat ->
                             Column(Modifier.weight(1f)) {
-                                val labelText = if (stat.isTradition) "${stat.label} (tradition)".uppercase() else stat.label.uppercase()
                                 Text(
-                                    text = labelText,
-                                    style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
+                                    text = stat.label,
+                                    style = TodayCaption.copy(fontSize = 12.sp),
                                     color = c.inkMuted,
                                 )
                                 Spacer(Modifier.height(4.dp))
@@ -352,7 +346,7 @@ private fun ReadingDetails(
 private fun TendencyColumn(title: String, items: List<String>, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
     Column(modifier) {
-        TodayEyebrow(title, color = c.inkMuted)
+        SmallLabel(title, color = c.inkMuted)
         Spacer(Modifier.height(10.dp))
         items.take(3).forEach { item ->
             Text(
@@ -363,6 +357,21 @@ private fun TendencyColumn(title: String, items: List<String>, modifier: Modifie
             )
         }
     }
+}
+
+/** One small, sentence-case label. Replaces tracked all-caps eyebrows on this card. */
+@Composable
+private fun SmallLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: androidx.compose.ui.graphics.Color = rememberTodayColors().gold,
+) {
+    Text(
+        text = text,
+        style = TodayCaption.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+        color = color,
+        modifier = modifier,
+    )
 }
 
 /** The five life areas shown on Home, keyed by the names the server scores them under. */
@@ -447,7 +456,7 @@ private fun TodayAtAGlance(
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(label, style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted)
+                Text(label, style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
             }
         }
     }
@@ -463,7 +472,7 @@ private fun TodayAtAGlance(
                     .padding(horizontal = 24.dp)
                     .padding(bottom = 36.dp),
             ) {
-                TodayEyebrow("What moves this today")
+                SmallLabel("What moves this today")
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "${driver.areaLabel} · ${driver.scorePercent}%",
@@ -474,11 +483,7 @@ private fun TodayAtAGlance(
                 TodayHairline()
                 Spacer(Modifier.height(16.dp))
 
-                Text(
-                    text = "THE TRANSIT BEHIND THIS",
-                    style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
-                    color = c.gold,
-                )
+                SmallLabel("Why today")
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = driver.explanation,
@@ -486,15 +491,9 @@ private fun TodayAtAGlance(
                     color = c.ink,
                 )
 
-                Spacer(Modifier.height(20.dp))
-                TodayHairline()
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(24.dp))
 
-                Text(
-                    text = "ONE THING TO DO TODAY",
-                    style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
-                    color = c.gold,
-                )
+                SmallLabel("One thing to do today")
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = driver.action,

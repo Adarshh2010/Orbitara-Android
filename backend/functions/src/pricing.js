@@ -59,7 +59,7 @@ const PLANS = {
   },
   annual: {
     productId: 'orbitara_pro_annual',
-    priceUsd: 79.99,
+    priceUsd: 69.99,
     periodMonths: MONTHS_PER_YEAR,
     label: 'Annual',
   },
@@ -158,7 +158,10 @@ const MAX_OUTPUT_TOKENS = {
  * daily count — it is an anti-abuse bound, not a product meter, and it must be
  * disclosed wherever "unlimited" appears.
  */
-const PRO_DAILY_QUESTION_CAP = 30;
+// Product decision (Sep 2026): Pro is sold as 15 questions a day, shown in the app as a
+// live "N of 15 left today" count. The first PRO_DAILY_DEEP_QUESTIONS go to DEEP_MODEL,
+// the rest of the day to STANDARD_MODEL.
+const PRO_DAILY_QUESTION_CAP = 15;
 const FREE_DAILY_QUESTION_CAP = 20;
 const FREE_DAILY_EPHEMERIS_CAP = 120;
 const PRO_DAILY_EPHEMERIS_CAP = 400;
@@ -262,7 +265,7 @@ function worstCaseCallCost(modelId, responseClass = 'standard') {
 const QUESTION_COST = 1;
 
 const QUESTION_PACKS = [
-  { productId: 'orbitara_questions_4', questions: 4, priceUsd: 2.99, label: 'Starter' },
+  { productId: 'orbitara_questions_4_', questions: 4, priceUsd: 2.99, label: 'Starter' },
   { productId: 'orbitara_questions_12', questions: 12, priceUsd: 6.99, label: 'Seeker' },
   { productId: 'orbitara_questions_20', questions: 20, priceUsd: 9.99, label: 'Devoted', popular: true },
   { productId: 'orbitara_questions_40', questions: 40, priceUsd: 16.99, label: 'Luminary' },

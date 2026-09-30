@@ -117,7 +117,9 @@ function quotaRefusal(res, quota, what, account) {
     return res.status(503).json({ error: 'Usage limits are temporarily unavailable. Please try again shortly.' });
   }
   return res.status(429).json({
-    error: `Daily limit of ${quota.max} ${what} reached. It resets at midnight UTC.`,
+    error: `You have used all ${quota.max} of today's ${what}. They refill at midnight UTC.`,
+    code: 'pro_daily_limit',
+    proDaily: { cap: quota.max, used: quota.count, remaining: 0 },
     account,
   });
 }

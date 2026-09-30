@@ -50,6 +50,7 @@ fun BigThreeRevealView(
     sunSign: String,
     moonSign: String,
     risingSign: String,
+    hasExactBirthTime: Boolean = false,
     onComplete: () -> Unit,
     onSkip: () -> Unit = onComplete,
     modifier: Modifier = Modifier,
@@ -63,9 +64,9 @@ fun BigThreeRevealView(
     val currentStep = pagerState.currentPage
 
     val ctaText = when (currentStep) {
-        0 -> "What about my inner world? →"
-        1 -> "And my rising sign? →"
-        else -> "Unveil my complete blueprint →"
+        0 -> "Next: my Moon"
+        1 -> "Next: my Rising"
+        else -> "See my full chart"
     }
 
     Column(
@@ -120,14 +121,14 @@ fun BigThreeRevealView(
 
             // Skip Button
             Text(
-                text = "Skip to Blueprint →",
+                text = "Skip",
                 style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary,
-                fontSize = 11.5.sp,
+                color = LabelSecondary,
+                fontSize = 13.sp,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { onSkip() }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
             )
         }
 
@@ -145,15 +146,20 @@ fun BigThreeRevealView(
                 1 -> moonSign
                 else -> risingSign
             }
-            val title = when (page) {
-                0 -> "You're a $sunSign Sun"
-                1 -> "You're a $moonSign Moon"
-                else -> "You're a $risingSign Rising"
+            val signKnown = isKnownSign(sign)
+            val title = when {
+                page == 0 -> "You're a $sunSign Sun"
+                page == 1 && signKnown -> "You're a $moonSign Moon"
+                page == 1 -> "Your Moon sign"
+                signKnown -> "You're a $risingSign Rising"
+                else -> "Your Rising sign"
             }
-            val insight = when (page) {
-                0 -> getSunInsight(sunSign)
-                1 -> getMoonInsight(moonSign)
-                else -> getRisingInsight(risingSign)
+            val insight = when {
+                page == 0 -> getSunInsight(sunSign)
+                page == 1 && signKnown -> getMoonInsight(moonSign)
+                page == 1 -> "We couldn't work this out just now. You can check it later in your Profile."
+                signKnown -> getRisingInsight(risingSign)
+                else -> "We need your birth place to work this out. You can add it later in your Profile."
             }
             val glyph = when (page) {
                 0 -> "☉"
@@ -161,9 +167,9 @@ fun BigThreeRevealView(
                 else -> "AC"
             }
             val formula = when (page) {
-                0 -> "Your Sun = your core vitality, purpose, and conscious will"
-                1 -> "Your Moon = your emotional sanctuary, instincts, and vulnerability"
-                else -> "Your Rising = your motivation and the lens through which you meet the world"
+                0 -> "Your Sun: who you are at your core"
+                1 -> "Your Moon: how you feel inside"
+                else -> "Your Rising: how others first see you"
             }
 
             Column(
@@ -216,7 +222,7 @@ fun BigThreeRevealView(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Surface(
-                    color = if (isDark) Color(0xFF141222).copy(alpha = 0.85f) else palette.cardElevated,
+                    color = palette.cardElevated,
                     shape = RoundedCornerShape(100.dp),
                     border = BorderStroke(0.6.dp, if (isDark) AccentGold.copy(alpha = 0.35f) else SeparatorColor),
                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -234,9 +240,8 @@ fun BigThreeRevealView(
                         Text(
                             text = formula,
                             style = MaterialTheme.typography.labelSmall,
-                            fontSize = 11.sp,
-                            letterSpacing = 0.4.sp,
-                            color = if (isDark) AccentIvory.copy(alpha = 0.9f) else LabelPrimary
+                            fontSize = 13.sp,
+                            color = LabelPrimary
                         )
                     }
                 }
@@ -253,7 +258,6 @@ fun BigThreeRevealView(
             CinematicContinueButton(
                 text = ctaText,
                 onClick = {
-                    haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
                     if (currentStep < 2) {
                         coroutineScope.launch {
                             pagerState.animateScrollToPage(currentStep + 1)
@@ -265,15 +269,17 @@ fun BigThreeRevealView(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            if (hasExactBirthTime) {
+                Spacer(modifier = Modifier.height(10.dp))
 
-            Text(
-                text = "Calculated for your exact birth moment",
-                style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary,
-                fontSize = 10.5.sp,
-                textAlign = TextAlign.Center
-            )
+                Text(
+                    text = "Calculated for your exact birth moment",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelSecondary,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }
@@ -283,25 +289,24 @@ fun BigThreeRevealView(
  */
 @Composable
 private fun CanvasSunVisual(modifier: Modifier = Modifier) {
-    val infiniteTransition = rememberInfiniteTransition(label = "sunMotion")
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(36000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "sunRotation"
-    )
-    val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "sunPulse"
-    )
+    // The only motion on this screen: a very slow turn of the rays. Off with Reduce Motion.
+    val reduceMotion = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
+    val rotation: Float = if (reduceMotion) {
+        0f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "sunMotion")
+        val animated by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(60000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "sunRotation"
+        )
+        animated
+    }
+    val pulse = 1f
 
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
@@ -378,38 +383,11 @@ private fun CanvasSunVisual(modifier: Modifier = Modifier) {
 @Composable
 private fun RealMoonAnimatedVisual(modifier: Modifier = Modifier) {
     val isDark = OrbitaraTheme.colors.isDark
-    val infiniteTransition = rememberInfiniteTransition(label = "realMoonMotion")
-
-    // Smooth lunar phase/darkness transit moving across the moon (waxing to waning)
-    val darknessSweep by infiniteTransition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.88f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(6500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "moonDarknessSweep"
-    )
-
-    // Subtle serene float (NO size scaling)
-    val floatY by infiniteTransition.animateFloat(
-        initialValue = -3.5f,
-        targetValue = 3.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(4200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "realMoonFloat"
-    )
-    val floatRot by infiniteTransition.animateFloat(
-        initialValue = -1.5f,
-        targetValue = 1.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(7000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "realMoonRot"
-    )
+    val palette = OrbitaraTheme.colors
+    // A still, gibbous Moon. No sweeping or floating.
+    val darknessSweep = 0.7f
+    val floatY = 0f
+    val floatRot = 0f
 
     Box(
         modifier = modifier,
@@ -451,16 +429,17 @@ private fun RealMoonAnimatedVisual(modifier: Modifier = Modifier) {
 
                     // Velvety nocturnal earthshine for the unlit portion of the moon
                     val earthshine = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF161524),
-                            Color(0xFF090812)
-                        ),
+                        colors = if (isDark) {
+                            listOf(Color(0xFF161524), Color(0xFF090812))
+                        } else {
+                            listOf(palette.cardInset, palette.separatorOpaque)
+                        },
                         center = Offset(center.x - radius * 0.35f, center.y - radius * 0.35f),
                         radius = radius * 1.5f,
                     )
 
                     val vignette = Brush.radialGradient(
-                        colors = listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.55f)),
+                        colors = listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = if (isDark) 0.55f else 0.18f)),
                         center = center,
                         radius = radius * 1.02f,
                     )
@@ -530,25 +509,9 @@ private fun RealMoonAnimatedVisual(modifier: Modifier = Modifier) {
  */
 @Composable
 private fun RealRisingAnimatedVisual(modifier: Modifier = Modifier) {
-    val infiniteTransition = rememberInfiniteTransition(label = "risingMotion")
-    val glow by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "risingGlow"
-    )
-    val riseY by infiniteTransition.animateFloat(
-        initialValue = 4f,
-        targetValue = -4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "riseY"
-    )
+    // Static: no pulsing glow or bobbing.
+    val glow = 1f
+    val riseY = 0f
 
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, size.height * 0.58f)
@@ -629,52 +592,59 @@ private fun RealRisingAnimatedVisual(modifier: Modifier = Modifier) {
     }
 }
 
-// ── Curated Psychological Insights for all 12 Signs ──
+// ── Plain-English readings for all 12 signs ──
+
+private val KnownSigns = setOf(
+    "aries", "taurus", "gemini", "cancer", "leo", "virgo",
+    "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces",
+)
+
+private fun isKnownSign(sign: String): Boolean = sign.lowercase().trim() in KnownSigns
 
 private fun getSunInsight(sign: String): String = when (sign.lowercase().trim()) {
-    "aries" -> "Bold, pioneering, and fiercely dynamic. You lead from pure instinct, blazing fresh trails with fearless initiative and creative courage."
-    "taurus" -> "Grounded, sensual, and unshakeably resilient. You build lasting beauty out of stillness, anchored by quiet determination and refined taste."
-    "gemini" -> "Brilliant, adaptable, and endlessly curious. Your mind moves at the speed of light, weaving connections and insights that illuminate any space."
-    "cancer" -> "Deeply intuitive, protective, and emotionally luminous. You possess an extraordinary emotional radar, fiercely safeguarding what you love."
-    "leo" -> "Radiant, generous, and magnetically charismatic. You embody warmth, naturally inspiring others through creative passion and royal integrity."
-    "virgo" -> "Perceptive, discerning, and dedicated to mastery. You perceive patterns invisible to others, bringing clarity, craft, and order to chaos."
-    "libra" -> "Harmonious, diplomatic, and aesthetically gifted. You are an architect of balance and connection, seeking truth through mutual understanding."
-    "scorpio" -> "Magnetic, penetrating, and deeply transformative. You perceive beneath all surfaces, wielding profound emotional power and unwavering focus."
-    "sagittarius" -> "Visionary, expansive, and hungry for truth. You view life as a sacred adventure, constantly seeking philosophical horizons and wisdom."
-    "capricorn" -> "Strategic, disciplined, and destined for sovereignty. You build enduring legacies through patient dedication, quiet wisdom, and integrity."
-    "aquarius" -> "Visionary, revolutionary, and fiercely original. You live ahead of your time, driven by cosmic perspective and humanitarian evolution."
-    "pisces" -> "Mystical, boundless, and emotionally transcendent. You walk between the seen and unseen, translating cosmic intuition into profound empathy."
-    else -> "A rare, complex cosmic signature balancing sovereign will with deep celestial harmony."
+    "aries" -> "Bold and full of energy. You like to go first, act on instinct and try new things without waiting for permission."
+    "taurus" -> "Steady, patient and hard to shake. You like comfort and good things, and you build what lasts, one step at a time."
+    "gemini" -> "Quick, curious and chatty. Your mind jumps between ideas, and you love learning and connecting people."
+    "cancer" -> "Caring and protective. You pick up on how people feel and you look after the ones you love."
+    "leo" -> "Warm, generous and confident. You light up a room and like to cheer others on."
+    "virgo" -> "Sharp-eyed and helpful. You notice details others miss and like to make things work better."
+    "libra" -> "Fair, friendly and easy to be around. You look for balance and like to see every side of a story."
+    "scorpio" -> "Intense and focused. You look below the surface and you don't do things halfway."
+    "sagittarius" -> "Upbeat and adventurous. You love big ideas, travel and figuring out what life is about."
+    "capricorn" -> "Driven and responsible. You set goals, work hard and build something solid over time."
+    "aquarius" -> "Original and independent. You think differently and care about making things fairer for everyone."
+    "pisces" -> "Gentle, dreamy and kind. You feel a lot, you imagine a lot, and you understand people easily."
+    else -> "A mix that's all your own: part drive, part calm."
 }
 
 private fun getMoonInsight(sign: String): String = when (sign.lowercase().trim()) {
-    "aries" -> "Passionate, spontaneous, and direct. Your heart reacts fiercely and honestly, needing raw emotional truth over comfortable pleasantries."
-    "taurus" -> "Serene, loyal, and steadfast. Your emotional equilibrium thrives on tactile comfort, devotion, and unwavering inner consistency."
-    "gemini" -> "Expressive, quick-witted, and intellectually hungry. You process complex emotional depth through dialogue, perspective, and fresh curiosity."
-    "cancer" -> "Profoundly empathic, sentimental, and intuitive. Your instincts are unmatched, finding emotional sanctuary in sacred memories and close bonds."
-    "leo" -> "Romantic, generous, and passionately loyal. Your heart is dignified and warm, finding immense fulfillment in celebrating and uplifting your people."
-    "virgo" -> "Thoughtful, observant, and deeply caring. You express devotion through intentional acts of service, finding calm in simplicity."
-    "libra" -> "Fair, charming, and always tasteful. You bring emotional peace to the world, flourishing in environments of grace and mutual respect."
-    "scorpio" -> "Intense, fiercely loyal, and psychologically acute. You love with your entire soul, finding immense strength in truth and vulnerability."
-    "sagittarius" -> "Optimistic, free-spirited, and truth-seeking. Your emotional nature requires spaciousness, wide skies, and joyful authenticity."
-    "capricorn" -> "Steadfast, dignified, and emotionally self-reliant. You hold your feelings with sacred restraint, protecting those you love with quiet devotion."
-    "aquarius" -> "Independent, objective, and deeply benevolent. You perceive human emotion through a transcendent lens of universal kinship."
-    "pisces" -> "Poetic, tender, and deeply receptive. Your heart feels the subtle music of the world, finding sanctuary in art, dreams, and devotion."
-    else -> "A deeply intuitive inner sanctuary attuned to subtle cosmic rhythms and emotional depth."
+    "aries" -> "You feel things fast and say what you feel. You'd rather hear the truth than something polite."
+    "taurus" -> "You feel best when life is calm and steady. Comfort, routine and loyal people keep you grounded."
+    "gemini" -> "You work out your feelings by talking them through. Fresh ideas and good conversation lift your mood."
+    "cancer" -> "You feel deeply and remember everything. Home and close family or friends are where you feel safe."
+    "leo" -> "You have a big, warm heart. You feel good when you're appreciated and when you can make others happy."
+    "virgo" -> "You show care through small, useful acts. Keeping things simple and in order helps you relax."
+    "libra" -> "You need peace around you. Kindness, fairness and a nice space help you feel settled."
+    "scorpio" -> "You feel things strongly and love with your whole heart. Trust matters a lot to you."
+    "sagittarius" -> "You need room to breathe. Freedom, fun and honesty keep you in a good mood."
+    "capricorn" -> "You keep your feelings to yourself and stay steady for others. You show love by being dependable."
+    "aquarius" -> "You step back to understand your feelings. You care about people, but you also need your own space."
+    "pisces" -> "You're soft-hearted and pick up on the mood around you. Music, art and daydreams help you recharge."
+    else -> "You feel things in your own quiet way."
 }
 
 private fun getRisingInsight(sign: String): String = when (sign.lowercase().trim()) {
-    "aries" -> "Electric, bold, and magnetic. You meet the world head-on with undeniable confidence and unstoppable momentum."
-    "taurus" -> "Calm, graceful, and deeply grounding. You emanate an aura of quiet luxury and dependable strength that immediately disarms others."
-    "gemini" -> "Playful, communicative, and observant. You navigate every room with effortless charm, gathering wisdom and asking the questions others miss."
-    "cancer" -> "Gentle, receptive, and protective. You greet the world with empathetic warmth, creating a sanctuary of psychological safety wherever you go."
-    "leo" -> "Luminous, stately, and vibrant. You walk into the world with regal grace, effortlessly commanding presence and inspiring energy."
-    "virgo" -> "Articulate, composed, and discerning. You present a calm, understated elegance that signals profound capability and quiet intelligence."
-    "libra" -> "Charming, poised, and naturally captivating. You disarm others with genuine grace and an innate, effortless sense of aesthetic balance."
-    "scorpio" -> "Enigmatic, commanding, and mesmerizing. You project an aura of quiet power that captivates and intrigues before you speak a single word."
-    "sagittarius" -> "Charismatic, enthusiastic, and radiant. You meet life with an infectious sense of adventure, inspiring optimism wherever your journey leads."
-    "capricorn" -> "Dignified, capable, and authoritative. You project natural competence and sovereign maturity that commands instant respect."
-    "aquarius" -> "Electrifying, unconventional, and visionary. You introduce a fresh, paradigm-shifting presence to every space you enter."
-    "pisces" -> "Ethereal, dreamy, and compassionate. You meet the world with luminous, gentle eyes, radiating an unmistakable touch of cosmic magic."
-    else -> "A commanding celestial presence marked by poise, depth, and unmistakable personal magnetism."
+    "aries" -> "People see you as bold and direct. You walk in with energy and get things moving."
+    "taurus" -> "People see you as calm and steady. You come across as someone they can rely on."
+    "gemini" -> "People see you as friendly and curious. You're easy to talk to and ask good questions."
+    "cancer" -> "People see you as kind and warm. They tend to feel safe around you."
+    "leo" -> "People notice you. You come across as confident, bright and fun to be around."
+    "virgo" -> "People see you as calm, smart and capable. You come across as someone who gets things right."
+    "libra" -> "People see you as charming and polite. You make others feel at ease."
+    "scorpio" -> "People find you a bit mysterious. You seem strong and quiet, and they want to know more."
+    "sagittarius" -> "People see you as upbeat and adventurous. Your good mood rubs off on others."
+    "capricorn" -> "People see you as serious and capable. You earn respect quickly."
+    "aquarius" -> "People see you as different in a good way: fresh, original and a little unexpected."
+    "pisces" -> "People see you as gentle and kind. You come across as soft, dreamy and easy to open up to."
+    else -> "People see you as calm and thoughtful."
 }

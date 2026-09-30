@@ -52,12 +52,33 @@ import com.orbitara.astrology.R
 
 // ── Primary Font: DM Sans — all UI chrome, body copy, controls ──
 //
+// Every weight maps to its own cut. Before, all five pointed at the Regular file, so
+// "SemiBold" and "Bold" were the same thin strokes and long answers read washed out.
 val OrbitaraSansFamily = FontFamily(
     Font(R.font.dmsans_regular, weight = FontWeight.Light),
     Font(R.font.dmsans_regular, weight = FontWeight.Normal),
-    Font(R.font.dmsans_regular, weight = FontWeight.Medium),
-    Font(R.font.dmsans_regular, weight = FontWeight.SemiBold),
-    Font(R.font.dmsans_regular, weight = FontWeight.Bold)
+    Font(R.font.dmsans_medium, weight = FontWeight.Medium),
+    Font(R.font.dmsans_semibold, weight = FontWeight.SemiBold),
+    Font(R.font.dmsans_bold, weight = FontWeight.Bold),
+    Font(R.font.dmsans_bold, weight = FontWeight.ExtraBold)
+)
+
+/**
+ * Reading text for answers: the one place a user reads more than two lines in a row.
+ * 17sp, a true Normal weight at near-white, and generous leading so a 150-word answer
+ * reads like an article rather than a notification.
+ */
+val OrbitaraAnswerBody: TextStyle = TextStyle(
+    fontFamily = OrbitaraSansFamily,
+    fontWeight = FontWeight.Normal,
+    fontSize = 17.sp,
+    lineHeight = 27.sp,
+    letterSpacing = 0.05.sp,
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.None,
+    ),
 )
 
 // ── Secondary Font: Cormorant Garamond — emotion, horoscopes, prose ──

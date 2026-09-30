@@ -104,6 +104,23 @@ enum class SystemNoticeKind {
     SAFETY_BOUNDARY,
 }
 
+/** "at 5:30 AM" in the reader's own clock: when the Pro daily count refills (midnight UTC). */
+internal fun proRefillLabel(nowMs: Long = System.currentTimeMillis()): String {
+    val known = SubscriptionManager.proQuestionsResetAtMs.value
+    val resetMs = if (known > nowMs) known else {
+        val utc = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1)
+        utc.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+    }
+    val local = java.time.Instant.ofEpochMilli(resetMs).atZone(java.time.ZoneId.systemDefault())
+    val time = local.format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US))
+    val today = java.time.LocalDate.now()
+    return when (local.toLocalDate()) {
+        today -> "today at $time"
+        today.plusDays(1) -> "tomorrow at $time"
+        else -> "at $time"
+    }
+}
+
 internal data class AskFailureNotice(
     val kind: SystemNoticeKind,
     val text: String,
@@ -150,7 +167,14 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
             balance = walletBalance,
         )
         is AskUpstreamException -> {
-            if (error.statusCode == 429) {
+            if (error.statusCode == 429 && isPro) {
+                AskFailureNotice(
+                    kind = SystemNoticeKind.UPSTREAM_UNAVAILABLE,
+                    text = "That's all ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} of today's Pro questions. " +
+                        "Your next ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} arrive ${proRefillLabel()}.",
+                    balance = walletBalance,
+                )
+            } else if (error.statusCode == 429) {
                 AskFailureNotice(
                     kind = SystemNoticeKind.UPSTREAM_UNAVAILABLE,
                     text = error.message ?: "You've reached your daily question limit. Please come back tomorrow.",
@@ -205,6 +229,10 @@ data class ChatMessage(
     val noticeTitle: String? = null,
     /** Checkable chart and sky inputs, attached only to the final reading bubble. */
     val readingBasis: ReadingBasis? = null,
+    /** "What to do" steps, shown as a checklist under the answer card. */
+    val moves: List<String> = emptyList(),
+    /** Real dated windows the answer relies on, shown as a timeline strip. */
+    val windows: List<ReadingWindow> = emptyList(),
 )
 
 enum class AskState {
@@ -318,7 +346,7 @@ class AskViewModel : ViewModel() {
          * between words. Kept deliberately in step with that call site: if the two drift
          * apart the next bubble lands on top of one that is still typing.
          */
-        private const val MS_PER_WORD = 15L
+        private const val MS_PER_WORD = 18L
 
         /**
          * Base pause between one bubble finishing and the next appearing.
@@ -530,6 +558,19 @@ class AskViewModel : ViewModel() {
 
         val sentenceCleaned = cleanBeatText(sanitized.replace(CosmicOracleManager.MESSAGE_BREAK, ""))
         return coalesce(bySentences(sentenceCleaned).map { cleanBeatText(it) }.filter { it.isNotEmpty() && !isJsonOrMetadataBeat(it) })
+    }
+
+    /**
+     * The whole answer as one card's text: stray markers and metadata removed, paragraphs kept.
+     * Old-style bubble markers become paragraph breaks, so nothing the model wrote is lost.
+     */
+    internal fun answerCardText(answer: String): String {
+        val paragraphs = answer
+            .replace(Regex("(?i)\\[\\[?\\s*next\\s*\\]\\]?"), "\n\n")
+            .split(Regex("\\n\\s*\\n"))
+            .map { cleanBeatText(it) }
+            .filter { it.isNotEmpty() && !isJsonOrMetadataBeat(it) }
+        return paragraphs.joinToString("\n\n").trim()
     }
 
     /**
@@ -757,8 +798,12 @@ class AskViewModel : ViewModel() {
                     parsedFollowUps = generateSmartFollowUps(questionText, categorySnapshot, userProfile)
                 }
 
-                val beats = splitIntoBeats(cleanedAnswer)
-                if (beats.isEmpty()) {
+                // One answer, one card. The reading used to be cut into two or three chat
+                // bubbles that typed out one after another; readers skimmed the first and missed
+                // the dates and the advice in the last. A single card with the answer on top, the
+                // dated windows and the steps under it reads like a finished piece.
+                val answerText = answerCardText(cleanedAnswer)
+                if (answerText.isEmpty()) {
                     // Nothing to show. Falling through would leave the state machine in
                     // RESPONDING with no message whose typewriter could ever release it,
                     // which locks the composer permanently.
@@ -766,56 +811,34 @@ class AskViewModel : ViewModel() {
                 }
 
                 // Hold the analysing state until the floor is met, so the first word never
-                // arrives faster than the chart-reading the UI is claiming to do. Only the
-                // remainder is waited out: a response that already took longer than the
-                // floor proceeds immediately, so this never makes a slow answer slower.
+                // arrives faster than the chart-reading the UI is claiming to do.
                 val elapsedMs = System.currentTimeMillis() - askedAtMs
                 if (elapsedMs < timeToFirstWordFloorMs) {
                     delay(timeToFirstWordFloorMs - elapsedMs)
                 }
 
                 _askState.value = AskState.RESPONDING
-
-                // Beats arrive one at a time rather than all at once. The delay is what
-                // makes it read as someone typing instead of a page appearing; without it
-                // the split would look like arbitrary chopping. Follow-ups ride on the
-                // final beat only — three chips under every bubble would bury the answer.
-                //
-                // The pause is now derived from the beat that is *about to arrive* rather
-                // than the one that just finished, because that is the quantity a real
-                // pause correlates with: someone about to say something long takes longer
-                // to begin. See composingPauseMs.
-                beats.forEachIndexed { index, beat ->
-                    val isLast = index == beats.lastIndex
-                    appendMessage(
-                        categorySnapshot,
-                        ChatMessage(
-                            id = UUID.randomUUID().toString(),
-                            sender = AstrologerPersona.SENDER_ID,
-                            text = beat,
-                            showTypewriter = true,
-                            followUps = if (isLast) parsedFollowUps else emptyList(),
-                            readingBasis = if (isLast) parsed.basis else null,
-                        ),
-                        context
-                    )
-                    if (!isLast) {
-                        val next = beats[index + 1]
-                        val nextIsFinal = index + 1 == beats.lastIndex
-                        delay(
-                            typingDurationMs(beat) + composingPauseMs(next, nextIsFinal)
-                        )
-                    }
-                }
+                appendMessage(
+                    categorySnapshot,
+                    ChatMessage(
+                        id = UUID.randomUUID().toString(),
+                        sender = AstrologerPersona.SENDER_ID,
+                        text = answerText,
+                        showTypewriter = true,
+                        followUps = parsedFollowUps,
+                        readingBasis = parsed.basis,
+                        moves = parsed.moves,
+                        windows = parsed.windows,
+                    ),
+                    context
+                )
 
                 // The typewriter reports completion from the composable, so a user who
-                // scrolls the last bubble out of view during a long answer disposes it
-                // before it ever calls back — and the composer stays locked for the rest
-                // of the session. Releasing on a timer sized to the text is the backstop.
-                val lastBeat = beats.last()
+                // scrolls the card out of view during a long answer disposes it before it
+                // ever calls back. Releasing on a timer sized to the text is the backstop.
                 releaseJob?.cancel()
                 releaseJob = viewModelScope.launch {
-                    delay(typingDurationMs(lastBeat) + TYPEWRITER_GRACE_MS)
+                    delay(typingDurationMs(answerText) + TYPEWRITER_GRACE_MS)
                     if (_askState.value == AskState.RESPONDING) {
                         _askState.value = AskState.IDLE
                     }
@@ -874,35 +897,43 @@ class AskViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Stand-in follow-ups for when neither model returned any. Real-life questions with a
+     * concrete time frame, rotated so the same four never appear twice in a row.
+     */
     private fun generateSmartFollowUps(question: String, category: String, userProfile: UserProfile): List<String> {
         val qLower = question.lowercase()
-        val sign = userProfile.zodiacSign?.name ?: "Chart"
-        return when {
-            qLower.contains("marry") || qLower.contains("marriage") || qLower.contains("partner") || qLower.contains("love") || category.equals("Love", true) -> listOf(
-                "What is their zodiac personality?",
-                "Will it be love or arranged?",
-                "Which year is my marriage dasha?",
-                "What remedy strengthens my 7th house?"
+        val month = java.time.LocalDate.now().plusMonths(2).month
+            .getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.US)
+        val pool = when {
+            listOf("marr", "partner", "love", "crush", "ex ", "relationship", "boyfriend", "girlfriend", "husband", "wife")
+                .any(qLower::contains) || category.equals("Love", true) -> listOf(
+                "What should I say the next time we talk?",
+                "Is it better to make a move before or after $month?",
+                "If I wait for them to reach out, do I lose the chance?",
+                "Why do I overthink every message in the first weeks?",
+                "What kind of person actually makes me feel safe?",
+                "When is the right moment to ask where this is going?",
             )
-            qLower.contains("career") || qLower.contains("job") || qLower.contains("business") || qLower.contains("money") || qLower.contains("wealth") || category.equals("Career", true) -> listOf(
-                "When is my financial breakthrough?",
-                "Is business or job better for me?",
-                "Which planet drives my status?",
-                "What field brings highest wealth?"
-            )
-            qLower.contains("when") || qLower.contains("time") || qLower.contains("year") || qLower.contains("month") -> listOf(
-                "What transit activates this timing?",
-                "How should I prepare for this?",
-                "What is the biggest pitfall to avoid?",
-                "What does my $sign sign indicate?"
+            listOf("career", "job", "work", "boss", "business", "money", "salary", "promotion", "interview")
+                .any(qLower::contains) || category.equals("Career", true) -> listOf(
+                "How do I ask for more money without sounding desperate?",
+                "Should I apply now or wait until after $month?",
+                "Job or my own thing: which one fits me better this year?",
+                "Why do I undersell myself in interviews?",
+                "Which month this year is best for a big money decision?",
+                "What should I finish before I start looking elsewhere?",
             )
             else -> listOf(
-                "How does my dasha influence this?",
-                "What is the best timing to act?",
-                "What hidden lesson is in my chart?",
-                "What astrological remedy helps most?"
+                "What should I focus on for the rest of this month?",
+                "Is $month a better time to start than right now?",
+                "If I change nothing, what happens by the end of the year?",
+                "What am I avoiding that would make everything easier?",
+                "Which week is best to make a hard decision?",
+                "What do people get wrong about me at first?",
             )
         }
+        return pool.shuffled().take(MAX_FOLLOW_UPS)
     }
 }
 

@@ -101,7 +101,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
     val isProcessing = purchaseResult is PurchaseResult.InProgress
 
     // The store's price, or nothing while offerings load. Never a guessed one.
-    val storePrice = chartPackage?.product?.price?.formatted
+    val storePrice = chartPackage?.price?.formatted
     val unlockCta = PricingFormatter.ctaWithPrice("Unlock my full chart", chartPackage, null)
 
     val tc = rememberTodayColors()

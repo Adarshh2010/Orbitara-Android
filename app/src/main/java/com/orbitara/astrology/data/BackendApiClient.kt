@@ -317,6 +317,10 @@ object BackendApiClient {
                 val responseBody = response.body?.let(::readBounded)
                 val json = responseBody?.let { runCatching { JSONObject(it) }.getOrNull() }
                 json?.optJSONObject("account")?.let(::applyAccountState)
+                // A Pro daily-limit refusal carries its own count; it is newer than `account`.
+                json?.optJSONObject("proDaily")?.let {
+                    SubscriptionManager.applyProDaily(it.optInt("remaining", 0), 0L)
+                }
                 val backendError = json?.optString("error")?.takeIf { it.isNotBlank() }
 
                 when (response.code) {
@@ -573,6 +577,12 @@ object BackendApiClient {
             adsRemainingToday = json.optInt("adsRemainingToday", 0).coerceAtLeast(0)
         )
         SubscriptionManager.applyAuthoritativeState(state)
+        json.optJSONObject("proDaily")?.let { pro ->
+            SubscriptionManager.applyProDaily(
+                remaining = pro.optInt("remaining", SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS),
+                resetsAtMs = pro.optLong("resetsAtMs", 0L),
+            )
+        }
         return state
     }
 

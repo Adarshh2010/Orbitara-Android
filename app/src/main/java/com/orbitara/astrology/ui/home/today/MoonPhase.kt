@@ -260,7 +260,6 @@ fun MoonCard(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TodayEyebrow("Tonight's moon", Modifier.weight(1f))
             if (sky != null) {
-                Text("Last 7 nights", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = null,
@@ -347,8 +346,13 @@ fun MoonCard(
  */
 @Composable
 private fun MoonWindow(sky: LocalMoonSky) {
+    val c = rememberTodayColors()
     val fraction = sky.illuminatedFraction.toFloat()
-    MoonPhaseDisc(illuminatedFraction = fraction, isWaxing = sky.isWaxing, size = 104.dp)
+    if (c.isDark) {
+        MoonPhaseDisc(illuminatedFraction = fraction, isWaxing = sky.isWaxing, size = 104.dp)
+    } else {
+        EngravedMoonDisc(illuminatedFraction = fraction, isWaxing = sky.isWaxing, size = 104.dp)
+    }
 }
 
 /** Where tonight falls in the 29.5-day cycle: new → full → new. */
@@ -384,12 +388,6 @@ private fun LunarCycleTrack(ageDays: Double, modifier: Modifier = Modifier) {
             drawCircle(canvasColor, radius = 5.dp.toPx(), center = here)
             drawCircle(c.gold, radius = 4.5.dp.toPx(), center = here, style = Stroke(width = 1.4.dp.toPx()))
         }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("New", style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted)
-            Text("Full", style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted)
-            Text("New", style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted)
-        }
     }
 }
 
@@ -400,7 +398,7 @@ private fun RiseSetCell(label: String, time: LocalTime?, modifier: Modifier = Mo
         time?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) ?: "—"
     }
     Column(modifier) {
-        Text(label.uppercase(), style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.4.sp), color = c.inkMuted)
+        Text(label, style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
         Spacer(Modifier.height(4.dp))
         Text(formatted, style = TodayBody.copy(fontWeight = FontWeight.Medium), color = c.ink)
     }

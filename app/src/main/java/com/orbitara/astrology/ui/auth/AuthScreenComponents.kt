@@ -108,16 +108,8 @@ fun PremiumAuthScaffold(
     noticeMessage: String? = null,
     content: @Composable () -> Unit,
 ) {
-    val transition = rememberInfiniteTransition(label = "auth_glow")
-    val glowAlpha by transition.animateFloat(
-        initialValue = 0.24f,
-        targetValue = 0.62f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "auth_glow_alpha",
-    )
+    // A still, soft glow. No pulsing.
+    val glowAlpha = 0.3f
 
     Box(
         modifier = modifier
@@ -218,7 +210,7 @@ private fun AuthHero(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AuthPill(text = eyebrow)
+            if (eyebrow.isNotBlank()) AuthPill(text = eyebrow) else Spacer(modifier = Modifier.width(1.dp))
             if (isLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(18.dp),

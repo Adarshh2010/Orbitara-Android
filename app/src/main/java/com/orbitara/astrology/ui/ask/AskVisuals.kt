@@ -47,6 +47,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -81,6 +83,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.theme.OrbitaraAnswerBody
 import com.orbitara.astrology.theme.OrbitaraEyebrow
 import com.orbitara.astrology.theme.OrbitaraSansFamily
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
@@ -90,6 +93,8 @@ import com.orbitara.astrology.ui.components.TypewriterText
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.viewmodel.ReadingBasis
+import com.orbitara.astrology.viewmodel.ReadingWindow
+import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
@@ -134,7 +139,7 @@ internal fun rememberAskPalette(): AskPalette {
             AskPalette(
                 canvas = p.canvas,
                 ink = p.textPrimary,
-                inkSecondary = Color(0xFFB8B2A7),
+                inkSecondary = Color(0xFFCFC9BE),
                 inkMuted = p.textMuted,
                 gold = p.accentGold,
                 goldSoft = p.accentGold.copy(alpha = 0.16f),
@@ -450,14 +455,14 @@ internal fun ThinkingRitual(
                 "Opening your birth chart",
                 "Finding your Moon and rising sign",
                 "Reading your current dasha period",
-                "Checking this season's transits",
+                "Finding the dates that matter",
                 "Writing your reading",
             )
         } else {
             listOf(
                 "Reading your Sun sign",
                 "Checking today's sky",
-                "Checking this season's transits",
+                "Finding the dates that matter",
                 "Writing your reading",
             )
         }
@@ -558,7 +563,7 @@ internal fun AskUserLine(text: String, modifier: Modifier = Modifier) {
         ) {
             Text(
                 text = text,
-                style = AskSans.copy(fontSize = 15.5.sp, lineHeight = 22.sp),
+                style = AskSans.copy(fontSize = 16.sp, lineHeight = 23.sp),
                 color = a.userInk,
             )
         }
@@ -579,16 +584,20 @@ internal fun verdictSplit(text: String): Pair<String, String>? {
 }
 
 /**
- * One beat of a reading. The first beat of an answer carries the speaker mark; once typing
- * finishes, its opening sentence settles into a larger verdict line, which is the moment the
- * reader's eye lands on.
+ * The answer, as one card.
+ *
+ * While it types, the whole text streams in the reading face. When it lands, the first sentence
+ * settles into a bold verdict line, the paragraphs below it, then the dated windows ("WHEN") and
+ * the steps ("YOUR MOVE") unfold underneath. Set in DM Sans at a real Normal weight on near-white:
+ * the old thin serif at 18sp was the "text is too light" complaint.
  */
 @Composable
-internal fun AskAnswerBeat(
+internal fun AskAnswerCard(
     id: String,
     text: String,
     typing: Boolean,
-    isFirstBeat: Boolean,
+    windows: List<ReadingWindow>,
+    moves: List<String>,
     onTypingDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -596,67 +605,335 @@ internal fun AskAnswerBeat(
     val motion = LocalMotionPreferences.current
     val appear = remember { Animatable(if (motion.reduceMotion) 1f else 0f) }
     LaunchedEffect(Unit) {
-        appear.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+        appear.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
     }
-    val bodyStyle = AskSerif.copy(fontSize = 18.5.sp, lineHeight = 28.sp)
+    val bodyStyle = OrbitaraAnswerBody
+    val shape = RoundedCornerShape(24.dp)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
                 alpha = appear.value
-                translationY = (1f - appear.value) * 14.dp.toPx()
-            },
-    ) {
-        if (isFirstBeat) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OrbitMark(size = 20.dp, spinning = typing, color = a.gold)
-                Spacer(Modifier.width(9.dp))
-                Text(text = "ORBITARA", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+                translationY = (1f - appear.value) * 16.dp.toPx()
             }
-            Spacer(Modifier.height(12.dp))
-        }
-        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-            // The gold rail grows with the reading.
-            Box(
-                modifier = Modifier
-                    .padding(top = 6.dp, bottom = 4.dp, end = 14.dp)
-                    .width(1.5.dp)
-                    .fillMaxHeight()
-                    .background(
-                        Brush.verticalGradient(listOf(a.gold.copy(alpha = 0.75f), a.gold.copy(alpha = 0.05f))),
+            .clip(shape)
+            .background(a.surface)
+            .border(0.8.dp, a.hairline, shape)
+            .drawBehind {
+                // A gold light along the top edge, strongest at the left where the eye starts.
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        listOf(a.gold.copy(alpha = 0.55f), a.gold.copy(alpha = 0.0f)),
+                        endX = size.width * 0.8f,
                     ),
-            )
-            Box(modifier = Modifier.weight(1f)) {
-                Crossfade(
-                    targetState = typing,
-                    animationSpec = tween(motion.duration(420)),
-                    label = "beat_settle_$id",
-                ) { isTyping ->
-                    if (isTyping) {
-                        TypewriterText(
-                            text = text,
-                            style = bodyStyle,
+                    size = Size(size.width, 1.5.dp.toPx()),
+                )
+            }
+            .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OrbitMark(size = 18.dp, spinning = typing, color = a.gold)
+            Spacer(Modifier.width(8.dp))
+            Text(text = "ORBITARA", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+        }
+        Spacer(Modifier.height(14.dp))
+        Crossfade(
+            targetState = typing,
+            animationSpec = tween(motion.duration(380)),
+            label = "answer_settle_$id",
+        ) { isTyping ->
+            if (isTyping) {
+                TypewriterText(
+                    text = text,
+                    style = bodyStyle,
+                    color = a.ink,
+                    charDelayMs = 9L,
+                    onCompleted = onTypingDone,
+                )
+            } else {
+                val parts = remember(text) { answerParts(text) }
+                Column {
+                    parts.verdict?.let { verdict ->
+                        Text(
+                            text = verdict,
+                            style = bodyStyle.copy(fontSize = 21.sp, lineHeight = 29.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
                             color = a.ink,
-                            onCompleted = onTypingDone,
                         )
-                    } else {
-                        val split = if (isFirstBeat) remember(text) { verdictSplit(text) } else null
-                        if (split != null) {
-                            Column {
-                                Text(
-                                    text = split.first,
-                                    style = AskSerif.copy(fontSize = 23.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium),
-                                    color = a.ink,
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                Text(text = split.second, style = bodyStyle, color = a.ink)
-                            }
-                        } else {
-                            Text(text = text, style = bodyStyle, color = a.ink)
-                        }
+                        if (parts.paragraphs.isNotEmpty()) Spacer(Modifier.height(12.dp))
+                    }
+                    parts.paragraphs.forEachIndexed { i, para ->
+                        if (i > 0) Spacer(Modifier.height(12.dp))
+                        Text(text = para, style = bodyStyle, color = a.ink.copy(alpha = if (a.isDark) 0.92f else 0.9f))
                     }
                 }
+            }
+        }
+        AnimatedVisibility(
+            visible = !typing && (windows.isNotEmpty() || moves.isNotEmpty()),
+            enter = expandVertically(tween(motion.duration(420))) + fadeIn(tween(motion.duration(420))),
+        ) {
+            Column {
+                if (windows.isNotEmpty()) {
+                    Spacer(Modifier.height(20.dp))
+                    AnswerWindows(windows)
+                }
+                if (moves.isNotEmpty()) {
+                    Spacer(Modifier.height(20.dp))
+                    AnswerMoves(id, moves)
+                }
+            }
+        }
+    }
+}
+
+internal data class AnswerParts(val verdict: String?, val paragraphs: List<String>)
+
+/** First sentence as the verdict (when it is short enough to be one), the rest as paragraphs. */
+internal fun answerParts(text: String): AnswerParts {
+    val paragraphs = text.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotEmpty() }
+    if (paragraphs.isEmpty()) return AnswerParts(null, emptyList())
+    val split = verdictSplit(paragraphs.first())
+    return if (split != null) {
+        AnswerParts(split.first, listOf(split.second) + paragraphs.drop(1))
+    } else if (paragraphs.first().length <= 170 && paragraphs.size > 1) {
+        AnswerParts(paragraphs.first(), paragraphs.drop(1))
+    } else {
+        AnswerParts(null, paragraphs)
+    }
+}
+
+/** "WHEN": the real dated windows, as a short vertical timeline. */
+@Composable
+private fun AnswerWindows(windows: List<ReadingWindow>) {
+    val a = rememberAskPalette()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(text = "WHEN", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+        Spacer(Modifier.height(10.dp))
+        windows.forEachIndexed { i, w ->
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                // Rail: a dot per window, joined by a hairline.
+                Column(
+                    modifier = Modifier.width(18.dp).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(if (i == 0) a.gold else Color.Transparent)
+                            .border(1.2.dp, a.gold, CircleShape),
+                    )
+                    if (i < windows.lastIndex) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 3.dp)
+                                .width(1.dp)
+                                .weight(1f)
+                                .background(a.gold.copy(alpha = 0.35f)),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f).padding(bottom = if (i < windows.lastIndex) 14.dp else 0.dp)) {
+                    Text(
+                        text = w.dates,
+                        style = AskSans.copy(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold),
+                        color = a.ink,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = w.label,
+                        style = AskSans.copy(fontSize = 14.sp, lineHeight = 19.sp),
+                        color = a.inkSecondary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * "YOUR MOVE": the steps, each with a circle the reader can tick. Ticking is local and costs
+ * nothing, and it is the small, honest reward of the screen: the reader did the thing.
+ */
+@Composable
+private fun AnswerMoves(answerId: String, moves: List<String>) {
+    val a = rememberAskPalette()
+    val haptic = rememberHapticFeedback()
+    val done = remember(answerId) { mutableStateOf(setOf<Int>()) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = "YOUR MOVE", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+            Spacer(Modifier.weight(1f))
+            if (done.value.isNotEmpty()) {
+                Text(
+                    text = "${done.value.size} of ${moves.size} done",
+                    style = AskSans.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                    color = a.inkSecondary,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        moves.forEachIndexed { i, move ->
+            val checked = i in done.value
+            val fill by animateFloatAsState(
+                targetValue = if (checked) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
+                label = "move_check_$i",
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .pressable(haptic = null, scaleTo = 0.985f) {
+                        haptic.play(if (checked) HapticFeedbackType.Light else HapticFeedbackType.Success)
+                        done.value = if (checked) done.value - i else done.value + i
+                    }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 1.dp)
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(a.gold.copy(alpha = fill))
+                        .border(1.3.dp, a.gold.copy(alpha = 0.6f + 0.4f * fill), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (fill > 0.05f) {
+                        Icon(
+                            Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = if (a.isDark) Color(0xFF14120F) else Color.White,
+                            modifier = Modifier.size(15.dp).graphicsLayer { scaleX = fill; scaleY = fill },
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = move,
+                    style = AskSans.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
+                    color = if (checked) a.inkMuted else a.ink,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+// ───────────────────────────────────────────────────────────────────────────── plan strip
+
+/**
+ * Under the header: who you are on the plan and what is left today.
+ *  - Pro: a "Pro member" badge with its check, and "12 of 15 left today" with a segmented meter.
+ *  - Free: "2 questions left" and a quiet "Get Pro" that opens the paywall.
+ */
+@Composable
+internal fun AskPlanStrip(
+    isPremium: Boolean,
+    proLeft: Int,
+    proCap: Int,
+    freeLeft: Int,
+    onUpgrade: () -> Unit,
+    onQuestions: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val a = rememberAskPalette()
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (isPremium) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(a.gold.copy(alpha = 0.12f))
+                    .border(0.8.dp, a.gold.copy(alpha = 0.55f), RoundedCornerShape(50))
+                    .padding(start = 7.dp, end = 11.dp, top = 5.dp, bottom = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Verified, contentDescription = null, tint = a.gold, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = "Pro member",
+                    style = AskSans.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                    color = a.gold,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "$proLeft of $proCap questions left today",
+                    style = AskSans.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                    color = a.inkSecondary,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.height(5.dp))
+                QuotaMeter(left = proLeft, cap = proCap)
+            }
+        } else {
+            val animatedLeft by animateFloatAsState(freeLeft.toFloat(), tween(400), label = "free_left")
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .border(0.8.dp, a.hairline, RoundedCornerShape(50))
+                    .pressable(haptic = HapticFeedbackType.Selection, onClick = onQuestions)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = animatedLeft.toInt().toString(),
+                    style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                    color = if (freeLeft > 0) a.gold else a.inkMuted,
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = if (freeLeft == 1) "question left" else "questions left",
+                    style = AskSans.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                    color = a.inkSecondary,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "Get Pro · 15 a day",
+                style = AskSans.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                color = a.gold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .pressable(haptic = HapticFeedbackType.Light, onClick = onUpgrade)
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+/** One segment per question in the day's allowance, lit for the ones still left. */
+@Composable
+private fun QuotaMeter(left: Int, cap: Int) {
+    val a = rememberAskPalette()
+    val lit by animateFloatAsState(left.toFloat(), tween(500, easing = FastOutSlowInEasing), label = "quota_lit")
+    Canvas(modifier = Modifier.fillMaxWidth().height(4.dp)) {
+        val n = cap.coerceAtLeast(1)
+        val gap = 2.dp.toPx()
+        val w = (size.width - gap * (n - 1)) / n
+        for (i in 0 until n) {
+            val on = (lit - i).coerceIn(0f, 1f)
+            drawRoundRect(
+                color = a.ink.copy(alpha = if (a.isDark) 0.10f else 0.08f),
+                topLeft = Offset(i * (w + gap), 0f),
+                size = Size(w, size.height),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
+            )
+            if (on > 0f) {
+                drawRoundRect(
+                    color = a.gold.copy(alpha = 0.35f + 0.65f * on),
+                    topLeft = Offset(i * (w + gap), 0f),
+                    size = Size(w, size.height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
+                )
             }
         }
     }
@@ -681,7 +958,7 @@ internal fun AskAnswerActions(
         }
     }
     Row(
-        modifier = modifier.padding(start = 16.dp),
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -733,7 +1010,6 @@ internal fun AskReadingReceipt(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(a.surface)
             .border(0.8.dp, a.hairline, RoundedCornerShape(18.dp)),
@@ -836,56 +1112,80 @@ internal fun AskReadingReceipt(
 
 // ───────────────────────────────────────────────────────────────────────────── follow-ups
 
+/** The kind of door a follow-up opens, shown as a small tag on its card. */
+internal fun followUpTag(question: String, index: Int, total: Int): String {
+    val q = question.lowercase()
+    return when {
+        Regex("""\b(when|which month|what month|which week|how soon|how long|before|after|by (the )?end|20\d\d|january|february|march|april|june|july|august|september|october|november|december)\b""").containsMatchIn(q) -> "TIMING"
+        Regex("""^(if|should i|is it better|would it|what if)\b|\bor\b.*\?$""").containsMatchIn(q) -> "WHAT IF"
+        Regex("""^(why do i|why am i|what do people|who am i|what makes me|what kind of person)""").containsMatchIn(q) -> "ABOUT YOU"
+        Regex("""^(what should i|how do i|how can i|what do i|what to|how should i)""").containsMatchIn(q) -> "NEXT STEP"
+        total == 4 -> listOf("NEXT STEP", "TIMING", "WHAT IF", "ABOUT YOU")[index.coerceIn(0, 3)]
+        else -> "GO DEEPER"
+    }
+}
+
 /**
- * "Ask next": the doors out of a reading. Full-width cards, so a question can be as long as it
- * needs to be. They arrive one after another, which is what makes them feel offered, not listed.
+ * "Ask next": the doors out of a reading. Full-width cards, each tagged with the kind of door it
+ * opens, arriving one after another so they feel offered rather than listed.
  */
 @Composable
 internal fun AskFollowUpDeck(
     questions: List<String>,
     onPick: (String) -> Unit,
+    costHint: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val a = rememberAskPalette()
     val motion = LocalMotionPreferences.current
-    Column(modifier = modifier.fillMaxWidth().padding(start = 16.dp)) {
-        Text(text = "ASK NEXT", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = "ASK NEXT", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+            Spacer(Modifier.weight(1f))
+            costHint?.let {
+                Text(text = it, style = AskSans.copy(fontSize = 11.5.sp), color = a.inkMuted)
+            }
+        }
         Spacer(Modifier.height(10.dp))
         questions.forEachIndexed { index, q ->
             val appear = remember(q) { Animatable(if (motion.reduceMotion) 1f else 0f) }
             LaunchedEffect(q) {
-                delay(120L + index * 90L)
-                appear.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 300f))
+                delay(140L + index * 110L)
+                appear.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 280f))
             }
+            val tag = remember(q, index, questions.size) { followUpTag(q, index, questions.size) }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer {
                         alpha = appear.value.coerceIn(0f, 1f)
-                        translationX = (1f - appear.value) * 24.dp.toPx()
+                        translationY = (1f - appear.value) * 14.dp.toPx()
                     }
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(a.surface)
-                    .border(0.8.dp, a.hairline, RoundedCornerShape(16.dp))
-                    .pressable(haptic = HapticFeedbackType.Light, scaleTo = 0.98f) { onPick(q) }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .border(0.8.dp, a.hairline, RoundedCornerShape(18.dp))
+                    .pressable(haptic = HapticFeedbackType.Medium, scaleTo = 0.975f) { onPick(q) }
+                    .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = q,
-                    style = AskSerif.copy(fontSize = 17.sp, lineHeight = 23.sp),
-                    color = a.ink,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = tag, style = OrbitaraEyebrow.copy(fontSize = 9.sp, letterSpacing = 1.4.sp), color = a.gold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = q,
+                        style = AskSans.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
+                        color = a.ink,
+                    )
+                }
                 Spacer(Modifier.width(12.dp))
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(32.dp)
                         .clip(CircleShape)
                         .background(a.goldSoft),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.NorthEast, contentDescription = null, tint = a.gold, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.NorthEast, contentDescription = null, tint = a.gold, modifier = Modifier.size(16.dp))
                 }
             }
             Spacer(Modifier.height(8.dp))

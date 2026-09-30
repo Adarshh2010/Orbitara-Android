@@ -82,12 +82,12 @@ import com.orbitara.astrology.ui.premium.design.TermsAndPrivacySheet
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
-import com.revenuecat.purchases.Package
+import com.revenuecat.purchases.models.StoreProduct
 
-private enum class ProPlan(val productId: String, val title: String, val periodLabel: String) {
-    Annual(SubscriptionManager.PRO_ANNUAL_PRODUCT_ID, "Yearly", "year"),
-    Monthly(SubscriptionManager.PRO_MONTHLY_PRODUCT_ID, "Monthly", "month"),
-    Weekly(SubscriptionManager.PRO_WEEKLY_PRODUCT_ID, "Weekly", "week"),
+private enum class ProPlan(val productId: String, val title: String, val periodLabel: String, val periodShort: String) {
+    Annual(SubscriptionManager.PRO_ANNUAL_PRODUCT_ID, "Yearly", "year", "yr"),
+    Monthly(SubscriptionManager.PRO_MONTHLY_PRODUCT_ID, "Monthly", "month", "mo"),
+    Weekly(SubscriptionManager.PRO_WEEKLY_PRODUCT_ID, "Weekly", "week", "wk"),
 }
 
 /** Who is reading, as far as the app honestly knows. Either field may be missing. */
@@ -236,18 +236,14 @@ fun PremiumScreen(
     val activeContext = paywallContext ?: SubscriptionManager.paywallContext.value
     val pitch = remember(activeContext, reader) { pitchFor(activeContext, reader) }
     val plate = remember(reader) { reader.sunSign?.let { SkyPlate.forSign(it) } ?: SkyPlate.ORION }
-    val eyebrow = listOfNotNull("Orbitara Pro", reader.sunSign?.let { "$it Sun" }).joinToString(" · ")
 
     // Prices, straight from the store.
     val selectedPackage = packages[selectedPlan]
-    val annualPerMonth = PricingFormatter.perUnitPriceLabel(annualPackage, 12)
-    // The real monthly cost of the weekly plan, shown next to it (52 weeks / 12 months).
-    val weeklyPerMonth = PricingFormatter.weeklyPerMonthLabel(weeklyPackage)
     val annualPerWeek = PricingFormatter.perUnitPriceLabel(annualPackage, 52)
     val savingPercent = remember(annualPackage, monthlyPackage, weeklyPackage) {
         yearlySaving(annualPackage, weeklyPackage, monthlyPackage)
     }
-    val selectedPriceLabel = PricingFormatter.priceLabel(selectedPackage, " a ${selectedPlan.periodLabel}")
+    val selectedPriceLabel = selectedPackage?.price?.formatted?.let { "$it/${selectedPlan.periodLabel}" }
     val trial = trialLabel(selectedPackage)
 
     // A calm rise on open. Collapses to instant when the reader has asked for less motion.
@@ -278,8 +274,7 @@ fun PremiumScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.End,
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -293,13 +288,33 @@ fun PremiumScreen(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close",
-                        tint = c.inkSecondary,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(c.ink.copy(alpha = if (c.isDark) 0.10f else 0.06f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Close",
+                            tint = c.inkSecondary,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
                 }
+                Spacer(modifier = Modifier.weight(1f))
+                FooterLink(
+                    text = "Restore",
+                    enabled = !isProcessing,
+                    onClick = {
+                        haptic.play(HapticFeedbackType.Light)
+                        restoreRequested = true
+                        localError = "Checking Google Play for your purchases…"
+                        billing?.restorePurchases()
+                    },
+                )
+                Spacer(modifier = Modifier.width(12.dp))
             }
 
             Column(
@@ -310,7 +325,7 @@ fun PremiumScreen(
                     .padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                PaywallOrrery(heightDp = 190f)
+                PaywallOrrery(heightDp = 150f)
                 Column(
                     modifier = Modifier.graphicsLayer {
                         alpha = enter
@@ -318,8 +333,6 @@ fun PremiumScreen(
                     },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    TodayEyebrow(eyebrow)
-                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = pitch.headline,
                         style = ProHeadline,
@@ -327,62 +340,72 @@ fun PremiumScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.semantics { heading() },
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = pitch.sub,
-                        style = TodayBody.copy(fontSize = 15.sp, lineHeight = 23.sp),
+                        style = TodayBody.copy(fontSize = 16.sp, lineHeight = 23.sp),
                         color = c.inkSecondary,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(modifier = Modifier.height(18.dp))
-                    PaywallRule()
                 }
 
                 Spacer(modifier = Modifier.height(22.dp))
-
-                val visiblePlans = ProPlan.entries.filter { !offeringsLoaded || packages[it] != null }
-                if (visiblePlans.isEmpty()) {
-                    Text(
-                        text = "Plans couldn't load. Check your connection, then tap the button below to try again.",
-                        style = TodayCaption,
-                        color = c.inkMuted,
-                        textAlign = TextAlign.Center,
-                    )
-                } else {
-                    visiblePlans.forEach { plan ->
-                        val pkg = packages[plan]
-                        PaywallPlanCard(
-                            title = plan.title,
-                            price = pkg?.product?.price?.formatted,
-                            detail = when (plan) {
-                                ProPlan.Annual -> annualPerMonth?.let { "$it a month, billed once a year" } ?: "Billed once a year"
-                                ProPlan.Monthly -> "Billed every month"
-                                ProPlan.Weekly -> weeklyPerMonth?.let { "Billed every week, about $it a month" } ?: "Billed every week"
-                            },
-                            ribbon = if (plan == ProPlan.Annual) "Best value" else null,
-                            saving = if (plan == ProPlan.Annual) savingPercent?.let { "Save $it%" } else null,
-                            perWeek = if (plan == ProPlan.Annual) annualPerWeek else null,
-                            isSelected = selectedPlan == plan,
-                            enabled = !isProcessing,
-                            onClick = {
-                                selectedPlan = plan
-                                localError = null
-                            },
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(26.dp))
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    TodayEyebrow("Everything in Pro")
-                    Spacer(modifier = Modifier.height(10.dp))
-                    PaywallFeatureList(PRO_FEATURES)
-                }
-
-                Spacer(modifier = Modifier.height(32.dp))
-                FreeVsPro()
+                PaywallFeatureList(PRO_FEATURES)
                 Spacer(modifier = Modifier.height(24.dp))
+
+                Text(
+                    text = "Choose your plan",
+                    style = TodayBody.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
+                    color = c.ink,
+                    modifier = Modifier.fillMaxWidth().semantics { heading() },
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                // All three plans are always on screen. While the store answers, prices show a
+                // placeholder; if it cannot answer, a retry sits under them. A plan is never
+                // hidden, so the choice is always visible.
+                ProPlan.entries.forEach { plan ->
+                    val pkg = packages[plan]
+                    PaywallPlanCard(
+                        title = plan.title,
+                        price = pkg?.price?.formatted?.let { "$it/${plan.periodShort}" },
+                        detail = when (plan) {
+                            ProPlan.Annual -> annualPerWeek?.let { "Just $it a week, billed yearly" } ?: "Billed once a year"
+                            ProPlan.Monthly -> PricingFormatter.perUnitPriceLabel(monthlyPackage, 4)?.let { "About $it a week, billed monthly" } ?: "Billed every month"
+                            ProPlan.Weekly -> "Billed every week. Most flexible"
+                        },
+                        ribbon = if (plan == ProPlan.Annual) (savingPercent?.let { "Best value · save $it%" } ?: "Best value") else null,
+                        saving = null,
+                        perWeek = null,
+                        isSelected = selectedPlan == plan,
+                        enabled = !isProcessing,
+                        onClick = {
+                            selectedPlan = plan
+                            localError = null
+                        },
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+                if (offeringsLoaded && packages.values.all { it == null }) {
+                    Text(
+                        text = "Couldn't reach Google Play. Tap to try again.",
+                        style = TodayCaption.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                        color = c.gold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .pressable(haptic = HapticFeedbackType.Light) { billing?.refreshOfferings() }
+                            .padding(vertical = 12.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Your natal chart PDF, compatibility reports and Your 2027 are one-time purchases, sold separately.",
+                    style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp),
+                    color = c.inkMuted,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(modifier = Modifier.height(20.dp))
             }
 
             TodayHairline()
@@ -400,27 +423,18 @@ fun PremiumScreen(
                     Text(
                         text = err,
                         style = TodayCaption,
-                        color = MaterialTheme.colorScheme.error,
+                        color = c.inkSecondary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
 
-                Text(
-                    text = when {
-                        selectedPriceLabel == null ->
-                            if (offeringsLoaded) "Prices couldn't load." else "Getting prices…"
-                        trial != null -> "$trial, then $selectedPriceLabel"
-                        else -> selectedPriceLabel
-                    },
-                    style = TodayCaption.copy(fontWeight = FontWeight.Medium),
-                    color = c.ink,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-
                 PaywallCtaButton(
-                    text = if (trial != null) "Start free trial" else "Continue with ${selectedPlan.title}",
+                    text = when {
+                        trial != null -> "Start free trial"
+                        selectedPriceLabel != null -> "Continue · $selectedPriceLabel"
+                        else -> "Continue"
+                    },
                     loading = isProcessing,
                     onClick = {
                         localError = null
@@ -431,9 +445,9 @@ fun PremiumScreen(
                         )
                         if (selectedPackage == null) {
                             localError = if (offeringsLoaded) {
-                                "Prices are unavailable right now. Check connection and retry."
+                                "Google Play didn't answer. Check your connection and try again."
                             } else {
-                                "Connecting to the store. Please try again in a moment."
+                                "Getting prices from Google Play…"
                             }
                             billing?.refreshOfferings()
                         } else {
@@ -443,38 +457,24 @@ fun PremiumScreen(
                     },
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
-                PaywallAssurances(listOf("Cancel anytime", "Google Play checkout", "Renews automatically"))
-
-                Row(
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 2.dp),
-                ) {
-                    FooterLink(
-                        text = "Restore purchases",
-                        enabled = !isProcessing,
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Light)
-                            restoreRequested = true
-                            localError = "Checking Google Play for previous purchases…"
-                            billing?.restorePurchases()
-                        },
-                    )
-                    Text(
-                        text = " · ",
-                        style = TodayCaption.copy(fontSize = 12.sp),
-                        color = c.inkMuted,
-                    )
-                    FooterLink(
-                        text = "Terms & Privacy",
-                        enabled = !isProcessing,
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Light)
-                            showTerms = true
-                        },
-                    )
-                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = buildString {
+                        if (trial != null && selectedPriceLabel != null) append("$trial, then $selectedPriceLabel. ")
+                        append("Renews automatically. Cancel anytime in Google Play.")
+                    },
+                    style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp),
+                    color = c.inkMuted,
+                    textAlign = TextAlign.Center,
+                )
+                FooterLink(
+                    text = "Terms & Privacy",
+                    enabled = !isProcessing,
+                    onClick = {
+                        haptic.play(HapticFeedbackType.Light)
+                        showTerms = true
+                    },
+                )
             }
         }
 
@@ -489,13 +489,11 @@ fun PremiumScreen(
 
 /** What Pro opens, in the order people value it. Every line is true of the product today. */
 private val PRO_FEATURES = listOf(
-    PaywallFeature("☿︎", "Ask anything, as often as you like", "Love, work, money and timing, answered from your own chart. Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day."),
-    PaywallFeature("♃︎", "Deep Reading", "Longer, more careful answers that read more of your chart."),
-    PaywallFeature("☉︎", "Your whole birth chart", "Every planet and all twelve houses, each read in full."),
-    PaywallFeature("☽︎", "Today, in full", "The complete daily reading, with the career and money guides."),
-    PaywallFeature("♀︎", "Love and intimacy", "The private questions about how you love, answered for you."),
-    PaywallFeature("♄︎", "Palm, numbers and tarot", "Palm scans, your numerology and three-card spreads."),
-    PaywallFeature("♆︎", "Every sound in the sanctuary", "All the tones for focus, rest and sleep."),
+    PaywallFeature("☿︎", "${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day", "Straight answers with real dates, for love, work and money."),
+    PaywallFeature("♃︎", "Deep Reading", "Longer answers when a question really matters."),
+    PaywallFeature("☉︎", "Your full birth chart", "All planets and all twelve houses, explained simply."),
+    PaywallFeature("☽︎", "Every daily reading", "Today in full, plus your career and money guides."),
+    PaywallFeature("♀︎", "Everything else", "Love and intimacy, palm, tarot, numbers and every sound."),
 )
 
 private val ProHeadline = TextStyle(
@@ -523,101 +521,6 @@ private fun FooterLink(
     )
 }
 
-/** Free vs Pro, as typography and hairlines. Rows come from [PAYWALL_COMPARISON_FEATURES]. */
-@Composable
-private fun FreeVsPro() {
-    val c = rememberTodayColors()
-    Column(modifier = Modifier.fillMaxWidth()) {
-        TodayEyebrow("Free and Pro")
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = "What Pro opens",
-            style = TextStyle(
-                fontFamily = OrbitaraSerifFamily,
-                fontWeight = FontWeight.Normal,
-                fontSize = 26.sp,
-                lineHeight = 32.sp,
-            ),
-            color = c.ink,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = "FREE",
-                style = OrbitaraEyebrow,
-                color = c.inkMuted,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.width(72.dp),
-            )
-            Text(
-                text = "PRO",
-                style = OrbitaraEyebrow,
-                color = c.gold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.width(80.dp),
-            )
-        }
-        PAYWALL_COMPARISON_FEATURES.forEach { feature ->
-            TodayHairline()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 14.dp)
-                    .semantics(mergeDescendants = true) {},
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp)
-                ) {
-                    Text(
-                        text = feature.title,
-                        style = TodayBody.copy(fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium),
-                        color = c.ink,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = feature.description,
-                        style = TodayCaption.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
-                        color = c.inkMuted,
-                    )
-                }
-                Text(
-                    text = if (feature.isFreeSupported) feature.freeTier else "—",
-                    style = TodayCaption.copy(fontSize = 12.5.sp, lineHeight = 17.sp),
-                    color = if (feature.isFreeSupported) c.inkSecondary else c.inkMuted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.width(72.dp),
-                )
-                Text(
-                    text = feature.proTier,
-                    style = TodayCaption.copy(fontSize = 12.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold),
-                    color = c.gold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.width(80.dp),
-                )
-            }
-        }
-        TodayHairline()
-        Spacer(modifier = Modifier.height(14.dp))
-        Text(
-            text = "Unlimited questions follow a fair-use limit of " +
-                "${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day. " +
-                "Your natal chart PDF, compatibility reports and Your 2027 are bought separately.",
-            style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp),
-            color = c.inkMuted,
-        )
-    }
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  Personal copy
 // ─────────────────────────────────────────────────────────────────────────────
@@ -643,7 +546,7 @@ private fun pitchFor(context: PaywallContext, reader: ReaderIdentity): ProPitch 
     return when (context) {
         PaywallContext.AskLimit -> ProPitch(
             headline = if (name != null) "Keep asking, $name." else "Keep asking.",
-            sub = "Whatever is on your mind, Pro answers it. And the question after that.",
+            sub = "Pro gives you 15 questions every day, with real dates and clear next steps.",
         )
         is PaywallContext.FeatureGate -> featurePitch(context.feature, reader)
         is PaywallContext.StreakRisk ->
@@ -669,7 +572,7 @@ private fun pitchFor(context: PaywallContext, reader: ReaderIdentity): ProPitch 
         )
         is PaywallContext.DestinyBlueprint -> context.house?.let { housePitch(it) } ?: ProPitch(
             headline = if (name != null) "$name, your chart is ready." else "Your chart is ready.",
-            sub = "Pro opens all of it: every planet and all twelve houses, every question you want to ask, and Deep Reading when you want more.",
+            sub = "Pro opens all of it: every planet, all twelve houses, 15 questions a day and Deep Reading.",
         )
         else -> genericPitch(name)
     }
@@ -677,7 +580,7 @@ private fun pitchFor(context: PaywallContext, reader: ReaderIdentity): ProPitch 
 
 private fun genericPitch(name: String?): ProPitch = ProPitch(
     headline = if (name != null) "$name, there's more in your chart." else "There's more in your chart.",
-    sub = "Ask as much as you like, read all twelve houses, and go deeper whenever you want.",
+    sub = "15 questions a day, your whole chart, and deeper answers whenever you want them.",
 )
 
 private fun housePitch(house: Int): ProPitch =
@@ -753,13 +656,13 @@ private fun featurePitch(feature: String, reader: ReaderIdentity): ProPitch {
  * weekly price is not available. Null when either price is missing, the currencies differ,
  * or yearly is not actually cheaper; the badge is then hidden rather than invented.
  */
-private fun yearlySaving(yearly: Package?, weekly: Package?, monthly: Package?): Int? {
-    val y = yearly?.product?.price ?: return null
-    val w = weekly?.product?.price
+private fun yearlySaving(yearly: StoreProduct?, weekly: StoreProduct?, monthly: StoreProduct?): Int? {
+    val y = yearly?.price ?: return null
+    val w = weekly?.price
     if (w != null) {
         percentSaved(y.amountMicros, w.amountMicros * 52, y.currencyCode == w.currencyCode)?.let { return it }
     }
-    val m = monthly?.product?.price ?: return null
+    val m = monthly?.price ?: return null
     return percentSaved(y.amountMicros, m.amountMicros * 12, y.currencyCode == m.currencyCode)
 }
 
@@ -776,8 +679,8 @@ private fun percentSaved(yearlyMicros: Long, comparedMicros: Long, sameCurrency:
  * never carries a free phase, so this mirrors that choice rather than reading the default
  * offer: advertising a trial the checkout will not apply would be a false promise.
  */
-private fun trialLabel(pkg: Package?): String? {
-    val product = pkg?.product ?: return null
+private fun trialLabel(pkg: StoreProduct?): String? {
+    val product = pkg ?: return null
     val option = product.subscriptionOptions?.basePlan ?: product.defaultOption
     val free = option?.freePhase ?: return null
     val period = free.billingPeriod

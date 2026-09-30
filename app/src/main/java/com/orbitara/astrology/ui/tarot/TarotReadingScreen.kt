@@ -209,9 +209,9 @@ fun TarotReadingScreen(
                         rotation = rotation,
                         positionLabel = when {
                             spreadType == "daily" -> null
-                            index == 0 -> "PAST"
-                            index == 1 -> "PRESENT"
-                            else -> "FUTURE"
+                            index == 0 -> "Past"
+                            index == 1 -> "Present"
+                            else -> "Future"
                         },
                         onClick = {
                             if (index < flippedStates.size && !flippedStates[index]) {
@@ -336,9 +336,9 @@ fun PremiumTarotCard(
         // Position label (Past / Present / Future)
         if (positionLabel != null) {
             Text(
-                text = positionLabel.uppercase(),
-                style = OrbitaraEyebrow,
-                color = OrbitaraTheme.colors.accentGold,
+                text = positionLabel,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                color = OrbitaraTheme.colors.textSecondary,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
@@ -418,33 +418,33 @@ private fun CardFrontFace(
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Roman numeral
-            Text(
-                text = if (card.type == TarotType.MAJOR) toRoman(card.number) else card.number.toString(),
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.accentGold,
-                letterSpacing = if (isCompact) 1.sp else 2.sp,
-                fontSize = if (isCompact) 8.5.sp else 12.sp,
-                fontWeight = FontWeight.Light,
-                maxLines = 1
-            )
+            if (!isCompact) {
+                // Card number
+                Text(
+                    text = if (card.type == TarotType.MAJOR) toRoman(card.number) else card.number.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.accentGold,
+                    letterSpacing = 2.sp,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Light,
+                    maxLines = 1
+                )
 
-            Spacer(modifier = Modifier.height(if (isCompact) 2.dp else 4.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
-            // Golden divider
-            Box(
-                modifier = Modifier
-                    .width(if (isCompact) 16.dp else 24.dp)
-                    .height(0.5.dp)
-                    .background(palette.accentGold.copy(alpha = 0.5f))
-            )
+                Box(
+                    modifier = Modifier
+                        .width(24.dp)
+                        .height(0.5.dp)
+                        .background(palette.accentGold.copy(alpha = 0.5f))
+                )
+            }
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // Card sigil — Esoteric gold-leaf archetype artwork
             TarotCardArtwork(
                 card = card,
-                size = if (isCompact) 36.dp else 64.dp,
+                size = if (isCompact) 40.dp else 64.dp,
                 modifier = Modifier.padding(vertical = if (isCompact) 2.dp else 4.dp)
             )
 
@@ -452,20 +452,20 @@ private fun CardFrontFace(
 
             // Card name
             Text(
-                text = card.name.uppercase(),
+                text = card.name,
                 style = if (isCompact) {
                     MaterialTheme.typography.labelSmall.copy(
                         fontFamily = OrbitaraSerifFamily,
-                        fontSize = 9.sp,
-                        lineHeight = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.4.sp
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.sp
                     )
                 } else {
                     MaterialTheme.typography.serifHeadline.copy(
                         fontSize = 18.sp,
                         lineHeight = 22.sp,
-                        letterSpacing = 0.8.sp
+                        letterSpacing = 0.sp
                     )
                 },
                 color = palette.textPrimary,
@@ -474,19 +474,21 @@ private fun CardFrontFace(
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(modifier = Modifier.height(if (isCompact) 2.dp else 4.dp))
+            if (!isCompact) {
+                Spacer(modifier = Modifier.height(4.dp))
 
-            // Short meaning
-            Text(
-                text = card.shortMeaning,
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.textSecondary,
-                textAlign = TextAlign.Center,
-                lineHeight = if (isCompact) 9.5.sp else 14.sp,
-                maxLines = if (isCompact) 1 else 2,
-                fontSize = if (isCompact) 7.5.sp else 10.sp,
-                overflow = TextOverflow.Ellipsis
-            )
+                // Short meaning
+                Text(
+                    text = card.shortMeaning,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textSecondary,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 16.sp,
+                    maxLines = 2,
+                    fontSize = 12.sp,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

@@ -144,26 +144,13 @@ fun TarotReadingSections(
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (section.label != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = section.label.uppercase(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = c.gold,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 1.4.sp,
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(0.8.dp)
-                                    .background(c.hairline),
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = section.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = c.ink,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
                     }
                     if (section.title != null) {
                         Text(

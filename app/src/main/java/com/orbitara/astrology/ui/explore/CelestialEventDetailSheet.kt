@@ -120,7 +120,11 @@ fun CelestialEventDetailSheet(
                     event.isUpcoming -> event.statusLabel.lowercase().replaceFirstChar { it.uppercase() }
                     else -> "Past"
                 }
-                TodayEyebrow(text = "${event.type.label} · $status")
+                Text(
+                    text = "${event.type.label} · $status",
+                    style = TodayCaption.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                    color = c.inkSecondary,
+                )
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = event.title,
@@ -146,7 +150,11 @@ fun CelestialEventDetailSheet(
                 TodayHairline()
                 Spacer(modifier = Modifier.height(20.dp))
 
-                TodayEyebrow(text = "What's happening", color = c.inkMuted)
+                Text(
+                    text = "What's happening",
+                    style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+                    color = c.ink,
+                )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = event.description,
@@ -156,7 +164,11 @@ fun CelestialEventDetailSheet(
 
                 if (event.impact.isNotBlank()) {
                     Spacer(modifier = Modifier.height(24.dp))
-                    TodayEyebrow(text = "In astrology", color = c.inkMuted)
+                    Text(
+                        text = "In astrology",
+                        style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+                        color = c.ink,
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = event.impact,

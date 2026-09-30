@@ -410,13 +410,13 @@ fun MoonPhaseComponent(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = LabelPrimary,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 9.sp
+                                    fontSize = 12.sp
                                 )
                                 Text(
                                     text = item.moonSign.take(3),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = LabelTertiary,
-                                    fontSize = 9.sp
+                                    fontSize = 12.sp
                                 )
                             }
                         }

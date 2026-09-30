@@ -60,6 +60,7 @@ fun SetPartnerScreen(
     val month = monthText.toIntOrNull() ?: 0
 
     val heartPink = Color(0xFFFF2D55)
+    val destructiveRed = if (isDark) Color(0xFFFF453A) else Color(0xFFFF3B30)
 
     Box(
         modifier = Modifier
@@ -109,7 +110,7 @@ fun SetPartnerScreen(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = "Who holds your heart?",
+                    text = "Who's on your mind?",
                     style = MaterialTheme.typography.headlineMedium,
                     color = LabelPrimary,
                     fontWeight = FontWeight.Bold,
@@ -123,7 +124,7 @@ fun SetPartnerScreen(
                     text = if (existingPartner != null)
                         "Together with ${existingPartner.name}. Update their details or change your person anytime."
                     else
-                        "Add their birth details to unlock synastry aspects, planetary harmony, and ask questions about your bond.",
+                        "Add their birthday to see how your charts get along and ask about the two of you.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = LabelSecondary,
                     textAlign = TextAlign.Center,
@@ -137,7 +138,7 @@ fun SetPartnerScreen(
                 // iOS Inset Grouped Section for Form
                 IosGroupedSection(
                     headerText = "PARTNER DETAILS",
-                    footerText = "An accurate birth date is essential to compute true mutual placements, Moon signs, and relationship timing."
+                    footerText = "We need their birthday to compare your charts."
                 ) {
                     // Row 1: Name Field
                     Row(
@@ -329,21 +330,21 @@ fun SetPartnerScreen(
                             .fillMaxWidth()
                             .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 8.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFFF453A).copy(alpha = 0.12f))
+                            .background(destructiveRed.copy(alpha = 0.12f))
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Info,
                             contentDescription = null,
-                            tint = Color(0xFFFF453A),
+                            tint = destructiveRed,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = errorMessage,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFFF453A),
+                            color = destructiveRed,
                             fontSize = 12.5.sp
                         )
                     }
@@ -358,7 +359,7 @@ fun SetPartnerScreen(
                         .padding(horizontal = CosmicSpacing.Medium.dp)
                 ) {
                     GoldenButton(
-                        text = if (existingPartner != null) "Update My Person" else "Lock In My Person",
+                        text = "Save",
                         onClick = {
                             if (name.isBlank()) {
                                 errorMessage = "Please enter their name"
@@ -410,7 +411,7 @@ fun SetPartnerScreen(
                                 Text(
                                     text = "Remove ${existingPartner.name}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = Color(0xFFFF453A),
+                                    color = destructiveRed,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 15.sp
                                 )

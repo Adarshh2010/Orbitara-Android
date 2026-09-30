@@ -93,8 +93,6 @@ fun TarotScreen(
 
             Spacer(modifier = Modifier.height(36.dp))
 
-            TodayEyebrow(text = "Tarot")
-            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = "Draw from the full deck",
                 style = MaterialTheme.typography.serifDisplayMedium,
@@ -111,12 +109,11 @@ fun TarotScreen(
             TodayHairline()
 
             TarotSpreadRow(
-                eyebrow = "Daily \u00B7 Free",
                 title = "Card of the day",
                 body = if (canDrawDaily) {
-                    "One card each day. Tap to draw today\u2019s."
+                    "Free \u00B7 One card each day. Tap to draw today\u2019s."
                 } else {
-                    "You\u2019ve drawn today\u2019s card. Tap to read it again."
+                    "Free \u00B7 You\u2019ve drawn today\u2019s card. Tap to read it again."
                 },
                 cardCount = 1,
                 onClick = { onNavigateToReading("daily") },
@@ -125,9 +122,8 @@ fun TarotScreen(
             TodayHairline()
 
             TarotSpreadRow(
-                eyebrow = if (isPremium) "Three cards" else "Three cards \u00B7 Pro",
                 title = "Past, present, future",
-                body = "Three cards, each read in its place.",
+                body = if (isPremium) "Three cards, each read in its place." else "Pro \u00B7 Three cards, each read in its place.",
                 cardCount = 3,
                 onClick = {
                     if (isPremium) {
@@ -148,7 +144,6 @@ fun TarotScreen(
 /** One spread on the landing page: a quiet row between hairlines, not a boxed card. */
 @Composable
 private fun TarotSpreadRow(
-    eyebrow: String,
     title: String,
     body: String,
     cardCount: Int,
@@ -180,8 +175,6 @@ private fun TarotSpreadRow(
         Spacer(modifier = Modifier.width(16.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            TodayEyebrow(text = eyebrow)
-            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.serifHeadline,

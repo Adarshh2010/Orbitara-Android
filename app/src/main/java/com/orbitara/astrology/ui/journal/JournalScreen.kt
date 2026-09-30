@@ -130,8 +130,6 @@ fun JournalScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        TodayEyebrow(text = "Wellness")
-                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Journal",
                             style = TextStyle(

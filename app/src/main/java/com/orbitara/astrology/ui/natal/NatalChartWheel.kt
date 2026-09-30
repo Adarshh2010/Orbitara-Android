@@ -289,7 +289,7 @@ fun NatalChartExplorer(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                TodayEyebrow(text = "Your placements")
+                Text(text = "Your placements", style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold), color = c.ink)
                 Spacer(modifier = Modifier.weight(1f))
                 if (!unlocked) {
                     Text(
@@ -428,7 +428,7 @@ private fun LegendSwatch(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(modifier = Modifier.width(14.dp).height(2.dp).background(color))
         Spacer(modifier = Modifier.width(6.dp))
-        Text(text = label, style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted)
+        Text(text = label, style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
     }
 }
 
@@ -486,7 +486,7 @@ private fun PlacementRow(
             ) {
                 Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.gold, modifier = Modifier.size(11.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(text = "Pro", style = TodayCaption.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), color = c.gold)
+                Text(text = "Pro", style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = c.gold)
             }
         } else {
             Text(text = "Read", style = TodayCaption.copy(fontSize = 12.sp), color = c.gold)
@@ -592,7 +592,7 @@ internal fun LockedPlacementSheet(
             )
         }
         Column(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
-            TodayEyebrow(text = "The full reading")
+            Text(text = "The full reading", style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold), color = c.ink)
             Spacer(modifier = Modifier.height(10.dp))
             whatYouGet.forEach { item ->
                 Row(modifier = Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {

@@ -47,29 +47,114 @@ data class DailyMoonTrajectory(
     val ritualAction: String
 )
 
-fun getWeekLunarTrajectory(today: LocalDate = LocalDate.now()): List<DailyMoonTrajectory> {
-    val signs = listOf("Capricorn", "Aquarius", "Pisces", "Aries", "Taurus", "Gemini", "Cancer")
-    val intentions = listOf(
-        "Ground practical goals",
-        "Broaden collective vision",
-        "Meditate & dream deeply",
-        "Ignite fresh initiative",
-        "Anchor sensual stability",
-        "Explore curious ideas",
-        "Nurture emotional bonds"
+private val WesternSigns = listOf(
+    "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
+    "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
+)
+
+/** One short, plain suggestion per Moon sign (Aries first). */
+private val SignIntentions = listOf(
+    "Start something new",
+    "Slow down and steady yourself",
+    "Talk it through, stay curious",
+    "Look after the people close to you",
+    "Do something that makes you feel seen",
+    "Tidy up and get practical",
+    "Find balance with others",
+    "Go deeper, be honest with yourself",
+    "Think big, plan ahead",
+    "Focus on long-term goals",
+    "Connect with friends and ideas",
+    "Rest, reflect and dream",
+)
+
+/** Moon's elongation from the Sun (0 = new, 180 = full) at a Julian day, from the app's ephemeris. */
+private fun moonElongationAt(jd: Double): Double =
+    com.orbitara.astrology.data.LocalMoon.elongationDeg(jd)
+
+private fun westernMoonSignAt(jd: Double): String {
+    val lon = com.orbitara.astrology.data.PlanetaryTransitEngine.norm360(
+        com.orbitara.astrology.data.PlanetaryTransitEngine.moonLongitude(jd)
     )
+    return WesternSigns[kotlin.math.floor(lon / 30.0).toInt().coerceIn(0, 11)]
+}
+
+private fun jdAt(date: LocalDate, zone: java.time.ZoneId, hour: Int = 12): Double =
+    com.orbitara.astrology.data.PlanetaryTransitEngine.julianDay(
+        date.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+    )
+
+/**
+ * The next seven days of the Moon, computed from the ephemeris at local noon each day:
+ * the real sign, the real illuminated fraction and the real phase.
+ */
+fun getWeekLunarTrajectory(today: LocalDate = LocalDate.now()): List<DailyMoonTrajectory> {
+    val zone = java.time.ZoneId.systemDefault()
     return (0 until 7).map { offset ->
         val date = today.plusDays(offset.toLong())
-        val signIndex = (date.dayOfYear / 2.3).toInt() % signs.size
+        val jd = jdAt(date, zone)
+        val elongation = moonElongationAt(jd)
+        val fraction = (1.0 - kotlin.math.cos(Math.toRadians(elongation))) / 2.0
+        val sign = westernMoonSignAt(jd)
+        val symbol = when {
+            elongation < 11.25 || elongation >= 348.75 -> "●"
+            elongation in 168.75..191.25 -> "◯"
+            elongation < 180.0 -> "☽"
+            else -> "☾"
+        }
         DailyMoonTrajectory(
             date = date,
-            dayOfWeek = if (offset == 0) "Today" else date.dayOfWeek.name.take(3),
-            phaseSymbol = if (offset < 4) "☽" else if (offset == 4) "◯" else "☾",
-            moonSign = signs[signIndex],
-            illuminationPercent = (88 + offset * 3).coerceAtMost(100),
-            ritualAction = intentions[signIndex]
+            dayOfWeek = if (offset == 0) "Today"
+                else date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH),
+            phaseSymbol = symbol,
+            moonSign = sign,
+            illuminationPercent = Math.round(fraction * 100.0).toInt().coerceIn(0, 100),
+            ritualAction = SignIntentions[WesternSigns.indexOf(sign).coerceIn(0, 11)]
         )
     }
+}
+
+/**
+ * The next four principal phases (new, first quarter, full, last quarter), found by scanning
+ * the ephemeris hour by hour for the moment the Moon's elongation crosses 0/90/180/270°.
+ */
+private fun computeUpcomingLunations(today: LocalDate, formatter: DateTimeFormatter): List<LunarPhaseEvent> {
+    val zone = java.time.ZoneId.systemDefault()
+    val targets = listOf(
+        Triple(0.0, "New Moon", "A good time to set intentions"),
+        Triple(90.0, "First Quarter", "Take action on what you started"),
+        Triple(180.0, "Full Moon", "Things come to light; take stock"),
+        Triple(270.0, "Last Quarter", "Let go of what isn't working"),
+    )
+    val startMs = today.atStartOfDay(zone).toInstant().toEpochMilli()
+    val hourMs = 3_600_000L
+    val events = mutableListOf<Pair<Long, LunarPhaseEvent>>()
+    var prevElong = moonElongationAt(com.orbitara.astrology.data.PlanetaryTransitEngine.julianDay(startMs))
+    var h = 1
+    while (h <= 24 * 35 && events.size < 4) {
+        val ms = startMs + h * hourMs
+        val elong = moonElongationAt(com.orbitara.astrology.data.PlanetaryTransitEngine.julianDay(ms))
+        for ((target, name, theme) in targets) {
+            val before = com.orbitara.astrology.data.PlanetaryTransitEngine.norm360(prevElong - target)
+            val after = com.orbitara.astrology.data.PlanetaryTransitEngine.norm360(elong - target)
+            // Elongation only increases, so a crossing shows as a wrap from just under 360 to just over 0.
+            if (before > 300.0 && after < 60.0) {
+                val date = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+                val jd = com.orbitara.astrology.data.PlanetaryTransitEngine.julianDay(ms)
+                events += ms to LunarPhaseEvent(
+                    phaseName = name,
+                    dateString = date.format(formatter),
+                    daysAway = java.time.temporal.ChronoUnit.DAYS.between(today, date).toInt(),
+                    illumination = when (target) { 0.0 -> 0; 180.0 -> 100; else -> 50 },
+                    astrologicalSign = westernMoonSignAt(jd),
+                    spiritualTheme = theme,
+                )
+            }
+        }
+        prevElong = elong
+        h++
+    }
+    return events.sortedBy { it.first }.map { it.second }.take(4)
 }
 
 /**
@@ -89,12 +174,7 @@ fun LunarCalendarSheet(
 
     // Next 4 Major Lunations
     val upcomingLunations = remember(today) {
-        listOf(
-            LunarPhaseEvent("Full Moon", today.plusDays(4).format(formatter), 4, 100, "Pisces", "Harvest, Illumination & Intuition Peak"),
-            LunarPhaseEvent("Last Quarter", today.plusDays(11).format(formatter), 11, 50, "Gemini", "Release, Integration & Introspection"),
-            LunarPhaseEvent("New Moon", today.plusDays(19).format(formatter), 19, 0, "Virgo", "Sowing Intentions & Fresh Cosmic Slate"),
-            LunarPhaseEvent("First Quarter", today.plusDays(26).format(formatter), 26, 50, "Sagittarius", "Action, Overcoming Hurdles & Momentum")
-        )
+        computeUpcomingLunations(today, formatter)
     }
 
     // 7-Day Day-by-Day Moon Path
@@ -135,7 +215,7 @@ fun LunarCalendarSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "LUNAR HORIZON",
+                        text = "Moon calendar",
                         style = OrbitaraEyebrow,
                         color = AccentGold,
                         letterSpacing = 1.6.sp
@@ -152,60 +232,25 @@ fun LunarCalendarSheet(
 
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Upcoming Lunations & Trajectory",
+                text = "The Moon this month",
                 style = MaterialTheme.typography.titleLarge,
                 color = LabelPrimary,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Align your intentions with the celestial breathing of the Moon.",
+                text = "Phases and signs are calculated for your time zone.",
                 style = MaterialTheme.typography.bodySmall,
                 color = LabelSecondary
             )
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Void-of-Course Advisory Pill
-            Surface(
-                color = CardBackground,
-                shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(0.6.dp, AccentGold.copy(alpha = 0.35f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Schedule,
-                        contentDescription = null,
-                        tint = AccentGold,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = "NEXT VOID-OF-COURSE MOON",
-                            style = OrbitaraEyebrow,
-                            color = AccentGold,
-                            fontSize = 10.sp
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Tomorrow 14:20 – 18:45 UTC · Sacred pause. Ideal for meditation, journaling, and rest.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LabelSecondary,
-                            lineHeight = 17.sp
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
+            // No void-of-course section: the app has no void-of-course calculation, and a
+            // made-up time window would be fabricated data.
 
             Text(
-                text = "MAJOR LUNAR GATES",
+                text = "Coming up",
                 style = OrbitaraEyebrow,
                 color = LabelTertiary,
                 fontSize = 11.sp
@@ -248,7 +293,7 @@ fun LunarCalendarSheet(
                                     text = event.spiritualTheme,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = LabelSecondary,
-                                    fontSize = 11.sp
+                                    fontSize = 12.sp
                                 )
                             }
 
@@ -260,10 +305,14 @@ fun LunarCalendarSheet(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "${event.daysAway} days away",
+                                    text = when (event.daysAway) {
+                                        0 -> "Today"
+                                        1 -> "Tomorrow"
+                                        else -> "${event.daysAway} days away"
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = LabelTertiary,
-                                    fontSize = 10.sp
+                                    fontSize = 12.sp
                                 )
                             }
                         }
@@ -274,7 +323,7 @@ fun LunarCalendarSheet(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "7-DAY MOON TRAJECTORY",
+                text = "The next 7 days",
                 style = OrbitaraEyebrow,
                 color = LabelTertiary,
                 fontSize = 11.sp
@@ -313,7 +362,7 @@ fun LunarCalendarSheet(
                                 text = item.ritualAction,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = LabelTertiary,
-                                fontSize = 10.sp
+                                fontSize = 12.sp
                             )
                         }
                         Text(

@@ -658,7 +658,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                             ) {
                                 Text(
                                     text = "READ FROM YOUR 2027 SKY",
-                                    style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
+                                    style = OrbitaraEyebrow.copy(fontSize = 11.sp, letterSpacing = 1.3.sp),
                                     color = tc.gold,
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))

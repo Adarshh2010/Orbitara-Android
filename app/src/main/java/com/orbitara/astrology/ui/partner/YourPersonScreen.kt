@@ -405,8 +405,6 @@ private fun EditBody(
 ) {
     val fieldStyle = TodayBody.copy(fontSize = 22.sp, lineHeight = 30.sp, fontFamily = OrbitaraSerifFamily)
 
-    TodayEyebrow("Your person")
-    Spacer(Modifier.height(14.dp))
     Text(
         text = if (isChange) "Who is it now?" else "Who's on your mind?",
         style = SerifHeadline,
@@ -512,8 +510,6 @@ private fun SavedBody(
     extraChanges: Int,
     nextFree: Long?,
 ) {
-    TodayEyebrow("Your person")
-    Spacer(Modifier.height(14.dp))
     Text(
         text = person.name,
         style = SerifHeadline.copy(fontSize = 48.sp, lineHeight = 54.sp),
@@ -611,7 +607,7 @@ private fun ChangeConfirmDialog(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "Are you sure you want to change your soulmate?",
+                text = "Change your person?",
                 style = SerifHeadline.copy(fontSize = 26.sp, lineHeight = 32.sp),
                 color = c.ink,
                 textAlign = TextAlign.Center,

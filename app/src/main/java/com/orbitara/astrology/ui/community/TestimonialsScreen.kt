@@ -84,15 +84,6 @@ fun TestimonialsScreen(
             if (onContinue != null) {
                 // Clear the top Onboarding progress bar (height ~52.dp below status bar)
                 Spacer(modifier = Modifier.height(58.dp))
-                Text(
-                    text = "WHY ORBITARA",
-                    style = OrbitaraEyebrow,
-                    color = AccentGold.copy(alpha = 0.85f),
-                    fontSize = 10.sp,
-                    letterSpacing = 1.4.sp,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
             } else {
                 // ── Top Navigation Bar for Standalone invocation ──
                 Row(
@@ -115,16 +106,6 @@ fun TestimonialsScreen(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    Text(
-                        text = "WHY ORBITARA",
-                        style = OrbitaraEyebrow,
-                        color = AccentGold.copy(alpha = 0.85f),
-                        fontSize = 10.sp,
-                        letterSpacing = 1.4.sp
-                    )
 
                     Spacer(modifier = Modifier.weight(1f))
 
@@ -203,7 +184,7 @@ fun TestimonialsScreen(
 
             // ── Primary Action Button ──
             CinematicContinueButton(
-                text = if (onContinue != null) "See what the stars say about me" else "Explore my chart",
+                text = if (onContinue != null) "Show my chart" else "Explore my chart",
                 onClick = {
                     haptic.play(HapticFeedbackType.Selection)
                     if (onContinue != null) onContinue() else onUnlockPro()
@@ -225,10 +206,10 @@ fun TestimonialsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Why Orbitara understands you better than generic horoscopes",
+                    text = "How Orbitara is different",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelTertiary,
-                    fontSize = 11.sp
+                    fontSize = 13.sp
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(

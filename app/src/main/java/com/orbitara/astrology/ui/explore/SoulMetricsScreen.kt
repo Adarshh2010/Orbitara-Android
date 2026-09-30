@@ -119,8 +119,6 @@ fun SoulMetricsScreen(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            Text(text = "READINGS", style = OrbitaraEyebrow, color = c.gold)
-            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "Numerology",
                 style = TextStyle(
@@ -218,7 +216,11 @@ private fun NumberSection(result: NumberResult) {
             .fillMaxWidth()
             .padding(vertical = 22.dp)
     ) {
-        Text(text = result.label.uppercase(), style = OrbitaraEyebrow, color = c.gold)
+        Text(
+            text = result.label.lowercase().replaceFirstChar { it.uppercase() } + " number",
+            style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+            color = c.ink,
+        )
         Spacer(modifier = Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(

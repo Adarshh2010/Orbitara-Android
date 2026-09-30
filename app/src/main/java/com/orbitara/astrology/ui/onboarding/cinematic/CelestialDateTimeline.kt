@@ -162,19 +162,20 @@ fun CelestialDateTimeline(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "YOUR DATE OF BIRTH",
+                text = "Date of birth",
                 style = MaterialTheme.typography.labelSmall,
                 color = AccentGold,
-                letterSpacing = 1.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
             )
-            Text(
-                text = if (complete) "Set" else "Swipe or tap to set",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (complete) AccentGold.copy(alpha = 0.9f) else LabelTertiary,
-                fontSize = 11.sp,
-            )
+            if (!complete) {
+                Text(
+                    text = "Swipe or tap to set",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelSecondary,
+                    fontSize = 12.sp,
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -187,7 +188,7 @@ fun CelestialDateTimeline(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TimelineScrollColumn(
-                label = "MONTH",
+                label = "Month",
                 valueText = if (monthSet) MONTH_ABBR[month - 1] else "—",
                 onIncrement = {
                     haptic.play(HapticFeedbackType.Selection)
@@ -209,7 +210,7 @@ fun CelestialDateTimeline(
             )
 
             TimelineScrollColumn(
-                label = "DAY",
+                label = "Day",
                 valueText = if (daySet) String.format(Locale.US, "%02d", day) else "—",
                 onIncrement = {
                     haptic.play(HapticFeedbackType.Selection)
@@ -233,7 +234,7 @@ fun CelestialDateTimeline(
             )
 
             TimelineScrollColumn(
-                label = "YEAR",
+                label = "Year",
                 valueText = yearValue?.toString() ?: "—",
                 onIncrement = {
                     haptic.play(HapticFeedbackType.Selection)
@@ -250,19 +251,21 @@ fun CelestialDateTimeline(
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        if (complete) {
+            Spacer(modifier = Modifier.height(10.dp))
 
-        Text(
-            text = if (complete) "${MONTH_NAMES[month - 1]} $day, $yearValue" else "Swipe up or down on each column",
-            style = MaterialTheme.typography.bodySmall,
-            color = LabelSecondary,
-            fontSize = 13.sp,
-        )
+            Text(
+                text = "${MONTH_NAMES[month - 1]} $day, $yearValue",
+                style = MaterialTheme.typography.bodySmall,
+                color = LabelSecondary,
+                fontSize = 13.sp,
+            )
+        }
     }
 }
 
 /** Same bounds the previous year list offered. */
-private const val MIN_YEAR = 1950
+private const val MIN_YEAR = 1920
 private const val MAX_YEAR = 2013
 
 /** Where the year wheel starts when first touched: mid-range, so either direction is short. */
@@ -311,9 +314,8 @@ private fun TimelineScrollColumn(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = LabelTertiary,
-            fontSize = 10.sp,
-            letterSpacing = 1.sp,
+            color = LabelSecondary,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
         )
 

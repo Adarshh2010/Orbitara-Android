@@ -358,7 +358,7 @@ async function getAccountState(uid, timezoneOffsetHeader) {
   const db = getFirestore();
   const userRef = db.collection('users').doc(uid);
   
-  return db.runTransaction(async (transaction) => {
+  const state = await db.runTransaction(async (transaction) => {
     let data = await initializeUserDocSafe(transaction, userRef);
     if (!data.isPremium) {
       data = await grantDailyFreeQuestionSafe(transaction, userRef, data, timezoneOffsetHeader);
@@ -369,6 +369,34 @@ async function getAccountState(uid, timezoneOffsetHeader) {
 
     return { ...rest, questions, adsRemainingToday: 0 };
   });
+  if (state.isPremium === true) state.proDaily = await readProDaily(uid);
+  return state;
+}
+
+/**
+ * Today's Pro question count, for the "N of 15 left today" line. Read from the same
+ * UTC-day counter /ask consumes, so the number shown is the number enforced.
+ */
+async function readProDaily(uid) {
+  const { PRO_DAILY_QUESTION_CAP, PRO_DAILY_DEEP_QUESTIONS } = require('../pricing');
+  let used = 0;
+  try {
+    const doc = await getFirestore().collection('users').doc(uid)
+      .collection('daily_limits').doc(utcDateId()).get();
+    used = doc.exists ? Math.max(0, Number(doc.data().aiCount) || 0) : 0;
+  } catch (_) {
+    used = 0;
+  }
+  const cap = PRO_DAILY_QUESTION_CAP;
+  const now = new Date();
+  const reset = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  return {
+    cap,
+    used: Math.min(used, cap),
+    remaining: Math.max(0, cap - used),
+    deepRemaining: Math.max(0, PRO_DAILY_DEEP_QUESTIONS - used),
+    resetsAtMs: reset,
+  };
 }
 
 module.exports = {
@@ -378,6 +406,7 @@ module.exports = {
   readLedgerResponse,
   grantQuestions,
   getAccountState,
+  readProDaily,
   initializeUserDocSafe,
   resolveTodayDate
 };

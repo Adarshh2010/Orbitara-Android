@@ -359,7 +359,7 @@ fun OnboardingScreen(
             ) {
                 androidx.compose.material3.IconButton(
                     onClick = goToPrevious,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     androidx.compose.material3.Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -374,7 +374,7 @@ fun OnboardingScreen(
                         modifier = Modifier.width(180.dp),
                     )
                 }
-                Spacer(modifier = Modifier.size(36.dp))
+                Spacer(modifier = Modifier.size(48.dp))
             }
         }
     }

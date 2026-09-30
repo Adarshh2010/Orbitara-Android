@@ -107,16 +107,8 @@ fun CelestialThemeSwitch(
     val haptic = rememberHapticFeedback()
     val density = LocalDensity.current
 
-    val infiniteTransition = rememberInfiniteTransition(label = "celestialTwinkle")
-    val twinkleFactor by infiniteTransition.animateFloat(
-        initialValue = 0.70f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "twinkle"
-    )
+    // Calm and static: no twinkling.
+    val twinkleFactor = 1f
 
     var isDragging by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableFloatStateOf(if (isDark) 1f else 0f) }
@@ -125,7 +117,7 @@ fun CelestialThemeSwitch(
     val animatedProgress by animateFloatAsState(
         targetValue = if (isDragging) dragProgress else targetProgress,
         animationSpec = spring(
-            dampingRatio = 0.78f,
+            dampingRatio = 1f,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "themeProgress"
@@ -135,26 +127,20 @@ fun CelestialThemeSwitch(
 
     Column(
         modifier = modifier.semantics {
-            contentDescription = if (isDark) "Night Mode Active. Tap or swipe to switch to Day Mode"
-                                 else "Day Mode Active. Tap or swipe to switch to Night Mode"
+            contentDescription = if (isDark) "Dark mode on. Tap or swipe to switch to light mode"
+                                 else "Light mode on. Tap or swipe to switch to dark mode"
             role = Role.Switch
         },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Mode Eyebrow Label ("D A Y   M O D E" / "N I G H T   M O D E")
         if (showLabel) {
-            val labelText = if (currentProgress < 0.5f) "D A Y   M O D E" else "N I G H T   M O D E"
-            val labelColor = lerp(
-                Color(0xFFE0ECFA),
-                Color(0xFFCAD0E8),
-                currentProgress
-            )
+            val labelText = if (currentProgress < 0.5f) "Light" else "Dark"
             Text(
                 text = labelText,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 4.sp,
-                color = labelColor,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = LabelSecondary,
                 modifier = Modifier.padding(bottom = 14.dp)
             )
         }
@@ -270,16 +256,8 @@ fun CompactCelestialSwitch(
     val haptic = rememberHapticFeedback()
     val density = LocalDensity.current
 
-    val infiniteTransition = rememberInfiniteTransition(label = "compactTwinkle")
-    val twinkleFactor by infiniteTransition.animateFloat(
-        initialValue = 0.70f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "twinkle"
-    )
+    // Calm and static: no twinkling.
+    val twinkleFactor = 1f
 
     var isDragging by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableFloatStateOf(if (isDark) 1f else 0f) }
@@ -288,7 +266,7 @@ fun CompactCelestialSwitch(
     val animatedProgress by animateFloatAsState(
         targetValue = if (isDragging) dragProgress else targetProgress,
         animationSpec = spring(
-            dampingRatio = 0.78f,
+            dampingRatio = 1f,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "compactProgress"
@@ -349,8 +327,8 @@ fun CompactCelestialSwitch(
                 onToggle(!isDark)
             }
             .semantics {
-                contentDescription = if (isDark) "Night Mode. Tap to switch to Day"
-                                     else "Day Mode. Tap to switch to Night"
+                contentDescription = if (isDark) "Dark mode. Tap to switch to light"
+                                     else "Light mode. Tap to switch to dark"
                 role = Role.Switch
             }
     ) {
@@ -472,7 +450,7 @@ fun CelestialAppearanceDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Appearance & Sanctuary",
+                    text = "Appearance",
                     style = MaterialTheme.typography.titleMedium,
                     color = LabelPrimary,
                     fontWeight = FontWeight.Bold
@@ -501,7 +479,7 @@ fun CelestialAppearanceDialog(
                         ThemePreferences.setThemeMode(context, targetMode)
                     },
                     showLabel = true,
-                    showReflection = true,
+                    showReflection = false,
                     width = 230.dp,
                     height = 74.dp
                 )
@@ -509,7 +487,7 @@ fun CelestialAppearanceDialog(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Text(
-                    text = "Tap or swipe to glide between Solar Daylight and Celestial Midnight.",
+                    text = "Switch between light and dark.",
                     style = MaterialTheme.typography.bodySmall,
                     color = LabelSecondary,
                     modifier = Modifier.padding(horizontal = 8.dp)

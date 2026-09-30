@@ -80,13 +80,18 @@ fun HousePlacementSheet(
         Spacer(modifier = Modifier.height(12.dp))
 
         // ── The house ──
-        TodayEyebrow(text = "House $house · ${overview.sanskrit}")
-        Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = overview.title,
+            text = "House $house · ${overview.title}",
             style = OrbitaraHeroHeadline.copy(fontSize = 28.sp, lineHeight = 33.sp),
             color = c.ink
         )
+        if (overview.sanskrit.isNotBlank()) {
+            Text(
+                text = overview.sanskrit,
+                style = TodayCaption,
+                color = c.inkMuted
+            )
+        }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = if (planetsInHouse.isEmpty()) "No planets in this house"
@@ -121,13 +126,13 @@ fun HousePlacementSheet(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (planet.rasiName.isNotBlank()) "${planet.name} in ${planet.rasiName}" else planet.name,
+                                text = planet.englishSign().takeIf { it.isNotBlank() }?.let { "${planet.name} in $it" } ?: planet.name,
                                 style = OrbitaraHeroHeadline.copy(fontSize = 22.sp, lineHeight = 27.sp),
                                 color = c.ink
                             )
                             val meta = listOfNotNull(
                                 planet.withinSignDegreeLabel,
-                                planet.nakshatraName.takeIf { it.isNotBlank() }?.let { "Nakshatra $it" }
+                                planet.nakshatraName.takeIf { it.isNotBlank() }?.let { "Birth star $it" }
                             ).joinToString(" · ")
                             if (meta.isNotEmpty()) {
                                 Text(text = meta, style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)

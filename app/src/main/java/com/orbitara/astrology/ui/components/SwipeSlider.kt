@@ -49,7 +49,7 @@ import kotlin.math.roundToInt
  * - Solid pristine white/ivory circular puck with physical Apple multi-layer drop shadow.
  * - Sharp rounded iOS chevron icon inside the puck, morphing into a checkmark tick at the end.
  * - Visible target tick sign at the end of the track showing destination.
- * - Natural Apple spring physics (DampingRatioMediumBouncy) when released early.
+ * - Natural Apple spring physics (DampingRatioNoBouncy) when released early.
  * - Silky smooth glide to completion, tick confirmation, and tactile haptic success feedback upon unlock.
  */
 @Composable
@@ -159,7 +159,7 @@ fun SwipeToUnlockSlider(
                                 dragOffset.animateTo(
                                     0f,
                                     animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
                                         stiffness = Spring.StiffnessMediumLow
                                     )
                                 )

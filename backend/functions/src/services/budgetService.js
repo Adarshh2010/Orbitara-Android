@@ -93,7 +93,15 @@ async function claimWelcomeReading(uid) {
  */
 async function resolveModelForUser({ uid, isPremium, plan = 'monthly', deep = false, dailyCount = 0 }) {
   if (isPremium) {
-    return { modelId: pricing.DEEP_MODEL, tier: deep ? 'deep' : 'premium_standard', budgetRemainingUsd: 100 };
+    // Pro: the first PRO_DAILY_DEEP_QUESTIONS of the day on DEEP_MODEL (GPT-4o), the rest
+    // of the daily 15 on STANDARD_MODEL (GPT-4o-mini). `dailyCount` is this request's
+    // position in today's count (1-based) as returned by consumeDailyQuota.
+    const onDeep = !(Number(dailyCount) > pricing.PRO_DAILY_DEEP_QUESTIONS);
+    return {
+      modelId: onDeep ? pricing.DEEP_MODEL : pricing.STANDARD_MODEL,
+      tier: onDeep ? (deep ? 'deep' : 'premium') : 'premium_standard',
+      budgetRemainingUsd: 100,
+    };
   }
   return { modelId: pricing.DEEP_MODEL, tier: 'standard', budgetRemainingUsd: 0 };
 }

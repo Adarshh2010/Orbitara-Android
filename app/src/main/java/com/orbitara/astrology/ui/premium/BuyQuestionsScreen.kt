@@ -56,7 +56,7 @@ private val CardBorderSelected = Color(0xFF5B6BFA)
  * ## Why it argues for Pro
  *
  * [onSeePro] is not a courtesy link. Packs are deliberately worse value per question than Pro at
- * any realistic usage — the largest is 40 questions, while a month of Pro allows 30 a day — so
+ * any realistic usage — the largest is 40 questions, while a month of Pro allows 15 a day — so
  * the honest thing and the commercially useful thing are the same thing here: state the
  * comparison and give the reader one tap to act on it. Hiding it would sell some packs to people
  * who would have been better served by the subscription, which is how refund rates go up.
@@ -215,7 +215,7 @@ fun BuyQuestionsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                 packs.forEach { pack ->
                     val isSelected = selectedPackId == pack.productId
                     val pkg = questionPackages[pack.productId]
-                    val priceFormatted = pkg?.product?.price?.formatted ?: com.orbitara.astrology.data.PricingFormatter.PRICE_PENDING
+                    val priceFormatted = pkg?.price?.formatted ?: com.orbitara.astrology.data.PricingFormatter.PRICE_PENDING
                     val shape = RoundedCornerShape(18.dp)
 
                     val isHighlighted = isSelected || pack.isPopular
@@ -311,7 +311,7 @@ fun BuyQuestionsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                                             style = MaterialTheme.typography.labelSmall,
                                             color = Color(0xFF0F1020),
                                             fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 10.sp,
+                                            fontSize = 11.sp,
                                             letterSpacing = 0.5.sp
                                         )
                                     }
@@ -324,7 +324,8 @@ fun BuyQuestionsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                                         color = textPrimaryColor,
                                         strokeWidth = 2.dp
                                     )
-                                } else {
+                                } else if (priceFormatted != com.orbitara.astrology.data.PricingFormatter.PRICE_PENDING) {
+                                    // While the store price is still loading, show nothing rather than a dash.
                                     Text(
                                         text = priceFormatted,
                                         style = MaterialTheme.typography.titleMedium,
@@ -372,7 +373,7 @@ fun BuyQuestionsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Or stop counting altogether",
+                                    text = "Or get ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = textPrimaryColor,
                                     fontWeight = FontWeight.Bold,
@@ -380,9 +381,7 @@ fun BuyQuestionsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Orbitara Pro answers without a balance — fair use is " +
-                                        "${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} " +
-                                        "questions a day, more than the largest pack here.",
+                                    text = "Orbitara Pro refreshes your questions every day, so there's no balance to manage.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = textSecondaryColor,
                                     fontSize = 13.sp,

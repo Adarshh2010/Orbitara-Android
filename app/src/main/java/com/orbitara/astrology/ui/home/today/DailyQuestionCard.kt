@@ -321,8 +321,8 @@ fun DailyQuestionCard(
 private fun TopicTag(category: InsightCategory) {
     val c = rememberTodayColors()
     Text(
-        text = category.displayName.uppercase(),
-        style = TodayCaption.copy(fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 1.4.sp),
+        text = category.displayName.lowercase().replaceFirstChar { it.uppercase() },
+        style = TodayCaption.copy(fontWeight = FontWeight.Medium, fontSize = 13.sp),
         color = c.inkMuted,
     )
 }

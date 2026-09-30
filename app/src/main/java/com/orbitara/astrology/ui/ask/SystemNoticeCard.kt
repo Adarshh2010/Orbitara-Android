@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -98,7 +99,7 @@ fun SystemNoticeCard(
             Icons.Rounded.Lock, "Part of Orbitara Pro", StardustGold
         )
         SystemNoticeKind.SIGN_IN_REQUIRED -> Triple(
-            Icons.Rounded.AccountBalanceWallet, stringResource(R.string.ask_sign_in_title), StardustGold
+            Icons.Rounded.Person, stringResource(R.string.ask_sign_in_title), StardustGold
         )
         SystemNoticeKind.AUTH_CONFIGURATION -> Triple(
             Icons.Rounded.CloudOff, stringResource(R.string.ask_auth_title), LabelSecondary
@@ -169,15 +170,6 @@ fun SystemNoticeCard(
             lineHeight = 20.sp,
         )
 
-        if (kind == SystemNoticeKind.OUT_OF_QUESTIONS) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = if (balance == 1) "1 question remaining" else "$balance questions remaining",
-                style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary,
-            )
-        }
-
         if (kind != SystemNoticeKind.SAFETY_BOUNDARY) {
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -187,15 +179,19 @@ fun SystemNoticeCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                NoticeAction(
-                    label = "Get Pro",
-                    filled = true,
-                    onClick = onGetPro,
-                    modifier = Modifier.weight(1f),
-                )
+                // A Pro member who has used today's questions already has Pro; don't sell it again.
+                val isPro = SubscriptionManager.isPremiumUser.value
+                if (!isPro) {
+                    NoticeAction(
+                        label = "Get Pro",
+                        filled = true,
+                        onClick = onGetPro,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 NoticeAction(
                     label = "Add Questions",
-                    filled = false,
+                    filled = isPro,
                     onClick = onTopUp,
                     modifier = Modifier.weight(1f),
                 )
@@ -208,7 +204,14 @@ fun SystemNoticeCard(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            SystemNoticeKind.SIGN_IN_REQUIRED,
+            // The card text says where to sign in (Profile); this button re-sends once they have.
+            SystemNoticeKind.SIGN_IN_REQUIRED -> NoticeAction(
+                label = "I've signed in, try again",
+                filled = true,
+                onClick = onRetry,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
             SystemNoticeKind.AUTH_CONFIGURATION,
             SystemNoticeKind.NETWORK_UNAVAILABLE,
             SystemNoticeKind.UPSTREAM_UNAVAILABLE,
