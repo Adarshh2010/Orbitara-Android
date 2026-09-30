@@ -10,6 +10,28 @@
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions
 
 # ============================================================================
+# Optimization & Obfuscation Control (CRITICAL to prevent R8 inlining, renaming and crashes)
+# ============================================================================
+-dontoptimize
+-dontobfuscate
+
+# ============================================================================
+# AndroidX Startup, WorkManager & Room (Prevents ContentProvider startup crashes)
+# ============================================================================
+-keep class androidx.startup.** { *; }
+-keepclassmembers class androidx.startup.** { *; }
+-keep class androidx.work.** { *; }
+-keepclassmembers class androidx.work.** { *; }
+-keep class androidx.room.** { *; }
+-keepclassmembers class androidx.room.** { *; }
+-keep class * extends androidx.work.ListenableWorker { *; }
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep class androidx.savedstate.** { *; }
+-keepclassmembers class androidx.savedstate.** { *; }
+-keep class androidx.lifecycle.** { *; }
+-keepclassmembers class androidx.lifecycle.** { *; }
+
+# ============================================================================
 # Orbitara Application Core (CRITICAL for Stability, Reflection & Navigation)
 # ============================================================================
 # Preserves all app classes, navigation routes, models, serializers, and entry points.
@@ -24,6 +46,12 @@
 -keep class * implements androidx.navigation3.runtime.NavKey { *; }
 -keep class androidx.navigation3.** { *; }
 -keepclassmembers class androidx.navigation3.** { *; }
+
+# ============================================================================
+# Compose Runtime
+# ============================================================================
+-keep class androidx.compose.runtime.** { *; }
+-keepclassmembers class androidx.compose.runtime.** { *; }
 
 # ============================================================================
 # kotlinx.serialization
@@ -42,6 +70,17 @@
 -keepclassmembers class * {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keep class *$$serializer { *; }
+-keepclassmembers class *$$serializer { *; }
+-keep class * implements kotlinx.serialization.internal.GeneratedSerializer { *; }
+-keepclassmembers class * implements kotlinx.serialization.internal.GeneratedSerializer { *; }
+
+# ============================================================================
+# Kotlin Coroutines
+# ============================================================================
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
+-keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+-dontwarn kotlinx.coroutines.**
 
 # ============================================================================
 # RevenueCat SDK
