@@ -28,7 +28,7 @@ data class ReportDocument(
     /** Provenance: what was computed vs. assumed, surfaced in a closing colophon. */
     val provenance: List<String> = emptyList(),
 ) {
-    enum class Kind { COMPATIBILITY, YEAR_AHEAD, NATAL_CHART }
+    enum class Kind { COMPATIBILITY, YEAR_AHEAD, NATAL }
 
     data class Cover(
         val title: String,
@@ -87,7 +87,10 @@ data class ReportDocument(
     fun toBlocks(): List<Block> {
         val out = mutableListOf<Block>()
         for ((i, s) in sections.withIndex()) {
-            if (s.startsOnNewPage && i != 0) out.add(Block.PageBreak)
+            // A chapter opens a fresh page only when the current one is more than half used;
+            // otherwise it follows on with generous air. Hard breaks left most pages two thirds
+            // empty, because many chapters are a single paragraph and a short list.
+            if (s.startsOnNewPage && i != 0) out.add(Block.SoftPageBreak(0.5f))
             // Zero-height; flowBlocks pins it to whichever page the heading lands on.
             if (ReportArt.hasPlate(s.plate)) out.add(Block.Plate(s.plate!!))
             out.add(Block.Heading(s.title, eyebrow = s.eyebrow, subtitle = s.subtitle))

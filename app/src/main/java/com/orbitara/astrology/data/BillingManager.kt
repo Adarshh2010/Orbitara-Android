@@ -331,14 +331,20 @@ class BillingManager(context: Context) {
                     offerings,
                     SubscriptionManager.PRO_MONTHLY_PRODUCT_ID,
                 ) ?: offerings.current?.monthly
+                    ?: offerings.all.values.flatMap { it.availablePackages }
+                        .firstOrNull { it.packageType == com.revenuecat.purchases.PackageType.MONTHLY }
                 val yearlyPackage = findPackage(
                     offerings,
                     SubscriptionManager.PRO_ANNUAL_PRODUCT_ID,
                 ) ?: offerings.current?.annual
+                    ?: offerings.all.values.flatMap { it.availablePackages }
+                        .firstOrNull { it.packageType == com.revenuecat.purchases.PackageType.ANNUAL }
                 val weeklyPackage = findPackage(
                     offerings,
                     SubscriptionManager.PRO_WEEKLY_PRODUCT_ID,
                 ) ?: offerings.current?.weekly
+                    ?: offerings.all.values.flatMap { it.availablePackages }
+                        .firstOrNull { it.packageType == com.revenuecat.purchases.PackageType.WEEKLY }
 
                 _premiumProductDetails.value = premiumPackage
                 _yearlyProductDetails.value = yearlyPackage

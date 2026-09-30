@@ -55,6 +55,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.hasUnknownBirthTime
+import com.orbitara.astrology.data.birthDateOrNull
+import com.orbitara.astrology.data.westernView
 import com.orbitara.astrology.ui.components.sky.EngravedSky
 import com.orbitara.astrology.ui.components.sky.SkyPlacement
 import com.orbitara.astrology.ui.components.sky.SkyPlate
@@ -123,7 +125,11 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
     val profile by produceState<UserProfile?>(initialValue = null, context) {
         value = withContext(Dispatchers.IO) { runCatching { UserManager.loadProfile(context) }.getOrNull() }
     }
-    val cachedChart by rememberCachedNatalChart()
+    val cachedSidereal by rememberCachedNatalChart()
+    // The same zodiac as the wheel and the rest of the app.
+    val cachedChart = remember(cachedSidereal, profile) {
+        cachedSidereal?.westernView(profile?.birthDateOrNull())
+    }
     val exactTime = profile?.let { !it.hasUnknownBirthTime() } ?: false
     val firstName = profile?.name?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
 
@@ -162,7 +168,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                 ChartPrintRenderer.renderPreview(
                     PosterSpec(
                         name = p.name,
-                        chart = chart,
+                        chart = cachedSidereal ?: chart,
                         style = "cosmic",
                         size = PosterSize.Small,
                         stock = posterStock,
@@ -170,6 +176,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                         birthTime = ChartPrintRenderer.formatBirthTime(p),
                         birthPlace = p.birthPlace,
                         hasExactBirthTime = !p.hasUnknownBirthTime(),
+                        birthLocalDate = p.birthDateOrNull(),
                     ),
                     480,
                 )
@@ -233,6 +240,18 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
             ) {
+                cachedChart?.let { wheelChart ->
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        com.orbitara.astrology.ui.natal.NatalChartWheel(
+                            chart = wheelChart,
+                            modifier = Modifier.widthIn(max = 300.dp).padding(horizontal = 16.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+                if (cachedChart == null) {
+                    com.orbitara.astrology.ui.premium.PaywallOrrery(heightDp = 180f)
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 TodayEyebrow(text = "Your birth chart")
                 Spacer(modifier = Modifier.height(10.dp))
@@ -253,8 +272,8 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Your Sun sign is the part people see. The Moon, the rising sign and all twelve " +
-                        "houses are the parts that explain you. This keeps all of it, for good.",
+                    text = "Your Sun sign is the part people see. Your Moon, your rising sign, every planet " +
+                        "and all twelve houses are the parts that explain you. Read all of it, and keep it for good.",
                     style = TodayBody,
                     color = tc.inkSecondary
                 )
@@ -273,7 +292,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                             val houseText = if (moonHouse != null && moonHouse > 0) " in house $moonHouse" else ""
                             add("Moon in ${c.moonSign}$houseText: your emotional instinct and inner sanctuary")
                         }
-                        if (c.ascendant.isNotBlank()) {
+                        if (exactTime && c.ascendant.isNotBlank()) {
                             add("Ascendant at ${c.ascendant}: your natural presence and how you meet new beginnings")
                         } else {
                             val jup = c.getPlanet("Jupiter")
@@ -356,63 +375,11 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                     }
                 }
 
-                // The written reading itself: the first pages are readable now.
-                val readingDoc = remember(profile, cachedChart) {
-                    val p = profile
-                    val c = cachedChart
-                    if (p != null && c != null) {
-                        com.orbitara.astrology.data.reports.NatalReportBuilder.build(p, c)
-                    } else null
-                }
-                if (readingDoc != null) {
-                    Spacer(modifier = Modifier.height(26.dp))
-                    Text(
-                        text = "Your reading, page by page",
-                        style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
-                        color = tc.ink,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Swipe through. The first ${com.orbitara.astrology.data.reports.NatalReportBuilder.FREE_PAGES} pages are free.",
-                        style = TodayCaption,
-                        color = tc.inkSecondary,
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    com.orbitara.astrology.ui.natal.NatalReportPager(
-                        doc = readingDoc,
-                        unlocked = false,
-                        modifier = Modifier.height(380.dp),
-                    )
-                }
-
                 Spacer(modifier = Modifier.height(26.dp))
                 TodayEyebrow(text = "What's inside", color = tc.inkMuted)
-                Spacer(modifier = Modifier.height(6.dp))
-                TodayHairline()
-                NatalInsideRow(
-                    title = "Your full written reading",
-                    desc = "A page for every planet: its sign, its house, and what it means for love, work, money and how you feel."
-                )
-                TodayHairline()
-                NatalInsideRow(
-                    title = "Your Vedic chart",
-                    desc = "The sidereal (Lahiri) kundli beside your Western wheel. Its signs can differ from your Western big three."
-                )
-                TodayHairline()
-                NatalInsideRow(
-                    title = "All twelve houses",
-                    desc = "Houses 6 to 12 open in full: work and health, partners, shared money, travel, career, friends and the hidden house."
-                )
-                TodayHairline()
-                NatalInsideRow(
-                    title = "A print-ready PDF poster",
-                    desc = "A vector file you can print at any size, at any print shop, or simply keep."
-                )
-                TodayHairline()
-                NatalInsideRow(
-                    title = "Pay once",
-                    desc = "No subscription. Yours on every phone you sign in to."
-                )
+                Spacer(modifier = Modifier.height(8.dp))
+                com.orbitara.astrology.ui.premium.PaywallFeatureList(NATAL_FEATURES)
+                Spacer(modifier = Modifier.height(8.dp))
                 TodayHairline()
 
                 // Purchase Error Banner
@@ -464,21 +431,17 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                NatalBuyButton(
+                com.orbitara.astrology.ui.premium.PaywallCtaButton(
                     text = unlockCta,
-                    isProcessing = isProcessing,
+                    loading = isProcessing,
                     onClick = {
                         haptic.play(HapticFeedbackType.Medium)
                         billingManager?.purchaseNatalChart()
                     }
                 )
-
-                ReportLegalRow(
-                    onRestore = {
-                        haptic.play(HapticFeedbackType.Light)
-                        billingManager?.restorePurchases()
-                    },
-                    restoreEnabled = !isProcessing
+                Spacer(modifier = Modifier.height(10.dp))
+                com.orbitara.astrology.ui.premium.PaywallAssurances(
+                    listOf("One-time purchase", "Yours for life")
                 )
             }
         }
@@ -559,3 +522,12 @@ private fun NatalBuyButton(
         }
     }
 }
+
+/** What the birth chart unlock opens. Every line is true of the product today. */
+private val NATAL_FEATURES = listOf(
+    com.orbitara.astrology.ui.premium.PaywallFeature("\u2609\uFE0E", "Every planet, read in full", "Mars to Pluto and the Moon's nodes, not only the first four."),
+    com.orbitara.astrology.ui.premium.PaywallFeature("\u2643\uFE0E", "All twelve houses", "Work, partners, shared money, travel, career and friends, each read for you."),
+    com.orbitara.astrology.ui.premium.PaywallFeature("\u260A\uFE0E", "A written reading, many pages", "A PDF written from your exact chart: each placement, what it means and how it shows up in real life."),
+    com.orbitara.astrology.ui.premium.PaywallFeature("\u2644\uFE0E", "A print-ready poster", "Your chart as a vector poster, sharp at any size, on ivory or midnight paper."),
+    com.orbitara.astrology.ui.premium.PaywallFeature("\u2640\uFE0E", "Pay once", "No subscription. It stays on your account for life."),
+)

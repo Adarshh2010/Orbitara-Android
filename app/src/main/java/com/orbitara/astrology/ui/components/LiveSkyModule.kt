@@ -251,9 +251,9 @@ fun LiveSkyPlanetRow(
         Text(
             text = when (sky.source) {
                 LiveSkyState.Source.ON_DEVICE ->
-                    "Live sky \u00B7 Real-time celestial alignment \u00B7 Sidereal Lahiri"
+                    "Live sky \u00B7 Real-time celestial alignment"
                 LiveSkyState.Source.EPHEMERIS_SERVICE ->
-                    "Live sky \u00B7 Ephemeris \u00B7 Sidereal Lahiri"
+                    "Live sky \u00B7 Calculated now"
             },
             style = MaterialTheme.typography.labelSmall,
             color = LabelTertiary,

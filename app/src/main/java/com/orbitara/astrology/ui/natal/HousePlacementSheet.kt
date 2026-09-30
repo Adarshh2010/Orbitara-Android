@@ -44,7 +44,7 @@ import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 
 /**
- * Detail sheet for one of the 12 houses (bhavas) of the sidereal chart.
+ * Detail sheet for one of the 12 houses (bhavas) of the chart.
  *
  * Shows the house's life area, each planet in it with the usual reading for that
  * placement (only where a written reading exists), and plain guidance for an empty house.
@@ -183,9 +183,9 @@ fun HousePlacementSheet(
                 haptic.play(HapticFeedbackType.Medium)
                 val planetNames = planetsInHouse.joinToString(", ") { it.name }
                 val query = if (planetsInHouse.isNotEmpty()) {
-                    "What does having $planetNames in house $house (${overview.sanskrit}, ${overview.title}) of my Vedic chart mean for me?"
+                    "What does having $planetNames in house $house (${overview.sanskrit}, ${overview.title}) of my birth chart mean for me?"
                 } else {
-                    "My house $house (${overview.sanskrit}, ${overview.title}) has no planets in my Vedic chart. How should I read it?"
+                    "My house $house (${overview.sanskrit}, ${overview.title}) has no planets in my birth chart. How should I read it?"
                 }
                 onAskOracle(query)
             },

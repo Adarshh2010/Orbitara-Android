@@ -27,12 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.MenuBook
-import androidx.compose.material.icons.rounded.PanTool
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -248,6 +243,7 @@ fun PremiumScreen(
     val annualPerMonth = PricingFormatter.perUnitPriceLabel(annualPackage, 12)
     // The real monthly cost of the weekly plan, shown next to it (52 weeks / 12 months).
     val weeklyPerMonth = PricingFormatter.weeklyPerMonthLabel(weeklyPackage)
+    val annualPerWeek = PricingFormatter.perUnitPriceLabel(annualPackage, 52)
     val savingPercent = remember(annualPackage, monthlyPackage, weeklyPackage) {
         yearlySaving(annualPackage, weeklyPackage, monthlyPackage)
     }
@@ -271,7 +267,7 @@ fun PremiumScreen(
         EngravedSky(
             plate = plate,
             placement = SkyPlacement.HeaderEnd,
-            intensity = 0.6f,
+            intensity = 0.35f,
         )
 
         Column(
@@ -311,53 +307,79 @@ fun PremiumScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp)
-                    .graphicsLayer {
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                PaywallOrrery(heightDp = 190f)
+                Column(
+                    modifier = Modifier.graphicsLayer {
                         alpha = enter
                         translationY = (1f - enter) * 20.dp.toPx()
                     },
-            ) {
-                Spacer(modifier = Modifier.height(4.dp))
-                TodayEyebrow(eyebrow)
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = pitch.headline,
-                    style = ProHeadline,
-                    color = c.ink,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = pitch.sub,
-                    style = TodayBody.copy(fontSize = 15.sp, lineHeight = 23.sp),
-                    color = c.inkSecondary,
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // What Pro opens, at a glance, before any price is shown.
-                ProHighlights()
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Two facts, both true: who bills it and how to leave.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Verified,
-                        contentDescription = null,
-                        tint = c.gold,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    TodayEyebrow(eyebrow)
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Billed by Google Play  ·  Cancel anytime",
-                        style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                        color = c.inkSecondary,
+                        text = pitch.headline,
+                        style = ProHeadline,
+                        color = c.ink,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { heading() },
                     )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = pitch.sub,
+                        style = TodayBody.copy(fontSize = 15.sp, lineHeight = 23.sp),
+                        color = c.inkSecondary,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(modifier = Modifier.height(18.dp))
+                    PaywallRule()
+                }
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                // Always show all three plans; a price that has not loaded shows as a placeholder and the
+                // button below retries, rather than leaving the paywall with nothing to choose.
+                val visiblePlans = ProPlan.entries
+                if (visiblePlans.isEmpty()) {
+                    Text(
+                        text = "Plans couldn't load. Check your connection, then tap the button below to try again.",
+                        style = TodayCaption,
+                        color = c.inkMuted,
+                        textAlign = TextAlign.Center,
+                    )
+                } else {
+                    visiblePlans.forEach { plan ->
+                        val pkg = packages[plan]
+                        PaywallPlanCard(
+                            title = plan.title,
+                            price = pkg?.product?.price?.formatted,
+                            detail = when (plan) {
+                                ProPlan.Annual -> annualPerMonth?.let { "$it a month, billed once a year" } ?: "Billed once a year"
+                                ProPlan.Monthly -> "Billed every month"
+                                ProPlan.Weekly -> weeklyPerMonth?.let { "Billed every week, about $it a month" } ?: "Billed every week"
+                            },
+                            ribbon = if (plan == ProPlan.Annual) "Best value" else null,
+                            saving = if (plan == ProPlan.Annual) savingPercent?.let { "Save $it%" } else null,
+                            perWeek = if (plan == ProPlan.Annual) annualPerWeek else null,
+                            isSelected = selectedPlan == plan,
+                            enabled = !isProcessing,
+                            onClick = {
+                                selectedPlan = plan
+                                localError = null
+                            },
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(26.dp))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TodayEyebrow("Everything in Pro")
+                    Spacer(modifier = Modifier.height(10.dp))
+                    PaywallFeatureList(PRO_FEATURES)
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))
@@ -386,8 +408,21 @@ fun PremiumScreen(
                     )
                 }
 
-                ProBuyButton(
-                    text = if (trial != null) "Start free trial" else "Unlock Orbitara Pro",
+                Text(
+                    text = when {
+                        selectedPriceLabel == null ->
+                            if (offeringsLoaded) "Prices couldn't load." else "Getting prices…"
+                        trial != null -> "$trial, then $selectedPriceLabel"
+                        else -> selectedPriceLabel
+                    },
+                    style = TodayCaption.copy(fontWeight = FontWeight.Medium),
+                    color = c.ink,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+
+                PaywallCtaButton(
+                    text = if (trial != null) "Start free trial" else "Continue with ${selectedPlan.title}",
                     loading = isProcessing,
                     onClick = {
                         localError = null
@@ -410,32 +445,14 @@ fun PremiumScreen(
                     },
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = when {
-                        selectedPriceLabel == null ->
-                            if (offeringsLoaded) "Prices couldn't load." else "Getting prices…"
-                        trial != null -> "$trial, then $selectedPriceLabel"
-                        else -> selectedPriceLabel
-                    },
-                    style = TodayCaption.copy(fontWeight = FontWeight.Medium),
-                    color = c.ink,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = "Renews automatically. Cancel anytime.",
-                    style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp),
-                    color = c.inkMuted,
-                    textAlign = TextAlign.Center,
-                )
+                Spacer(modifier = Modifier.height(10.dp))
+                PaywallAssurances(listOf("Cancel anytime", "Google Play checkout", "Renews automatically"))
 
                 Row(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(top = 2.dp),
                 ) {
-                    // Restore lives in Profile, not on the paywall: the paywall has one job.
                     FooterLink(
                         text = "Terms & Privacy",
                         enabled = !isProcessing,
@@ -457,6 +474,17 @@ fun PremiumScreen(
     }
 }
 
+/** What Pro opens, in the order people value it. Every line is true of the product today. */
+private val PRO_FEATURES = listOf(
+    PaywallFeature("☿︎", "Ask anything, as often as you like", "Love, work, money and timing, answered from your own chart. Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day."),
+    PaywallFeature("♃︎", "Deep Reading", "Longer, more careful answers that read more of your chart."),
+    PaywallFeature("☉︎", "Your whole birth chart", "Every planet and all twelve houses, each read in full."),
+    PaywallFeature("☽︎", "Today, in full", "The complete daily reading, with the career and money guides."),
+    PaywallFeature("♀︎", "Love and intimacy", "The private questions about how you love, answered for you."),
+    PaywallFeature("♄︎", "Palm, numbers and tarot", "Palm scans, your numerology and three-card spreads."),
+    PaywallFeature("♆︎", "Every sound in the sanctuary", "All the tones for focus, rest and sleep."),
+)
+
 private val ProHeadline = TextStyle(
     fontFamily = OrbitaraSerifFamily,
     fontWeight = FontWeight.Normal,
@@ -464,215 +492,6 @@ private val ProHeadline = TextStyle(
     lineHeight = 38.sp,
     letterSpacing = (-0.2).sp,
 )
-
-/** One plan. A hairline row that turns quiet gold when chosen. */
-@Composable
-private fun PlanRow(
-    title: String,
-    price: String?,
-    detail: String?,
-    badge: String?,
-    saving: String?,
-    isSelected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val c = rememberTodayColors()
-    val shape = RoundedCornerShape(18.dp)
-    val borderColor by animateColorAsState(
-        targetValue = if (isSelected) c.gold else c.hairline,
-        animationSpec = tween(220),
-        label = "plan_border",
-    )
-    val fill by animateColorAsState(
-        targetValue = if (isSelected) c.gold.copy(alpha = if (c.isDark) 0.08f else 0.06f) else Color.Transparent,
-        animationSpec = tween(220),
-        label = "plan_fill",
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .pressable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .clip(shape)
-            .background(fill)
-            .border(if (isSelected) 1.2.dp else 0.8.dp, borderColor, shape)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .semantics(mergeDescendants = true) { selected = isSelected },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .clip(CircleShape)
-                .border(1.2.dp, if (isSelected) c.gold else c.inkMuted.copy(alpha = 0.5f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (isSelected) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(c.gold),
-                )
-            }
-        }
-        Spacer(modifier = Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = title,
-                    style = TodayBody.copy(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold),
-                    color = c.ink,
-                    maxLines = 1,
-                )
-                if (badge != null) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(c.gold.copy(alpha = if (c.isDark) 0.22f else 0.14f))
-                            .border(0.5.dp, c.gold.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = badge.uppercase(),
-                            style = OrbitaraEyebrow.copy(fontSize = 9.sp, letterSpacing = 1.1.sp, fontWeight = FontWeight.Bold),
-                            color = c.gold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-            if (detail != null) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = detail,
-                    style = TodayCaption.copy(fontSize = 12.5.sp, lineHeight = 17.sp),
-                    color = c.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (price != null) {
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = price,
-                    style = TextStyle(
-                        fontFamily = OrbitaraSerifFamily,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 19.sp,
-                        lineHeight = 23.sp,
-                    ),
-                    color = c.ink,
-                    maxLines = 1,
-                )
-                if (saving != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(c.gold.copy(alpha = if (c.isDark) 0.20f else 0.12f))
-                            .padding(horizontal = 5.dp, vertical = 1.5.dp)
-                    ) {
-                        Text(
-                            text = saving,
-                            style = TodayCaption.copy(fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold),
-                            color = c.gold,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** The single solid action. Same ivory/obsidian fill as TodayPrimaryPill, taller, with a loading state. */
-@Composable
-private fun ProBuyButton(
-    text: String,
-    loading: Boolean,
-    onClick: () -> Unit,
-) {
-    val c = rememberTodayColors()
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(54.dp)
-            .pressable(enabled = !loading, haptic = null, onClick = onClick)
-            .clip(CircleShape)
-            .background(c.primaryFill),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (loading) {
-            CircularProgressIndicator(
-                color = c.primaryInk,
-                strokeWidth = 2.dp,
-                modifier = Modifier.size(22.dp),
-            )
-        } else {
-            Text(
-                text = text,
-                style = TextStyle(
-                    fontFamily = OrbitaraSansFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
-                    letterSpacing = 0.2.sp,
-                ),
-                color = c.primaryInk,
-            )
-        }
-    }
-}
-
-/** Four headline benefits as a 2 x 2 grid of icons. The full list follows below. */
-@Composable
-private fun ProHighlights() {
-    val c = rememberTodayColors()
-    val items = listOf(
-        Icons.Rounded.AllInclusive to "Unlimited questions",
-        Icons.Rounded.MenuBook to "Deep Readings",
-        Icons.Rounded.Home to "All 12 houses",
-        Icons.Rounded.PanTool to "Palm, tarot, numbers",
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { (icon, label) ->
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(c.gold.copy(alpha = if (c.isDark) 0.10f else 0.07f))
-                            .border(0.6.dp, c.gold.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(c.gold.copy(alpha = 0.16f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(icon, contentDescription = null, tint = c.gold, modifier = Modifier.size(16.dp))
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = label,
-                            style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold),
-                            color = c.ink,
-                            maxLines = 2,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun FooterLink(
@@ -696,8 +515,10 @@ private fun FooterLink(
 private fun FreeVsPro() {
     val c = rememberTodayColors()
     Column(modifier = Modifier.fillMaxWidth()) {
+        TodayEyebrow("Free and Pro")
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Everything in Pro",
+            text = "What Pro opens",
             style = TextStyle(
                 fontFamily = OrbitaraSerifFamily,
                 fontWeight = FontWeight.Normal,
@@ -835,7 +656,7 @@ private fun pitchFor(context: PaywallContext, reader: ReaderIdentity): ProPitch 
         )
         is PaywallContext.DestinyBlueprint -> context.house?.let { housePitch(it) } ?: ProPitch(
             headline = if (name != null) "$name, your chart is ready." else "Your chart is ready.",
-            sub = "Pro opens all of it: all twelve houses, every question you want to ask, and Deep Reading when you want more.",
+            sub = "Pro opens all of it: every planet and all twelve houses, every question you want to ask, and Deep Reading when you want more.",
         )
         else -> genericPitch(name)
     }
@@ -850,12 +671,12 @@ private fun housePitch(house: Int): ProPitch =
     if (house in 1..12) {
         ProPitch(
             headline = "Your ${ordinal(house)} house is waiting.",
-            sub = "Pro reads all twelve houses of your chart, not only the first five.",
+            sub = "Pro reads all twelve houses of your chart, not only the first four.",
         )
     } else {
         ProPitch(
             headline = "Every house, read in full.",
-            sub = "Pro reads all twelve houses of your chart, not only the first five.",
+            sub = "Pro reads all twelve houses of your chart, not only the first four.",
         )
     }
 

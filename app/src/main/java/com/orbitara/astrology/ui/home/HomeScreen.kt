@@ -1577,7 +1577,7 @@ internal fun LegacyHomeScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Positions solved from NASA JPL Solar System Dynamics",
+                            text = "Positions calculated for today's real sky",
                             style = OrbitaraTechnical,
                             color = LabelTertiary,
                             fontSize = 10.sp

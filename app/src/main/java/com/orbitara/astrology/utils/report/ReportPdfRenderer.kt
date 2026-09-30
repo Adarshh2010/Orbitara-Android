@@ -103,6 +103,50 @@ object ReportPdfRenderer {
         }
     }
 
+    /**
+     * Appends [doc] (cover, body pages and colophon) to an existing [pdf], numbering pages from
+     * [firstPageNumber]. Used by the natal chart download, where the poster is page 1 and the
+     * reading follows. Returns the number of pages written, or null when the document failed
+     * its checks (nothing is appended in that case).
+     */
+    fun appendTo(
+        pdf: PdfDocument,
+        doc: ReportDocument,
+        stock: PosterStock,
+        page: ReportPage,
+        firstPageNumber: Int,
+        minSections: Int,
+        availableData: Set<String>,
+    ): Int? {
+        val theme = ReportTheme(stock, page)
+        val validation = ReportValidator.validate(doc, minSections, availableData)
+        if (!validation.ok) {
+            Log.e(TAG, "Refusing to append, validation blockers:\n${validation.summary()}")
+            return null
+        }
+        val pages = runCatching { flowBlocks(theme, doc.toBlocks()) }.getOrElse {
+            Log.e(TAG, "Layout failed", it); return null
+        }
+        if (!ReportValidator.verifyLayout(doc, pages).ok) return null
+        val total = pages.size + 2
+        fun start(n: Int) = pdf.startPage(
+            PdfDocument.PageInfo.Builder(page.widthPt.toInt(), page.heightPt.toInt(), n).create(),
+        )
+        val cover = start(firstPageNumber)
+        drawCover(cover.canvas, doc, theme)
+        pdf.finishPage(cover)
+        for (laid in pages) {
+            val n = laid.index + 1
+            val pg = start(firstPageNumber + laid.index)
+            drawBodyPage(pg.canvas, theme, doc, laid, n, total)
+            pdf.finishPage(pg)
+        }
+        val colophon = start(firstPageNumber + total - 1)
+        drawColophon(colophon.canvas, doc, theme, total, total)
+        pdf.finishPage(colophon)
+        return total
+    }
+
     /** A single page bitmap, for the in-app preview. Page 1 is the cover. */
     fun renderPreview(
         doc: ReportDocument,
@@ -195,7 +239,7 @@ object ReportPdfRenderer {
         // ── Top: eyebrow, title, subtitle ──
         var y = h * 0.105f
         val eyebrowP = theme.eyebrowPaint().apply { textAlign = Paint.Align.CENTER }
-        canvas.drawText(cover.eyebrow.uppercase(), cx, y, eyebrowP)
+        canvas.drawText(fitLine(cover.eyebrow.uppercase(), eyebrowP, measure), cx, y, eyebrowP)
         y += theme.spaceMd
         canvas.drawLine(cx - w * 0.04f, y, cx + w * 0.04f, y, theme.strokePaint(theme.accentPrimary, 0.8f * page.scale))
         y += theme.spaceSm
@@ -242,7 +286,7 @@ object ReportPdfRenderer {
 
         val dateP = theme.paint(theme.sizeSmall, theme.sans, theme.subtle, letterSpacingEm = 0.04f, align = Paint.Align.CENTER)
         if (cover.dateLine.isNotBlank()) {
-            canvas.drawText(cover.dateLine, cx, bottom, dateP)
+            canvas.drawText(fitLine(cover.dateLine, dateP, measure * 0.9f), cx, bottom, dateP)
             bottom -= theme.sizeSmall + theme.spaceSm
         }
         val nameP = theme.displayPaint(theme.sizeTitle, theme.ink, Paint.Align.CENTER)
@@ -256,6 +300,8 @@ object ReportPdfRenderer {
         }
 
         // ── Hero plate(s), fitted into the space between ──
+        // drawCoverPlates skips the plate when there is not enough room, so a long title and a
+        // long name can never be joined by an engraving drawn over both.
         val heroBottom = nameTop - theme.spaceLg
         drawCoverPlates(canvas, theme, cover.plates, heroTop, heroBottom)
     }
@@ -353,8 +399,10 @@ object ReportPdfRenderer {
         val page = theme.page
         val y = page.margin * 0.72f
         val p = theme.paint(theme.sizeMicro, theme.sans, blend(theme.subtle, theme.paper, 0.3f), letterSpacingEm = 0.1f)
-        canvas.drawText(doc.cover.eyebrow.uppercase(), page.margin, y, p)
-        val right = doc.cover.subjectLine
+        // Two labels on one line: each gets under half the measure, so they can never meet.
+        val half = page.contentWidth / 2f - theme.spaceMd
+        canvas.drawText(fitLine(doc.cover.eyebrow.uppercase(), p, half), page.margin, y, p)
+        val right = fitLine(doc.cover.subjectLine, p, half)
         val rw = p.measureText(right)
         canvas.drawText(right, page.widthPt - page.margin - rw, y, p)
         canvas.drawLine(
@@ -479,7 +527,7 @@ object ReportPdfRenderer {
                 "Orbitara_Compatibility_${clean(primary)}_${clean(secondary ?: "Partner")}.pdf"
             ReportDocument.Kind.YEAR_AHEAD ->
                 "Orbitara_Your_2027_${clean(primary)}.pdf"
-            ReportDocument.Kind.NATAL_CHART ->
+            ReportDocument.Kind.NATAL ->
                 "Orbitara_Birth_Chart_${clean(primary)}.pdf"
         }
     }

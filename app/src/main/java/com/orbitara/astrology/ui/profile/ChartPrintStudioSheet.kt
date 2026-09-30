@@ -45,6 +45,8 @@ import com.orbitara.astrology.data.PricingFormatter
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.hasUnknownBirthTime
+import com.orbitara.astrology.data.birthDateOrNull
+import com.orbitara.astrology.data.westernView
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.iosPressable
@@ -122,6 +124,7 @@ fun ChartPrintStudioSheet(
     var size by remember { mutableStateOf(PosterSize.Medium) }
     var stock by remember { mutableStateOf(PosterStock.Ivory) }
     var download by remember { mutableStateOf<DownloadState>(DownloadState.Idle) }
+    var workingLabel by remember { mutableStateOf("Preparing your PDF…") }
 
     val hasAccess = SubscriptionManager.hasNatalChartAccess
     val chartPackage by SubscriptionManager.billingManager?.natalChartPackage
@@ -159,6 +162,7 @@ fun ChartPrintStudioSheet(
             latitude = latitude,
             longitude = longitude,
             hasExactBirthTime = hasExactBirthTime,
+            birthLocalDate = userProfile.birthDateOrNull(),
         )
     }
 
@@ -214,10 +218,37 @@ fun ChartPrintStudioSheet(
         } else if (download !is DownloadState.Working) {
             download = DownloadState.Working
             scope.launch {
+                // The written reading: facts from this chart, the reader's own prose from
+                // /report-writing (written once, then kept on the device), and Orbitara's own
+                // placement library when the network is not there. It never blocks the poster.
+                workingLabel = "Writing your reading…"
+                val reading = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val facts = com.orbitara.astrology.data.reports.NatalFactsBuilder.build(
+                            userProfile,
+                            chart.westernView(userProfile.birthDateOrNull()),
+                        )
+                            ?: return@runCatching null
+                        val written = com.orbitara.astrology.data.reports.ReportWriting.fetch(
+                            context,
+                            com.orbitara.astrology.data.reports.ReportWriting.Kind.NATAL,
+                            facts.toJson(userProfile),
+                        )
+                        val prose = (written as? com.orbitara.astrology.data.reports.ReportWriting.Result.Written)
+                            ?.let { com.orbitara.astrology.data.reports.NatalProseParser.parse(it.prose) }
+                        ChartPrintRenderer.NatalReading(
+                            document = com.orbitara.astrology.data.reports.NatalReportBuilder.build(
+                                facts, prose, birthDate.orEmpty(),
+                            ),
+                            availableData = com.orbitara.astrology.data.reports.NatalReportBuilder.availableData(facts),
+                        )
+                    }.getOrNull()
+                }
+                workingLabel = "Preparing your PDF…"
                 // Rendering a 1296x1728pt page and copying it into Downloads are both
                 // blocking; neither belongs on the frame pipeline.
                 val outcome = withContext(Dispatchers.IO) {
-                    ChartPrintRenderer.downloadPdfKeepingFile(context, spec)
+                    ChartPrintRenderer.downloadPdfKeepingFile(context, spec, reading)
                 }
                 download = when (val result = outcome.result) {
                     is SaveResult.Saved ->
@@ -350,6 +381,7 @@ fun ChartPrintStudioSheet(
             StudioFooter(
                 hasAccess = hasAccess,
                 unlockCta = unlockCta,
+                workingLabel = workingLabel,
                 canOrder = canOrder,
                 download = download,
                 onDownload = {
@@ -555,11 +587,11 @@ private fun StudioOption(
 @Composable
 private fun StudioIncludes() {
     val lines = listOf(
-        "Vector PDF at true page size, sharp at any enlargement",
-        "Your exact birth time, place and coordinates",
-        "Planets plotted from your calculated chart",
-        "Print it at any shop, or keep the file",
-        "Yours for life: re-download it any time",
+        "Your chart as a poster, sharp at any print size",
+        "A written reading of every planet: what it means and how it shows up in your real life",
+        "Your strengths, growing edges, love, work and money, read from your own chart",
+        "Your houses and the conversations between your planets",
+        "Yours for life. Download it again any time",
     )
     Column(
         modifier = Modifier
@@ -615,6 +647,7 @@ private fun StudioNotice(text: String) {
 private fun StudioFooter(
     hasAccess: Boolean,
     unlockCta: String,
+    workingLabel: String,
     canOrder: Boolean,
     download: DownloadState,
     onDownload: () -> Unit,
@@ -625,7 +658,9 @@ private fun StudioFooter(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF0C0A16))
+            // Follows the theme: a hard-coded night colour made the caption under the button
+            // invisible on the light canvas.
+            .background(OrbitaraTheme.colors.card)
             .border(
                 width = 0.8.dp,
                 color = SeparatorColor.copy(alpha = 0.4f),
@@ -684,7 +719,7 @@ private fun StudioFooter(
         val working = download is DownloadState.Working
         GoldenButton(
             text = when {
-                working -> "Preparing your PDF…"
+                working -> workingLabel
                 !hasAccess -> unlockCta
                 download is DownloadState.Saved -> "Download again"
                 else -> "Download PDF"
