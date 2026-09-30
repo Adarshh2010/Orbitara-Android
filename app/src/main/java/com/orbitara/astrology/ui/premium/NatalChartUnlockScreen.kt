@@ -356,9 +356,43 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                     }
                 }
 
+                // The written reading itself: the first pages are readable now.
+                val readingDoc = remember(profile, cachedChart) {
+                    val p = profile
+                    val c = cachedChart
+                    if (p != null && c != null) {
+                        com.orbitara.astrology.data.reports.NatalReportBuilder.build(p, c)
+                    } else null
+                }
+                if (readingDoc != null) {
+                    Spacer(modifier = Modifier.height(26.dp))
+                    Text(
+                        text = "Your reading, page by page",
+                        style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+                        color = tc.ink,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Swipe through. The first ${com.orbitara.astrology.data.reports.NatalReportBuilder.FREE_PAGES} pages are free.",
+                        style = TodayCaption,
+                        color = tc.inkSecondary,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    com.orbitara.astrology.ui.natal.NatalReportPager(
+                        doc = readingDoc,
+                        unlocked = false,
+                        modifier = Modifier.height(380.dp),
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(26.dp))
                 TodayEyebrow(text = "What's inside", color = tc.inkMuted)
                 Spacer(modifier = Modifier.height(6.dp))
+                TodayHairline()
+                NatalInsideRow(
+                    title = "Your full written reading",
+                    desc = "A page for every planet: its sign, its house, and what it means for love, work, money and how you feel."
+                )
                 TodayHairline()
                 NatalInsideRow(
                     title = "Your Vedic chart",
@@ -377,7 +411,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                 TodayHairline()
                 NatalInsideRow(
                     title = "Pay once",
-                    desc = "No subscription. Restore it on a new phone any time."
+                    desc = "No subscription. Yours on every phone you sign in to."
                 )
                 TodayHairline()
 

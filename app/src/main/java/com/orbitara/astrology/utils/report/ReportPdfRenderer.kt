@@ -479,6 +479,8 @@ object ReportPdfRenderer {
                 "Orbitara_Compatibility_${clean(primary)}_${clean(secondary ?: "Partner")}.pdf"
             ReportDocument.Kind.YEAR_AHEAD ->
                 "Orbitara_Your_2027_${clean(primary)}.pdf"
+            ReportDocument.Kind.NATAL_CHART ->
+                "Orbitara_Birth_Chart_${clean(primary)}.pdf"
         }
     }
 

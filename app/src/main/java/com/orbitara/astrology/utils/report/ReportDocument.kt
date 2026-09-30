@@ -28,7 +28,7 @@ data class ReportDocument(
     /** Provenance: what was computed vs. assumed, surfaced in a closing colophon. */
     val provenance: List<String> = emptyList(),
 ) {
-    enum class Kind { COMPATIBILITY, YEAR_AHEAD }
+    enum class Kind { COMPATIBILITY, YEAR_AHEAD, NATAL_CHART }
 
     data class Cover(
         val title: String,

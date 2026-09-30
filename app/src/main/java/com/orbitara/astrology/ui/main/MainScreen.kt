@@ -233,6 +233,7 @@ fun MainScreen(
                             userProfile = effectiveProfile,
                             onLogout = onLogout,
                             onNavigateToAsk = { goToDestination(MainDestination.Ask) },
+                            onOpenBirthChart = onNavigateToNatalWheel,
                             onNavigateToJournal = { goToDestination(MainDestination.Journal) },
                         )
                     }

@@ -15,6 +15,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -88,6 +90,8 @@ fun ProfileScreen(
     onNavigateToAsk: () -> Unit = {},
     /** Opens the Journal tab. When not supplied, Profile shows the journal over itself. */
     onNavigateToJournal: (() -> Unit)? = null,
+    /** Opens the full birth chart screen (the one Explore opens). */
+    onOpenBirthChart: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val liveProfileUpdates by UserManager.profileFlow.collectAsState()
@@ -138,6 +142,7 @@ fun ProfileScreen(
     var showAdminPanel by remember { mutableStateOf(false) }
     var showStreakRoadmap by remember { mutableStateOf(false) }
     var showPrintStudio by remember { mutableStateOf(false) }
+    var showNatalReading by remember { mutableStateOf(false) }
     var selectedChartStyle by remember { mutableStateOf("cosmic") }
     var showMethodology by remember { mutableStateOf(false) }
     var showImageCredits by remember { mutableStateOf(false) }
@@ -273,6 +278,7 @@ fun ProfileScreen(
         showStreakRoadmap ||
         showSetPartnerScreen ||
         showPrintStudio ||
+            showNatalReading ||
         showMethodology ||
         showImageCredits ||
         showMakeItMakeSense ||
@@ -292,6 +298,7 @@ fun ProfileScreen(
             selectedHouse != null -> selectedHouse = null
             showMakeItMakeSense -> showMakeItMakeSense = false
             showPrintStudio -> showPrintStudio = false
+            showNatalReading -> showNatalReading = false
             showMethodology -> showMethodology = false
             showImageCredits -> showImageCredits = false
             showSetPartnerScreen -> showSetPartnerScreen = false
@@ -312,6 +319,16 @@ fun ProfileScreen(
             AdminPanelScreen(onBack = { showAdminPanel = false }, modifier = Modifier.fillMaxSize())
         } else if (showStreakRoadmap) {
             StreakRoadmapScreen(onClose = { showStreakRoadmap = false }, modifier = Modifier.fillMaxSize())
+        } else if (showNatalReading && chartData != null) {
+            val readingChart = chartData
+            if (readingChart != null) {
+                com.orbitara.astrology.ui.natal.NatalReadingScreen(
+                    profile = effectiveUserProfile,
+                    chart = readingChart,
+                    onClose = { showNatalReading = false },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         } else if (showPrintStudio && chartData != null) {
             val printChart = chartData
             if (printChart != null) {
@@ -791,6 +808,29 @@ fun ProfileScreen(
 
                                         else -> ChartCastingPlaceholder(phase = chartPhase)
                                     }
+                                    if (chart != null && onOpenBirthChart != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .background(OrbitaraTheme.colors.canvas.copy(alpha = 0.72f))
+                                                .border(0.8.dp, tc.gold.copy(alpha = 0.45f), CircleShape)
+                                                .clickable {
+                                                    haptic.play(HapticFeedbackType.Light)
+                                                    onOpenBirthChart()
+                                                }
+                                                .semantics { this.contentDescription = "Open your full birth chart" },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.OpenInFull,
+                                                contentDescription = null,
+                                                tint = tc.gold,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    }
                                 }
                                 val chart = chartData
                                 if (chart != null) {
@@ -906,6 +946,11 @@ fun ProfileScreen(
                         },
                     )
                     if (chartData != null) {
+                        ProfileRow(
+                            title = "Your birth chart reading",
+                            subtitle = "Every planet and house, explained",
+                            onClick = { showNatalReading = true },
+                        )
                         ProfileRow(
                             title = "Chart as a PDF",
                             subtitle = "Print-ready, from your exact birth data",
