@@ -75,6 +75,12 @@ object StreakManager {
     private val streakScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
+     * One line saying what happened to the last milestone claim, for the roadmap to show.
+     * Without it a refused or failed claim simply re-closed the box, which read as a bug.
+     */
+    val claimNotice = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /**
      * The streak length at which a freeze was last granted.
      *
      * Stored rather than derived so granting is idempotent. `currentStreak % 7 == 0` alone
@@ -666,6 +672,13 @@ object StreakManager {
                 val outcome = runCatching {
                     BackendApiClient.claimStreakMilestone(day, streakNow)
                 }.getOrDefault(BackendApiClient.StreakClaimOutcome.FAILED)
+                claimNotice.value = when (outcome) {
+                    BackendApiClient.StreakClaimOutcome.GRANTED -> "Opened: ${milestone.rewardLabel}"
+                    BackendApiClient.StreakClaimOutcome.NOT_REACHED ->
+                        "Almost. This one opens once day $day is on record. Keep your streak going."
+                    BackendApiClient.StreakClaimOutcome.FAILED ->
+                        "Couldn't reach Orbitara. Check your connection and tap again."
+                }
                 if (outcome != BackendApiClient.StreakClaimOutcome.GRANTED) {
                     reopenMilestone(prefs, day)
                 }

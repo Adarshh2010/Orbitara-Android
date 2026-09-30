@@ -67,6 +67,7 @@ import androidx.compose.material.icons.filled.Mic
 import com.orbitara.astrology.ui.components.CelestialVoiceRecordingSheet
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -641,6 +642,7 @@ fun AskScreen(
 
     // Readings completed today, and the milestone acknowledgement.
     var readingsToday by remember { mutableIntStateOf(AskSessionStats.readingsToday(context)) }
+    var showSharePrompt by remember { mutableStateOf(false) }
     var rewardMessage by remember { mutableStateOf<String?>(null) }
     var lastSeenState by remember { mutableStateOf(askState) }
     LaunchedEffect(askState) {
@@ -653,6 +655,8 @@ fun AskScreen(
                 readingsToday = n
                 haptic.play(HapticFeedbackType.Success)
                 AskSessionStats.milestoneLine(n)?.let { rewardMessage = it }
+                // Invite at a high point: the second answer of the day, within the policy's limits.
+                if (n == 2 && SharePromptPolicy.claimShowing(context)) showSharePrompt = true
             }
         }
     }
@@ -945,6 +949,24 @@ fun AskScreen(
                 )
             }
 
+            AnimatedVisibility(
+                visible = showSharePrompt,
+                enter = expandVertically() + fadeIn(tween(220)),
+                exit = shrinkVertically() + fadeOut(tween(160)),
+            ) {
+                ShareInviteCard(
+                    onShare = {
+                        showSharePrompt = false
+                        SharePromptPolicy.recordShared(context)
+                        com.orbitara.astrology.utils.ShareUtils.shareInvite(context)
+                    },
+                    onDismiss = {
+                        showSharePrompt = false
+                        SharePromptPolicy.recordDismissed(context)
+                    },
+                )
+            }
+
             // ── Composer ──
             val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val isInCooldown = !isPremium && cooldownRemaining > 0
@@ -1207,6 +1229,50 @@ private fun QuestionMeter(isPremium: Boolean, questionsRemaining: Int, readingsT
             style = AskSans.copy(fontSize = 11.5.sp),
             color = a.inkMuted,
         )
+    }
+}
+
+@Composable
+private fun ShareInviteCard(onShare: () -> Unit, onDismiss: () -> Unit) {
+    val a = rememberAskPalette()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(a.surfaceRaised)
+            .border(0.8.dp, a.gold.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+            .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Know someone who'd love this?",
+            style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+            color = a.ink,
+            modifier = Modifier.weight(1f),
+        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(a.gold)
+                .pressable(haptic = HapticFeedbackType.Light, onClick = onShare)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        ) {
+            Text(
+                text = "Share",
+                style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                color = if (a.isDark) Color(0xFF14120F) else Color(0xFFFFFCF5),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .pressable(haptic = HapticFeedbackType.Light, onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Close, contentDescription = "Not now", tint = a.inkMuted, modifier = Modifier.size(16.dp))
+        }
     }
 }
 

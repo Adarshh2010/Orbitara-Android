@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -109,6 +110,14 @@ fun StreakRoadmapScreen(
     }
 
     var showMysteryDialog by remember { mutableStateOf(false) }
+    var openedMilestone by remember { mutableStateOf<StreakMilestone?>(null) }
+    val claimNotice by StreakManager.claimNotice.collectAsState()
+    LaunchedEffect(claimNotice) {
+        claimNotice?.let {
+            android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
+            StreakManager.claimNotice.value = null
+        }
+    }
     var mysteryText by remember { mutableStateOf("") }
     var isFetchingMystery by remember { mutableStateOf(false) }
     var restoreError by remember { mutableStateOf<String?>(null) }
@@ -249,28 +258,45 @@ fun StreakRoadmapScreen(
             PremiumPerkCard(isPremium = SubscriptionManager.isPremiumUser.value)
 
             Spacer(modifier = Modifier.height(28.dp))
+            val claimMilestone: (StreakMilestone) -> Unit = { milestone ->
+                haptic.play(HapticFeedbackType.Success)
+                // The credit amount is not passed in: StreakManager looks it up from
+                // the same table this card rendered, so what was advertised is what
+                // gets granted.
+                StreakManager.claimMilestone(context, milestone.day)
+                if (milestone.day == 30) {
+                    revealMystery()
+                } else if (milestone.day >= REVIEW_PROMPT_FROM_DAY) {
+                    // The best moment this app ever gets to ask for a rating: a reward
+                    // just landed, on a screen the user opened themselves, on the
+                    // strength of a week-plus habit they chose to keep. Day 30 is
+                    // excluded because it opens the reveal dialog, and two dialogs
+                    // racing for the same screen is how a good moment becomes an
+                    // annoying one. ReviewPrompter owns every other guard.
+                    ReviewPrompter.requestReview(context, "streak_milestone_${milestone.day}")
+                }
+            }
+            openedMilestone?.let { m ->
+                MilestoneDialog(
+                    milestone = m,
+                    currentStreak = currentStreak,
+                    isUnlocked = streakState.unlockedMilestones.contains(m.day),
+                    onClaim = {
+                        openedMilestone = null
+                        claimMilestone(m)
+                    },
+                    onDismiss = { openedMilestone = null },
+                )
+            }
             MilestoneTimeline(
                 milestones = milestones,
                 currentStreak = currentStreak,
                 unlockedMilestones = streakState.unlockedMilestones,
-                onClaim = { milestone ->
-                    haptic.play(HapticFeedbackType.Success)
-                    // The credit amount is not passed in: StreakManager looks it up from
-                    // the same table this card rendered, so what was advertised is what
-                    // gets granted.
-                    StreakManager.claimMilestone(context, milestone.day)
-                    if (milestone.day == 30) {
-                        revealMystery()
-                    } else if (milestone.day >= REVIEW_PROMPT_FROM_DAY) {
-                        // The best moment this app ever gets to ask for a rating: a reward
-                        // just landed, on a screen the user opened themselves, on the
-                        // strength of a week-plus habit they chose to keep. Day 30 is
-                        // excluded because it opens the reveal dialog, and two dialogs
-                        // racing for the same screen is how a good moment becomes an
-                        // annoying one. ReviewPrompter owns every other guard.
-                        ReviewPrompter.requestReview(context, "streak_milestone_${milestone.day}")
-                    }
+                onOpen = { milestone ->
+                    haptic.play(HapticFeedbackType.Selection)
+                    openedMilestone = milestone
                 },
+                onClaim = claimMilestone,
                 onViewTreasury = {
                     haptic.play(HapticFeedbackType.Medium)
                     revealMystery()
@@ -992,6 +1018,7 @@ private fun MilestoneTimeline(
     milestones: List<StreakMilestone>,
     currentStreak: Int,
     unlockedMilestones: Set<Int>,
+    onOpen: (StreakMilestone) -> Unit,
     onClaim: (StreakMilestone) -> Unit,
     onViewTreasury: () -> Unit,
 ) {
@@ -1020,8 +1047,12 @@ private fun MilestoneTimeline(
         //     on every device. StaggeredReveal converts through `.dp.toPx()`.
         //   - Reduce-motion was ignored here entirely.
         StaggeredReveal(index = index, modifier = Modifier.fillMaxWidth()) {
+            // Every box opens: tap to see what is inside and how far away it is.
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onOpen(milestone) },
             ) {
                 // Rail: node plus the connector to the next milestone.
                 Column(
@@ -1117,6 +1148,69 @@ private fun MilestoneTimeline(
             }
         }
     }
+}
+
+@Composable
+private fun MilestoneDialog(
+    milestone: StreakMilestone,
+    currentStreak: Int,
+    isUnlocked: Boolean,
+    onClaim: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val isReached = currentStreak >= milestone.day
+    val daysLeft = (milestone.day - currentStreak).coerceAtLeast(0)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SystemDarkElevated,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = when {
+                        isUnlocked -> Icons.Rounded.Check
+                        isReached -> Icons.Rounded.CardGiftcard
+                        else -> Icons.Rounded.Lock
+                    },
+                    contentDescription = null,
+                    tint = AccentGold,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = "Day ${milestone.day} · ${milestone.title}", color = LabelPrimary)
+            }
+        },
+        text = {
+            Column {
+                Text(
+                    text = milestone.rewardLabel,
+                    color = AccentGold,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = when {
+                        isUnlocked -> "Opened. It's already in your account."
+                        isReached -> "Ready to open."
+                        daysLeft == 1 -> "1 more day. Come back tomorrow."
+                        else -> "$daysLeft more days. You're on day $currentStreak."
+                    },
+                    color = LabelSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        },
+        confirmButton = {
+            if (isReached && !isUnlocked) {
+                TextButton(onClick = onClaim) {
+                    Text("Open it", color = AccentGold, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                TextButton(onClick = onDismiss) {
+                    Text("Close", color = AccentGold, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        },
+    )
 }
 
 @Composable
