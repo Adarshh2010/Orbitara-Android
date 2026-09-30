@@ -29,7 +29,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -333,104 +335,29 @@ fun PremiumScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Reassuring trust strip: reinforces Google Play security and cancel-anytime guarantee
+                // What Pro opens, at a glance, before any price is shown.
+                ProHighlights()
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Two facts, both true: who bills it and how to leave.
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (c.isDark) Color(0x0EFFFFFF) else Color(0x06000000))
-                        .border(0.6.dp, c.hairline, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Verified,
-                            contentDescription = null,
-                            tint = c.gold,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Play Protected",
-                            style = TodayCaption.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
-                            color = c.inkSecondary,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(3.dp)
-                            .clip(CircleShape)
-                            .background(c.inkMuted.copy(alpha = 0.5f))
+                    Icon(
+                        imageVector = Icons.Rounded.Verified,
+                        contentDescription = null,
+                        tint = c.gold,
+                        modifier = Modifier.size(14.dp),
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Star,
-                            contentDescription = null,
-                            tint = c.gold,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = "4.9 / 5 Rating",
-                            style = TodayCaption.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
-                            color = c.inkSecondary,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(3.dp)
-                            .clip(CircleShape)
-                            .background(c.inkMuted.copy(alpha = 0.5f))
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.AllInclusive,
-                            contentDescription = null,
-                            tint = c.gold,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = "Cancel Anytime",
-                            style = TodayCaption.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
-                            color = c.inkSecondary,
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                val visiblePlans = ProPlan.entries.filter { !offeringsLoaded || packages[it] != null }
-                if (visiblePlans.isEmpty()) {
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Plans couldn't load. Check your connection, then tap the button below to try again.",
-                        style = TodayCaption,
-                        color = c.inkMuted,
+                        text = "Billed by Google Play  ·  Cancel anytime",
+                        style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                        color = c.inkSecondary,
                     )
-                } else {
-                    visiblePlans.forEach { plan ->
-                        val pkg = packages[plan]
-                        PlanRow(
-                            title = plan.title,
-                            price = pkg?.product?.price?.formatted,
-                            detail = when (plan) {
-                                ProPlan.Annual -> annualPerMonth?.let { "$it a month, billed yearly" } ?: "Billed yearly"
-                                ProPlan.Monthly -> "Billed monthly"
-                                ProPlan.Weekly -> weeklyPerMonth?.let { "Billed weekly, about $it a month" } ?: "Billed weekly"
-                            },
-                            badge = if (plan == ProPlan.Annual) "Most popular" else null,
-                            saving = if (plan == ProPlan.Annual) savingPercent?.let { "Save $it%" } else null,
-                            isSelected = selectedPlan == plan,
-                            enabled = !isProcessing,
-                            onClick = {
-                                selectedPlan = plan
-                                localError = null
-                            },
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))
@@ -508,21 +435,7 @@ fun PremiumScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 4.dp),
                 ) {
-                    FooterLink(
-                        text = "Restore purchases",
-                        enabled = !isProcessing,
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Light)
-                            restoreRequested = true
-                            localError = "Checking Google Play for previous purchases…"
-                            billing?.restorePurchases()
-                        },
-                    )
-                    Text(
-                        text = " · ",
-                        style = TodayCaption.copy(fontSize = 12.sp),
-                        color = c.inkMuted,
-                    )
+                    // Restore lives in Profile, not on the paywall: the paywall has one job.
                     FooterLink(
                         text = "Terms & Privacy",
                         enabled = !isProcessing,
@@ -715,6 +628,52 @@ private fun ProBuyButton(
     }
 }
 
+/** Four headline benefits as a 2 x 2 grid of icons. The full list follows below. */
+@Composable
+private fun ProHighlights() {
+    val c = rememberTodayColors()
+    val items = listOf(
+        Icons.Rounded.AllInclusive to "Unlimited questions",
+        Icons.Rounded.MenuBook to "Deep Readings",
+        Icons.Rounded.Home to "All 12 houses",
+        Icons.Rounded.PanTool to "Palm, tarot, numbers",
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { (icon, label) ->
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(c.gold.copy(alpha = if (c.isDark) 0.10f else 0.07f))
+                            .border(0.6.dp, c.gold.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(c.gold.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(icon, contentDescription = null, tint = c.gold, modifier = Modifier.size(16.dp))
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = label,
+                            style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold),
+                            color = c.ink,
+                            maxLines = 2,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun FooterLink(
     text: String,
@@ -737,10 +696,8 @@ private fun FooterLink(
 private fun FreeVsPro() {
     val c = rememberTodayColors()
     Column(modifier = Modifier.fillMaxWidth()) {
-        TodayEyebrow("Free and Pro")
-        Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "What Pro opens",
+            text = "Everything in Pro",
             style = TextStyle(
                 fontFamily = OrbitaraSerifFamily,
                 fontWeight = FontWeight.Normal,

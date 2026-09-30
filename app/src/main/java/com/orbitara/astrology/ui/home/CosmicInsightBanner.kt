@@ -225,7 +225,7 @@ fun CosmicInsightBanner(
     val isDark = palette.isDark
 
     val signName = userProfile.zodiacSign?.name ?: "Zodiac"
-    val firstName = userProfile.name.split(" ").firstOrNull()?.replaceFirstChar { it.uppercase() } ?: "Seeker"
+    val firstName = userProfile.name.trim().split(" ").firstOrNull()?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
 
     var currentIndex by remember { mutableIntStateOf(0) }
 

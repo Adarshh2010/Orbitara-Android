@@ -684,16 +684,19 @@ private fun SelectedPlaceCard(
                 it.name.contains(cityName, ignoreCase = true)
             }?.let { GeoCoordinates(it.latitude, it.longitude, it.timezoneOffset) }
 
+            // No place yet means no pin: the map shows the whole world rather than pretending the
+            // reader was born in any particular city.
             val latLng = remember(effectiveCoords) {
-                if (effectiveCoords != null) LatLng(effectiveCoords.latitude, effectiveCoords.longitude)
-                else LatLng(28.6139, 77.2090)
+                effectiveCoords?.let { LatLng(it.latitude, it.longitude) }
             }
+            val cameraTarget = latLng ?: LatLng(20.0, 0.0)
+            val cameraZoom = if (latLng != null) 11.5f else 1.2f
 
-            val cameraPositionState = rememberCameraPositionState(key = latLng.toString()) {
-                position = CameraPosition.fromLatLngZoom(latLng, 11.5f)
+            val cameraPositionState = rememberCameraPositionState(key = cameraTarget.toString()) {
+                position = CameraPosition.fromLatLngZoom(cameraTarget, cameraZoom)
             }
-            LaunchedEffect(latLng) {
-                cameraPositionState.position = CameraPosition.fromLatLngZoom(latLng, 11.5f)
+            LaunchedEffect(cameraTarget) {
+                cameraPositionState.position = CameraPosition.fromLatLngZoom(cameraTarget, cameraZoom)
             }
 
             Box(
@@ -730,10 +733,12 @@ private fun SelectedPlaceCard(
                         )
                     }
                 ) {
-                    Marker(
-                        state = remember(latLng) { MarkerState(position = latLng) },
-                        title = cityName,
-                    )
+                    if (latLng != null) {
+                        Marker(
+                            state = remember(latLng) { MarkerState(position = latLng) },
+                            title = cityName,
+                        )
+                    }
                 }
 
                 // Subtle luxury gradient vignette for editorial polish

@@ -582,7 +582,7 @@ object CosmicOracleManager {
             "$d/$m"
         } else "Not provided"
 
-        val userName = if (userProfile.name.isNotEmpty()) userProfile.name else "Seeker"
+        val userName = userProfile.name.ifBlank { "Not provided" }
         val timeStr = if (userProfile.birthTime.isNotBlank()) userProfile.birthTime else "Not specified"
         val placeStr = if (userProfile.birthPlace.isNotBlank()) {
             if (userProfile.latitude != null && userProfile.longitude != null) {
@@ -713,10 +713,8 @@ object CosmicOracleManager {
             # ANSWER SHAPE (how it is displayed)
             The answer arrives as chat messages. Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
-            - Everyday question: one or two messages, as long as a genuinely great answer needs (usually under 120 words).
-            - Astrology reading: two messages, 90 to 150 words in total.
-              Message one: the verdict, the receipt and the mirror.
-              Message two: the move, the signature line if not used yet, and the thread.
+            - Everyday question: one or two messages, usually under 100 words.
+            - Astrology answer: one message of 40 to 90 words: the answer first, then the chart reason. A second message only if they asked what to do.
             Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
@@ -726,18 +724,17 @@ object CosmicOracleManager {
             The reader turned on Deep Reading: give the richest reading in the app.
             Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
-            - Astrology reading: three messages, 180 to 260 words in total.
-              Message one: the verdict and the receipt, with the two strongest chart facts.
-              Message two: the mirror, how it plays out in their real life, and the timing window with what changes when.
-              Message three: the move (two concrete steps allowed here), the signature line, and the thread.
+            - Astrology reading: two messages, 120 to 180 words in total.
+              Message one: the answer and the two strongest chart facts behind it.
+              Message two: how it plays out in their real life and the timing window. Advice only if they asked for it.
             Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
             AnswerShape.PROSE -> """
 
             # ANSWER SHAPE
-            One continuous reading of two paragraphs, 140 to 200 words, no message markers.
-            Paragraph one: the verdict, the receipt and the mirror. Paragraph two: timing, the move and the thread.
+            One continuous reading, 80 to 140 words, no message markers.
+            The answer first, then the chart reason and the timing. Advice only if they asked for it.
             """.trimIndent()
         }
 

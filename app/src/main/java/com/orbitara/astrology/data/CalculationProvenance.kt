@@ -180,8 +180,8 @@ object CalculationProvenance {
         "If the ephemeris cannot be reached, the app says so. It will not fill the gap with a " +
             "chart derived from your sun sign, which is the one failure that would be " +
             "invisible to you.",
-        "Orbitara is a digital astrology service, not a live consultation. Interpretations " +
-            "are based on the calculated placements shown above.",
+        "Orbitara is your personal astrologer in your pocket. Readings are written by software " +
+            "from the calculated placements shown above, not by a person in a live consultation.",
     )
 
     data class Faq(val question: String, val answer: String)

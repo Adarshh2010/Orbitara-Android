@@ -90,7 +90,7 @@ class DailyHoroscopeWidget : GlanceAppWidget() {
 
         provideContent {
             WidgetContent(
-                signName = sign ?: "Seeker",
+                signName = sign ?: "Orbitara",
                 todayDate = todayFormatted,
                 headline = headline,
                 body = cleanBody,

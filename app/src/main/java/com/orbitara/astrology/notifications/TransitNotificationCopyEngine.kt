@@ -45,8 +45,17 @@ object TransitNotificationCopyEngine {
 
     // ── Offline template bank ─────────────────────────────────────────────────
 
+    /**
+     * How a notification addresses the reader: their first name, or their Sun sign when no name
+     * was given. Never an invented placeholder name.
+     */
+    private fun addressFor(user: UserProfile): String =
+        user.name.trim().split(" ").firstOrNull()?.takeIf { it.isNotBlank() }
+            ?: user.zodiacSign?.name
+            ?: "You"
+
     private fun offlineCopy(event: TransitEvent, user: UserProfile): NotificationCopy {
-        val name = user.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Seeker"
+        val name = addressFor(user)
         val sign = user.zodiacSign?.name ?: "your sign"
         val rashi = event.rashiName ?: event.secondaryPlanet ?: "a new sign"
 
@@ -159,7 +168,7 @@ object TransitNotificationCopyEngine {
     // ── AI-generated copy (backend proxy, 8s timeout) ─────────────────────────
 
     private suspend fun aiCopy(event: TransitEvent, user: UserProfile): NotificationCopy? {
-        val name = user.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Seeker"
+        val name = addressFor(user)
         val sign = user.zodiacSign?.name ?: "unknown sign"
         val eventDesc = buildEventDescription(event)
 
@@ -246,7 +255,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
         streak: com.orbitara.astrology.data.StreakData? = null,
         daysSinceInstall: Int = 0
     ): NotificationCopy {
-        val name = user.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Seeker"
+        val name = addressFor(user)
         val sign = user.zodiacSign?.name ?: "your sign"
         val events = PlanetaryTransitEngine.detectEvents(natalChart)
 
@@ -367,7 +376,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
     )
 
     private fun morningFallback(user: UserProfile): NotificationCopy {
-        val name = user.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Seeker"
+        val name = addressFor(user)
         val sign = user.zodiacSign?.name ?: "your sign"
         val hookIndex = variantIndexForToday(MORNING_HOOKS.size, 17)
         val hook = MORNING_HOOKS[hookIndex]
@@ -390,7 +399,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
      * sentence that reads like a friend who also reads charts.
      */
     private fun cosmicWeatherCopy(event: TransitEvent, user: UserProfile): NotificationCopy {
-        val name = user.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Seeker"
+        val name = addressFor(user)
         val sign = user.zodiacSign?.name ?: "your sign"
         val rashi = event.rashiName ?: event.secondaryPlanet ?: "a new sign"
 
@@ -483,7 +492,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
     }
 
     private fun afternoonFallback(user: UserProfile): NotificationCopy {
-        val name = user.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Seeker"
+        val name = addressFor(user)
         val sign = user.zodiacSign?.name ?: "your sign"
         val moon = PlanetaryTransitEngine.moonPhaseName()
 
@@ -532,7 +541,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
     }
 
     private fun eveningFallback(user: UserProfile): NotificationCopy {
-        val name = user.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Seeker"
+        val name = addressFor(user)
         val sign = user.zodiacSign?.name ?: "your sign"
         val moon = PlanetaryTransitEngine.moonPhaseName()
 

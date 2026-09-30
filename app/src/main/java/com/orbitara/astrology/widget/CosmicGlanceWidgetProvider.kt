@@ -51,7 +51,7 @@ class CosmicGlanceWidgetProvider : AppWidgetProvider() {
 
             // User Profile
             val profile = UserManager.loadProfile(context)
-            val signName = profile?.zodiacSign?.name ?: "Seeker"
+            val signName = profile?.zodiacSign?.name ?: "Orbitara"
             views.setTextViewText(R.id.widget_user_sign, "$signName")
 
             // Real horoscope from DailyHoroscopeRepository

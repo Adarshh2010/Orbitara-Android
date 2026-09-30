@@ -699,38 +699,52 @@ fun AskScreen(
                 .imePadding(),
         ) {
             // ── Header ──
+            // Full hero while the chat is empty; once a conversation starts it collapses to one
+            // compact row and the topic rail steps aside, so the answers get the screen.
+            val inConversation = chatMessages.isNotEmpty()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .entrance(0, entrance)
-                    .padding(start = 20.dp, end = 16.dp, top = 10.dp),
-                verticalAlignment = Alignment.Top,
+                    .animateContentSize(tween(260))
+                    .padding(start = 20.dp, end = 16.dp, top = if (inConversation) 6.dp else 10.dp),
+                verticalAlignment = if (inConversation) Alignment.CenterVertically else Alignment.Top,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "ASK  ·  ${sign.symbol} ${sign.name.uppercase()} SUN",
-                        style = OrbitaraEyebrow.copy(fontSize = 10.sp),
-                        color = a.gold,
-                    )
-                    Spacer(Modifier.height(4.dp))
+                    if (!inConversation) {
+                        Text(
+                            text = "${sign.symbol} ${sign.name.uppercase()} SUN",
+                            style = OrbitaraEyebrow.copy(fontSize = 10.sp),
+                            color = a.gold,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                    }
                     Text(
                         text = "Orbitara",
-                        style = AskSerif.copy(fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.Medium),
+                        style = AskSerif.copy(
+                            fontSize = if (inConversation) 22.sp else 36.sp,
+                            lineHeight = if (inConversation) 26.sp else 40.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
                         color = a.ink,
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     DeepReadingPill(isPremium = isPremium)
-                    AnimatedVisibility(visible = readingsToday > 0, enter = fadeIn(), exit = fadeOut()) {
-                        ReadingsTodayCounter(count = readingsToday)
-                    }
+                    QuestionMeter(
+                        isPremium = isPremium,
+                        questionsRemaining = questionsRemaining,
+                        readingsToday = readingsToday,
+                    )
                 }
             }
-            skyLine?.let {
-                AskSkyLine(text = it, modifier = Modifier.entrance(1, entrance).padding(start = 20.dp, top = 6.dp, end = 20.dp))
+            if (!inConversation) {
+                skyLine?.let {
+                    AskSkyLine(text = it, modifier = Modifier.entrance(1, entrance).padding(start = 20.dp, top = 6.dp, end = 20.dp))
+                }
             }
-            Spacer(Modifier.height(12.dp))
-            AskCategoryRail(
+            Spacer(Modifier.height(if (inConversation) 6.dp else 12.dp))
+            if (!inConversation) AskCategoryRail(
                 categories = AskQuestionBank.askTabs,
                 selected = selectedCategory,
                 isPremium = isPremium,
@@ -943,11 +957,8 @@ fun AskScreen(
                 busy = busy,
                 cooldownSeconds = if (isInCooldown) cooldownRemaining else 0,
                 cooldownProgress = if (isInCooldown) cooldownRemaining.toFloat() / AskViewModel.COOLDOWN_SECONDS.toFloat() else 0f,
-                caption = when {
-                    showWordCount -> "$wordCount / ${AskViewModel.FREE_WORD_LIMIT} words"
-                    !isPremium && questionsRemaining in 1..3 -> "$questionsRemaining questions left today"
-                    else -> null
-                },
+                // The balance lives in the header meter; the composer only warns about length.
+                caption = if (showWordCount) "$wordCount / ${AskViewModel.FREE_WORD_LIMIT} words" else null,
                 captionIsWarning = isOverWordLimit,
                 onSend = { submitQuestion(inputQuery) },
                 onIdeas = {
@@ -967,7 +978,8 @@ fun AskScreen(
                     start = 14.dp,
                     end = 14.dp,
                     top = 6.dp,
-                    bottom = if (isKeyboardOpen) 10.dp else (navBarBottom + 86.dp),
+                    // The floating tab bar is 64 dp plus 12 dp of margin.
+                    bottom = if (isKeyboardOpen) 10.dp else (navBarBottom + 78.dp),
                 ),
             )
         }
@@ -1149,30 +1161,49 @@ private fun DeepReadingPill(isPremium: Boolean) {
     }
 }
 
+/**
+ * What the reader has left, stated once and correctly.
+ *
+ * Free readers see their wallet: welcome questions, bought packs and the daily free question
+ * all live in one balance, so it is never "left today". Pro reads "Unlimited", and only near the
+ * disclosed fair-use bound does it show the count against it.
+ */
 @Composable
-private fun ReadingsTodayCounter(count: Int) {
+private fun QuestionMeter(isPremium: Boolean, questionsRemaining: Int, readingsToday: Int) {
     val a = rememberAskPalette()
+    val cap = SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS
+    val (number, label, warn) = when {
+        isPremium && readingsToday >= cap - 5 -> Triple("$readingsToday", "of $cap today", readingsToday >= cap)
+        isPremium -> Triple("", "Unlimited", false)
+        else -> Triple(
+            "$questionsRemaining",
+            if (questionsRemaining == 1) "question" else "questions",
+            questionsRemaining == 0,
+        )
+    }
     val bump = remember { Animatable(1f) }
-    LaunchedEffect(count) {
-        bump.snapTo(1.25f)
+    LaunchedEffect(number) {
+        bump.snapTo(1.2f)
         bump.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 380f))
     }
     Row(
         modifier = Modifier.padding(top = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (number.isNotEmpty()) {
+            Text(
+                text = number,
+                style = AskSerif.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                color = if (warn) Color(0xFFC85050) else a.gold,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = bump.value
+                    scaleY = bump.value
+                },
+            )
+            Spacer(Modifier.width(5.dp))
+        }
         Text(
-            text = count.toString(),
-            style = AskSerif.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-            color = a.gold,
-            modifier = Modifier.graphicsLayer {
-                scaleX = bump.value
-                scaleY = bump.value
-            },
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(
-            text = if (count == 1) "reading today" else "readings today",
+            text = label,
             style = AskSans.copy(fontSize = 11.5.sp),
             color = a.inkMuted,
         )

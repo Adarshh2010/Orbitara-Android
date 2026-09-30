@@ -127,8 +127,9 @@ object ShareableDailyStoryCard {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        val userName = userProfile.name.ifBlank { "Seeker" }
-        canvas.drawText(userName, width / 2f, 325f, namePaint)
+        // Name, or the Sun sign when no name was given; never an invented placeholder.
+        val userName = userProfile.name.ifBlank { userProfile.zodiacSign?.name.orEmpty() }
+        if (userName.isNotBlank()) canvas.drawText(userName, width / 2f, 325f, namePaint)
 
         val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.parseColor("#E5A93C")
@@ -350,8 +351,8 @@ object ShareableDailyStoryCard {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        val userName = userProfile.name.ifBlank { "Seeker" }
-        canvas.drawText("Card drawn for $userName", width / 2f, 300f, namePaint)
+        val userName = userProfile.name.ifBlank { userProfile.zodiacSign?.name.orEmpty() }
+        canvas.drawText(if (userName.isNotBlank()) "Card drawn for $userName" else "Today's card", width / 2f, 300f, namePaint)
 
         // 5. Tarot Card Illustration Plinth Frame
         val cardFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

@@ -518,24 +518,30 @@ fun ProfileScreen(
                 // ── Birth details ──
                 Spacer(modifier = Modifier.height(36.dp))
                 Column(modifier = Modifier.entrance(3, entrance)) {
-                    ProfileSectionHeader(
-                        title = "Your birth details",
-                        caption = "Every reading is worked out from these.",
-                    )
+                    // Birth details are fixed once given: every reading, chart and report is
+                    // computed from them, so they are shown, never edited. A detail that was
+                    // never entered can still be added once (see the dialog's save below).
+                    ProfileSectionHeader(title = "Your birth details")
                     ProfileRow(
                         title = "Date of birth",
                         value = birthDateText ?: "Not added",
-                        onClick = { showFixedBirthDetailsAlert = true },
+                        showChevron = false,
+                        enabled = birthDateText == null,
+                        onClick = { if (birthDateText == null) showFixedBirthDetailsAlert = true },
                     )
                     ProfileRow(
                         title = "Time of birth",
                         value = if (birthTimeKnown) effectiveUserProfile.birthTime.trim() else "Not added",
-                        onClick = { showFixedBirthDetailsAlert = true },
+                        showChevron = false,
+                        enabled = !birthTimeKnown,
+                        onClick = { if (!birthTimeKnown) showFixedBirthDetailsAlert = true },
                     )
                     ProfileRow(
                         title = "Place of birth",
                         value = effectiveUserProfile.birthPlace.trim().ifEmpty { "Not added" },
-                        onClick = { showFixedBirthDetailsAlert = true },
+                        showChevron = false,
+                        enabled = effectiveUserProfile.birthPlace.isBlank(),
+                        onClick = { if (effectiveUserProfile.birthPlace.isBlank()) showFixedBirthDetailsAlert = true },
                     )
                     if (missingBirthDetails.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(16.dp))
@@ -553,12 +559,24 @@ fun ProfileScreen(
                             modifier = Modifier.padding(horizontal = 20.dp),
                         )
                     } else {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        TodaySecondaryPill(
-                            text = "Edit birth details",
-                            onClick = { showFixedBirthDetailsAlert = true },
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
                             modifier = Modifier.padding(horizontal = 20.dp),
-                        )
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = tc.inkMuted,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Locked",
+                                style = TodayCaption.copy(fontSize = 12.sp),
+                                color = tc.inkMuted,
+                            )
+                        }
                     }
                 }
 
@@ -987,6 +1005,22 @@ fun ProfileScreen(
                         title = "Image credits",
                         onClick = { showImageCredits = true },
                     )
+                    // Restore sits here rather than on the paywalls. Purchases also sync on
+                    // sign-in; this is for a reinstall or a new phone that has not caught up.
+                    ProfileRow(
+                        title = "Restore purchases",
+                        onClick = {
+                            SubscriptionManager.billingManager?.restorePurchases()
+                            coroutineScope.launch {
+                                runCatching { BackendApiClient.refreshAccountState(reconcilePurchases = true) }
+                            }
+                            android.widget.Toast.makeText(
+                                context,
+                                "Checking Google Play for your purchases",
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                    )
                     ProfileRow(
                         title = "Help and support",
                         onClick = { showSupportDialog = true },
@@ -1054,13 +1088,17 @@ fun ProfileScreen(
                 val newZodiac = if (month in 1..12 && day in 1..31) {
                     com.orbitara.astrology.data.getZodiacByMonth(month, day)
                 } else null
-                val updated = effectiveUserProfile.copy(
-                    birthDay = day,
-                    birthMonth = month,
-                    birthYear = year,
-                    birthTime = time,
-                    birthPlace = place,
-                    zodiacSign = newZodiac,
+                // Fills only what was missing. A value already given is never replaced.
+                val current = effectiveUserProfile
+                val dateMissing = current.birthDay !in 1..31 || current.birthMonth !in 1..12 ||
+                    current.birthYear.isBlank()
+                val updated = current.copy(
+                    birthDay = if (dateMissing) day else current.birthDay,
+                    birthMonth = if (dateMissing) month else current.birthMonth,
+                    birthYear = if (dateMissing) year else current.birthYear,
+                    birthTime = current.birthTime.ifBlank { time },
+                    birthPlace = current.birthPlace.ifBlank { place },
+                    zodiacSign = if (dateMissing) newZodiac else current.zodiacSign,
                 )
                 localProfile = updated
                 UserManager.saveProfile(context, updated)

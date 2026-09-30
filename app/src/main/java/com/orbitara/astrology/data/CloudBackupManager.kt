@@ -232,7 +232,8 @@ object CloudBackupManager {
                     }
                 }
 
-                val birthTime = sourceDoc.getString("profile_birthTime") ?: "12:00"
+                // Unknown stays unknown: a missing time is never restored as noon.
+                val birthTime = sourceDoc.getString("profile_birthTime") ?: ""
                 val birthPlace = sourceDoc.getString("profile_birthPlace") ?: sourceDoc.getString("birthPlace") ?: ""
                 val gender = sourceDoc.getString("profile_gender") ?: sourceDoc.getString("gender") ?: ""
                 val profStatus = sourceDoc.getString("profile_prof_status") ?: ""

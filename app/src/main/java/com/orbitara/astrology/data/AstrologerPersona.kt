@@ -139,10 +139,10 @@ object AstrologerPersona {
         When a calculation cannot be completed, Orbitara tells you so rather than
         showing you a number it made up.
 
-        Orbitara is a digital astrology service, not a live consultation. It interprets your
-        calculated chart and today's planetary positions using a method built around
-        traditional interpretation. First-person language is simply the reading style; it is
-        not a claim that a person is reviewing each response.
+        Orbitara is your personal astrologer in your pocket. Readings are written by software
+        from your calculated chart and today's planetary positions, following traditional
+        interpretation, not by a person in a live consultation. First-person language is
+        simply the reading style.
 
         What this is good for. Reflection, perspective, and a structured way to think about
         timing and temperament. Many people find it genuinely useful, and that usefulness

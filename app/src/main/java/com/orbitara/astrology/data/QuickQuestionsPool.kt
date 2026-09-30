@@ -50,7 +50,8 @@ object QuickQuestionsPool {
      */
     fun getAgeBracket(birthYear: String?): AgeBracket {
         val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-        val yearInt = birthYear?.trim()?.toIntOrNull() ?: 1998
+        // Without a birth year there is no age to guess; the middle bracket is the neutral pool.
+        val yearInt = birthYear?.trim()?.toIntOrNull() ?: return AgeBracket.PRIME_ADULT
         val age = (currentYear - yearInt).coerceIn(12, 105)
         return when {
             age < 26 -> AgeBracket.YOUNG_ADULT

@@ -203,7 +203,7 @@ object PreGeneratedContent {
         userProfile: UserProfile,
         date: java.time.LocalDate = java.time.LocalDate.now()
     ): CosmicOracleManager.DailyHoroscopeResult {
-        val sign = userProfile.zodiacSign?.name ?: "Aries"
+        val sign = userProfile.zodiacSign?.name.orEmpty() // unknown sign reads the general text
         return dailyHoroscopeForSign(sign, date)
     }
 
@@ -979,7 +979,7 @@ object PreGeneratedContent {
     )
 
     fun cosmicWhisper(userProfile: UserProfile, date: java.time.LocalDate = java.time.LocalDate.now()): String {
-        val sign = userProfile.zodiacSign?.name ?: "Aries"
+        val sign = userProfile.zodiacSign?.name.orEmpty() // unknown sign reads the general text
         return cosmicWhisperForSign(sign, date)
     }
 
@@ -1165,11 +1165,11 @@ object PreGeneratedContent {
     }
 
     fun hiddenMystery(userProfile: UserProfile): String {
-        val name = userProfile.name.ifBlank { "Seeker" }
+        val name = userProfile.name.trim().ifBlank { null }
         val sign = userProfile.zodiacSign?.name
         val mysteryText = hiddenMysteryBySign[sign]
             ?: "your general revelation is about discipline. The path opening for you is not hidden in drama; it is hidden in the habit you repeat when nobody is watching."
-        return "$name, $mysteryText"
+        return if (name != null) "$name, $mysteryText" else mysteryText.replaceFirstChar { it.uppercase() }
     }
 
     fun vastuInsight(userProfile: UserProfile): String {

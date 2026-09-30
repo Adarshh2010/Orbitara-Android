@@ -62,7 +62,7 @@ object NotificationPersonalizationEngine {
         template: NotificationTemplate,
         context: PersonalizationContext
     ): PersonalizedNotification {
-        val userFirstName = sanitizeFirstName(context.userName, fallback = "Seeker")
+        val userFirstName = sanitizeFirstName(context.userName, fallback = context.zodiacSign?.takeIf { it.isNotBlank() } ?: "You")
         val effectivePartnerName = resolvePartnerName(context.partnerName, context.privacyMode)
         val sign = context.zodiacSign?.takeIf { it.isNotBlank() } ?: "your sign"
         val eventName = context.celestialEventName?.takeIf { it.isNotBlank() } ?: "Cosmic Shift"
