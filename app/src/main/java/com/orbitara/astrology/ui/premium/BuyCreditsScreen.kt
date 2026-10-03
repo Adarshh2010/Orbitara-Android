@@ -224,14 +224,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                 packs.forEachIndexed { index, pack ->
                     val isSelected = selectedPackId == pack.productId
                     val pkg = creditPackages[pack.productId]
-                    val defaultFallbackPrice = when (pack.productId) {
-                        "credits_100" -> "$2.99"
-                        "credits_300" -> "$6.99"
-                        "credits_500" -> "$9.99"
-                        "credits_1000" -> "$16.99"
-                        else -> "$2.99"
-                    }
-                    val priceFormatted = pkg?.product?.price?.formatted?.takeIf { it.isNotBlank() && it != PricingFormatter.PRICE_PENDING } ?: defaultFallbackPrice
+                    val priceFormatted = pkg?.product?.price?.formatted ?: PricingFormatter.PRICE_PENDING
                     val shape = RoundedCornerShape(20.dp)
                     val isLargest = pack == packs.last()
 
@@ -312,17 +305,10 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                                     ),
                                     color = ink,
                                 )
-                                val fallbackEach = when (pack.productId) {
-                                    "credits_100" -> "$0.75"
-                                    "credits_300" -> "$0.58"
-                                    "credits_500" -> "$0.50"
-                                    "credits_1000" -> "$0.42"
-                                    else -> "$0.75"
-                                }
-                                val eachLabel = PricingFormatter.perUnitPriceLabel(pkg, pack.questions) ?: "$fallbackEach per question"
+                                val eachLabel = PricingFormatter.perUnitPriceLabel(pkg, pack.questions)
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Text(
-                                    text = "${pack.total} credits · $eachLabel",
+                                    text = if (eachLabel != null) "${pack.total} credits · $eachLabel" else "${pack.total} credits",
                                     style = TextStyle(
                                         fontFamily = OrbitaraSansFamily,
                                         fontWeight = FontWeight.Medium,

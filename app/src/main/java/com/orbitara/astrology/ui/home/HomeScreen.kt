@@ -1391,9 +1391,13 @@ internal fun LegacyHomeScreen(
                                 }
                                 Spacer(modifier = Modifier.width(16.dp))
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text(text = "LUCKY NO.", style = OrbitaraEyebrow, color = LabelTertiary, maxLines = 1)
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(text = "${(dailyHoroscopeResult?.luckyNumber ?: (userProfile.birthDay % 9 + 1)).coerceAtLeast(1)}", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    val dynamicLuckyNo = dailyHoroscopeResult?.luckyNumber?.takeIf { it > 0 }
+                                        ?: run {
+                                            val dayOfYear = java.time.LocalDate.now().dayOfYear
+                                            val seed = Math.abs(userProfile.birthDay.coerceAtLeast(1) * 31 + dayOfYear * 7 + userProfile.name.hashCode())
+                                            (seed % 9) + 1
+                                        }
+                                    Text(text = "$dynamicLuckyNo", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 }
                             }
                         }

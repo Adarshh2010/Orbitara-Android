@@ -1669,11 +1669,14 @@ private fun DailyQuestionDepletedSheet(
     val seconds = secondsUntilMidnight % 60
     val countdownString = String.format("%02d : %02d : %02d", hours, minutes, seconds)
 
-    // Real Pro price from RevenueCat
+    // Real Pro & credit pack prices from RevenueCat
     val billing = SubscriptionManager.billingManager
     val annualPackage by billing?.yearlyProductDetails?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
     val proPrice = annualPackage?.product?.price?.formatted
+    val creditPackages by billing?.creditPackages?.collectAsState(initial = emptyMap())
+        ?: remember { mutableStateOf(emptyMap()) }
+    val packPriceFormatted = creditPackages["credits_100"]?.product?.price?.formatted
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1811,7 +1814,7 @@ private fun DailyQuestionDepletedSheet(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "Get a question pack instead (from $2.99)",
+                    text = if (packPriceFormatted != null) "Get a question pack instead (from $packPriceFormatted)" else "Get a question pack instead",
                     style = AskSans.copy(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,

@@ -526,8 +526,7 @@ fun ProfileScreen(
                         caption = if (savedCompatibilityCount == 0) "Try one" else "Open",
                         onClick = {
                             haptic.play(HapticFeedbackType.Light)
-                            if (savedCompatibilityCount == 0) showCompatibilityOverlay = true
-                            else showSavedCompatibilityOverlay = true
+                            showCompatibilityOverlay = true
                         },
                         modifier = Modifier.weight(1f),
                     )
@@ -544,235 +543,143 @@ fun ProfileScreen(
                     )
                 }
 
-                // ── Birth chart iOS Card ──
-                Spacer(modifier = Modifier.height(28.dp))
+                // ── Birth chart ──
+                Spacer(modifier = Modifier.height(40.dp))
                 if (sign != null) {
-                    Column(modifier = Modifier.entrance(3, entrance)) {
-                        ProfileSectionHeader(
-                            title = "Your birth chart",
-                            caption = "Astrological placements calculated from your exact birth instant.",
-                        )
-                        val chart = chartData
-                        val failure = chartFailure
-                        val isDark = OrbitaraTheme.colors.isDark
-                        val cardBg = if (isDark) Color(0xFF18181C) else Color(0xFFFFFFFF)
-                        val cardBorder = if (isDark) Color(0x18FFFFFF) else Color(0x12000000)
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(cardBg)
-                                .border(0.8.dp, cardBorder, RoundedCornerShape(16.dp))
-                        ) {
-                            when {
-                                chart != null -> {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(18.dp)
-                                    ) {
-                                        // Header row with title, share button
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = "Planetary Placements",
-                                                    style = OrbitaraRitual.copy(
-                                                        fontSize = 20.sp,
-                                                        lineHeight = 24.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                    ),
-                                                    color = tc.ink,
-                                                )
-                                                Spacer(modifier = Modifier.height(2.dp))
-                                                Text(
-                                                    text = if (effectiveUserProfile.hasUnknownBirthTime())
-                                                        "Sun & Moon exact • Noon ascendant"
-                                                    else
-                                                        "Ascendant, 12 planets & 12 houses mapped",
-                                                    style = TodayCaption,
-                                                    color = tc.inkSecondary,
-                                                )
-                                            }
-
-                                            val shareableChart = chartData
-                                            if (shareableChart != null) {
-                                                IconButton(
-                                                    onClick = {
-                                                        haptic.play(HapticFeedbackType.Medium)
-                                                        coroutineScope.launch {
-                                                            com.orbitara.astrology.utils.ShareUtils.shareNatalChart(
-                                                                context, userProfile.name, shareableChart, selectedChartStyle
-                                                            )
-                                                        }
-                                                    },
-                                                    modifier = Modifier.size(36.dp)
-                                                ) {
-                                                    OrbitaraIcon(
-                                                        icon = OrbitaraIcons.Share,
-                                                        tint = tc.gold,
-                                                        size = 18.dp,
-                                                        contentDescription = "Share your chart",
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        Spacer(modifier = Modifier.height(14.dp))
-
-                                        // Big Three Preview Badges
-                                        bigThree?.let { b ->
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(tc.gold.copy(alpha = if (isDark) 0.08f else 0.05f))
-                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Column {
-                                                    Text(
-                                                        text = "SUN",
-                                                        style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.sp),
-                                                        color = tc.gold,
-                                                    )
-                                                    Text(
-                                                        text = b.sun,
-                                                        style = TodayBody.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                                                        color = tc.ink,
-                                                    )
-                                                }
-                                                Box(modifier = Modifier.width(1.dp).height(24.dp).background(tc.hairline))
-                                                Column {
-                                                    Text(
-                                                        text = "MOON",
-                                                        style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.sp),
-                                                        color = tc.gold,
-                                                    )
-                                                    Text(
-                                                        text = b.moon,
-                                                        style = TodayBody.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                                                        color = tc.ink,
-                                                    )
-                                                }
-                                                Box(modifier = Modifier.width(1.dp).height(24.dp).background(tc.hairline))
-                                                Column {
-                                                    Text(
-                                                        text = "RISING",
-                                                        style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.sp),
-                                                        color = tc.gold,
-                                                    )
-                                                    Text(
-                                                        text = b.rising ?: "Unknown",
-                                                        style = TodayBody.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                                                        color = tc.ink,
-                                                    )
-                                                }
-                                            }
-                                            Spacer(modifier = Modifier.height(14.dp))
-                                        }
-
-                                        // Primary Action Button: "View Full Birth Chart"
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(tc.gold)
-                                                .pressable(haptic = HapticFeedbackType.Medium) {
-                                                    if (onOpenBirthChart != null) {
-                                                        onOpenBirthChart()
-                                                    } else {
-                                                        showPrintStudio = true
-                                                    }
-                                                }
-                                                .padding(vertical = 12.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center
-                                            ) {
-                                                OrbitaraIcon(
-                                                    icon = OrbitaraIcons.Compass,
-                                                    tint = if (isDark) Color(0xFF0D0D0D) else Color.White,
-                                                    size = 18.dp,
-                                                )
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Text(
-                                                    text = "View Full Birth Chart",
-                                                    style = TodayBody.copy(
-                                                        fontSize = 15.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                    ),
-                                                    color = if (isDark) Color(0xFF0D0D0D) else Color.White,
-                                                )
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                OrbitaraIcon(
-                                                    icon = OrbitaraIcons.ArrowRight,
-                                                    tint = if (isDark) Color(0xFF0D0D0D) else Color.White,
-                                                    size = 16.dp,
-                                                )
-                                            }
-                                        }
-
-                                        Spacer(modifier = Modifier.height(8.dp))
-
-                                        // Secondary Action Button: "Print Studio & PDF Report"
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f))
-                                                .border(0.8.dp, tc.hairline, RoundedCornerShape(12.dp))
-                                                .pressable(haptic = HapticFeedbackType.Light) {
-                                                    showPrintStudio = true
-                                                }
-                                                .padding(vertical = 11.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center
-                                            ) {
-                                                OrbitaraIcon(
-                                                    icon = OrbitaraIcons.Document,
-                                                    tint = tc.inkSecondary,
-                                                    size = 16.dp,
-                                                )
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Text(
-                                                    text = "Print Studio & PDF Report",
-                                                    style = TodayCaption.copy(
-                                                        fontSize = 13.5.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                    ),
-                                                    color = tc.inkSecondary,
-                                                )
-                                            }
-                                        }
+                    val chartUnlocked = com.orbitara.astrology.ui.natal.ChartAccess.unlocked
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .entrance(3, entrance)
+                            .padding(start = 20.dp, end = 12.dp, bottom = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Your birth chart",
+                                style = OrbitaraRitual.copy(
+                                    fontSize = 26.sp,
+                                    lineHeight = 32.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = (-0.3).sp,
+                                ),
+                                color = tc.ink,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Tap any planet or house to read what it means for you.",
+                                style = TodayCaption,
+                                color = tc.inkSecondary,
+                            )
+                        }
+                        // Only offered once there is something to share.
+                        val shareableChart = chartData
+                        if (shareableChart != null) {
+                            IconButton(
+                                onClick = {
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    coroutineScope.launch {
+                                        com.orbitara.astrology.utils.ShareUtils.shareNatalChart(
+                                            context, userProfile.name, shareableChart, selectedChartStyle
+                                        )
                                     }
-                                }
-
-                                failure != null -> ChartUnavailableCallout(
-                                    failure = failure,
-                                    onRetry = {
-                                        haptic.play(HapticFeedbackType.Medium)
-                                        chartAttempt++
-                                    },
-                                    onContactSupport = {
-                                        haptic.play(HapticFeedbackType.Medium)
-                                        showSupportDialog = true
-                                    },
+                                },
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                OrbitaraIcon(
+                                    icon = OrbitaraIcons.Share,
+                                    tint = tc.gold,
+                                    size = 20.dp,
+                                    contentDescription = "Share your chart",
                                 )
-
-                                else -> ChartCastingPlaceholder(phase = chartPhase)
                             }
                         }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .entrance(4, entrance)
+                    ) {
+                        val chart = chartData
+                        val failure = chartFailure
+                        when {
+                            chart != null -> Box(modifier = Modifier.fillMaxWidth()) {
+                                com.orbitara.astrology.ui.natal.NatalChartExplorer(
+                                    chart = chart,
+                                    birthDate = effectiveUserProfile.birthDateOrNull(),
+                                    birthTimeUnknown = effectiveUserProfile.hasUnknownBirthTime(),
+                                    onAskOracle = { prompt ->
+                                        SubscriptionManager.autoSubmitQuestion.value = prompt
+                                        onNavigateToAsk()
+                                    },
+                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                )
+                                if (onOpenBirthChart != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(OrbitaraTheme.colors.canvas.copy(alpha = 0.72f))
+                                            .border(0.8.dp, tc.gold.copy(alpha = 0.45f), CircleShape)
+                                            .clickable {
+                                                haptic.play(HapticFeedbackType.Light)
+                                                onOpenBirthChart()
+                                            }
+                                            .semantics { this.contentDescription = "Open your full birth chart" },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        OrbitaraIcon(
+                                            icon = OrbitaraIcons.Expand,
+                                            tint = tc.gold,
+                                            size = 18.dp,
+                                        )
+                                    }
+                                }
+                            }
+
+                            failure != null -> ChartUnavailableCallout(
+                                failure = failure,
+                                onRetry = {
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    chartAttempt++
+                                },
+                                onContactSupport = {
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    showSupportDialog = true
+                                },
+                            )
+
+                            else -> ChartCastingPlaceholder(phase = chartPhase)
+                        }
+
+                        if (chart != null) {
+                            if (effectiveUserProfile.hasUnknownBirthTime()) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                UnknownBirthTimeNotice()
+                            }
+                            Spacer(modifier = Modifier.height(20.dp))
+                            if (!chartUnlocked) {
+                                // The wheel is already drawn and free. What is sold here is
+                                // the reading of it, where the reader just looked at their own
+                                // planets.
+                                NatalReadingLockedCallout(
+                                    onClick = {
+                                        haptic.play(HapticFeedbackType.Medium)
+                                        SubscriptionManager.showNatalChartUnlock.value = true
+                                    },
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
+                        }
+                    }
+                    if (chartData != null) {
+                        PrintStudioCallout(onClick = {
+                            haptic.play(HapticFeedbackType.Medium)
+                            showPrintStudio = true
+                        })
                     }
                 }
 
@@ -861,11 +768,7 @@ fun ProfileScreen(
                                 else -> "${savedReports.size} saved"
                             },
                             onClick = {
-                                if (savedReports.isEmpty()) {
-                                    showCompatibilityOverlay = true
-                                } else {
-                                    showSavedCompatibilityOverlay = true
-                                }
+                                showCompatibilityOverlay = true
                             },
                             showDivider = true,
                         )
@@ -2764,12 +2667,6 @@ private fun AboutAndPoliciesSheet(
                 .padding(bottom = 36.dp, top = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            OrbitaraIcon(
-                icon = OrbitaraIcons.Sparkles,
-                tint = tc.gold,
-                size = 36.dp,
-            )
-            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = "About & Methodology",
                 style = OrbitaraRitual.copy(

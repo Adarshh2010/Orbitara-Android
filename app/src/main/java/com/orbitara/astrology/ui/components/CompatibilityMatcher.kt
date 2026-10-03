@@ -677,7 +677,7 @@ private fun MatcherInput(
         GoldenButton(
             text = "Check compatibility",
             onClick = onCheck,
-            enabled = partnerName.isNotBlank(),
+            enabled = true,
         )
 
         // Reports are now unmetered and fully unlocked. No usage text is shown.
