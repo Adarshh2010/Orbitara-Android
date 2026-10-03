@@ -2833,7 +2833,7 @@ private fun AboutAndPoliciesSheet(
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = "Orbitara Astrology • Version 2.1.5 (Build 75)",
+                text = "Orbitara Astrology • Version 2.1.5 (Build 76)",
                 style = TodayCaption.copy(fontSize = 11.5.sp),
                 color = tc.inkMuted,
                 textAlign = TextAlign.Center,
