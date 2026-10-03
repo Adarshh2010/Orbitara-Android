@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -144,6 +145,7 @@ fun ProfileScreen(
     var selectedChartStyle by remember { mutableStateOf("cosmic") }
     var showMethodology by remember { mutableStateOf(false) }
     var showImageCredits by remember { mutableStateOf(false) }
+    var showAboutAndPoliciesSheet by remember { mutableStateOf(false) }
 
     /**
      * Confirmed coordinates for the birth place, or null if it never resolved.
@@ -276,6 +278,7 @@ fun ProfileScreen(
         showStreakRoadmap ||
         showSetPartnerScreen ||
         showPrintStudio ||
+        showAboutAndPoliciesSheet ||
         showMethodology ||
         showImageCredits ||
         showMakeItMakeSense ||
@@ -295,6 +298,7 @@ fun ProfileScreen(
             selectedHouse != null -> selectedHouse = null
             showMakeItMakeSense -> showMakeItMakeSense = false
             showPrintStudio -> showPrintStudio = false
+            showAboutAndPoliciesSheet -> showAboutAndPoliciesSheet = false
             showMethodology -> showMethodology = false
             showImageCredits -> showImageCredits = false
             showSetPartnerScreen -> showSetPartnerScreen = false
@@ -337,9 +341,42 @@ fun ProfileScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .statusBarsPadding()
-                        .verticalScroll(profileScrollState),
+                        .statusBarsPadding(),
                 ) {
+                    // ── iOS Navigation Header with small 3-line details action ──
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Profile",
+                            style = OrbitaraRitual.copy(
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = (-0.2).sp,
+                            ),
+                            color = tc.inkSecondary,
+                        )
+                        IconButton(
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Selection)
+                                showAboutAndPoliciesSheet = true
+                            },
+                            modifier = Modifier.size(38.dp),
+                        ) {
+                            ThreeLinesVerticalIcon(tint = tc.gold)
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(profileScrollState),
+                    ) {
                 // ── Hero: who this is, and what they hold ──
                 Spacer(modifier = Modifier.height(24.dp))
                 Column(
@@ -507,191 +544,287 @@ fun ProfileScreen(
                     )
                 }
 
-                // ── Birth chart ──
-                Spacer(modifier = Modifier.height(40.dp))
+                // ── Birth chart iOS Card ──
+                Spacer(modifier = Modifier.height(28.dp))
                 if (sign != null) {
-                    val chartUnlocked = com.orbitara.astrology.ui.natal.ChartAccess.unlocked
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .entrance(3, entrance)
-                            .padding(start = 20.dp, end = 12.dp, bottom = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Your birth chart",
-                                style = OrbitaraRitual.copy(
-                                    fontSize = 26.sp,
-                                    lineHeight = 32.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = (-0.3).sp,
-                                ),
-                                color = tc.ink,
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Tap any planet or house to read what it means for you.",
-                                style = TodayCaption,
-                                color = tc.inkSecondary,
-                            )
-                        }
-                        // Only offered once there is something to share.
-                        val shareableChart = chartData
-                        if (shareableChart != null) {
-                            IconButton(
-                                onClick = {
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    coroutineScope.launch {
-                                        com.orbitara.astrology.utils.ShareUtils.shareNatalChart(
-                                            context, userProfile.name, shareableChart, selectedChartStyle
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                OrbitaraIcon(
-                                    icon = OrbitaraIcons.Share,
-                                    tint = tc.gold,
-                                    size = 20.dp,
-                                    contentDescription = "Share your chart",
-                                )
-                            }
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .entrance(4, entrance)
-                    ) {
+                    Column(modifier = Modifier.entrance(3, entrance)) {
+                        ProfileSectionHeader(
+                            title = "Your birth chart",
+                            caption = "Astrological placements calculated from your exact birth instant.",
+                        )
                         val chart = chartData
                         val failure = chartFailure
-                        when {
-                            chart != null -> Box(modifier = Modifier.fillMaxWidth()) {
-                                com.orbitara.astrology.ui.natal.NatalChartExplorer(
-                                    chart = chart,
-                                    birthDate = effectiveUserProfile.birthDateOrNull(),
-                                    birthTimeUnknown = effectiveUserProfile.hasUnknownBirthTime(),
-                                    onAskOracle = { prompt ->
-                                        SubscriptionManager.autoSubmitQuestion.value = prompt
-                                        onNavigateToAsk()
-                                    },
-                                    modifier = Modifier.padding(horizontal = 4.dp),
-                                )
-                                if (onOpenBirthChart != null) {
-                                    Box(
+                        val isDark = OrbitaraTheme.colors.isDark
+                        val cardBg = if (isDark) Color(0xFF18181C) else Color(0xFFFFFFFF)
+                        val cardBorder = if (isDark) Color(0x18FFFFFF) else Color(0x12000000)
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(cardBg)
+                                .border(0.8.dp, cardBorder, RoundedCornerShape(16.dp))
+                        ) {
+                            when {
+                                chart != null -> {
+                                    Column(
                                         modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(OrbitaraTheme.colors.canvas.copy(alpha = 0.72f))
-                                            .border(0.8.dp, tc.gold.copy(alpha = 0.45f), CircleShape)
-                                            .clickable {
-                                                haptic.play(HapticFeedbackType.Light)
-                                                onOpenBirthChart()
-                                            }
-                                            .semantics { this.contentDescription = "Open your full birth chart" },
-                                        contentAlignment = Alignment.Center,
+                                            .fillMaxWidth()
+                                            .padding(18.dp)
                                     ) {
-                                        OrbitaraIcon(
-                                            icon = OrbitaraIcons.Expand,
-                                            tint = tc.gold,
-                                            size = 18.dp,
-                                        )
+                                        // Header row with title, share button
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "Planetary Placements",
+                                                    style = OrbitaraRitual.copy(
+                                                        fontSize = 20.sp,
+                                                        lineHeight = 24.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                    ),
+                                                    color = tc.ink,
+                                                )
+                                                Spacer(modifier = Modifier.height(2.dp))
+                                                Text(
+                                                    text = if (effectiveUserProfile.hasUnknownBirthTime())
+                                                        "Sun & Moon exact • Noon ascendant"
+                                                    else
+                                                        "Ascendant, 12 planets & 12 houses mapped",
+                                                    style = TodayCaption,
+                                                    color = tc.inkSecondary,
+                                                )
+                                            }
+
+                                            val shareableChart = chartData
+                                            if (shareableChart != null) {
+                                                IconButton(
+                                                    onClick = {
+                                                        haptic.play(HapticFeedbackType.Medium)
+                                                        coroutineScope.launch {
+                                                            com.orbitara.astrology.utils.ShareUtils.shareNatalChart(
+                                                                context, userProfile.name, shareableChart, selectedChartStyle
+                                                            )
+                                                        }
+                                                    },
+                                                    modifier = Modifier.size(36.dp)
+                                                ) {
+                                                    OrbitaraIcon(
+                                                        icon = OrbitaraIcons.Share,
+                                                        tint = tc.gold,
+                                                        size = 18.dp,
+                                                        contentDescription = "Share your chart",
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(14.dp))
+
+                                        // Big Three Preview Badges
+                                        bigThree?.let { b ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(tc.gold.copy(alpha = if (isDark) 0.08f else 0.05f))
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column {
+                                                    Text(
+                                                        text = "SUN",
+                                                        style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.sp),
+                                                        color = tc.gold,
+                                                    )
+                                                    Text(
+                                                        text = b.sun,
+                                                        style = TodayBody.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                                                        color = tc.ink,
+                                                    )
+                                                }
+                                                Box(modifier = Modifier.width(1.dp).height(24.dp).background(tc.hairline))
+                                                Column {
+                                                    Text(
+                                                        text = "MOON",
+                                                        style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.sp),
+                                                        color = tc.gold,
+                                                    )
+                                                    Text(
+                                                        text = b.moon,
+                                                        style = TodayBody.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                                                        color = tc.ink,
+                                                    )
+                                                }
+                                                Box(modifier = Modifier.width(1.dp).height(24.dp).background(tc.hairline))
+                                                Column {
+                                                    Text(
+                                                        text = "RISING",
+                                                        style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.sp),
+                                                        color = tc.gold,
+                                                    )
+                                                    Text(
+                                                        text = b.rising ?: "Unknown",
+                                                        style = TodayBody.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                                                        color = tc.ink,
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(14.dp))
+                                        }
+
+                                        // Primary Action Button: "View Full Birth Chart"
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(tc.gold)
+                                                .pressable(haptic = HapticFeedbackType.Medium) {
+                                                    if (onOpenBirthChart != null) {
+                                                        onOpenBirthChart()
+                                                    } else {
+                                                        showPrintStudio = true
+                                                    }
+                                                }
+                                                .padding(vertical = 12.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                OrbitaraIcon(
+                                                    icon = OrbitaraIcons.Compass,
+                                                    tint = if (isDark) Color(0xFF0D0D0D) else Color.White,
+                                                    size = 18.dp,
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = "View Full Birth Chart",
+                                                    style = TodayBody.copy(
+                                                        fontSize = 15.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                    ),
+                                                    color = if (isDark) Color(0xFF0D0D0D) else Color.White,
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                OrbitaraIcon(
+                                                    icon = OrbitaraIcons.ArrowRight,
+                                                    tint = if (isDark) Color(0xFF0D0D0D) else Color.White,
+                                                    size = 16.dp,
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        // Secondary Action Button: "Print Studio & PDF Report"
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f))
+                                                .border(0.8.dp, tc.hairline, RoundedCornerShape(12.dp))
+                                                .pressable(haptic = HapticFeedbackType.Light) {
+                                                    showPrintStudio = true
+                                                }
+                                                .padding(vertical = 11.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                OrbitaraIcon(
+                                                    icon = OrbitaraIcons.Document,
+                                                    tint = tc.inkSecondary,
+                                                    size = 16.dp,
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = "Print Studio & PDF Report",
+                                                    style = TodayCaption.copy(
+                                                        fontSize = 13.5.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                    ),
+                                                    color = tc.inkSecondary,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
-                            }
 
-                            failure != null -> ChartUnavailableCallout(
-                                failure = failure,
-                                onRetry = {
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    chartAttempt++
-                                },
-                                onContactSupport = {
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    showSupportDialog = true
-                                },
-                            )
-
-                            else -> ChartCastingPlaceholder(phase = chartPhase)
-                        }
-
-                        if (chart != null) {
-                            if (effectiveUserProfile.hasUnknownBirthTime()) {
-                                Spacer(modifier = Modifier.height(16.dp))
-                                UnknownBirthTimeNotice()
-                            }
-                            Spacer(modifier = Modifier.height(20.dp))
-                            if (!chartUnlocked) {
-                                // The wheel is already drawn and free. What is sold here is
-                                // the reading of it, where the reader just looked at their own
-                                // planets.
-                                NatalReadingLockedCallout(
-                                    onClick = {
+                                failure != null -> ChartUnavailableCallout(
+                                    failure = failure,
+                                    onRetry = {
                                         haptic.play(HapticFeedbackType.Medium)
-                                        SubscriptionManager.showNatalChartUnlock.value = true
+                                        chartAttempt++
+                                    },
+                                    onContactSupport = {
+                                        haptic.play(HapticFeedbackType.Medium)
+                                        showSupportDialog = true
                                     },
                                 )
-                                Spacer(modifier = Modifier.height(12.dp))
+
+                                else -> ChartCastingPlaceholder(phase = chartPhase)
                             }
                         }
-                    }
-                    if (chartData != null) {
-                        PrintStudioCallout(onClick = {
-                            haptic.play(HapticFeedbackType.Medium)
-                            showPrintStudio = true
-                        })
                     }
                 }
 
-                // ── Birth details ──
-                Spacer(modifier = Modifier.height(44.dp))
-                Column(modifier = Modifier.entrance(5, entrance)) {
-                    // Birth details are fixed once given; a missing one can still be added once.
+                // ── Birth details (iOS Grouped Card) ──
+                Spacer(modifier = Modifier.height(28.dp))
+                Column(modifier = Modifier.entrance(4, entrance)) {
                     ProfileSectionHeader(title = "Your birth details")
-                    ProfileRow(
-                        title = "Date of birth",
-                        value = birthDateText ?: "Not added",
-                        showChevron = false,
-                        enabled = birthDateText == null,
-                        onClick = { if (birthDateText == null) showFixedBirthDetailsAlert = true },
-                    )
-                    ProfileRow(
-                        title = "Time of birth",
-                        value = if (birthTimeKnown) effectiveUserProfile.birthTime.trim() else "Not added",
-                        showChevron = false,
-                        enabled = !birthTimeKnown,
-                        onClick = { if (!birthTimeKnown) showFixedBirthDetailsAlert = true },
-                    )
-                    ProfileRow(
-                        title = "Place of birth",
-                        value = effectiveUserProfile.birthPlace.trim().ifEmpty { "Not added" },
-                        showChevron = false,
-                        enabled = effectiveUserProfile.birthPlace.isBlank(),
-                        onClick = { if (effectiveUserProfile.birthPlace.isBlank()) showFixedBirthDetailsAlert = true },
-                    )
+                    ProfileGroupedCard {
+                        ProfileRow(
+                            title = "Date of birth",
+                            value = birthDateText ?: "Not added",
+                            showChevron = false,
+                            enabled = birthDateText == null,
+                            onClick = { if (birthDateText == null) showFixedBirthDetailsAlert = true },
+                            showDivider = true,
+                        )
+                        ProfileRow(
+                            title = "Time of birth",
+                            value = if (birthTimeKnown) effectiveUserProfile.birthTime.trim() else "Not added",
+                            showChevron = false,
+                            enabled = !birthTimeKnown,
+                            onClick = { if (!birthTimeKnown) showFixedBirthDetailsAlert = true },
+                            showDivider = true,
+                        )
+                        ProfileRow(
+                            title = "Place of birth",
+                            value = effectiveUserProfile.birthPlace.trim().ifEmpty { "Not added" },
+                            showChevron = false,
+                            enabled = effectiveUserProfile.birthPlace.isBlank(),
+                            onClick = { if (effectiveUserProfile.birthPlace.isBlank()) showFixedBirthDetailsAlert = true },
+                            showDivider = false,
+                        )
+                    }
                     if (missingBirthDetails.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
                         Text(
                             text = "Add your ${joinWithAnd(missingBirthDetails)}. " +
                                 "It makes every reading more exact, and your rising sign needs the time.",
-                            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                            style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
                             color = tc.inkSecondary,
-                            modifier = Modifier.padding(horizontal = 20.dp),
+                            modifier = Modifier.padding(horizontal = 24.dp),
                         )
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                         TodayPrimaryPill(
                             text = "Add birth details",
                             onClick = { showFixedBirthDetailsAlert = true },
                             modifier = Modifier.padding(horizontal = 20.dp),
                         )
                     } else {
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         Row(
-                            modifier = Modifier.padding(horizontal = 20.dp),
+                            modifier = Modifier.padding(horizontal = 24.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             OrbitaraIcon(
@@ -701,7 +834,7 @@ fun ProfileScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Locked",
+                                text = "Locked to ensure chart calculations stay consistent",
                                 style = TodayCaption.copy(fontSize = 12.sp),
                                 color = tc.inkMuted,
                             )
@@ -709,8 +842,8 @@ fun ProfileScreen(
                     }
                 }
 
-                // ── Your library: things you have made or bought ──
-                Spacer(modifier = Modifier.height(44.dp))
+                // ── Your library (iOS Grouped Card) ──
+                Spacer(modifier = Modifier.height(28.dp))
                 Column(modifier = Modifier.entrance(5, entrance)) {
                     ProfileSectionHeader(
                         title = "Your library",
@@ -719,160 +852,184 @@ fun ProfileScreen(
                     val savedReports = remember(showCompatibilityOverlay, showSavedCompatibilityOverlay) {
                         CompatibilityReportService.loadReports(context)
                     }
-                    ProfileRow(
-                        title = "Compatibility readings",
-                        value = when (savedReports.size) {
-                            0 -> "None yet"
-                            1 -> "1 saved"
-                            else -> "${savedReports.size} saved"
-                        },
-                        onClick = {
-                            if (savedReports.isEmpty()) {
-                                showCompatibilityOverlay = true
-                            } else {
-                                showSavedCompatibilityOverlay = true
-                            }
-                        },
-                    )
-                    val yourPerson by com.orbitara.astrology.data.partner.YourPerson.current
-                    ProfileRow(
-                        title = "Your person",
-                        value = yourPerson?.name?.takeIf { it.isNotBlank() } ?: "Not added",
-                        onClick = { com.orbitara.astrology.data.partner.YourPerson.openEditor("profile") },
-                    )
-                    ProfileRow(
-                        title = "Your 2027 report",
-                        value = if (hasForecast2027) "Owned" else "Not purchased",
-                        onClick = { SubscriptionManager.showForecast2027Paywall.value = true },
-                    )
-                    ProfileRow(
-                        title = "Journal",
-                        value = when (journalEntryCount) {
-                            0 -> "No entries yet"
-                            1 -> "1 entry"
-                            else -> "$journalEntryCount entries"
-                        },
-                        onClick = {
-                            val openJournal = onNavigateToJournal
-                            if (openJournal != null) openJournal() else showJournalOverlay = true
-                        },
-                    )
-                }
-
-                // ── Membership ──
-                Spacer(modifier = Modifier.height(44.dp))
-                Column(modifier = Modifier.entrance(6, entrance)) {
-                    ProfileSectionHeader(title = "Membership")
-                    ProfileRow(
-                        title = if (isPremiumMember) "Orbitara Pro" else "Free plan",
-                        subtitle = if (isPremiumMember) "Manage or cancel your subscription" else "Upgrade to Pro",
-                        value = if (isPremiumMember) "Active" else null,
-                        onClick = {
-                            if (isPremiumMember) {
-                                val intent = Intent(Intent.ACTION_VIEW).apply {
-                                    data = Uri.parse(
-                                        "https://play.google.com/store/account/subscriptions" +
-                                            "?package=${context.packageName}"
-                                    )
-                                }
-                                runCatching { context.startActivity(intent) }
-                            } else {
-                                SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Profile Insights"))
-                            }
-                        },
-                    )
-                    ProfileRow(
-                        title = "Questions",
-                        value = if (isPremiumMember) {
-                            "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day"
-                        } else {
-                            val left = SubscriptionManager.questionsRemaining.intValue
-                            if (left == 1) "1 left" else "$left left"
-                        },
-                        showChevron = !isPremiumMember,
-                        enabled = !isPremiumMember,
-                        onClick = { SubscriptionManager.showWalletDialog.value = true },
-                    )
-                    ProfileRow(
-                        title = "Birth chart reading",
-                        value = if (SubscriptionManager.hasNatalChartAccess) "Owned" else "Not purchased",
-                        showChevron = !SubscriptionManager.hasNatalChartAccess,
-                        enabled = !SubscriptionManager.hasNatalChartAccess,
-                        onClick = { SubscriptionManager.showNatalChartUnlock.value = true },
-                    )
-                    val unusedCompatibility = SubscriptionManager.compatibilityExtraCredits.intValue
-                    if (unusedCompatibility > 0) {
+                    ProfileGroupedCard {
                         ProfileRow(
-                            title = "Compatibility reports",
-                            value = "$unusedCompatibility unused",
-                            onClick = { showCompatibilityOverlay = true },
+                            title = "Compatibility readings",
+                            value = when (savedReports.size) {
+                                0 -> "None yet"
+                                1 -> "1 saved"
+                                else -> "${savedReports.size} saved"
+                            },
+                            onClick = {
+                                if (savedReports.isEmpty()) {
+                                    showCompatibilityOverlay = true
+                                } else {
+                                    showSavedCompatibilityOverlay = true
+                                }
+                            },
+                            showDivider = true,
+                        )
+                        val yourPerson by com.orbitara.astrology.data.partner.YourPerson.current
+                        ProfileRow(
+                            title = "Your person",
+                            value = yourPerson?.name?.takeIf { it.isNotBlank() } ?: "Not added",
+                            onClick = { com.orbitara.astrology.data.partner.YourPerson.openEditor("profile") },
+                            showDivider = true,
+                        )
+                        ProfileRow(
+                            title = "Your 2027 report",
+                            value = if (hasForecast2027) "Owned" else "Not purchased",
+                            onClick = { SubscriptionManager.showForecast2027Paywall.value = true },
+                            showDivider = true,
+                        )
+                        ProfileRow(
+                            title = "Journal",
+                            value = when (journalEntryCount) {
+                                0 -> "No entries yet"
+                                1 -> "1 entry"
+                                else -> "$journalEntryCount entries"
+                            },
+                            onClick = {
+                                val openJournal = onNavigateToJournal
+                                if (openJournal != null) openJournal() else showJournalOverlay = true
+                            },
+                            showDivider = false,
                         )
                     }
-                    ProfileRow(
-                        title = "Invite friends",
-                        subtitle = "You both get ${ReferralManager.rewardQuestions} free questions",
-                        onClick = { com.orbitara.astrology.utils.ShareUtils.shareInvite(context) },
-                    )
                 }
 
-                // ── Settings ──
-                Spacer(modifier = Modifier.height(44.dp))
+                // ── Membership (iOS Grouped Card) ──
+                Spacer(modifier = Modifier.height(28.dp))
+                Column(modifier = Modifier.entrance(6, entrance)) {
+                    ProfileSectionHeader(title = "Membership")
+                    ProfileGroupedCard {
+                        ProfileRow(
+                            title = if (isPremiumMember) "Orbitara Pro" else "Free plan",
+                            subtitle = if (isPremiumMember) "Manage or cancel your subscription" else "Upgrade to Pro",
+                            value = if (isPremiumMember) "Active" else null,
+                            onClick = {
+                                if (isPremiumMember) {
+                                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                                        data = Uri.parse(
+                                            "https://play.google.com/store/account/subscriptions" +
+                                                "?package=${context.packageName}"
+                                        )
+                                    }
+                                    runCatching { context.startActivity(intent) }
+                                } else {
+                                    SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Profile Insights"))
+                                }
+                            },
+                            showDivider = true,
+                        )
+                        ProfileRow(
+                            title = "Questions",
+                            value = if (isPremiumMember) {
+                                "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day"
+                            } else {
+                                val left = SubscriptionManager.questionsRemaining.intValue
+                                if (left == 1) "1 left" else "$left left"
+                            },
+                            showChevron = !isPremiumMember,
+                            enabled = !isPremiumMember,
+                            onClick = { SubscriptionManager.showWalletDialog.value = true },
+                            showDivider = true,
+                        )
+                        ProfileRow(
+                            title = "Birth chart reading",
+                            value = if (SubscriptionManager.hasNatalChartAccess) "Owned" else "Not purchased",
+                            showChevron = !SubscriptionManager.hasNatalChartAccess,
+                            enabled = !SubscriptionManager.hasNatalChartAccess,
+                            onClick = { SubscriptionManager.showNatalChartUnlock.value = true },
+                            showDivider = true,
+                        )
+                        val unusedCompatibility = SubscriptionManager.compatibilityExtraCredits.intValue
+                        if (unusedCompatibility > 0) {
+                            ProfileRow(
+                                title = "Compatibility reports",
+                                value = "$unusedCompatibility unused",
+                                onClick = { showCompatibilityOverlay = true },
+                                showDivider = true,
+                            )
+                        }
+                        ProfileRow(
+                            title = "Invite friends",
+                            subtitle = "You both get ${ReferralManager.rewardQuestions} free questions",
+                            onClick = { com.orbitara.astrology.utils.ShareUtils.shareInvite(context) },
+                            showDivider = false,
+                        )
+                    }
+                }
+
+                // ── Settings (iOS Grouped Card) ──
+                Spacer(modifier = Modifier.height(28.dp))
                 Column(modifier = Modifier.entrance(7, entrance)) {
                     ProfileSectionHeader(title = "Settings")
-                    ProfileRow(
-                        title = "Notifications",
-                        value = when (enabledSlotCount) {
-                            0 -> "All off"
-                            DailyNotificationManager.SLOTS.size -> "All on"
-                            else -> "$enabledSlotCount of ${DailyNotificationManager.SLOTS.size} on"
-                        },
-                        onClick = { showNotificationsDialog = true },
-                    )
-                    ProfileRow(
-                        title = "Appearance",
-                        subtitle = "Follows the time of day. Tap to switch until the next change.",
-                        value = if (tc.isDark) "Dark" else "Light",
-                        showChevron = false,
-                        onClick = {
-                            ThemePreferences.toggleFromUser(context, !tc.isDark)
-                        },
-                    )
-                    ProfileRow(
-                        title = "Reading language",
-                        value = selectedLanguage,
-                        onClick = { showLanguageDialog = true },
-                    )
-                    ProfileRow(
-                        title = "How your chart is calculated",
-                        onClick = { showMethodology = true },
-                    )
-                    ProfileRow(
-                        title = "Image credits",
-                        onClick = { showImageCredits = true },
-                    )
-                    // Restore sits here rather than on the paywalls. Purchases also sync on
-                    // sign-in; this is for a reinstall or a new phone that has not caught up.
-                    ProfileRow(
-                        title = "Restore purchases",
-                        onClick = {
-                            SubscriptionManager.billingManager?.restorePurchases()
-                            coroutineScope.launch {
-                                runCatching { BackendApiClient.refreshAccountState(reconcilePurchases = true) }
-                            }
-                            android.widget.Toast.makeText(
-                                context,
-                                "Checking Google Play for your purchases",
-                                android.widget.Toast.LENGTH_SHORT,
-                            ).show()
-                        },
-                    )
-                    ProfileRow(
-                        title = "Help and support",
-                        onClick = { showSupportDialog = true },
-                    )
-                    ProfileRow(
-                        title = "Terms and privacy",
-                        onClick = { showPrivacyDialog = true },
+                    ProfileGroupedCard {
+                        ProfileRow(
+                            title = "Notifications",
+                            value = when (enabledSlotCount) {
+                                0 -> "All off"
+                                DailyNotificationManager.SLOTS.size -> "All on"
+                                else -> "$enabledSlotCount of ${DailyNotificationManager.SLOTS.size} on"
+                            },
+                            onClick = { showNotificationsDialog = true },
+                            showDivider = true,
+                        )
+                        ProfileRow(
+                            title = "Appearance",
+                            subtitle = "Follows the time of day. Tap to switch until the next change.",
+                            value = if (tc.isDark) "Dark" else "Light",
+                            showChevron = false,
+                            onClick = {
+                                ThemePreferences.toggleFromUser(context, !tc.isDark)
+                            },
+                            showDivider = true,
+                        )
+                        ProfileRow(
+                            title = "Reading language",
+                            value = selectedLanguage,
+                            onClick = { showLanguageDialog = true },
+                            showDivider = true,
+                        )
+                        ProfileRow(
+                            title = "About & Legal",
+                            subtitle = "Methodology, image credits, terms and privacy",
+                            onClick = { showAboutAndPoliciesSheet = true },
+                            trailingContent = {
+                                ThreeLinesVerticalIcon(tint = tc.gold.copy(alpha = 0.85f))
+                            },
+                            showDivider = true,
+                        )
+                        ProfileRow(
+                            title = "Restore purchases",
+                            onClick = {
+                                SubscriptionManager.billingManager?.restorePurchases()
+                                coroutineScope.launch {
+                                    runCatching { BackendApiClient.refreshAccountState(reconcilePurchases = true) }
+                                }
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Checking Google Play for your purchases",
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            },
+                            showDivider = true,
+                        )
+                        ProfileRow(
+                            title = "Help and support",
+                            onClick = { showSupportDialog = true },
+                            showDivider = false,
+                        )
+                    }
+                }
+
+                if (showAboutAndPoliciesSheet) {
+                    AboutAndPoliciesSheet(
+                        onDismiss = { showAboutAndPoliciesSheet = false },
+                        onOpenMethodology = { showMethodology = true },
+                        onOpenCredits = { showImageCredits = true },
+                        onOpenPrivacy = { showPrivacyDialog = true },
                     )
                 }
                 if (showMethodology) {
@@ -882,22 +1039,26 @@ fun ProfileScreen(
                     ImageCreditsSheet(onDismiss = { showImageCredits = false })
                 }
 
-                // ── Account ──
-                Spacer(modifier = Modifier.height(44.dp))
+                // ── Account (iOS Grouped Card) ──
+                Spacer(modifier = Modifier.height(28.dp))
                 Column(modifier = Modifier.entrance(8, entrance)) {
                     ProfileSectionHeader(title = "Account")
-                    ProfileRow(
-                        title = "Log out",
-                        showChevron = false,
-                        onClick = { showLogoutConfirm = true },
-                    )
-                    ProfileRow(
-                        title = "Delete account",
-                        subtitle = "Permanently erases your readings and chart",
-                        destructive = true,
-                        showChevron = false,
-                        onClick = { showDeleteAccountConfirm = true },
-                    )
+                    ProfileGroupedCard {
+                        ProfileRow(
+                            title = "Log out",
+                            showChevron = false,
+                            onClick = { showLogoutConfirm = true },
+                            showDivider = true,
+                        )
+                        ProfileRow(
+                            title = "Delete account",
+                            subtitle = "Permanently erases your readings and chart",
+                            destructive = true,
+                            showChevron = false,
+                            onClick = { showDeleteAccountConfirm = true },
+                            showDivider = false,
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(120.dp))
@@ -905,6 +1066,7 @@ fun ProfileScreen(
             }
         }
     }
+}
 
     // ── 1. BIRTH DETAILS EDITOR ──
     //
@@ -2403,17 +2565,17 @@ private fun ProfileSectionHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 8.dp),
     ) {
         Text(
-            text = title.uppercase(),
+            text = title.uppercase(java.util.Locale.US),
             style = TodayCaption.copy(
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
+                fontSize = 12.5.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.8.sp,
             ),
-            color = c.inkSecondary,
+            color = c.inkMuted,
         )
         if (caption != null) {
             Spacer(modifier = Modifier.height(3.dp))
@@ -2423,14 +2585,35 @@ private fun ProfileSectionHeader(
                 color = c.inkMuted,
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 
 /**
+ * iOS-style Grouped Inset Card container.
+ * Groups related settings rows into an elevated card with subtle hairline borders.
+ */
+@Composable
+private fun ProfileGroupedCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val isDark = OrbitaraTheme.colors.isDark
+    val bg = if (isDark) Color(0xFF18181C) else Color(0xFFFFFFFF)
+    val border = if (isDark) Color(0x18FFFFFF) else Color(0x12000000)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg)
+            .border(0.8.dp, border, RoundedCornerShape(16.dp)),
+        content = content,
+    )
+}
+
+/**
  * One settings or library row: iOS-style grouped list row with title, optional subtitle,
- * optional trailing value, and a chevron. Uses iOS-style inset separator and pressable
- * feedback. Grouped inside frosted glass cards by the section wrappers.
+ * optional trailing value, optional custom trailing icon or chevron, and inset separator.
  */
 @Composable
 private fun ProfileRow(
@@ -2441,22 +2624,14 @@ private fun ProfileRow(
     destructive: Boolean = false,
     showChevron: Boolean = true,
     enabled: Boolean = true,
+    showDivider: Boolean = true,
+    trailingContent: (@Composable () -> Unit)? = null,
 ) {
     val c = rememberTodayColors()
-    val isDark = OrbitaraTheme.colors.isDark
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(
-                    if (isDark) Color.White.copy(alpha = 0.03f)
-                    else Color.White.copy(alpha = 0.75f)
-                )
                 .pressable(enabled = enabled, scaleTo = 0.985f, onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -2464,7 +2639,7 @@ private fun ProfileRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = TodayBody.copy(fontSize = 16.sp, lineHeight = 22.sp),
+                    style = TodayBody.copy(fontSize = 15.5.sp, lineHeight = 21.sp),
                     color = if (destructive) DestructiveRed else c.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2492,16 +2667,233 @@ private fun ProfileRow(
                     modifier = Modifier.widthIn(max = 180.dp),
                 )
             }
-            if (showChevron) {
+            if (trailingContent != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                trailingContent()
+            } else if (showChevron) {
                 Spacer(modifier = Modifier.width(6.dp))
                 OrbitaraIcon(
                     icon = OrbitaraIcons.ChevronRight,
-                    tint = c.inkMuted.copy(alpha = 0.6f),
+                    tint = c.inkMuted.copy(alpha = 0.5f),
                     size = 18.dp,
                 )
             }
         }
-        Spacer(modifier = Modifier.height(2.dp))
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .padding(start = 16.dp)
+                    .background(c.hairline)
+            )
+        }
+    }
+}
+
+/**
+ * Three small horizontal lines stacked in vertical order with rounded caps,
+ * providing the authentic iOS details / menu disclosure icon.
+ */
+@Composable
+private fun ThreeLinesVerticalIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = Color.Unspecified,
+) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val stroke = 1.8.dp.toPx()
+        val spacing = size.height / 4f
+        drawLine(
+            color = tint,
+            start = Offset(x = 2.5.dp.toPx(), y = spacing),
+            end = Offset(x = size.width - 2.5.dp.toPx(), y = spacing),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint,
+            start = Offset(x = 2.5.dp.toPx(), y = spacing * 2),
+            end = Offset(x = size.width - 2.5.dp.toPx(), y = spacing * 2),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint,
+            start = Offset(x = 2.5.dp.toPx(), y = spacing * 3),
+            end = Offset(x = size.width - 2.5.dp.toPx(), y = spacing * 3),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AboutAndPoliciesSheet(
+    onDismiss: () -> Unit,
+    onOpenMethodology: () -> Unit,
+    onOpenCredits: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+) {
+    val tc = rememberTodayColors()
+    val isDark = OrbitaraTheme.colors.isDark
+    val bg = OrbitaraTheme.colors.canvas
+    val cardBg = if (isDark) Color(0xFF18181C) else Color(0xFFFFFFFF)
+    val cardBorder = if (isDark) Color(0x18FFFFFF) else Color(0x12000000)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = bg,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp, bottom = 6.dp)
+                    .width(36.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(tc.inkMuted.copy(alpha = 0.3f)),
+            )
+        },
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 36.dp, top = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            OrbitaraIcon(
+                icon = OrbitaraIcons.Sparkles,
+                tint = tc.gold,
+                size = 36.dp,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "About & Methodology",
+                style = OrbitaraRitual.copy(
+                    fontSize = 24.sp,
+                    lineHeight = 30.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = tc.ink,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Calculation methodology, credits, and legal policies",
+                style = TodayCaption,
+                color = tc.inkSecondary,
+                textAlign = TextAlign.Center,
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(cardBg)
+                    .border(0.8.dp, cardBorder, RoundedCornerShape(16.dp))
+            ) {
+                AboutPolicyRow(
+                    icon = OrbitaraIcons.Compass,
+                    title = "How your chart is calculated",
+                    subtitle = "Planetary algorithms, ephemeris data & houses",
+                    onClick = {
+                        onDismiss()
+                        onOpenMethodology()
+                    }
+                )
+                Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).padding(start = 52.dp).background(tc.hairline))
+
+                AboutPolicyRow(
+                    icon = OrbitaraIcons.Award,
+                    title = "Image & asset credits",
+                    subtitle = "Artworks, astronomical plates & typography",
+                    onClick = {
+                        onDismiss()
+                        onOpenCredits()
+                    }
+                )
+                Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).padding(start = 52.dp).background(tc.hairline))
+
+                AboutPolicyRow(
+                    icon = OrbitaraIcons.Shield,
+                    title = "Terms & privacy policy",
+                    subtitle = "Data handling, subscriptions & privacy rights",
+                    onClick = {
+                        onDismiss()
+                        onOpenPrivacy()
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "Orbitara Astrology • Version 2.1.5 (Build 75)",
+                style = TodayCaption.copy(fontSize = 11.5.sp),
+                color = tc.inkMuted,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AboutPolicyRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    val tc = rememberTodayColors()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressable(scaleTo = 0.985f, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(tc.gold.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            OrbitaraIcon(
+                icon = icon,
+                tint = tc.gold,
+                size = 18.dp,
+            )
+        }
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = TodayBody.copy(fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold),
+                color = tc.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = TodayCaption.copy(fontSize = 12.sp),
+                color = tc.inkMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        OrbitaraIcon(
+            icon = OrbitaraIcons.ChevronRight,
+            tint = tc.inkMuted.copy(alpha = 0.5f),
+            size = 18.dp,
+        )
     }
 }
 

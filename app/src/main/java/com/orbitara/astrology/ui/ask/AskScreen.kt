@@ -1811,7 +1811,7 @@ private fun DailyQuestionDepletedSheet(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "Get a question pack instead",
+                    text = "Get a question pack instead (from $2.99)",
                     style = AskSans.copy(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
