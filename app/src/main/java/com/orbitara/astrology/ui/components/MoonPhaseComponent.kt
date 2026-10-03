@@ -43,11 +43,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.orbitara.astrology.data.PlanetPosition
 import com.orbitara.astrology.theme.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.TrendingDown
-import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import java.util.Calendar
@@ -310,7 +305,7 @@ fun MoonPhaseComponent(
                     LunarMetricRow(
                         label = "Cycle State",
                         value = if (moonData.isWaxing) "Waxing" else "Waning",
-                        trailingIcon = if (moonData.isWaxing) Icons.Rounded.TrendingUp else Icons.Rounded.TrendingDown,
+                        trailingIcon = if (moonData.isWaxing) OrbitaraIcons.TrendingUp else OrbitaraIcons.TrendingDown,
                     )
                     // The genuinely local facts. Same Moon, same percentage lit, different
                     // sky: these are what an Indian and a UK reader do not share.
@@ -447,7 +442,7 @@ fun MoonPhaseComponent(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Rounded.Explore,
+                        imageVector = OrbitaraIcons.Compass,
                         contentDescription = null,
                         tint = AccentGold,
                         modifier = Modifier.size(14.dp)
@@ -468,7 +463,7 @@ fun MoonPhaseComponent(
                         fontWeight = FontWeight.Bold
                     )
                     Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
+                        imageVector = OrbitaraIcons.ChevronRight,
                         contentDescription = null,
                         tint = AccentBlue,
                         modifier = Modifier.size(14.dp)

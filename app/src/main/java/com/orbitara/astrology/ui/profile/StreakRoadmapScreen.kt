@@ -18,8 +18,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -55,6 +53,7 @@ import com.orbitara.astrology.utils.ReviewPrompter
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Earliest streak milestone allowed to ask for a store review.
@@ -324,7 +323,7 @@ private fun StreakTopBar(onClose: () -> Unit, onShare: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onClose) {
-            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = LabelPrimary)
+            Icon(OrbitaraIcons.Close, contentDescription = "Close", tint = LabelPrimary)
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -340,7 +339,7 @@ private fun StreakTopBar(onClose: () -> Unit, onShare: () -> Unit) {
             )
         }
         IconButton(onClick = onShare) {
-            Icon(Icons.Rounded.Share, contentDescription = "Share streak", tint = AccentOrange)
+            Icon(OrbitaraIcons.Share, contentDescription = "Share streak", tint = AccentOrange)
         }
     }
 }
@@ -542,7 +541,7 @@ private fun RecoveryCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.HistoryToggleOff,
+                        imageVector = OrbitaraIcons.History,
                         contentDescription = null,
                         tint = AccentOrange,
                         modifier = Modifier.size(22.dp),
@@ -611,21 +610,21 @@ private fun StreakStatsRow(longestStreak: Int, questions: Int, daysThisMonth: In
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         StatTile(
-            icon = Icons.Rounded.EmojiEvents,
+            icon = OrbitaraIcons.Trophy,
             tint = AccentGold,
             value = "$longestStreak",
             label = "BEST",
             modifier = Modifier.weight(1f),
         )
         StatTile(
-            icon = Icons.Rounded.ChatBubbleOutline,
+            icon = OrbitaraIcons.Message,
             tint = AccentPurple,
             value = "$questions",
             label = "QUESTIONS",
             modifier = Modifier.weight(1f),
         )
         StatTile(
-            icon = Icons.Rounded.CalendarMonth,
+            icon = OrbitaraIcons.Calendar,
             tint = AccentTeal,
             value = "$daysThisMonth",
             label = "THIS MONTH",
@@ -688,8 +687,8 @@ private fun NextRewardCard(milestone: StreakMilestone, currentStreak: Int) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (milestone.perk != null) Icons.Rounded.CardGiftcard
-                    else Icons.Rounded.GeneratingTokens,
+                    imageVector = if (milestone.perk != null) OrbitaraIcons.Gift
+                    else OrbitaraIcons.Coins,
                     contentDescription = null,
                     tint = AccentGold,
                     modifier = Modifier.size(24.dp),
@@ -849,7 +848,7 @@ private fun StreakProtectionCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = if (onVacation) Icons.Rounded.BeachAccess else Icons.Rounded.Shield,
+                        imageVector = if (onVacation) OrbitaraIcons.Umbrella else OrbitaraIcons.Shield,
                         contentDescription = null,
                         tint = AccentTeal,
                         modifier = Modifier.size(22.dp),
@@ -983,7 +982,7 @@ private fun PremiumPerkCard(isPremium: Boolean) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (isPremium) Icons.Rounded.WorkspacePremium else Icons.Rounded.Bolt,
+                    imageVector = if (isPremium) OrbitaraIcons.Award else OrbitaraIcons.Zap,
                     contentDescription = null,
                     tint = AccentPurple,
                     modifier = Modifier.size(22.dp),
@@ -1076,10 +1075,10 @@ private fun MilestoneTimeline(
                     ) {
                         Icon(
                             imageVector = when {
-                                isUnlocked -> Icons.Rounded.Check
-                                milestone.perk != null -> Icons.Rounded.CardGiftcard
-                                isReached -> Icons.Rounded.LocalFireDepartment
-                                else -> Icons.Rounded.Lock
+                                isUnlocked -> OrbitaraIcons.Check
+                                milestone.perk != null -> OrbitaraIcons.Gift
+                                isReached -> OrbitaraIcons.Flame
+                                else -> OrbitaraIcons.Lock
                             },
                             contentDescription = null,
                             tint = if (isReached) AccentOrange else LabelTertiary,
@@ -1136,7 +1135,7 @@ private fun MilestoneTimeline(
                             border = androidx.compose.foundation.BorderStroke(1.dp, AccentPurple),
                         ) {
                             Icon(
-                                Icons.Rounded.CardGiftcard,
+                                OrbitaraIcons.Gift,
                                 contentDescription = null,
                                 modifier = Modifier.size(15.dp),
                             )
@@ -1167,9 +1166,9 @@ private fun MilestoneDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = when {
-                        isUnlocked -> Icons.Rounded.Check
-                        isReached -> Icons.Rounded.CardGiftcard
-                        else -> Icons.Rounded.Lock
+                        isUnlocked -> OrbitaraIcons.Check
+                        isReached -> OrbitaraIcons.Gift
+                        else -> OrbitaraIcons.Lock
                     },
                     contentDescription = null,
                     tint = AccentGold,
@@ -1220,7 +1219,7 @@ private fun MysteryDialog(isFetching: Boolean, text: String, onDismiss: () -> Un
         containerColor = SystemDarkElevated,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Visibility, contentDescription = null, tint = AccentGold)
+                Icon(OrbitaraIcons.Eye, contentDescription = null, tint = AccentGold)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = "Celestial Revelation", color = LabelPrimary)
             }

@@ -33,10 +33,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -100,6 +96,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.abs
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * "Your person", registered once in MainScreen. Shows the page over any tab while
@@ -277,7 +274,7 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        imageVector = OrbitaraIcons.ChevronLeft,
                         contentDescription = "Back",
                         tint = c.ink,
                         modifier = Modifier.size(22.dp),
@@ -295,7 +292,7 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Edit,
+                            imageVector = OrbitaraIcons.Edit,
                             contentDescription = "Change your person",
                             tint = c.inkSecondary,
                             modifier = Modifier.size(20.dp),
@@ -462,7 +459,7 @@ private fun EditBody(
             modifier = Modifier.weight(1f),
         )
         Icon(
-            imageVector = Icons.Rounded.KeyboardArrowDown,
+            imageVector = OrbitaraIcons.ChevronDown,
             contentDescription = "Choose a date",
             tint = c.inkMuted,
             modifier = Modifier.size(24.dp),

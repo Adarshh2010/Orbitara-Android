@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,6 +38,7 @@ import com.orbitara.astrology.theme.CardBackgroundElevated
 import com.orbitara.astrology.theme.LabelPrimary
 import com.orbitara.astrology.theme.LabelSecondary
 import com.orbitara.astrology.theme.SeparatorColor
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Gemstone guidance for the reader's chart.
@@ -111,7 +110,7 @@ fun GemstoneRecommendationsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Diamond,
+                        imageVector = OrbitaraIcons.Gem,
                         contentDescription = null,
                         tint = AccentIvory,
                         modifier = Modifier.size(44.dp)

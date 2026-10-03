@@ -32,8 +32,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +56,7 @@ import com.orbitara.astrology.theme.OrbitaraHeroHeadline
 import com.orbitara.astrology.theme.pressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Today's reading for the user's sign — the hero of Home.
@@ -193,7 +192,7 @@ fun HoroscopeCard(
             )
             Spacer(Modifier.width(4.dp))
             Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
+                imageVector = OrbitaraIcons.ChevronDown,
                 contentDescription = null,
                 tint = c.gold,
                 modifier = Modifier

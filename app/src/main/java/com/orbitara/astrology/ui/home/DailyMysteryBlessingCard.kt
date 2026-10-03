@@ -9,8 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,6 +25,7 @@ import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.cosmicPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Neuro-Behavioral Habit Engine: Variable Reward Schedule & Dopamine Trigger
@@ -116,7 +115,7 @@ fun DailyMysteryBlessingCard(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Rounded.LocalFireDepartment,
+                        imageVector = OrbitaraIcons.Flame,
                         contentDescription = null,
                         tint = StardustGold,
                         modifier = Modifier.size(14.dp)
@@ -179,7 +178,7 @@ fun DailyMysteryBlessingCard(
                             )
                         }
                         Icon(
-                            imageVector = Icons.Rounded.TouchApp,
+                            imageVector = OrbitaraIcons.Pointer,
                             contentDescription = "Tap",
                             tint = StardustGold,
                             modifier = Modifier.size(20.dp)

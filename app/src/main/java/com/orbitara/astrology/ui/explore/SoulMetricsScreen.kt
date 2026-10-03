@@ -6,9 +6,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -36,6 +33,7 @@ import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Numerology: Life Path, Soul Urge and Destiny numbers.
@@ -110,7 +108,7 @@ fun SoulMetricsScreen(
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = OrbitaraIcons.Close,
                         contentDescription = "Close",
                         tint = c.inkSecondary,
                         modifier = Modifier.size(22.dp)
@@ -270,7 +268,7 @@ private fun AskRow(text: String, onClick: () -> Unit) {
             modifier = Modifier.weight(1f)
         )
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            imageVector = OrbitaraIcons.ChevronRight,
             contentDescription = null,
             tint = c.inkMuted,
             modifier = Modifier.size(18.dp)

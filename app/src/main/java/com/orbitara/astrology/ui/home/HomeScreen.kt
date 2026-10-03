@@ -14,16 +14,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -367,7 +362,7 @@ internal fun LegacyHomeScreen(
                             ) {
                                 if (canRestore) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Restore,
+                                        imageVector = OrbitaraIcons.History,
                                         contentDescription = "Restore your ${streakState.recoverableStreak} day streak",
                                         tint = streakTint,
                                         modifier = Modifier.size(18.dp)
@@ -410,7 +405,7 @@ internal fun LegacyHomeScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Notifications,
+                                imageVector = OrbitaraIcons.Bell,
                                 contentDescription = "Notifications",
                                 tint = LabelPrimary,
                                 modifier = Modifier.size(20.dp)
@@ -619,7 +614,7 @@ internal fun LegacyHomeScreen(
                                     modifier = Modifier.padding(horizontal = 20.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.CloudOff,
+                                        imageVector = OrbitaraIcons.CloudOff,
                                         contentDescription = horoscopeUnavailableDescription,
                                         tint = LabelSecondary,
                                         modifier = Modifier.size(28.dp)
@@ -701,7 +696,7 @@ internal fun LegacyHomeScreen(
                                                 )
                                             } else {
                                                 Icon(
-                                                    imageVector = Icons.Rounded.Refresh,
+                                                    imageVector = OrbitaraIcons.Refresh,
                                                     contentDescription = "Refresh Horoscope",
                                                     tint = LabelTertiary.copy(alpha = 0.7f),
                                                     modifier = Modifier.size(15.dp)
@@ -898,7 +893,7 @@ internal fun LegacyHomeScreen(
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                            imageVector = OrbitaraIcons.ArrowRight,
                                             contentDescription = null,
                                             tint = expandTextColor,
                                             modifier = Modifier.size(14.dp)
@@ -1181,7 +1176,7 @@ internal fun LegacyHomeScreen(
                             enabled = cleanActiveText.isNotBlank(),
                             modifier = Modifier.size(36.dp)
                         ) {
-                            Icon(Icons.Rounded.IosShare, contentDescription = "Share horoscope story", tint = AccentGold)
+                            Icon(OrbitaraIcons.Share, contentDescription = "Share horoscope story", tint = AccentGold)
                         }
                     }
                     Spacer(modifier = Modifier.height(20.dp))
@@ -1256,7 +1251,7 @@ internal fun LegacyHomeScreen(
                                     horizontalArrangement = Arrangement.Center
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Lock,
+                                        imageVector = OrbitaraIcons.Lock,
                                         contentDescription = null,
                                         tint = AccentGold,
                                         modifier = Modifier.size(15.dp)
@@ -1293,7 +1288,7 @@ internal fun LegacyHomeScreen(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Star,
+                                            imageVector = OrbitaraIcons.StarFilled,
                                             contentDescription = null,
                                             tint = SystemBlack,
                                             modifier = Modifier.size(15.dp)
@@ -1501,7 +1496,7 @@ internal fun LegacyHomeScreen(
                                             .padding(horizontal = 8.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Rounded.Lock, contentDescription = "Pro", tint = AccentGold, modifier = Modifier.size(11.dp))
+                                        Icon(OrbitaraIcons.Lock, contentDescription = "Pro", tint = AccentGold, modifier = Modifier.size(11.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text("PRO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = AccentGold, fontSize = 10.sp)
                                     }
@@ -1552,7 +1547,7 @@ internal fun LegacyHomeScreen(
                                             .padding(horizontal = 8.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Rounded.Lock, contentDescription = "Pro", tint = AccentGold, modifier = Modifier.size(11.dp))
+                                        Icon(OrbitaraIcons.Lock, contentDescription = "Pro", tint = AccentGold, modifier = Modifier.size(11.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text("PRO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = AccentGold, fontSize = 10.sp)
                                     }
@@ -1570,7 +1565,7 @@ internal fun LegacyHomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Verified,
+                            imageVector = OrbitaraIcons.Verified,
                             contentDescription = null,
                             tint = LabelTertiary,
                             modifier = Modifier.size(12.dp)
@@ -1737,7 +1732,7 @@ internal fun LegacyHomeScreen(
                                     .background(AccentBlue.copy(alpha = 0.2f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Rounded.Public, contentDescription = null, tint = LabelPrimary, modifier = Modifier.size(20.dp))
+                                Icon(OrbitaraIcons.Globe, contentDescription = null, tint = LabelPrimary, modifier = Modifier.size(20.dp))
                             }
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -1788,7 +1783,7 @@ internal fun LegacyHomeScreen(
                                     .background(AccentIvory.copy(alpha = 0.2f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Rounded.NightsStay, contentDescription = null, tint = AccentIvory, modifier = Modifier.size(22.dp))
+                                Icon(OrbitaraIcons.Moon, contentDescription = null, tint = AccentIvory, modifier = Modifier.size(22.dp))
                             }
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -1842,9 +1837,9 @@ internal fun LegacyHomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (event.isActive)
-                                            Icons.Rounded.Visibility
+                                            OrbitaraIcons.Eye
                                         else
-                                            Icons.Rounded.Schedule,
+                                            OrbitaraIcons.Clock,
                                         contentDescription = null,
                                         tint = iconColor,
                                         modifier = Modifier.size(22.dp)
@@ -2151,7 +2146,7 @@ private fun ContextualAskRow(label: String, onClick: () -> Unit) {
             modifier = Modifier.weight(1f),
         )
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            imageVector = OrbitaraIcons.ChevronRight,
             contentDescription = null,
             tint = LabelSecondary,
             modifier = Modifier.size(18.dp),
@@ -2215,7 +2210,7 @@ internal fun MissingBirthDateRecovery(modifier: Modifier = Modifier) {
             modifier = Modifier.padding(bottom = 80.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.EditCalendar,
+                imageVector = OrbitaraIcons.CalendarDays,
                 contentDescription = null,
                 tint = AccentGold.copy(alpha = 0.8f),
                 modifier = Modifier.size(44.dp),

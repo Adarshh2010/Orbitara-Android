@@ -9,12 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
@@ -65,10 +59,6 @@ import androidx.compose.ui.text.TextStyle
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.PictureAsPdf
 import com.orbitara.astrology.data.CompatibilityReportData
 import com.orbitara.astrology.data.CompatibilityReportService
 import com.orbitara.astrology.data.SavedReport
@@ -962,7 +952,7 @@ private fun ReadyPane(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!hasAllowance) {
                     Icon(
-                        imageVector = Icons.Rounded.Lock,
+                        imageVector = OrbitaraIcons.Lock,
                         contentDescription = null,
                         tint = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas,
                         modifier = Modifier.size(15.dp),
@@ -1028,7 +1018,7 @@ private fun ReadyPane(
             colors = ButtonDefaults.outlinedButtonColors(contentColor = c.ink)
         ) {
             Icon(
-                imageVector = Icons.Rounded.IosShare,
+                imageVector = OrbitaraIcons.Share,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp)
             )
@@ -1203,7 +1193,7 @@ private fun SavedReportCard(
         )
         Spacer(modifier = Modifier.width(10.dp))
         Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+            imageVector = OrbitaraIcons.ArrowRight,
             contentDescription = "Open report",
             tint = c.inkMuted,
             modifier = Modifier.size(16.dp),
@@ -1238,7 +1228,7 @@ private fun IosDropdownSelector(label: String, onClick: () -> Unit) {
                 fontWeight = FontWeight.Medium,
             )
             Icon(
-                imageVector = Icons.Rounded.ArrowDropDown,
+                imageVector = OrbitaraIcons.ChevronDown,
                 contentDescription = null,
                 tint = LabelSecondary,
                 modifier = Modifier.size(20.dp),

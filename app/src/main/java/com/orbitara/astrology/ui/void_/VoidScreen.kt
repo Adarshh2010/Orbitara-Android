@@ -17,10 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -61,6 +57,7 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Orba: a full-screen, 60-second reset.
@@ -256,7 +253,7 @@ fun VoidScreen(
                             .alpha(0.7f),
                     ) {
                         Icon(
-                            imageVector = if (vm.isAudioMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                            imageVector = if (vm.isAudioMuted) OrbitaraIcons.VolumeOff else OrbitaraIcons.Volume,
                             contentDescription = if (vm.isAudioMuted) "Unmute" else "Mute",
                             tint = palette.textMuted,
                             modifier = Modifier.size(20.dp),
@@ -333,7 +330,7 @@ private fun VoidInputPhase(
                 .padding(top = 8.dp, start = 4.dp)
         ) {
             Icon(
-                imageVector = Icons.Rounded.Close,
+                imageVector = OrbitaraIcons.Close,
                 contentDescription = "Close Orba",
                 tint = palette.textMuted,
                 modifier = Modifier.size(22.dp)
@@ -643,7 +640,7 @@ private fun VoidImmersivePhase(
                 .padding(top = 8.dp, start = 4.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.Close,
+                imageVector = OrbitaraIcons.Close,
                 contentDescription = "End early",
                 tint = palette.textMuted,
                 modifier = Modifier.size(22.dp),

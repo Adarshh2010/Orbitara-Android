@@ -25,11 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +55,7 @@ import com.orbitara.astrology.theme.pressable
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import java.time.LocalDate
 import kotlin.random.Random
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Ask the astrologer: one featured question, then every area of life with its own set.
@@ -150,7 +146,7 @@ fun DailyQuestionCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Refresh,
+                        imageVector = OrbitaraIcons.Refresh,
                         contentDescription = null,
                         tint = c.inkSecondary,
                         modifier = Modifier
@@ -255,7 +251,7 @@ fun DailyQuestionCard(
                         )
                         Spacer(Modifier.width(14.dp))
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            imageVector = OrbitaraIcons.ArrowRight,
                             contentDescription = null,
                             tint = c.inkMuted,
                             modifier = Modifier.size(17.dp),
@@ -278,7 +274,7 @@ fun DailyQuestionCard(
                             modifier = Modifier.weight(1f),
                         )
                         Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            imageVector = OrbitaraIcons.ChevronDown,
                             contentDescription = null,
                             tint = c.inkSecondary,
                             modifier = Modifier
@@ -307,7 +303,7 @@ fun DailyQuestionCard(
                 modifier = Modifier.weight(1f),
             )
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                imageVector = OrbitaraIcons.ArrowRight,
                 contentDescription = null,
                 tint = c.gold,
                 modifier = Modifier.size(18.dp),
@@ -365,7 +361,7 @@ private fun TopicChip(
         if (locked) {
             Spacer(Modifier.width(6.dp))
             Icon(
-                imageVector = Icons.Rounded.Lock,
+                imageVector = OrbitaraIcons.Lock,
                 contentDescription = "Pro",
                 tint = c.inkMuted,
                 modifier = Modifier.size(12.dp),

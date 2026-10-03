@@ -13,9 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,6 +40,7 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlin.math.cos
 import kotlin.math.sin
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 private val WHAT_ORBITARA_READS = listOf(
     "Your exact chart" to "Sun, Moon and Rising from your birth date, time and place, not a column for everyone born in the same month.",
@@ -109,7 +107,7 @@ fun TestimonialsScreen(
                         modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            imageVector = OrbitaraIcons.ChevronLeft,
                             contentDescription = "Back",
                             tint = LabelPrimary,
                             modifier = Modifier.size(20.dp)
@@ -232,7 +230,7 @@ fun TestimonialsScreen(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
+                    imageVector = OrbitaraIcons.ChevronRight,
                     contentDescription = null,
                     tint = LabelTertiary,
                     modifier = Modifier.size(13.dp)

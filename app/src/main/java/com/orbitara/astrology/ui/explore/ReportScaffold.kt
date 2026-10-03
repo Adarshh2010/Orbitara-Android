@@ -23,10 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Refresh
 import com.orbitara.astrology.ui.components.CosmicRefreshIcon
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +50,7 @@ import com.orbitara.astrology.theme.SystemDarkElevated
 import com.orbitara.astrology.ui.components.ShimmerTextBlock
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Shared chrome for the single-report premium screens (Vastu, Gemstones).
@@ -112,7 +109,7 @@ fun ReportScaffold(
             ) {
                 IconButton(onClick = onBack) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = OrbitaraIcons.Close,
                         contentDescription = "Close",
                         tint = LabelSecondary,
                         modifier = Modifier.size(24.dp),
@@ -249,7 +246,7 @@ fun ReportAskRail(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
+                    imageVector = OrbitaraIcons.ChevronRight,
                     contentDescription = null,
                     tint = LabelTertiary,
                     modifier = Modifier.size(18.dp),

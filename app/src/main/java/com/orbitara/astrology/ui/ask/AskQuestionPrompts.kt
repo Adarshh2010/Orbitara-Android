@@ -47,11 +47,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.NorthEast
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -87,6 +82,7 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /*
  * "Where should we begin?" and the question library.
@@ -263,7 +259,7 @@ private fun BeginCard(
         ) {
             PillButton(
                 text = "Surprise me",
-                icon = Icons.Rounded.Shuffle,
+                icon = OrbitaraIcons.Shuffle,
                 filled = true,
                 onClick = {
                     // A locked topic still routes through onPick, which opens the Pro gate.
@@ -405,7 +401,7 @@ private fun QuestionLine(index: Int, text: String, dim: Boolean, compact: Boolea
                 modifier = Modifier.weight(1f),
             )
             Icon(
-                Icons.Rounded.NorthEast,
+                OrbitaraIcons.ArrowUpRight,
                 contentDescription = null,
                 tint = a.gold.copy(alpha = 0.8f),
                 modifier = Modifier.padding(start = 8.dp, top = if (compact) 4.dp else 6.dp).size(15.dp),
@@ -609,7 +605,7 @@ internal fun AskQuestionLibrary(
                 ) {
                     PillButton(
                         text = if (currentLocked) "See Pro" else "Surprise me",
-                        icon = if (currentLocked) null else Icons.Rounded.Shuffle,
+                        icon = if (currentLocked) null else OrbitaraIcons.Shuffle,
                         filled = true,
                         onClick = {
                             if (currentLocked) {
@@ -638,7 +634,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, modifier
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Search, contentDescription = null, tint = a.inkMuted, modifier = Modifier.size(18.dp))
+        Icon(OrbitaraIcons.Search, contentDescription = null, tint = a.inkMuted, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         BasicTextField(
             value = value,
@@ -662,7 +658,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, modifier
         )
         if (value.isNotEmpty()) {
             Icon(
-                Icons.Rounded.Close,
+                OrbitaraIcons.Close,
                 contentDescription = "Clear search",
                 tint = a.inkMuted,
                 modifier = Modifier
@@ -742,7 +738,7 @@ private fun CloseButton(onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Close,
+            imageVector = OrbitaraIcons.Close,
             contentDescription = "Close",
             tint = a.inkMuted,
             modifier = Modifier.size(20.dp),

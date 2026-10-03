@@ -15,12 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -152,7 +146,7 @@ fun JournalScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Add,
+                                    imageVector = OrbitaraIcons.Plus,
                                     contentDescription = "New entry",
                                     tint = c.ink,
                                     modifier = Modifier.size(20.dp)
@@ -309,7 +303,7 @@ fun JournalScreen(
                 actions = listOf(
                     IosActionItem(
                         title = "Edit",
-                        icon = Icons.Rounded.Edit,
+                        icon = OrbitaraIcons.Edit,
                         onClick = {
                             newEntryText = actionTarget.content
                             editingEntryId = actionTarget.id
@@ -319,7 +313,7 @@ fun JournalScreen(
                     ),
                     IosActionItem(
                         title = "Delete",
-                        icon = Icons.Rounded.Delete,
+                        icon = OrbitaraIcons.Trash,
                         isDestructive = true,
                         onClick = {
                             entryToDelete = actionTarget
@@ -373,7 +367,7 @@ private fun JournalCard(
                 modifier = Modifier.size(36.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.MoreVert,
+                    imageVector = OrbitaraIcons.More,
                     contentDescription = "Entry options",
                     tint = c.inkMuted,
                     modifier = Modifier.size(18.dp)

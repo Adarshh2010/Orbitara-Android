@@ -25,13 +25,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.OpenInFull
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -82,6 +78,8 @@ import com.orbitara.astrology.utils.entrance
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
+import com.orbitara.astrology.theme.OrbitaraSerifFamily
+import com.orbitara.astrology.theme.OrbitaraSansFamily
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1047,14 +1045,14 @@ fun ProfileScreen(
                     Column {
                         Text(
                             text = "Choose a portrait",
-                            style = MaterialTheme.typography.titleLarge,
+                            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.3).sp),
                             fontWeight = FontWeight.Bold,
                             color = LabelPrimary
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "This picture appears on your profile.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
                             color = LabelSecondary,
                             fontSize = 12.sp
                         )
@@ -1137,7 +1135,7 @@ fun ProfileScreen(
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = avatar.title,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = TodayCaption,
                                 fontSize = 11.sp,
                                 color = if (isSelected) AccentGold else LabelSecondary,
                                 maxLines = 1,
@@ -1894,7 +1892,7 @@ private fun ChartCastingPlaceholder(phase: NatalChartPhase) {
                 Spacer(modifier = Modifier.width(CosmicSpacing.XSmall.dp))
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = TodayCaption,
                     color = when {
                         active -> LabelPrimary
                         done -> LabelSecondary
@@ -1964,14 +1962,14 @@ private fun ChartUnavailableCallout(
         Spacer(modifier = Modifier.height(CosmicSpacing.Small.dp))
         Text(
             text = headline,
-            style = MaterialTheme.typography.titleSmall,
+            style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp),
             color = LabelPrimary,
             fontWeight = FontWeight.SemiBold,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = detail,
-            style = MaterialTheme.typography.bodySmall,
+            style = TodayCaption,
             color = LabelSecondary,
             lineHeight = 18.sp,
             textAlign = TextAlign.Center,
@@ -1984,7 +1982,7 @@ private fun ChartUnavailableCallout(
         TextButton(onClick = onContactSupport) {
             Text(
                 text = "Contact support",
-                style = MaterialTheme.typography.labelMedium,
+                style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.5.sp),
                 color = AccentGold,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -2015,7 +2013,7 @@ private fun UnknownBirthTimeNotice() {
         Text(
             text = "Cast for 12:00, as no birth time was recorded. Your sign placements " +
                 "are exact; your ascendant and houses are approximate.",
-            style = MaterialTheme.typography.bodySmall,
+            style = TodayCaption,
             color = LabelSecondary,
             lineHeight = 16.sp,
         )
@@ -2058,7 +2056,7 @@ private fun NatalReadingLockedCallout(onClick: () -> Unit) {
             Spacer(modifier = Modifier.width(CosmicSpacing.XSmall.dp))
             Text(
                 text = "Read your full chart",
-                style = MaterialTheme.typography.bodyMedium,
+                style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
                 color = LabelPrimary,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -2067,7 +2065,7 @@ private fun NatalReadingLockedCallout(onClick: () -> Unit) {
         Text(
             text = "Every planet and all twelve houses read in full, plus a multi-page PDF " +
                 "reading written from your exact chart. Pay once, keep it for life.",
-            style = MaterialTheme.typography.bodySmall,
+            style = TodayCaption,
             color = LabelSecondary,
             lineHeight = 18.sp,
         )
@@ -2075,7 +2073,7 @@ private fun NatalReadingLockedCallout(onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = unlockCta,
-                style = MaterialTheme.typography.bodyMedium,
+                style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
                 color = StardustGold,
                 fontWeight = FontWeight.Bold,
             )
@@ -2344,7 +2342,7 @@ private fun SignRowItem(
                     )
                     Text(
                         text = details,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 0.5.sp),
                         fontSize = 10.sp,
                         color = subtextColor
                     )
@@ -2629,7 +2627,7 @@ private fun SavedCompatibilityScreen(
                     item {
                         Text(
                             text = "SAVED REPORTS & KEEPSAKE PDFS",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 0.5.sp),
                             color = c.inkMuted,
                             letterSpacing = 1.2.sp,
                             modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
@@ -2728,7 +2726,7 @@ private fun SavedCompatibilityReportRow(
                     ) {
                         Text(
                             text = "PDF REPORT",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
+                            style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 0.5.sp).copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
                             color = c.gold,
                         )
                     }
@@ -2751,7 +2749,7 @@ private fun SavedCompatibilityReportRow(
                 )
                 Text(
                     text = "SCORE",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 1.sp),
+                    style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 0.5.sp).copy(fontSize = 9.sp, letterSpacing = 1.sp),
                     color = c.inkMuted,
                 )
             }

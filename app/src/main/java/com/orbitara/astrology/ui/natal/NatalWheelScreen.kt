@@ -16,12 +16,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -52,6 +46,7 @@ import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import kotlinx.coroutines.launch
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 @Composable
 fun NatalWheelScreen(
@@ -145,7 +140,7 @@ fun NatalWheelScreen(
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        imageVector = OrbitaraIcons.ChevronLeft,
                         contentDescription = "Back",
                         tint = c.ink,
                         modifier = Modifier.size(22.dp)
@@ -161,7 +156,7 @@ fun NatalWheelScreen(
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Download,
+                            imageVector = OrbitaraIcons.Download,
                             contentDescription = "Save or print your chart",
                             tint = c.inkSecondary,
                             modifier = Modifier.size(22.dp)

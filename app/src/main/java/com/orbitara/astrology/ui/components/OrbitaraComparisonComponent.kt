@@ -9,10 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -84,7 +80,7 @@ fun OrbitaraComparisonContent(
                 )
                 IconButton(onClick = onCloseSheet, modifier = Modifier.size(32.dp)) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = OrbitaraIcons.Close,
                         contentDescription = "Close",
                         tint = LabelSecondary,
                         modifier = Modifier.size(18.dp),
@@ -113,7 +109,7 @@ fun OrbitaraComparisonContent(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Rounded.Verified,
+                imageVector = OrbitaraIcons.Verified,
                 contentDescription = null,
                 tint = AccentGold,
                 modifier = Modifier.size(22.dp)
@@ -299,7 +295,7 @@ fun OrbitaraComparisonContent(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Check,
+                                imageVector = OrbitaraIcons.Check,
                                 contentDescription = null,
                                 tint = AccentGold,
                                 modifier = Modifier.size(12.dp)
@@ -344,7 +340,7 @@ fun OrbitaraComparisonContent(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                imageVector = OrbitaraIcons.Close,
                                 contentDescription = null,
                                 tint = LabelTertiary,
                                 modifier = Modifier.size(12.dp)

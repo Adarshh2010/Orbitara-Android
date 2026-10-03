@@ -40,13 +40,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Email
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -90,6 +83,7 @@ import com.orbitara.astrology.theme.SystemDarkGrouped
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.GoogleSignInButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 @Composable
 fun PremiumAuthScaffold(
@@ -363,7 +357,7 @@ fun PremiumPasswordToggle(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+            imageVector = if (passwordVisible) OrbitaraIcons.EyeOff else OrbitaraIcons.Eye,
             contentDescription = if (passwordVisible) "Hide password" else "Show password",
             tint = LabelSecondary,
             modifier = Modifier.size(18.dp),
@@ -385,7 +379,7 @@ fun EmailField(
         value = email,
         onValueChange = onEmailChange,
         placeholder = "Email address",
-        icon = Icons.Rounded.Email,
+        icon = OrbitaraIcons.Mail,
         keyboardType = KeyboardType.Email,
     )
 }
@@ -402,7 +396,7 @@ fun PasswordField(
         value = password,
         onValueChange = onPasswordChange,
         placeholder = placeholder,
-        icon = Icons.Rounded.Lock,
+        icon = OrbitaraIcons.Lock,
         visualTransformation = PasswordTransformation(passwordVisible),
         trailingContent = {
             PremiumPasswordToggle(
@@ -465,7 +459,7 @@ private fun AuthNoticeBanner(noticeMessage: String?) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Email,
+                imageVector = OrbitaraIcons.Mail,
                 contentDescription = null,
                 tint = AccentMint,
                 modifier = Modifier.size(18.dp),
@@ -527,7 +521,7 @@ private fun AuthErrorBanner(errorMessage: String?) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Warning,
+                imageVector = OrbitaraIcons.Alert,
                 contentDescription = null,
                 tint = DestructiveRed,
                 modifier = Modifier.size(18.dp),

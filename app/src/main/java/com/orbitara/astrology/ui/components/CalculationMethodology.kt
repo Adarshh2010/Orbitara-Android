@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,7 +54,7 @@ fun CalculationProvenanceCard(
             leadingContent = {
                 IosIconBadge(
                     backgroundColor = AccentBlue,
-                    icon = Icons.Rounded.Verified,
+                    icon = OrbitaraIcons.Verified,
                     contentDescription = null
                 )
             },
@@ -104,7 +101,7 @@ fun CalculationMethodologySheet(onDismiss: () -> Unit) {
                 // AstrologerIntro. Same 32dp dismiss, same problem.
                 IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = OrbitaraIcons.Close,
                         contentDescription = "Close",
                         tint = LabelSecondary,
                         modifier = Modifier.size(20.dp),

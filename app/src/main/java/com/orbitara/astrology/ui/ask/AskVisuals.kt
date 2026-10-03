@@ -45,12 +45,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.NorthEast
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -95,6 +89,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /*
  * The visual language of the Ask screen ("the reading room").
@@ -685,10 +680,10 @@ internal fun AskAnswerActions(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ActionChip(label = "Share card", icon = { Icon(Icons.Rounded.IosShare, null, tint = a.gold, modifier = Modifier.size(15.dp)) }, onClick = onShare)
+        ActionChip(label = "Share card", icon = { Icon(OrbitaraIcons.Share, null, tint = a.gold, modifier = Modifier.size(15.dp)) }, onClick = onShare)
         ActionChip(
             label = if (copied) "Copied" else "Copy",
-            icon = { Icon(Icons.Rounded.ContentCopy, null, tint = a.gold, modifier = Modifier.size(14.dp)) },
+            icon = { Icon(OrbitaraIcons.Copy, null, tint = a.gold, modifier = Modifier.size(14.dp)) },
             onClick = {
                 clipboard.setText(AnnotatedString(text))
                 copied = true
@@ -759,7 +754,7 @@ internal fun AskReadingReceipt(
                 )
             }
             Icon(
-                imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                imageVector = if (expanded) OrbitaraIcons.ChevronUp else OrbitaraIcons.ChevronDown,
                 contentDescription = if (expanded) "Hide the chart facts" else "Show the chart facts",
                 tint = a.inkMuted,
                 modifier = Modifier.size(20.dp),
@@ -885,7 +880,7 @@ internal fun AskFollowUpDeck(
                         .background(a.goldSoft),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.NorthEast, contentDescription = null, tint = a.gold, modifier = Modifier.size(15.dp))
+                    Icon(OrbitaraIcons.ArrowUpRight, contentDescription = null, tint = a.gold, modifier = Modifier.size(15.dp))
                 }
             }
             Spacer(Modifier.height(8.dp))

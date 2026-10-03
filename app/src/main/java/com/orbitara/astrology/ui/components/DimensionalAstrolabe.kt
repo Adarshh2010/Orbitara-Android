@@ -6,9 +6,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -622,7 +619,7 @@ fun DimensionalAstrolabe(
                                     modifier = Modifier.size(24.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Close,
+                                        imageVector = OrbitaraIcons.Close,
                                         contentDescription = "Dismiss",
                                         tint = LabelSecondary,
                                         modifier = Modifier.size(16.dp)
@@ -843,7 +840,7 @@ fun DimensionalAstrolabe(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (isLocked) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Lock,
+                                    imageVector = OrbitaraIcons.Lock,
                                     contentDescription = "Pro required",
                                     tint = if (isDark) StardustGold else Color(0xFF9A7B38),
                                     modifier = Modifier.size(10.dp)

@@ -63,29 +63,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import android.content.pm.PackageManager
 import android.Manifest
-import androidx.compose.material.icons.filled.Mic
 import com.orbitara.astrology.ui.components.CelestialVoiceRecordingSheet
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material.icons.rounded.GeneratingTokens
-import androidx.compose.material.icons.rounded.MonetizationOn
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.BlurOn
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.HourglassEmpty
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.HourglassTop
-import androidx.compose.material.icons.rounded.Star
 import com.orbitara.astrology.ui.components.AppleLargeTitle
 import com.orbitara.astrology.ui.components.CosmicThinkingIndicator
 import com.orbitara.astrology.ui.components.TypewriterText
@@ -113,9 +91,8 @@ import com.orbitara.astrology.viewmodel.SystemNoticeKind
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.material.icons.rounded.NorthEast
-import androidx.compose.material.icons.rounded.NorthWest
 import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -946,7 +923,7 @@ fun AskScreen(
                                 modifier = Modifier.weight(1f),
                                 maxLines = 2,
                             )
-                            Icon(Icons.Rounded.NorthWest, contentDescription = null, tint = a.inkMuted, modifier = Modifier.size(15.dp))
+                            Icon(OrbitaraIcons.ArrowUpLeft, contentDescription = null, tint = a.inkMuted, modifier = Modifier.size(15.dp))
                         }
                     }
                 }
@@ -1182,7 +1159,7 @@ private fun DeepReadingPill(isPremium: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!isPremium) {
-            Icon(Icons.Filled.Lock, contentDescription = null, tint = ink, modifier = Modifier.size(11.dp))
+            Icon(OrbitaraIcons.Lock, contentDescription = null, tint = ink, modifier = Modifier.size(11.dp))
             Spacer(Modifier.width(5.dp))
         } else {
             OrbitMark(size = 13.dp, spinning = isDeepActive, color = ink)
@@ -1284,7 +1261,7 @@ private fun ShareInviteCard(onShare: () -> Unit, onDismiss: () -> Unit) {
                 .pressable(haptic = HapticFeedbackType.Light, onClick = onDismiss),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.Close, contentDescription = "Not now", tint = a.inkMuted, modifier = Modifier.size(16.dp))
+            Icon(OrbitaraIcons.Close, contentDescription = "Not now", tint = a.inkMuted, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -1371,7 +1348,7 @@ private fun AskEmptyHero(
                         modifier = Modifier.weight(1f),
                     )
                     Icon(
-                        Icons.Rounded.NorthEast,
+                        OrbitaraIcons.ArrowUpRight,
                         contentDescription = null,
                         tint = a.gold,
                         modifier = Modifier.padding(start = 8.dp, top = 5.dp).size(16.dp),
@@ -1490,7 +1467,7 @@ private fun AskComposer(
                     .pressable(haptic = HapticFeedbackType.Light, onClick = onIdeas),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Explore, contentDescription = "Question ideas", tint = a.gold, modifier = Modifier.size(19.dp))
+                Icon(OrbitaraIcons.Compass, contentDescription = "Question ideas", tint = a.gold, modifier = Modifier.size(19.dp))
             }
             Spacer(Modifier.width(8.dp))
             BasicTextField(
@@ -1544,7 +1521,7 @@ private fun AskComposer(
                             .pressable(haptic = HapticFeedbackType.Light, onClick = onMic),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Default.Mic, contentDescription = "Ask with your voice", tint = a.gold, modifier = Modifier.size(19.dp))
+                        Icon(OrbitaraIcons.Mic, contentDescription = "Ask with your voice", tint = a.gold, modifier = Modifier.size(19.dp))
                     }
                 } else {
                     val sendFill by animateColorAsState(
@@ -1580,7 +1557,7 @@ private fun AskComposer(
                                 )
                             }
                             else -> Icon(
-                                Icons.Rounded.ArrowUpward,
+                                OrbitaraIcons.ArrowUp,
                                 contentDescription = "Send",
                                 tint = if (canSend) onGold else a.inkMuted,
                                 modifier = Modifier.size(19.dp),

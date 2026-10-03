@@ -13,8 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +32,7 @@ import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import kotlinx.coroutines.delay
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 data class InsightItem(
     val iconRes: Int?,
@@ -298,7 +297,7 @@ fun TeaserReadingScreen(
                                             )
                                         }
                                         Icon(
-                                            imageVector = Icons.Rounded.Lock,
+                                            imageVector = OrbitaraIcons.Lock,
                                             contentDescription = "Locked",
                                             tint = LabelTertiary,
                                             modifier = Modifier.size(16.dp)

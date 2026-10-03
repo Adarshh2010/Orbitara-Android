@@ -20,9 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Info
 import com.orbitara.astrology.theme.CardBackgroundElevated
 import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.SeparatorColor
@@ -121,7 +118,7 @@ fun NorthIndianKundaliChart(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Info,
+                    imageVector = OrbitaraIcons.Info,
                     contentDescription = null,
                     tint = LabelTertiary,
                     modifier = Modifier.size(14.dp)
@@ -725,7 +722,7 @@ private fun VedicHouseInspectorSheet(
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = OrbitaraIcons.Close,
                         contentDescription = "Close",
                         tint = LabelSecondary
                     )

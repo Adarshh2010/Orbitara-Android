@@ -10,9 +10,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +27,7 @@ import com.orbitara.astrology.theme.SuccessGreen
 import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import kotlinx.coroutines.delay
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Inline result banner for the purchase screens.
@@ -80,7 +78,7 @@ fun PurchaseResultBanner(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = if (isSuccess) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                imageVector = if (isSuccess) OrbitaraIcons.CheckCircle else OrbitaraIcons.AlertCircle,
                 contentDescription = if (isSuccess) "Purchase succeeded" else "Purchase failed",
                 tint = accent,
                 modifier = Modifier.size(20.dp)

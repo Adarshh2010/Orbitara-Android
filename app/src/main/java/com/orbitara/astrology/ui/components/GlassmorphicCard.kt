@@ -11,8 +11,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -293,7 +291,7 @@ fun IosListRow(
                 trailingContent()
             } else if (onClick != null) {
                 Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
+                    imageVector = OrbitaraIcons.ChevronRight,
                     contentDescription = null,
                     tint = LabelTertiary,
                     modifier = Modifier

@@ -11,9 +11,6 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -217,7 +214,7 @@ fun SwipeToUnlockSlider(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Rounded.Check,
+                imageVector = OrbitaraIcons.Check,
                 contentDescription = "Confirm destination",
                 tint = if (isDark) AccentGold.copy(alpha = 0.50f + (progress * 0.50f))
                        else AccentGold.copy(alpha = 0.65f + (progress * 0.35f)),
@@ -301,7 +298,7 @@ fun SwipeToUnlockSlider(
             ) { nearEnd ->
                 if (nearEnd) {
                     Icon(
-                        imageVector = Icons.Rounded.Check,
+                        imageVector = OrbitaraIcons.Check,
                         contentDescription = "Confirmed",
                         tint = if (isDark) Color(0xFF120E1C) else Color(0xFF161022),
                         modifier = Modifier
@@ -313,7 +310,7 @@ fun SwipeToUnlockSlider(
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
+                        imageVector = OrbitaraIcons.ChevronRight,
                         contentDescription = "Slide to unlock",
                         tint = Color(0xFF1A1624),
                         modifier = Modifier

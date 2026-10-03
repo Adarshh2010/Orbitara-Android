@@ -15,14 +15,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -68,7 +60,7 @@ fun OrbitaraPrimaryButton(
     enabled: Boolean = true,
     isLoading: Boolean = false,
     leadingIcon: ImageVector? = null,
-    trailingIcon: ImageVector? = Icons.AutoMirrored.Rounded.ArrowForward,
+    trailingIcon: ImageVector? = OrbitaraIcons.ArrowRight,
     height: Dp = 54.dp,
     containerColor: Color = OrbitaraTheme.colors.accentGold,
     contentColor: Color = if (OrbitaraTheme.colors.isDark) Color(0xFF0B0B10) else Color(0xFFFFFFFF),
@@ -465,7 +457,7 @@ fun OrbitaraReadingReceipt(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Rounded.Info,
+                        imageVector = OrbitaraIcons.Info,
                         contentDescription = null,
                         tint = palette.accentGold,
                         modifier = Modifier.size(13.dp)
@@ -489,7 +481,7 @@ fun OrbitaraReadingReceipt(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
-                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        imageVector = if (expanded) OrbitaraIcons.ChevronUp else OrbitaraIcons.ChevronDown,
                         contentDescription = null,
                         tint = palette.textMuted,
                         modifier = Modifier.size(16.dp)
@@ -627,7 +619,7 @@ fun OrbitaraErrorState(
         Spacer(modifier = Modifier.height(16.dp))
         OrbitaraSecondaryButton(
             text = "Try Again",
-            leadingIcon = Icons.Rounded.Refresh,
+            leadingIcon = OrbitaraIcons.Refresh,
             onClick = onRetry,
             height = 42.dp
         )

@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.Role
@@ -64,6 +62,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 private const val SYNODIC_MONTH_DAYS = 29.530588853
 private val ShadowColor = Color(0xFF040406)
@@ -262,7 +261,7 @@ fun MoonCard(
             if (sky != null) {
                 Text("Last 7 nights", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    imageVector = OrbitaraIcons.ChevronRight,
                     contentDescription = null,
                     tint = c.inkMuted,
                     modifier = Modifier.size(16.dp),

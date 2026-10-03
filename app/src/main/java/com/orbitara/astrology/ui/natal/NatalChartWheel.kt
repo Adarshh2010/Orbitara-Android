@@ -30,8 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -83,6 +81,7 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPolicy
 import com.orbitara.astrology.utils.NatalWheelRenderer
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Which parts of the chart read in full for free.
@@ -484,7 +483,7 @@ private fun PlacementRow(
                     .padding(horizontal = 9.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.gold, modifier = Modifier.size(11.dp))
+                Icon(OrbitaraIcons.Lock, contentDescription = null, tint = c.gold, modifier = Modifier.size(11.dp))
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(text = "Pro", style = TodayCaption.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), color = c.gold)
             }

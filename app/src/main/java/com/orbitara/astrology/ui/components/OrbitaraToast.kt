@@ -10,11 +10,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -154,7 +149,7 @@ fun OrbitaraToastCard(
 
     val (icon, iconTint, iconBg) = when (data.type) {
         OrbitaraToastType.Success -> Triple(
-            Icons.Rounded.Check,
+            OrbitaraIcons.Check,
             Color(0xFF0F5132),
             Color(0xFFD1E7DD)
         )
@@ -164,12 +159,12 @@ fun OrbitaraToastCard(
             if (isDark) Color(0xFF332B1A) else Color(0xFFFFF3CD)
         )
         OrbitaraToastType.Info -> Triple(
-            Icons.Rounded.Info,
+            OrbitaraIcons.Info,
             palette.accentGold,
             palette.accentGold.copy(alpha = 0.15f)
         )
         OrbitaraToastType.Warning -> Triple(
-            Icons.Rounded.Warning,
+            OrbitaraIcons.Alert,
             AccentOrange,
             AccentOrange.copy(alpha = 0.15f)
         )
@@ -243,7 +238,7 @@ fun OrbitaraToastCard(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Rounded.Close,
+                imageVector = OrbitaraIcons.Close,
                 contentDescription = "Dismiss toast",
                 tint = palette.textQuaternary,
                 modifier = Modifier.size(16.dp)

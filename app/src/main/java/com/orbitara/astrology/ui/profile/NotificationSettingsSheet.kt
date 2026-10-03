@@ -11,11 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsOff
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,6 +28,7 @@ import com.orbitara.astrology.notifications.*
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.IosSwitch
 import java.time.ZoneId
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 @Composable
 fun NotificationSettingsSheet(
@@ -142,7 +138,7 @@ fun NotificationSettingsSheet(
                                 .background(CardBackgroundSubtle, CircleShape)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Close,
+                                imageVector = OrbitaraIcons.Close,
                                 contentDescription = "Close",
                                 tint = LabelPrimary
                             )
@@ -167,7 +163,7 @@ fun NotificationSettingsSheet(
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            imageVector = Icons.Default.Warning,
+                                            imageVector = OrbitaraIcons.Alert,
                                             contentDescription = null,
                                             tint = AccentGold,
                                             modifier = Modifier.size(20.dp)

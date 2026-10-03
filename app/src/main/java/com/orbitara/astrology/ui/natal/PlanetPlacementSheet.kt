@@ -8,9 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -39,6 +36,7 @@ import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 @Composable
 fun PlanetPlacementSheet(
@@ -184,7 +182,7 @@ internal fun SheetTopBar(onClose: () -> Unit) {
                 .size(40.dp)
         ) {
             Icon(
-                imageVector = Icons.Rounded.Close,
+                imageVector = OrbitaraIcons.Close,
                 contentDescription = "Close",
                 tint = c.inkMuted,
                 modifier = Modifier.size(20.dp)

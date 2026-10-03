@@ -20,9 +20,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +40,7 @@ import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -290,7 +288,7 @@ fun StoryPage(
 
                 // Close indicator
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = OrbitaraIcons.Close,
                     contentDescription = "Close",
                     tint = Color.White,
                     modifier = Modifier
@@ -392,7 +390,7 @@ fun StoryPage(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Lock,
+                                imageVector = OrbitaraIcons.Lock,
                                 contentDescription = "Premium",
                                 tint = Color.White,
                                 modifier = Modifier.size(32.dp)

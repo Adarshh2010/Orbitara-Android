@@ -1,11 +1,5 @@
 package com.orbitara.astrology.ui.explore
 
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Numbers
-import androidx.compose.material.icons.outlined.BackHand
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Spa
-import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.Brush
@@ -24,9 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch

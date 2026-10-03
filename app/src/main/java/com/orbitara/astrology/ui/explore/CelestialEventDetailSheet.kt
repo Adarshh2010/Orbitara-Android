@@ -11,9 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.CompareArrows
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -42,6 +39,7 @@ import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Full-screen bottom sheet showing details of a celestial event.
@@ -105,7 +103,7 @@ fun CelestialEventDetailSheet(
                             .size(40.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = OrbitaraIcons.Close,
                             contentDescription = "Close",
                             tint = c.inkMuted,
                             modifier = Modifier.size(20.dp)

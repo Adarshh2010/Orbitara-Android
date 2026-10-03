@@ -30,11 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -76,6 +71,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * How much we actually know about a tone. Shown on every tone, because a reader who can see
@@ -419,7 +415,7 @@ fun SoundSanctuaryScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = c.inkSecondary, modifier = Modifier.size(22.dp))
+                        Icon(OrbitaraIcons.Close, contentDescription = "Close", tint = c.inkSecondary, modifier = Modifier.size(22.dp))
                     }
                 }
 
@@ -476,7 +472,7 @@ fun SoundSanctuaryScreen(
                             )
                             if (locked) {
                                 Spacer(Modifier.width(5.dp))
-                                Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.inkMuted, modifier = Modifier.size(11.dp))
+                                Icon(OrbitaraIcons.Lock, contentDescription = null, tint = c.inkMuted, modifier = Modifier.size(11.dp))
                             }
                         }
                     }
@@ -573,7 +569,7 @@ fun SoundSanctuaryScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            imageVector = if (isPlaying) OrbitaraIcons.Pause else OrbitaraIcons.Play,
                             contentDescription = null,
                             tint = onGold,
                             modifier = Modifier.size(20.dp),
@@ -794,7 +790,7 @@ private fun ToneCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (locked) {
-                Icon(Icons.Rounded.Lock, contentDescription = null, tint = onGold, modifier = Modifier.size(13.dp))
+                Icon(OrbitaraIcons.Lock, contentDescription = null, tint = onGold, modifier = Modifier.size(13.dp))
                 Spacer(Modifier.width(6.dp))
             }
             Text(

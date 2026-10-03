@@ -16,11 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -106,7 +101,7 @@ fun AstrologerIntroCard(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.Verified,
+                imageVector = OrbitaraIcons.Verified,
                 contentDescription = null,
                 tint = AccentGold,
                 modifier = Modifier.size(13.dp),
@@ -161,7 +156,7 @@ fun AstrologerDisclosureSheet(onDismiss: () -> Unit) {
                 // the design.
                 IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = OrbitaraIcons.Close,
                         contentDescription = "Close",
                         tint = LabelSecondary,
                         modifier = Modifier.size(20.dp),
@@ -197,7 +192,7 @@ fun AstrologerDisclosureSheet(onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Verified,
+                        imageVector = OrbitaraIcons.Verified,
                         contentDescription = null,
                         tint = AccentGold,
                         modifier = Modifier.size(20.dp)
@@ -219,7 +214,7 @@ fun AstrologerDisclosureSheet(onDismiss: () -> Unit) {
                         )
                     }
                     Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
+                        imageVector = OrbitaraIcons.ChevronRight,
                         contentDescription = null,
                         tint = LabelTertiary,
                         modifier = Modifier.size(18.dp)

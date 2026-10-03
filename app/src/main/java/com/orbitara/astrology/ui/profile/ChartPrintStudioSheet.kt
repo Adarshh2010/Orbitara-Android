@@ -18,10 +18,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -62,6 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Where the download has got to.
@@ -441,7 +438,7 @@ private fun StudioHeader(onClose: () -> Unit) {
         Box(modifier = Modifier.fillMaxWidth()) {
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.CenterStart)) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = OrbitaraIcons.Close,
                     contentDescription = "Close",
                     tint = LabelSecondary,
                     modifier = Modifier.size(CosmicIconSize.Medium.dp),
@@ -572,7 +569,7 @@ private fun StudioOption(
         }
         if (selected) {
             Icon(
-                imageVector = Icons.Rounded.Check,
+                imageVector = OrbitaraIcons.Check,
                 contentDescription = null,
                 tint = AccentGold,
                 modifier = Modifier
@@ -604,7 +601,7 @@ private fun StudioIncludes() {
             if (index > 0) Spacer(modifier = Modifier.height(CosmicSpacing.XSmall.dp))
             Row(verticalAlignment = Alignment.Top) {
                 Icon(
-                    imageVector = Icons.Rounded.Check,
+                    imageVector = OrbitaraIcons.Check,
                     contentDescription = null,
                     tint = AccentGold,
                     modifier = Modifier
@@ -732,7 +729,7 @@ private fun StudioFooter(
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (!hasAccess) {
                 Icon(
-                    imageVector = Icons.Rounded.Lock,
+                    imageVector = OrbitaraIcons.Lock,
                     contentDescription = null,
                     tint = LabelTertiary,
                     modifier = Modifier.size(CosmicIconSize.Small.dp),

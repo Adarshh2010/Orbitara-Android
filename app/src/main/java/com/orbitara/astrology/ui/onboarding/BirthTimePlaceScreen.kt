@@ -11,11 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,6 +44,7 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 // Comprehensive Worldwide & Indian Metropolises Autocomplete
 private val allCities = listOf(
@@ -286,7 +282,7 @@ fun BirthTimePlaceScreen(
                             modifier = Modifier.size(36.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                imageVector = OrbitaraIcons.Close,
                                 contentDescription = "Change city",
                                 tint = LabelSecondary,
                                 modifier = Modifier.size(18.dp)
@@ -358,7 +354,7 @@ fun BirthTimePlaceScreen(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            imageVector = Icons.Filled.Search,
+                                            imageVector = OrbitaraIcons.Search,
                                             contentDescription = null,
                                             tint = AccentGold,
                                             modifier = Modifier.size(16.dp).padding(end = 6.dp)

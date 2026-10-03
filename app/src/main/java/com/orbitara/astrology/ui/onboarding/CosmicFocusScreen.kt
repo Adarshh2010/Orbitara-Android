@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,6 +35,7 @@ import com.orbitara.astrology.ui.onboarding.cinematic.LocalCelestialImpulse
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 @Composable
 fun CosmicFocusScreen(
@@ -251,7 +250,7 @@ private fun FocusChoiceCard(
             )
             if (isSelected) {
                 Icon(
-                    imageVector = Icons.Rounded.Check,
+                    imageVector = OrbitaraIcons.Check,
                     contentDescription = null,
                     tint = AccentGold,
                     modifier = Modifier.size(20.dp),

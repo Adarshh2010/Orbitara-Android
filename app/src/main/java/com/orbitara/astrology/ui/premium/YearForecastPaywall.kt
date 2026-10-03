@@ -13,9 +13,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -64,6 +61,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /** Where the reader's chart and 2027 facts stand while the page opens. */
 private sealed interface YearChartState {
@@ -320,7 +318,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                         .border(0.8.dp, tc.hairline, CircleShape)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = OrbitaraIcons.Close,
                         contentDescription = "Close",
                         tint = tc.ink,
                         modifier = Modifier.size(20.dp)
@@ -518,7 +516,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Lock,
+                                            imageVector = OrbitaraIcons.Lock,
                                             contentDescription = null,
                                             tint = tc.gold,
                                             modifier = Modifier.size(18.dp)
@@ -803,7 +801,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 if (isDownloading) {
                                     CircularProgressIndicator(color = tc.primaryInk, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                                 } else {
-                                    Icon(imageVector = Icons.Rounded.Download, contentDescription = null, tint = tc.primaryInk, modifier = Modifier.size(18.dp))
+                                    Icon(imageVector = OrbitaraIcons.Download, contentDescription = null, tint = tc.primaryInk, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Download PDF", color = tc.primaryInk, fontWeight = FontWeight.SemiBold)
                                 }
@@ -821,7 +819,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 shape = RoundedCornerShape(26.dp),
                                 border = BorderStroke(0.8.dp, tc.hairline)
                             ) {
-                                Icon(imageVector = Icons.Rounded.Share, contentDescription = null, tint = tc.ink, modifier = Modifier.size(18.dp))
+                                Icon(imageVector = OrbitaraIcons.Share, contentDescription = null, tint = tc.ink, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Share", color = tc.ink, fontWeight = FontWeight.Medium)
                             }

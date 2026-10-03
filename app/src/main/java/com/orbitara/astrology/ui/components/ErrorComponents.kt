@@ -5,8 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -65,13 +63,13 @@ fun ErrorDialog(
             ) {
                 // Error icon
                 val icon = when (error) {
-                    is AppError.NetworkError, is AppError.NetworkTimeout -> Icons.Rounded.CloudOff
-                    is AppError.AuthenticationError -> Icons.Rounded.Lock
-                    is AppError.RateLimitError -> Icons.Rounded.Warning
-                    is AppError.ServerError -> Icons.Rounded.ErrorOutline
-                    is AppError.InsufficientTokens -> Icons.Rounded.AccountBalanceWallet
-                    is AppError.SubscriptionError -> Icons.Rounded.CardMembership
-                    else -> Icons.Rounded.Error
+                    is AppError.NetworkError, is AppError.NetworkTimeout -> OrbitaraIcons.CloudOff
+                    is AppError.AuthenticationError -> OrbitaraIcons.Lock
+                    is AppError.RateLimitError -> OrbitaraIcons.Alert
+                    is AppError.ServerError -> OrbitaraIcons.AlertCircle
+                    is AppError.InsufficientTokens -> OrbitaraIcons.Wallet
+                    is AppError.SubscriptionError -> OrbitaraIcons.Badge
+                    else -> OrbitaraIcons.AlertCircle
                 }
                 
                 Box(
@@ -163,7 +161,7 @@ fun InlineErrorMessage(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Icon(
-            imageVector = Icons.Rounded.ErrorOutline,
+            imageVector = OrbitaraIcons.AlertCircle,
             contentDescription = null,
             tint = AccentOrange,
             modifier = Modifier.size(20.dp)
@@ -218,7 +216,7 @@ fun ErrorSnackbar(
 fun EmptyStateError(
     title: String,
     message: String,
-    icon: ImageVector = Icons.Rounded.ErrorOutline,
+    icon: ImageVector = OrbitaraIcons.AlertCircle,
     actionText: String? = null,
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier

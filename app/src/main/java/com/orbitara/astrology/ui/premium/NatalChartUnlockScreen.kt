@@ -12,9 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,6 +71,7 @@ import com.orbitara.astrology.utils.PosterSpec
 import com.orbitara.astrology.utils.PosterStock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * The natal chart unlock: one purchase, kept for life.
@@ -225,7 +223,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                         .border(0.8.dp, tc.hairline, CircleShape)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = OrbitaraIcons.Close,
                         contentDescription = "Close",
                         tint = tc.ink,
                         modifier = Modifier.size(20.dp)

@@ -10,10 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.NightsStay
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -128,7 +124,7 @@ fun LunarCalendarSheet(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Rounded.NightsStay,
+                        imageVector = OrbitaraIcons.Moon,
                         contentDescription = null,
                         tint = AccentGold,
                         modifier = Modifier.size(20.dp)
@@ -146,7 +142,7 @@ fun LunarCalendarSheet(
                     onClick = onDismiss,
                     modifier = Modifier.size(32.dp)
                 ) {
-                    Icon(imageVector = Icons.Rounded.Close, contentDescription = "Close", tint = LabelSecondary)
+                    Icon(imageVector = OrbitaraIcons.Close, contentDescription = "Close", tint = LabelSecondary)
                 }
             }
 
@@ -178,7 +174,7 @@ fun LunarCalendarSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Schedule,
+                        imageVector = OrbitaraIcons.Clock,
                         contentDescription = null,
                         tint = AccentGold,
                         modifier = Modifier.size(20.dp)

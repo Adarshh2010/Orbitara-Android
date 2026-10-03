@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -171,7 +168,7 @@ private fun StarRow(filled: Int) {
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         repeat(5) { index ->
             Icon(
-                imageVector = if (index < safeFilled) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                imageVector = if (index < safeFilled) OrbitaraIcons.StarFilled else OrbitaraIcons.Star,
                 contentDescription = null,
                 tint = if (index < safeFilled) AccentGold else LabelTertiary,
                 modifier = Modifier.size(13.dp),

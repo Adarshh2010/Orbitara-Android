@@ -9,9 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
@@ -185,7 +182,7 @@ fun CelestialVoiceButton(
             }
         } else {
             Icon(
-                imageVector = Icons.Rounded.VolumeUp,
+                imageVector = OrbitaraIcons.Volume,
                 contentDescription = "Listen to this reading",
                 tint = AccentGold.copy(alpha = 0.85f),
                 modifier = Modifier.size(size * 0.55f)

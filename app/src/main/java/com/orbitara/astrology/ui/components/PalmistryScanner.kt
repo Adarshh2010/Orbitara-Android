@@ -37,20 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BackHand
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -118,8 +104,6 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FlipCameraAndroid
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -684,7 +668,7 @@ private fun LivePalmCameraViewfinder(
                 onClick = onClose,
                 modifier = Modifier.size(40.dp),
             ) {
-                Icon(Icons.Rounded.Close, contentDescription = "Close camera", tint = c.inkSecondary)
+                Icon(OrbitaraIcons.Close, contentDescription = "Close camera", tint = c.inkSecondary)
             }
         }
 
@@ -777,7 +761,7 @@ private fun LivePalmCameraViewfinder(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.PhotoCamera,
+                    imageVector = OrbitaraIcons.Camera,
                     contentDescription = "Take photo",
                     tint = c.primaryInk,
                     modifier = Modifier.size(24.dp),
@@ -796,7 +780,7 @@ private fun LivePalmCameraViewfinder(
                 modifier = Modifier.size(44.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.FlipCameraAndroid,
+                    imageVector = OrbitaraIcons.SwitchCamera,
                     contentDescription = "Switch camera",
                     tint = c.inkSecondary,
                 )
@@ -1077,7 +1061,7 @@ private fun LineRow(
             if (!isPremium) {
                 Spacer(modifier = Modifier.weight(1f))
                 Icon(
-                    Icons.Rounded.Lock,
+                    OrbitaraIcons.Lock,
                     contentDescription = "Locked",
                     tint = c.inkMuted,
                     modifier = Modifier.size(12.dp),

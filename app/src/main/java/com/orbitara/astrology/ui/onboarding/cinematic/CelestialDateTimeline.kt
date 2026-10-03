@@ -25,9 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +61,7 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import java.util.Locale
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 private val MONTH_NAMES = listOf(
     "January", "February", "March", "April", "May", "June",
@@ -325,7 +323,7 @@ private fun TimelineScrollColumn(
             modifier = Modifier.size(44.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.KeyboardArrowUp,
+                imageVector = OrbitaraIcons.ChevronUp,
                 contentDescription = "Increase $label",
                 tint = AccentGold.copy(alpha = 0.75f),
                 modifier = Modifier.size(20.dp),
@@ -369,7 +367,7 @@ private fun TimelineScrollColumn(
             modifier = Modifier.size(44.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
+                imageVector = OrbitaraIcons.ChevronDown,
                 contentDescription = "Decrease $label",
                 tint = AccentGold.copy(alpha = 0.75f),
                 modifier = Modifier.size(20.dp),

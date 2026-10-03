@@ -28,10 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,6 +80,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.floor
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /*
  * Explore, Orbitara's own way: one screen you can take in without scrolling far.
@@ -206,7 +203,7 @@ internal fun SkyNowCard(
                             modifier = Modifier.weight(1f),
                         )
                         Icon(
-                            Icons.Rounded.KeyboardArrowDown,
+                            OrbitaraIcons.ChevronDown,
                             contentDescription = null,
                             tint = c.inkSecondary,
                             modifier = Modifier

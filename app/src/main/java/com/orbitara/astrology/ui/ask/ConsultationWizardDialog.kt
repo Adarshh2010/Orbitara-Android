@@ -15,21 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.SentimentDissatisfied
-import androidx.compose.material.icons.rounded.SentimentNeutral
-import androidx.compose.material.icons.rounded.SentimentSatisfied
-import androidx.compose.material.icons.rounded.SentimentVeryDissatisfied
-import androidx.compose.material.icons.rounded.SentimentVerySatisfied
-import androidx.compose.material.icons.rounded.Spa
-import androidx.compose.material.icons.rounded.WorkOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -60,6 +45,7 @@ import com.orbitara.astrology.theme.SeparatorColor
 import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 data class CategoryOption(
     val title: String,
@@ -75,21 +61,21 @@ data class MoodOption(
 )
 
 private val Categories = listOf(
-    CategoryOption("Love & Relationships", Icons.Rounded.Favorite, Color(0xFFFF375F), "Love & Relationships"),
-    CategoryOption("Career & Work", Icons.Rounded.WorkOutline, Color(0xFF5AC8FA), "Career & Work"),
-    CategoryOption("Personal Growth", Icons.Rounded.Spa, Color(0xFF34C759), "Personal Growth"),
-    CategoryOption("Future Telling", Icons.Rounded.Explore, AccentGold, "Future Telling")
+    CategoryOption("Love & Relationships", OrbitaraIcons.HeartFilled, Color(0xFFFF375F), "Love & Relationships"),
+    CategoryOption("Career & Work", OrbitaraIcons.Briefcase, Color(0xFF5AC8FA), "Career & Work"),
+    CategoryOption("Personal Growth", OrbitaraIcons.Flower, Color(0xFF34C759), "Personal Growth"),
+    CategoryOption("Future Telling", OrbitaraIcons.Compass, AccentGold, "Future Telling")
 )
 
 // Sentiment icons run bright-warm (good) to cool-muted (low) so the row reads as a
 // gradient of feeling without a single cartoon face.
 private val Moods = listOf(
-    MoodOption("Happy", Icons.Rounded.SentimentVerySatisfied, Color(0xFF34C759)),
-    MoodOption("Okay", Icons.Rounded.SentimentSatisfied, Color(0xFF9BE38B)),
-    MoodOption("Anxious", Icons.Rounded.SentimentNeutral, AccentGold),
-    MoodOption("Lonely", Icons.Rounded.SentimentDissatisfied, Color(0xFF7C8AA8)),
-    MoodOption("Hurting", Icons.Rounded.SentimentVeryDissatisfied, Color(0xFFFF375F)),
-    MoodOption("Confused", Icons.Rounded.Psychology, Color(0xFFAF7CFF))
+    MoodOption("Happy", OrbitaraIcons.Sun, Color(0xFF34C759)),
+    MoodOption("Okay", OrbitaraIcons.Flower, Color(0xFF9BE38B)),
+    MoodOption("Anxious", OrbitaraIcons.Activity, AccentGold),
+    MoodOption("Lonely", OrbitaraIcons.Moon, Color(0xFF7C8AA8)),
+    MoodOption("Hurting", OrbitaraIcons.Heart, Color(0xFFFF375F)),
+    MoodOption("Confused", OrbitaraIcons.Compass, Color(0xFFAF7CFF))
 )
 
 /** Openers per topic, so step three is relevant to what was chosen rather than generic. */
@@ -304,7 +290,7 @@ private fun WizardHeader(
             if (step > 1) {
                 IconButton(onClick = onBack) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        imageVector = OrbitaraIcons.ChevronLeft,
                         contentDescription = "Back",
                         tint = LabelPrimary,
                         modifier = Modifier.size(CosmicIconSize.Small.dp)
@@ -334,7 +320,7 @@ private fun WizardHeader(
         Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
             IconButton(onClick = onClose) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = OrbitaraIcons.Close,
                     contentDescription = "Close",
                     tint = LabelSecondary,
                     modifier = Modifier.size(CosmicIconSize.Small.dp)
@@ -563,7 +549,7 @@ private fun OptionTile(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Check,
+                        imageVector = OrbitaraIcons.Check,
                         contentDescription = null,
                         tint = DeepSpace,
                         modifier = Modifier.size(13.dp)
@@ -656,7 +642,7 @@ private fun QuestionStep(
                             modifier = Modifier.weight(1f)
                         )
                         Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
+                            imageVector = OrbitaraIcons.ChevronRight,
                             contentDescription = null,
                             tint = if (isActive) AccentGold else LabelTertiary,
                             modifier = Modifier.size(18.dp)

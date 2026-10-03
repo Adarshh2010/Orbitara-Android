@@ -10,8 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,6 +33,7 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlin.math.cos
 import kotlin.math.sin
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Ultra-delightful, cinematic celebration screen displayed upon unlocking Orbitara Pro.
@@ -170,7 +169,7 @@ fun ProCelebrationScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = OrbitaraIcons.Close,
                             contentDescription = "Close",
                             tint = LabelSecondary,
                             modifier = Modifier.size(18.dp)
@@ -197,7 +196,7 @@ fun ProCelebrationScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.WorkspacePremium,
+                        imageVector = OrbitaraIcons.Award,
                         contentDescription = "Orbitara Pro",
                         tint = StardustGold,
                         modifier = Modifier.size(54.dp)
@@ -265,7 +264,7 @@ fun ProCelebrationScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.AllInclusive,
+                                imageVector = OrbitaraIcons.Infinity,
                                 contentDescription = null,
                                 tint = StardustGold,
                                 modifier = Modifier.size(24.dp)
@@ -300,22 +299,22 @@ fun ProCelebrationScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     UnlockedFeatureRow(
-                        icon = Icons.Rounded.Psychology,
+                        icon = OrbitaraIcons.Brain,
                         title = "Unmetered Readings",
                         subtitle = "Ask without a balance to watch, at reader-grade depth."
                     )
                     UnlockedFeatureRow(
-                        icon = Icons.Rounded.Explore,
+                        icon = OrbitaraIcons.Compass,
                         title = "Live Transits & Dasha Timing",
                         subtitle = "Track active planetary cycles influencing your wealth & career."
                     )
                     UnlockedFeatureRow(
-                        icon = Icons.Rounded.Favorite,
+                        icon = OrbitaraIcons.HeartFilled,
                         title = "Deep Love Compatibility",
                         subtitle = "Full 12-area relationship connection & mutual life goals."
                     )
                     UnlockedFeatureRow(
-                        icon = Icons.Rounded.Verified,
+                        icon = OrbitaraIcons.Verified,
                         title = "Priority Astrological Insight",
                         subtitle = "Zero wait times with high-precision planetary calculations."
                     )
@@ -393,7 +392,7 @@ private fun UnlockedFeatureRow(
                 )
             }
             Icon(
-                imageVector = Icons.Rounded.CheckCircle,
+                imageVector = OrbitaraIcons.CheckCircle,
                 contentDescription = "Unlocked",
                 tint = Color(0xFF30D158),
                 modifier = Modifier.size(18.dp)

@@ -12,9 +12,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.NorthEast
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,6 +38,7 @@ import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Hardcoded Tier-1 provocative astrological insights & high-conversion chat questions.
@@ -326,7 +324,7 @@ fun CosmicInsightBanner(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Refresh,
+                        imageVector = OrbitaraIcons.Refresh,
                         contentDescription = "Next Insight",
                         tint = palette.textSecondary,
                         modifier = Modifier.size(13.dp)
@@ -415,7 +413,7 @@ fun CosmicInsightBanner(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.NorthEast,
+                        imageVector = OrbitaraIcons.ArrowUpRight,
                         contentDescription = "Ask",
                         tint = Color(0xFF0F1014),
                         modifier = Modifier.size(13.dp)

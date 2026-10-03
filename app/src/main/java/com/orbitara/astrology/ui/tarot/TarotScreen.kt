@@ -9,9 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,7 +33,6 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.rounded.ChevronRight
 import com.orbitara.astrology.ui.components.sky.EngravedSky
 import com.orbitara.astrology.ui.components.sky.SkyPlacement
 import com.orbitara.astrology.ui.components.sky.SkyPlate
@@ -45,6 +41,7 @@ import com.orbitara.astrology.ui.home.today.TodayCaption
 import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 @Composable
 fun TarotScreen(
@@ -198,7 +195,7 @@ private fun TarotSpreadRow(
         Spacer(modifier = Modifier.width(12.dp))
 
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            imageVector = OrbitaraIcons.ChevronRight,
             contentDescription = null,
             tint = c.inkMuted,
             modifier = Modifier.size(20.dp),

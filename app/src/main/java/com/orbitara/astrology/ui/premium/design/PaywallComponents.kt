@@ -36,10 +36,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +73,7 @@ import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  PLAN SELECTOR
@@ -355,7 +352,7 @@ private fun SelectionDot(selected: Boolean, palette: PaywallPalette) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Check,
+                imageVector = OrbitaraIcons.Check,
                 contentDescription = null,
                 tint = palette.onAccent,
                 modifier = Modifier.size(9.dp),
@@ -693,7 +690,7 @@ fun ExpandableDetails(
                 modifier = Modifier.weight(1f),
             )
             Icon(
-                imageVector = Icons.Rounded.ExpandMore,
+                imageVector = OrbitaraIcons.ChevronDown,
                 contentDescription = if (expanded) "Collapse" else "Expand",
                 tint = palette.accent,
                 modifier = Modifier
@@ -801,7 +798,7 @@ fun PurchaseStatus(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = if (isError) Icons.Rounded.ErrorOutline else Icons.Rounded.Check,
+                imageVector = if (isError) OrbitaraIcons.AlertCircle else OrbitaraIcons.Check,
                 contentDescription = null,
                 tint = accent,
                 modifier = Modifier.size(18.dp),

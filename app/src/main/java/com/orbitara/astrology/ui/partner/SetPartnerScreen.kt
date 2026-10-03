@@ -13,9 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -99,7 +96,7 @@ fun SetPartnerScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Favorite,
+                        imageVector = OrbitaraIcons.HeartFilled,
                         contentDescription = null,
                         tint = heartPink,
                         modifier = Modifier.size(34.dp)
@@ -334,7 +331,7 @@ fun SetPartnerScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Info,
+                            imageVector = OrbitaraIcons.Info,
                             contentDescription = null,
                             tint = Color(0xFFFF453A),
                             modifier = Modifier.size(16.dp)

@@ -31,11 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -524,7 +519,7 @@ fun CelestialVoiceRecordingSheet(
                             )
                         } else {
                             Icon(
-                                imageVector = Icons.Default.Mic,
+                                imageVector = OrbitaraIcons.Mic,
                                 contentDescription = "Voice Listening",
                                 tint = Color(0xFFFFF9C4),
                                 modifier = Modifier.size(24.dp)
@@ -588,7 +583,7 @@ fun CelestialVoiceRecordingSheet(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Default.Close,
+                                imageVector = OrbitaraIcons.Close,
                                 contentDescription = "Cancel",
                                 tint = LabelSecondary,
                                 modifier = Modifier.size(17.dp)
@@ -621,7 +616,7 @@ fun CelestialVoiceRecordingSheet(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Refresh,
+                                    imageVector = OrbitaraIcons.Refresh,
                                     contentDescription = "Retry",
                                     tint = AccentGold,
                                     modifier = Modifier.size(17.dp)
@@ -678,7 +673,7 @@ fun CelestialVoiceRecordingSheet(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Send,
+                                imageVector = OrbitaraIcons.Send,
                                 contentDescription = "Send",
                                 tint = if (hasText) Color(0xFF14120C) else LabelTertiary,
                                 modifier = Modifier.size(15.dp)

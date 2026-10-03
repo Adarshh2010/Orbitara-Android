@@ -16,10 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,6 +51,7 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 // Curated Worldwide & Indian Metropolises Autocomplete
 private val curatedCities = listOf(
@@ -255,7 +252,7 @@ fun BirthPlaceScreen(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Filled.Search,
+                        imageVector = OrbitaraIcons.Search,
                         contentDescription = "Search",
                         tint = AccentGold,
                         modifier = Modifier.size(20.dp),
@@ -273,7 +270,7 @@ fun BirthPlaceScreen(
                             }
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                imageVector = OrbitaraIcons.Close,
                                 contentDescription = "Clear search",
                                 tint = LabelSecondary,
                                 modifier = Modifier.size(18.dp),
@@ -383,7 +380,7 @@ fun BirthPlaceScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.LocationOn,
+                                        imageVector = OrbitaraIcons.MapPin,
                                         contentDescription = null,
                                         tint = AccentGold.copy(alpha = 0.85f),
                                         modifier = Modifier.size(18.dp)
@@ -883,7 +880,7 @@ private fun CityChip(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = Icons.Rounded.LocationOn,
+                imageVector = OrbitaraIcons.MapPin,
                 contentDescription = null,
                 tint = AccentGold.copy(alpha = 0.7f),
                 modifier = Modifier.size(14.dp)

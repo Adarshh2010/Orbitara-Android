@@ -8,8 +8,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.AuthManager
 import com.orbitara.astrology.data.PaywallContext
@@ -24,6 +22,7 @@ import com.orbitara.astrology.ui.onboarding.cinematic.LocalCinematicOnboarding
 import com.orbitara.astrology.ui.onboarding.cinematic.OrbitalProgress
 import com.orbitara.astrology.ui.onboarding.cinematic.cinematicStepTransform
 import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 fun isValidCalendarDate(day: Int, month: Int, year: Int?): Boolean {
     if (day < 1 || month !in 1..12) return false
@@ -362,7 +361,7 @@ fun OnboardingScreen(
                     modifier = Modifier.size(36.dp)
                 ) {
                     androidx.compose.material3.Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        imageVector = OrbitaraIcons.ChevronLeft,
                         contentDescription = "Back",
                         tint = com.orbitara.astrology.theme.LabelSecondary
                     )

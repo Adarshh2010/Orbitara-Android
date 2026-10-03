@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -129,7 +127,7 @@ fun AddWidgetBannerPopup(
                             .background(Color(0x22FFFFFF))
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = OrbitaraIcons.Close,
                             contentDescription = "Dismiss widget prompt",
                             tint = Color(0xFFC5BFD4),
                             modifier = Modifier.size(16.dp)

@@ -8,11 +8,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,6 +32,7 @@ import com.orbitara.astrology.theme.SuccessGreenLight
 import com.orbitara.astrology.ui.components.OrbitaraToastController
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Feature entry for the Paywall Comparison Table.
@@ -245,7 +241,7 @@ fun PaywallComparisonTable(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Rounded.Star,
+                        imageVector = OrbitaraIcons.StarFilled,
                         contentDescription = null,
                         tint = proPillLabel,
                         modifier = Modifier.size(12.dp)
@@ -325,7 +321,7 @@ fun PaywallComparisonTable(
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Icon(
-                        imageVector = Icons.Rounded.Info,
+                        imageVector = OrbitaraIcons.Info,
                         // Null: the row already announces itself, and eight repetitions of
                         // "Info" is noise in TalkBack.
                         contentDescription = null,
@@ -341,7 +337,7 @@ fun PaywallComparisonTable(
                 ) {
                     if (!item.isFreeSupported) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = OrbitaraIcons.Close,
                             contentDescription = null,
                             tint = palette.textQuaternary.copy(alpha = 0.5f),
                             modifier = Modifier.size(14.dp)
@@ -370,7 +366,7 @@ fun PaywallComparisonTable(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Rounded.Check,
+                            imageVector = OrbitaraIcons.Check,
                             contentDescription = null,
                             tint = checkTint,
                             modifier = Modifier.size(14.dp)

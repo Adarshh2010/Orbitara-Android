@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,6 +58,7 @@ import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlin.math.cos
 import kotlin.math.sin
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * What was just unlocked, and the words for it.
@@ -441,7 +440,7 @@ private fun UnlockSeal(
         }
 
         Icon(
-            imageVector = Icons.Rounded.Check,
+            imageVector = OrbitaraIcons.Check,
             contentDescription = null,
             tint = palette.accent,
             modifier = Modifier

@@ -7,12 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +26,7 @@ import com.orbitara.astrology.utils.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 @Composable
 fun AdminPanelScreen(
@@ -80,7 +75,7 @@ fun AdminPanelScreen(
                 modifier = Modifier.padding(horizontal = CosmicSpacing.Medium.dp, vertical = 8.dp)
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = LabelPrimary)
+                    Icon(imageVector = OrbitaraIcons.ChevronLeft, contentDescription = "Back", tint = LabelPrimary)
                 }
             }
             
@@ -426,7 +421,7 @@ fun AdminPanelScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Generating PDF…", color = Color(0xFF14140F), fontWeight = FontWeight.Bold)
                             } else {
-                                Icon(imageVector = Icons.Rounded.PictureAsPdf, contentDescription = null, tint = Color(0xFF14140F))
+                                Icon(imageVector = OrbitaraIcons.Document, contentDescription = null, tint = Color(0xFF14140F))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Generate & Share 2027 PDF", color = Color(0xFF14140F), fontWeight = FontWeight.Bold)
                             }
@@ -487,7 +482,7 @@ fun AdminPanelScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Generating PDF…", color = LabelPrimary, fontWeight = FontWeight.Bold)
                             } else {
-                                Icon(imageVector = Icons.Rounded.PictureAsPdf, contentDescription = null, tint = LabelPrimary)
+                                Icon(imageVector = OrbitaraIcons.Document, contentDescription = null, tint = LabelPrimary)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Generate & Share Compatibility PDF", color = LabelPrimary, fontWeight = FontWeight.Bold)
                             }
@@ -619,7 +614,7 @@ fun AdminPanelScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Regenerating Horoscope...", color = LabelPrimary, fontWeight = FontWeight.Bold)
                             } else {
-                                Icon(imageVector = Icons.Rounded.Refresh, contentDescription = null, tint = LabelPrimary)
+                                Icon(imageVector = OrbitaraIcons.Refresh, contentDescription = null, tint = LabelPrimary)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Force Refresh Today's Horoscope", color = LabelPrimary, fontWeight = FontWeight.Bold)
                             }

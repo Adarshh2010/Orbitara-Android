@@ -9,8 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -33,6 +31,7 @@ import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
 import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 data class ExploreFeatureDetail(
     val id: String,
@@ -51,7 +50,7 @@ object ExploreFeatureCatalog {
         id = "natal_chart",
         title = "Vedic birth chart",
         eyebrow = "Your chart",
-        icon = Icons.Rounded.DonutLarge,
+        icon = OrbitaraIcons.PieChart,
         accentColor = Color(0xFFC8A96E),
         summary = "Where the planets were at the minute and place you were born, drawn as a wheel and a North Indian chart.",
         astrologicalSignificance = "It shows your ascendant (lagna), your Moon sign, the twelve houses and the angles between planets.",
@@ -63,7 +62,7 @@ object ExploreFeatureCatalog {
         id = "palmistry",
         title = "Palm reading",
         eyebrow = "Palmistry",
-        icon = Icons.Rounded.BackHand,
+        icon = OrbitaraIcons.Hand,
         accentColor = Color(0xFF7B6894),
         summary = "Take a photo of your palm and get a reading of its main lines.",
         astrologicalSignificance = "Palmistry is a separate tradition from astrology. It reads the heart, head and life lines, and the mounts at the base of the fingers, several of which are named after planets.",
@@ -75,7 +74,7 @@ object ExploreFeatureCatalog {
         id = "tarot",
         title = "Tarot",
         eyebrow = "Cards",
-        icon = Icons.Rounded.Style,
+        icon = OrbitaraIcons.Layers,
         accentColor = Color(0xFF6888B0),
         summary = "Draw one card for the day, or three cards for a question.",
         astrologicalSignificance = "Tarot is not astrology, but many cards carry traditional links to a planet or a sign.",
@@ -87,7 +86,7 @@ object ExploreFeatureCatalog {
         id = "numerology",
         title = "Numerology",
         eyebrow = "Numbers",
-        icon = Icons.Rounded.Numbers,
+        icon = OrbitaraIcons.Hash,
         accentColor = Color(0xFF528A94),
         summary = "Numbers worked out from your birth date and name, such as your life path number.",
         astrologicalSignificance = "Numerology is a separate tradition from astrology. Each number is traditionally paired with a planet.",
@@ -99,7 +98,7 @@ object ExploreFeatureCatalog {
         id = "intimacy",
         title = "Intimacy",
         eyebrow = "Love and closeness",
-        icon = Icons.Rounded.Favorite,
+        icon = OrbitaraIcons.HeartFilled,
         accentColor = Color(0xFFC06868),
         summary = "Questions about how you give and receive closeness, answered from your chart.",
         astrologicalSignificance = "Astrologers look mainly at Venus, Mars, the Moon and the 8th house for this.",
@@ -111,7 +110,7 @@ object ExploreFeatureCatalog {
         id = "orba",
         title = "Orba",
         eyebrow = "A one-minute pause",
-        icon = Icons.Rounded.Spa,
+        icon = OrbitaraIcons.Flower,
         accentColor = Color(0xFF9A7B38),
         summary = "A short breathing pause with quiet piano, for when your mind is busy.",
         astrologicalSignificance = "This is a calming exercise, not an astrological reading.",
@@ -123,7 +122,7 @@ object ExploreFeatureCatalog {
         id = "sound_sanctuary",
         title = "Sound Sanctuary",
         eyebrow = "Listening",
-        icon = Icons.Rounded.Headphones,
+        icon = OrbitaraIcons.Headphones,
         accentColor = Color(0xFFC8A96E),
         summary = "Tones and drones to listen to while you rest, focus or fall asleep.",
         astrologicalSignificance = "Some traditions link tones such as 432 Hz and 528 Hz to planets and moods. There is little scientific evidence for specific health effects, so treat it as a way to relax.",
@@ -135,7 +134,7 @@ object ExploreFeatureCatalog {
         id = "daily_card",
         title = "Daily intention",
         eyebrow = "Daily focus",
-        icon = Icons.Rounded.WbSunny,
+        icon = OrbitaraIcons.Sun,
         accentColor = Color(0xFFC8A96E),
         summary = "One short, practical intention for today, based on your sign.",
         astrologicalSignificance = "It turns today's planetary positions into one simple thing to focus on.",
@@ -146,7 +145,7 @@ object ExploreFeatureCatalog {
         id = "celestial_events",
         title = "Sky events",
         eyebrow = "Coming up",
-        icon = Icons.Rounded.NightsStay,
+        icon = OrbitaraIcons.Moon,
         accentColor = Color(0xFF6888B0),
         summary = "Eclipses, retrogrades, full moons and other events, with their real dates.",
         astrologicalSignificance = "Astrologers treat these as moments that touch everyone, felt most where they fall in your own chart.",
@@ -243,7 +242,7 @@ fun FeatureInfoSheet(
                     modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = OrbitaraIcons.Close,
                         contentDescription = "Close",
                         tint = c.inkMuted,
                         modifier = Modifier.size(20.dp)
