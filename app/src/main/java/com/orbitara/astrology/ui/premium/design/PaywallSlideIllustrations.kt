@@ -46,7 +46,7 @@ fun PaywallSlideHeroIllustration(
             .clip(RoundedCornerShape(32.dp))
             .background(
                 if (isDark) Color(0xFF13111C).copy(alpha = 0.85f)
-                else Color(0xFFFAF6EE).copy(alpha = 0.95f)
+                else Color(0xFFF5EFDF).copy(alpha = 0.98f)
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -84,8 +84,8 @@ fun VedicKundliHeroIllustration(isDark: Boolean) {
 
     val primaryGold = if (isDark) Color(0xFFE5C07B) else Color(0xFFB8860B)
     val accentSaffron = if (isDark) Color(0xFFFF9E44) else Color(0xFFD96B00)
-    val gridBorder = if (isDark) Color(0x60E5C07B) else Color(0x50B8860B)
-    val auraColor = if (isDark) Color(0xFFE5C07B).copy(alpha = 0.18f * pulse) else Color(0xFFB8860B).copy(alpha = 0.12f * pulse)
+    val gridBorder = if (isDark) Color(0x60E5C07B) else Color(0x80B8860B)
+    val auraColor = if (isDark) Color(0xFFE5C07B).copy(alpha = 0.18f * pulse) else Color(0xFFB8860B).copy(alpha = 0.22f * pulse)
 
     val textMeasurer = rememberTextMeasurer()
 
@@ -208,7 +208,7 @@ fun AspectsHarmonicsHeroIllustration(isDark: Boolean) {
     val cyanAspect = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
     val goldAspect = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
     val magentaAspect = if (isDark) Color(0xFFF472B6) else Color(0xFFDB2777)
-    val ringColor = if (isDark) Color(0x4038BDF8) else Color(0x350284C7)
+    val ringColor = if (isDark) Color(0x4038BDF8) else Color(0x550284C7)
 
     Canvas(modifier = Modifier.fillMaxSize()) {
         val cx = size.width / 2f

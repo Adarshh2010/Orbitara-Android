@@ -492,26 +492,8 @@ private fun PaywallFooter(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        Spacer(modifier = Modifier.height(4.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Lock,
-                contentDescription = null,
-                tint = palette.accent.copy(alpha = 0.7f),
-                modifier = Modifier.size(13.dp)
-            )
-            Spacer(modifier = Modifier.width(5.dp))
-            Text(
-                text = "Cancel anytime · Risk-free",
-                style = MaterialTheme.typography.labelSmall,
-                color = PaywallTokens.TextTertiary,
-                fontSize = 11.sp,
-            )
-        }
+
+
 
         if (!metrics.compact && footerExtra != null) {
             Spacer(modifier = Modifier.height(4.dp))

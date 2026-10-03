@@ -3,7 +3,6 @@ package com.orbitara.astrology.ui.ask
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,40 +12,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.R
-import com.orbitara.astrology.data.SubscriptionManager
-import com.orbitara.astrology.theme.AccentGold
-import com.orbitara.astrology.theme.AccentTeal
-import com.orbitara.astrology.theme.CosmicRadius
-import com.orbitara.astrology.theme.LabelPrimary
-import com.orbitara.astrology.theme.LabelSecondary
-import com.orbitara.astrology.theme.LabelTertiary
-import com.orbitara.astrology.theme.SeparatorColor
-import com.orbitara.astrology.theme.StardustGold
 import com.orbitara.astrology.ui.components.CosmicRefreshIcon
-import com.orbitara.astrology.theme.SystemDarkElevated
-import com.orbitara.astrology.theme.SystemDarkGrouped
 import com.orbitara.astrology.theme.pressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.viewmodel.SystemNoticeKind
@@ -94,31 +72,17 @@ fun SystemNoticeCard(
     modifier: Modifier = Modifier,
     titleOverride: String? = null,
 ) {
-    val (icon, title, tint) = when (kind) {
-        SystemNoticeKind.OUT_OF_CREDITS -> Triple(
-            Icons.Rounded.AccountBalanceWallet, "You're out of questions", StardustGold
-        )
-        SystemNoticeKind.PREMIUM_REQUIRED -> Triple(
-            Icons.Rounded.Lock, "Part of Orbitara Pro", StardustGold
-        )
-        SystemNoticeKind.SIGN_IN_REQUIRED -> Triple(
-            Icons.Rounded.AccountBalanceWallet, stringResource(R.string.ask_sign_in_title), StardustGold
-        )
-        SystemNoticeKind.AUTH_CONFIGURATION -> Triple(
-            Icons.Rounded.CloudOff, stringResource(R.string.ask_auth_title), LabelSecondary
-        )
-        SystemNoticeKind.NETWORK_UNAVAILABLE -> Triple(
-            Icons.Rounded.CloudOff, stringResource(R.string.ask_network_title), LabelSecondary
-        )
-        SystemNoticeKind.UPSTREAM_UNAVAILABLE -> Triple(
-            Icons.Rounded.CloudOff, stringResource(R.string.ask_upstream_title), LabelSecondary
-        )
-        SystemNoticeKind.REQUEST_FAILED -> Triple(
-            Icons.Rounded.CloudOff, "Couldn't complete that", LabelSecondary
-        )
-        SystemNoticeKind.SAFETY_BOUNDARY -> Triple(
-            Icons.Rounded.Info, titleOverride ?: "Important guidance", AccentTeal
-        )
+    val a = rememberAskPalette()
+    // Account notices carry the gold mark; connection notices sit quieter in muted ink.
+    val (title, accent) = when (kind) {
+        SystemNoticeKind.OUT_OF_CREDITS -> "You're out of questions" to a.gold
+        SystemNoticeKind.PREMIUM_REQUIRED -> "Part of Orbitara Pro" to a.gold
+        SystemNoticeKind.SIGN_IN_REQUIRED -> stringResource(R.string.ask_sign_in_title) to a.gold
+        SystemNoticeKind.AUTH_CONFIGURATION -> stringResource(R.string.ask_auth_title) to a.inkMuted
+        SystemNoticeKind.NETWORK_UNAVAILABLE -> stringResource(R.string.ask_network_title) to a.inkMuted
+        SystemNoticeKind.UPSTREAM_UNAVAILABLE -> stringResource(R.string.ask_upstream_title) to a.inkMuted
+        SystemNoticeKind.REQUEST_FAILED -> "Couldn't complete that" to a.inkMuted
+        SystemNoticeKind.SAFETY_BOUNDARY -> (titleOverride ?: "Important guidance") to a.gold
     }
     val displayText = when (kind) {
         // Uses the ViewModel-supplied text rather than a static string, so it can name the tab.
@@ -129,57 +93,39 @@ fun SystemNoticeCard(
         else -> text
     }
 
+    val shape = RoundedCornerShape(22.dp)
     Column(
         modifier = modifier
-            .fillMaxWidth(0.96f)
-            .clip(RoundedCornerShape(CosmicRadius.Large.dp))
-            .background(SystemDarkGrouped)
-            .border(
-                1.dp,
-                SeparatorColor.copy(alpha = 0.6f),
-                RoundedCornerShape(CosmicRadius.Large.dp),
-            )
-            .padding(18.dp),
+            .fillMaxWidth()
+            .clip(shape)
+            .background(a.surface)
+            .border(0.8.dp, a.hairline, shape)
+            .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(SystemDarkElevated),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
+            OrbitMark(size = 18.dp, spinning = false, color = accent)
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = LabelPrimary,
-                fontWeight = FontWeight.SemiBold,
+                style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
+                color = a.ink,
             )
         }
 
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = displayText,
-            style = MaterialTheme.typography.bodyMedium,
-            color = LabelSecondary,
-            lineHeight = 20.sp,
+            style = AskSans.copy(fontSize = 14.5.sp, lineHeight = 21.sp),
+            color = a.inkSecondary,
         )
 
         if (kind == SystemNoticeKind.OUT_OF_CREDITS) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 // Show questions remaining, not raw credits.
                 text = "$balance questions remaining",
-                style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary,
+                style = AskSans.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                color = a.gold,
             )
         }
 
@@ -220,7 +166,7 @@ fun SystemNoticeCard(
             SystemNoticeKind.REQUEST_FAILED -> NoticeAction(
                 label = "Try again",
                 filled = false,
-                icon = Icons.Rounded.Refresh,
+                showRefresh = true,
                 onClick = onRetry,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -244,9 +190,12 @@ private fun NoticeAction(
     filled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    showRefresh: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(CosmicRadius.Full.dp)
+    val a = rememberAskPalette()
+    val shape = RoundedCornerShape(50)
+    val onGold = if (a.isDark) Color(0xFF14120F) else Color(0xFFFFFCF5)
+    val labelColor = if (filled) onGold else a.ink
 
     Row(
         modifier = modifier
@@ -255,10 +204,10 @@ private fun NoticeAction(
             // with the font scale instead of clipping its own label at 200% text.
             .defaultMinSize(minHeight = 48.dp)
             .clip(shape)
-            .background(if (filled) StardustGold else SystemDarkElevated)
+            .background(if (filled) a.gold else Color.Transparent)
             .then(
                 if (filled) Modifier
-                else Modifier.border(1.dp, SeparatorColor, shape)
+                else Modifier.border(0.8.dp, a.hairline, shape)
             )
             // Medium rather than the default Selection: this tap spends money or recovers from a
             // failure, and both deserve more confirmation than picking an item from a list.
@@ -266,27 +215,17 @@ private fun NoticeAction(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            if (icon == Icons.Rounded.Refresh) {
-                CosmicRefreshIcon(
-                    tint = if (filled) Color.Black else AccentGold,
-                    modifier = Modifier.size(15.dp)
-                )
-            } else {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (filled) Color.Black else AccentGold,
-                    modifier = Modifier.size(15.dp),
-                )
-            }
+        if (showRefresh) {
+            CosmicRefreshIcon(
+                tint = a.gold,
+                modifier = Modifier.size(15.dp)
+            )
             Spacer(modifier = Modifier.width(6.dp))
         }
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (filled) Color.Black else AccentGold,
-            fontWeight = FontWeight.SemiBold,
+            style = AskSans.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp),
+            color = labelColor,
         )
     }
 }

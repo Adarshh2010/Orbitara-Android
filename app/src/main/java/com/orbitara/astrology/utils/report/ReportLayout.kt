@@ -97,7 +97,7 @@ sealed class Block {
             if (w * aspect > maxH) w = maxH / aspect
             if (w < page.contentWidth * 0.16f) return // no room worth drawing into
             // Faint enough that a heading drawn over it stays fully legible on both papers.
-            val alpha = if (theme.onLight) 0.055f else 0.07f
+            val alpha = if (theme.onLight) 0.09f else 0.07f
             ReportArt.drawPlate(canvas, key, theme.stock, x + width - w, plateTop, w, alpha)
         }
     }

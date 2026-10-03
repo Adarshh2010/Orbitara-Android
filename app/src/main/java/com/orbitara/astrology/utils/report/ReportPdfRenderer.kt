@@ -313,7 +313,7 @@ object ReportPdfRenderer {
         if (room < page.heightPt * 0.08f) return
         val plates = keys.filter { ReportArt.hasPlate(it) }.take(2)
         if (plates.isEmpty()) return
-        val alpha = if (theme.onLight) 0.28f else 0.22f
+        val alpha = if (theme.onLight) 0.42f else 0.22f
         val w = page.widthPt
 
         if (plates.size == 1) {
@@ -478,7 +478,7 @@ object ReportPdfRenderer {
                 val ph = pw * aspect
                 ReportArt.drawPlate(
                     canvas, plateKey, theme.stock, (page.widthPt - pw) / 2f, top + (room - ph) / 2f, pw,
-                    if (theme.onLight) 0.10f else 0.12f,
+                    if (theme.onLight) 0.20f else 0.12f,
                 )
             }
         }

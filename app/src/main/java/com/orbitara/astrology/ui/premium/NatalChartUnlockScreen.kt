@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -422,7 +423,13 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                     if (!storePrice.isNullOrBlank()) {
                         Text(
                             text = storePrice,
-                            style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 26.sp, lineHeight = 30.sp),
+                            style = TextStyle(
+                                fontFamily = OrbitaraSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 26.sp,
+                                lineHeight = 30.sp,
+                                letterSpacing = (-0.3).sp,
+                            ),
                             color = tc.ink,
                             maxLines = 1
                         )
@@ -440,9 +447,6 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                     }
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                com.orbitara.astrology.ui.premium.PaywallAssurances(
-                    listOf("One-time purchase", "Yours for life")
-                )
             }
         }
     }

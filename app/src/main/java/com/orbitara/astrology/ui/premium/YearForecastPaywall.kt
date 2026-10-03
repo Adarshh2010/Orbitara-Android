@@ -716,16 +716,8 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                             }
                         )
 
-                        Spacer(modifier = Modifier.height(10.dp))
-                        PaywallAssurances(listOf("One-time purchase", "Yours to keep", "PDF, light or dark"))
-                        ReportLegalRow(
-                            onRestore = {
-                                haptic.play(HapticFeedbackType.Light)
-                                restoreRequested = true
-                                billingManager?.restorePurchases()
-                            },
-                            restoreEnabled = !isProcessing
-                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
                     } else {
                         when (writing) {
                             YearWriting.Writing -> {

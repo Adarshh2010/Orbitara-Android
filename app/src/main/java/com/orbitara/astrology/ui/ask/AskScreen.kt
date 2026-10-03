@@ -726,12 +726,25 @@ fun AskScreen(
                     Text(
                         text = "Orbitara",
                         style = AskSerif.copy(
-                            fontSize = if (inConversation) 22.sp else 36.sp,
-                            lineHeight = if (inConversation) 26.sp else 40.sp,
+                            fontSize = if (inConversation) 20.sp else 34.sp,
+                            lineHeight = if (inConversation) 24.sp else 38.sp,
                             fontWeight = FontWeight.Medium,
+                            letterSpacing = (-0.3).sp,
                         ),
                         color = a.ink,
                     )
+                    if (!inConversation) {
+                        Spacer(Modifier.height(1.dp))
+                        Text(
+                            text = "Astrologer",
+                            style = AskSans.copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = 0.3.sp,
+                            ),
+                            color = a.inkSecondary,
+                        )
+                    }
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     DeepReadingPill(isPremium = isPremium)
@@ -1663,8 +1676,10 @@ private fun DailyQuestionDepletedSheet(
     onUpgradePro: () -> Unit,
 ) {
     val haptic = rememberHapticFeedback()
-    var secondsUntilMidnight by remember { mutableLongStateOf(SubscriptionManager.getSecondsUntilMidnight()) }
+    val a = rememberAskPalette()
+    val motion = LocalMotionPreferences.current
 
+    var secondsUntilMidnight by remember { mutableLongStateOf(SubscriptionManager.getSecondsUntilMidnight()) }
     LaunchedEffect(Unit) {
         while (true) {
             secondsUntilMidnight = SubscriptionManager.getSecondsUntilMidnight()
@@ -1677,215 +1692,167 @@ private fun DailyQuestionDepletedSheet(
     val seconds = secondsUntilMidnight % 60
     val countdownString = String.format("%02d : %02d : %02d", hours, minutes, seconds)
 
+    // Real Pro price from RevenueCat
+    val billing = SubscriptionManager.billingManager
+    val annualPackage by billing?.yearlyProductDetails?.collectAsState(initial = null)
+        ?: remember { mutableStateOf(null) }
+    val proPrice = annualPackage?.product?.price?.formatted
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = SystemDarkElevated,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = LabelTertiary) },
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        containerColor = a.canvas,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp, bottom = 4.dp)
+                    .width(36.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(a.inkMuted.copy(alpha = 0.3f)),
+            )
+        },
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp, top = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(bottom = 32.dp, top = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Luminous Celestial Hourglass Emblem
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(AccentGold.copy(alpha = 0.12f))
-                    .border(1.dp, AccentGold.copy(alpha = 0.35f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.HourglassTop,
-                    contentDescription = null,
-                    tint = AccentGold,
-                    modifier = Modifier.size(32.dp)
-                )
-            }
+            // OrbitMark — the Orbitara identity, not a cheap hourglass
+            OrbitMark(size = 44.dp, spinning = false, color = a.gold)
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             Text(
-                text = "Daily Free Reading Used",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = OrbitaraSerifFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp
+                text = "Today's reading is done",
+                style = AskSerif.copy(
+                    fontSize = 24.sp,
+                    lineHeight = 30.sp,
+                    fontWeight = FontWeight.Medium,
                 ),
-                color = LabelPrimary,
-                textAlign = TextAlign.Center
+                color = a.ink,
+                textAlign = TextAlign.Center,
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "You've used your 1 free astrological consultation for today.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = LabelSecondary,
+                text = "Your free daily question resets at midnight.",
+                style = AskSans.copy(fontSize = 15.sp, lineHeight = 21.sp),
+                color = a.inkSecondary,
                 textAlign = TextAlign.Center,
-                fontSize = 13.5.sp
             )
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // High-Contrast Monospace Countdown Box
+            // Countdown — clean monospace in a frosted card
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(CardBackgroundElevated)
-                    .border(0.8.dp, SeparatorColor, RoundedCornerShape(18.dp))
-                    .padding(vertical = 14.dp, horizontal = 16.dp),
-                contentAlignment = Alignment.Center
+                    .background(a.surface)
+                    .border(0.8.dp, a.hairline, RoundedCornerShape(18.dp))
+                    .padding(vertical = 16.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "NEXT FREE READING CREDITED IN",
-                        style = OrbitaraEyebrow,
-                        color = AccentGold,
-                        fontSize = 10.5.sp,
-                        letterSpacing = 1.2.sp
+                        text = "RESETS IN",
+                        style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.5.sp),
+                        color = a.gold,
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = countdownString,
-                        style = androidx.compose.ui.text.TextStyle(
+                        style = TextStyle(
                             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 24.sp,
-                            letterSpacing = 2.sp
+                            fontSize = 28.sp,
+                            letterSpacing = 2.sp,
                         ),
-                        color = AccentIvory
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = "Resets automatically tonight at midnight (00:00)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = LabelTertiary,
-                        fontSize = 11.sp
+                        color = a.ink,
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // Option 1: Upgrade to Orbitara Pro (Gold CTA)
-            Button(
-                onClick = {
-                    haptic.play(HapticFeedbackType.Medium)
-                    onDismiss()
-                    onUpgradePro()
-                },
-                shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AccentGold),
+            // Pro CTA — gold, shows real price
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(a.gold)
+                    .pressable(haptic = HapticFeedbackType.Medium) {
+                        onDismiss()
+                        onUpgradePro()
+                    }
+                    .padding(vertical = 16.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Star,
-                        contentDescription = null,
-                        tint = SystemBlack,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Unlock Pro for unlimited questions",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = SystemBlack,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = "Get ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day",
+                        style = AskSans.copy(
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.2).sp,
+                        ),
+                        color = if (a.isDark) Color(0xFF0D0D0D) else Color(0xFFFFFCF5),
                     )
+                    if (proPrice != null) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Join Pro from $proPrice/year",
+                            style = AskSans.copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = if (a.isDark) Color(0xFF0D0D0D).copy(alpha = 0.7f) else Color(0xFFFFFCF5).copy(alpha = 0.8f),
+                        )
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Option 2: Buy Question Pack (One-time, no subscription)
-            Button(
-                onClick = {
-                    haptic.play(HapticFeedbackType.Selection)
-                    onDismiss()
-                    SubscriptionManager.showWalletDialog.value = true
-                },
-                shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CardBackgroundElevated,
-                    contentColor = LabelPrimary
-                ),
-                border = androidx.compose.foundation.BorderStroke(1.dp, LabelSecondary.copy(alpha = 0.35f)),
+            // Question pack option
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ChatBubbleOutline,
-                        contentDescription = null,
-                        tint = AccentBlue,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Get a Question Pack (One-time)",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = LabelPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Option 3: Cancel (Secondary Button)
-            OutlinedButton(
-                onClick = {
-                    haptic.play(HapticFeedbackType.Selection)
-                    onDismiss()
-                },
-                shape = RoundedCornerShape(24.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, LabelSecondary.copy(alpha = 0.4f)),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = LabelPrimary
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(a.surface)
+                    .border(0.8.dp, a.hairline, RoundedCornerShape(16.dp))
+                    .pressable(haptic = HapticFeedbackType.Selection) {
+                        onDismiss()
+                        SubscriptionManager.showWalletDialog.value = true
+                    }
+                    .padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "Close",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.5.sp
+                    text = "Get a question pack instead",
+                    style = AskSans.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = a.ink,
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Option 3: Return Tomorrow Reassurance Text
+            // Dismiss
             Text(
-                text = "Or come back tomorrow when your free questions reset.",
-                style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary,
-                textAlign = TextAlign.Center,
-                fontSize = 11.5.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                text = "Not now",
+                style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                color = a.inkMuted,
+                modifier = Modifier
+                    .pressable(haptic = HapticFeedbackType.Light, onClick = onDismiss)
+                    .padding(vertical = 8.dp),
             )
         }
     }
@@ -1896,6 +1863,7 @@ private fun DailyQuestionCountdownBanner(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val a = rememberAskPalette()
     var secondsUntilMidnight by remember { mutableLongStateOf(SubscriptionManager.getSecondsUntilMidnight()) }
 
     LaunchedEffect(Unit) {
@@ -1910,50 +1878,32 @@ private fun DailyQuestionCountdownBanner(
     val seconds = secondsUntilMidnight % 60
     val countdownFormatted = String.format("%02dh : %02dm : %02ds", hours, minutes, seconds)
 
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = CosmicSpacing.Medium.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(CardBackgroundElevated)
-            .border(0.6.dp, AccentGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-            .pressable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .padding(horizontal = 20.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(a.surface)
+            .border(0.8.dp, a.gold.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+            .pressable(haptic = HapticFeedbackType.Light, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier.weight(1f, fill = false),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.HourglassEmpty,
-                    contentDescription = null,
-                    tint = AccentGold,
-                    modifier = Modifier.size(13.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Next free question: $countdownFormatted",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LabelSecondary,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "Get Pro →",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = AccentGold,
-                fontSize = 11.sp,
-                maxLines = 1
-            )
-        }
+        OrbitMark(size = 14.dp, spinning = false, color = a.gold)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = "Next question: $countdownFormatted",
+            style = AskSans.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+            color = a.inkSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = "Get Pro",
+            style = AskSans.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+            color = a.gold,
+        )
     }
 }

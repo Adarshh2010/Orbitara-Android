@@ -612,7 +612,7 @@ internal fun AskAnswerBeat(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OrbitMark(size = 20.dp, spinning = typing, color = a.gold)
                 Spacer(Modifier.width(9.dp))
-                Text(text = "ORBITARA", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+                Text(text = "ORBITARA ASTROLOGER", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
             }
             Spacer(Modifier.height(12.dp))
         }

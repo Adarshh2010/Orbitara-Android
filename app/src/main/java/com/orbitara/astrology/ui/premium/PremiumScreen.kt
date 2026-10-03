@@ -2,14 +2,23 @@ package com.orbitara.astrology.ui.premium
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,13 +46,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -69,6 +91,7 @@ import com.orbitara.astrology.theme.OrbitaraSansFamily
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.pressable
+import com.orbitara.astrology.ui.components.OrbitaraGlyphs
 import com.orbitara.astrology.ui.components.sky.EngravedSky
 import com.orbitara.astrology.ui.components.sky.SkyPlacement
 import com.orbitara.astrology.ui.components.sky.SkyPlate
@@ -97,21 +120,11 @@ private data class ReaderIdentity(val firstName: String?, val sunSign: String?)
 private data class ProPitch(val headline: String, val sub: String)
 
 /**
- * The Orbitara Pro paywall.
+ * The Orbitara Pro paywall — iOS-style redesign.
  *
- * Built like the rest of the app rather than like an ad: the reader's own constellation
- * engraved behind a serif headline, plans as quiet hairline rows, one solid button, and a
- * plain Free vs Pro list underneath for anyone who wants to read it.
- *
- * - The headline follows [PaywallContext]. When the caller passes none, the context set by
- *   [SubscriptionManager.showPaywall] is used, so the global overlay is personal too.
- * - Every price is the store's own string from the RevenueCat package. While offerings load
- *   no price is shown at all; nothing is guessed.
- * - The yearly saving is computed from the live prices (weekly x 52, else monthly x 12) and
- *   hidden when it cannot be computed honestly.
- * - Trial wording appears only when the option BillingManager actually buys has a free phase.
- * - The buy button and the selected price live in a fixed footer, so they are always on
- *   screen, whatever the phone.
+ * A frosted-glass paywall with three beautiful plan cards, animated gradient CTA,
+ * and smooth spring entrance animations. Every price is the store's own string from
+ * the RevenueCat package. The yearly saving is computed from live prices.
  */
 @Composable
 fun PremiumScreen(
@@ -122,7 +135,8 @@ fun PremiumScreen(
     val billing = SubscriptionManager.billingManager
     val haptic = rememberHapticFeedback()
     val c = rememberTodayColors()
-    val canvas = OrbitaraTheme.colors.canvas
+    val palette = OrbitaraTheme.colors
+    val canvas = palette.canvas
     val motion = LocalMotionPreferences.current
     val context = LocalContext.current
 
@@ -141,7 +155,7 @@ fun PremiumScreen(
     var selectedPlan by rememberSaveable { mutableStateOf(ProPlan.Annual) }
     var localError by remember { mutableStateOf<String?>(null) }
     var completed by remember { mutableStateOf(false) }
-    var showTerms by remember { mutableStateOf(false) }
+
     var restoreRequested by remember { mutableStateOf(false) }
 
     val packages = remember(annualPackage, monthlyPackage, weeklyPackage) {
@@ -164,7 +178,7 @@ fun PremiumScreen(
         billing?.refreshOfferings()
         AnalyticsManager.logPaywallViewed(
             surface = AnalyticsManager.PaywallSurface.Subscription,
-            trigger = "headspace_clean_paywall",
+            trigger = "ios_glass_paywall",
             isEntitled = SubscriptionManager.isPremiumUser.value,
         )
     }
@@ -189,8 +203,6 @@ fun PremiumScreen(
         }
     }
 
-    // Outcomes the reader needs to hear about: a failed checkout, a payment still being
-    // verified, and the result of a restore (which BillingManager reports with no surface).
     LaunchedEffect(purchaseResult, entitlementActive) {
         val surface = purchaseState.surface
         val isSubscription = surface == AnalyticsManager.PaywallSurface.Subscription
@@ -222,7 +234,7 @@ fun PremiumScreen(
         if (!completed) {
             AnalyticsManager.logPaywallDismissed(
                 surface = AnalyticsManager.PaywallSurface.Subscription,
-                trigger = "headspace_clean_paywall",
+                trigger = "ios_glass_paywall",
                 selectedPlan = selectedPlan.productId,
                 secondsOnScreen = (System.currentTimeMillis() - openedAtMs) / 1_000L,
             )
@@ -231,61 +243,66 @@ fun PremiumScreen(
     }
     BackHandler(enabled = !isProcessing, onBack = dismissWithTracking)
 
-    // Who is reading, and why they are here.
     val reader = remember { readerIdentity(context) }
     val activeContext = paywallContext ?: SubscriptionManager.paywallContext.value
     val pitch = remember(activeContext, reader) { pitchFor(activeContext, reader) }
     val plate = remember(reader) { reader.sunSign?.let { SkyPlate.forSign(it) } ?: SkyPlate.ORION }
-    val eyebrow = listOfNotNull("Orbitara Pro", reader.sunSign?.let { "$it Sun" }).joinToString(" · ")
 
-    // Prices, straight from the store.
     val selectedPackage = packages[selectedPlan]
     val annualPerMonth = PricingFormatter.perUnitPriceLabel(annualPackage, 12)
-    // The real monthly cost of the weekly plan, shown next to it (52 weeks / 12 months).
     val weeklyPerMonth = PricingFormatter.weeklyPerMonthLabel(weeklyPackage)
-    val annualPerWeek = PricingFormatter.perUnitPriceLabel(annualPackage, 52)
     val savingPercent = remember(annualPackage, monthlyPackage, weeklyPackage) {
         yearlySaving(annualPackage, weeklyPackage, monthlyPackage)
     }
     val selectedPriceLabel = PricingFormatter.priceLabel(selectedPackage, " a ${selectedPlan.periodLabel}")
     val trial = trialLabel(selectedPackage)
 
-    // A calm rise on open. Collapses to instant when the reader has asked for less motion.
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
-    val enter by animateFloatAsState(
-        targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(motion.duration(700), easing = FastOutSlowInEasing),
-        label = "pro_enter",
-    )
+    // ── Entrance animations ──
+    val enterAlpha = remember { Animatable(if (motion.reduceMotion) 1f else 0f) }
+    val enterSlide = remember { Animatable(if (motion.reduceMotion) 0f else 40f) }
+    LaunchedEffect(Unit) {
+        if (!motion.reduceMotion) {
+            launch { enterAlpha.animateTo(1f, tween(600, easing = FastOutSlowInEasing)) }
+            launch { enterSlide.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 200f)) }
+        }
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(canvas)
     ) {
+        // Background constellation
         EngravedSky(
             plate = plate,
             placement = SkyPlacement.HeaderEnd,
-            intensity = 0.35f,
+            intensity = 0.25f,
         )
+
+        // Ambient glow orbs behind the content
+        AmbientGlowOrbs(palette.isDark)
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.statusBars)
         ) {
+            // ── Close button ──
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
+                        .background(
+                            if (palette.isDark) Color.White.copy(alpha = 0.08f)
+                            else Color.Black.copy(alpha = 0.05f)
+                        )
                         .pressable(
                             enabled = !isProcessing,
                             haptic = HapticFeedbackType.Light,
@@ -297,218 +314,789 @@ fun PremiumScreen(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
                         tint = c.inkSecondary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
 
+            // ── Scrollable content ──
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 20.dp)
+                    .graphicsLayer {
+                        alpha = enterAlpha.value
+                        translationY = enterSlide.value
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                PaywallOrrery(heightDp = 190f)
-                Column(
-                    modifier = Modifier.graphicsLayer {
-                        alpha = enter
-                        translationY = (1f - enter) * 20.dp.toPx()
-                    },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    TodayEyebrow(eyebrow)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = pitch.headline,
-                        style = ProHeadline,
-                        color = c.ink,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = pitch.sub,
-                        style = TodayBody.copy(fontSize = 15.sp, lineHeight = 23.sp),
-                        color = c.inkSecondary,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(modifier = Modifier.height(18.dp))
-                    PaywallRule()
-                }
+                // ── Orrery hero ──
+                PaywallOrrery(heightDp = 170f)
 
-                Spacer(modifier = Modifier.height(22.dp))
+                // ── Headline ──
+                Spacer(modifier = Modifier.height(4.dp))
+                IosPillBadge(text = "ORBITARA PRO")
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = pitch.headline,
+                    style = TextStyle(
+                        fontFamily = OrbitaraSerifFamily,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 30.sp,
+                        lineHeight = 36.sp,
+                        letterSpacing = (-0.3).sp,
+                    ),
+                    color = c.ink,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = pitch.sub,
+                    style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                    color = c.inkSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
 
-                // Always show all three plans; a price that has not loaded shows as a placeholder and the
-                // button below retries, rather than leaving the paywall with nothing to choose.
-                val visiblePlans = ProPlan.entries
-                if (visiblePlans.isEmpty()) {
-                    Text(
-                        text = "Plans couldn't load. Check your connection, then tap the button below to try again.",
-                        style = TodayCaption,
-                        color = c.inkMuted,
-                        textAlign = TextAlign.Center,
+                Spacer(modifier = Modifier.height(28.dp))
+
+                // ── Plan cards ── all three, iOS glass style
+                ProPlan.entries.forEachIndexed { index, plan ->
+                    val pkg = packages[plan]
+                    IosPlanCard(
+                        plan = plan,
+                        price = pkg?.product?.price?.formatted,
+                        detail = when (plan) {
+                            ProPlan.Annual -> annualPerMonth?.let { "$it/month" } ?: "Billed yearly"
+                            ProPlan.Monthly -> "Billed monthly"
+                            ProPlan.Weekly -> weeklyPerMonth?.let { "≈ $it/month" } ?: "Billed weekly"
+                        },
+                        saving = if (plan == ProPlan.Annual) savingPercent?.let { "Save $it%" } else null,
+                        isBestValue = plan == ProPlan.Annual,
+                        isSelected = selectedPlan == plan,
+                        enabled = !isProcessing,
+                        isDark = palette.isDark,
+                        entranceDelay = index * 80,
+                        onClick = {
+                            selectedPlan = plan
+                            localError = null
+                        },
                     )
-                } else {
-                    visiblePlans.forEach { plan ->
-                        val pkg = packages[plan]
-                        PaywallPlanCard(
-                            title = plan.title,
-                            price = pkg?.product?.price?.formatted,
-                            detail = when (plan) {
-                                ProPlan.Annual -> annualPerMonth?.let { "$it a month, billed once a year" } ?: "Billed once a year"
-                                ProPlan.Monthly -> "Billed every month"
-                                ProPlan.Weekly -> weeklyPerMonth?.let { "Billed every week, about $it a month" } ?: "Billed every week"
-                            },
-                            ribbon = if (plan == ProPlan.Annual) "Best value" else null,
-                            saving = if (plan == ProPlan.Annual) savingPercent?.let { "Save $it%" } else null,
-                            perWeek = if (plan == ProPlan.Annual) annualPerWeek else null,
-                            isSelected = selectedPlan == plan,
-                            enabled = !isProcessing,
-                            onClick = {
-                                selectedPlan = plan
-                                localError = null
-                            },
-                        )
+                    if (index < ProPlan.entries.size - 1) {
                         Spacer(modifier = Modifier.height(10.dp))
                     }
                 }
 
-                Spacer(modifier = Modifier.height(26.dp))
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    TodayEyebrow("Everything in Pro")
-                    Spacer(modifier = Modifier.height(10.dp))
-                    PaywallFeatureList(PRO_FEATURES)
-                }
+                Spacer(modifier = Modifier.height(28.dp))
 
-                Spacer(modifier = Modifier.height(32.dp))
+                // ── Features list ──
+                IosFeatureSection(isDark = palette.isDark)
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                // ── Comparison table ──
                 FreeVsPro()
+
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
-            TodayHairline()
-
-            // Fixed footer: the button and the price the store will charge are always visible.
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(canvas)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                localError?.let { err ->
-                    Text(
-                        text = err,
-                        style = TodayCaption,
-                        color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(bottom = 8.dp),
+            // ── Fixed frosted footer ──
+            IosPaywallFooter(
+                priceLabel = when {
+                    selectedPriceLabel == null ->
+                        if (offeringsLoaded) "Prices couldn't load." else "Getting prices…"
+                    trial != null -> "$trial, then $selectedPriceLabel"
+                    else -> selectedPriceLabel
+                },
+                ctaText = if (trial != null) "Start free trial" else "Continue with ${selectedPlan.title}",
+                isProcessing = isProcessing,
+                errorMessage = localError,
+                isDark = palette.isDark,
+                onCtaClick = {
+                    localError = null
+                    AnalyticsManager.logPaywallCtaTapped(
+                        surface = AnalyticsManager.PaywallSurface.Subscription,
+                        plan = selectedPlan.productId,
+                        packageAvailable = selectedPackage != null,
                     )
-                }
-
-                Text(
-                    text = when {
-                        selectedPriceLabel == null ->
-                            if (offeringsLoaded) "Prices couldn't load." else "Getting prices…"
-                        trial != null -> "$trial, then $selectedPriceLabel"
-                        else -> selectedPriceLabel
-                    },
-                    style = TodayCaption.copy(fontWeight = FontWeight.Medium),
-                    color = c.ink,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-
-                PaywallCtaButton(
-                    text = if (trial != null) "Start free trial" else "Continue with ${selectedPlan.title}",
-                    loading = isProcessing,
-                    onClick = {
-                        localError = null
-                        AnalyticsManager.logPaywallCtaTapped(
-                            surface = AnalyticsManager.PaywallSurface.Subscription,
-                            plan = selectedPlan.productId,
-                            packageAvailable = selectedPackage != null,
-                        )
-                        if (selectedPackage == null) {
-                            localError = if (offeringsLoaded) {
-                                "Prices are unavailable right now. Check connection and retry."
-                            } else {
-                                "Connecting to the store. Please try again in a moment."
-                            }
-                            billing?.refreshOfferings()
+                    if (selectedPackage == null) {
+                        localError = if (offeringsLoaded) {
+                            "Prices are unavailable right now. Check connection and retry."
                         } else {
-                            haptic.play(HapticFeedbackType.Medium)
-                            billing?.purchaseSubscription(selectedPackage)
+                            "Connecting to the store. Please try again in a moment."
                         }
-                    },
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-                PaywallAssurances(listOf("Cancel anytime", "Google Play checkout", "Renews automatically"))
-
-                Row(
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 2.dp),
-                ) {
-                    FooterLink(
-                        text = "Terms & Privacy",
-                        enabled = !isProcessing,
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Light)
-                            showTerms = true
-                        },
-                    )
-                }
-            }
-        }
-
-        if (showTerms) {
-            TermsAndPrivacySheet(
-                palette = PaywallPalette.Pro,
-                onDismiss = { showTerms = false },
+                        billing?.refreshOfferings()
+                    } else {
+                        haptic.play(HapticFeedbackType.Medium)
+                        billing?.purchaseSubscription(selectedPackage)
+                    }
+                },
             )
         }
     }
 }
 
-/** What Pro opens, in the order people value it. Every line is true of the product today. */
-private val PRO_FEATURES = listOf(
-    PaywallFeature("☿︎", "Ask anything, as often as you like", "Love, work, money and timing, answered from your own chart. Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day."),
-    PaywallFeature("♃︎", "Deep Reading", "Longer, more careful answers that read more of your chart."),
-    PaywallFeature("☉︎", "Your whole birth chart", "Every planet and all twelve houses, each read in full."),
-    PaywallFeature("☽︎", "Today, in full", "The complete daily reading, with the career and money guides."),
-    PaywallFeature("♀︎", "Love and intimacy", "The private questions about how you love, answered for you."),
-    PaywallFeature("♄︎", "Palm, numbers and tarot", "Palm scans, your numerology and three-card spreads."),
-    PaywallFeature("♆︎", "Every sound in the sanctuary", "All the tones for focus, rest and sleep."),
-)
-
-private val ProHeadline = TextStyle(
-    fontFamily = OrbitaraSerifFamily,
-    fontWeight = FontWeight.Normal,
-    fontSize = 32.sp,
-    lineHeight = 38.sp,
-    letterSpacing = (-0.2).sp,
-)
+// ═══════════════════════════════════════════════════════════════════════════════
+//  iOS-style plan card
+// ═══════════════════════════════════════════════════════════════════════════════
 
 @Composable
-private fun FooterLink(
-    text: String,
-    enabled: Boolean = true,
+private fun IosPlanCard(
+    plan: ProPlan,
+    price: String?,
+    detail: String,
+    saving: String?,
+    isBestValue: Boolean,
+    isSelected: Boolean,
+    enabled: Boolean,
+    isDark: Boolean,
+    entranceDelay: Int,
     onClick: () -> Unit,
 ) {
     val c = rememberTodayColors()
-    Text(
-        text = text,
-        style = TodayCaption.copy(fontSize = 12.sp),
-        color = c.inkSecondary,
-        modifier = Modifier
-            .pressable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 10.dp),
+    val motion = LocalMotionPreferences.current
+
+    // Entrance animation per card
+    val appear = remember { Animatable(if (motion.reduceMotion) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!motion.reduceMotion) {
+            kotlinx.coroutines.delay(entranceDelay.toLong() + 200L)
+            appear.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 280f))
+        }
+    }
+
+    val borderColor by animateColorAsState(
+        if (isSelected) c.gold else if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f),
+        tween(280),
+        label = "planBorder",
     )
+    val fillColor by animateColorAsState(
+        if (isSelected) {
+            c.gold.copy(alpha = if (isDark) 0.12f else 0.06f)
+        } else {
+            if (isDark) Color.White.copy(alpha = 0.04f) else Color.White.copy(alpha = 0.85f)
+        },
+        tween(280),
+        label = "planFill",
+    )
+    val scale by animateFloatAsState(
+        if (isSelected) 1.02f else 1f,
+        spring(dampingRatio = 0.7f, stiffness = 400f),
+        label = "planScale",
+    )
+
+    val shape = RoundedCornerShape(20.dp)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = appear.value
+                translationY = (1f - appear.value) * 24f
+                scaleX = scale
+                scaleY = scale
+            }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pressable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
+                .clip(shape)
+                .background(fillColor)
+                .border(
+                    if (isSelected) 1.6.dp else 0.8.dp,
+                    borderColor,
+                    shape,
+                )
+                .padding(horizontal = 16.dp, vertical = 16.dp)
+                .semantics(mergeDescendants = true) { selected = isSelected },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Radio circle — Canvas-drawn, no Material icon
+            Canvas(modifier = Modifier.size(24.dp)) {
+                val r = size.minDimension / 2f
+                val centre = center
+                // Outer ring
+                drawCircle(
+                    color = if (isSelected) c.gold else c.inkMuted.copy(alpha = 0.35f),
+                    radius = r - 1.dp.toPx(),
+                    center = centre,
+                    style = Stroke(width = 1.5.dp.toPx()),
+                )
+                // Fill when selected
+                if (isSelected) {
+                    drawCircle(
+                        color = c.gold,
+                        radius = r - 1.dp.toPx(),
+                        center = centre,
+                    )
+                    // Inner dot
+                    drawCircle(
+                        color = if (isDark) Color.Black else Color.White,
+                        radius = 3.5.dp.toPx(),
+                        center = centre,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = plan.title,
+                        style = TodayBody.copy(
+                            fontSize = 17.sp,
+                            lineHeight = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = c.ink,
+                        maxLines = 1,
+                    )
+                    if (saving != null) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = saving,
+                            style = TextStyle(
+                                fontFamily = OrbitaraSansFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.2.sp,
+                            ),
+                            color = if (isDark) Color(0xFF0D0D0D) else Color.White,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(c.gold)
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = detail,
+                    style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 17.sp),
+                    color = c.inkMuted,
+                    maxLines = 1,
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Column(horizontalAlignment = Alignment.End) {
+                if (price != null) {
+                    Text(
+                        text = price,
+                        style = TextStyle(
+                            fontFamily = OrbitaraSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                            lineHeight = 24.sp,
+                            letterSpacing = (-0.3).sp,
+                        ),
+                        color = if (isSelected) c.gold else c.ink,
+                        maxLines = 1,
+                    )
+                } else {
+                    // Shimmer placeholder while loading
+                    Box(
+                        modifier = Modifier
+                            .width(60.dp)
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(c.inkMuted.copy(alpha = 0.15f)),
+                    )
+                }
+            }
+        }
+
+        // "Popular" ribbon for Annual
+        if (isBestValue) {
+            Text(
+                text = "POPULAR",
+                style = OrbitaraEyebrow.copy(
+                    fontSize = 9.sp,
+                    letterSpacing = 1.4.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = if (isDark) Color(0xFF0D0D0D) else Color.White,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 16.dp)
+                    .graphicsLayer { translationY = -9.dp.toPx() }
+                    .clip(RoundedCornerShape(50))
+                    .background(c.gold)
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            )
+        }
+    }
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  iOS-style pill badge
+// ═══════════════════════════════════════════════════════════════════════════════
+
+@Composable
+private fun IosPillBadge(text: String) {
+    val c = rememberTodayColors()
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(c.gold.copy(alpha = if (c.isDark) 0.12f else 0.08f))
+            .border(0.8.dp, c.gold.copy(alpha = 0.4f), RoundedCornerShape(50))
+            .padding(horizontal = 14.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = OrbitaraGlyphs.Orbit,
+            contentDescription = null,
+            tint = c.gold,
+            modifier = Modifier.size(13.dp),
+        )
+        Spacer(modifier = Modifier.width(5.dp))
+        Text(
+            text = text,
+            style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.5.sp),
+            color = c.gold,
+        )
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  iOS-style features section — Canvas-drawn celestial marks, no emoji
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Each feature is paired with a [CelestialMark] that draws a small piece of celestial
+ * geometry inside a 32 dp gold medallion. No Unicode, no Material icon.
+ */
+private enum class CelestialMark {
+    /** A ring with two bodies on it — "ask the orbiting chart". */
+    Orbit,
+    /** Concentric arcs opening upward — "deep, layered reading". */
+    DeepArc,
+    /** A twelve-spoked wheel — "all twelve houses". */
+    Wheel,
+    /** A half-filled circle — "today, light and shadow". */
+    HalfMoon,
+    /** Two overlapping rings — "two people, connected". */
+    Union,
+    /** A hand with radiating lines — "palm, touch, body". */
+    Radiate,
+    /** Three concentric rings, fading — "sound, waves, sanctuary". */
+    Ripple,
+}
+
+private val IOS_PRO_FEATURES = listOf(
+    CelestialMark.Orbit to "Ask anything, as often as you like",
+    CelestialMark.DeepArc to "Deep Reading — longer, more careful answers",
+    CelestialMark.Wheel to "Your whole birth chart, all twelve houses",
+    CelestialMark.HalfMoon to "Today's full reading, career & money guides",
+    CelestialMark.Union to "Love and intimacy questions",
+    CelestialMark.Radiate to "Palm reading, numerology & three-card tarot",
+    CelestialMark.Ripple to "Every tone in the sound sanctuary",
+)
+
+/** A 32 dp gold medallion with a Canvas-drawn celestial mark inside. */
+@Composable
+private fun CelestialMedallion(mark: CelestialMark, gold: Color, isDark: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(gold.copy(alpha = if (isDark) 0.10f else 0.07f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(18.dp)) {
+            val stroke = 1.2.dp.toPx()
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val r = size.minDimension / 2f
+
+            when (mark) {
+                CelestialMark.Orbit -> {
+                    drawCircle(gold, r * 0.85f, center, style = Stroke(stroke, cap = StrokeCap.Round))
+                    drawCircle(gold, 1.8.dp.toPx(), Offset(cx + r * 0.55f, cy - r * 0.55f))
+                    drawCircle(gold, 1.1.dp.toPx(), center)
+                }
+                CelestialMark.DeepArc -> {
+                    for (i in 0..2) {
+                        val arcR = r * (0.45f + i * 0.22f)
+                        val alpha = 1f - i * 0.25f
+                        drawArc(
+                            color = gold.copy(alpha = alpha),
+                            startAngle = 200f, sweepAngle = 140f, useCenter = false,
+                            topLeft = Offset(cx - arcR, cy - arcR),
+                            size = Size(arcR * 2, arcR * 2),
+                            style = Stroke(stroke, cap = StrokeCap.Round),
+                        )
+                    }
+                }
+                CelestialMark.Wheel -> {
+                    drawCircle(gold, r * 0.85f, center, style = Stroke(stroke))
+                    drawCircle(gold, r * 0.30f, center, style = Stroke(stroke * 0.7f))
+                    for (i in 0 until 12) {
+                        val ang = Math.toRadians(i * 30.0)
+                        drawLine(
+                            gold.copy(alpha = 0.6f),
+                            Offset(cx + r * 0.30f * kotlin.math.cos(ang).toFloat(), cy + r * 0.30f * kotlin.math.sin(ang).toFloat()),
+                            Offset(cx + r * 0.85f * kotlin.math.cos(ang).toFloat(), cy + r * 0.85f * kotlin.math.sin(ang).toFloat()),
+                            strokeWidth = stroke * 0.55f,
+                        )
+                    }
+                }
+                CelestialMark.HalfMoon -> {
+                    drawCircle(gold, r * 0.78f, center, style = Stroke(stroke))
+                    drawArc(
+                        color = gold, startAngle = 90f, sweepAngle = 180f, useCenter = true,
+                        topLeft = Offset(cx - r * 0.78f, cy - r * 0.78f),
+                        size = Size(r * 1.56f, r * 1.56f),
+                    )
+                }
+                CelestialMark.Union -> {
+                    val offset = r * 0.28f
+                    drawCircle(gold, r * 0.55f, Offset(cx - offset, cy), style = Stroke(stroke, cap = StrokeCap.Round))
+                    drawCircle(gold, r * 0.55f, Offset(cx + offset, cy), style = Stroke(stroke, cap = StrokeCap.Round))
+                }
+                CelestialMark.Radiate -> {
+                    drawCircle(gold, r * 0.25f, center)
+                    for (i in 0 until 8) {
+                        val ang = Math.toRadians(i * 45.0)
+                        drawLine(
+                            gold.copy(alpha = 0.7f),
+                            Offset(cx + r * 0.42f * kotlin.math.cos(ang).toFloat(), cy + r * 0.42f * kotlin.math.sin(ang).toFloat()),
+                            Offset(cx + r * 0.82f * kotlin.math.cos(ang).toFloat(), cy + r * 0.82f * kotlin.math.sin(ang).toFloat()),
+                            strokeWidth = stroke,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                }
+                CelestialMark.Ripple -> {
+                    for (i in 0..2) {
+                        val ringR = r * (0.30f + i * 0.25f)
+                        val alpha = 0.9f - i * 0.25f
+                        drawCircle(gold.copy(alpha = alpha), ringR, center, style = Stroke(stroke * 0.9f))
+                    }
+                    drawCircle(gold, 1.2.dp.toPx(), center)
+                }
+            }
+        }
+    }
+}
+
+/** A small Canvas-drawn gold tick — a hairline arc, not a Material checkmark. */
+@Composable
+private fun CelestialTick(gold: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.size(14.dp)) {
+        val w = size.width
+        val h = size.height
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.18f, h * 0.52f)
+            lineTo(w * 0.42f, h * 0.76f)
+            lineTo(w * 0.84f, h * 0.26f)
+        }
+        drawPath(
+            path,
+            color = gold.copy(alpha = 0.75f),
+            style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round),
+        )
+    }
+}
+
+@Composable
+private fun IosFeatureSection(isDark: Boolean) {
+    val c = rememberTodayColors()
+    val shape = RoundedCornerShape(16.dp)
+    val motion = LocalMotionPreferences.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                if (isDark) Color.White.copy(alpha = 0.04f)
+                else Color.White.copy(alpha = 0.85f)
+            )
+            .border(
+                0.8.dp,
+                if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f),
+                shape,
+            )
+            .padding(16.dp),
+    ) {
+        Text(
+            text = "Everything in Pro",
+            style = TodayBody.copy(
+                fontSize = 16.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = c.ink,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+
+        IOS_PRO_FEATURES.forEachIndexed { i, (mark, label) ->
+            if (i > 0) {
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+            val appear = remember { Animatable(if (motion.reduceMotion) 1f else 0f) }
+            LaunchedEffect(Unit) {
+                if (!motion.reduceMotion) {
+                    kotlinx.coroutines.delay(400L + i * 60L)
+                    appear.animateTo(1f, tween(400, easing = FastOutSlowInEasing))
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = appear.value
+                        translationX = (1f - appear.value) * 12f
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CelestialMedallion(mark = mark, gold = c.gold, isDark = isDark)
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = label,
+                    style = TodayBody.copy(fontSize = 14.sp, lineHeight = 19.sp),
+                    color = c.ink,
+                    modifier = Modifier.weight(1f),
+                )
+                CelestialTick(gold = c.gold)
+            }
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  Ambient glow orbs
+// ═══════════════════════════════════════════════════════════════════════════════
+
+@Composable
+private fun AmbientGlowOrbs(isDark: Boolean) {
+    val motion = LocalMotionPreferences.current
+    val transition = if (!motion.reduceMotion) {
+        rememberInfiniteTransition(label = "glowOrbs")
+    } else null
+
+    val drift = transition?.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "orbDrift",
+    )?.value ?: 0.5f
+
+    val goldAlpha = if (isDark) 0.06f else 0.04f
+    val purpleAlpha = if (isDark) 0.04f else 0.03f
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .size(260.dp)
+                .graphicsLayer {
+                    translationX = -40f + drift * 30f
+                    translationY = 180f + drift * 20f
+                }
+                .blur(120.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+                .background(
+                    Brush.radialGradient(
+                        listOf(
+                            Color(0xFFC8A96E).copy(alpha = goldAlpha),
+                            Color.Transparent,
+                        )
+                    ),
+                    CircleShape,
+                )
+        )
+        Box(
+            modifier = Modifier
+                .size(200.dp)
+                .align(Alignment.TopEnd)
+                .graphicsLayer {
+                    translationX = 60f - drift * 20f
+                    translationY = 100f - drift * 15f
+                }
+                .blur(100.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+                .background(
+                    Brush.radialGradient(
+                        listOf(
+                            Color(0xFF8A8098).copy(alpha = purpleAlpha),
+                            Color.Transparent,
+                        )
+                    ),
+                    CircleShape,
+                )
+        )
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  iOS-style frosted footer
+// ═══════════════════════════════════════════════════════════════════════════════
+
+@Composable
+private fun IosPaywallFooter(
+    priceLabel: String,
+    ctaText: String,
+    isProcessing: Boolean,
+    errorMessage: String?,
+    isDark: Boolean,
+    onCtaClick: () -> Unit,
+) {
+    val c = rememberTodayColors()
+    val motion = LocalMotionPreferences.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                if (isDark) Color(0xCC09090D) else Color(0xDDF8F5EE)
+            )
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Error
+        errorMessage?.let { err ->
+            Text(
+                text = err,
+                style = TodayCaption,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+
+        // Price
+        Text(
+            text = priceLabel,
+            style = TextStyle(
+                fontFamily = OrbitaraSansFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                letterSpacing = (-0.2).sp,
+            ),
+            color = c.ink,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+
+        // CTA button with animated gradient
+        IosGradientCtaButton(
+            text = ctaText,
+            loading = isProcessing,
+            isDark = isDark,
+            onClick = onCtaClick,
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  iOS gradient CTA button
+// ═══════════════════════════════════════════════════════════════════════════════
+
+@Composable
+private fun IosGradientCtaButton(
+    text: String,
+    loading: Boolean,
+    isDark: Boolean,
+    onClick: () -> Unit,
+) {
+    val c = rememberTodayColors()
+    val motion = LocalMotionPreferences.current
+
+    // Animated shimmer sweep across the button
+    val sweep = if (motion.reduceMotion || loading) {
+        remember { mutableFloatStateOf(-1f) }
+    } else {
+        rememberInfiniteTransition(label = "iosCtaSweep").animateFloat(
+            initialValue = -0.5f,
+            targetValue = 2.0f,
+            animationSpec = infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Restart),
+            label = "iosCtaSweepX",
+        )
+    }
+
+    val buttonGradient = if (isDark) {
+        Brush.horizontalGradient(
+            listOf(
+                Color(0xFFC8A96E),
+                Color(0xFFE5C07B),
+                Color(0xFFC8A96E),
+            )
+        )
+    } else {
+        Brush.horizontalGradient(
+            listOf(
+                Color(0xFF1C1917),
+                Color(0xFF2E2A26),
+                Color(0xFF1C1917),
+            )
+        )
+    }
+
+    val textColor = if (isDark) Color(0xFF0D0D0D) else Color(0xFFF5EFE6)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .pressable(enabled = !loading, haptic = null, onClick = onClick)
+            .clip(RoundedCornerShape(16.dp))
+            .background(buttonGradient)
+            .drawWithContent {
+                drawContent()
+                val x = sweep.value
+                if (x in -0.4f..1.4f) {
+                    val w = size.width
+                    val sheenColor = if (isDark) Color.White.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.12f)
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            listOf(Color.Transparent, sheenColor, Color.Transparent),
+                            startX = w * x - 80f,
+                            endX = w * x + 80f,
+                        ),
+                    )
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                color = textColor,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(22.dp),
+            )
+        } else {
+            Text(
+                text = text,
+                style = TextStyle(
+                    fontFamily = OrbitaraSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 17.sp,
+                    letterSpacing = 0.2.sp,
+                ),
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  Free vs Pro (rewritten for iOS style)
+// ═══════════════════════════════════════════════════════════════════════════════
 
 /** Free vs Pro, as typography and hairlines. Rows come from [PAYWALL_COMPARISON_FEATURES]. */
 @Composable
