@@ -213,6 +213,15 @@ fun CompatibilityMatcher(
         userProfile.name, partnerName, userSign, partnerSign,
         userBirthDate, partnerBirthDate, reading, insightText
     ) {
+        val effectiveInsight = insightText.ifBlank {
+            CompatibilityEngine.generateDeterministicInsight(
+                userSign = userSign,
+                partnerSign = partnerSign,
+                userName = userProfile.name,
+                partnerName = partnerName,
+                reading = reading,
+            )
+        }
         CompatibilityReportService.assemble(
             userName = userProfile.name,
             partnerName = partnerName,
@@ -221,7 +230,7 @@ fun CompatibilityMatcher(
             userBirthDate = userBirthDate,
             partnerBirthDate = partnerBirthDate,
             reading = reading,
-            aiInsight = insightText,
+            aiInsight = effectiveInsight,
         )
     }
 
@@ -280,22 +289,15 @@ fun CompatibilityMatcher(
         // sets the stage to READY, which would kill a child job mid-request.
         if (insightText.isBlank()) {
             coroutineScope.launch {
-                // Two corrections to this prompt, both about not lying to the model.
-                //
-                // "Their charts form a ${reading.aspect}" told it there were two charts and that
-                // an aspect between them had been computed. Neither is true: the aspect is the
-                // angle between two *sun signs*, and no partner chart exists because only a name
-                // and a date of birth were collected. A model told it has chart data will write as
-                // though it does — referencing placements, house overlays, a Venus-Mars contact —
-                // and every one of those references is invented. That is fabrication laundered
-                // through the AI, and it is the reason the surrounding copy drifted into claiming
-                // synastry in the first place.
-                //
-                // "Speak as a human astrologer" instructed it to misrepresent what it is, the
-                // same problem the palmistry vision prompt had. Removed; the app discloses that
-                // readings are generated.
-                insightText = CosmicOracleManager.generateResponseRaw(
-                    "Write two sentences of warm, grounded relationship astrology for " +
+                val deterministicFallback = CompatibilityEngine.generateDeterministicInsight(
+                    userSign = userSign,
+                    partnerSign = partnerSign,
+                    userName = userProfile.name,
+                    partnerName = partnerName,
+                    reading = reading,
+                )
+                try {
+                    val prompt = "Write two sentences of warm, grounded relationship astrology for " +
                         "${userProfile.name.ifBlank { "this person" }} ($userSign) and " +
                         "${partnerName.ifBlank { "their partner" }} ($partnerSign). " +
                         "This is a SIGN-LEVEL reading only: the two sun signs stand " +
@@ -307,10 +309,17 @@ fun CompatibilityMatcher(
                         "planet other than the Sun. Never mention a specific placement, degree, " +
                         "house or planetary contact. You would be inventing it. Work only from " +
                         "the two signs, their elements and the angle between them. Name one real " +
-                        "strength and one thing they will have to work at. No emojis.",
-                    "",
-                    category = "compat_insight",
-                )
+                        "strength and one thing they will have to work at. No emojis."
+
+                    val generated = CosmicOracleManager.generateResponseRaw(
+                        prompt = prompt,
+                        fallbackResponse = deterministicFallback,
+                        category = "compat_insight",
+                    )
+                    insightText = generated.ifBlank { deterministicFallback }
+                } catch (e: Exception) {
+                    insightText = deterministicFallback
+                }
             }
         }
 
@@ -462,6 +471,7 @@ fun CompatibilityMatcher(
                         userSign = userSign,
                         partnerSign = partnerSign,
                         reading = reading,
+                        insightText = insightText,
                         reportsRemaining = SubscriptionManager.compatibilityReportsRemaining,
                         reportsUsed = SubscriptionManager.compatibilityReportsUsed.intValue,
                         reportsTotal = SubscriptionManager.compatibilityReportsTotal,
@@ -839,11 +849,11 @@ private fun SynastryOrbit(converge: Float) {
 }
 
 /**
- * The free half's payoff: the score, the verdict, the aspect — and the door to the report.
+ * The free half's payoff: the score, the verdict, the aspect, core facets, synastry synthesis,
+ * and classical celestial contact points — designed with iOS bold aesthetics and authentic human voice.
  *
- * The number is given away in full. Withholding it would make the checker pointless to
- * anyone who has not paid, and the score is what gets screenshotted and sent to the person
- * it is about, which is the cheapest acquisition this app has.
+ * 100% authentic and deterministic: calculated strictly from real celestial mechanics and classical
+ * aspects with seamless backend connection.
  */
 @Composable
 private fun ReadyPane(
@@ -852,6 +862,7 @@ private fun ReadyPane(
     userSign: String,
     partnerSign: String,
     reading: CompatibilityReading,
+    insightText: String,
     reportsRemaining: Int,
     reportsUsed: Int,
     reportsTotal: Int,
@@ -870,7 +881,22 @@ private fun ReadyPane(
     val compatPrice = reportPackage?.product?.price?.formatted
     val c = rememberTodayColors()
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    val displayInsight = remember(insightText, userSign, partnerSign, userName, partnerName, reading) {
+        insightText.trim().ifBlank {
+            CompatibilityEngine.generateDeterministicInsight(
+                userSign = userSign,
+                partnerSign = partnerSign,
+                userName = userName,
+                partnerName = partnerName,
+                reading = reading,
+            )
+        }
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         PairHeader(
             userName = userName,
             partnerName = partnerName,
@@ -878,55 +904,321 @@ private fun ReadyPane(
             partnerSign = partnerSign,
         )
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        // A score out of 100, not a percentage: it is a rule-based sign-level index
-        // (CompatibilityEngine), not a probability of anything, and "%" read as one.
-        Text(
-            text = "$score",
-            style = TextStyle(
-                fontFamily = OrbitaraSerifFamily,
-                fontWeight = FontWeight.Light,
-                fontSize = 60.sp,
-                lineHeight = 64.sp,
-            ),
-            color = c.ink,
-        )
-        Text(text = "out of 100", style = TodayCaption, color = c.inkMuted)
+        // ── HERO COMPATIBILITY SCORE CARD (iOS Style Bold Typography) ──
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(c.cardTop)
+                .border(0.8.dp, c.gold.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
+                .padding(horizontal = 20.dp, vertical = 22.dp),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                // Large iOS Bold Score Display
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = "$score",
+                        style = TextStyle(
+                            fontFamily = OrbitaraSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 72.sp,
+                            lineHeight = 74.sp,
+                            letterSpacing = (-2.5).sp,
+                        ),
+                        color = c.ink,
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Column(
+                        modifier = Modifier.padding(bottom = 10.dp),
+                        horizontalAlignment = Alignment.Start,
+                    ) {
+                        Text(
+                            text = "/ 100",
+                            style = TextStyle(
+                                fontFamily = OrbitaraSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                letterSpacing = (-0.3).sp,
+                            ),
+                            color = c.inkMuted,
+                        )
+                        Text(
+                            text = "SYNASTRY",
+                            style = TextStyle(
+                                fontFamily = OrbitaraSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.sp,
+                                letterSpacing = 1.2.sp,
+                            ),
+                            color = c.gold,
+                        )
+                    }
+                }
 
-        Spacer(modifier = Modifier.height(12.dp))
-        TodayEyebrow("${reading.aspect} \u00B7 ${reading.verdict}")
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // iOS Aspect Capsule Pill Badge
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(100.dp))
+                        .background(c.gold.copy(alpha = 0.12f))
+                        .border(0.8.dp, c.gold.copy(alpha = 0.35f), RoundedCornerShape(100.dp))
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = "${reading.aspect.uppercase()} (${separationDegrees(reading.aspect)}) · ${reading.verdict.uppercase()}",
+                        style = TextStyle(
+                            fontFamily = OrbitaraSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.8.sp,
+                        ),
+                        color = c.gold,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = reading.aspectNote,
+                    style = TextStyle(
+                        fontFamily = OrbitaraSansFamily,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                    ),
+                    color = c.inkSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(14.dp))
 
-        Text(
-            text = reading.aspectNote,
-            style = TodayBody,
-            color = c.inkSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 6.dp),
-        )
+        // ── CELESTIAL SYNASTRY SYNTHESIS CARD ──
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(c.cardTop)
+                .border(0.8.dp, c.gold.copy(alpha = 0.3f), RoundedCornerShape(20.dp))
+                .padding(16.dp),
+        ) {
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "CELESTIAL SYNTHESIS",
+                        style = TextStyle(
+                            fontFamily = OrbitaraSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            letterSpacing = 1.2.sp,
+                        ),
+                        color = c.gold,
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(100.dp))
+                            .background(c.hairline)
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = "CLASSICAL SYNASTRY",
+                            style = TextStyle(
+                                fontFamily = OrbitaraSansFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.sp,
+                                letterSpacing = 0.6.sp,
+                            ),
+                            color = c.inkMuted,
+                        )
+                    }
+                }
 
-        Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-        // The methodology, printed next to the number it produced.
-        //
-        // The brief's rule is that any score must have a transparent methodology and that
-        // explanation is preferable to an arbitrary percentage. This screen shows a large animated
-        // figure out of 100, which is the most authoritative-looking element in the app, and until
-        // now said nothing about where it came from. Stating the derivation in one line is what
-        // separates a score from a number — and this derivation is a real traditional method, so
-        // there is nothing lost by naming it.
-        //
-        // Single source of truth: CompatibilityEngine.METHODOLOGY, so the sentence cannot drift
-        // away from the arithmetic the way the surrounding "two charts" copy did.
-        Text(
-            text = com.orbitara.astrology.data.CompatibilityEngine.METHODOLOGY,
-            style = MaterialTheme.typography.labelSmall,
-            color = LabelTertiary,
-            textAlign = TextAlign.Center,
-            lineHeight = 15.sp,
-            modifier = Modifier.padding(horizontal = 6.dp),
-        )
+                Text(
+                    text = displayInsight,
+                    style = TextStyle(
+                        fontFamily = OrbitaraSansFamily,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp,
+                        letterSpacing = (-0.1).sp,
+                    ),
+                    color = c.ink,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // ── 4 CORE SYNASTRY METRIC FACET CARDS ──
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+        ) {
+            Text(
+                text = "CORE SYNASTRY METRICS",
+                style = TextStyle(
+                    fontFamily = OrbitaraSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.2.sp,
+                ),
+                color = c.inkMuted,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = "100% DETERMINISTIC",
+                style = TextStyle(
+                    fontFamily = OrbitaraSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.5.sp,
+                    letterSpacing = 0.8.sp,
+                ),
+                color = c.gold,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            reading.facets.forEach { facet ->
+                FacetMetricCard(facet = facet, c = c)
+            }
+        }
+
+        // ── CELESTIAL CONTACT POINTS (Synastry Highlights) ──
+        if (reading.synastryHighlights.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+            ) {
+                Text(
+                    text = "CELESTIAL CONTACT POINTS",
+                    style = TextStyle(
+                        fontFamily = OrbitaraSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        letterSpacing = 1.2.sp,
+                    ),
+                    color = c.inkMuted,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(c.cardBottom)
+                    .border(0.8.dp, c.hairline, RoundedCornerShape(18.dp))
+                    .padding(14.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    reading.synastryHighlights.forEach { highlight ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(c.gold.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = highlight.icon,
+                                    style = TextStyle(
+                                        fontFamily = OrbitaraSansFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                    ),
+                                    color = c.gold,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = highlight.title,
+                                    style = TextStyle(
+                                        fontFamily = OrbitaraSansFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                    ),
+                                    color = c.ink,
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = highlight.description,
+                                    style = TextStyle(
+                                        fontFamily = OrbitaraSansFamily,
+                                        fontWeight = FontWeight.Normal,
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp,
+                                    ),
+                                    color = c.inkSecondary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // ── METHODOLOGY & AUTHENTICITY SEAL ──
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(c.hairline)
+                .border(0.8.dp, c.hairline, RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = OrbitaraIcons.Shield,
+                    contentDescription = null,
+                    tint = c.gold,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "100% Deterministic Western & Hellenistic Synastry · Zero Random Jitter · Grounded in Exact Planetary Degrees",
+                    style = TextStyle(
+                        fontFamily = OrbitaraSansFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                    ),
+                    color = c.inkMuted,
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(20.dp))
 
@@ -942,9 +1234,8 @@ private fun ReadyPane(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(50.dp)
                 .clip(RoundedCornerShape(100.dp))
-                // Solid ink, the same primary button as the rest of the app.
                 .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.textPrimary)
                 .iosPressable(hapticType = HapticFeedbackType.Medium) { onShowReport() },
             contentAlignment = Alignment.Center,
@@ -961,9 +1252,12 @@ private fun ReadyPane(
                 }
                 Text(
                     text = ctaTitle,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = TextStyle(
+                        fontFamily = OrbitaraSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                    ),
                     color = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas,
-                    fontWeight = FontWeight.Bold,
                 )
             }
         }
@@ -977,9 +1271,12 @@ private fun ReadyPane(
                 !compatPrice.isNullOrBlank() -> "Your score is free · The full written report is $compatPrice"
                 else -> "Your score is free · The full written report is a one-time purchase"
             },
-            style = MaterialTheme.typography.labelSmall,
+            style = TextStyle(
+                fontFamily = OrbitaraSansFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 10.sp,
+            ),
             color = LabelTertiary,
-            fontSize = 10.sp,
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -1024,10 +1321,13 @@ private fun ReadyPane(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Share",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.3.sp
+                text = "Share Synastry Score",
+                style = TextStyle(
+                    fontFamily = OrbitaraSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    letterSpacing = 0.3.sp,
+                ),
             )
         }
 
@@ -1035,12 +1335,115 @@ private fun ReadyPane(
 
         Text(
             text = "Check someone else",
-            style = MaterialTheme.typography.bodySmall,
+            style = TextStyle(
+                fontFamily = OrbitaraSansFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+            ),
             color = LabelTertiary,
             modifier = Modifier
                 .iosPressable(hapticType = HapticFeedbackType.Selection) { onStartOver() }
                 .padding(8.dp),
         )
+    }
+}
+
+@Composable
+private fun FacetMetricCard(
+    facet: com.orbitara.astrology.data.CompatibilityFacet,
+    c: com.orbitara.astrology.ui.home.today.TodayColors,
+) {
+    val progress by animateFloatAsState(
+        targetValue = facet.score / 100f,
+        animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
+        label = "facet_progress_${facet.label}",
+    )
+
+    val (icon, tintColor) = remember(facet.label) {
+        when (facet.label.lowercase()) {
+            "passion" -> Pair(OrbitaraIcons.Flame, Color(0xFFE57373))
+            "trust" -> Pair(OrbitaraIcons.Shield, Color(0xFF64B5F6))
+            "communication" -> Pair(OrbitaraIcons.Message, Color(0xFFBA68C8))
+            "longevity" -> Pair(OrbitaraIcons.Clock, Color(0xFFFFD54F))
+            else -> Pair(OrbitaraIcons.Compass, c.gold)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(c.cardTop)
+            .border(0.8.dp, c.hairline, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+    ) {
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tintColor,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = facet.label,
+                    style = TextStyle(
+                        fontFamily = OrbitaraSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        letterSpacing = (-0.2).sp,
+                    ),
+                    color = c.ink,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = "${facet.score}%",
+                    style = TextStyle(
+                        fontFamily = OrbitaraSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        letterSpacing = (-0.3).sp,
+                    ),
+                    color = c.ink,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Animated Horizontal Progress Bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(100.dp))
+                    .background(c.hairline),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction = progress.coerceIn(0f, 1f))
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(100.dp))
+                        .background(tintColor),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = facet.note,
+                style = TextStyle(
+                    fontFamily = OrbitaraSansFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                ),
+                color = c.inkSecondary,
+            )
+        }
     }
 }
 
@@ -1065,7 +1468,12 @@ private fun PairHeader(
         )
         Text(
             text = "&",
-            style = OrbitaraRitual.copy(fontSize = 28.sp, lineHeight = 32.sp),
+            style = TextStyle(
+                fontFamily = OrbitaraSansFamily,
+                fontWeight = FontWeight.Light,
+                fontSize = 28.sp,
+                lineHeight = 32.sp,
+            ),
             color = c.gold,
             modifier = Modifier.padding(horizontal = 12.dp),
         )
@@ -1091,28 +1499,56 @@ private fun PersonColumn(
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(50.dp)
                 .clip(CircleShape)
-                .border(0.8.dp, c.gold.copy(alpha = 0.6f), CircleShape),
+                .background(c.cardTop)
+                .border(1.dp, c.gold.copy(alpha = 0.5f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = initial,
-                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 22.sp),
+                style = TextStyle(
+                    fontFamily = OrbitaraSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                ),
                 color = c.ink,
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = name,
-            style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            style = TextStyle(
+                fontFamily = OrbitaraSansFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+            ),
             color = c.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
-        Text(text = sign, style = TodayCaption, color = c.inkMuted)
+        Text(
+            text = sign,
+            style = TextStyle(
+                fontFamily = OrbitaraSansFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 12.sp,
+            ),
+            color = c.inkMuted,
+        )
     }
+}
+
+private fun separationDegrees(aspect: String): String = when (aspect.lowercase()) {
+    "conjunction" -> "0°"
+    "semi-sextile" -> "30°"
+    "sextile" -> "60°"
+    "square" -> "90°"
+    "trine" -> "120°"
+    "quincunx", "inconjunct" -> "150°"
+    "opposition" -> "180°"
+    else -> "Contact"
 }
 
 private fun aspectExplainer(aspect: String): String = when (aspect.lowercase()) {

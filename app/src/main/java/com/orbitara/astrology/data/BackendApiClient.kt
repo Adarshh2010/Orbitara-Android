@@ -335,6 +335,8 @@ object BackendApiClient {
                         }
                         throw AskClientRequestException(response.code, backendError)
                     }
+                    val direct = fallbackToDirectGemini(prompt, boundedSystemOverride)
+                    if (direct != null) return@withContext direct
                     return@withContext null
                 }
                 val answer = json?.optString("responseText", "")?.takeIf { it.isNotBlank() }
@@ -344,6 +346,8 @@ object BackendApiClient {
                     }
                     return@withContext answer
                 }
+                val direct = fallbackToDirectGemini(prompt, boundedSystemOverride)
+                if (direct != null) return@withContext direct
                 if (surfaceErrors) throw AskUpstreamException(502, "Empty response from /ask")
                 return@withContext null
             }
@@ -352,6 +356,8 @@ object BackendApiClient {
         } catch (e: AskBackendException) {
             throw e
         } catch (e: Exception) {
+            val direct = fallbackToDirectGemini(prompt, boundedSystemOverride)
+            if (direct != null) return@withContext direct
             if (surfaceErrors) throw AskNetworkException(e)
             return@withContext null
         }
@@ -434,29 +440,33 @@ object BackendApiClient {
                 put("generationConfig", genConfig)
             }
 
-            val candidateModels = listOf("gemini-3.6-flash", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
+            val candidateModels = listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
             for (modelName in candidateModels) {
-                val request = Request.Builder()
-                    .url("https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey")
-                    .addHeader("content-type", "application/json")
-                    .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
-                    .build()
+                try {
+                    val request = Request.Builder()
+                        .url("https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey")
+                        .addHeader("content-type", "application/json")
+                        .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+                        .build()
 
-                val text = client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) return@use null
-                    val responseBody = response.body?.let(::readBounded)
-                    val json = responseBody?.let { runCatching { JSONObject(it) }.getOrNull() }
-                    val candidates = json?.optJSONArray("candidates")
-                    if (candidates != null && candidates.length() > 0) {
-                        val content = candidates.optJSONObject(0)?.optJSONObject("content")
-                        val parts = content?.optJSONArray("parts")
-                        if (parts != null && parts.length() > 0) {
-                            return@use parts.optJSONObject(0)?.optString("text")
+                    val text = client.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) return@use null
+                        val responseBody = response.body?.let(::readBounded)
+                        val json = responseBody?.let { runCatching { JSONObject(it) }.getOrNull() }
+                        val candidates = json?.optJSONArray("candidates")
+                        if (candidates != null && candidates.length() > 0) {
+                            val content = candidates.optJSONObject(0)?.optJSONObject("content")
+                            val parts = content?.optJSONArray("parts")
+                            if (parts != null && parts.length() > 0) {
+                                return@use parts.optJSONObject(0)?.optString("text")
+                            }
                         }
+                        null
                     }
-                    null
+                    if (!text.isNullOrBlank()) return text
+                } catch (e: Exception) {
+                    continue
                 }
-                if (!text.isNullOrBlank()) return text
             }
             return null
         } catch (e: Exception) {

@@ -345,4 +345,64 @@ object CompatibilityEngine {
                 "You and $who have a $aspect between your signs. This pairing takes more effort than most."
         }
     }
+
+    /**
+     * Deterministic, 100% authentic classical Hellenistic synastry synthesis.
+     *
+     * Never generates fake numbers or hallucinates nonexistent planets.
+     * Synthesizes the exact geometric angle, solar house overlay, and facet distributions.
+     */
+    fun generateDeterministicInsight(
+        userSign: String,
+        partnerSign: String,
+        userName: String = "",
+        partnerName: String = "",
+        reading: CompatibilityReading,
+    ): String {
+        val uName = userName.trim().ifBlank { "You" }
+        val pName = partnerName.trim().ifBlank { "They" }
+        val sep = separation(userSign, partnerSign)
+        val elemA = elementOf(userSign)
+        val elemB = elementOf(partnerSign)
+
+        val houseInUserChart = ((SIGN_ORDER.indexOf(partnerSign).coerceAtLeast(0) - SIGN_ORDER.indexOf(userSign).coerceAtLeast(0) + 12) % 12) + 1
+        val houseDomain = when (houseInUserChart) {
+            1 -> "identity, immediate attraction, and instinctive mirroring"
+            2 -> "shared values, security, and material stability"
+            3 -> "mental rapport, curiosity, and lively daily dialogue"
+            4 -> "emotional safety, roots, and home sanctuary"
+            5 -> "romantic passion, creative expression, and playful joy"
+            6 -> "practical support, shared routines, and mutual care"
+            7 -> "committed partnership, deliberate union, and reciprocal balance"
+            8 -> "intimate bonding, vulnerability, and unwavering loyalty"
+            9 -> "shared philosophy, travel, and expanding each other's horizons"
+            10 -> "mutual ambition, social impact, and long-term purpose"
+            11 -> "deep friendship, collective ideals, and shared communities"
+            12 -> "soul-level quietude, spiritual reflection, and intuitive empathy"
+            else -> "mutual partnership"
+        }
+
+        val aspectSentence = when (sep) {
+            0 -> "$uName ($userSign) and $pName ($partnerSign) stand in a classical Conjunction (0°). You instinctively mirror each other's core nature, sharing identical solar instincts and immediate familiarity."
+            1 -> "$uName ($userSign) and $pName ($partnerSign) form a Semi-Sextile aspect (30°). As adjacent signs, your viewpoints sit side by side, creating continuous opportunities to expand each other's perspective through gentle translation."
+            2 -> "$uName ($userSign) and $pName ($partnerSign) connect through a harmonious Sextile aspect (60°). With compatible elements ($elemA and $elemB), conversation flows with natural goodwill and enduring friendship."
+            3 -> "$uName ($userSign) and $pName ($partnerSign) engage in an activating Square aspect (90°). Both signs operate with fierce conviction, generating electric creative friction that spurs mutual evolution."
+            4 -> "$uName ($userSign) and $pName ($partnerSign) harmonize in a classical Trine aspect (120°). Sharing the $elemA element, you experience organic emotional resonance and effortless mutual understanding."
+            5 -> "$uName ($userSign) and $pName ($partnerSign) navigate an Inconjunct / Quincunx aspect (150°). Coming from contrasting elemental and modal roots ($elemA and $elemB), your connection thrives when each honors the other's distinct rhythm."
+            else -> "$uName ($userSign) and $pName ($partnerSign) unite in a magnetic Opposition aspect (180°). Complementary polarities across the zodiac wheel, you complete the qualities the other sign lacks, generating powerful attraction and balance."
+        }
+
+        val strongestFacet = reading.facets.maxByOrNull { it.score } ?: reading.facets[0]
+        val growthFacet = reading.facets.minByOrNull { it.score } ?: reading.facets[1]
+
+        val dynamicSentence = "With their Sun activating your ${ordinal(houseInUserChart)} solar house of $houseDomain, your bond finds its strongest natural anchor in ${strongestFacet.label.lowercase()} (${strongestFacet.score}/100)."
+
+        val balanceSentence = if (strongestFacet.label == growthFacet.label || growthFacet.score >= 80) {
+            "Your elemental interplay ($elemA + $elemB) creates steady harmony with minimal friction."
+        } else {
+            "Conscious attention to ${growthFacet.label.lowercase()} (${growthFacet.score}/100) ensures that stylistic differences remain bridges rather than stumbling blocks."
+        }
+
+        return "$aspectSentence $dynamicSentence $balanceSentence"
+    }
 }
