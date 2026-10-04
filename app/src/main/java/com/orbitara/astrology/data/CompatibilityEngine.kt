@@ -141,6 +141,17 @@ object CompatibilityEngine {
             "signs share a modality \u2014 the traditional sign-level comparison. It does not " +
             "use your birth times, so it reads the two signs rather than the two full charts."
 
+    fun separationDegrees(aspect: String): String = when (aspect.lowercase()) {
+        "conjunction" -> "0°"
+        "semi-sextile" -> "30°"
+        "sextile" -> "60°"
+        "square" -> "90°"
+        "trine" -> "120°"
+        "quincunx", "inconjunct" -> "150°"
+        "opposition" -> "180°"
+        else -> "Contact"
+    }
+
     /**
      * Scores a pair.
      *

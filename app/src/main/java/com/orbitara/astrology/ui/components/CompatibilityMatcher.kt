@@ -1296,7 +1296,8 @@ private fun ReadyPane(
                         partnerName = partnerName,
                         partnerSign = partnerSign,
                         score = reading.overall,
-                        bondArchetype = reading.verdict
+                        bondArchetype = reading.verdict,
+                        reading = reading,
                     )
                     ImageShareHelper.shareBitmap(
                         context = context,
@@ -1540,16 +1541,8 @@ private fun PersonColumn(
     }
 }
 
-private fun separationDegrees(aspect: String): String = when (aspect.lowercase()) {
-    "conjunction" -> "0°"
-    "semi-sextile" -> "30°"
-    "sextile" -> "60°"
-    "square" -> "90°"
-    "trine" -> "120°"
-    "quincunx", "inconjunct" -> "150°"
-    "opposition" -> "180°"
-    else -> "Contact"
-}
+private fun separationDegrees(aspect: String): String =
+    CompatibilityEngine.separationDegrees(aspect)
 
 private fun aspectExplainer(aspect: String): String = when (aspect.lowercase()) {
     "conjunction" -> "Conjunction: 0° apart, sharing the same sign; deep natural resonance and a mirror dynamic."
@@ -1622,11 +1615,29 @@ private fun SavedReportCard(
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = "${report.overall}",
-            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Light, fontSize = 22.sp),
-            color = c.ink,
-        )
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = "${report.overall}",
+                style = TextStyle(
+                    fontFamily = OrbitaraSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    letterSpacing = (-1).sp,
+                ),
+                color = c.ink,
+            )
+            Text(
+                text = "/100",
+                style = TextStyle(
+                    fontFamily = OrbitaraSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    letterSpacing = (-0.2).sp,
+                ),
+                color = c.inkMuted,
+                modifier = Modifier.padding(bottom = 2.dp, start = 2.dp),
+            )
+        }
         Spacer(modifier = Modifier.width(10.dp))
         Icon(
             imageVector = OrbitaraIcons.ArrowRight,

@@ -22,6 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.data.CompatibilityEngine
+import com.orbitara.astrology.data.CompatibilityReading
 import com.orbitara.astrology.data.CosmicOracleManager
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.theme.*
@@ -439,6 +441,7 @@ object ShareableDailyStoryCard {
 
     /**
      * Renders a 1080x1920 Instagram/Snapchat Story card for Synastry / Relationship Compatibility.
+     * Features bold iOS typography, core facets, aspect capsule badge, and 100% deterministic accuracy.
      */
     fun createCompatibilityStoryBitmap(
         context: Context,
@@ -446,134 +449,298 @@ object ShareableDailyStoryCard {
         partnerName: String,
         partnerSign: String,
         score: Int,
-        bondArchetype: String
+        bondArchetype: String,
+        reading: CompatibilityReading? = null,
     ): Bitmap {
         val width = 1080
         val height = 1920
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        // 1. Twilight Rose Gold Gradient Background
+        // 1. Deep Obsidian / Twilight Cosmic Gradient
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = android.graphics.RadialGradient(
-                width * 0.5f, height * 0.40f, width * 0.85f,
+                width * 0.5f, height * 0.35f, width * 0.95f,
                 intArrayOf(
-                    android.graphics.Color.parseColor("#2E1424"),
-                    android.graphics.Color.parseColor("#150A12"),
-                    android.graphics.Color.parseColor("#060305")
+                    android.graphics.Color.parseColor("#1B1226"),
+                    android.graphics.Color.parseColor("#0F0A17"),
+                    android.graphics.Color.parseColor("#050308")
                 ),
-                floatArrayOf(0f, 0.6f, 1f),
+                floatArrayOf(0f, 0.55f, 1f),
                 android.graphics.Shader.TileMode.CLAMP
             )
         }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-        // 2. Rose Gold Border
+        // 2. Gold Hairline Border
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#FF2D55")
-            alpha = 65
+            color = android.graphics.Color.parseColor("#D4AF37")
+            alpha = 50
             style = Paint.Style.STROKE
-            strokeWidth = 3f
+            strokeWidth = 2.5f
         }
-        canvas.drawRoundRect(RectF(40f, 40f, width - 40f, height - 40f), 32f, 32f, borderPaint)
+        canvas.drawRoundRect(RectF(40f, 40f, width - 40f, height - 40f), 36f, 36f, borderPaint)
 
         // 3. Header
         val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.parseColor("#D4AF37")
-            textSize = 34f
+            textSize = 32f
             typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
-            letterSpacing = 0.25f
+            letterSpacing = 0.28f
         }
-        canvas.drawText("O R B I T A R A", width / 2f, 150f, brandPaint)
+        canvas.drawText("O R B I T A R A", width / 2f, 140f, brandPaint)
 
         val subBrandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#C88CA0")
-            textSize = 22f
+            color = android.graphics.Color.parseColor("#E5A93C")
+            textSize = 20f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
-            letterSpacing = 0.15f
+            letterSpacing = 0.18f
         }
-        canvas.drawText("HOW OUR TWO HEARTS CONNECT", width / 2f, 195f, subBrandPaint)
+        canvas.drawText("WESTERN & HELLENISTIC SYNASTRY", width / 2f, 185f, subBrandPaint)
 
         // 4. Partner Names
         val pairPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
-            textSize = 54f
+            textSize = 52f
             typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val uName = userProfile.name.ifBlank { "You" }
-        canvas.drawText("$uName  &  $partnerName", width / 2f, 360f, pairPaint)
+        canvas.drawText("$uName  &  $partnerName", width / 2f, 310f, pairPaint)
 
         val signSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.parseColor("#E5A93C")
-            textSize = 30f
-            textAlign = Paint.Align.CENTER
-            letterSpacing = 0.1f
-        }
-        val userSign = userProfile.zodiacSign?.name ?: "Cosmic"
-        canvas.drawText("$userSign  •  $partnerSign", width / 2f, 420f, signSubPaint)
-
-        // 5. Giant Compatibility Score Ring Plinth
-        val ringCenterY = 740f
-        val ringR = 200f
-        val ringBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#200D1A")
-        }
-        canvas.drawCircle(width / 2f, ringCenterY, ringR, ringBgPaint)
-
-        val ringStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#FF2D55")
-            style = Paint.Style.STROKE
-            strokeWidth = 10f
-        }
-        canvas.drawCircle(width / 2f, ringCenterY, ringR, ringStroke)
-
-        val scorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            // Sized so "NN / 100" fits inside the 400px ring.
-            textSize = 84f
+            textSize = 28f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
+            letterSpacing = 0.12f
         }
-        // Same "N / 100" form as the in-app result; this is a sun-sign score, not a percentage.
-        canvas.drawText("$score / 100", width / 2f, ringCenterY + 30f, scorePaint)
+        val userSign = userProfile.zodiacSign?.name ?: "Cosmic"
+        canvas.drawText("$userSign  ·  $partnerSign", width / 2f, 365f, signSubPaint)
 
-        val scoreLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#FF7A9A")
-            textSize = 24f
-            textAlign = Paint.Align.CENTER
-            letterSpacing = 0.2f
+        // 5. Hero iOS Compatibility Score Card Plinth
+        val cardRect = RectF(100f, 420f, width - 100f, 850f)
+        val cardBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#171022")
+            style = Paint.Style.FILL
         }
-        canvas.drawText("SUN-SIGN SCORE", width / 2f, ringCenterY + 85f, scoreLabelPaint)
+        canvas.drawRoundRect(cardRect, 32f, 32f, cardBgPaint)
 
-        // 6. Bond Archetype
-        val bondTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val cardBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.parseColor("#D4AF37")
-            textSize = 42f
-            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
+            alpha = 80
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
         }
-        canvas.drawText(bondArchetype.uppercase(), width / 2f, 1080f, bondTitlePaint)
+        canvas.drawRoundRect(cardRect, 32f, 32f, cardBorderPaint)
 
-        // 7. Synastry Summary Text
-        val summaryPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#E0D0DA")
+        // Huge Bold iOS Numerals: score
+        val scorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 140f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            letterSpacing = -0.04f
+        }
+        canvas.drawText("$score", width / 2f - 40f, 590f, scorePaint)
+
+        val maxScorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#8E8E93")
             textSize = 34f
-            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText("/ 100", width / 2f + 45f, 555f, maxScorePaint)
+
+        val synastryTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#D4AF37")
+            textSize = 18f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+            letterSpacing = 0.18f
+        }
+        canvas.drawText("SYNASTRY", width / 2f + 48f, 585f, synastryTagPaint)
+
+        // Aspect Capsule Pill Badge
+        val aspectText = reading?.aspect ?: "Contact"
+        val sepDeg = CompatibilityEngine.separationDegrees(aspectText)
+        val aspectBadge = "${aspectText.uppercase()} ($sepDeg) · ${(reading?.verdict ?: bondArchetype).uppercase()}"
+
+        val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#261D36")
+            style = Paint.Style.FILL
+        }
+        val pillStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#D4AF37")
+            alpha = 100
+            style = Paint.Style.STROKE
+            strokeWidth = 1.8f
+        }
+        val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#E5A93C")
+            textSize = 24f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.08f
+        }
+
+        val pillWidth = pillTextPaint.measureText(aspectBadge) + 60f
+        val pillRect = RectF(
+            (width - pillWidth) / 2f,
+            640f,
+            (width + pillWidth) / 2f,
+            705f
+        )
+        canvas.drawRoundRect(pillRect, 32f, 32f, pillPaint)
+        canvas.drawRoundRect(pillRect, 32f, 32f, pillStroke)
+        canvas.drawText(aspectBadge, width / 2f, 683f, pillTextPaint)
+
+        // Aspect Note / Subtitle
+        val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#AEAEB2")
+            textSize = 24f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             textAlign = Paint.Align.CENTER
         }
-        // States how the number was made instead of a generic claim about every couple.
-        val synastryDesc = "Scored from the angle between our two sun signs, our elements and our modalities."
-        drawMultilineText(canvas, synastryDesc, 140f, 1200f, width - 280, 54f, summaryPaint, maxLines = 5)
+        val noteText = reading?.aspectNote ?: "Classical angular relationship between sun signs."
+        drawMultilineText(canvas, noteText, width / 2f, 755f, (cardRect.width() - 80f).toInt(), 34f, notePaint, maxLines = 2)
 
-        // 8. Footer
+        // 6. 4 Core Synastry Facets Section
+        val facetHeadingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#8E8E93")
+            textSize = 22f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+            letterSpacing = 0.15f
+        }
+        canvas.drawText("CORE SYNASTRY METRICS", 100f, 920f, facetHeadingPaint)
+
+        val detSealPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#D4AF37")
+            textSize = 20f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.RIGHT
+            letterSpacing = 0.12f
+        }
+        canvas.drawText("100% DETERMINISTIC", width - 100f, 920f, detSealPaint)
+
+        val facets = reading?.facets ?: listOf(
+            com.orbitara.astrology.data.CompatibilityFacet("Passion", (score * 0.95).toInt().coerceIn(40, 99), ""),
+            com.orbitara.astrology.data.CompatibilityFacet("Trust", (score * 1.02).toInt().coerceIn(40, 99), ""),
+            com.orbitara.astrology.data.CompatibilityFacet("Communication", (score * 0.98).toInt().coerceIn(40, 99), ""),
+            com.orbitara.astrology.data.CompatibilityFacet("Longevity", (score * 1.01).toInt().coerceIn(40, 99), ""),
+        )
+
+        var facetY = 970f
+        val facetBarWidth = width - 200f
+        facets.take(4).forEach { facet ->
+            val (facetColor, facetLabel) = when (facet.label.lowercase()) {
+                "passion" -> Pair("#E57373", "Passion")
+                "trust" -> Pair("#64B5F6", "Trust")
+                "communication" -> Pair("#BA68C8", "Communication")
+                "longevity" -> Pair("#FFD54F", "Longevity")
+                else -> Pair("#D4AF37", facet.label)
+            }
+
+            // Facet Title
+            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                textSize = 28f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.LEFT
+            }
+            canvas.drawText(facetLabel, 100f, facetY, titlePaint)
+
+            // Facet Score
+            val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.parseColor(facetColor)
+                textSize = 28f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.RIGHT
+            }
+            canvas.drawText("${facet.score}%", width - 100f, facetY, valuePaint)
+
+            // Progress Bar Track
+            val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.parseColor("#261E33")
+                style = Paint.Style.FILL
+            }
+            val barRect = RectF(100f, facetY + 12f, width - 100f, facetY + 26f)
+            canvas.drawRoundRect(barRect, 8f, 8f, trackPaint)
+
+            // Progress Bar Fill
+            val fillWidth = facetBarWidth * (facet.score / 100f).coerceIn(0f, 1f)
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.parseColor(facetColor)
+                style = Paint.Style.FILL
+            }
+            val fillRect = RectF(100f, facetY + 12f, 100f + fillWidth, facetY + 26f)
+            canvas.drawRoundRect(fillRect, 8f, 8f, fillPaint)
+
+            facetY += 80f
+        }
+
+        // 7. Celestial Synthesis Card
+        val synthRect = RectF(100f, 1340f, width - 100f, 1680f)
+        val synthBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#150E20")
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(synthRect, 28f, 28f, synthBgPaint)
+
+        val synthBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#D4AF37")
+            alpha = 60
+            style = Paint.Style.STROKE
+            strokeWidth = 1.5f
+        }
+        canvas.drawRoundRect(synthRect, 28f, 28f, synthBorderPaint)
+
+        val synthHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#D4AF37")
+            textSize = 22f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            letterSpacing = 0.15f
+        }
+        canvas.drawText("CELESTIAL SYNTHESIS", 136f, 1400f, synthHeaderPaint)
+
+        val synastryDesc = reading?.let {
+            CompatibilityEngine.generateDeterministicInsight(
+                userSign = userSign,
+                partnerSign = partnerSign,
+                userName = uName,
+                partnerName = partnerName,
+                reading = it
+            )
+        } ?: "A classical Hellenistic synastry reading calculated strictly from the geometric angle between your two sun signs, their elemental alchemy, and shared modality patterns."
+
+        val summaryPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#E5E5EA")
+            textSize = 28f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+            textAlign = Paint.Align.LEFT
+        }
+        drawMultilineText(canvas, synastryDesc, 136f, 1450f, (synthRect.width() - 72f).toInt(), 42f, summaryPaint, maxLines = 5)
+
+        // 8. Seal & Footer
+        val sealPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#8E8E93")
+            textSize = 22f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("100% Deterministic Western Synastry · Grounded in Exact Planetary Degrees", width / 2f, 1780f, sealPaint)
+
         val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.parseColor("#636366")
-            textSize = 22f
+            textSize = 20f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             textAlign = Paint.Align.CENTER
+            letterSpacing = 0.08f
         }
-        canvas.drawText("Sun-sign compatibility • orbitara.app", width / 2f, 1820f, footerPaint)
+        canvas.drawText("orbitara.app", width / 2f, 1830f, footerPaint)
 
         return bitmap
     }

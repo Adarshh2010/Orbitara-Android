@@ -236,7 +236,7 @@ fun ProWelcomeScreen(
                     "Read against your own chart and today's transits, not your sun sign",
                 ),
                 Triple(
-                    OrbitaraIcons.Sparkles,
+                    OrbitaraIcons.Headphones,
                     "Orbitara Wellness",
                     "Premium Sound Sanctuary and Orba relaxation tools",
                 ),

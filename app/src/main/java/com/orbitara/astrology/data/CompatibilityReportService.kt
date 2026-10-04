@@ -152,9 +152,13 @@ object CompatibilityReportService {
             partnerBirthDate = partnerBirthDate,
             reading = reading,
             aiInsight = aiInsight.ifBlank {
-                // Graceful fallback: the aspect narrative stands on its own when the
-                // network is unavailable, so the report is never missing its centre.
-                CompatibilityPoetry.aspectNarrative(reading.aspect)
+                CompatibilityEngine.generateDeterministicInsight(
+                    userSign = userSign,
+                    partnerSign = partnerSign,
+                    userName = userName,
+                    partnerName = partnerName,
+                    reading = reading,
+                )
             },
             facetProse = facetProse,
             aspectNarrative = CompatibilityPoetry.aspectNarrative(reading.aspect),

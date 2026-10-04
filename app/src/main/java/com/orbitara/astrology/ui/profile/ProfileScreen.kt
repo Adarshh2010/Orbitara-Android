@@ -3030,16 +3030,42 @@ private fun SavedCompatibilityReportRow(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            Column(horizontalAlignment = Alignment.End) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "${report.overall}",
+                        style = TextStyle(
+                            fontFamily = OrbitaraSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 26.sp,
+                            letterSpacing = (-1).sp,
+                        ),
+                        color = c.ink,
+                    )
+                    Text(
+                        text = "/100",
+                        style = TextStyle(
+                            fontFamily = OrbitaraSansFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            letterSpacing = (-0.2).sp,
+                        ),
+                        color = c.inkMuted,
+                        modifier = Modifier.padding(bottom = 2.dp, start = 2.dp),
+                    )
+                }
                 Text(
-                    text = "${report.overall}",
-                    style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 28.sp),
+                    text = "SYNASTRY",
+                    style = TextStyle(
+                        fontFamily = OrbitaraSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 8.5.sp,
+                        letterSpacing = 0.8.sp,
+                    ),
                     color = c.gold,
-                )
-                Text(
-                    text = "SCORE",
-                    style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 0.5.sp).copy(fontSize = 9.sp, letterSpacing = 1.sp),
-                    color = c.inkMuted,
                 )
             }
 
