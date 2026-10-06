@@ -23,8 +23,19 @@ fun PremiumOverlayDialogs() {
     val showCompatibility by SubscriptionManager.showCompatibilityPaywall
     val showForecast2027 by SubscriptionManager.showForecast2027Paywall
     val showCelebration by SubscriptionManager.showProCelebrationScreen
+    val pendingSuccess by com.orbitara.astrology.ui.premium.PurchaseSuccess.pending
 
     var showCreditsScreen by remember { mutableStateOf(false) }
+
+    // Control Center: with "forecast2027" switched off, the Your 2027 paywall is not opened for
+    // anyone who has not bought it, whichever screen asked. Owners keep their report.
+    val forecast2027Enabled = com.orbitara.astrology.data.RemoteAppConfig.state.collectAsState().value
+        .isEnabled("forecast2027")
+    LaunchedEffect(showForecast2027, forecast2027Enabled) {
+        if (showForecast2027 && !forecast2027Enabled && !SubscriptionManager.hasForecast2027Access) {
+            SubscriptionManager.showForecast2027Paywall.value = false
+        }
+    }
 
     LaunchedEffect(showWallet) {
         if (showWallet) {
@@ -33,11 +44,12 @@ fun PremiumOverlayDialogs() {
         }
     }
 
-    val hasActiveOverlay = showCelebration || showForecast2027 || showCompatibility || showNatalUnlock || showCreditsScreen || showPaywall
+    val hasActiveOverlay = pendingSuccess != null || showCelebration || showForecast2027 || showCompatibility || showNatalUnlock || showCreditsScreen || showPaywall
 
     // Master BackHandler: cleanly dismisses the topmost active overlay without altering tab history
     BackHandler(enabled = hasActiveOverlay) {
         when {
+            pendingSuccess != null -> com.orbitara.astrology.ui.premium.PurchaseSuccess.pending.value = null
             showCelebration -> SubscriptionManager.showProCelebrationScreen.value = false
             showCreditsScreen -> showCreditsScreen = false
             showForecast2027 -> SubscriptionManager.showForecast2027Paywall.value = false
@@ -129,11 +141,11 @@ fun PremiumOverlayDialogs() {
         )
     }
 
-    // Topmost Celebratory Overlay (zIndex 150)
+    // Topmost: the purchase confirmation (zIndex 150). The screen draws its own entrance.
     AnimatedVisibility(
         visible = showCelebration,
-        enter = fadeIn(tween(300)) + scaleIn(initialScale = 0.92f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 400f)),
-        exit = fadeOut(tween(200)) + scaleOut(targetScale = 0.95f),
+        enter = fadeIn(tween(220)),
+        exit = fadeOut(tween(200)),
         modifier = Modifier
             .fillMaxSize()
             .zIndex(150f)
@@ -142,5 +154,30 @@ fun PremiumOverlayDialogs() {
         com.orbitara.astrology.ui.premium.ProCelebrationScreen(
             onDismiss = { SubscriptionManager.showProCelebrationScreen.value = false }
         )
+    }
+
+    // The natal chart (and any other purchase whose paywall closes on success) confirms here.
+    var lastSuccess by remember { mutableStateOf<com.orbitara.astrology.ui.premium.UnlockedProduct?>(null) }
+    LaunchedEffect(pendingSuccess) { pendingSuccess?.let { lastSuccess = it } }
+    AnimatedVisibility(
+        visible = pendingSuccess != null,
+        enter = fadeIn(tween(220)),
+        exit = fadeOut(tween(200)),
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(151f)
+            .blockTouchesBelow()
+    ) {
+        val product = pendingSuccess ?: lastSuccess
+        if (product != null) {
+            com.orbitara.astrology.ui.premium.PremiumUnlockSuccess(
+                product = product,
+                onPrimaryAction = {
+                    com.orbitara.astrology.ui.premium.PurchaseSuccess.pending.value = null
+                    com.orbitara.astrology.ui.premium.primaryActionFor(product)
+                },
+                onDismiss = { com.orbitara.astrology.ui.premium.PurchaseSuccess.pending.value = null },
+            )
+        }
     }
 }

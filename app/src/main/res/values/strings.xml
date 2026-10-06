@@ -172,10 +172,10 @@
     <string name="ask_sign_in_title">Sign in to ask</string>
     <string name="ask_auth_title">Chat needs setup</string>
     <string name="ask_auth_message">Chat authentication failed. Please try again; if it continues, contact support because app authentication is misconfigured.</string>
-    <string name="ask_network_title">No connection</string>
-    <string name="ask_network_message">Couldn\'t reach Orbitara. Check your connection and try again. You weren\'t charged.</string>
-    <string name="ask_upstream_title">Service is busy</string>
-    <string name="ask_upstream_message">Orbitara is busy right now. Please retry in a moment. You weren\'t charged.</string>
+    <string name="ask_network_title">You\'re offline</string>
+    <string name="ask_network_message">Check your connection, then tap Retry. You weren\'t charged.</string>
+    <string name="ask_upstream_title">Taking a moment</string>
+    <string name="ask_upstream_message">Your astrologer couldn\'t answer just now. Tap Retry in a moment. You weren\'t charged.</string>
     <string name="horoscope_unavailable">Today\'s horoscope is unavailable. Check your connection and tap to retry.</string>
     <string name="horoscope_unavailable_description">Horoscope unavailable</string>
     <string name="live_sky_unavailable">Live sky data is unavailable. Check your connection and try again.</string>

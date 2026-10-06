@@ -70,10 +70,13 @@ module.exports = {
   //  subscription product carries a report grant.
   // ───────────────────────────────────────────────────────────────────────────
 
-  // Question packs — the non-subscriber path. Product IDs are the live Play SKUs;
-  // the `credits_*` naming is historical and the UI always speaks in questions.
+  // Question packs — the non-subscriber path. Product IDs are the live Play SKUs
+  // (orbitara_questions_*); legacy `credits_*` IDs still grant and the UI always speaks in questions.
   // Derived from pricing.QUESTION_PACKS so there is exactly one source of truth.
   QUESTION_PRODUCTS: new Map(
-    pricing.QUESTION_PACKS.map((pack) => [pack.productId, pack.questions])
+    pricing.QUESTION_PACKS.flatMap((pack) => [
+      [pack.productId, pack.questions],
+      ...(pack.legacyProductId ? [[pack.legacyProductId, pack.questions]] : []),
+    ])
   ),
 };

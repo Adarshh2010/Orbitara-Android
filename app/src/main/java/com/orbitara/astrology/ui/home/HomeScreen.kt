@@ -1752,10 +1752,18 @@ internal fun LegacyHomeScreen(
                                 val weatherSummary = when (val sky = liveSky) {
                                     is LiveSkyState.Live -> {
                                         val parts = mutableListOf<String>()
+                                        // Live sky is sidereal; Home's reading is Western (tropical),
+                                        // so name the Western sign here to keep the screen in one system.
+                                        val ayanamsa = com.orbitara.astrology.data.PlanetaryTransitEngine.ayanamsaAt(com.orbitara.astrology.data.PlanetaryTransitEngine.julianDay())
+                                        fun westernOf(p: com.orbitara.astrology.data.PlanetPosition): String =
+                                            if (p.longitude == 0.0) com.orbitara.astrology.data.reports.NatalSigns.english(p.rasiName)
+                                            else com.orbitara.astrology.data.reports.NatalSigns.SIGNS[
+                                                (((p.longitude + ayanamsa) % 360.0 + 360.0) % 360.0 / 30.0).toInt().coerceIn(0, 11)
+                                            ]
                                         sky.planets.firstOrNull { it.name == "Moon" && it.rasiName.isNotBlank() }
-                                            ?.let { parts.add("Moon in ${it.rasiName}") }
+                                            ?.let { parts.add("Moon in ${westernOf(it)}") }
                                         sky.planets.firstOrNull { it.name == "Sun" && it.rasiName.isNotBlank() }
-                                            ?.let { parts.add("Sun in ${it.rasiName}") }
+                                            ?.let { parts.add("Sun in ${westernOf(it)}") }
                                         if (parts.isEmpty()) "Planetary positions updated for today."
                                         else parts.joinToString(". ") + "."
                                     }

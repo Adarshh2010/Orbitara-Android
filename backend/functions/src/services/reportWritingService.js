@@ -464,6 +464,7 @@ function voiceRules(kind, loc) {
     '- Speak of what is likely and what helps, never of what is certain: "this is a good time to...", "you may find...", "it helps to...". Never "you will...", and never predict a specific event.',
     '- No medical, legal or financial advice. Money is about habits, priorities and conversations, never investments or products. Wellbeing is about rest, routine, movement and care, never diagnoses or treatments.',
     '- No generic filler. If a sentence would be just as true in a stranger\'s horoscope ("this is a year of growth", "the stars have a lot in store", "trust the process"), delete it and write one that could only be about this person, this chart, this moment.',
+    '- Titles name a concrete life situation, not a mood: "Money talks go better after midsummer", never "Serene Alignment & Luminous Inner Peace". No "&", no two abstract nouns side by side, never serene, luminous, cosmic, alignment, harmony, radiant or ethereal in a title.',
     '- Concrete beats abstract: name the kitchen table, the unanswered email, the walk after dinner, the friend who always calls first. One precise image is worth three adjectives.',
     `- Never use these words or phrases: ${BANNED_FOR_PROMPT}.`,
     '- Plain text only: no markdown, no asterisks, no hash signs, no headings, no bullet points or numbered lists inside a text field, no emoji. Separate paragraphs inside one field with a blank line ("\\n\\n").',
@@ -499,7 +500,7 @@ function yearParts() {
   const area = (words, what) => ({ body: `${w(words)}: ${what}`, moves: ['one concrete move, about 20 words', 'a different kind of move, about 20 words', 'a third, different move, about 20 words'] });
   const month = (n) => ({
     month: n,
-    title: '3 to 8 words, evocative and specific to this reader and this month',
+    title: '3 to 8 plain words naming a concrete situation this month and when, e.g. "Ask for the raise before the Full Moon"',
     feel: 'two short paragraphs separated by \\n\\n, about 150 words in total: what this month feels like for them and why',
     love: w(40), work: w(40), money: w(35), wellbeing: w(35),
     bestDaysNote: `${w(30)}: why this month's listed best days suit them, by what happens on them, with no dates`,
@@ -598,7 +599,7 @@ function compatParts() {
 function natalParts(facts) {
   const planet = (b) => ({
     body: b,
-    title: '3 to 8 words: a vivid, specific title for this placement in their life',
+    title: '3 to 8 plain words naming how this placement shows up in a concrete part of their life',
     essence: `${w(70)}: what this placement means for them, translating the planet, sign${facts.birthTimeKnown ? ', house' : ''} and nakshatra in plain words`,
     inLife: `${w(90)}: exactly how it shows up in their real life: at work, in love, with money, at home, in their habits, with concrete scenes`,
     gift: 'their strength from this placement, about 25 words',
@@ -1288,8 +1289,12 @@ async function handleReportWriting({ uid, body }) {
     account = spend.account;
   }
 
-  const slotRef = kind === 'year2027' ? userRef : userRef.collection(UNLOCKS).doc(coupleId);
-  const slotField = kind === 'year2027' ? 'forecast2027ReportIds' : 'writtenReportIds';
+  // Natal and the year have no couple: their writes are counted on the user document.
+  // (Natal used to fall through to the couple branch with coupleId = null, and
+  // `.doc(null)` throws, so every natal write answered 503 and the PDF never got its prose.)
+  const slotRef = kind === 'compatibility' ? userRef.collection(UNLOCKS).doc(coupleId) : userRef;
+  const slotField = kind === 'year2027' ? 'forecast2027ReportIds'
+    : kind === 'natal' ? 'natalReportWritingIds' : 'writtenReportIds';
   if (!(await claimWriteSlot(slotRef, slotField, id))) {
     if (!account) account = await questionService.getAccountState(uid);
     return {

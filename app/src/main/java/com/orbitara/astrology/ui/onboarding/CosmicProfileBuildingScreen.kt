@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.onboarding
 
+import com.orbitara.astrology.data.westernView
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -41,6 +42,7 @@ import com.orbitara.astrology.data.LocalNatalChart
 import com.orbitara.astrology.data.NatalChartData
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.getZodiacByMonth
+import com.orbitara.astrology.data.withinSignDegreeLabel
 import com.orbitara.astrology.theme.*
 import kotlinx.coroutines.delay
 import java.time.ZoneOffset
@@ -63,9 +65,15 @@ fun CosmicProfileBuildingScreen(
     birthYear: String = "",
     birthTime: String = "",
     birthPlace: String = "",
+    coreFocus: String = "",
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    // What the engine is doing right now, in words. Every line reports real work with real
+    // numbers — the place found, the degree the Sun was placed at — which is what makes a few
+    // seconds of waiting feel like care rather than delay (Buell & Norton's labor illusion).
+    // Never padded with invented steps.
+    var stepLine by remember { mutableStateOf("") }
     val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()
     val isDark = OrbitaraTheme.colors.isDark
 
@@ -107,8 +115,9 @@ fun CosmicProfileBuildingScreen(
     // Resolved placements
     val defaultSunZodiac = remember(validMonth, validDay) { getZodiacByMonth(validMonth, validDay) }
     var sunSignName by remember { mutableStateOf(defaultSunZodiac.name) }
-    var moonSign by remember { mutableStateOf("Libra") }
-    var risingSign by remember { mutableStateOf("Gemini") }
+    // Unknown until calculated. Never show a made-up sign as fact.
+    var moonSign by remember { mutableStateOf("—") }
+    var risingSign by remember { mutableStateOf("—") }
 
     LaunchedEffect(birthPlace, birthDay, birthMonth, birthYear, birthTime) {
         val timeParts = birthTime.split(":")
@@ -121,43 +130,57 @@ fun CosmicProfileBuildingScreen(
 
         // ── Stage 0: Horizon Calibration ──
         progress = 0.15f
+        stepLine = if (displayCity.isNotBlank()) "Finding $displayCity on the map…" else "Setting your birth moment…"
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
         // Paced around the real work below rather than padded in front of it: if geocoding
         // is slow the user waits no longer than the lookup itself.
         val geoStartedAt = android.os.SystemClock.uptimeMillis()
 
-        val geo = if (birthPlace.isBlank()) {
-            com.orbitara.astrology.data.GeoCoordinates(28.6692, 77.4538, "+05:30")
+        // No invented location: without real coordinates the rising sign is skipped.
+        val geo: com.orbitara.astrology.data.GeoCoordinates? = if (birthPlace.isBlank()) {
+            null
         } else {
             runCatching {
                 GeoLocationProvider.getCoordinates(birthPlace, at = birthMoment)
-            }.getOrNull() ?: com.orbitara.astrology.data.GeoCoordinates(28.6692, 77.4538, "+05:30")
+            }.getOrNull()
         }
+        // Sun and Moon signs don't depend on location, only on the moment. Without a place,
+        // use the device's time zone and a neutral point purely to place Sun and Moon.
+        val tzOffset = geo?.timezoneOffset ?: runCatching {
+            java.time.ZoneId.systemDefault().rules
+                .getOffset(birthMoment).id.let { if (it == "Z") "+00:00" else it }
+        }.getOrDefault("+00:00")
+        val calcLat = geo?.latitude ?: 0.0
+        val calcLon = geo?.longitude ?: 0.0
 
-        com.orbitara.astrology.ui.onboarding.cinematic.holdAtLeast(geoStartedAt, 700)
+        if (geo != null) {
+            stepLine = "Found $displayCity  ·  %.2f°, %.2f°".format(java.util.Locale.US, geo.latitude, geo.longitude)
+        }
+        com.orbitara.astrology.ui.onboarding.cinematic.holdAtLeast(geoStartedAt, 900)
 
         // ── Stage 1: Placing Sun Light ──
         activeLightStage = 1
         progress = 0.38f
+        stepLine = "Reading the sky at $displayTime on $validDay $displayMonthShort $year…"
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.CelestialResonance)
         val castStartedAt = android.os.SystemClock.uptimeMillis()
 
         val iso = birthMoment.toLocalDate().toString() +
-            "T" + "%02d:%02d:00".format(hour, minute) + geo.timezoneOffset
+            "T" + "%02d:%02d:00".format(hour, minute) + tzOffset
 
         var castResult = runCatching {
-            AstrologyApiClient.getPlanetPositions(iso, geo.timezoneOffset, geo.latitude, geo.longitude)
+            AstrologyApiClient.getPlanetPositions(iso, tzOffset, calcLat, calcLon)
         }.getOrNull()
 
         if (castResult == null || castResult.planets.isEmpty()) {
-            val zoneOffset = runCatching { ZoneOffset.of(geo.timezoneOffset) }
-                .getOrElse { ZoneOffset.ofHoursMinutes(5, 30) }
+            val zoneOffset = runCatching { ZoneOffset.of(tzOffset) }
+                .getOrElse { ZoneOffset.UTC }
             castResult = LocalNatalChart.cast(
                 birthDate = birthMoment.toLocalDate(),
                 birthTime24 = "%02d:%02d".format(hour, minute),
                 utcOffset = zoneOffset,
-                latitude = geo.latitude,
-                longitude = geo.longitude
+                latitude = calcLat,
+                longitude = calcLon
             )
         }
 
@@ -171,18 +194,39 @@ fun CosmicProfileBuildingScreen(
 
         if (castResult != null && castResult.planets.isNotEmpty()) {
             chart = castResult
-            castResult.getPlanet("Sun")?.let { sunSignName = it.rasiName }
-            castResult.getPlanet("Moon")?.let { moonSign = it.rasiName }
-            if (castResult.ascendant.isNotBlank()) {
-                risingSign = castResult.ascendant
+            // The cast is sidereal; the reveal shows the Western (tropical) signs the rest of the
+            // app uses, so a Pisces reader is not told "Aquarius Sun" here and "Pisces" on Home.
+            val shown = castResult.westernView(birthMoment.toLocalDate())
+            shown.getPlanet("Sun")?.let { sunSignName = it.rasiName }
+            shown.getPlanet("Moon")?.let { moonSign = it.rasiName }
+            if (geo != null && shown.ascendant.isNotBlank()) {
+                risingSign = shown.ascendant
+            }
+            val sun = shown.getPlanet("Sun")
+            val sunDegree = sun?.withinSignDegreeLabel
+            stepLine = if (sun != null && sunDegree != null) {
+                "Sun placed at $sunDegree ${sun.rasiName}"
+            } else {
+                "Sun placed in $sunSignName"
+            }
+            delay(700)
+            val moon = shown.getPlanet("Moon")
+            val moonDegree = moon?.withinSignDegreeLabel
+            if (moon != null) {
+                stepLine = if (moonDegree != null) "Moon placed at $moonDegree ${moon.rasiName}" else "Moon placed in ${moon.rasiName}"
             }
         }
 
         // ── Stage 3: Placing Rising Light ──
         activeLightStage = 3
         progress = 0.95f
+        stepLine = when {
+            risingSign != "—" -> "Rising sign found: $risingSign"
+            birthPlace.isBlank() -> "Rising sign needs a birth place, so we'll leave it open"
+            else -> "Working out your rising sign…"
+        }
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Medium)
-        delay(600)
+        delay(800)
 
         // Save profile
         val profile = UserProfile(
@@ -193,15 +237,17 @@ fun CosmicProfileBuildingScreen(
             birthTime = birthTime,
             birthPlace = birthPlace,
             zodiacSign = defaultSunZodiac,
-            latitude = geo.latitude,
-            longitude = geo.longitude,
+            latitude = geo?.latitude,
+            longitude = geo?.longitude,
         )
         runCatching {
-            if (castResult != null) ChartCacheManager.saveChart(context, profile, castResult)
+            // Only cache a chart drawn for a real place; one drawn without it has no valid houses.
+            if (castResult != null && geo != null) ChartCacheManager.saveChart(context, profile, castResult)
         }
 
         progress = 1.0f
         finished = true
+        stepLine = focusReadyLine(coreFocus)
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.CelestialResonance)
 
         // A held beat on the completed sky before the Big Three arrive — a payoff, not a wait.
@@ -222,6 +268,7 @@ fun CosmicProfileBuildingScreen(
                 sunSign = sunSignName,
                 moonSign = moonSign,
                 risingSign = risingSign,
+                hasExactBirthTime = birthTime.isNotBlank(),
                 onComplete = onNext,
                 onSkip = onNext,
                 modifier = modifier
@@ -233,19 +280,11 @@ fun CosmicProfileBuildingScreen(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            if (isDark) {
-                                listOf(
-                                    Color(0xFF07050E),
-                                    Color(0xFF0F0B1E),
-                                    Color(0xFF080612)
-                                )
-                            } else {
-                                listOf(
-                                    Color(0xFFFAF7F2),
-                                    Color(0xFFF3ECE0),
-                                    Color(0xFFFAF7F2)
-                                )
-                            }
+                            listOf(
+                                OrbitaraTheme.colors.canvas,
+                                OrbitaraTheme.colors.card,
+                                OrbitaraTheme.colors.canvas
+                            )
                         )
                     )
                     .statusBarsPadding()
@@ -271,7 +310,7 @@ fun CosmicProfileBuildingScreen(
 
                     // ── Primary Haute-Couture Title ──
                     Text(
-                        text = "Placing your lights.",
+                        text = "Drawing your chart…",
                         fontFamily = OrbitaraSerifFamily,
                         fontSize = 36.sp,
                         fontWeight = FontWeight.Normal,
@@ -306,7 +345,30 @@ fun CosmicProfileBuildingScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
 
-                    Spacer(modifier = Modifier.height(44.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    // ── Live step line: the real work, as it happens ──
+                    AnimatedContent(
+                        targetState = stepLine,
+                        transitionSpec = {
+                            (fadeIn(tween(280)) + slideInVertically(tween(280)) { it / 2 }) togetherWith
+                                (fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 2 })
+                        },
+                        label = "chart_step_line",
+                    ) { line ->
+                        Text(
+                            text = line,
+                            fontFamily = OrbitaraSansFamily,
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp,
+                            color = LabelSecondary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(26.dp))
 
                     // ── 3 Illuminated Lumina Badges (Sun · Moon · Rising) ──
                     Row(
@@ -766,3 +828,16 @@ private fun LivingEngravedAstrolabe(
     }
 }
 
+
+/** The closing line of the casting sequence: the chart is done, and it knows what they came for. */
+private fun focusReadyLine(coreFocus: String): String {
+    val f = coreFocus.lowercase()
+    return when {
+        f.contains("love") -> "Your chart is ready. Let's look at love first."
+        f.contains("money") -> "Your chart is ready. Let's look at money first."
+        f.contains("work") -> "Your chart is ready. Let's look at your work first."
+        f.contains("life path") -> "Your chart is ready. Let's find your path."
+        f.contains("mind") -> "Your chart is ready. Let's find you some calm."
+        else -> "Your chart is ready."
+    }
+}

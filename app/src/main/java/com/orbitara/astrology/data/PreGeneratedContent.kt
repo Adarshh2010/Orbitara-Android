@@ -81,123 +81,13 @@ object PreGeneratedContent {
 
     private val luckyColors = listOf("Radiant Gold", "Sage Green", "Warm Saffron", "Pearl White", "Indigo Blue", "Rose Quartz", "Sunset Amber", "Emerald Green", "Celestial Cobalt", "Terracotta Gold", "Silver Quartz", "Deep Amethyst")
 
-    // Headlines rotate deterministically every day so no sign ever sees the same headline two days in a row
-    private val headlinesBySign = mapOf(
-        "Aries" to listOf(
-            "Strategic Initiative & Purposeful Timing",
-            "Bold Breakthroughs & Financial Clarity",
-            "Decisive Action in Career & Partnerships",
-            "Vital Energy & Pioneering Momentum",
-            "Clear Boundaries & Disciplined Focus",
-            "Courageous Dialogue & Creative Direction",
-            "Balanced Strength & Grounded Ambition"
-        ),
-        "Taurus" to listOf(
-            "Grounded Abundance & Enduring Clarity",
-            "Financial Steadiness & Creative Value",
-            "Patient Mastery & Trust in Process",
-            "Sensory Harmony & Relationship Warmth",
-            "Solid Foundations & Practical Strides",
-            "Unwavering Resilience in Decision-Making",
-            "Rewarding Milestones & Calm Confidence"
-        ),
-        "Gemini" to listOf(
-            "Fresh Perspectives & Eloquent Connections",
-            "Strategic Networking & Idea Synthesis",
-            "Focused Curiosity & Swift Resolutions",
-            "Clever Problem-Solving & Social Grace",
-            "Creative Agility & Clear Agreements",
-            "Sharp Mental Discernment & Fresh Openings",
-            "Informed Choices & Adaptable Energy"
-        ),
-        "Cancer" to listOf(
-            "Intuitive Flow & Emotional Equilibrium",
-            "Domestic Harmony & Inner Authority",
-            "Heart-Centered Clarity & Protected Peace",
-            "Subtle Wisdom & Reassuring Support",
-            "Sanctuary Focus & Authentic Boundaries",
-            "Nurturing Strength & Relational Depth",
-            "Calm Certainty & Grounded Intuition"
-        ),
-        "Leo" to listOf(
-            "Radiant Authority & Creative Spark",
-            "Heart-Centered Leadership & Generous Warmth",
-            "Authentic Visibility & Purposeful Projects",
-            "Noble Confidence & Loyal Alliances",
-            "Dynamic Self-Expression & Inspiring Flow",
-            "Courageous Generosity & Lasting Respect",
-            "Sovereign Poise & Focused Ambition"
-        ),
-        "Virgo" to listOf(
-            "Organized Purpose & Meticulous Refinement",
-            "Mindful Precision & Efficient Order",
-            "Practical Wisdom & Steady Backlog Relief",
-            "Holistic Vitality & Discriminating Focus",
-            "Constructive Systems & Relaxed Mastery",
-            "Methodical Clarity & Professional Order",
-            "Grounding Discipline & Gentle Perspective"
-        ),
-        "Libra" to listOf(
-            "Harmonious Dialogue & Graceful Balance",
-            "Strategic Collaboration & Fair Resolutions",
-            "Aesthetic Alignment & Relational Truth",
-            "Diplomatic Precision & Internal Peace",
-            "Equitable Agreements & Creative Grace",
-            "Harmonic Equilibrium & Decisive Poise",
-            "Elevated Partnerships & Mutual Clarity"
-        ),
-        "Scorpio" to listOf(
-            "Deep Breakthroughs & Unwavering Focus",
-            "Transformative Insight & Rebirth Energy",
-            "Strategic Discretion & Resilient Power",
-            "Psychological Mastery & Trust in Truth",
-            "Quiet Authority & Invulnerable Focus",
-            "Profound Intuition & Eliminating Noise",
-            "Sustained Momentum & Piercing Clarity"
-        ),
-        "Sagittarius" to listOf(
-            "Expansive Horizons & Purposeful Optimism",
-            "Philosophical Courage & Learning Strides",
-            "Fearless Vision & Pragmatic Exploration",
-            "Joyful Discovery & Broadened Perspective",
-            "Honest Direction & Inspiring Guidance",
-            "Spiritual Clarity & Intellectual Adventure",
-            "Boundless Energy & Anchored Principles"
-        ),
-        "Capricorn" to listOf(
-            "Disciplined Mastery & Tangible Milestones",
-            "Strategic Endurance & Architectural Focus",
-            "Executive Authority & Measured Ambition",
-            "Long-Term Security & Structural Order",
-            "Patience Rewarded & Concrete Achievements",
-            "Steadfast Leadership & Uncompromising Quality",
-            "Climbing High & Anchoring Foundations"
-        ),
-        "Aquarius" to listOf(
-            "Innovative Vision & Collaborative Insight",
-            "Original Solutions & Progressive Flow",
-            "Humane Ideals & Unconventional Clarity",
-            "Intellectual Liberation & Group Harmony",
-            "Future-Focused Strategy & Authentic Voice",
-            "Creative Autonomy & Collective Elevation",
-            "Visionary Precision & Electrifying Insight"
-        ),
-        "Pisces" to listOf(
-            "Intuitive Clarity & Creative Inspiration",
-            "Empathetic Depth & Peaceful Boundaries",
-            "Imaginative Flow & Grounded Compassion",
-            "Subtle Transits & Elevated Awareness",
-            "Gentle Certainty & Spiritual Recharge",
-            "Artistic Resonance & Heart-Level Truth",
-            "Serene Alignment & Luminous Inner Peace"
-        )
-    )
-
-    fun defaultHeadlineForSign(sign: String?, date: java.time.LocalDate = java.time.LocalDate.now()): String {
-        val list = headlinesBySign[sign] ?: return "Cosmic Alignment & Clarity"
-        val idx = kotlin.math.abs((date.dayOfYear + (sign?.hashCode() ?: 0)) % list.size)
-        return list[idx]
-    }
+    /**
+     * Offline headline: a concrete situation and timing built from the day's Moon (see
+     * [HeadlineGuard]). The old list here was mood poetry ("Serene Alignment & Luminous Inner
+     * Peace") that named nothing a reader could act on.
+     */
+    fun defaultHeadlineForSign(sign: String?, date: java.time.LocalDate = java.time.LocalDate.now()): String =
+        HeadlineGuard.concreteFallback(sign, date)
 
     fun dailyHoroscope(
         userProfile: UserProfile,

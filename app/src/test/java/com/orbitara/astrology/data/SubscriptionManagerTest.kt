@@ -253,8 +253,8 @@ class SubscriptionManagerTest {
      * no allowance left to keep in step.
      *
      * What now has to agree across the wire is the fair-use ceiling, and the consequence of
-     * drift is worse than a wrong number on a card. The app says "unlimited" next to this
-     * figure. If the server enforces a lower one, a subscriber is refused at a point the app
+     * drift is worse than a wrong number on a card. The app says "Up to 15 personal questions a
+     * day". If the server enforces a lower one, a subscriber is refused at a point the app
      * told them they would not be — the app would be advertising a limit it does not honour.
      *
      * A JVM unit test cannot read the Node constant, so it pins the client side and names the
@@ -268,7 +268,7 @@ class SubscriptionManagerTest {
         assertEquals(
             "PREMIUM_FAIR_USE_DAILY_QUESTIONS must match PRO_DAILY_QUESTION_CAP " +
                 "in backend/functions/src/pricing.js",
-            30,
+            15,
             SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS,
         )
     }

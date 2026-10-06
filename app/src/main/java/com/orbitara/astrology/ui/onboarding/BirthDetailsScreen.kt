@@ -135,7 +135,7 @@ fun BirthDetailsScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "When did you arrive?",
+                        text = "Tell us about you",
                         fontFamily = OrbitaraSerifFamily,
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Normal,
@@ -144,7 +144,7 @@ fun BirthDetailsScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Your chart is drawn from the sky above your first breath.",
+                        text = "Your name, who you are and the day you arrived.",
                         fontFamily = OrbitaraSerifFamily,
                         fontSize = 16.sp,
                         color = LabelSecondary,
@@ -172,13 +172,13 @@ fun BirthDetailsScreen(
                         CosmicTextField(
                             value = firstName,
                             onValueChange = { firstName = it },
-                            label = "First Name",
+                            label = "First name",
                             modifier = Modifier.weight(1f)
                         )
                         CosmicTextField(
                             value = lastName,
                             onValueChange = { lastName = it },
-                            label = "Last Name",
+                            label = "Last name (optional)",
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -200,13 +200,21 @@ fun BirthDetailsScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Gender Identity Selector (powers personalized inquiry questions)
+                    // Required. Readings, starter questions and timing advice are written differently
+                    // for a 24-year-old woman and a 40-year-old man; without it every answer has to
+                    // hedge. Three honest options, no "prefer not to say" escape hatch.
+                    Text(
+                        text = "I am",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = LabelSecondary,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf("Female", "Male", "Rather not say").forEach { option ->
+                        GENDER_OPTIONS.forEach { (option, label) ->
                             val isSelected = selectedGender.equals(option, ignoreCase = true)
                             Box(
                                 modifier = Modifier
@@ -221,18 +229,16 @@ fun BirthDetailsScreen(
                                         if (isSelected) AccentGold else SeparatorColor,
                                         RoundedCornerShape(12.dp)
                                     )
-                                    .clickable {
-                                        selectedGender = if (isSelected) "" else option
-                                    }
-                                    .padding(vertical = 12.dp),
+                                    .clickable { selectedGender = option }
+                                    .padding(vertical = 14.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = option,
+                                    text = label,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (isSelected) AccentGold else LabelSecondary,
-                                    fontSize = 12.5.sp,
+                                    color = if (isSelected) LabelPrimary else LabelSecondary,
+                                    fontSize = 14.sp,
                                     maxLines = 1,
                                 )
                             }
@@ -320,8 +326,8 @@ fun BirthDetailsScreen(
                         Brush.verticalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                (if (isDark) SystemDarkBackground else Color(0xFFFAF7F2)).copy(alpha = 0.88f),
-                                if (isDark) SystemDarkBackground else Color(0xFFFAF7F2),
+                                OrbitaraTheme.colors.canvas.copy(alpha = 0.88f),
+                                OrbitaraTheme.colors.canvas,
                             )
                         )
                     )
@@ -336,7 +342,7 @@ fun BirthDetailsScreen(
                         onDetailsCollected(fullName, selectedDay, selectedMonth, selectedYear, selectedGender, "", "")
                         onNext()
                     },
-                    enabled = zodiacSign != null && firstName.isNotBlank() && lastName.isNotBlank() && selectedYear.isNotBlank() && isValidCalendarDate(selectedDay, selectedMonth, selectedYear.toIntOrNull()),
+                    enabled = zodiacSign != null && firstName.isNotBlank() && selectedGender in GENDER_VALUES && selectedYear.isNotBlank() && isValidCalendarDate(selectedDay, selectedMonth, selectedYear.toIntOrNull()),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -476,6 +482,10 @@ private fun CosmicDropdown(
     }
 }
 
+/** Stored value to label. Values stay "Female"/"Male" so existing profiles keep working. */
+private val GENDER_OPTIONS = listOf("Female" to "Woman", "Male" to "Man", "Non-binary" to "Non-binary")
+private val GENDER_VALUES = GENDER_OPTIONS.map { it.first }.toSet()
+
 private fun zodiacTease(signName: String): String = when (signName.lowercase()) {
     "aries" -> "Bold, fiercely loyal, and completely incapable of waiting for a reply."
     "taurus" -> "Warm-hearted, deeply loyal, refuses to move when cozy, and secretly right about everything."
@@ -489,7 +499,7 @@ private fun zodiacTease(signName: String): String = when (signName.lowercase()) 
     "capricorn" -> "Incredibly capable, secretly sentimental, carries everyone's weight, and needs to unclench your jaw."
     "aquarius" -> "Original thinker, delightfully eccentric, cares deeply about humanity, but takes 3 days to text back."
     "pisces" -> "Poetic soul, dangerously empathetic, lives half in this world and half in your dreams."
-    else -> "A rare, captivating cosmic soul... let's see what the stars hold."
+    else -> "Let's see what your chart says."
 }
 
 private fun getArchetypeForSign(signName: String): String = when (signName.lowercase()) {

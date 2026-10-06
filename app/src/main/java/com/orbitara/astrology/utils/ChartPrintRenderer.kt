@@ -187,7 +187,7 @@ object ChartPrintRenderer {
      */
     fun exportPdf(context: Context, spec: PosterSpec, reading: NatalReading? = null): File? {
         val document = PdfDocument()
-        return try {
+        return (try {
             val info = PdfDocument.PageInfo
                 .Builder(spec.size.widthPt, spec.size.heightPt, 1)
                 .create()
@@ -221,11 +221,15 @@ object ChartPrintRenderer {
             val file = File(dir, "orbitara-natal-chart-${spec.size.name.lowercase()}.pdf")
             FileOutputStream(file).use { document.writeTo(it) }
             file
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             android.util.Log.e("ChartPrintRenderer", "PDF export failed for ${spec.size.name}", e)
             null
         } finally {
             document.close()
+        }).let { file ->
+            // A reading that throws while it is laid out or drawn must never cost the buyer the
+            // chart itself: retry with the poster alone rather than failing the whole download.
+            file ?: if (reading != null) exportPdf(context, spec, null) else null
         }
     }
 
@@ -372,7 +376,7 @@ object ChartPrintRenderer {
 
         val label = Paint().apply {
             color = stock.subtle
-            textSize = h * 0.0115f
+            textSize = h * 0.0130f
             textAlign = Paint.Align.CENTER
             typeface = DisplayBold
             letterSpacing = 0.30f
@@ -421,7 +425,7 @@ object ChartPrintRenderer {
         if (!spec.hasExactBirthTime) {
             val caption = Paint().apply {
                 color = stock.subtle
-                textSize = h * 0.0100f
+                textSize = h * 0.0115f
                 textAlign = Paint.Align.CENTER
                 typeface = Display
                 letterSpacing = 0.14f
@@ -448,7 +452,7 @@ object ChartPrintRenderer {
 
         val record = Paint().apply {
             color = stock.ink
-            textSize = h * 0.0165f
+            textSize = h * 0.0180f
             textAlign = Paint.Align.CENTER
             typeface = Display
             isAntiAlias = true
@@ -462,7 +466,7 @@ object ChartPrintRenderer {
         if (place.isNotBlank()) {
             val placePaint = Paint().apply {
                 color = stock.subtle
-                textSize = h * 0.0150f
+                textSize = h * 0.0160f
                 textAlign = Paint.Align.CENTER
                 typeface = Display
                 isAntiAlias = true
@@ -477,7 +481,7 @@ object ChartPrintRenderer {
         if (coordinates != null) {
             val coordPaint = Paint().apply {
                 color = stock.subtle
-                textSize = h * 0.0115f
+                textSize = h * 0.0125f
                 textAlign = Paint.Align.CENTER
                 typeface = Display
                 letterSpacing = 0.10f

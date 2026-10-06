@@ -30,6 +30,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.QuestionAnswer
+import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,7 +69,6 @@ import com.orbitara.astrology.ui.components.GoldenButton
 import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
-import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * The moment after a successful subscription purchase.
@@ -174,7 +180,7 @@ fun ProWelcomeScreen(
                     )
                 }
                 Icon(
-                    imageVector = OrbitaraIcons.Check,
+                    imageVector = Icons.Rounded.Check,
                     contentDescription = null,
                     tint = StardustGold,
                     modifier = Modifier
@@ -226,22 +232,22 @@ fun ProWelcomeScreen(
             // feel like it landed.
             val unlocked = listOf(
                 Triple(
-                    OrbitaraIcons.Activity,
+                    Icons.Rounded.Insights,
                     "Your full natal chart",
                     "Every placement, house and nakshatra, computed from your exact birth time",
                 ),
                 Triple(
-                    OrbitaraIcons.Clock,
+                    Icons.Rounded.Schedule,
                     "Deeper daily readings",
                     "Read against your own chart and today's transits, not your sun sign",
                 ),
                 Triple(
-                    OrbitaraIcons.Headphones,
+                    Icons.Rounded.SelfImprovement,
                     "Orbitara Wellness",
                     "Premium Sound Sanctuary and Orba relaxation tools",
                 ),
                 Triple(
-                    OrbitaraIcons.Document,
+                    Icons.Rounded.PictureAsPdf,
                     "Chart export",
                     "Save and print your kundali whenever you want it",
                 ),

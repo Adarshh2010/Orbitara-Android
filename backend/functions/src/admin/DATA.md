@@ -1,0 +1,56 @@
+# Control Center — Firestore data written by the backend
+
+All collections below are server-only (Admin SDK). Firestore rules must deny client read/write
+(add explicit `match` blocks with `allow read, write: if false;`). Docs with `expireAt` (Timestamp)
+are cleaned by a Firestore TTL policy on that field (document in the deploy notes).
+
+Owner of each writer in parentheses. Readers may be anyone.
+
+## Telemetry (A1 — src/telemetry/)
+- `ops_minute/{YYYYMMDDHHmm}` (UTC minute): `{ minute: "YYYY-MM-DDTHH:mm", requests, errors5xx, errors4xx, latencySumMs, latencyCount,
+  latencyBuckets: { "lt100","lt300","lt1000","lt3000","lt8000","gte8000" }, routes: { "<method path>": { n, e } }, expireAt (+14d) }`
+  Written by an in-memory per-instance aggregator flushed with FieldValue.increment at most every 20 s (and never per request).
+- `ops_errors/{autoId}`: `{ at (Timestamp), atMs, route, status, message (≤300, no PII), expireAt (+14d) }` for 5xx and unhandled errors.
+- `ai_calls/{autoId}`: `{ at, atMs, dateId: "YYYY-MM-DD", hourId: "YYYY-MM-DDTHH", feature, model, provider, ok, error?, latencyMs, inputTokens, outputTokens, costUsd,
+  fallback: bool, promptVersion, uidHash (sha256(uid) first 16 hex), category?, label?, tokensMeasured, expireAt (+30d) }`
+- `ai_daily/{YYYY-MM-DD}`: increments `{ requests, failures, latencySumMs, costUsd, tokensIn, tokensOut, fallbacks, models: { "<model>": { n, f, cost, lat } }, features: { "<feature>": { n, f, cost } }, hours: { "HH": { n, f, lat, cost } } }` (model map keys are sanitised; the real id is in `name`)
+- `prompt_versions/{feature}__{version}`: `{ feature, version, firstSeenAt, firstSeenAtMs }` (version = `<feature>@<sha256(prompt text)[0:8]>`, src/telemetry/promptVersions.js) (written once when a version is first used)
+- `analytics_daily/{YYYY-MM-DD}`: `{ dau, newUsers, events: { "<name>": n }, funnel: { "<step>": users }, dims: { "<dim>": { "<value>": { "<step>": users } } } }`
+- `cohorts/{signupDate}`: `{ size, d1, d3, d7, d30 }` (unique users active on that day offset). Dimension value keys in `dims` are percent-encoded (`1.4.2` → `1%2E4%2E2`). A user counts as new (newUsers, cohort size) only when first seen within 48 h of signup; users/{uid}.cohortCounted marks cohort members
+- users/{uid} fields added (server-written): `signupAt (Timestamp), lastActiveAt (Timestamp), country, appVersion, appVersionCode, platform, device, source,
+  funnel: { "<step>": firstAtMs }, featureCounts: { "<feature>": n }, featureLastAt: { "<feature>": ms }, notifStats: { received, opened }, activeDays: { "YYYY-MM-DD": true } (bounded: last 40 dates only), signupAtSource: "auth"|"first_seen", cohortCounted`
+- `users/{uid}/events/{autoId}`: last events for the support timeline `{ at, atMs, name, props (small), expireAt (+90d) }`
+- Funnel step keys: install, first_open, signup, birth_profile, chart_viewed, first_insight, ask, tarot, compatibility, journal, daily_card, paywall_viewed, checkout_started, purchase, pro
+
+## Payments (A2)
+- `payment_events/{revenuecatEventId}` (from the RevenueCat webhook, idempotent): `{ at, atMs, dateId, type (RC event type), uid, productId, period?, store, environment,
+  transactionId, originalTransactionId, amount (price_in_purchased_currency), currency, amountUsd (price), status: "completed"|"refunded"|"failed"|"cancelled"|"expired"|"trial"|"renewal"|"pending",
+  isTrial, cancelReason?, expirationAtMs? }`
+- `revenue_daily/{YYYY-MM-DD}`: `{ grossUsd, refundsUsd, purchases, refunds, failed, newSubscriptions, renewals, trials, cancellations, byProduct: { "<productId>": { usd, n } } }`
+- `subscriptions/{uid}`: latest known subscription state `{ uid, productId, period: "weekly"|"monthly"|"yearly", status: "active"|"trial"|"cancelled"|"expired"|"billing_issue", startedAtMs, expiresAtMs, willRenew, updatedAtMs }`
+- users/{uid}.manualGrants: `[{ id, grant, by, reason, at, expiresAt|null, revokedAt|null }]`
+- `manual_grants/{grantId}`: server-only mirror of each grant `{ id, uid, grant, by, reason, at, atMs, expiresAt, expiresAtMs, active, previous, revokedAt?, revokedBy?, expired? }`
+  (looked up by the revoke route; queried by the 10-minute expiry sweep `adminMaintenance`)
+- users/{uid} account status (server-only): `status: "blocked"|"deleted"` (absent = active), `blockedReason, blockedBy, blockedAtMs`,
+  `deletedAt, deletedAtMs, hardDeleteAfter, hardDeleteAfterMs` (soft delete +30 days; purge via POST /data/purge-deleted-users)
+
+## Reports (A2)
+- `report_jobs/{jobId}`: `{ id, uid, type, status, createdAt, createdAtMs, updatedAtMs, startedAtMs, finishedAtMs, paid, generationMs, delivery, model, promptVersion, engineVersion,
+  costUsd, attempts, error?, request (sanitized summary to allow retry, no birth PII beyond what the route already stored), logs: [{ atMs, level, message }] (≤50) }`
+  plus `reportId` (`full:|preview:|writing:` + report id), `stuck`, `retryRequested`, `queuedAtMs`, `deliveredAtMs`. Job id = sha256(type|uid|reportId) so repeat attempts share one job. Stuck sweep: `adminMaintenance` every 10 min.
+
+## Security (A2)
+- `admin_users/{email}`: `{ email, role, permissions?, active, addedBy, addedAt, lastLoginAt }`
+- `admin_sessions/{uid}__{hash(ip+ua)}`: `{ uid, email, ip, userAgent, startedAtMs, lastSeenAtMs }`
+- `admin_audit/{id}` (src/admin/audit.js)
+- `admin_keys/{name}`: `{ name, lastRotatedAt, rotatedBy }`
+
+## Config, content, notifications (B)
+- `remote_config/app`, `remote_config/flags`, `remote_config/paywall` (+ `history` subcollection of prior versions)
+- `content/{id}` (+ `content/{id}/versions/{n}`)
+- `notification_templates/{id}`, `notification_campaigns/{id}`, `notification_deliveries/{campaignId}__{uid}` `{ campaignId, uid, sentAtMs, delivered, opened, clicked, converted }`
+- `engine_tests/{id}`
+- `paywall_experiment_stats/{expId}`: flat counters `v_{variant}_views|purchases|revenueUsd` (+ `seen/{uid}__views|purchases` unique-user markers)
+- Deliveries also carry `runId, status: "pending"|"sent"|"failed", error, sendCount, templateId, {flag}AtMs`; campaign counters are flat `s_targeted|sent|failed|delivered|opened|clicked|converted|skippedQuietHours|skippedFrequencyCap|noToken`
+- users/{uid} fields: `lastCampaignAtMs` (frequency cap), `lastOpenedCampaign: { id, atMs }` (conversion attribution); read: `fcmToken` (cleared when invalid), `tzOffsetMinutes` (quiet hours; minutes east of UTC; nobody writes it yet — the app's x-timezone-offset header is the natural source)
+- Scheduler: `controlCenterScheduler` (index.js, every 5 min) publishes due content and dispatches campaigns

@@ -119,6 +119,10 @@ sealed class Block {
             val r = theme.spaceXs * 0.9f
             val dot = theme.fillPaint(theme.accentPrimary)
             val cx = x + width / 2f
+            if (theme.romance) {
+                drawHeart(canvas, cx, y, r * 2.6f, dot)
+                return
+            }
             val path = Path().apply {
                 moveTo(cx, y - r); lineTo(cx + r * 0.72f, y); lineTo(cx, y + r); lineTo(cx - r * 0.72f, y); close()
             }

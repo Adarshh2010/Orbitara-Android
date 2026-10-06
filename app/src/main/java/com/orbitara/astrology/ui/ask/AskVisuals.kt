@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.ask
 
+import com.orbitara.astrology.data.AstrologerPersona
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -593,11 +594,14 @@ internal fun AskAnswerBeat(
     LaunchedEffect(Unit) {
         appear.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
     }
-    val bodyStyle = AskSerif.copy(fontSize = 18.5.sp, lineHeight = 28.sp)
+    // Calm reading type: a touch smaller than before with more leading, so a long answer
+    // reads like a page rather than a wall.
+    val bodyStyle = AskSerif.copy(fontSize = 17.5.sp, lineHeight = 29.sp, letterSpacing = 0.05.sp)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .padding(horizontal = 4.dp)
             .graphicsLayer {
                 alpha = appear.value
                 translationY = (1f - appear.value) * 14.dp.toPx()
@@ -605,52 +609,47 @@ internal fun AskAnswerBeat(
     ) {
         if (isFirstBeat) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OrbitMark(size = 20.dp, spinning = typing, color = a.gold)
-                Spacer(Modifier.width(9.dp))
-                Text(text = "ORBITARA ASTROLOGER", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+                OrbitMark(size = 14.dp, spinning = typing, color = a.gold)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = AstrologerPersona.SPEAKER_LABEL,
+                    style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp),
+                    color = a.inkSecondary,
+                )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
         }
-        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-            // The gold rail grows with the reading.
-            Box(
-                modifier = Modifier
-                    .padding(top = 6.dp, bottom = 4.dp, end = 14.dp)
-                    .width(1.5.dp)
-                    .fillMaxHeight()
-                    .background(
-                        Brush.verticalGradient(listOf(a.gold.copy(alpha = 0.75f), a.gold.copy(alpha = 0.05f))),
-                    ),
-            )
-            Box(modifier = Modifier.weight(1f)) {
-                Crossfade(
-                    targetState = typing,
-                    animationSpec = tween(motion.duration(420)),
-                    label = "beat_settle_$id",
-                ) { isTyping ->
-                    if (isTyping) {
-                        TypewriterText(
-                            text = text,
-                            style = bodyStyle,
+        Crossfade(
+            targetState = typing,
+            animationSpec = tween(motion.duration(420)),
+            label = "beat_settle_$id",
+        ) { isTyping ->
+            if (isTyping) {
+                TypewriterText(
+                    text = text,
+                    style = bodyStyle,
+                    color = a.ink,
+                    onCompleted = onTypingDone,
+                )
+            } else {
+                val split = if (isFirstBeat) remember(text) { verdictSplit(text) } else null
+                if (split != null) {
+                    Column {
+                        Text(
+                            text = split.first,
+                            style = AskSerif.copy(
+                                fontSize = 22.sp,
+                                lineHeight = 30.sp,
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = (-0.1).sp,
+                            ),
                             color = a.ink,
-                            onCompleted = onTypingDone,
                         )
-                    } else {
-                        val split = if (isFirstBeat) remember(text) { verdictSplit(text) } else null
-                        if (split != null) {
-                            Column {
-                                Text(
-                                    text = split.first,
-                                    style = AskSerif.copy(fontSize = 23.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium),
-                                    color = a.ink,
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                Text(text = split.second, style = bodyStyle, color = a.ink)
-                            }
-                        } else {
-                            Text(text = text, style = bodyStyle, color = a.ink)
-                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text(text = split.second, style = bodyStyle, color = a.ink)
                     }
+                } else {
+                    Text(text = text, style = bodyStyle, color = a.ink)
                 }
             }
         }

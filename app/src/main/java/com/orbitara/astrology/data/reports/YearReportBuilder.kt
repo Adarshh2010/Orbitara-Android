@@ -114,7 +114,8 @@ object YearReportBuilder {
         )
 
         // ── 6–17. Months ─────────────────────────────────────────────────────
-        for (m in facts.months) sections += monthSection(facts, m, prose?.months?.getOrNull(m.month - 1))
+        val repeated = repeatedMonthLines(prose)
+        for (m in facts.months) sections += monthSection(facts, m, prose?.months?.getOrNull(m.month - 1), repeated)
 
         // ── 18–21. Life areas ────────────────────────────────────────────────
         val areas = listOf(
@@ -166,8 +167,7 @@ object YearReportBuilder {
             title = "A letter for your year",
             startsOnNewPage = true,
             plate = "pegasus",
-            blocks = letter.split("\n\n").filter { it.isNotBlank() }.map { Block.Paragraph(it.trim()) } +
-                Block.PullQuote("You were never waiting for the right year. You were waiting to meet this one as yourself."),
+            blocks = letter.split("\n\n").filter { it.isNotBlank() }.map { Block.Paragraph(it.trim()) },
             importance = ReportDocument.Section.Importance.STANDARD,
         )
 
@@ -212,57 +212,81 @@ object YearReportBuilder {
 
     // ── Month page ───────────────────────────────────────────────────────────
 
-    private fun monthSection(facts: YearFacts, m: MonthFacts, p: YearMonthProse?): ReportDocument.Section {
+    private fun monthSection(
+        facts: YearFacts,
+        m: MonthFacts,
+        p: YearMonthProse?,
+        repeated: Set<String>,
+    ): ReportDocument.Section {
         val name = monthName(m.month)
         val plate = m.sunSigns.firstOrNull()?.lowercase()
         val subtitle = m.newMoon?.let { "New Moon in ${it.sign}, in your ${ordinal(it.house)} house of ${houseShort(it.house)}" }
 
+        // Written lines are used only when they belong to this month. A line that recurs
+        // word for word in another month says nothing about either, so it is dropped and the
+        // month's own calculated line (or nothing) takes its place.
+        fun own(text: String?): String? = text?.trim()?.ifBlank { null }?.takeUnless { it in repeated }
+
         return ReportDocument.Section(
             id = "month-${"%02d".format(m.month)}",
             eyebrow = "$name 2027",
-            title = p?.title?.ifBlank { null } ?: templateMonthTitle(m),
+            title = own(p?.title) ?: templateMonthTitle(m),
             subtitle = subtitle,
             startsOnNewPage = true,
             plate = plate,
             blocks = buildList {
-                val feel = p?.feel?.ifBlank { null } ?: templateMonthFeel(facts, m)
+                val feel = own(p?.feel) ?: templateMonthFeel(m)
                 feel.split("\n\n").filter { it.isNotBlank() }.forEachIndexed { i, para ->
                     add(Block.Paragraph(para.trim(), lead = i == 0))
                 }
-                add(Block.DefinitionList(listOf(
-                    "Love" to (p?.love?.ifBlank { null } ?: templateArea4(m, "love")),
-                    "Work" to (p?.work?.ifBlank { null } ?: templateArea4(m, "work")),
-                    "Money" to (p?.money?.ifBlank { null } ?: templateArea4(m, "money")),
-                    "Wellbeing" to (p?.wellbeing?.ifBlank { null } ?: templateArea4(m, "wellbeing")),
-                ), marker = false))
+                val areas = listOf("love" to "Love", "work" to "Work", "money" to "Money", "wellbeing" to "Wellbeing")
+                    .mapNotNull { (id, label) ->
+                        val written = when (id) {
+                            "love" -> p?.love
+                            "work" -> p?.work
+                            "money" -> p?.money
+                            else -> p?.wellbeing
+                        }
+                        (own(written) ?: templateArea4(m, id))?.let { label to it }
+                    }
+                if (areas.isNotEmpty()) add(Block.DefinitionList(areas, marker = false))
                 if (m.bestDays.isNotEmpty()) {
                     add(Block.SubHeading("Your best days"))
                     add(Block.DataTable(header = null, rows = m.bestDays.map { day(it.date) to it.label }))
-                    (p?.bestDaysNote?.ifBlank { null } ?: "Use these for the things you want to go well: first conversations, asks, starts.")
-                        .let { add(Block.Paragraph(it, italic = true)) }
+                    own(p?.bestDaysNote)?.let { add(Block.Paragraph(it, italic = true)) }
                 }
                 if (m.careDays.isNotEmpty()) {
                     add(Block.SubHeading("Go gently on"))
                     add(Block.DataTable(header = null, rows = m.careDays.map { day(it.date) to it.label }))
-                    (p?.careDaysNote?.ifBlank { null } ?: "Nothing goes wrong on these days by itself. Leave extra time, check details twice, and don't force decisions.")
-                        .let { add(Block.Paragraph(it, italic = true)) }
+                    own(p?.careDaysNote)?.let { add(Block.Paragraph(it, italic = true)) }
                 }
-                add(Block.Callout(
-                    eyebrow = "This month",
-                    title = "One thing to do",
-                    body = p?.doThis?.ifBlank { null } ?: templateDoThis(m),
-                ))
+                (own(p?.doThis) ?: templateDoThis(m))?.let {
+                    add(Block.Callout(eyebrow = "This month", title = "One thing to do", body = it))
+                }
                 if (m.retrogradesActive.isNotEmpty()) {
                     add(Block.Paragraph(
-                        "In the background: " + m.retrogradesActive.joinToString("; ") { "${it.planet} retrograde in ${it.sign}" } +
-                            ". Good for revisiting, less good for brand-new commitments.",
+                        "In the background: " + m.retrogradesActive.joinToString("; ") { r ->
+                            "${r.planet} retrograde in ${r.sign} (${range(r.from, r.to)}), so ${retroAdvice(r.planet)}"
+                        } + ".",
                         italic = true,
                     ))
                 }
-                add(Block.PullQuote(p?.line?.ifBlank { null } ?: templateLine(m)))
+                own(p?.line)?.let { add(Block.PullQuote(it)) }
             },
             importance = ReportDocument.Section.Importance.CORE,
         )
+    }
+
+    /** Every written month line that appears in more than one month. */
+    private fun repeatedMonthLines(prose: YearProse?): Set<String> {
+        val months = prose?.months.orEmpty()
+        val all = months.flatMap { p ->
+            listOf(p.title, p.feel, p.love, p.work, p.money, p.wellbeing, p.bestDaysNote, p.careDaysNote, p.doThis, p.line)
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+        }
+        return all.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
     }
 
     // ── Calculated summaries ─────────────────────────────────────────────────
@@ -373,43 +397,87 @@ object YearReportBuilder {
         }
     }
 
-    private fun templateMonthFeel(f: YearFacts, m: MonthFacts): String {
+    /**
+     * The month's opening, built only from that month's lunations, its strongest personal
+     * transits and the sky events that fall in it. Nothing here is the same in two months
+     * unless the sky is.
+     */
+    private fun templateMonthFeel(m: MonthFacts): String {
         val nm = m.newMoon?.let {
-            "The New Moon in ${it.sign} lands in your ${ordinal(it.house)} house, so this month's fresh start is about " +
-                "${houseLong(it.house)}. Begin something small there early in the month."
-        } ?: "This month has no New Moon of its own, so carry forward what you started last month."
+            "The New Moon on ${day(it.date)} in ${it.sign} lands in your ${ordinal(it.house)} house, so this month's " +
+                "fresh start is about ${houseLong(it.house)}."
+        }
         val fm = m.fullMoon?.let {
-            " The Full Moon in ${it.sign} brings ${houseShort(it.house)} to a head: something there becomes clear, finished or ready to celebrate."
-        } ?: ""
-        val tone = when {
-            m.careDays.size > m.bestDays.size -> "Pace yourself. This is a month for doing fewer things properly."
-            else -> "The sky is on your side more often than not this month."
+            "The Full Moon on ${day(it.date)} in ${it.sign} brings ${houseShort(it.house)} to a head: something there " +
+                "becomes clear, finished or ready to celebrate."
         }
-        return "$nm$fm\n\n$tone"
+        val first = listOfNotNull(nm, fm).joinToString(" ").ifBlank {
+            "There is no New or Full Moon of note this month; the dates below carry it."
+        }
+        val second = buildList {
+            m.personal.sortedBy { it.date }.take(2).forEach { h ->
+                add("${day(h.date)}: ${h.label}. ${hitMeaning(h).replaceFirstChar { it.uppercase() }}.")
+            }
+            m.events.filter { it.label.contains("eclipse", true) || it.label.contains("enters", true) }
+                .take(2)
+                .forEach { add("${day(it.date)}: ${it.label}.") }
+        }.joinToString(" ")
+        return if (second.isBlank()) first else "$first\n\n$second"
     }
 
-    private fun templateArea4(m: MonthFacts, area: String): String {
-        val lit = listOfNotNull(m.newMoon?.house, m.fullMoon?.house)
-        return when (area) {
-            "love" -> if (lit.any { it in setOf(5, 7, 8) }) "Love is in focus. Say what you feel rather than waiting to be asked."
-                else "Steady rather than dramatic. Small, regular care does more than grand gestures now."
-            "work" -> if (lit.any { it in setOf(6, 10) }) "Work takes centre stage. Be visible, finish what is half-done, and ask for what you are owed."
-                else "Keep your head down on the one thing that matters most; the rest can wait."
-            "money" -> if (lit.any { it in setOf(2, 8) }) "Money needs attention. Look at the numbers once, calmly, and decide one thing."
-                else "No big moves needed. Protect what you have and avoid impulse spending."
-            else -> if (m.careDays.size >= 2) "Guard your sleep and leave gaps in your calendar. Rest is part of the plan."
-                else "Good energy for new routines: start one habit and keep it small."
+    /** One area's line for one month, or null when nothing in that month's sky bears on it. */
+    private fun templateArea4(m: MonthFacts, area: String): String? {
+        val lunations = listOfNotNull(m.newMoon, m.fullMoon)
+        val houses = when (area) {
+            "love" -> setOf(5, 7, 8)
+            "work" -> setOf(6, 10)
+            "money" -> setOf(2, 8)
+            else -> setOf(1, 6, 12)
         }
+        val lit = lunations.firstOrNull { it.house in houses }
+        val planets = when (area) {
+            "love" -> setOf("Venus")
+            "work" -> setOf("Saturn", "Mars")
+            "money" -> setOf("Jupiter", "Venus")
+            else -> setOf("Mars")
+        }
+        val hit = m.personal.firstOrNull { it.transiting in planets }
+        val retro = m.retrogradesActive.firstOrNull {
+            when (area) {
+                "love" -> it.planet == "Venus"
+                "work" -> it.planet == "Mercury"
+                "money" -> it.planet == "Venus" || it.planet == "Jupiter"
+                else -> false
+            }
+        }
+        val parts = buildList {
+            lit?.let {
+                val house = "your ${ordinal(it.house)} house of ${houseShort(it.house)}"
+                add(
+                    if (it.full) "The Full Moon on ${day(it.date)} brings $house to a head."
+                    else "The New Moon on ${day(it.date)} starts a fresh chapter in $house."
+                )
+            }
+            hit?.let { add("${day(it.date)}: ${it.label}, ${hitMeaning(it)}.") }
+            retro?.let { add("${it.planet} is retrograde in ${it.sign}, so ${retroAdvice(it.planet)}.") }
+        }
+        return parts.takeIf { it.isNotEmpty() }?.joinToString(" ")
     }
 
-    private fun templateDoThis(m: MonthFacts): String =
-        m.newMoon?.let { "In the first week, write down one thing you want from ${houseShort(it.house)} this month, and take the first step before the Full Moon." }
-            ?: "Pick the one thing that would make this month feel worthwhile, and give it the first hour of your best day."
-
-    private fun templateLine(m: MonthFacts): String = when {
-        m.careDays.size > m.bestDays.size -> "Slow is not stuck. Slow is how deep things are built."
-        m.bestDays.size >= 3 -> "When the door is open, walk through it."
-        else -> "Small steps, taken on the right days, go a long way."
+    private fun templateDoThis(m: MonthFacts): String? {
+        val nm = m.newMoon
+        val fm = m.fullMoon
+        return when {
+            nm != null && fm != null && fm.date.isAfter(nm.date) ->
+                "Choose one thing you want from ${houseShort(nm.house)} at the New Moon on ${day(nm.date)}, and take " +
+                    "the first step before the Full Moon on ${day(fm.date)}."
+            nm != null -> "Choose one thing you want from ${houseShort(nm.house)} at the New Moon on ${day(nm.date)}, " +
+                "and take the first step within the week."
+            m.bestDays.isNotEmpty() -> m.bestDays.first().let {
+                "Keep ${day(it.date)} (${it.label}) for the thing you most want to go well."
+            }
+            else -> null
+        }
     }
 
     private fun templateArea(f: YearFacts, id: String): String {

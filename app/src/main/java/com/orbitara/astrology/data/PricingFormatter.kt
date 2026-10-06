@@ -1,6 +1,6 @@
 package com.orbitara.astrology.data
 
-import com.revenuecat.purchases.Package
+import com.revenuecat.purchases.models.StoreProduct
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
@@ -19,7 +19,7 @@ import java.util.Locale
  *
  * Formatting lives here, once, so a price shown to a user is always a price the store
  * quoted. The percentage arithmetic is separated from the RevenueCat types deliberately —
- * [savingPercent] is pure and unit-testable, while the [Package] overloads are thin
+ * [savingPercent] is pure and unit-testable, while the [StoreProduct] overloads are thin
  * adapters over it.
  */
 object PricingFormatter {
@@ -62,9 +62,9 @@ object PricingFormatter {
     }
 
     /** [savingPercent] over the live packages. Null until offerings load. */
-    fun savingPercent(yearly: Package?, monthly: Package?): Int? {
-        val y = yearly?.product?.price ?: return null
-        val m = monthly?.product?.price ?: return null
+    fun savingPercent(yearly: StoreProduct?, monthly: StoreProduct?): Int? {
+        val y = yearly?.price ?: return null
+        val m = monthly?.price ?: return null
         return savingPercent(y.amountMicros, y.currencyCode, m.amountMicros, m.currencyCode)
     }
 
@@ -79,8 +79,8 @@ object PricingFormatter {
      * to those would produce "₹399/month/mo", so a price that already carries one is
      * returned untouched.
      */
-    fun priceLabel(pkg: Package?, suffix: String): String? {
-        val formatted = pkg?.product?.price?.formatted ?: return null
+    fun priceLabel(pkg: StoreProduct?, suffix: String): String? {
+        val formatted = pkg?.price?.formatted ?: return null
         val alreadyPeriodic = formatted.contains("/") ||
             formatted.contains("per", ignoreCase = true)
         return if (alreadyPeriodic) formatted else formatted + suffix
@@ -94,26 +94,26 @@ object PricingFormatter {
     const val FALLBACK_COMPATIBILITY_REPORT_PRICE = "$9.99"
     const val FALLBACK_YEAR_FORECAST_PRICE = "$15.00"
 
-    fun natalChartPrice(pkg: Package?): String =
-        pkg?.product?.price?.formatted ?: FALLBACK_NATAL_CHART_PRICE
+    fun natalChartPrice(pkg: StoreProduct?): String =
+        pkg?.price?.formatted ?: FALLBACK_NATAL_CHART_PRICE
 
-    fun compatibilityReportPrice(pkg: Package?): String =
-        pkg?.product?.price?.formatted ?: FALLBACK_COMPATIBILITY_REPORT_PRICE
+    fun compatibilityReportPrice(pkg: StoreProduct?): String =
+        pkg?.price?.formatted ?: FALLBACK_COMPATIBILITY_REPORT_PRICE
 
-    fun yearForecastPrice(pkg: Package?): String =
-        pkg?.product?.price?.formatted ?: FALLBACK_YEAR_FORECAST_PRICE
+    fun yearForecastPrice(pkg: StoreProduct?): String =
+        pkg?.price?.formatted ?: FALLBACK_YEAR_FORECAST_PRICE
 
     /**
      * The localised price of a one-time purchase, or [PRICE_PENDING] while offerings load.
      */
-    fun oneTimePrice(pkg: Package?, fallback: String = PRICE_PENDING): String =
-        pkg?.product?.price?.formatted ?: fallback
+    fun oneTimePrice(pkg: StoreProduct?, fallback: String = PRICE_PENDING): String =
+        pkg?.price?.formatted ?: fallback
 
     /**
      * A call to action that names its price. Uses live store price or explicit fallback.
      */
-    fun ctaWithPrice(base: String, pkg: Package?, fallback: String? = null): String {
-        val formatted = pkg?.product?.price?.formatted ?: fallback
+    fun ctaWithPrice(base: String, pkg: StoreProduct?, fallback: String? = null): String {
+        val formatted = pkg?.price?.formatted ?: fallback
         return if (formatted != null) "$base · $formatted" else base
     }
 
@@ -135,8 +135,8 @@ object PricingFormatter {
     }
 
     /** [perUnitPriceLabel] over a live RevenueCat package. */
-    fun perUnitPriceLabel(pkg: Package?, units: Int): String? {
-        val price = pkg?.product?.price ?: return null
+    fun perUnitPriceLabel(pkg: StoreProduct?, units: Int): String? {
+        val price = pkg?.price ?: return null
         return perUnitPriceLabel(price.amountMicros, price.currencyCode, units)
     }
 
@@ -147,8 +147,8 @@ object PricingFormatter {
      * this category, so the monthly equivalent is shown next to the weekly price rather
      * than left for the buyer to work out.
      */
-    fun weeklyPerMonthLabel(weekly: Package?): String? {
-        val price = weekly?.product?.price ?: return null
+    fun weeklyPerMonthLabel(weekly: StoreProduct?): String? {
+        val price = weekly?.price ?: return null
         if (price.amountMicros <= 0L) return null
         return perUnitPriceLabel(price.amountMicros * 52, price.currencyCode, 12)
     }
@@ -160,8 +160,8 @@ object PricingFormatter {
      * is worth showing — but only when it can be derived from the real package. There is
      * no fallback on purpose.
      */
-    fun annualPerMonthLabel(yearly: Package?): String? {
-        val price = yearly?.product?.price ?: return null
+    fun annualPerMonthLabel(yearly: StoreProduct?): String? {
+        val price = yearly?.price ?: return null
         if (price.amountMicros <= 0L) return null
 
         val perMonthMicros = price.amountMicros / 12

@@ -15,6 +15,9 @@ import java.util.concurrent.TimeUnit
 import java.util.UUID
 
 class PremiumRequiredException : Exception("Premium entitlement required")
+
+/** The request needs a Firebase-authenticated session and none was attached. */
+class SignInRequiredException : java.io.IOException("A signed-in session is required")
 open class AskBackendException(
     message: String,
     val statusCode: Int? = null,
@@ -115,7 +118,31 @@ object BackendApiClient {
     private const val BACKEND_URL = BuildConfig.BACKEND_URL
     private const val API_KEY = BuildConfig.BACKEND_API_KEY
     
+    /**
+     * Blocked-account handling for every backend call in one place.
+     *
+     * A `403` whose body is `{ "blocked": true }` marks the account suspended (the app then
+     * shows the suspended screen); after that, backend calls fail fast with an IOException —
+     * which every caller already treats as "unavailable" — except `/app-config`, which the
+     * suspended screen still needs for the support address. Requests to other hosts (the
+     * debug-only direct model fallbacks share this client) pass through untouched.
+     */
+    private val blockedAccountInterceptor = okhttp3.Interceptor { chain ->
+        val request = chain.request()
+        val isBackend = isBackendAvailable() && request.url.toString().startsWith(BACKEND_URL)
+        if (isBackend && AccountStatus.isBlocked && request.url.encodedPath.endsWith("/app-config").not()) {
+            throw IOException("Account suspended")
+        }
+        val response = chain.proceed(request)
+        if (isBackend && response.code == 403) {
+            val peek = runCatching { response.peekBody(4096).string() }.getOrNull()
+            if (AccountStatus.isBlockedBody(peek)) AccountStatus.markBlocked()
+        }
+        response
+    }
+
     private val client = OkHttpClient.Builder()
+        .addInterceptor(blockedAccountInterceptor)
         .callTimeout(30, TimeUnit.SECONDS)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
@@ -674,9 +701,11 @@ object BackendApiClient {
         }
 
         try {
-            val outputStream = java.io.ByteArrayOutputStream()
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, outputStream)
-            val base64Image = android.util.Base64.encodeToString(outputStream.toByteArray(), android.util.Base64.NO_WRAP)
+            // The server rejects a base64 payload over 3,000,000 chars (~2.2 MB of JPEG) and
+            // the JSON body over 4 MB. A full-resolution CameraX frame at quality 85 is often
+            // 3-5 MB, which used to come back as a 400 that surfaced as "check your connection".
+            val jpeg = encodePalmJpeg(bitmap)
+            val base64Image = android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP)
 
             val jsonBody = JSONObject().apply {
                 put("base64Image", base64Image)
@@ -708,9 +737,7 @@ object BackendApiClient {
                 // connection forever. Surfaced as the same exception the /ask path already uses
                 // for this case, so the caller can open the paywall instead of lying.
                 if (response.code == 403) throw PremiumRequiredException()
-                if (response.code == 401) {
-                    throw java.io.IOException("Palm reading needs a signed-in session")
-                }
+                if (response.code == 401) throw SignInRequiredException()
                 if (response.isSuccessful) {
                     val responseBody = response.body?.let(::readBounded)
                     if (responseBody != null) {
@@ -756,9 +783,45 @@ object BackendApiClient {
                 }
             }
             null
+        } catch (e: PremiumRequiredException) {
+            // Previously swallowed by the catch below, so the paywall never opened.
+            throw e
+        } catch (e: SignInRequiredException) {
+            throw e
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** Longest edge sent for a palm photo; ample for line detail, small on the wire. */
+    private const val PALM_MAX_EDGE = 1280
+    /** Raw JPEG budget that keeps base64 well under the server's 3,000,000-char cap. */
+    private const val PALM_MAX_JPEG_BYTES = 1_500_000
+
+    /** Scales [bitmap] down to [PALM_MAX_EDGE] and steps JPEG quality until it fits. */
+    private fun encodePalmJpeg(bitmap: android.graphics.Bitmap): ByteArray {
+        val longest = maxOf(bitmap.width, bitmap.height)
+        val scaled = if (longest > PALM_MAX_EDGE) {
+            val ratio = PALM_MAX_EDGE.toFloat() / longest
+            android.graphics.Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * ratio).toInt().coerceAtLeast(1),
+                (bitmap.height * ratio).toInt().coerceAtLeast(1),
+                true,
+            )
+        } else {
+            bitmap
+        }
+        var quality = 85
+        var bytes: ByteArray
+        do {
+            val out = java.io.ByteArrayOutputStream()
+            scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out)
+            bytes = out.toByteArray()
+            quality -= 10
+        } while (bytes.size > PALM_MAX_JPEG_BYTES && quality >= 45)
+        if (scaled !== bitmap) scaled.recycle()
+        return bytes
     }
 
     /** Outcome of claiming a streak milestone. */
@@ -1122,6 +1185,53 @@ object BackendApiClient {
             client.newCall(request).execute().use { it.isSuccessful }
         } catch (e: Exception) {
             false
+        }
+    }
+
+    /**
+     * GET /app-config — the public Control Center configuration, as raw JSON.
+     *
+     * Authenticated only when a Firebase user already exists (the server uses it for rollout
+     * bucketing). Unlike [withStandardHeaders] this never signs anyone in: reading the config
+     * must not create an anonymous account as a side effect.
+     */
+    suspend fun fetchAppConfig(): String? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext null
+        try {
+            val builder = Request.Builder().url("$BACKEND_URL/app-config")
+            if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null) {
+                builder.withStandardHeaders()
+            } else {
+                AppCheckProvider.token()?.let { builder.addHeader("X-Firebase-AppCheck", it) }
+                ClientIdProvider.current()?.let { builder.addHeader("x-client-id", it) }
+            }
+            val request = builder.get().build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                response.body?.let(::readBounded)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * POST /events — one batch of ops telemetry (see OpsTelemetry). [jsonBody] is the full
+     * `{ events, context }` document. Returns the HTTP status, or -1 when the backend is not
+     * configured or unreachable. Never throws.
+     */
+    suspend fun postOpsEvents(jsonBody: String): Int = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext -1
+        try {
+            val request = Request.Builder()
+                .url("$BACKEND_URL/events")
+                .withStandardHeaders()
+                .addHeader("content-type", "application/json")
+                .post(jsonBody.toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(request).execute().use { it.code }
+        } catch (_: Exception) {
+            -1
         }
     }
 }

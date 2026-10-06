@@ -193,6 +193,24 @@ object SubscriptionManager {
     const val COMPAT_REPORT_PRODUCT_ID = "orbitara_compatibility_report"
     const val FORECAST_2027_PRODUCT_ID = "orbitara_forecast_2027"
 
+    val FORECAST_2027_PRODUCT_IDS = listOf(
+        "orbitara_forecast_2027",
+        "forecast_2027",
+        "orbitara_2027_forecast",
+        "year_forecast_2027",
+        "forecast2027",
+        "orbitara_year_2027",
+        "year_2027"
+    )
+
+    val FORECAST_2027_ENTITLEMENT_IDS = listOf(
+        "forecast_2027",
+        "orbitara_forecast_2027",
+        "year_forecast_2027",
+        "forecast_2027_access",
+        "forecast2027"
+    )
+
     /**
      * One extra change of "your person" (consumable). Free changes are 2 per rolling 15 days;
      * each purchase adds one more. Granted server-side by /sync-purchases reconciliation as
@@ -231,7 +249,7 @@ object SubscriptionManager {
      * That model handed a subscriber an allowance and then charged them [QUESTION_COST] per
      * question out of it. Two bad consequences followed. The first is a product problem: a
      * paying member watched a number go down every time they were curious, which is the exact
-     * opposite of what "unlimited" sells. The second is an integrity problem: the grant was
+     * opposite of what a subscription sells. The second is an integrity problem: the grant was
      * selected by string-matching the RevenueCat product id for "annual"/"year", so a Play
      * base-plan id reading `p1y`, or a rename in the dashboard, silently paid an annual
      * subscriber the monthly figure. Under-granting is a refund request with a delay on it and
@@ -254,16 +272,14 @@ object SubscriptionManager {
     /**
      * Fair-use ceiling for Pro, in questions per day.
      *
-     * Pro is marketed as unlimited and behaves as unlimited below this line, which no ordinary
-     * reader approaches — it is an anti-abuse bound on scripted traffic, not a meter. Because
-     * the word "unlimited" appears next to it in the paywall, the number has to be disclosed
-     * wherever that word is used; see `PremiumScreen`'s fine print.
+     * Pro is sold as "Up to 15 personal questions a day" — the number is the promise, stated
+     * plainly on the paywall and Profile. The word "unlimited" is never used for Pro.
      *
      * Must equal `PRO_DAILY_QUESTION_CAP` in backend/functions/src/pricing.js — the server is
      * what actually enforces it, and a client that advertises a different figure is lying in
      * one direction or the other. [SubscriptionManagerTest] pins the pair.
      */
-    const val PREMIUM_FAIR_USE_DAILY_QUESTIONS = 30
+    const val PREMIUM_FAIR_USE_DAILY_QUESTIONS = 15
 
     var questionsRemaining = mutableIntStateOf(FREE_STARTING_QUESTIONS)
         private set
@@ -824,7 +840,7 @@ object SubscriptionManager {
         // because subscriptions included a fixed two reports; with the Pro grant removed,
         // `included` is always zero and the inference reduces to "nothing has been used",
         // which would return every spent report to the user on each account-state sync —
-        // an unlimited supply, granted by the sync loop, in exchange for one purchase.
+        // an endless supply, granted by the sync loop, in exchange for one purchase.
         //
         // Both are taken as floors, not assignments. Each counter only ever rises — a grant
         // is permanent and a spend is permanent — so a sync that reports a smaller number

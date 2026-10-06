@@ -33,6 +33,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -392,10 +395,11 @@ fun PaywallCtaButton(
     loading: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val c = rememberTodayColors()
     val reduceMotion = LocalMotionPreferences.current.reduceMotion
-    val sweep = if (reduceMotion || loading) {
+    val sweep = if (reduceMotion || loading || !enabled) {
         remember { mutableFloatStateOf(-1f) }
     } else {
         rememberInfiniteTransition(label = "ctaSweep").animateFloat(
@@ -410,7 +414,8 @@ fun PaywallCtaButton(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
-            .pressable(enabled = !loading, haptic = null, onClick = onClick)
+            .pressable(enabled = !loading && enabled, haptic = null, onClick = onClick)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.55f }
             .clip(CircleShape)
             .background(c.primaryFill)
             .drawWithContent {
@@ -446,6 +451,45 @@ fun PaywallCtaButton(
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
         }
+    }
+}
+
+/**
+ * The buy button for a store product that may not have loaded yet.
+ *
+ * With the product in hand it is a normal [PaywallCtaButton]. Without it, it never sits there
+ * as a dead button: it asks the store again with a short backoff and reads "Loading price…"
+ * (disabled) meanwhile, then offers "Try again" if the store still has not answered.
+ */
+@Composable
+fun StorePurchaseButton(
+    available: Boolean,
+    text: String,
+    loading: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val billing = com.orbitara.astrology.data.SubscriptionManager.billingManager
+    var attempt by remember { mutableIntStateOf(0) }
+    var retrying by remember { mutableStateOf(!available) }
+    LaunchedEffect(available, attempt) {
+        if (available || billing == null) {
+            retrying = false
+            return@LaunchedEffect
+        }
+        retrying = true
+        var wait = 1_500L
+        repeat(4) {
+            billing.refreshOfferings()
+            delay(wait)
+            wait = (wait * 2).coerceAtMost(10_000L)
+        }
+        retrying = false
+    }
+    when {
+        available -> PaywallCtaButton(text = text, loading = loading, onClick = onClick, modifier = modifier)
+        retrying -> PaywallCtaButton(text = "Loading price…", loading = false, onClick = {}, modifier = modifier, enabled = false)
+        else -> PaywallCtaButton(text = "Try again", loading = false, onClick = { attempt++ }, modifier = modifier)
     }
 }
 

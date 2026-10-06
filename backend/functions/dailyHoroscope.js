@@ -39,6 +39,8 @@
  * Firestore read would be charging for the cache.
  */
 
+const { HEADLINE_RULE, ensureConcreteHeadline } = require('./src/services/headlineGuard');
+
 const ZODIAC_SIGNS = [
   'aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo',
   'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces',
@@ -493,6 +495,7 @@ async function previousReading(sign, dateId, deps) {
     recentTodos: distinct('todo'),
     recentMoods: distinct('mood'),
     recentColors: distinct('luckyColor'),
+    recentTimes: distinct('bestTime'),
   };
 }
 
@@ -541,6 +544,61 @@ function simpleMood(value) {
   return first ? first.charAt(0).toUpperCase() + first.slice(1).toLowerCase() : '';
 }
 
+/**
+ * A stable 32-bit hash of sign + date + salt (FNV-1a). Same inputs, same value, on every
+ * server and every run, so anything derived from it is shared by every reader of a sign
+ * and changes from one day to the next.
+ */
+function daySeed(sign, dateId, salt = '') {
+  let h = 0x811c9dc5;
+  const input = `${sign}|${dateId}|${salt}`;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+/**
+ * Today's lucky number for a sign, 1–99.
+ *
+ * Not asked of the model: the prompt used to show `"luckyNumber": 7` as the example value and
+ * the model copied it, so every sign read 7 every day. Seeded on sign + date it is shared,
+ * stable through the day, and different across signs and days.
+ */
+function dailyLuckyNumber(sign, dateId) {
+  return (daySeed(sign, dateId, 'number') % 99) + 1;
+}
+
+const BEST_TIME_WINDOWS = [
+  '7–9 AM', '8–10 AM', '9–11 AM', '10 AM–12 PM', '11 AM–1 PM', '12–2 PM',
+  '1–3 PM', '2–4 PM', '3–5 PM', '4–6 PM', '5–7 PM', '6–8 PM', '7–9 PM',
+];
+
+/**
+ * The model's value unless it is missing or repeats one of the last three days, in which case
+ * the first seeded option that does not repeat. Keeps mood, colour and time moving day to day
+ * even when the model settles on a favourite.
+ */
+function freshPick(value, recent, options, seed) {
+  const seen = new Set((recent || []).map((r) => String(r).toLowerCase()));
+  if (value && !seen.has(String(value).toLowerCase())) return value;
+  for (let i = 0; i < options.length; i += 1) {
+    const candidate = options[(seed + i) % options.length];
+    if (!seen.has(candidate.toLowerCase())) return candidate;
+  }
+  return value || options[seed % options.length];
+}
+
+/** Seeded stand-ins used only when the model left a field out, so nothing reads constant. */
+function seededExtras(sign, dateId) {
+  return {
+    mood: SIMPLE_MOODS[daySeed(sign, dateId, 'mood') % SIMPLE_MOODS.length],
+    luckyColor: SIMPLE_COLOURS[daySeed(sign, dateId, 'colour') % SIMPLE_COLOURS.length],
+    bestTime: BEST_TIME_WINDOWS[daySeed(sign, dateId, 'time') % BEST_TIME_WINDOWS.length],
+  };
+}
+
 function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
   const weekday = new Date(`${dateId}T00:00:00Z`).getUTCDay();
   const [ruler, focus] = WEEKDAY_FOCUS[weekday];
@@ -570,7 +628,7 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
           ? `Recent "todo" lines, do not repeat or rephrase any of them: ${previous.recentTodos.map((t) => `"${t}"`).join('; ')}.`
           : '',
         (previous.recentMoods || []).length || (previous.recentColors || []).length
-          ? `Recent moods (${(previous.recentMoods || []).join(', ') || 'none'}) and colours (${(previous.recentColors || []).join(', ') || 'none'}): pick different ones today.`
+          ? `Recent moods (${(previous.recentMoods || []).join(', ') || 'none'}), colours (${(previous.recentColors || []).join(', ') || 'none'}) and best times (${(previous.recentTimes || []).join(', ') || 'none'}): pick different ones today.`
           : '',
       ].filter(Boolean).join('\n')
     : '';
@@ -632,7 +690,7 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     // share sheet, which both read it alone, still get a complete short reading.
     'Reply with strictly this JSON object and nothing else:',
     '{',
-    '  "headline": "3 to 6 plain words naming what is specific about today. Never use: alignment, energy, cosmic, serene, luminous, radiant, harmony, journey, abundance.",',
+    `  "headline": "${HEADLINE_RULE.replace(/"/g, "'")} Base it on today's Moon house above.",`,
     '  "text": "Strictly 70 to 100 words across 5 to 7 detailed sentences. Do not write fewer than 70 words. First: how the day is likely to feel and why (the Moon). Then one concrete work or money situation with specific details. Then one about the people close to them. End with the caution, tied to a time of day.",',
     '  "embrace": ["2 to 4 words, a concrete behaviour", "another", "another"],',
     '  "release": ["2 to 4 words, a concrete habit to drop today", "another", "another"],',
@@ -640,8 +698,7 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     '  "todo": "One small, specific thing to do today that takes 10 minutes or less. 12 words maximum. Start with a verb. Plain words, no astrology terms. Example: Text one friend you have not spoken to this month.",',
     `  "mood": "exactly one simple word, ideally one of: ${SIMPLE_MOODS.join(', ')}",`,
     `  "luckyColor": "exactly one of: ${SIMPLE_COLOURS.join(', ')}",`,
-    '  "luckyNumber": 7,',
-    '  "bestTime": "the best two-hour window today, written like 4–6 PM or 9–11 AM",',
+    '  "bestTime": "the best two-hour window today for this sign, chosen from today\'s Moon and the reading, in the form <start>–<end> AM or PM",',
     '  "focus": "three to five everyday words naming today\'s theme"',
     '}',
   ].filter(Boolean).join('\n');
@@ -742,20 +799,23 @@ function parseGenerated(raw) {
 }
 
 function publicShape(data) {
+  const seeded = seededExtras(data.sign, data.dateId);
   return {
     sign: data.sign,
     date: data.dateId,
-    headline: data.headline || '',
+    // Documents written before the headline guard may hold mood-poetry titles; repair on read.
+    headline: ensureConcreteHeadline(data.headline, { sign: data.sign, dateId: data.dateId }),
     text: data.text,
     embrace: data.embrace || [],
     release: data.release || [],
     why: data.why || '',
     todo: data.todo || '',
-    mood: data.mood || '',
-    luckyColor: data.luckyColor || '',
-    luckyNumber: data.luckyNumber || 0,
+    mood: data.mood || seeded.mood,
+    luckyColor: data.luckyColor || seeded.luckyColor,
+    // Always derived, never read back: documents written before this fix all hold 7.
+    luckyNumber: dailyLuckyNumber(data.sign, data.dateId),
     focus: data.focus || '',
-    bestTime: data.bestTime || '',
+    bestTime: data.bestTime || seeded.bestTime,
     scores: data.scores || null,
     ringScores: data.ringScores || null,
     generatedAtMs: data.generatedAtMs || 0,
@@ -863,17 +923,19 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
       status: 'ready',
       // headline / embrace / release were parsed and served by publicShape but never
       // written, so every reader got a blank headline and empty lists.
-      headline: generated?.headline || '',
+      // Vague titles ("Serene Alignment & Luminous Inner Peace") are replaced by a concrete
+      // one built from today's Moon house and sign exit.
+      headline: ensureConcreteHeadline(generated?.headline, { sign, dateId, planets }),
       text,
       embrace: generated?.embrace || [],
       release: generated?.release || [],
       why: generated?.why || '',
       todo: generated?.todo || '',
-      mood: generated?.mood || '',
-      luckyColor: generated?.luckyColor || '',
-      luckyNumber: generated?.luckyNumber || 0,
+      mood: freshPick(generated?.mood, previous?.recentMoods, SIMPLE_MOODS, daySeed(sign, dateId, 'mood')),
+      luckyColor: freshPick(generated?.luckyColor, previous?.recentColors, SIMPLE_COLOURS, daySeed(sign, dateId, 'colour')),
+      luckyNumber: dailyLuckyNumber(sign, dateId),
       focus: generated?.focus || '',
-      bestTime: generated?.bestTime || '',
+      bestTime: freshPick(generated?.bestTime, previous?.recentTimes, BEST_TIME_WINDOWS, daySeed(sign, dateId, 'time')),
       scores: scores || null,
       ringScores: scores
         ? Object.fromEntries(
@@ -1029,6 +1091,9 @@ module.exports = {
   previousReading,
   simpleColour,
   simpleMood,
+  dailyLuckyNumber,
+  seededExtras,
+  freshPick,
   toWestern,
   lahiriAyanamsa,
   generateReading,

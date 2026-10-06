@@ -163,6 +163,11 @@ fun HomeScreen(
         }
     }
 
+    // The daily reading reached the screen: the "daily_card" step (OpsTelemetry dedupes per day).
+    LaunchedEffect(reading != null, dateKey) {
+        if (reading != null) com.orbitara.astrology.data.AnalyticsManager.logHoroscopeViewed(sign.name)
+    }
+
     // If today's shared reading was not ready, look again a few times in the background and
     // swap it in when it lands. Bounded: three tries per visit, spaced out.
     LaunchedEffect(reading?.isGeneralGuidance, dateKey) {
@@ -305,13 +310,15 @@ fun HomeScreen(
                     }
                   }
                 }
-                Spacer(Modifier.height(44.dp))
+                Spacer(Modifier.height(28.dp))
                 // One continuous page, not a stack of boxes: each section is open type on the
                 // canvas, separated by a hairline and generous space.
                 Column(
                     modifier = Modifier.padding(horizontal = 24.dp),
                     verticalArrangement = Arrangement.Top,
                 ) {
+                    // Control Center announcement; renders nothing when there is none.
+                    ControlCenterAnnouncement(modifier = Modifier.padding(bottom = 28.dp))
                     StaggeredReveal(index = 1) {
                         HoroscopeCard(
                             signName = sign.name,

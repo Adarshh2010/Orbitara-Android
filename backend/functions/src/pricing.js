@@ -9,7 +9,7 @@
  *
  * A subscriber who exhausts their monthly budget is NOT blocked — they are
  * transparently routed to the standard model for the rest of the cycle. That keeps
- * "unlimited" honest as a product promise while making the margin arithmetically
+ * the daily-question promise honest while making the margin arithmetically
  * impossible to breach.
  *
  * Plan structure is deliberately three tiers — weekly, monthly, annual. Weekly exists
@@ -154,12 +154,13 @@ const MAX_OUTPUT_TOKENS = {
 };
 
 /**
- * Fair-use ceilings. Pro is sold as unlimited and behaves as unlimited up to this
- * daily count — it is an anti-abuse bound, not a product meter, and it must be
- * disclosed wherever "unlimited" appears.
+ * Daily ceilings. Pro is sold as "Up to 15 personal questions a day" — this
+ * number IS the product promise, shown on the paywall and Profile. Never call Pro
+ * "unlimited". The app's SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS must match.
  */
-const PRO_DAILY_QUESTION_CAP = 30;
-const FREE_DAILY_QUESTION_CAP = 20;
+const PRO_DAILY_QUESTION_CAP = 15;
+// Reference ceiling only (not enforced; free questions are bounded by credits). Kept below Pro.
+const FREE_DAILY_QUESTION_CAP = 10;
 const FREE_DAILY_EPHEMERIS_CAP = 120;
 const PRO_DAILY_EPHEMERIS_CAP = 400;
 
@@ -253,8 +254,8 @@ function worstCaseCallCost(modelId, responseClass = 'standard') {
  * contrast is the point — packs capture revenue from subscription-averse users and
  * simultaneously make Pro read as the obvious choice.
  *
- * `productId` values are the live Play Console SKUs and must not be renamed; the
- * `credits_*` naming is historical. Everything the user sees is expressed in
+ * `productId` values are the live Play Console product IDs. `legacyProductId` is the
+ * old `credits_*` SKU, still honoured so any historical transaction keeps granting. Everything the user sees is expressed in
  * questions, because "360 credits" requires arithmetic and "12 questions" does not.
  *
  * COGS is negligible here (free tier runs on STANDARD_MODEL at well under a cent a
@@ -263,10 +264,10 @@ function worstCaseCallCost(modelId, responseClass = 'standard') {
 const QUESTION_COST = 1;
 
 const QUESTION_PACKS = [
-  { productId: 'credits_100', questions: 4, priceUsd: 2.99, label: 'Starter' },
-  { productId: 'credits_300', questions: 12, priceUsd: 6.99, label: 'Seeker' },
-  { productId: 'credits_500', questions: 20, priceUsd: 9.99, label: 'Devoted', popular: true },
-  { productId: 'credits_1000', questions: 40, priceUsd: 16.99, label: 'Luminary' },
+  { productId: 'orbitara_questions_4_', legacyProductId: 'credits_100', questions: 4, priceUsd: 2.99, label: 'Starter' },
+  { productId: 'orbitara_questions_12', legacyProductId: 'credits_300', questions: 12, priceUsd: 6.99, label: 'Seeker' },
+  { productId: 'orbitara_questions_20', legacyProductId: 'credits_500', questions: 20, priceUsd: 9.99, label: 'Devoted', popular: true },
+  { productId: 'orbitara_questions_40', legacyProductId: 'credits_1000', questions: 40, priceUsd: 16.99, label: 'Luminary' },
 ];
 
 /** Public shape for the question-pack page: questions, not credits. */

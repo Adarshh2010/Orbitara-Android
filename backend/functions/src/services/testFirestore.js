@@ -38,6 +38,14 @@
  */
 
 const SERVER_TIMESTAMP = Symbol('serverTimestamp');
+const DELETE_FIELD = Symbol('deleteField');
+
+/** Sentinel produced by `FieldValue.arrayUnion(...)`. */
+class ArrayUnion {
+  constructor(items) {
+    this.items = items;
+  }
+}
 
 /** Sentinel produced by `FieldValue.increment(n)`. */
 class Increment {
@@ -49,15 +57,19 @@ class Increment {
 const FieldValue = {
   increment: (by) => new Increment(by),
   serverTimestamp: () => SERVER_TIMESTAMP,
-  // `delete()` is unused by the code under test; present so a future caller fails loudly
-  // rather than silently writing a sentinel object into a document.
-  delete: () => {
-    throw new Error('testFirestore: FieldValue.delete() is not modelled');
-  },
+  delete: () => DELETE_FIELD,
+  arrayUnion: (...items) => new ArrayUnion(items),
 };
 
 function applyValue(current, incoming, now) {
   if (incoming === SERVER_TIMESTAMP) return now;
+  if (incoming instanceof ArrayUnion) {
+    const base = Array.isArray(current) ? [...current] : [];
+    for (const item of incoming.items) {
+      if (!base.some((x) => JSON.stringify(x) === JSON.stringify(item))) base.push(item);
+    }
+    return base;
+  }
   if (incoming instanceof Increment) {
     const base = typeof current === 'number' && Number.isFinite(current) ? current : 0;
     return base + incoming.by;
@@ -65,11 +77,45 @@ function applyValue(current, incoming, now) {
   return incoming;
 }
 
-function materialize(target, patch, now) {
+function isPlainMap(v) {
+  return v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
+}
+
+/**
+ * Applies a patch. With `deep` (set with merge: true) nested maps are merged field by field
+ * and sentinels inside them (increment, serverTimestamp) are resolved, as Firestore does;
+ * without it (update, plain set) a nested map replaces the stored one.
+ */
+function materialize(target, patch, now, deep = false) {
   for (const [key, value] of Object.entries(patch)) {
+    if (value === DELETE_FIELD) {
+      delete target[key];
+      continue;
+    }
+    if (isPlainMap(value)) {
+      const base = deep && isPlainMap(target[key]) ? { ...target[key] } : {};
+      target[key] = materialize(base, value, now, deep);
+      continue;
+    }
     target[key] = applyValue(target[key], value, now);
   }
   return target;
+}
+
+let autoIdCounter = 0;
+function autoId() {
+  autoIdCounter += 1;
+  return `auto${String(autoIdCounter).padStart(8, '0')}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** Minimal Timestamp: fromMillis/fromDate/now and toMillis/toDate, like the SDK's. */
+class FakeTimestamp {
+  constructor(ms) { this.ms = ms; }
+  toMillis() { return this.ms; }
+  toDate() { return new Date(this.ms); }
+  static fromMillis(ms) { return new FakeTimestamp(ms); }
+  static fromDate(d) { return new FakeTimestamp(d.getTime()); }
+  static now() { return new FakeTimestamp(Date.now()); }
 }
 
 /**
@@ -106,8 +152,9 @@ function createFirestoreFake(seed = {}) {
       async set(data, options) {
         stats.writes += 1;
         const existing = store.get(path);
-        const base = options && options.merge && existing !== undefined ? { ...existing } : {};
-        store.set(path, materialize(base, data, commitNow()));
+        const merge = Boolean(options && options.merge);
+        const base = merge && existing !== undefined ? { ...existing } : {};
+        store.set(path, materialize(base, data, commitNow(), merge));
       },
       async update(data) {
         stats.writes += 1;
@@ -132,18 +179,97 @@ function createFirestoreFake(seed = {}) {
       .sort();
   }
 
-  function queryRef(collectionPath, filters = [], max = Infinity) {
+  /** Documents in any collection with this id, at any depth (collectionGroup). */
+  function groupChildren(collectionId) {
+    return [...store.keys()]
+      .filter((key) => {
+        const parts = key.split('/');
+        return parts.length >= 2 && parts.length % 2 === 0 && parts[parts.length - 2] === collectionId;
+      })
+      .sort();
+  }
+
+  /** Dotted field paths are read through nested maps, as Firestore does in queries. */
+  function fieldOf(data, field) {
+    if (field === '__name__') return undefined; // the document id: see fieldAt()
+    return String(field).split('.').reduce((acc, k) => (acc == null ? undefined : acc[k]), data);
+  }
+
+  function comparable(v) {
+    if (v instanceof Date) return v.getTime();
+    if (v && typeof v.toMillis === 'function') return v.toMillis();
+    return v;
+  }
+
+  /** Like fieldOf, but `__name__` (FieldPath.documentId()) resolves to the document id. */
+  function fieldAt(key, field) {
+    if (field === '__name__') return key.split('/').pop();
+    return fieldOf(store.get(key), field);
+  }
+
+  function matches(data, f, key) {
+    const left = comparable(key && f.field === '__name__' ? key.split('/').pop() : fieldOf(data, f.field));
+    const right = Array.isArray(f.value) ? f.value.map(comparable) : comparable(f.value);
+    switch (f.op) {
+      case '==': return left === right;
+      case '!=': return left !== undefined && left !== right;
+      case '<': return left !== undefined && left < right;
+      case '<=': return left !== undefined && left <= right;
+      case '>': return left !== undefined && left > right;
+      case '>=': return left !== undefined && left >= right;
+      case 'in': return right.includes(left);
+      case 'not-in': return left !== undefined && !right.includes(left);
+      case 'array-contains': return Array.isArray(fieldOf(data, f.field)) && fieldOf(data, f.field).some((x) => comparable(x) === right);
+      case 'array-contains-any': return Array.isArray(fieldOf(data, f.field)) && fieldOf(data, f.field).some((x) => right.includes(comparable(x)));
+      default: throw new Error(`testFirestore: where op '${f.op}' is not modelled`);
+    }
+  }
+
+  function queryRef(collectionPath, opts = {}) {
+    const { filters = [], max = Infinity, skip = 0, order = [], group = false, after = null } = opts;
+    const next = (patch) => queryRef(collectionPath, { filters, max, skip, order, group, after, ...patch });
+    async function run() {
+      let keys = group ? groupChildren(collectionPath) : directChildren(collectionPath);
+      keys = keys.filter((key) => filters.every((f) => matches(store.get(key), f, key)));
+      const compareTo = (key, values) => {
+        for (let i = 0; i < order.length && i < values.length; i += 1) {
+          const o = order[i];
+          const x = comparable(fieldAt(key, o.field));
+          const y = comparable(values[i]);
+          if (x < y) return o.dir === 'desc' ? 1 : -1;
+          if (x > y) return o.dir === 'desc' ? -1 : 1;
+        }
+        return 0;
+      };
+      if (order.length) {
+        // Firestore omits documents that lack an orderBy field.
+        keys = keys.filter((key) => order.every((o) => fieldAt(key, o.field) !== undefined));
+        keys.sort((a, b) => compareTo(a, order.map((o) => fieldAt(b, o.field))));
+      }
+      if (after) {
+        // startAfter(snapshot) or startAfter(...values) over the orderBy fields.
+        const values = after.length === 1 && after[0] && after[0].ref && typeof after[0].data === 'function'
+          ? order.map((o) => (o.field === '__name__' ? after[0].id : fieldOf(after[0].data(), o.field)))
+          : after;
+        keys = keys.filter((key) => compareTo(key, values) > 0);
+      }
+      return keys.slice(skip, skip + max);
+    }
     return {
-      where: (field, op, value) => {
-        if (op !== '==') throw new Error(`testFirestore: where op '${op}' is not modelled`);
-        return queryRef(collectionPath, [...filters, { field, value }], max);
-      },
-      limit: (n) => queryRef(collectionPath, filters, n),
+      where: (field, op, value) => next({ filters: [...filters, { field, op, value }] }),
+      orderBy: (field, dir = 'asc') => next({ order: [...order, { field: String(field), dir }] }),
+      startAfter: (...values) => next({ after: values }),
+      limit: (n) => next({ max: n }),
+      offset: (n) => next({ skip: n }),
+      select: () => next({}),
+      count: () => ({
+        async get() {
+          const keys = await run();
+          return { data: () => ({ count: keys.length }) };
+        },
+      }),
       async get() {
-        const docs = directChildren(collectionPath)
-          .filter((key) => filters.every((f) => store.get(key)[f.field] === f.value))
-          .slice(0, max)
-          .map(snapshotOf);
+        const docs = (await run()).map(snapshotOf);
         return { empty: docs.length === 0, size: docs.length, docs };
       },
     };
@@ -152,7 +278,13 @@ function createFirestoreFake(seed = {}) {
   function collectionRef(collectionPath) {
     return {
       ...queryRef(collectionPath),
-      doc: (id) => docRef(`${collectionPath}/${id}`),
+      // No id → an auto id, as Firestore does (telemetry writes ai_calls/ops_errors this way).
+      doc: (id) => docRef(`${collectionPath}/${id === undefined ? autoId() : id}`),
+      async add(data) {
+        const ref = docRef(`${collectionPath}/${autoId()}`);
+        await ref.set(data);
+        return ref;
+      },
     };
   }
 
@@ -160,6 +292,21 @@ function createFirestoreFake(seed = {}) {
 
   const db = {
     collection: (name) => collectionRef(name),
+    doc: (path) => docRef(path),
+    collectionGroup: (id) => queryRef(id, { group: true }),
+
+    /** Batched writes, applied in order on commit. */
+    batch() {
+      const ops = [];
+      return {
+        set: (ref, data, options) => { ops.push(() => ref.set(data, options)); },
+        update: (ref, data) => { ops.push(() => ref.update(data)); },
+        delete: (ref) => { ops.push(() => ref.delete()); },
+        async commit() {
+          for (const op of ops) await op();
+        },
+      };
+    },
 
     async recursiveDelete(ref) {
       const prefix = `${ref.path}/`;
@@ -186,6 +333,7 @@ function createFirestoreFake(seed = {}) {
             return {
               exists: data !== undefined,
               id: ref.id,
+              ref,
               data: () => (data === undefined ? undefined : { ...data }),
             };
           },
@@ -226,7 +374,7 @@ function createFirestoreFake(seed = {}) {
             continue;
           }
           const base = write.merge && existing !== undefined ? { ...existing } : {};
-          store.set(write.path, materialize(base, write.data, now));
+          store.set(write.path, materialize(base, write.data, now, write.merge));
         }
 
         return result;
@@ -240,7 +388,7 @@ function createFirestoreFake(seed = {}) {
 
   return {
     /** Drop-in replacement for `require('firebase-admin/firestore')`. */
-    module: { getFirestore: () => db, FieldValue, Timestamp: { now: () => new Date() } },
+    module: { getFirestore: () => db, FieldValue, Timestamp: FakeTimestamp },
     /** Reads a document's committed data, or `undefined`. */
     read: (path) => {
       const data = store.get(path);

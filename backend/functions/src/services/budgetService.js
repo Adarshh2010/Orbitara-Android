@@ -4,7 +4,7 @@ const pricing = require('../pricing');
 /**
  * Monthly model-spend ledger.
  *
- * This is the mechanism that makes "unlimited Pro" safe to advertise. Every model
+ * This is the mechanism that makes the Pro daily-question promise safe to advertise. Every model
  * call records its estimated cost against the subscriber's billing month. Once the
  * plan's derived budget is exhausted the caller is routed to the standard model for
  * the remainder of the cycle — the subscriber keeps asking questions, the margin

@@ -113,3 +113,40 @@ exports.dailyCreditRenewal = onSchedule({
 
   console.log(`dailyEntitlementReconciliation: reconciled=${reconciled}, failed=${failed}`);
 });
+
+/**
+ * Control Center housekeeping every 10 minutes: report jobs stuck in "generating" for more
+ * than 10 minutes are marked stuck, and manual entitlement grants past their expiry are
+ * revoked. See src/admin/maintenance.js.
+ */
+exports.adminMaintenance = onSchedule({
+  schedule: 'every 10 minutes',
+  timeZone: 'UTC',
+  region: 'us-central1',
+  memory: '256MiB',
+  timeoutSeconds: 300,
+}, async () => {
+  // eslint-disable-next-line global-require
+  const { runAdminMaintenance } = require('./src/admin/maintenance');
+  const result = await runAdminMaintenance();
+  console.log(`adminMaintenance: stuckJobs=${result.stuckJobs}, expiredGrants=${result.expiredGrants}`
+    + (result.errors.length ? `, errors=${result.errors.join('; ')}` : ''));
+});
+
+/**
+ * Control Center scheduler every 5 minutes: publishes content whose scheduled time has come,
+ * then plans and sends due push campaigns (one-off and daily). See src/admin/scheduler.js.
+ */
+exports.controlCenterScheduler = onSchedule({
+  schedule: 'every 5 minutes',
+  timeZone: 'UTC',
+  region: 'us-central1',
+  memory: '512MiB',
+  timeoutSeconds: 300,
+}, async () => {
+  // eslint-disable-next-line global-require
+  const { runControlCenterTick } = require('./src/admin/scheduler');
+  const result = await runControlCenterTick();
+  console.log(`controlCenterScheduler: published=${result.published}, campaignsPlanned=${result.planned}, `
+    + `campaignsDrained=${result.drained}` + (result.errors.length ? `, errors=${result.errors.join('; ')}` : ''));
+});

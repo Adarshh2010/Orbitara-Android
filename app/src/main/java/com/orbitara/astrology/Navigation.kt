@@ -156,8 +156,8 @@ fun MainNavigation() {
                                     backStack.clear()
                                     backStack.add(Onboarding)
                                 },
-                                onNavigateToTarot = { backStack.add(Tarot) },
-                                onNavigateToVoid = { backStack.add(Void) },
+                                onNavigateToTarot = { if (com.orbitara.astrology.data.RemoteAppConfig.isEnabled("tarot")) backStack.add(Tarot) },
+                                onNavigateToVoid = { if (com.orbitara.astrology.data.RemoteAppConfig.isEnabled("orba")) backStack.add(Void) },
                                 onNavigateToNatalWheel = { backStack.add(NatalWheel) }
                             )
                         } else {
@@ -181,6 +181,7 @@ fun MainNavigation() {
                                         gender = gender,
                                         professionalStatus = profStatus,
                                         coreFocus = focus,
+                                        lifeScore = UserManager.getLifeScore(context),
                                     )
                                     UserManager.saveProfile(context, userProfile)
                                     
@@ -213,6 +214,7 @@ fun MainNavigation() {
                                 gender = gender,
                                 professionalStatus = profStatus,
                                 coreFocus = focus,
+                                lifeScore = UserManager.getLifeScore(context),
                             )
                             UserManager.saveProfile(context, userProfile)
                             savedProfile = userProfile
@@ -257,8 +259,8 @@ fun MainNavigation() {
                             backStack.clear()
                             backStack.add(Onboarding)
                         },
-                        onNavigateToTarot = { backStack.add(Tarot) },
-                        onNavigateToVoid = { backStack.add(Void) },
+                        onNavigateToTarot = { if (com.orbitara.astrology.data.RemoteAppConfig.isEnabled("tarot")) backStack.add(Tarot) },
+                        onNavigateToVoid = { if (com.orbitara.astrology.data.RemoteAppConfig.isEnabled("orba")) backStack.add(Void) },
                         onNavigateToNatalWheel = { backStack.add(NatalWheel) }
                     )
                 }

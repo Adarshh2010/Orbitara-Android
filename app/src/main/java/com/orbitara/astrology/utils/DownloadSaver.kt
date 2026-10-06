@@ -243,12 +243,29 @@ object DownloadSaver {
         }
     }
 
-    private fun providerUri(context: Context, file: File): Uri? = try {
-        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    } catch (e: IllegalArgumentException) {
-        // The file sits outside every path declared in res/xml/file_paths.xml. Worth
-        // failing loudly in a log rather than silently: it is a configuration bug.
-        android.util.Log.e("DownloadSaver", "No FileProvider path covers ${file.absolutePath}", e)
-        null
+    private fun providerUri(context: Context, file: File): Uri? {
+        val authority = "${context.packageName}.fileprovider"
+        try {
+            return FileProvider.getUriForFile(context, authority, file)
+        } catch (e: IllegalArgumentException) {
+            // The file sits outside every path declared in res/xml/file_paths.xml. Logged as the
+            // configuration bug it is, then recovered: the report PDFs were staged in
+            // cacheDir/reports, which no declared path covers, so every share of a compatibility
+            // or Your 2027 report failed here and the caller's share sheet never appeared.
+            android.util.Log.e("DownloadSaver", "No FileProvider path covers ${file.absolutePath}", e)
+        }
+        // Copy into the cache folders the provider is known to expose (the chart prints and the
+        // shared images), and offer that copy instead.
+        for (dirName in listOf("prints", "images")) {
+            try {
+                val dir = File(context.cacheDir, dirName).apply { mkdirs() }
+                val copy = File(dir, file.name)
+                if (copy.canonicalPath != file.canonicalPath) file.copyTo(copy, overwrite = true)
+                return FileProvider.getUriForFile(context, authority, copy)
+            } catch (e: Exception) {
+                android.util.Log.w("DownloadSaver", "FileProvider fallback via $dirName failed", e)
+            }
+        }
+        return null
     }
 }

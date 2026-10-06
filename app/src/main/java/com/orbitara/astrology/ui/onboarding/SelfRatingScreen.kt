@@ -294,7 +294,7 @@ fun SelfRatingScreen(
             Spacer(modifier = Modifier.height(76.dp))
 
             Text(
-                text = "Where does your life sit today?",
+                text = "Where is your life right now?",
                 style = MaterialTheme.typography.displaySmall,
                 color = LabelPrimary,
                 textAlign = TextAlign.Center,
@@ -303,7 +303,7 @@ fun SelfRatingScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = "Not where you'd like it to be. Where it actually is.",
+                text = "Just between us. Your answer sets the tone of your readings.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = LabelSecondary,
                 textAlign = TextAlign.Center,

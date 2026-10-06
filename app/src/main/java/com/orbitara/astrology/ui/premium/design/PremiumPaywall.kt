@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Lock
 import com.orbitara.astrology.theme.AccentBlue
 import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.CosmicRadius
@@ -64,7 +67,6 @@ import com.orbitara.astrology.ui.components.LivingCosmicAura
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
-import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * The shell every Orbitara purchase surface is built in.
@@ -402,7 +404,7 @@ private fun PaywallHeader(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = OrbitaraIcons.Close,
+                    imageVector = Icons.Rounded.Close,
                     contentDescription = "Close",
                     tint = PaywallTokens.TextSecondary,
                     modifier = Modifier.size(16.dp),
@@ -490,8 +492,26 @@ private fun PaywallFooter(
             modifier = Modifier.fillMaxWidth(),
         )
 
-
-
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = null,
+                tint = palette.accent.copy(alpha = 0.7f),
+                modifier = Modifier.size(13.dp)
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = "Cancel anytime · Risk-free",
+                style = MaterialTheme.typography.labelSmall,
+                color = PaywallTokens.TextTertiary,
+                fontSize = 11.sp,
+            )
+        }
 
         if (!metrics.compact && footerExtra != null) {
             Spacer(modifier = Modifier.height(4.dp))

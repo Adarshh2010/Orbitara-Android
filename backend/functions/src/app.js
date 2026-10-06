@@ -32,6 +32,12 @@ const partnerService = require('./services/partnerService');
 const streakService = require('./services/streakService');
 const { getStreakMilestoneReward } = require('./streakMilestones');
 const { registerDailyHoroscopeRoutes } = require('../dailyHoroscope');
+const { createAdminRouter } = require('./admin');
+const { registerPublicControlRoutes } = require('./admin/public');
+const telemetry = require('./telemetry');
+const accountService = require('./services/accountService');
+const paymentEventsService = require('./services/paymentEventsService');
+const reportJobService = require('./services/reportJobService');
 
 const REQUEST_ID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -168,9 +174,66 @@ async function settleReferrerPayout(refereeUid, account) {
   await db.collection('referrals').doc(refereeUid).set({ referrerPaid: true }, { merge: true });
 }
 
+/** report_jobs entry for a compatibility report (names and signs only, no birth data). */
+function compatibilityJob(uid, reportId, mode, subject) {
+  return {
+    type: 'compatibility',
+    uid,
+    reportId: `${mode}:${reportId}`,
+    paid: mode === 'full',
+    model: pricing.REPORT_MODEL,
+    promptFeature: 'compatibility',
+    request: { route: '/compatibility-report', mode, reportId, subject },
+  };
+}
+
+const REPORT_WRITING_TYPES = { year2027: 'forecast2027', compatibility: 'compatibility', natal: 'natal' };
+
+/**
+ * Starts a report job for a /report-writing write that will generate, or returns null.
+ * The facts carry birth data, so only a digest and the shape are kept; the job cannot be
+ * re-run server-side and an admin retry asks the app to regenerate instead.
+ */
+async function startReportWritingJob(uid, body) {
+  try {
+    const kind = body.kind;
+    const mode = body.mode === undefined ? 'write' : body.mode;
+    if (mode !== 'write' || !REPORT_WRITING_TYPES[kind]) return null;
+    const version = body.version === undefined ? 1 : Number(body.version);
+    if (!Number.isInteger(version) || version < 1 || version > 1000) return null;
+    const facts = reportWritingService.validateFacts(kind, body.facts);
+    const id = reportWritingService.reportIdFor(kind, version, facts);
+    const stored = await reportWritingService.loadStored(uid, id);
+    if (stored.prose) return null;
+    return await reportJobService.startJob({
+      type: REPORT_WRITING_TYPES[kind],
+      uid,
+      reportId: `writing:${id}`,
+      paid: true,
+      model: pricing.DEEP_MODEL,
+      promptFeature: 'report-writing',
+      request: {
+        route: '/report-writing',
+        kind,
+        version,
+        reportWritingId: id,
+        locale: typeof facts.locale === 'string' ? facts.locale : null,
+        factsDigest: crypto.createHash('sha256').update(reportWritingService.canonicalJson(facts)).digest('hex').slice(0, 16),
+        resumesSavedParts: Boolean(stored.parts),
+        serverRetry: false,
+      },
+    });
+  } catch (_) {
+    return null; // invalid facts: the handler answers 400 and nothing is recorded
+  }
+}
+
 function createApp() {
   const app = express();
 
+  // First: request metrics (latency, status, route template) for the Control Center.
+  // Counted in memory and flushed at most every 20 s; see src/telemetry/requestMetrics.js.
+  app.use(telemetry.requestMetrics);
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
   app.use(helmet());
@@ -185,6 +248,9 @@ function createApp() {
   const smallJson = express.json({ limit: '256kb' });
   const photoJson = express.json({ limit: '4mb' });
   app.use((req, res, next) => (req.path === '/palmistry' ? photoJson : smallJson)(req, res, next));
+  // After body parsing, so the context survives into handlers: model calls made while
+  // serving a request are attributed to its route (src/telemetry/aiRecorder.js).
+  app.use(telemetry.aiContextMiddleware);
 
   const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -198,6 +264,26 @@ function createApp() {
       if (req.user?.uid && !req.user?.isService && !req.user?.isGuest) return `uid:${req.user.uid}`;
       return ipKeyGenerator(req.ip);
     },
+  });
+
+  // Separate buckets so unauthenticated, cacheable reads (/app-config, /content/published)
+  // and analytics batches (/events) can neither be used to flood Firestore nor starve the
+  // per-user budget of the routes that spend money.
+  const publicLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 120,
+    message: { error: 'Too many requests, please try again later.' },
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => ipKeyGenerator(req.ip),
+  });
+  const eventsLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 150,
+    message: { error: 'Too many requests, please try again later.' },
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => (req.user?.uid ? `uid:${req.user.uid}` : ipKeyGenerator(req.ip)),
   });
 
   // App Check is staged. APPCHECK_REQUIRED !== 'true': tokens are verified and failures
@@ -262,9 +348,12 @@ function createApp() {
     }
   }
 
+  // A blocked or soft-deleted account (users/{uid}.status, set from the Control Center) is
+  // refused on every user route. Erasing one's own account stays possible.
   function requireUser(req, res, next) {
     if (req.user?.isService) return res.status(403).json({ error: 'User token required' });
-    return next();
+    if (req.method === 'DELETE' && req.path === '/account-data') return next();
+    return accountService.enforceAccountStatus(req, res, next);
   }
 
   function requireService(req, res, next) {
@@ -273,6 +362,9 @@ function createApp() {
   }
 
   const userRoute = [verifyAuthenticatedRequest, requireUser, verifyAppCheck, apiLimiter];
+
+  // Product analytics from the app (src/telemetry/events.js).
+  telemetry.registerEventRoutes(app, [verifyAuthenticatedRequest, requireUser, verifyAppCheck, eventsLimiter]);
 
   app.get('/health', apiLimiter, (req, res) => res.status(200).json({ status: 'ok' }));
 
@@ -398,7 +490,17 @@ function createApp() {
           }
         }
 
-        const result = await compatibilityReportService.generateReportText({ uid, reportId, mode: 'full', subject });
+        const fullCached = typeof stored?.bodyText === 'string' && stored.bodyText.trim();
+        const generateFull = () => compatibilityReportService.generateReportText({ uid, reportId, mode: 'full', subject });
+        let result;
+        if (fullCached) {
+          result = await generateFull();
+        } else {
+          // Recorded as a report job for the Control Center; never changes the response.
+          const tracked = await reportJobService.runTracked(compatibilityJob(uid, reportId, 'full', subject), generateFull);
+          result = tracked.result;
+          reportJobService.trackDelivery(res, tracked.jobId);
+        }
 
         if (!alreadyPaid) {
           const spend = await purchaseService.consumeCompatibilityReport(uid);
@@ -420,7 +522,15 @@ function createApp() {
         quotaTaken = true;
       }
       try {
-        const result = await compatibilityReportService.generateReportText({ uid, reportId, mode: 'preview', subject });
+        const generatePreview = () => compatibilityReportService.generateReportText({ uid, reportId, mode: 'preview', subject });
+        let result;
+        if (previewCached) {
+          result = await generatePreview();
+        } else {
+          const tracked = await reportJobService.runTracked(compatibilityJob(uid, reportId, 'preview', subject), generatePreview);
+          result = tracked.result;
+          reportJobService.trackDelivery(res, tracked.jobId);
+        }
         return res.json({ reportId, mode: 'preview', text: result.text, cached: result.cached });
       } catch (error) {
         if (quotaTaken) await releaseDailyQuota(uid, 'reportPreviews');
@@ -473,10 +583,29 @@ function createApp() {
    * generation limits are decided in reportWritingService.
    */
   app.post('/report-writing', ...userRoute, async (req, res) => {
+    // A report job is recorded for writes that will really generate (not cached, valid
+    // facts); outcomes that turn out not to be a generation (402, 409) put it back.
+    const job = await startReportWritingJob(req.user.uid, req.body || {});
     try {
-      const result = await reportWritingService.handleReportWriting({ uid: req.user.uid, body: req.body || {} });
+      const { result, usage } = await aiService.withUsage(
+        () => reportWritingService.handleReportWriting({ uid: req.user.uid, body: req.body || {} }),
+      );
+      if (job) {
+        if (result.status === 200 && result.body && result.body.cached === false) {
+          await reportJobService.markGenerated(job.id, {
+            model: (usage && usage.modelId) || pricing.DEEP_MODEL,
+            costUsd: reportJobService.costOfUsage(usage),
+          });
+          reportJobService.trackDelivery(res, job.id);
+        } else if (result.status >= 500) {
+          await reportJobService.markFailed(job.id, (result.body && result.body.error) || `HTTP ${result.status}`);
+        } else {
+          await reportJobService.abandonJob(job);
+        }
+      }
       return res.status(result.status).json(result.body);
     } catch (error) {
+      if (job) await reportJobService.markFailed(job.id, error);
       console.error('Report writing failed:', error.message);
       return res.status(503).json({ error: 'The report writing service is temporarily unavailable' });
     }
@@ -575,6 +704,7 @@ function createApp() {
           depth: deepAllowed ? 'deep' : 'standard',
           taskType: 'chat',
           userProfile: account.profile || {},
+          uid, // new_ai_model flag bucketing (aiService.applyModelFlag)
         });
         return aiService.mergeFollowUps(rawResponse, await followUpsPromise);
       });
@@ -694,6 +824,12 @@ function createApp() {
         const openrouterKey = process.env.OPENROUTER_API_KEY;
         if (!openrouterKey) throw new Error('OpenRouter not configured');
 
+        const visionStarted = Date.now();
+        const recordVision = (ok, error, usage) => telemetry.recordAiCall({
+          provider: 'openrouter', label: 'palmistry-vision', feature: 'palmistry', model: routing.modelId,
+          ok, error, latencyMs: Date.now() - visionStarted,
+          inputTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens,
+        });
         const visionResponse = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
           headers: {
@@ -718,10 +854,14 @@ function createApp() {
             temperature: 0.4,
           }),
           signal: AbortSignal.timeout(45_000),
-        });
-        if (!visionResponse.ok) throw new Error(`Vision model ${visionResponse.status}`);
+        }).catch((error) => { recordVision(false, error); throw error; });
+        if (!visionResponse.ok) {
+          recordVision(false, `Vision model ${visionResponse.status}`);
+          throw new Error(`Vision model ${visionResponse.status}`);
+        }
         const visionData = await visionResponse.json();
         responseText = visionData.choices?.[0]?.message?.content;
+        recordVision(typeof responseText === 'string' && responseText.trim() !== '', 'Empty response', visionData.usage);
         const measured = Number.isFinite(visionData.usage?.prompt_tokens);
         await budgetService.recordSpend({
           uid,
@@ -1000,10 +1140,20 @@ function createApp() {
       }
 
       const event = req.body?.event;
-      if (!event?.app_user_id) return res.status(400).json({ error: 'No payload' });
+      // TRANSFER events name the receiving user in transferred_to instead of app_user_id.
+      const uid = event ? paymentEventsService.uidForEvent(event) : '';
+      if (!uid) return res.status(400).json({ error: 'No payload' });
 
-      await getAuth().getUser(event.app_user_id);
-      await subscriptionService.reconcileRevenueCatUser(event.app_user_id);
+      // Bookkeeping for the Control Center (payment_events, revenue_daily, subscriptions).
+      // Idempotent on event.id, and a failure here never fails the reconcile below.
+      try {
+        await paymentEventsService.recordRevenueCatEvent(event);
+      } catch (recordError) {
+        console.error('RevenueCat event recording failed:', recordError.message);
+      }
+
+      await getAuth().getUser(uid);
+      await subscriptionService.reconcileRevenueCatUser(uid);
       return res.status(200).json({ received: true });
     } catch (error) {
       console.error('RevenueCat webhook error:', error.message);
@@ -1013,19 +1163,9 @@ function createApp() {
 
   app.delete('/account-data', verifyAuthenticatedRequest, requireUser, apiLimiter, async (req, res) => {
     try {
-      const db = getFirestore();
-      const uid = req.user.uid;
-
       // Complete erasure: GDPR Art. 17, CCPA, and Google Play's account-deletion policy.
-      await db.recursiveDelete(db.collection('users').doc(uid));
-
-      const referralDoc = db.collection('referrals').doc(uid);
-      if ((await referralDoc.get()).exists) await referralDoc.delete();
-
-      const ownedCodes = await db.collection('referralCodes').where('uid', '==', uid).get();
-      await Promise.all(ownedCodes.docs.map((doc) => doc.ref.delete()));
-
-      await getAuth().deleteUser(uid);
+      // Shared with the Control Center's purge of soft-deleted accounts.
+      await accountService.eraseAccountData(req.user.uid);
       return res.json({ success: true });
     } catch (e) {
       console.error('Account deletion error:', e.message);
@@ -1039,6 +1179,13 @@ function createApp() {
     perUserLimiter: apiLimiter,
   }));
 
+  // Public app config (flags, paywall copy, maintenance) and published content; src/admin/public.js.
+  registerPublicControlRoutes(app, { limiter: publicLimiter });
+
+  // The Control Center API. Every route inside requires an admin Google sign-in; see
+  // src/admin/auth.js. /api/admin is the path Firebase Hosting forwards from the dashboard.
+  app.use(['/admin', '/api/admin'], createAdminRouter());
+
   // Unknown routes and malformed JSON get JSON errors, not Express's HTML pages.
   app.use((req, res) => res.status(404).json({ error: 'Not found' }));
   // eslint-disable-next-line no-unused-vars
@@ -1046,6 +1193,7 @@ function createApp() {
     if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'Request body too large' });
     if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Malformed JSON body' });
     console.error('Unhandled API error:', err?.message);
+    res.locals.telemetryError = `Unhandled: ${err?.message || 'error'}`;
     return res.status(500).json({ error: 'Internal error' });
   });
 

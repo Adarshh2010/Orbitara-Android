@@ -13,6 +13,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -61,7 +64,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /** Where the reader's chart and 2027 facts stand while the page opens. */
 private sealed interface YearChartState {
@@ -133,12 +135,14 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
     var selectedStock by remember { mutableStateOf(if (isDarkTheme) PosterStock.Midnight else PosterStock.Ivory) }
     var isDownloading by remember { mutableStateOf(false) }
     var showCelebration by remember { mutableStateOf(false) }
-    var restoreRequested by remember { mutableStateOf(false) }
 
-    ReportRestoreFeedback(
-        restoreRequested = restoreRequested,
-        onFinished = { restoreRequested = false },
-    )
+    // Fetch the store price if it was missing when the sheet opened.
+    LaunchedEffect(Unit) {
+        AnalyticsManager.logScreenView("Paywall_YearForecast", "YearForecastPaywall")
+        if (forecastPackage == null) {
+            billingManager?.refreshOfferings()
+        }
+    }
 
     // Celebrate the receipt, not the tap; say plainly when checkout did not go through.
     LaunchedEffect(purchaseState.result) {
@@ -318,7 +322,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                         .border(0.8.dp, tc.hairline, CircleShape)
                 ) {
                     Icon(
-                        imageVector = OrbitaraIcons.Close,
+                        imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
                         tint = tc.ink,
                         modifier = Modifier.size(20.dp)
@@ -516,7 +520,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = OrbitaraIcons.Lock,
+                                            imageVector = Icons.Rounded.Lock,
                                             contentDescription = null,
                                             tint = tc.gold,
                                             modifier = Modifier.size(18.dp)
@@ -705,7 +709,8 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        PaywallCtaButton(
+                        StorePurchaseButton(
+                            available = forecastPackage != null,
                             text = unlockCta,
                             loading = isProcessing,
                             onClick = {
@@ -714,8 +719,8 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                             }
                         )
 
-
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
+                        PaywallAssurances(listOf("One-time purchase", "Yours to keep", "PDF, light or dark"))
                     } else {
                         when (writing) {
                             YearWriting.Writing -> {
@@ -801,7 +806,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 if (isDownloading) {
                                     CircularProgressIndicator(color = tc.primaryInk, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                                 } else {
-                                    Icon(imageVector = OrbitaraIcons.Download, contentDescription = null, tint = tc.primaryInk, modifier = Modifier.size(18.dp))
+                                    Icon(imageVector = Icons.Rounded.Download, contentDescription = null, tint = tc.primaryInk, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Download PDF", color = tc.primaryInk, fontWeight = FontWeight.SemiBold)
                                 }
@@ -819,7 +824,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 shape = RoundedCornerShape(26.dp),
                                 border = BorderStroke(0.8.dp, tc.hairline)
                             ) {
-                                Icon(imageVector = OrbitaraIcons.Share, contentDescription = null, tint = tc.ink, modifier = Modifier.size(18.dp))
+                                Icon(imageVector = Icons.Rounded.Share, contentDescription = null, tint = tc.ink, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Share", color = tc.ink, fontWeight = FontWeight.Medium)
                             }
@@ -837,155 +842,16 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
             enter = fadeIn(tween(320)),
             exit = fadeOut(tween(240))
         ) {
-            YearForecastCelebrationOverlay(
-                onExplore = {
-                    haptic.play(HapticFeedbackType.Selection)
+            // The shared purchase confirmation; its one action opens the year at page 1.
+            PremiumUnlockSuccess(
+                product = UnlockedProduct.Year2027,
+                onPrimaryAction = {
                     showCelebration = false
-                    coroutineScope.launch {
-                        pagerState.animateScrollToPage(0)
-                    }
+                    coroutineScope.launch { pagerState.scrollToPage(0) }
                 },
-                onDownload = {
-                    haptic.play(HapticFeedbackType.Light)
-                    showCelebration = false
-                    if (writing == YearWriting.Writing) {
-                        Toast.makeText(context, "Your year is still being written. Save it in a minute.", Toast.LENGTH_LONG).show()
-                    } else {
-                        saveOrShare(share = false)
-                    }
-                }
+                onDismiss = { showCelebration = false },
             )
         }
     }
 }
 
-@Composable
-private fun YearForecastCelebrationOverlay(
-    onExplore: () -> Unit,
-    onDownload: () -> Unit,
-) {
-    val tc = rememberTodayColors()
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(OrbitaraTheme.colors.canvas)
-            // Take the taps so nothing underneath can be pressed through the overlay.
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {}
-            )
-    ) {
-        EngravedSky(
-            plate = SkyPlate.ARGO,
-            placement = SkyPlacement.HeaderEnd,
-            intensity = 0.6f
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp)
-        ) {
-            Spacer(modifier = Modifier.height(96.dp))
-
-            Icon(
-                imageVector = OrbitaraGlyphs.Orbit,
-                contentDescription = null,
-                tint = tc.gold,
-                modifier = Modifier.size(28.dp)
-            )
-
-            Spacer(modifier = Modifier.height(18.dp))
-            TodayEyebrow(text = "Purchase complete")
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = "Your 2027 is ready",
-                style = MaterialTheme.typography.serifDisplayMedium,
-                color = tc.ink
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = "Every date in it was calculated from the real sky and your birth chart. " +
-                    "Take it a month at a time.",
-                style = TodayBody,
-                color = tc.inkSecondary
-            )
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            TodayHairline()
-            CelebrationFeatureRow(
-                title = "What happens in 2027",
-                desc = "The ingresses, retrograde windows and eclipses, each with its date"
-            )
-            TodayHairline()
-            CelebrationFeatureRow(
-                title = "Twelve months, read for you",
-                desc = "What each month is good for, and what to do with it"
-            )
-            TodayHairline()
-            CelebrationFeatureRow(
-                title = "Priorities and checkpoints",
-                desc = "Three priorities in order, four checkpoints, and what to watch for"
-            )
-            TodayHairline()
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(tc.primaryFill)
-                    .iosPressable { onExplore() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Read your 2027",
-                    style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
-                    color = tc.primaryInk
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            TodaySecondaryPill(
-                text = "Save PDF",
-                onClick = onDownload,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-        }
-    }
-}
-
-@Composable
-private fun CelebrationFeatureRow(title: String, desc: String) {
-    val tc = rememberTodayColors()
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 14.dp)
-    ) {
-        Text(
-            text = title,
-            style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
-            color = tc.ink
-        )
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = desc,
-            style = TodayCaption,
-            color = tc.inkSecondary
-        )
-    }
-}

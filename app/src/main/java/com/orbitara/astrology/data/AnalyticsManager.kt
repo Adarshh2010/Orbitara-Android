@@ -58,6 +58,7 @@ object AnalyticsManager {
     // ============================================
     
     fun logSignUp(method: String) {
+        OpsTelemetry.signup()
         if (!isInitialized) return
         analytics.logEvent(FirebaseAnalytics.Event.SIGN_UP) {
             param(FirebaseAnalytics.Param.METHOD, method)
@@ -82,6 +83,7 @@ object AnalyticsManager {
     // ============================================
     
     fun logQuestionAsked(category: String, questionLength: Int) {
+        OpsTelemetry.ask()
         if (!isInitialized) return
         analytics.logEvent("question_asked") {
             param("category", category)
@@ -90,6 +92,7 @@ object AnalyticsManager {
     }
     
     fun logAnswerReceived(category: String, responseTime: Long) {
+        OpsTelemetry.firstInsight()
         if (!isInitialized) return
         analytics.logEvent("answer_received") {
             param("category", category)
@@ -109,6 +112,7 @@ object AnalyticsManager {
     // ============================================
     
     fun logHoroscopeViewed(zodiacSign: String) {
+        OpsTelemetry.featureUsed("daily_card")
         if (!isInitialized) return
         analytics.logEvent("horoscope_viewed") {
             param("zodiac_sign", zodiacSign)
@@ -127,6 +131,7 @@ object AnalyticsManager {
     // ============================================
     
     fun logCompatibilityCheck(userSign: String, partnerSign: String, score: Int) {
+        OpsTelemetry.featureUsed("compatibility")
         if (!isInitialized) return
         analytics.logEvent("compatibility_checked") {
             param("user_sign", userSign)
@@ -140,6 +145,7 @@ object AnalyticsManager {
     // ============================================
     
     fun logJournalEntry(mood: String) {
+        OpsTelemetry.featureUsed("journal")
         if (!isInitialized) return
         analytics.logEvent("journal_entry_created") {
             param("mood", mood)
@@ -184,6 +190,7 @@ object AnalyticsManager {
      * every Indian purchase, in the market the regional pricing was built for.
      */
     fun logPurchaseInitiated(itemId: String, price: Double? = null, currency: String? = null) {
+        OpsTelemetry.checkoutStarted(itemId)
         if (!isInitialized) return
         analytics.logEvent(FirebaseAnalytics.Event.BEGIN_CHECKOUT) {
             param(FirebaseAnalytics.Param.ITEM_ID, itemId)
@@ -196,6 +203,7 @@ object AnalyticsManager {
 
     /** Purchase confirmed. [currency] carries no default, for the reason given above. */
     fun logPurchaseCompleted(itemId: String, price: Double, currency: String) {
+        OpsTelemetry.purchase(itemId)
         if (!isInitialized) return
         analytics.logEvent(FirebaseAnalytics.Event.PURCHASE) {
             param(FirebaseAnalytics.Param.ITEM_ID, itemId)
@@ -227,6 +235,7 @@ object AnalyticsManager {
     // ============================================
     
     fun logFeatureUsed(featureName: String) {
+        OpsTelemetry.featureUsed(featureName)
         if (!isInitialized) return
         analytics.logEvent("feature_used") {
             param("feature_name", featureName)
@@ -368,6 +377,7 @@ object AnalyticsManager {
         trigger: String,
         isEntitled: Boolean = false,
     ) {
+        OpsTelemetry.paywallViewed(surface.id)
         if (!isInitialized) return
         analytics.logEvent("paywall_viewed") {
             param("surface", surface.id)
@@ -513,7 +523,8 @@ object AnalyticsManager {
      * what killed the channel. Paired with [logNotificationSent] this gives a per-slot
      * open rate, which is the only number that justifies keeping a slot.
      */
-    fun logNotificationOpened(slot: String) {
+    fun logNotificationOpened(slot: String, campaignId: String? = null) {
+        OpsTelemetry.notificationOpened(campaignId, slot.takeIf { it.isNotBlank() })
         if (!isInitialized) return
         analytics.logEvent("notification_opened") {
             param("slot", slot)
@@ -549,6 +560,7 @@ object AnalyticsManager {
 
     /** Onboarding finished and a profile was written. The funnel's terminal event. */
     fun logOnboardingCompleted(resumedFromDraft: Boolean) {
+        OpsTelemetry.birthProfile()
         if (!isInitialized) return
         analytics.logEvent("onboarding_completed") {
             param("resumed_from_draft", if (resumedFromDraft) 1L else 0L)

@@ -109,6 +109,17 @@ function modelReply(system) {
       letter: 'Dear Adarsh, this is your year to rest.',
     };
   }
+  const planet = (b) => ({ body: b, title: 'A steady inner fire', essence: para, inLife: para, gift: 'Warmth.', watch: 'Pride.', move: 'Rest.' });
+  if (system.includes('Write the opening, the overview chapters')) {
+    return {
+      openingTitle: 'A chart built for warmth', opening: [para, para, para], bigThree: para, elements: para,
+      strengths: [{ title: 'Warmth', body: para }], growth: [{ title: 'Patience', body: para }],
+      love: para, work: para, money: para, planets: ['Sun', 'Moon', 'Mercury'].map(planet),
+    };
+  }
+  if (system.includes('Write the remaining planets')) {
+    return { planets: [planet('Saturn')], letter: 'Dear Adarsh, keep your fire.' };
+  }
   const chapter = { title: 'Slow fire', body: para, extras: ['Cook together.', 'Walk after dinner.'] };
   if (system.includes('Write the opening and the chapters')) {
     return { openingTitle: 'Water finding its level', opening: [para, para, para], attraction: chapter, feelings: chapter, talking: chapter, love: chapter };
@@ -531,4 +542,34 @@ test('the prompt tailors to the reader without copying their details into the sy
   const [c1] = service.partsFor('compatibility');
   const cp = service.buildPrompt('compatibility', service.validateFacts('compatibility', compatFacts({ reader: { age: 40 } })), c1);
   assert.match(cp.system, /ABOUT THE READER/);
+});
+
+test('natal with the unlock writes (no couple slot), and without it is 402', async () => {
+  const facts = {
+    name: 'Adarsh', locale: 'en-GB', birthTimeKnown: false, rising: null,
+    placements: [
+      { body: 'Sun', sign: 'Leo', degree: 12.3 },
+      { body: 'Moon', sign: 'Aries' },
+      { body: 'Mercury', sign: 'Virgo' },
+      { body: 'Saturn', sign: 'Aquarius', retrograde: true },
+    ],
+    elements: { Fire: 2, Earth: 1, Air: 1, Water: 0 },
+    aspects: [],
+  };
+  const body = { kind: 'natal', version: 1, mode: 'write', facts };
+  {
+    const { service } = harness(account());
+    const r = await service.handleReportWriting({ uid: UID, body });
+    assert.equal(r.status, 402);
+  }
+  const { service, fake } = harness(account({ natalChartUnlocked: true }));
+  await withModel(async (calls) => {
+    const r = await service.handleReportWriting({ uid: UID, body });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.ok(r.body.prose, 'prose returned');
+    assert.deepEqual(fake.read(USER).natalReportWritingIds, [r.body.id]);
+    const again = await service.handleReportWriting({ uid: UID, body });
+    assert.equal(again.body.cached, true);
+    assert.equal(calls.length, 2);
+  });
 });

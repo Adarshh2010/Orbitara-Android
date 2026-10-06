@@ -133,6 +133,7 @@ fun TarotReadingScreen(
     // Readings are pre-generated for all 78 cards in TarotReadingsDatabase.
     LaunchedEffect(allFlipped) {
         if (allFlipped && readingText == null) {
+            com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("tarot")
             val isFreshReveal = alreadyDrawnToday == null
             if (isFreshReveal) {
                 com.orbitara.astrology.utils.SoundEffectEngine.playUnlock()
@@ -248,8 +249,16 @@ fun TarotReadingScreen(
                     Spacer(modifier = Modifier.height(28.dp))
                 }
 
-                TodayHairline(modifier = Modifier.padding(horizontal = 16.dp))
-                Spacer(modifier = Modifier.height(28.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TodayHairline(modifier = Modifier.weight(1f))
+                    com.orbitara.astrology.ui.components.DataInfoButton(
+                        com.orbitara.astrology.ui.components.DataInfos.tarot
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
 
                 if (spreadType == "daily") {
                     TarotReadingBody(

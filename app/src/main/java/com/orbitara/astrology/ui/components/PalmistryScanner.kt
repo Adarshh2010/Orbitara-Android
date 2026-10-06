@@ -1,6 +1,22 @@
 package com.orbitara.astrology.ui.components
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.graphics.Matrix
+import android.provider.Settings
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.core.app.ActivityCompat
+import java.util.concurrent.Executors
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
@@ -121,6 +137,15 @@ import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
 import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.orbitara.astrology.theme.OrbitaraTheme
+import com.orbitara.astrology.utils.LocalMotionPreferences
 import androidx.compose.material3.CircularProgressIndicator
 
 enum class PalmScannerState {
@@ -182,11 +207,13 @@ fun PalmistryScanner(
         mutableStateOf(PalmScannerState.IDLE)
     }
     var captureUri by rememberSaveable { mutableStateOf<Uri?>(null) }
-    var pendingCaptureUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var readingResult by rememberSaveable(stateSaver = PalmReadingResultSaver) {
         mutableStateOf<PalmReadingResult?>(null)
     }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var showCameraSheet by rememberSaveable { mutableStateOf(false) }
+    var showCameraRationale by rememberSaveable { mutableStateOf(false) }
+    var cameraPermanentlyDenied by rememberSaveable { mutableStateOf(false) }
 
     // Deliberately not saved: a bitmap is far too large for a Bundle, and putting one there
     // is a TransactionTooLargeException waiting to happen. It is re-decoded from captureUri,
@@ -204,8 +231,8 @@ fun PalmistryScanner(
         capturedBitmap = null
         readingResult = null
         captureUri = null
-        pendingCaptureUri = null
         errorMessage = null
+        showCameraRationale = false
         CameraCapture.clearOldCaptures(context)
     }
 
@@ -308,6 +335,13 @@ fun PalmistryScanner(
         // wifi settings to fix an entitlement.
         val result = try {
             CosmicOracleManager.analyzePalmImage(bitmap, userProfile)
+        } catch (e: com.orbitara.astrology.data.SignInRequiredException) {
+            errorMessage = "Sign in again to get your palm reading."
+            captureUri = null
+            capturedBitmap = null
+            state = PalmScannerState.IDLE
+            haptic.play(HapticFeedbackType.Error)
+            return@LaunchedEffect
         } catch (e: com.orbitara.astrology.data.PremiumRequiredException) {
             errorMessage = "Palm reading is part of Orbitara Pro."
             captureUri = null
@@ -339,37 +373,48 @@ fun PalmistryScanner(
         }
         readingResult = result
         state = PalmScannerState.RESULT
+        if (result.isValidPalm) com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("palmistry")
         haptic.play(if (result.isValidPalm) HapticFeedbackType.Success else HapticFeedbackType.Error)
     }
 
-    val takePictureLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture(),
-    ) { success ->
-        val uri = pendingCaptureUri
-        if (success && uri != null) {
+    // The in-app camera lives in a half-height sheet over this screen. Nothing leaves the
+    // app, so the process is never backgrounded behind a camera activity — which is what
+    // restarted the app on low-memory phones.
+
+    // Gallery fallback. A picked photo goes through the same saved-Uri path as a capture,
+    // so it is decoded at a sane size and the read resumes the same way after process death.
+    val pickPhotoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
             errorMessage = null
             readingResult = null
             captureUri = uri
         }
-        pendingCaptureUri = null
     }
 
-    fun launchCamera() {
+    fun pickFromGallery() {
+        showCameraSheet = false
+        showCameraRationale = false
         try {
-            val uri = CameraCapture.newCaptureUri(context)
-            pendingCaptureUri = uri
-            takePictureLauncher.launch(uri)
-        } catch (e: IllegalArgumentException) {
-            // No FileProvider path covers the capture directory — a resource bug, not a
-            // user problem. This used to be swallowed, which is why the button did nothing.
-            errorMessage = "Camera storage isn't available on this device."
-            pendingCaptureUri = null
-        } catch (e: android.content.ActivityNotFoundException) {
-            errorMessage = "No camera app was found on this device."
-            pendingCaptureUri = null
+            pickPhotoLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+            )
         } catch (e: Exception) {
-            errorMessage = "The camera couldn't be opened. Please try again."
-            pendingCaptureUri = null
+            errorMessage = "Your photos couldn't be opened on this device."
+        }
+    }
+
+    fun openAppSettings() {
+        try {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } catch (e: Exception) {
+            errorMessage = "Open Settings, then Apps, Orbitara, Permissions to allow the camera."
         }
     }
 
@@ -390,8 +435,15 @@ fun PalmistryScanner(
             }
             val result = try {
                 CosmicOracleManager.analyzePalmImage(bitmap, userProfile)
+            } catch (e: com.orbitara.astrology.data.SignInRequiredException) {
+                errorMessage = "Sign in again to get your palm reading."
+                capturedBitmap = null
+                state = PalmScannerState.IDLE
+                haptic.play(HapticFeedbackType.Error)
+                return@launch
             } catch (e: com.orbitara.astrology.data.PremiumRequiredException) {
                 errorMessage = "Palm reading is part of Orbitara Pro."
+                capturedBitmap = null
                 state = PalmScannerState.IDLE
                 haptic.play(HapticFeedbackType.Error)
                 SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Palm Reading"))
@@ -410,6 +462,7 @@ fun PalmistryScanner(
             }
             readingResult = result
             state = PalmScannerState.RESULT
+            if (result.isValidPalm) com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("palmistry")
             haptic.play(if (result.isValidPalm) HapticFeedbackType.Success else HapticFeedbackType.Error)
         }
     }
@@ -418,26 +471,54 @@ fun PalmistryScanner(
         contract = ActivityResultContracts.RequestPermission(),
     ) { isGranted ->
         if (isGranted) {
-            state = PalmScannerState.VIEWFINDER
+            cameraPermanentlyDenied = false
+            showCameraRationale = false
+            showCameraSheet = true
         } else {
-            errorMessage = "Camera access is needed to read your palm. You can enable it in Settings."
+            // After a refusal, "no rationale" means the system will not ask again, so the
+            // only way forward is Settings (or a photo from the gallery).
+            val activity = context.findPalmActivity()
+            cameraPermanentlyDenied = activity == null ||
+                !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
+            showCameraRationale = true
         }
     }
 
     fun openCameraWithPermissionCheck() {
         errorMessage = null
+        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+            errorMessage = "This device has no camera. You can choose a photo of your palm instead."
+            return
+        }
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
-        if (granted) {
-            state = PalmScannerState.VIEWFINDER
-        } else {
-            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        val activity = context.findPalmActivity()
+        when {
+            granted -> {
+                cameraPermanentlyDenied = false
+                showCameraRationale = false
+                showCameraSheet = true
+            }
+            // Explain once before asking again after an earlier "no".
+            !showCameraRationale && activity != null &&
+                ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA) ->
+                showCameraRationale = true
+            cameraPermanentlyDenied -> openAppSettings()
+            else -> cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
-    // Back from the live camera returns to the start of the tool rather than closing it.
-    androidx.activity.compose.BackHandler(enabled = state == PalmScannerState.VIEWFINDER) {
-        state = PalmScannerState.IDLE
+    if (showCameraSheet) {
+        PalmCameraSheet(
+            onDismiss = { showCameraSheet = false },
+            onCaptured = { bitmap ->
+                showCameraSheet = false
+                errorMessage = null
+                readingResult = null
+                processBitmap(bitmap)
+            },
+            onPickPhoto = { pickFromGallery() },
+        )
     }
 
     // No card of its own: ExploreToolPage already supplies the canvas, title and Done button.
@@ -448,25 +529,23 @@ fun PalmistryScanner(
             label = "palm_scanner",
         ) { targetState ->
             when (targetState) {
-                PalmScannerState.IDLE -> IdleContent(
+                PalmScannerState.IDLE, PalmScannerState.VIEWFINDER -> IdleContent(
                     errorMessage = errorMessage,
+                    showRationale = showCameraRationale,
+                    permanentlyDenied = cameraPermanentlyDenied,
                     onScan = {
                         haptic.play(HapticFeedbackType.Medium)
                         openCameraWithPermissionCheck()
                     },
-                )
-
-                PalmScannerState.VIEWFINDER -> LivePalmCameraViewfinder(
-                    onBitmapCaptured = { bitmap ->
-                        processBitmap(bitmap)
+                    onAllowCamera = {
+                        haptic.play(HapticFeedbackType.Medium)
+                        if (cameraPermanentlyDenied) openAppSettings()
+                        else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                     },
-                    onClose = {
-                        state = PalmScannerState.IDLE
+                    onPickPhoto = {
+                        haptic.play(HapticFeedbackType.Selection)
+                        pickFromGallery()
                     },
-                    onError = { err ->
-                        errorMessage = err
-                        state = PalmScannerState.IDLE
-                    }
                 )
 
                 PalmScannerState.SCANNING -> ScanningContent(bitmap = capturedBitmap)
@@ -586,211 +665,420 @@ fun PalmistryScanner(
     }
 }
 
+/** Longest edge of a captured palm, before it is JPEG-encoded for upload. */
+private const val PALM_CAPTURE_MAX_EDGE = 1280
+
+private tailrec fun Context.findPalmActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findPalmActivity()
+    else -> null
+}
+
+/**
+ * The in-app palm camera: a half-height sheet with the live preview on top and the shutter
+ * below, the way chat apps do it.
+ *
+ * Kept deliberately light for low-end phones: Preview + ImageCapture only (no analysis
+ * stream), a ~1280x960 4:3 target, latency-first capture straight into memory, and the
+ * camera unbound the moment the sheet leaves composition. Nothing leaves the app, so the
+ * process is never backgrounded behind a system camera activity.
+ *
+ * Failures stay inside the sheet as a calm inline state with a way forward (try again or
+ * choose a photo) instead of closing it out from under the user.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LivePalmCameraViewfinder(
-    onBitmapCaptured: (Bitmap) -> Unit,
-    onClose: () -> Unit,
-    onError: (String) -> Unit,
-    modifier: Modifier = Modifier
+private fun PalmCameraSheet(
+    onDismiss: () -> Unit,
+    onCaptured: (Bitmap) -> Unit,
+    onPickPhoto: () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = rememberHapticFeedback()
-    
-    var cameraSelector by remember { mutableStateOf(CameraSelector.DEFAULT_BACK_CAMERA) }
+    val colors = OrbitaraTheme.colors
+    val motion = LocalMotionPreferences.current
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val previewHeight = (LocalConfiguration.current.screenHeightDp * 0.44f).dp
+
+    var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
+    var ready by remember { mutableStateOf(false) }
+    var capturing by remember { mutableStateOf(false) }
+    var hasFrontCamera by remember { mutableStateOf(false) }
+    var sheetError by remember { mutableStateOf<String?>(null) }
+    var bindAttempt by remember { mutableIntStateOf(0) }
+
+    // Fades the feed in once frames arrive, so the sheet never flashes a black-then-pop.
+    val feedAlpha by animateFloatAsState(
+        targetValue = if (ready && sheetError == null) 1f else 0f,
+        animationSpec = tween(motion.duration(260)),
+        label = "palm_feed_alpha",
+    )
+    val shutterScale by animateFloatAsState(
+        targetValue = if (capturing) 0.86f else 1f,
+        animationSpec = tween(motion.duration(200)),
+        label = "palm_shutter_scale",
+    )
+
+    // Closes with the sheet's own slide-down, then reports. Removing the sheet from
+    // composition directly made it vanish mid-frame.
+    fun closeThen(after: () -> Unit) {
+        scope.launch { sheetState.hide() }.invokeOnCompletion { after() }
+    }
+
+    val resolutionSelector = remember {
+        ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+            .setResolutionStrategy(
+                ResolutionStrategy(
+                    android.util.Size(1280, 960),
+                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER,
+                ),
+            )
+            .build()
+    }
     val imageCapture = remember {
         ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            .setResolutionSelector(resolutionSelector)
             .build()
     }
+    val preview = remember { Preview.Builder().setResolutionSelector(resolutionSelector).build() }
+    // Decoding happens off the main thread so the sheet never stutters on capture.
+    val captureExecutor = remember { Executors.newSingleThreadExecutor() }
+    val mainExecutor = remember { ContextCompat.getMainExecutor(context) }
 
     DisposableEffect(Unit) {
         onDispose {
             try {
-                cameraProvider?.unbindAll()
-            } catch (_: Throwable) {}
+                preview.setSurfaceProvider(null)
+                cameraProvider?.unbind(preview, imageCapture)
+            } catch (_: Throwable) {
+            }
+            captureExecutor.shutdown()
         }
     }
 
-    LaunchedEffect(cameraSelector, previewView) {
+    LaunchedEffect(lensFacing, previewView, bindAttempt) {
         val pv = previewView ?: return@LaunchedEffect
+        ready = false
+        sheetError = null
         try {
-            val future = ProcessCameraProvider.getInstance(context)
-            val provider = withContext(Dispatchers.IO) { future.get() }
+            val provider = withContext(Dispatchers.IO) {
+                ProcessCameraProvider.getInstance(context).get()
+            }
             cameraProvider = provider
-            val targetSelector = when {
-                provider.hasCamera(cameraSelector) -> cameraSelector
+            hasFrontCamera = provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
+            val wanted = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+            val selector = when {
+                provider.hasCamera(wanted) -> wanted
                 provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) -> CameraSelector.DEFAULT_BACK_CAMERA
                 provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) -> CameraSelector.DEFAULT_FRONT_CAMERA
                 else -> null
             }
-            if (targetSelector == null) {
-                onError("No camera available on this device.")
+            if (selector == null) {
+                sheetError = "No camera is available right now. You can choose a photo instead."
                 return@LaunchedEffect
             }
-            val preview = Preview.Builder().build().also {
-                it.setSurfaceProvider(pv.surfaceProvider)
-            }
-            provider.unbindAll()
-            provider.bindToLifecycle(
-                lifecycleOwner,
-                targetSelector,
-                preview,
-                imageCapture
-            )
+            pv.display?.rotation?.let { imageCapture.targetRotation = it }
+            preview.setSurfaceProvider(pv.surfaceProvider)
+            provider.unbind(preview, imageCapture)
+            provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
+            ready = true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            onError("Camera could not be initialized.")
+            sheetError = "The camera couldn't start. Close other camera apps, or choose a photo instead."
         }
     }
-    
-    val c = rememberTodayColors()
-    // One capture at a time: a second tap while the first photo is still being processed
-    // would start a second reading.
-    var capturing by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Hold your open palm inside the frame, in good light.",
-                style = TodayCaption,
-                color = c.inkSecondary,
-                modifier = Modifier.weight(1f),
+    fun takePhoto() {
+        if (capturing || !ready) return
+        capturing = true
+        try {
+            imageCapture.takePicture(
+                captureExecutor,
+                object : ImageCapture.OnImageCapturedCallback() {
+                    override fun onCaptureSuccess(image: ImageProxy) {
+                        val bitmap: Bitmap? = try {
+                            val raw = image.toBitmap()
+                            val rotation = image.imageInfo.rotationDegrees
+                            val longest = maxOf(raw.width, raw.height)
+                            val scale = if (longest > PALM_CAPTURE_MAX_EDGE) {
+                                PALM_CAPTURE_MAX_EDGE.toFloat() / longest
+                            } else {
+                                1f
+                            }
+                            if (rotation != 0 || scale < 1f) {
+                                val matrix = Matrix().apply {
+                                    postRotate(rotation.toFloat())
+                                    if (scale < 1f) postScale(scale, scale)
+                                }
+                                Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+                                    .also { if (it !== raw) raw.recycle() }
+                            } else {
+                                raw
+                            }
+                        } catch (e: Exception) {
+                            null
+                        } catch (e: OutOfMemoryError) {
+                            null
+                        } finally {
+                            image.close()
+                        }
+                        mainExecutor.execute {
+                            capturing = false
+                            if (bitmap != null) {
+                                haptic.play(HapticFeedbackType.Success)
+                                closeThen { onCaptured(bitmap) }
+                            } else {
+                                sheetError = "That photo couldn't be processed. Please try again."
+                            }
+                        }
+                    }
+
+                    override fun onError(exception: ImageCaptureException) {
+                        mainExecutor.execute {
+                            capturing = false
+                            sheetError = "The photo couldn't be taken. Please try again."
+                        }
+                    }
+                },
             )
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Icon(OrbitaraIcons.Close, contentDescription = "Close camera", tint = c.inkSecondary)
-            }
+        } catch (e: Exception) {
+            capturing = false
+            sheetError = "The photo couldn't be taken. Please try again."
         }
+    }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // The preview is a camera feed, so its surface stays black in both themes and the
-        // frame marks drawn over it stay white.
-        Box(
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.card,
+        contentColor = colors.textPrimary,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.separatorOpaque) },
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(3f / 4f)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.Black),
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            AndroidView(
-                factory = { ctx ->
-                    PreviewView(ctx).apply {
-                        scaleType = PreviewView.ScaleType.FILL_CENTER
-                        previewView = this
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val len = 28.dp.toPx()
-                val stroke = 1.5.dp.toPx()
-                val pad = 20.dp.toPx()
-                val mark = Color.White.copy(alpha = 0.85f)
-                listOf(
-                    Pair(Offset(pad, pad), Offset(pad + len, pad)),
-                    Pair(Offset(pad, pad), Offset(pad, pad + len)),
-                    Pair(Offset(w - pad, pad), Offset(w - pad - len, pad)),
-                    Pair(Offset(w - pad, pad), Offset(w - pad, pad + len)),
-                    Pair(Offset(pad, h - pad), Offset(pad + len, h - pad)),
-                    Pair(Offset(pad, h - pad), Offset(pad, h - pad - len)),
-                    Pair(Offset(w - pad, h - pad), Offset(w - pad - len, h - pad)),
-                    Pair(Offset(w - pad, h - pad), Offset(w - pad, h - pad - len)),
-                ).forEach { (start, end) ->
-                    drawLine(mark, start, end, stroke, cap = StrokeCap.Round)
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(modifier = Modifier.width(44.dp))
-
-            // Shutter: the app's primary fill inside a hairline ring, so it reads on both the
-            // light and the dark canvas.
+            // The preview is a camera feed, so its surface stays black in both themes and
+            // the guide drawn over it stays white.
             Box(
                 modifier = Modifier
-                    .size(68.dp)
-                    .clip(CircleShape)
-                    .border(1.5.dp, c.ink.copy(alpha = 0.45f), CircleShape)
-                    .padding(5.dp)
-                    .clip(CircleShape)
-                    .background(c.primaryFill)
-                    .iosPressable(hapticType = HapticFeedbackType.Medium) {
-                        if (!capturing) {
-                            capturing = true
-                            imageCapture.takePicture(
-                                ContextCompat.getMainExecutor(context),
-                                object : ImageCapture.OnImageCapturedCallback() {
-                                    override fun onCaptureSuccess(image: ImageProxy) {
-                                        val bitmap = image.toBitmap()
-                                        val rotation = image.imageInfo.rotationDegrees
-                                        val rotated = if (rotation != 0) {
-                                            val matrix = android.graphics.Matrix().apply { postRotate(rotation.toFloat()) }
-                                            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
-                                        } else bitmap
-                                        image.close()
-                                        onBitmapCaptured(rotated)
-                                    }
-                                    override fun onError(exception: ImageCaptureException) {
-                                        capturing = false
-                                        onError("The photo couldn't be taken. Please try again.")
-                                    }
-                                }
-                            )
-                        }
-                    },
+                    .fillMaxWidth()
+                    .height(previewHeight)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color.Black),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = OrbitaraIcons.Camera,
-                    contentDescription = "Take photo",
-                    tint = c.primaryInk,
-                    modifier = Modifier.size(24.dp),
+                AndroidView(
+                    factory = { ctx ->
+                        PreviewView(ctx).apply {
+                            // TextureView-backed: animates cleanly with the sliding sheet.
+                            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                            previewView = this
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = feedAlpha },
                 )
+
+                val error = sheetError
+                if (error == null) {
+                    PalmOutlineGuide(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = 0.35f + 0.65f * feedAlpha },
+                    )
+                    Text(
+                        text = "Open palm, inside the outline",
+                        style = TodayCaption,
+                        color = Color.White.copy(alpha = 0.82f),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 14.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.Black.copy(alpha = 0.38f))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                    if (!ready || capturing) {
+                        CircularProgressIndicator(
+                            color = Color.White.copy(alpha = 0.8f),
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = error,
+                            style = TodayBody,
+                            color = Color.White.copy(alpha = 0.88f),
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Try again",
+                            style = TodayCaption,
+                            color = Color.White,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(50))
+                                .clickable {
+                                    haptic.play(HapticFeedbackType.Selection)
+                                    bindAttempt++
+                                }
+                                .padding(horizontal = 18.dp, vertical = 10.dp),
+                        )
+                    }
+                }
             }
 
-            IconButton(
-                onClick = {
-                    haptic.play(HapticFeedbackType.Light)
-                    cameraSelector = if (cameraSelector == CameraSelector.DEFAULT_BACK_CAMERA) {
-                        CameraSelector.DEFAULT_FRONT_CAMERA
-                    } else {
-                        CameraSelector.DEFAULT_BACK_CAMERA
-                    }
-                },
-                modifier = Modifier.size(44.dp),
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = OrbitaraIcons.SwitchCamera,
-                    contentDescription = "Switch camera",
-                    tint = c.inkSecondary,
+                Box(modifier = Modifier.width(88.dp), contentAlignment = Alignment.CenterStart) {
+                    Text(
+                        text = "Photos",
+                        style = TodayCaption,
+                        color = colors.textPrimary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(colors.cardInset)
+                            .clickable {
+                                haptic.play(HapticFeedbackType.Selection)
+                                closeThen { onPickPhoto() }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                    )
+                }
+
+                // A plain shutter: ring and disc, nothing inside. It dims until the feed is live.
+                val shutterEnabled = ready && !capturing && sheetError == null
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .border(3.dp, colors.textPrimary.copy(alpha = 0.85f), CircleShape)
+                        .padding(7.dp)
+                        .graphicsLayer {
+                            scaleX = shutterScale
+                            scaleY = shutterScale
+                        }
+                        .clip(CircleShape)
+                        .background(
+                            if (shutterEnabled) colors.textPrimary else colors.textPrimary.copy(alpha = 0.3f),
+                        )
+                        .semantics { contentDescription = "Take photo" }
+                        .iosPressable(enabled = shutterEnabled, hapticType = HapticFeedbackType.Medium) {
+                            takePhoto()
+                        },
                 )
+
+                Box(modifier = Modifier.width(88.dp), contentAlignment = Alignment.CenterEnd) {
+                    if (hasFrontCamera) {
+                        IconButton(
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Light)
+                                lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+                                    CameraSelector.LENS_FACING_FRONT
+                                } else {
+                                    CameraSelector.LENS_FACING_BACK
+                                }
+                            },
+                            enabled = !capturing,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(colors.cardInset),
+                        ) {
+                            Icon(
+                                imageVector = OrbitaraIcons.SwitchCamera,
+                                contentDescription = "Switch camera",
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
+/**
+ * A static open-hand outline the user fits their palm into. Built once per size as the
+ * union of palm, fingers and thumb, so it reads as one continuous contour rather than
+ * overlapping shapes. No animation: it is a guide, not decoration.
+ */
 @Composable
-private fun IdleContent(errorMessage: String?, onScan: () -> Unit) {
+private fun PalmOutlineGuide(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.drawWithCache {
+            val gh = size.height * 0.80f
+            val gw = gh * 0.70f
+            val left = (size.width - gw) / 2f
+            val top = (size.height - gh) / 2f - size.height * 0.03f
+
+            fun capsule(l: Float, t: Float, r: Float, b: Float, radius: Float) =
+                android.graphics.Path().apply {
+                    addRoundRect(
+                        left + l * gw, top + t * gh, left + r * gw, top + b * gh,
+                        radius * gw, radius * gw, android.graphics.Path.Direction.CW,
+                    )
+                }
+
+            val outline = capsule(0.14f, 0.42f, 0.86f, 0.98f, 0.16f)
+            val fingerWidth = 0.15f
+            listOf(0.235f to 0.12f, 0.41f to 0.04f, 0.585f to 0.09f, 0.76f to 0.22f).forEach { (cx, t) ->
+                outline.op(
+                    capsule(cx - fingerWidth / 2f, t, cx + fingerWidth / 2f, 0.56f, fingerWidth / 2f),
+                    android.graphics.Path.Op.UNION,
+                )
+            }
+            val thumb = capsule(0.03f, 0.50f, 0.19f, 0.88f, 0.08f).apply {
+                transform(Matrix().apply { setRotate(-32f, left + 0.19f * gw, top + 0.88f * gh) })
+            }
+            outline.op(thumb, android.graphics.Path.Op.UNION)
+
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = 1.75.dp.toPx()
+                strokeJoin = android.graphics.Paint.Join.ROUND
+                color = android.graphics.Color.argb(200, 255, 255, 255)
+            }
+            onDrawBehind {
+                drawIntoCanvas { it.nativeCanvas.drawPath(outline, paint) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun IdleContent(
+    errorMessage: String?,
+    showRationale: Boolean,
+    permanentlyDenied: Boolean,
+    onScan: () -> Unit,
+    onAllowCamera: () -> Unit,
+    onPickPhoto: () -> Unit,
+) {
     val c = rememberTodayColors()
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -819,11 +1107,37 @@ private fun IdleContent(errorMessage: String?, onScan: () -> Unit) {
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Camera-only capture. A palm reading needs a live photo of an open hand; gallery
-        // uploads (screenshots, saved pictures) are intentionally not supported.
-        TodayPrimaryPill(
-            text = "Open camera",
-            onClick = onScan,
+        if (showRationale) {
+            // Calm explanation instead of a dead button after "no".
+            Text(
+                text = if (permanentlyDenied) {
+                    "Camera access is turned off for Orbitara. Turn it on in Settings to " +
+                        "photograph your palm, or choose a photo you already have."
+                } else {
+                    "Orbitara uses the camera only to photograph your palm for this reading. " +
+                        "Nothing is saved to your gallery."
+                },
+                style = TodayCaption,
+                color = c.inkSecondary,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            TodayPrimaryPill(
+                text = if (permanentlyDenied) "Open Settings" else "Allow camera",
+                onClick = onAllowCamera,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            TodayPrimaryPill(
+                text = "Open camera",
+                onClick = onScan,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        TodaySecondaryPill(
+            text = "Choose a photo",
+            onClick = onPickPhoto,
             modifier = Modifier.fillMaxWidth(),
         )
 

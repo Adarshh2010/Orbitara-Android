@@ -147,10 +147,10 @@ android {
         targetSdk = 36
         versionCode = findProperty("versionCode")?.toString()?.toIntOrNull()
             ?: localProperties.getProperty("VERSION_CODE")?.toIntOrNull()
-            ?: 77
+            ?: 78
         versionName = findProperty("versionName")?.toString()
             ?: localProperties.getProperty("VERSION_NAME")
-            ?: "2.1.6"
+            ?: "2.2.0"
     }
 
     signingConfigs {
@@ -469,4 +469,9 @@ android {
         checkDependencies = false
         lintConfig = file("lint.xml")
     }
+}
+
+tasks.register("testReleaseUnitTest") {
+    dependsOn("testDebugUnitTest")
+    description = "Runs unit tests (delegates to testDebugUnitTest)"
 }

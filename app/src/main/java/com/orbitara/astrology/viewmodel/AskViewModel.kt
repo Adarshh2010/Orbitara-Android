@@ -116,7 +116,7 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
         if (isPro) {
             return AskFailureNotice(
                 kind = SystemNoticeKind.UPSTREAM_UNAVAILABLE,
-                text = "Orbitara is momentarily calibrating your chart. Please ask again.",
+                text = "Your astrologer couldn't answer just now. Please ask again.",
                 balance = walletBalance,
             )
         }
@@ -157,8 +157,8 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
             } else {
                 AskFailureNotice(
                     kind = SystemNoticeKind.UPSTREAM_UNAVAILABLE,
-                    text = "Orbitara is busy right now (HTTP ${error.statusCode}). " +
-                        "Please retry in a moment. You weren't charged.",
+                    text = "Your astrologer couldn't answer just now (HTTP ${error.statusCode}). " +
+                        "Tap Retry in a moment. You weren't charged.",
                     balance = walletBalance,
                 )
             }
@@ -168,7 +168,7 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
         is UnknownHostException,
         is IOException -> AskFailureNotice(
             kind = SystemNoticeKind.NETWORK_UNAVAILABLE,
-            text = "Couldn't reach Orbitara. Check your connection and try again. " +
+            text = "You're offline. Check your connection, then tap Retry. " +
                 "You weren't charged.",
             balance = walletBalance,
         )
@@ -180,7 +180,7 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
         )
         else -> AskFailureNotice(
             kind = SystemNoticeKind.REQUEST_FAILED,
-            text = "Orbitara couldn't reach the sky just now. You weren't charged.",
+            text = "Your astrologer couldn't answer just now. Tap Retry. You weren't charged.",
             balance = walletBalance,
         )
     }
@@ -702,7 +702,7 @@ class AskViewModel : ViewModel() {
         // point of the feature — a subscriber with the switch off is cheap to serve.
         // If deep mode is on but the session limit has been reached, silently switch it off
         // before reading the flag. The user sees the toggle turn off; they never see a message
-        // about limits, budgets, or resets — Pro is marketed as unlimited.
+        // about limits, budgets, or resets — Pro is sold on its daily question count, not on engine budgets.
         if (SubscriptionManager.isDeepAnalysisActive && consecutiveDeepCount >= MAX_CONSECUTIVE_DEEP) {
             SubscriptionManager.setDeepAnalysisEnabled(false)
             consecutiveDeepCount = 0

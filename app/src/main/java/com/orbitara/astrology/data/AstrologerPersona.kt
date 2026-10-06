@@ -90,7 +90,10 @@ object AstrologerPersona {
      * carries no years of practice, no lineage, and no client count, because there are
      * none to carry.
      */
-    const val ROLE = "your astrology companion"
+    const val ROLE = "your Orbitara astrologer"
+
+    /** Speaker label above an answer in the Ask chat. */
+    const val SPEAKER_LABEL = "Orbitara astrologer"
 
     /** Byline under [NAME] in the chat header. */
     const val SUBTITLE = "Your chart is open"
@@ -261,6 +264,28 @@ object AstrologerPersona {
         "great question",
         "i hope this helps",
     ) + PURPLE_PROSE
+
+    /**
+     * Canned identity, assistant and refusal replies that must never be shown as an answer.
+     * Mirrors `CANNED_ANSWER_PATTERNS` in the backend's aiService.js: the server already
+     * moves on to the next provider when it sees one, and this is the last line of defence
+     * against an older backend. Narrow on purpose: no real reading contains these sentences.
+     */
+    private val CANNED_ANSWER_PATTERNS = listOf(
+        Regex("digital astrology (?:service|platform|app)", RegexOption.IGNORE_CASE),
+        Regex("\\bOrbitara is an? (?:digital|online|ai|astrology|virtual)\\b", RegexOption.IGNORE_CASE),
+        Regex("\\bhow (?:can|may) i (?:assist|help) you\\b", RegexOption.IGNORE_CASE),
+        Regex("\\bi'?m here to (?:assist|help) you\\b", RegexOption.IGNORE_CASE),
+        Regex("\\bas an ai\\b", RegexOption.IGNORE_CASE),
+        Regex("\\b(?:language model|ai assistant|virtual assistant)\\b", RegexOption.IGNORE_CASE),
+        Regex(
+            "\\bi (?:can(?:not|'t)|am unable to|am not able to) (?:answer|comment on) (?:questions about|relationship|personal|that|this)\\b",
+            RegexOption.IGNORE_CASE,
+        ),
+    )
+
+    /** True when [text] is a canned identity/assistant/refusal reply rather than a reading. */
+    fun isCannedAnswer(text: String): Boolean = CANNED_ANSWER_PATTERNS.any { it.containsMatchIn(text) }
 
     /** True when [text] contains a phrase that breaks the persona in either direction. */
     fun hasVoiceViolation(text: String): Boolean {

@@ -46,6 +46,8 @@ import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import kotlinx.coroutines.launch
+import com.orbitara.astrology.ui.components.DataInfoButton
+import com.orbitara.astrology.ui.components.DataInfos
 import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 @Composable
@@ -80,6 +82,21 @@ fun NatalWheelScreen(
     }
 
     val chartData = (chartResult as? NatalChartResult.Success)?.chart
+
+    // After the chart purchase: "See my chart" lands here and opens the PDF studio, whether it
+    // was tapped on this screen or on the main screen (which opened this one).
+    val studioRequested = com.orbitara.astrology.ui.premium.PurchaseSuccess.openPrintStudioRequested.value ||
+        com.orbitara.astrology.ui.premium.PurchaseSuccess.openNatalChartRequested.value
+    LaunchedEffect(studioRequested, chartData != null) {
+        if (studioRequested && chartData != null) {
+            com.orbitara.astrology.ui.premium.PurchaseSuccess.openPrintStudioRequested.value = false
+            com.orbitara.astrology.ui.premium.PurchaseSuccess.openNatalChartRequested.value = false
+            showPrintStudio = true
+        }
+    }
+    LaunchedEffect(chartData != null) {
+        if (chartData != null) com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("chart_viewed")
+    }
     val westernChart = remember(chartData, userProfile) { chartData?.westernView(userProfile.birthDateOrNull()) }
     val plottedPlanets = remember(westernChart) { westernChart?.plottableBodies().orEmpty() }
     val allAspects = remember(plottedPlanets) { AspectEngine.calculateAspects(plottedPlanets) }
@@ -166,8 +183,11 @@ fun NatalWheelScreen(
             }
 
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                TodayEyebrow(text = "Birth chart")
-                Spacer(modifier = Modifier.height(8.dp))
+                // The 48dp touch target sits in the eyebrow row, so it stands in for the 8dp gap.
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TodayEyebrow(text = "Birth chart", modifier = Modifier.weight(1f))
+                    DataInfoButton(DataInfos.natalChart, Modifier.offset(x = 14.dp))
+                }
                 Text(
                     text = "Your sky, the moment you arrived",
                     style = MaterialTheme.typography.serifDisplayMedium,
@@ -314,6 +334,11 @@ fun NatalWheelScreen(
                 }
             }
         }
+
+        // This screen is its own route, outside the main screen that hosts the paywalls. Without
+        // a host here, "Unlock my chart PDF" in the studio raised a paywall nobody could see:
+        // the button looked dead, and the unlock appeared later, out of nowhere, back on Main.
+        com.orbitara.astrology.ui.components.PremiumOverlayDialogs()
 
         if (showPrintStudio && chartData != null) {
             com.orbitara.astrology.ui.profile.ChartPrintStudioSheet(

@@ -50,6 +50,7 @@ fun BigThreeRevealView(
     sunSign: String,
     moonSign: String,
     risingSign: String,
+    hasExactBirthTime: Boolean = false,
     onComplete: () -> Unit,
     onSkip: () -> Unit = onComplete,
     modifier: Modifier = Modifier,
@@ -63,9 +64,9 @@ fun BigThreeRevealView(
     val currentStep = pagerState.currentPage
 
     val ctaText = when (currentStep) {
-        0 -> "What about my inner world? →"
-        1 -> "And my rising sign? →"
-        else -> "Unveil my complete blueprint →"
+        0 -> "Next: my Moon"
+        1 -> "Next: my Rising"
+        else -> "See my full chart"
     }
 
     Column(
@@ -145,15 +146,20 @@ fun BigThreeRevealView(
                 1 -> moonSign
                 else -> risingSign
             }
-            val title = when (page) {
-                0 -> "You're a $sunSign Sun"
-                1 -> "You're a $moonSign Moon"
-                else -> "You're a $risingSign Rising"
+            val signKnown = isKnownSign(sign)
+            val title = when {
+                page == 0 -> "You're a $sunSign Sun"
+                page == 1 && signKnown -> "You're a $moonSign Moon"
+                page == 1 -> "Your Moon sign"
+                signKnown -> "You're a $risingSign Rising"
+                else -> "Your Rising sign"
             }
-            val insight = when (page) {
-                0 -> getSunInsight(sunSign)
-                1 -> getMoonInsight(moonSign)
-                else -> getRisingInsight(risingSign)
+            val insight = when {
+                page == 0 -> getSunInsight(sunSign)
+                page == 1 && signKnown -> getMoonInsight(moonSign)
+                page == 1 -> "We couldn't work this out just now. You can check it later in your Profile."
+                signKnown -> getRisingInsight(risingSign)
+                else -> "We need your birth place to work this out. You can add it later in your Profile."
             }
             val glyph = when (page) {
                 0 -> "☉"
@@ -161,9 +167,9 @@ fun BigThreeRevealView(
                 else -> "AC"
             }
             val formula = when (page) {
-                0 -> "Your Sun = your core vitality, purpose, and conscious will"
-                1 -> "Your Moon = your emotional sanctuary, instincts, and vulnerability"
-                else -> "Your Rising = your motivation and the lens through which you meet the world"
+                0 -> "Your Sun: who you are at your core"
+                1 -> "Your Moon: how you feel inside"
+                else -> "Your Rising: how others first see you"
             }
 
             Column(
@@ -265,15 +271,16 @@ fun BigThreeRevealView(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = "Calculated for your exact birth moment",
-                style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary,
-                fontSize = 10.5.sp,
-                textAlign = TextAlign.Center
-            )
+            if (hasExactBirthTime) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "Calculated for your exact birth moment",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LabelSecondary,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }
@@ -283,25 +290,24 @@ fun BigThreeRevealView(
  */
 @Composable
 private fun CanvasSunVisual(modifier: Modifier = Modifier) {
-    val infiniteTransition = rememberInfiniteTransition(label = "sunMotion")
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(36000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "sunRotation"
-    )
-    val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "sunPulse"
-    )
+    // The only motion on this screen: a very slow turn of the rays. Off with Reduce Motion.
+    val reduceMotion = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
+    val rotation: Float = if (reduceMotion) {
+        0f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "sunMotion")
+        val animated by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(60000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "sunRotation"
+        )
+        animated
+    }
+    val pulse = 1f
 
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
@@ -378,38 +384,10 @@ private fun CanvasSunVisual(modifier: Modifier = Modifier) {
 @Composable
 private fun RealMoonAnimatedVisual(modifier: Modifier = Modifier) {
     val isDark = OrbitaraTheme.colors.isDark
-    val infiniteTransition = rememberInfiniteTransition(label = "realMoonMotion")
-
-    // Smooth lunar phase/darkness transit moving across the moon (waxing to waning)
-    val darknessSweep by infiniteTransition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.88f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(6500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "moonDarknessSweep"
-    )
-
-    // Subtle serene float (NO size scaling)
-    val floatY by infiniteTransition.animateFloat(
-        initialValue = -3.5f,
-        targetValue = 3.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(4200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "realMoonFloat"
-    )
-    val floatRot by infiniteTransition.animateFloat(
-        initialValue = -1.5f,
-        targetValue = 1.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(7000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "realMoonRot"
-    )
+    // A still, gibbous Moon. No sweeping or floating.
+    val darknessSweep = 0.7f
+    val floatY = 0f
+    val floatRot = 0f
 
     Box(
         modifier = modifier,
@@ -530,25 +508,9 @@ private fun RealMoonAnimatedVisual(modifier: Modifier = Modifier) {
  */
 @Composable
 private fun RealRisingAnimatedVisual(modifier: Modifier = Modifier) {
-    val infiniteTransition = rememberInfiniteTransition(label = "risingMotion")
-    val glow by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "risingGlow"
-    )
-    val riseY by infiniteTransition.animateFloat(
-        initialValue = 4f,
-        targetValue = -4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "riseY"
-    )
+    // Static: no pulsing glow or bobbing.
+    val glow = 1f
+    val riseY = 0f
 
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, size.height * 0.58f)
@@ -629,7 +591,14 @@ private fun RealRisingAnimatedVisual(modifier: Modifier = Modifier) {
     }
 }
 
-// ── Curated Psychological Insights for all 12 Signs ──
+// ── Readings for all 12 signs ──
+
+private val KnownSigns = setOf(
+    "aries", "taurus", "gemini", "cancer", "leo", "virgo",
+    "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces",
+)
+
+private fun isKnownSign(sign: String): Boolean = sign.lowercase().trim() in KnownSigns
 
 private fun getSunInsight(sign: String): String = when (sign.lowercase().trim()) {
     "aries" -> "Bold, pioneering, and fiercely dynamic. You lead from pure instinct, blazing fresh trails with fearless initiative and creative courage."

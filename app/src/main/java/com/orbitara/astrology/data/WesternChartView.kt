@@ -67,3 +67,16 @@ private val WESTERN_SIGNS = listOf(
     "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
     "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
 )
+
+/**
+ * The same chart with every sign name in English, frame unchanged.
+ *
+ * Charts saved before the chart service's names were normalised can hold Sanskrit rashi names
+ * ("Vrischika"); this repairs them on load so no screen shows them as the primary name.
+ */
+fun NatalChartData.withEnglishSigns(): NatalChartData = copy(
+    planets = planets.map { p -> p.copy(rasiName = com.orbitara.astrology.data.reports.NatalSigns.english(p.rasiName)) },
+    sunSign = com.orbitara.astrology.data.reports.NatalSigns.english(sunSign),
+    moonSign = com.orbitara.astrology.data.reports.NatalSigns.english(moonSign),
+    ascendant = com.orbitara.astrology.data.reports.NatalSigns.english(ascendant),
+)

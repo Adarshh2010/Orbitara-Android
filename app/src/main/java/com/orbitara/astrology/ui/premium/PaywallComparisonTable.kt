@@ -1,6 +1,7 @@
 package com.orbitara.astrology.ui.premium
 
 import androidx.compose.animation.*
+import com.orbitara.astrology.data.SubscriptionManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,6 +9,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,7 +38,6 @@ import com.orbitara.astrology.theme.SuccessGreenLight
 import com.orbitara.astrology.ui.components.OrbitaraToastController
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
-import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Feature entry for the Paywall Comparison Table.
@@ -74,7 +79,7 @@ val PAYWALL_COMPARISON_FEATURES = listOf(
         title = "Questions",
         description = "Love, work, timing. Answered from your own chart.",
         freeTier = "Limited",
-        proTier = "Unlimited",
+        proTier = "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day",
         isFreeSupported = true
     ),
     ComparisonFeature(
@@ -241,7 +246,7 @@ fun PaywallComparisonTable(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = OrbitaraIcons.StarFilled,
+                        imageVector = Icons.Rounded.Star,
                         contentDescription = null,
                         tint = proPillLabel,
                         modifier = Modifier.size(12.dp)
@@ -321,7 +326,7 @@ fun PaywallComparisonTable(
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Icon(
-                        imageVector = OrbitaraIcons.Info,
+                        imageVector = Icons.Rounded.Info,
                         // Null: the row already announces itself, and eight repetitions of
                         // "Info" is noise in TalkBack.
                         contentDescription = null,
@@ -337,7 +342,7 @@ fun PaywallComparisonTable(
                 ) {
                     if (!item.isFreeSupported) {
                         Icon(
-                            imageVector = OrbitaraIcons.Close,
+                            imageVector = Icons.Rounded.Close,
                             contentDescription = null,
                             tint = palette.textQuaternary.copy(alpha = 0.5f),
                             modifier = Modifier.size(14.dp)
@@ -366,7 +371,7 @@ fun PaywallComparisonTable(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = OrbitaraIcons.Check,
+                            imageVector = Icons.Rounded.Check,
                             contentDescription = null,
                             tint = checkTint,
                             modifier = Modifier.size(14.dp)

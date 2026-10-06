@@ -264,6 +264,7 @@ fun JournalScreen(
                                         astrologicalContext = ""
                                     )
                                     com.orbitara.astrology.data.JournalManager.saveEntry(context, newEntry)
+                                    com.orbitara.astrology.data.AnalyticsManager.logJournalEntry(newEntry.mood.name)
                                 }
                                 haptic.play(HapticFeedbackType.Success)
                                 entries = com.orbitara.astrology.data.JournalManager.getEntries(context)

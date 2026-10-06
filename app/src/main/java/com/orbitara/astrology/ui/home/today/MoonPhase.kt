@@ -62,6 +62,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.orbitara.astrology.ui.components.DataInfoButton
+import com.orbitara.astrology.ui.components.DataInfos
 import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 private const val SYNODIC_MONTH_DAYS = 29.530588853
@@ -257,7 +259,9 @@ fun MoonCard(
         ),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TodayEyebrow("Tonight's moon", Modifier.weight(1f))
+            TodayEyebrow("Tonight's moon")
+            DataInfoButton(DataInfos.moonPhase)
+            Spacer(Modifier.weight(1f))
             if (sky != null) {
                 Text("Last 7 nights", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
                 Icon(

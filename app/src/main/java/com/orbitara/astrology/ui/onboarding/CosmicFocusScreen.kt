@@ -41,6 +41,7 @@ import com.orbitara.astrology.ui.components.OrbitaraIcons
 fun CosmicFocusScreen(
     onNext: () -> Unit,
     onFocusSelected: (String) -> Unit,
+    initialFocus: String = "",
     modifier: Modifier = Modifier,
 ) {
     val celestialImpulse = LocalCelestialImpulse.current
@@ -49,7 +50,6 @@ fun CosmicFocusScreen(
     // Selectable immediately. Same reason as ProfessionalStatusScreen: a list that is on
     // screen but not yet composed swallows the first tap.
     var showList by remember { mutableStateOf(true) }
-    var selectedOptions by remember { mutableStateOf(emptySet<String>()) }
 
     LaunchedEffect(Unit) {
         delay(200)
@@ -58,13 +58,26 @@ fun CosmicFocusScreen(
         showList = true
     }
 
-    val options = listOf(
-        "Love & that one person",
-        "Money, wealth & security",
-        "Figuring out my life path",
-        "Calming my overactive mind",
-        "Work, ambition & next steps"
-    )
+    val options = FOCUS_OPTIONS
+
+    // Restored on back navigation. Matched against the known options rather than split on
+    // commas, because two of the options contain commas themselves.
+    var selectedOptions by remember {
+        mutableStateOf(options.filter { initialFocus.contains(it) }.toSet())
+    }
+
+    // Keep the parent current on every change, so Back never loses a choice.
+    LaunchedEffect(selectedOptions) {
+        if (selectedOptions.isNotEmpty()) {
+            onFocusSelected(options.filter { it in selectedOptions }.joinToString(", "))
+        }
+    }
+
+    // A live echo of the choice. The screen answers the tap in words — "we'll start with love" —
+    // which is the first moment the app visibly listens.
+    val previewLine = remember(selectedOptions) {
+        focusPreviewLine(options.filter { it in selectedOptions })
+    }
 
     val isDark = OrbitaraTheme.colors.isDark
 
@@ -98,6 +111,24 @@ fun CosmicFocusScreen(
                         color = LabelPrimary,
                         textAlign = TextAlign.Center,
                     )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    AnimatedContent(
+                        targetState = previewLine,
+                        transitionSpec = {
+                            (fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 3 }) togetherWith
+                                fadeOut(tween(160))
+                        },
+                        label = "focus_preview",
+                    ) { line ->
+                        Text(
+                            text = line,
+                            fontSize = 15.sp,
+                            lineHeight = 21.sp,
+                            color = if (selectedOptions.isEmpty()) LabelSecondary else AccentGold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        )
+                    }
                 }
             }
 
@@ -140,7 +171,7 @@ fun CosmicFocusScreen(
         }
 
         // Pinned Bottom Continue Button with Gradient Scrim
-        val scrimCanvas = if (isDark) SystemDarkBackground else Color(0xFFFAF7F2)
+        val scrimCanvas = OrbitaraTheme.colors.canvas
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -158,9 +189,9 @@ fun CosmicFocusScreen(
                 .padding(horizontal = 24.dp, vertical = 14.dp),
         ) {
             CinematicContinueButton(
-                text = "Read my mind",
+                text = "Continue",
                 onClick = {
-                    onFocusSelected(selectedOptions.joinToString(", "))
+                    onFocusSelected(options.filter { it in selectedOptions }.joinToString(", "))
                     onNext()
                 },
                 enabled = selectedOptions.isNotEmpty(),
@@ -257,5 +288,33 @@ private fun FocusChoiceCard(
                 )
             }
         }
+    }
+}
+
+private val FOCUS_OPTIONS = listOf(
+    "Love & that one person",
+    "Money, wealth & security",
+    "Figuring out my life path",
+    "Calming my overactive mind",
+    "Work, ambition & next steps",
+)
+
+private fun focusShortName(option: String): String = when (option) {
+    "Love & that one person" -> "love"
+    "Money, wealth & security" -> "money"
+    "Figuring out my life path" -> "your path"
+    "Calming my overactive mind" -> "peace of mind"
+    "Work, ambition & next steps" -> "work"
+    else -> option.lowercase()
+}
+
+/** Plain, warm confirmation of what the readings will lead with. */
+private fun focusPreviewLine(picked: List<String>): String {
+    val names = picked.map(::focusShortName)
+    return when (names.size) {
+        0 -> "Pick as many as you like. Your readings will start there."
+        1 -> "Got it. Your readings will start with ${names[0]}."
+        2 -> "Got it. We'll start with ${names[0]} and ${names[1]}."
+        else -> "Got it. We'll cover ${names.dropLast(1).joinToString(", ")} and ${names.last()}."
     }
 }

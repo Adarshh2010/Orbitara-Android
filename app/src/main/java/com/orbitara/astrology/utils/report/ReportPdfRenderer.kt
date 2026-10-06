@@ -51,7 +51,7 @@ object ReportPdfRenderer {
         minSections: Int,
         availableData: Set<String>,
     ): Result {
-        val theme = ReportTheme(stock, page)
+        val theme = ReportTheme(stock, page, romance = doc.kind == ReportDocument.Kind.COMPATIBILITY)
 
         val validation = ReportValidator.validate(doc, minSections, availableData)
         if (!validation.ok) {
@@ -90,7 +90,10 @@ object ReportPdfRenderer {
 
             writeColophonPage(pdf, doc, theme, pages.size + 2)
 
-            val dir = File(context.cacheDir, "reports").apply { mkdirs() }
+            // cacheDir/prints: the folder res/xml/file_paths.xml exposes to the FileProvider
+            // (as the natal chart print does). The old cacheDir/reports was covered by no
+            // declared path, so sharing a report PDF failed before the share sheet could open.
+            val dir = File(context.cacheDir, "prints").apply { mkdirs() }
             val file = File(dir, doc.fileTitle)
             FileOutputStream(file).use { pdf.writeTo(it) }
 
@@ -118,7 +121,7 @@ object ReportPdfRenderer {
         minSections: Int,
         availableData: Set<String>,
     ): Int? {
-        val theme = ReportTheme(stock, page)
+        val theme = ReportTheme(stock, page, romance = doc.kind == ReportDocument.Kind.COMPATIBILITY)
         val validation = ReportValidator.validate(doc, minSections, availableData)
         if (!validation.ok) {
             Log.e(TAG, "Refusing to append, validation blockers:\n${validation.summary()}")
@@ -155,7 +158,7 @@ object ReportPdfRenderer {
         widthPx: Int,
         pageNumber: Int,
     ): Bitmap {
-        val theme = ReportTheme(stock, page)
+        val theme = ReportTheme(stock, page, romance = doc.kind == ReportDocument.Kind.COMPATIBILITY)
         val heightPx = (widthPx * (page.heightPt / page.widthPt)).toInt().coerceAtLeast(1)
         val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -181,7 +184,7 @@ object ReportPdfRenderer {
 
     /** Total pages including cover and colophon, without writing a file. */
     fun pageCount(doc: ReportDocument, stock: PosterStock, page: ReportPage): Int =
-        flowBlocks(ReportTheme(stock, page), doc.toBlocks()).size + 2
+        flowBlocks(ReportTheme(stock, page, romance = doc.kind == ReportDocument.Kind.COMPATIBILITY), doc.toBlocks()).size + 2
 
     // ── Page furniture ────────────────────────────────────────────────────────
 
@@ -241,7 +244,15 @@ object ReportPdfRenderer {
         val eyebrowP = theme.eyebrowPaint().apply { textAlign = Paint.Align.CENTER }
         canvas.drawText(fitLine(cover.eyebrow.uppercase(), eyebrowP, measure), cx, y, eyebrowP)
         y += theme.spaceMd
-        canvas.drawLine(cx - w * 0.04f, y, cx + w * 0.04f, y, theme.strokePaint(theme.accentPrimary, 0.8f * page.scale))
+        val coverRule = theme.strokePaint(theme.accentPrimary, 0.8f * page.scale)
+        if (theme.romance) {
+            val gap = theme.spaceSm * 1.2f
+            canvas.drawLine(cx - w * 0.06f, y, cx - gap, y, coverRule)
+            canvas.drawLine(cx + gap, y, cx + w * 0.06f, y, coverRule)
+            drawHeart(canvas, cx, y, theme.spaceSm * 1.3f, theme.fillPaint(theme.accentPrimary))
+        } else {
+            canvas.drawLine(cx - w * 0.04f, y, cx + w * 0.04f, y, coverRule)
+        }
         y += theme.spaceSm
 
         val titleP = theme.displayPaint(theme.sizeDisplay, theme.ink, Paint.Align.CENTER)
@@ -416,7 +427,16 @@ object ReportPdfRenderer {
         val p = theme.paint(theme.sizeMicro, theme.sans, theme.subtle)
         val label = "$current / $total"
         val lw = p.measureText(label)
-        canvas.drawText(label, (page.widthPt - lw) / 2f, page.heightPt - page.margin * 0.55f, p)
+        val baseY = page.heightPt - page.margin * 0.55f
+        canvas.drawText(label, (page.widthPt - lw) / 2f, baseY, p)
+        if (theme.romance) {
+            // A small heart either side of the folio.
+            val r = theme.sizeMicro * 0.75f
+            val heartY = baseY - theme.sizeMicro * 0.36f
+            val fill = theme.fillPaint(blend(theme.accentPrimary, theme.paper, 0.25f))
+            drawHeart(canvas, (page.widthPt - lw) / 2f - theme.spaceSm - r / 2f, heartY, r, fill)
+            drawHeart(canvas, (page.widthPt + lw) / 2f + theme.spaceSm + r / 2f, heartY, r, fill)
+        }
     }
 
     /**

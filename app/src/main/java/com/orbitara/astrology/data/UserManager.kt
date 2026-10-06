@@ -564,6 +564,26 @@ object UserManager {
         runCatching { getPrefs(context).edit().putInt(KEY_LIFE_SCORE, score).apply() }
     }
 
+    private const val KEY_LAND_IN_ASK = "first_session_land_in_ask"
+
+    /**
+     * Marks the next main-screen launch to open on Ask instead of Home.
+     *
+     * Set once, when onboarding finishes: the first thing a brand-new reader should see is the
+     * question box with three questions written for them, not a dashboard to decode.
+     */
+    fun markLandInAsk(context: Context) {
+        runCatching { getPrefs(context).edit().putBoolean(KEY_LAND_IN_ASK, true).apply() }
+    }
+
+    /** True exactly once after [markLandInAsk]; clears the flag as it reads it. */
+    fun consumeLandInAsk(context: Context): Boolean = runCatching {
+        val prefs = getPrefs(context)
+        val set = prefs.getBoolean(KEY_LAND_IN_ASK, false)
+        if (set) prefs.edit().remove(KEY_LAND_IN_ASK).apply()
+        set
+    }.getOrDefault(false)
+
     /** The stored 0–10 self-rating, or -1 when the user never gave one. */
     fun getLifeScore(context: Context): Int =
         runCatching { getPrefs(context).getInt(KEY_LIFE_SCORE, -1) }.getOrDefault(-1)

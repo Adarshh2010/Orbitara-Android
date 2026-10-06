@@ -3,6 +3,7 @@ package com.orbitara.astrology.utils.report
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import com.orbitara.astrology.utils.PosterStock
 
@@ -23,8 +24,8 @@ import com.orbitara.astrology.utils.PosterStock
  * Sizes are expressed in points at a nominal A4 height and scaled by [ReportPage.scale] so a
  * Compact page is not merely A4 shrunk — the ratio of body size to page width is held near
  * 60-70 characters per line at every size, which is the range long-form text stays readable
- * in. Every size below is a multiple of the 11 pt body: the scale is 11 / 13 / 15 / 19 / 26 /
- * 40, a rounded major-third progression, so headings differ from body by enough to register
+ * in. The body is 12 pt on A4 (the size a printed book page uses) and headings step up from it:
+ * 12 / 14 / 18 / 24 / 30 / 48, so headings differ from body by enough to register
  * as a different level without a jump that looks like a mistake.
  */
 enum class ReportPage(
@@ -81,16 +82,40 @@ enum class ReportPage(
 class ReportTheme(
     val stock: PosterStock,
     val page: ReportPage,
-    val accentPrimary: Int = if (stock == PosterStock.Ivory) IVORY_ACCENT else NIGHT_ACCENT,
+    /**
+     * The rose palette used by the compatibility report: ivory-blush paper with deep rose ink
+     * on the light stock, deep plum with blush text on the dark one, plus small heart motifs.
+     */
+    val romance: Boolean = false,
+    val accentPrimary: Int = when {
+        romance && stock == PosterStock.Ivory -> ROSE_ACCENT
+        romance -> PLUM_ACCENT
+        stock == PosterStock.Ivory -> IVORY_ACCENT
+        else -> NIGHT_ACCENT
+    },
     /** The "care" accent: a muted brick on Ivory, a dusty rose on Midnight. Never bright. */
-    val accentSecondary: Int = if (stock == PosterStock.Ivory) 0xFF8E4B40.toInt() else 0xFFC28E84.toInt(),
+    val accentSecondary: Int = when {
+        romance && stock == PosterStock.Ivory -> 0xFF7A4A6E.toInt()
+        romance -> 0xFFC9A3CF.toInt()
+        stock == PosterStock.Ivory -> 0xFF8E4B40.toInt()
+        else -> 0xFFC28E84.toInt()
+    },
 ) {
     // The report palette is tuned for long reading and differs slightly from the poster's
     // PosterStock values: warmer paper, softer ink, never pure black or pure white.
     val onLight: Boolean get() = stock == PosterStock.Ivory
-    val paper: Int get() = if (onLight) IVORY_PAPER else NIGHT_PAPER
-    val ink: Int get() = if (onLight) IVORY_INK else NIGHT_INK
-    val subtle: Int get() = if (onLight) IVORY_SUBTLE else NIGHT_SUBTLE
+    val paper: Int get() = when {
+        romance -> if (onLight) ROSE_PAPER else PLUM_PAPER
+        else -> if (onLight) IVORY_PAPER else NIGHT_PAPER
+    }
+    val ink: Int get() = when {
+        romance -> if (onLight) ROSE_INK else PLUM_INK
+        else -> if (onLight) IVORY_INK else NIGHT_INK
+    }
+    val subtle: Int get() = when {
+        romance -> if (onLight) ROSE_SUBTLE else PLUM_SUBTLE
+        else -> if (onLight) IVORY_SUBTLE else NIGHT_SUBTLE
+    }
 
     /** Hairline rules. Deliberately low contrast; structure, not decoration. */
     val rule: Int get() = blend(ink, paper, if (onLight) 0.80f else 0.76f)
@@ -120,18 +145,18 @@ class ReportTheme(
 
     // Display sizes run a step larger than the old serif scale: Cormorant's small x-height
     // sets optically smaller than the body serif at the same point size.
-    val sizeDisplay: Float get() = 46f * s
-    val sizeTitle: Float get() = 28f * s
-    val sizeSection: Float get() = 22f * s
-    val sizeSub: Float get() = 16.5f * s
-    val sizeLead: Float get() = 13f * s
-    val sizeBody: Float get() = 11f * s
-    val sizeSmall: Float get() = 9.5f * s
-    val sizeMicro: Float get() = 8f * s
+    val sizeDisplay: Float get() = 48f * s
+    val sizeTitle: Float get() = 30f * s
+    val sizeSection: Float get() = 24f * s
+    val sizeSub: Float get() = 18f * s
+    val sizeLead: Float get() = 14f * s
+    val sizeBody: Float get() = 12f * s
+    val sizeSmall: Float get() = 10.5f * s
+    val sizeMicro: Float get() = 9f * s
 
-    /** Body leading. 1.52 em — long-form prose needs more air than UI text. */
-    val leadingBody: Float get() = sizeBody * 1.52f
-    val leadingLead: Float get() = sizeLead * 1.5f
+    /** Body leading. 1.45 em — long-form prose needs more air than UI text. */
+    val leadingBody: Float get() = sizeBody * 1.45f
+    val leadingLead: Float get() = sizeLead * 1.45f
 
     val spaceXs: Float get() = 4f * s
     val spaceSm: Float get() = 8f * s
@@ -187,6 +212,18 @@ class ReportTheme(
         private val NIGHT_INK = 0xFFEDE6D8.toInt()
         private val NIGHT_SUBTLE = 0xFF9C958A.toInt()
         private val NIGHT_ACCENT = 0xFFC9A45C.toInt()
+
+        // Romance (compatibility report). Light: ivory paper, deep rose ink, soft pink accent.
+        private val ROSE_PAPER = 0xFFFBF2EE.toInt()
+        private val ROSE_INK = 0xFF4B1D2B.toInt()
+        private val ROSE_SUBTLE = 0xFF8C5D69.toInt()
+        private val ROSE_ACCENT = 0xFFB9566F.toInt()
+
+        // Dark: deep plum/wine paper, blush text.
+        private val PLUM_PAPER = 0xFF22101B.toInt()
+        private val PLUM_INK = 0xFFF5DEE4.toInt()
+        private val PLUM_SUBTLE = 0xFFC29DA8.toInt()
+        private val PLUM_ACCENT = 0xFFE59AAE.toInt()
 
         /** Mix [a] toward [b] by [t] in 0..1. */
         fun blend(a: Int, b: Int, t: Float): Int {
@@ -273,4 +310,23 @@ fun drawLines(
         if (line.isNotEmpty()) canvas.drawText(line, x, y, paint)
     }
     return y
+}
+
+/**
+ * A small heart centred on ([cx], [cy]), [size] wide, drawn as two cubic lobes meeting at a
+ * point. Used only by the romance palette, as a quiet ornament on rules and folios.
+ */
+fun drawHeart(canvas: Canvas, cx: Float, cy: Float, size: Float, paint: Paint) {
+    val w = size / 2f
+    val h = size * 0.9f
+    val top = cy - h * 0.42f
+    val path = Path().apply {
+        moveTo(cx, top + h * 0.28f)
+        cubicTo(cx, top, cx - w, top, cx - w, top + h * 0.32f)
+        cubicTo(cx - w, top + h * 0.6f, cx - w * 0.3f, top + h * 0.78f, cx, top + h)
+        cubicTo(cx + w * 0.3f, top + h * 0.78f, cx + w, top + h * 0.6f, cx + w, top + h * 0.32f)
+        cubicTo(cx + w, top, cx, top, cx, top + h * 0.28f)
+        close()
+    }
+    canvas.drawPath(path, paint)
 }

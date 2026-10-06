@@ -1,6 +1,7 @@
 package com.orbitara.astrology.data
 
 import android.util.Log
+import com.orbitara.astrology.data.reports.NatalSigns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -307,7 +308,8 @@ object AstrologyApiClient {
                 name = p.name,
                 longitude = absoluteLongitude,
                 isRetrograde = p.isRetrograde,
-                rasiName = p.rasi?.name ?: "",
+                // English always ("Vrischika" → "Scorpio"); NatalSigns.sanskritOf gives the rashi back.
+                rasiName = NatalSigns.english(p.rasi?.name),
                 rasiLord = p.rasi?.lord?.name ?: "",
                 nakshatraName = p.nakshatra?.name ?: "",
                 nakshatraLord = p.nakshatra?.lord?.name ?: "",

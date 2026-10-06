@@ -4,6 +4,9 @@ import android.app.Activity
 import android.content.Context
 import com.revenuecat.purchases.CustomerInfo
 import com.revenuecat.purchases.Package
+import com.revenuecat.purchases.ProductType
+import com.revenuecat.purchases.interfaces.GetStoreProductsCallback
+import com.revenuecat.purchases.models.StoreProduct
 import com.revenuecat.purchases.Purchases
 import com.revenuecat.purchases.PurchasesError
 import com.revenuecat.purchases.interfaces.ReceiveCustomerInfoCallback
@@ -84,17 +87,17 @@ class BillingManager(context: Context) {
     private val _isBillingClientReady = MutableStateFlow(true) // RevenueCat handles its own readiness
     val isBillingClientReady: StateFlow<Boolean> = _isBillingClientReady.asStateFlow()
 
-    private val _premiumProductDetails = MutableStateFlow<Package?>(null)
-    val premiumProductDetails: StateFlow<Package?> = _premiumProductDetails.asStateFlow()
+    private val _premiumProductDetails = MutableStateFlow<StoreProduct?>(null)
+    val premiumProductDetails: StateFlow<StoreProduct?> = _premiumProductDetails.asStateFlow()
 
-    private val _yearlyProductDetails = MutableStateFlow<Package?>(null)
-    val yearlyProductDetails: StateFlow<Package?> = _yearlyProductDetails.asStateFlow()
+    private val _yearlyProductDetails = MutableStateFlow<StoreProduct?>(null)
+    val yearlyProductDetails: StateFlow<StoreProduct?> = _yearlyProductDetails.asStateFlow()
 
-    private val _weeklyProductDetails = MutableStateFlow<Package?>(null)
-    val weeklyProductDetails: StateFlow<Package?> = _weeklyProductDetails.asStateFlow()
+    private val _weeklyProductDetails = MutableStateFlow<StoreProduct?>(null)
+    val weeklyProductDetails: StateFlow<StoreProduct?> = _weeklyProductDetails.asStateFlow()
 
-    private val _allPackages = MutableStateFlow<List<Package>>(emptyList())
-    val allPackages: StateFlow<List<Package>> = _allPackages.asStateFlow()
+    private val _allPackages = MutableStateFlow<List<StoreProduct>>(emptyList())
+    val allPackages: StateFlow<List<StoreProduct>> = _allPackages.asStateFlow()
 
     /**
      * The one-time natal chart unlock, resolved from RevenueCat.
@@ -103,24 +106,24 @@ class BillingManager(context: Context) {
      * unlock page reads [Package.product]'s localised price from this rather than printing
      * a hardcoded "$7.99", so a user in India sees rupees and a repricing needs no release.
      */
-    private val _natalChartPackage = MutableStateFlow<Package?>(null)
-    val natalChartPackage: StateFlow<Package?> = _natalChartPackage.asStateFlow()
+    private val _natalChartPackage = MutableStateFlow<StoreProduct?>(null)
+    val natalChartPackage: StateFlow<StoreProduct?> = _natalChartPackage.asStateFlow()
 
     /**
      * The extra compatibility report, resolved from RevenueCat. Same reason as
      * [natalChartPackage] for reading the price off the package: the paywall prints the
      * localised store price, not a hardcoded "$5".
      */
-    private val _compatibilityReportPackage = MutableStateFlow<Package?>(null)
+    private val _compatibilityReportPackage = MutableStateFlow<StoreProduct?>(null)
 
     /** The one-time "Your 2027" report, resolved from RevenueCat, for its localised price. */
-    private val _forecast2027Package = MutableStateFlow<Package?>(null)
-    val forecast2027Package: StateFlow<Package?> = _forecast2027Package.asStateFlow()
-    val compatibilityReportPackage: StateFlow<Package?> = _compatibilityReportPackage.asStateFlow()
+    private val _forecast2027Package = MutableStateFlow<StoreProduct?>(null)
+    val forecast2027Package: StateFlow<StoreProduct?> = _forecast2027Package.asStateFlow()
+    val compatibilityReportPackage: StateFlow<StoreProduct?> = _compatibilityReportPackage.asStateFlow()
 
     /** One extra change of "your person" (consumable), for its localised store price. */
-    private val _partnerChangePackage = MutableStateFlow<Package?>(null)
-    val partnerChangePackage: StateFlow<Package?> = _partnerChangePackage.asStateFlow()
+    private val _partnerChangePackage = MutableStateFlow<StoreProduct?>(null)
+    val partnerChangePackage: StateFlow<StoreProduct?> = _partnerChangePackage.asStateFlow()
 
     /**
      * Resolved credit-pack packages, keyed by [CreditPack.productId].
@@ -131,8 +134,8 @@ class BillingManager(context: Context) {
      * unfetched one and had to render "Fetching…" or "Unavailable" by guessing from a
      * separate flag.
      */
-    private val _creditPackages = MutableStateFlow<Map<String, Package>>(emptyMap())
-    val creditPackages: StateFlow<Map<String, Package>> = _creditPackages.asStateFlow()
+    private val _creditPackages = MutableStateFlow<Map<String, StoreProduct>>(emptyMap())
+    val creditPackages: StateFlow<Map<String, StoreProduct>> = _creditPackages.asStateFlow()
 
     data class PurchaseState(
         val surface: AnalyticsManager.PaywallSurface? = null,
@@ -237,7 +240,11 @@ class BillingManager(context: Context) {
         // that changes at the pace of a dashboard edit.
         if (_premiumProductDetails.value == null ||
             _natalChartPackage.value == null ||
-            _compatibilityReportPackage.value == null
+            _compatibilityReportPackage.value == null ||
+            _forecast2027Package.value == null ||
+            _partnerChangePackage.value == null ||
+            _yearlyProductDetails.value == null ||
+            _creditPackages.value.size < CreditCatalog.packs.size
         ) {
             refreshOfferings()
         }
@@ -346,25 +353,24 @@ class BillingManager(context: Context) {
                     ?: offerings.all.values.flatMap { it.availablePackages }
                         .firstOrNull { it.packageType == com.revenuecat.purchases.PackageType.WEEKLY }
 
-                _premiumProductDetails.value = premiumPackage
-                _yearlyProductDetails.value = yearlyPackage
-                _weeklyProductDetails.value = weeklyPackage
-                _allPackages.value = listOfNotNull(yearlyPackage, premiumPackage, weeklyPackage)
-                    .distinctBy { it.product.id }
+                _premiumProductDetails.value = premiumPackage?.product
+                _yearlyProductDetails.value = yearlyPackage?.product
+                _weeklyProductDetails.value = weeklyPackage?.product
                 _natalChartPackage.value =
-                    findPackage(offerings, SubscriptionManager.NATAL_CHART_PRODUCT_ID)
+                    findPackage(offerings, SubscriptionManager.NATAL_CHART_PRODUCT_ID)?.product
                 _compatibilityReportPackage.value =
-                    findPackage(offerings, SubscriptionManager.COMPAT_REPORT_PRODUCT_ID)
+                    findPackage(offerings, SubscriptionManager.COMPAT_REPORT_PRODUCT_ID)?.product
                 _forecast2027Package.value =
-                    findPackage(offerings, SubscriptionManager.FORECAST_2027_PRODUCT_ID)
+                    findPackage(offerings, SubscriptionManager.FORECAST_2027_PRODUCT_IDS)?.product
                 _partnerChangePackage.value =
-                    findPackage(offerings, SubscriptionManager.PARTNER_CHANGE_PRODUCT_ID)
+                    findPackage(offerings, SubscriptionManager.PARTNER_CHANGE_PRODUCT_ID)?.product
                 if (com.orbitara.astrology.BuildConfig.DEBUG) {
                     android.util.Log.d("BillingManager",
-                        "Resolved: natalChart=${_natalChartPackage.value?.product?.id ?: "NULL"} " +
-                        "compat=${_compatibilityReportPackage.value?.product?.id ?: "NULL"} " +
-                        "premium=${_premiumProductDetails.value?.product?.id ?: "NULL"} " +
-                        "yearly=${_yearlyProductDetails.value?.product?.id ?: "NULL"}")
+                        "Resolved: natalChart=${_natalChartPackage.value?.id ?: "NULL"} " +
+                        "compat=${_compatibilityReportPackage.value?.id ?: "NULL"} " +
+                        "forecast2027=${_forecast2027Package.value?.id ?: "NULL"} " +
+                        "premium=${_premiumProductDetails.value?.id ?: "NULL"} " +
+                        "yearly=${_yearlyProductDetails.value?.id ?: "NULL"}")
                 }
                 // Credit packs resolved the same way as the other one-time products.
                 //
@@ -375,10 +381,13 @@ class BillingManager(context: Context) {
                 // correctly configured dashboard produced "that credit pack isn't available
                 // right now" for every pack.
                 _creditPackages.value = CreditCatalog.packs.mapNotNull { pack ->
-                    findPackage(offerings, pack.productId)?.let { pack.productId to it }
+                    findPackage(offerings, pack.productId)?.product?.let { pack.productId to it }
                 }.toMap()
-                _offeringsLoaded.value = true
-                _offeringsRefreshing.value = false
+                publishAllPlans()
+                // Products that exist in Play (and RevenueCat's product list) but were never
+                // attached to an offering are still sold. Ask the store for them directly, so a
+                // paywall never sits on a null package for a product Play can sell.
+                fetchMissingFromStore()
             }
 
             override fun onError(error: PurchasesError) {
@@ -386,13 +395,100 @@ class BillingManager(context: Context) {
                     android.util.Log.e("BillingManager",
                         "Offerings fetch failed: ${error.code} — ${error.message}")
                 }
-                // Mark as loaded so the UI can stop showing "Fetching…" forever and say
-                // something truthful instead. The packages stay null, which is what the
-                // paywalls read to offer a retry.
+                // Offerings can fail (none configured, dashboard error) while the store itself
+                // still answers, so fall through to asking Play for each product directly.
+                fetchMissingFromStore()
+            }
+        })
+    }
+
+    private fun publishAllPlans() {
+        _allPackages.value = listOfNotNull(
+            _yearlyProductDetails.value, _premiumProductDetails.value, _weeklyProductDetails.value,
+        ).distinctBy { it.id }
+    }
+
+    /**
+     * Fills every product the offerings did not provide straight from Google Play through
+     * RevenueCat's `getProducts`. The one-time reports, question packs and partner change are
+     * set up in Play Console and RevenueCat's product list without being attached to an
+     * offering, so an offerings-only lookup left their packages null and every paywall CTA dead.
+     */
+    private fun fetchMissingFromStore() {
+        val forecastIds = SubscriptionManager.FORECAST_2027_PRODUCT_IDS
+        val oneTime = buildList {
+            if (_natalChartPackage.value == null) add(SubscriptionManager.NATAL_CHART_PRODUCT_ID)
+            if (_compatibilityReportPackage.value == null) add(SubscriptionManager.COMPAT_REPORT_PRODUCT_ID)
+            if (_forecast2027Package.value == null) addAll(forecastIds)
+            if (_partnerChangePackage.value == null) add(SubscriptionManager.PARTNER_CHANGE_PRODUCT_ID)
+            CreditCatalog.packs.forEach { if (_creditPackages.value[it.productId] == null) add(it.productId) }
+        }
+        val subs = buildList {
+            if (_weeklyProductDetails.value == null) add(SubscriptionManager.PRO_WEEKLY_PRODUCT_ID)
+            if (_premiumProductDetails.value == null) add(SubscriptionManager.PRO_MONTHLY_PRODUCT_ID)
+            if (_yearlyProductDetails.value == null) add(SubscriptionManager.PRO_ANNUAL_PRODUCT_ID)
+        }
+        var pending = (if (oneTime.isNotEmpty()) 1 else 0) + (if (subs.isNotEmpty()) 1 else 0)
+        fun done() {
+            pending--
+            if (pending <= 0) {
+                publishAllPlans()
                 _offeringsLoaded.value = true
                 _offeringsRefreshing.value = false
             }
-        })
+        }
+        if (pending == 0) {
+            done()
+            return
+        }
+        fun find(products: List<StoreProduct>, id: String): StoreProduct? =
+            products.firstOrNull { it.id.substringBefore(':').equals(id, ignoreCase = true) }
+        if (oneTime.isNotEmpty()) {
+            Purchases.sharedInstance.getProducts(oneTime, ProductType.INAPP, object : GetStoreProductsCallback {
+                override fun onReceived(storeProducts: List<StoreProduct>) {
+                    if (_natalChartPackage.value == null) _natalChartPackage.value = find(storeProducts, SubscriptionManager.NATAL_CHART_PRODUCT_ID)
+                    if (_compatibilityReportPackage.value == null) _compatibilityReportPackage.value = find(storeProducts, SubscriptionManager.COMPAT_REPORT_PRODUCT_ID)
+                    if (_forecast2027Package.value == null) _forecast2027Package.value = forecastIds.firstNotNullOfOrNull { find(storeProducts, it) }
+                    if (_partnerChangePackage.value == null) _partnerChangePackage.value = find(storeProducts, SubscriptionManager.PARTNER_CHANGE_PRODUCT_ID)
+                    val packs = _creditPackages.value.toMutableMap()
+                    CreditCatalog.packs.forEach { pack ->
+                        if (packs[pack.productId] == null) find(storeProducts, pack.productId)?.let { packs[pack.productId] = it }
+                    }
+                    _creditPackages.value = packs
+                    logResolved("inapp", oneTime, storeProducts)
+                    done()
+                }
+
+                override fun onError(error: PurchasesError) {
+                    logResolved("inapp", oneTime, emptyList(), error)
+                    done()
+                }
+            })
+        }
+        if (subs.isNotEmpty()) {
+            Purchases.sharedInstance.getProducts(subs, ProductType.SUBS, object : GetStoreProductsCallback {
+                override fun onReceived(storeProducts: List<StoreProduct>) {
+                    if (_weeklyProductDetails.value == null) _weeklyProductDetails.value = find(storeProducts, SubscriptionManager.PRO_WEEKLY_PRODUCT_ID)
+                    if (_premiumProductDetails.value == null) _premiumProductDetails.value = find(storeProducts, SubscriptionManager.PRO_MONTHLY_PRODUCT_ID)
+                    if (_yearlyProductDetails.value == null) _yearlyProductDetails.value = find(storeProducts, SubscriptionManager.PRO_ANNUAL_PRODUCT_ID)
+                    logResolved("subs", subs, storeProducts)
+                    done()
+                }
+
+                override fun onError(error: PurchasesError) {
+                    logResolved("subs", subs, emptyList(), error)
+                    done()
+                }
+            })
+        }
+    }
+
+    private fun logResolved(kind: String, asked: List<String>, got: List<StoreProduct>, error: PurchasesError? = null) {
+        if (com.orbitara.astrology.BuildConfig.DEBUG) {
+            android.util.Log.d("BillingManager",
+                "store $kind: asked=${asked.joinToString()} got=${got.joinToString { it.id }}" +
+                    (error?.let { " error=${it.code}:${it.message}" } ?: ""))
+        }
     }
 
     /**
@@ -403,13 +499,28 @@ class BillingManager(context: Context) {
      * (the subscription offering) the one place they will not be found. Matching is on the
      * product identifier, which is stable, rather than on package position.
      */
-    private fun findPackage(offerings: Offerings, productId: String): Package? {
+    private fun findPackage(offerings: Offerings, candidateIds: List<String>): Package? {
         val everyPackage = offerings.all.values.flatMap { it.availablePackages }
-        return everyPackage.firstOrNull { it.product.id == productId }
-        // Play appends a base-plan suffix ("product:base-plan") to some identifiers, so
-        // fall back to a prefix match before giving up and hiding the purchase entirely.
-            ?: everyPackage.firstOrNull { it.product.id.substringBefore(':') == productId }
+        // 1. Match on product ID (exact or before base-plan suffix)
+        for (id in candidateIds) {
+            val match = everyPackage.firstOrNull { pkg ->
+                pkg.product.id.equals(id, ignoreCase = true) ||
+                    pkg.product.id.substringBefore(':').equals(id, ignoreCase = true)
+            }
+            if (match != null) return match
+        }
+        // 2. Match on package identifier (in case dashboard configured package identifier instead)
+        for (id in candidateIds) {
+            val match = everyPackage.firstOrNull { pkg ->
+                pkg.identifier.equals(id, ignoreCase = true)
+            }
+            if (match != null) return match
+        }
+        return null
     }
+
+    private fun findPackage(offerings: Offerings, productId: String): Package? =
+        findPackage(offerings, listOf(productId))
 
     /**
      * Buy the lifetime natal chart unlock.
@@ -444,7 +555,7 @@ class BillingManager(context: Context) {
         }
 
         beginPurchase(surface)
-        AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+        AnalyticsManager.logPurchaseInitiated(pkg.id, pkg.majorUnitAmount, pkg.currencyCode)
         Purchases.sharedInstance.purchase(
             purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
             callback = object : PurchaseCallback {
@@ -455,6 +566,7 @@ class BillingManager(context: Context) {
                     // handleCustomerInfo confirms it — but a paid customer must never
                     // watch a spinner resolve into a locked chart.
                     SubscriptionManager.activateNatalChart()
+                    OpsTelemetry.purchase(pkg.id)
                     CloudBackupManager.autoSync(appContext)
                     _purchaseState.value = _purchaseState.value.copy(result = PurchaseResult.Success("Your natal chart is unlocked — yours for life."))
                 }
@@ -490,7 +602,7 @@ class BillingManager(context: Context) {
         }
 
         beginPurchase(surface)
-        AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+        AnalyticsManager.logPurchaseInitiated(pkg.id, pkg.majorUnitAmount, pkg.currencyCode)
         Purchases.sharedInstance.purchase(
             purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
             callback = object : PurchaseCallback {
@@ -499,6 +611,7 @@ class BillingManager(context: Context) {
                     // Same reasoning as the natal chart: a completed transaction is paid for,
                     // even if RevenueCat's view of it lags by a moment.
                     SubscriptionManager.activateForecast2027()
+                    OpsTelemetry.purchase(pkg.id)
                     CloudBackupManager.autoSync(appContext)
                     _purchaseState.value = _purchaseState.value.copy(
                         result = PurchaseResult.Success("Your 2027 is unlocked — yours to keep.")
@@ -537,7 +650,7 @@ class BillingManager(context: Context) {
         }
 
         beginPurchase(surface)
-        AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+        AnalyticsManager.logPurchaseInitiated(pkg.id, pkg.majorUnitAmount, pkg.currencyCode)
         Purchases.sharedInstance.purchase(
             purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
             callback = object : PurchaseCallback {
@@ -554,6 +667,7 @@ class BillingManager(context: Context) {
                     // from RevenueCat's verified transaction list, while orderId is
                     // unverified local Play data.
                     handleCustomerInfo(customerInfo)
+                    OpsTelemetry.purchase(pkg.id)
                     CloudBackupManager.autoSync(appContext)
                     _purchaseState.value = _purchaseState.value.copy(result = PurchaseResult.Success(
                         "Your reading is ready. The full chart-against-chart analysis, yours " +
@@ -593,12 +707,13 @@ class BillingManager(context: Context) {
         }
 
         beginPurchase(surface)
-        AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+        AnalyticsManager.logPurchaseInitiated(pkg.id, pkg.majorUnitAmount, pkg.currencyCode)
         Purchases.sharedInstance.purchase(
             purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
             callback = object : PurchaseCallback {
                 override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
                     handleCustomerInfo(customerInfo)
+                    OpsTelemetry.purchase(pkg.id)
                     scope.launch {
                         BackendApiClient.refreshAccountState(reconcilePurchases = true)
                         com.orbitara.astrology.data.partner.YourPerson.refresh(appContext)
@@ -793,10 +908,16 @@ class BillingManager(context: Context) {
         // "Your 2027" is a non-consumable one-time product. It is granted from the verified
         // transaction list (or an entitlement, if the dashboard attaches one), so a reinstall
         // restores it. Only ever grants, like the chart.
-        val ownsForecast = customerInfo.nonSubscriptionTransactions.any {
-            it.productIdentifier.substringBefore(':') == SubscriptionManager.FORECAST_2027_PRODUCT_ID
-        } || customerInfo.entitlements.active.values.any {
-            it.productIdentifier.substringBefore(':') == SubscriptionManager.FORECAST_2027_PRODUCT_ID
+        val ownsForecast = customerInfo.nonSubscriptionTransactions.any { tx ->
+            SubscriptionManager.FORECAST_2027_PRODUCT_IDS.any { id ->
+                tx.productIdentifier.substringBefore(':').equals(id, ignoreCase = true)
+            }
+        } || customerInfo.entitlements.active.values.any { ent ->
+            SubscriptionManager.FORECAST_2027_PRODUCT_IDS.any { id ->
+                ent.productIdentifier.substringBefore(':').equals(id, ignoreCase = true)
+            }
+        } || SubscriptionManager.FORECAST_2027_ENTITLEMENT_IDS.any { id ->
+            customerInfo.entitlements[id]?.isActive == true
         }
         if (ownsForecast) {
             SubscriptionManager.activateForecast2027()
@@ -850,7 +971,7 @@ class BillingManager(context: Context) {
      * on one path. The paywall previously cast its Compose context to an Activity and
      * had an empty `onError`, so a failed purchase just silently reset the button.
      */
-    fun purchaseSubscription(pkg: Package) {
+    fun purchaseSubscription(pkg: StoreProduct) {
         val surface = AnalyticsManager.PaywallSurface.Subscription
         val activity = currentActivity()
         if (activity == null) {
@@ -858,7 +979,7 @@ class BillingManager(context: Context) {
             return
         }
 
-        val basePlan = pkg.product.subscriptionOptions?.basePlan
+        val basePlan = pkg.subscriptionOptions?.basePlan
         val purchaseParams = if (basePlan != null) {
             PurchaseParams.Builder(activity, basePlan).build()
         } else {
@@ -866,7 +987,7 @@ class BillingManager(context: Context) {
         }
 
         beginPurchase(surface)
-        AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+        AnalyticsManager.logPurchaseInitiated(pkg.id, pkg.majorUnitAmount, pkg.currencyCode)
 
         Purchases.sharedInstance.purchase(
             purchaseParams = purchaseParams,
@@ -892,12 +1013,12 @@ class BillingManager(context: Context) {
                         )
                     )
                     AnalyticsManager.logPurchaseCompleted(
-                        pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode
+                        pkg.id, pkg.majorUnitAmount, pkg.currencyCode
                     )
                 }
 
                 override fun onError(error: PurchasesError, userCancelled: Boolean) {
-                    reportPurchaseFailure(pkg.product.id, error, userCancelled)
+                    reportPurchaseFailure(pkg.id, error, userCancelled)
                 }
             }
         )
@@ -939,7 +1060,7 @@ class BillingManager(context: Context) {
         val balanceBefore = SubscriptionManager.questionsRemaining.intValue
 
         beginPurchase(surface)
-        AnalyticsManager.logPurchaseInitiated(pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode)
+        AnalyticsManager.logPurchaseInitiated(pkg.id, pkg.majorUnitAmount, pkg.currencyCode)
 
         Purchases.sharedInstance.purchase(
             purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
@@ -947,7 +1068,7 @@ class BillingManager(context: Context) {
                 override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
                     handleCustomerInfo(customerInfo)
                     AnalyticsManager.logPurchaseCompleted(
-                        pkg.product.id, pkg.majorUnitAmount, pkg.currencyCode
+                        pkg.id, pkg.majorUnitAmount, pkg.currencyCode
                     )
                     AnalyticsManager.logTokenPurchase(
                         pack.total, pkg.majorUnitAmount, pkg.currencyCode
@@ -1014,12 +1135,12 @@ class BillingManager(context: Context) {
      * localised ("1.299,00 €", "₹2,999") and was never a number. Micros are integers, so
      * the conversion is exact for every currency Play supports.
      */
-    private val Package.majorUnitAmount: Double
-        get() = product.price.amountMicros / 1_000_000.0
+    private val StoreProduct.majorUnitAmount: Double
+        get() = price.amountMicros / 1_000_000.0
 
     /** ISO currency code from the store. Never assumed — see [AnalyticsManager]. */
-    private val Package.currencyCode: String
-        get() = product.price.currencyCode
+    private val StoreProduct.currencyCode: String
+        get() = price.currencyCode
 
     /**
      * Restore purchases from the store.

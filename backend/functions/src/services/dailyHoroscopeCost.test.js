@@ -9,7 +9,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getSharedHoroscope, ZODIAC_SIGNS } = require('../../dailyHoroscope');
+const { getSharedHoroscope, ZODIAC_SIGNS, dailyLuckyNumber, freshPick } = require('../../dailyHoroscope');
 
 function fakeDb() {
   const store = new Map();
@@ -112,7 +112,7 @@ test('every field a reader sees is stored once and served identically', async ()
   const r = await getSharedHoroscope('leo', DATE, d);
   assert.equal(r.headline, 'A message worth sending');
   assert.equal(r.bestTime, '4–6 PM');
-  assert.equal(r.luckyNumber, 9);
+  assert.equal(r.luckyNumber, dailyLuckyNumber('leo', DATE));
   assert.deepEqual(r.embrace, ['Ask for advice']);
   assert.ok(r.scores && typeof r.scores.relationship === 'number', 'percentages come from the shared sky');
 });
@@ -141,4 +141,23 @@ test('when every model fails, readers are not turned into a retry storm', async 
     assert.equal(await getSharedHoroscope('virgo', DATE, d), null);
   }
   assert.equal(d.calls.openRouter + d.calls.gemini, callsAfterFailure, 'backoff: no new model calls');
+});
+
+test('lucky number varies by sign and day and is never the old constant 7 everywhere', () => {
+  const numbers = new Set();
+  for (const sign of ZODIAC_SIGNS) {
+    for (const date of ['2026-09-23', '2026-09-24', '2026-09-25']) {
+      const n = dailyLuckyNumber(sign, date);
+      assert.ok(n >= 1 && n <= 99);
+      assert.equal(n, dailyLuckyNumber(sign, date), 'stable within the day');
+      numbers.add(n);
+    }
+  }
+  assert.ok(numbers.size > 12, `only ${numbers.size} distinct numbers across 36 sign-days`);
+});
+
+test('a mood, colour or time repeated from the last three days is replaced', () => {
+  assert.equal(freshPick('Teal', ['Red'], ['Red', 'Teal'], 0), 'Teal');
+  assert.equal(freshPick('Teal', ['teal', 'Red'], ['Red', 'Teal', 'Gold'], 0), 'Gold');
+  assert.equal(freshPick('', [], ['Red', 'Teal'], 1), 'Teal');
 });

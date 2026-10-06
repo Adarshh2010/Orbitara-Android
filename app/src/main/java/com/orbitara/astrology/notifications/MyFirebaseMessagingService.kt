@@ -20,6 +20,20 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         super.onMessageReceived(remoteMessage)
 
+        // Control Center campaign: reported as received the moment it lands, then shown through
+        // the same pipeline (quiet hours, category preference, privacy mode) as any other push.
+        val isCampaign = remoteMessage.data["type"] == TYPE_CAMPAIGN
+        val campaignId = if (isCampaign) {
+            (remoteMessage.data["campaignId"] ?: remoteMessage.data["campaign_id"])
+                ?.trim()?.takeIf { it.isNotEmpty() }?.take(80)
+        } else {
+            null
+        }
+        val campaignSlot = if (isCampaign) remoteMessage.data["slot"]?.trim()?.takeIf { it.isNotEmpty() }?.take(40) else null
+        if (isCampaign) {
+            com.orbitara.astrology.data.OpsTelemetry.notificationReceived(campaignId, campaignSlot)
+        }
+
         val title = remoteMessage.notification?.title
             ?: remoteMessage.data["title"]
             ?: "Cosmic Guidance"
@@ -34,7 +48,11 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
         val rawCategory = remoteMessage.data["category"] ?: "DAILY_CARD"
         val category = runCatching { NotificationCategory.valueOf(rawCategory) }.getOrDefault(NotificationCategory.DAILY_CARD)
-        val deepLink = remoteMessage.data["deep_link"] ?: "orbitara://home"
+        val deepLink = if (isCampaign) {
+            campaignDeepLink(remoteMessage.data["deepLink"] ?: remoteMessage.data["deep_link"])
+        } else {
+            remoteMessage.data["deep_link"] ?: "orbitara://home"
+        }
         val isHighPriority = remoteMessage.data["priority"] == "HIGH" || category == NotificationCategory.CELESTIAL
 
         // Respect quiet hours unless payload explicitly specifies a critical bypass
@@ -53,7 +71,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         }
 
         val template = NotificationTemplate(
-            id = "fcm_${System.currentTimeMillis()}",
+            id = if (campaignId != null) "campaign_$campaignId" else "fcm_${System.currentTimeMillis()}",
             category = category,
             title = title,
             body = body,
@@ -75,11 +93,32 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             context = applicationContext,
             notification = personalized,
             template = template,
-            sourceSlot = "fcm_push"
+            sourceSlot = if (isCampaign) (campaignSlot ?: "campaign") else "fcm_push",
+            extraIntentData = if (campaignId != null) mapOf(EXTRA_CAMPAIGN_ID to campaignId) else emptyMap(),
         )
     }
 
     companion object {
         private const val TAG = "MyFirebaseMsgService"
+
+        /** Data-message `type` the Control Center uses for campaign pushes. */
+        const val TYPE_CAMPAIGN = "campaign"
+
+        /** Tap-intent extra carrying the campaign id to MainActivity's open attribution. */
+        const val EXTRA_CAMPAIGN_ID = "orbitara_campaign_id"
+
+        /**
+         * A campaign's deep link if the app can route it (an `orbitara://` link, handled by
+         * DeepLinkRouter), otherwise Today. Web links are not opened from a notification tap.
+         */
+        fun campaignDeepLink(raw: String?): String {
+            val link = raw?.trim().orEmpty()
+            val scheme = link.substringBefore(':', "").lowercase()
+            return if (scheme == com.orbitara.astrology.data.DeepLinkRouter.SCHEME && link.length <= 300) {
+                link
+            } else {
+                "orbitara://home"
+            }
+        }
     }
 }

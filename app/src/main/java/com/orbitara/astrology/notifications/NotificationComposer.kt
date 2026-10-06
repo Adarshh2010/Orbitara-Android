@@ -38,7 +38,9 @@ object NotificationComposer {
         context: Context,
         notification: PersonalizedNotification,
         template: NotificationTemplate,
-        sourceSlot: String = "scheduled"
+        sourceSlot: String = "scheduled",
+        /** Extra string extras for the tap intent (e.g. a Control Center campaign id). */
+        extraIntentData: Map<String, String> = emptyMap(),
     ): Boolean {
         if (!NotificationPermissionManager.hasNotificationPermission(context)) {
             return false
@@ -58,6 +60,7 @@ object NotificationComposer {
             putExtra("notification_template_id", notification.templateId)
             putExtra("notification_category", notification.category.name)
             putExtra("source_slot", sourceSlot)
+            extraIntentData.forEach { (key, value) -> putExtra(key, value) }
             if (!notification.autoAskQuestion.isNullOrBlank()) {
                 putExtra("extra_auto_ask_question", notification.autoAskQuestion)
                 putExtra("auto_ask_question", notification.autoAskQuestion)

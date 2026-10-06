@@ -168,7 +168,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             CosmicPathTheme {
-                MainNavigation()
+                // Maintenance, forced update and suspended-account screens from the Control
+                // Center sit above the app; with no config they render nothing.
+                com.orbitara.astrology.ui.gate.AppGate {
+                    MainNavigation()
+                }
             }
         }
     }
@@ -216,13 +220,34 @@ class MainActivity : ComponentActivity() {
 
         val templateId = intent?.getStringExtra("notification_template_id") ?: "unknown"
         val category = intent?.getStringExtra("notification_category") ?: "unknown"
+        // A campaign the system tray displayed itself (a push with a notification block while
+        // the app was in the background) arrives with its data keys as plain extras instead.
+        val trayCampaign = intent?.getStringExtra("type") ==
+            com.orbitara.astrology.notifications.MyFirebaseMessagingService.TYPE_CAMPAIGN
+        val campaignId = (
+            intent?.getStringExtra(
+                com.orbitara.astrology.notifications.MyFirebaseMessagingService.EXTRA_CAMPAIGN_ID
+            ) ?: if (trayCampaign) {
+                intent?.getStringExtra("campaignId") ?: intent?.getStringExtra("campaign_id")
+            } else {
+                null
+            }
+        )?.trim()?.takeIf { it.isNotEmpty() }?.take(80)
+        if (trayCampaign && intent?.data == null) {
+            val link = com.orbitara.astrology.notifications.MyFirebaseMessagingService.campaignDeepLink(
+                intent?.getStringExtra("deepLink") ?: intent?.getStringExtra("deep_link")
+            )
+            runCatching { intent?.data = android.net.Uri.parse(link) }
+        }
 
         if (slot.isNotBlank() || templateId != "unknown") {
             com.orbitara.astrology.notifications.NotificationFrequencyController.recordNotificationOpened(this)
             com.orbitara.astrology.notifications.NotificationAnalytics.logOpened(templateId, category, slot)
-            if (slot.isNotBlank()) {
-                com.orbitara.astrology.data.AnalyticsManager.logNotificationOpened(slot)
+            if (slot.isNotBlank() || campaignId != null) {
+                com.orbitara.astrology.data.AnalyticsManager.logNotificationOpened(slot, campaignId)
             }
+        } else if (campaignId != null) {
+            com.orbitara.astrology.data.AnalyticsManager.logNotificationOpened("", campaignId)
         }
 
         intent?.removeExtra(
@@ -231,6 +256,14 @@ class MainActivity : ComponentActivity() {
         intent?.removeExtra("source_slot")
         intent?.removeExtra("notification_template_id")
         intent?.removeExtra("notification_category")
+        intent?.removeExtra(
+            com.orbitara.astrology.notifications.MyFirebaseMessagingService.EXTRA_CAMPAIGN_ID
+        )
+        if (trayCampaign) {
+            intent?.removeExtra("type")
+            intent?.removeExtra("campaignId")
+            intent?.removeExtra("campaign_id")
+        }
     }
 
     private fun handleAutoAskIntent(intent: android.content.Intent?) {

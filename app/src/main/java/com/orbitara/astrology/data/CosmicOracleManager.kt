@@ -116,7 +116,7 @@ object CosmicOracleManager {
         // depth the backend generates. It is NOT the same thing as holding a subscription
         // — see SubscriptionManager.isDeepAnalysisActive. A subscriber with the switch off
         // deliberately gets the cheap, short path, which is most of the point of it.
-        return generateResponseRaw(
+        val answer = generateResponseRaw(
             prompt,
             fallbackResponse,
             systemOverride = fullSystemPrompt,
@@ -127,6 +127,15 @@ object CosmicOracleManager {
             throwExceptions = true,
             history = history,
         )
+        // A canned identity or assistant reply ("Orbitara is a digital astrology service...",
+        // "How can I assist you?") is a failed call, never an answer. The backend already
+        // retries the next provider on these; this guards an older backend. Throwing lands
+        // the chat on its calm error notice with Retry instead of showing the canned text.
+        if (AstrologerPersona.isCannedAnswer(answer)) {
+            AnalyticsManager.logBreadcrumb("ask: canned answer rejected in '$category'")
+            throw IllegalStateException("canned answer rejected")
+        }
+        return answer
     }
 
     /**

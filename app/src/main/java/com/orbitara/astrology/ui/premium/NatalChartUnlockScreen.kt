@@ -12,6 +12,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,7 +30,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -71,7 +73,6 @@ import com.orbitara.astrology.utils.PosterSpec
 import com.orbitara.astrology.utils.PosterStock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * The natal chart unlock: one purchase, kept for life.
@@ -100,7 +101,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
     val isProcessing = purchaseResult is PurchaseResult.InProgress
 
     // The store's price, or nothing while offerings load. Never a guessed one.
-    val storePrice = chartPackage?.product?.price?.formatted
+    val storePrice = chartPackage?.price?.formatted
     val unlockCta = PricingFormatter.ctaWithPrice("Unlock my full chart", chartPackage, null)
 
     val tc = rememberTodayColors()
@@ -112,12 +113,32 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
         AnalyticsManager.logScreenView("Paywall_NatalChart", "NatalChartUnlockScreen")
     }
 
-    LaunchedEffect(purchaseResult) {
-        if (purchaseResult is PurchaseResult.Success && SubscriptionManager.hasNatalChartAccess) {
-            delay(1400)
-            billingManager?.consumePurchaseResult()
-            onDismiss()
+    // Keyed on the entitlement as well as the result. Keyed on the result alone, a receipt that
+    // arrived a moment before the unlock was mirrored ran this once with access still false and
+    // never again: the buyer was left on the paywall they had just paid on, with nothing saying
+    // it had worked, and the chart PDF still behind its lock as far as they could tell.
+    val natalAccess = SubscriptionManager.hasNatalChartAccess
+    val natalPurchase = purchaseResult is PurchaseResult.Success &&
+        purchaseState.surface == com.orbitara.astrology.data.AnalyticsManager.PaywallSurface.NatalChart
+    LaunchedEffect(natalPurchase, natalAccess) {
+        if (!natalPurchase) return@LaunchedEffect
+        if (!natalAccess) {
+            // Ask the server to reconcile the receipt, then give the mirror a moment.
+            com.orbitara.astrology.data.BackendApiClient.refreshAccountState(reconcilePurchases = true)
+            delay(8_000)
+            if (!SubscriptionManager.hasNatalChartAccess) {
+                billingManager?.consumePurchaseResult()
+                android.widget.Toast.makeText(
+                    context,
+                    "Your purchase is being confirmed. Your chart unlocks in a moment; you won't be charged again.",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
+            return@LaunchedEffect
         }
+        billingManager?.consumePurchaseResult()
+        PurchaseSuccess.show(UnlockedProduct.NatalChart)
+        onDismiss()
     }
 
     // ── The reader: profile off the main thread, chart from the cache only ──
@@ -223,7 +244,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                         .border(0.8.dp, tc.hairline, CircleShape)
                 ) {
                     Icon(
-                        imageVector = OrbitaraIcons.Close,
+                        imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
                         tint = tc.ink,
                         modifier = Modifier.size(20.dp)
@@ -421,13 +442,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                     if (!storePrice.isNullOrBlank()) {
                         Text(
                             text = storePrice,
-                            style = TextStyle(
-                                fontFamily = OrbitaraSansFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 26.sp,
-                                lineHeight = 30.sp,
-                                letterSpacing = (-0.3).sp,
-                            ),
+                            style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 26.sp, lineHeight = 30.sp),
                             color = tc.ink,
                             maxLines = 1
                         )
@@ -436,7 +451,8 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                com.orbitara.astrology.ui.premium.PaywallCtaButton(
+                com.orbitara.astrology.ui.premium.StorePurchaseButton(
+                    available = chartPackage != null,
                     text = unlockCta,
                     loading = isProcessing,
                     onClick = {
@@ -445,6 +461,9 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                     }
                 )
                 Spacer(modifier = Modifier.height(10.dp))
+                com.orbitara.astrology.ui.premium.PaywallAssurances(
+                    listOf("One-time purchase", "Yours for life")
+                )
             }
         }
     }

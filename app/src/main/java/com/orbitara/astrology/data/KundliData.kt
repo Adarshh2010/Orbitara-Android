@@ -351,7 +351,7 @@ suspend fun getNatalChart(
         try {
             val doc = docRef.get().await()
             if (doc.exists()) {
-                val cachedChart = doc.toObject(NatalChartData::class.java)
+                val cachedChart = doc.toObject(NatalChartData::class.java)?.withEnglishSigns()
                 if (cachedChart != null &&
                     cachedChart.planets.isNotEmpty() &&
                     cachedChart.birthFingerprint == fingerprint

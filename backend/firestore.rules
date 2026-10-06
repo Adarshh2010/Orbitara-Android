@@ -146,6 +146,33 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ---- Control Center (server-only, Admin SDK) -------------------------
+    // Listed explicitly (the catch-all below already denies them) so a future broad rule
+    // cannot open them by accident. See backend/functions/src/admin/DATA.md.
+    match /payment_events/{id} { allow read, write: if false; }
+    match /revenue_daily/{id} { allow read, write: if false; }
+    match /subscriptions/{id} { allow read, write: if false; }
+    match /manual_grants/{id} { allow read, write: if false; }
+    match /report_jobs/{id} { allow read, write: if false; }
+    match /admin_users/{id} { allow read, write: if false; }
+    match /admin_sessions/{id} { allow read, write: if false; }
+    match /admin_audit/{id} { allow read, write: if false; }
+    match /admin_keys/{id} { allow read, write: if false; }
+    match /ops_minute/{id} { allow read, write: if false; }
+    match /ops_errors/{id} { allow read, write: if false; }
+    match /ai_calls/{id} { allow read, write: if false; }
+    match /ai_daily/{id} { allow read, write: if false; }
+    match /prompt_versions/{id} { allow read, write: if false; }
+    match /analytics_daily/{id} { allow read, write: if false; }
+    match /cohorts/{id} { allow read, write: if false; }
+    match /remote_config/{id=**} { allow read, write: if false; }
+    match /content/{id=**} { allow read, write: if false; }
+    match /notification_templates/{id} { allow read, write: if false; }
+    match /notification_campaigns/{id} { allow read, write: if false; }
+    match /notification_deliveries/{id} { allow read, write: if false; }
+    match /engine_tests/{id} { allow read, write: if false; }
+    match /paywall_experiment_stats/{id=**} { allow read, write: if false; }
+
     match /{document=**} {
       allow read, write: if false;
     }

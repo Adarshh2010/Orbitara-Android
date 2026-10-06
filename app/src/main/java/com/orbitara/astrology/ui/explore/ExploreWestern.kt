@@ -145,6 +145,12 @@ internal fun BigThreeRow(
         Spacer(Modifier.height(18.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Mark("Your big three") }
+            // Named, because the Vedic kundali places most people about one sign earlier.
+            Text(
+                text = com.orbitara.astrology.data.reports.NatalSigns.SYSTEM_WESTERN,
+                style = TodayCaption.copy(fontSize = 11.sp),
+                color = c.inkMuted,
+            )
         }
         Row(
             modifier = Modifier

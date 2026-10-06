@@ -70,16 +70,27 @@ object ReportWriting {
 
     // ── Parsing ──────────────────────────────────────────────────────────────
 
-    private fun JSONObject.s(name: String): String = optString(name, "").trim()
+    /**
+     * A field as text. Android's `optString` turns a JSON null into the four letters "null",
+     * which then reached the page and made the report validator refuse to write the PDF
+     * ("placeholder text"), so a null or a literal "null" is treated as absent.
+     */
+    private fun JSONObject.s(name: String): String =
+        if (isNull(name)) "" else clean(optString(name, ""))
+
+    private fun clean(raw: String): String {
+        val t = raw.trim()
+        return if (t.equals("null", ignoreCase = true) || t.equals("undefined", ignoreCase = true)) "" else t
+    }
 
     private fun JSONObject.list(name: String): List<String> {
         val a = optJSONArray(name) ?: return emptyList()
-        return (0 until a.length()).mapNotNull { i -> a.optString(i, "").trim().takeIf { it.isNotEmpty() } }
+        return (0 until a.length()).mapNotNull { i -> (if (a.isNull(i)) "" else clean(a.optString(i, ""))).takeIf { it.isNotEmpty() } }
     }
 
     private fun JSONObject.paragraphs(name: String): List<String> {
         optJSONArray(name)?.let { a ->
-            return (0 until a.length()).mapNotNull { a.optString(it, "").trim().takeIf { t -> t.isNotEmpty() } }
+            return (0 until a.length()).mapNotNull { (if (a.isNull(it)) "" else clean(a.optString(it, ""))).takeIf { t -> t.isNotEmpty() } }
         }
         return s(name).split("\n\n").map { it.trim() }.filter { it.isNotEmpty() }
     }

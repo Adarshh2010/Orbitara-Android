@@ -65,6 +65,41 @@ object NatalSigns {
         return SANSKRIT[n.lowercase()]
     }
 
+    // ── Display: English first, Sanskrit as optional secondary ──────────────────────────
+    //
+    // Every sign a reader sees is the familiar English name. The chart service can answer in
+    // Sanskrit ("Vrischika"), which put "Moon in Vrischika" next to "Pisces Sun" and read as two
+    // different apps. Sanskrit stays available as secondary depth (birth chart detail, kundali),
+    // and only for sidereal positions, where the rashi name is accurate.
+
+    /** Label for the sidereal (Lahiri) frame the kundali and live sky use. */
+    const val SYSTEM_VEDIC = "Vedic (sidereal)"
+
+    /** Label for the seasonal frame the daily horoscope, Big Three and reports use. */
+    const val SYSTEM_WESTERN = "Western (tropical)"
+
+    private val SANSKRIT_NAMES = listOf(
+        "Mesha", "Vrishabha", "Mithuna", "Karka", "Simha", "Kanya",
+        "Tula", "Vrischika", "Dhanu", "Makara", "Kumbha", "Meena",
+    )
+
+    /** The English sign name for any spelling ("Vrischika" → "Scorpio"); unknown input unchanged. */
+    fun english(name: String?): String {
+        val n = name?.trim().orEmpty()
+        return normalise(n) ?: n
+    }
+
+    /** The Sanskrit rashi name for a sign in either language, or null when unknown. */
+    fun sanskritOf(name: String?): String? =
+        normalise(name.orEmpty())?.let { SANSKRIT_NAMES[SIGNS.indexOf(it)] }
+
+    /** "Scorpio · Vrischika" — for sidereal positions only. Falls back to the English name. */
+    fun withSanskrit(name: String?): String {
+        val en = english(name)
+        val sa = sanskritOf(en) ?: return en
+        return "$en · $sa"
+    }
+
     fun elementOf(sign: String?): String? = sign?.let { ELEMENT[it] }
 
     /** Degrees within the sign, 0 until 30, or null when there is no real longitude. */
@@ -218,10 +253,13 @@ data class NatalProse(
 )
 
 object NatalProseParser {
-    private fun JSONObject.s(n: String) = optString(n, "").trim()
+    // A JSON null reads back from optString as "null", which the report validator then
+    // refuses as placeholder text; treat it as absent.
+    private fun JSONObject.s(n: String) =
+        if (isNull(n)) "" else optString(n, "").trim().takeUnless { it.equals("null", true) }.orEmpty()
 
     private fun JSONObject.paragraphs(n: String): List<String> {
-        optJSONArray(n)?.let { a -> return (0 until a.length()).mapNotNull { a.optString(it, "").trim().takeIf { t -> t.isNotEmpty() } } }
+        optJSONArray(n)?.let { a -> return (0 until a.length()).mapNotNull { (if (a.isNull(it)) "" else a.optString(it, "").trim()).takeIf { t -> t.isNotEmpty() && !t.equals("null", true) } } }
         return s(n).split("\n\n").map { it.trim() }.filter { it.isNotEmpty() }
     }
 
@@ -531,8 +569,6 @@ object NatalReportBuilder {
             blocks = buildList {
                 val letter = prose?.letter?.takeIf { it.isNotBlank() } ?: fallbackLetter(facts, first)
                 letter.split("\n\n").filter { it.isNotBlank() }.forEach { add(Block.Paragraph(it)) }
-                add(Block.Divider(ornament = true))
-                add(Block.PullQuote("Your chart is a map, not a verdict. You are the one who walks it."))
             },
             startsOnNewPage = true,
         )

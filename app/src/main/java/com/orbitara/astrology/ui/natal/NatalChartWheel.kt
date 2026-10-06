@@ -280,6 +280,19 @@ fun NatalChartExplorer(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
+        // Name the zodiac: the kundali is sidereal and usually sits about one sign earlier
+        // than the wheel, which would otherwise read as the app contradicting itself.
+        Text(
+            text = if (style == "kundali") {
+                "${NatalSigns.SYSTEM_VEDIC} signs. Often one sign earlier than Western."
+            } else {
+                "${NatalSigns.SYSTEM_WESTERN} signs, the ones you already know."
+            },
+            style = TodayCaption.copy(fontSize = 12.sp),
+            color = c.inkSecondary,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        )
+        Spacer(modifier = Modifier.height(6.dp))
         WheelLegend()
 
         if (showPlacements && bodies.isNotEmpty()) {

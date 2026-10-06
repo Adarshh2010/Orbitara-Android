@@ -18,7 +18,10 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   assert.match(system, /unless the reader asked what to do or asked for advice/);
   assert.match(system, /Never refuse and never deflect/);
   assert.match(system, /Never say you cannot know, cannot tell/);
-  assert.match(system, /personal astrologer in their pocket/);
+  assert.match(system, /their Orbitara astrologer/);
+  assert.match(system, /never write "How can I assist you"/);
+  assert.match(system, /never introduce yourself or describe what Orbitara is/);
+  assert.match(system, /Love, relationship, ex, partner and marriage questions are never refused/);
   // The old five-part template produced long, samey answers ending in "your move".
   assert.doesNotMatch(system, /THE MOVE|THE THREAD|THE MIRROR|digital astrology service/);
   assert.doesNotMatch(system, /never as known facts about their thoughts/);
@@ -89,4 +92,20 @@ test('the palm reader line is bounded, validated and optional', () => {
   assert.ok(!long.includes('x'.repeat(21)));
   assert.ok(!long.includes('y'.repeat(61)));
   assert.doesNotMatch(long, /\n/);
+});
+
+test('canned identity, assistant and refusal replies are rejected as answers', () => {
+  const canned = [
+    'Orbitara is a digital astrology service that offers personalised readings.',
+    'Hello! How can I assist you today?',
+    "I'm here to help you with any astrology questions.",
+    'As an AI, I cannot predict that.',
+    "I can't answer questions about relationships.",
+  ];
+  for (const t of canned) assert.equal(aiService.isCannedAnswer(t), true, t);
+  const real = [
+    'Likely, yes. Venus moves into your 7th house in March 2027, which warms things up between you.',
+    'Not yet. Saturn in your 10th keeps work slow until autumn 2027.',
+  ];
+  for (const t of real) assert.equal(aiService.isCannedAnswer(t), false, t);
 });

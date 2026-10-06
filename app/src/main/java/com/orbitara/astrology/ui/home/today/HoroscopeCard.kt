@@ -29,7 +29,9 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
@@ -56,6 +58,8 @@ import com.orbitara.astrology.theme.OrbitaraHeroHeadline
 import com.orbitara.astrology.theme.pressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.ui.components.DataInfoButton
+import com.orbitara.astrology.ui.components.DataInfos
 import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
@@ -109,9 +113,18 @@ fun HoroscopeCard(
                 animationSpec = if (motion.reduceMotion) snap() else spring(dampingRatio = 0.9f, stiffness = 220f),
             ),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // The row is as tall as the eyebrow type, not the 48dp info target, so "Today" sits a
+        // fixed, tight distance under the greeting; the target overflows the row symmetrically
+        // and keeps its full touch size.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             TodayEyebrow("Today · $signName", Modifier.weight(1f))
             TodayEyebrow(dateLabel, color = c.inkMuted)
+            DataInfoButton(DataInfos.dailyHoroscope, Modifier.offset(x = 14.dp).requiredSize(48.dp))
         }
         Spacer(Modifier.height(16.dp))
 
@@ -374,6 +387,27 @@ private val GLANCE_AREAS = listOf(
 )
 
 /**
+ * The shared reading's life-area scores, as shown on Today.
+ *
+ * The server scores each area from the day's real transits on 0.12..0.96 (its clamp in
+ * scoresForSign). Shown raw, a quiet day read as 23%, which people take as a verdict on their
+ * day rather than a comparison. The display maps that range linearly onto 65..98: the same
+ * order, the same relative gaps, the same number for every reader of the sign, and it moves
+ * only when the sky does.
+ */
+internal object TodayScoreScale {
+    private const val RAW_MIN = 0.12f
+    private const val RAW_MAX = 0.96f
+    const val DISPLAY_MIN = 65
+    const val DISPLAY_MAX = 98
+
+    fun display(raw: Float): Int {
+        val t = ((raw - RAW_MIN) / (RAW_MAX - RAW_MIN)).coerceIn(0f, 1f)
+        return (DISPLAY_MIN + t * (DISPLAY_MAX - DISPLAY_MIN)).roundToInt()
+    }
+}
+
+/**
  * Today at a glance: five percentages from the shared reading, each with a thin bar that grows
  * in once. Tapping any bar opens "What moves this today".
  */
@@ -387,7 +421,10 @@ private fun TodayAtAGlance(
 ) {
     val c = rememberTodayColors()
     val motion = LocalMotionPreferences.current
-    val items = GLANCE_AREAS.mapNotNull { (key, label) -> scores[key]?.let { Triple(key, label, it.coerceIn(0f, 1f)) } }
+    // Display percent (65..98) from the shared transit score; the bar fills to the same percent.
+    val items = GLANCE_AREAS.mapNotNull { (key, label) ->
+        scores[key]?.let { Triple(key, label, TodayScoreScale.display(it) / 100f) }
+    }
     if (items.isEmpty()) return
 
     var selectedDriver by remember { mutableStateOf<com.orbitara.astrology.data.LocalEnergyScores.AreaDriver?>(null) }

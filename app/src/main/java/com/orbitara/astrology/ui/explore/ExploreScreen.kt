@@ -69,10 +69,27 @@ fun ExploreScreen(
     var partnerRefreshTrigger by remember { mutableIntStateOf(0) }
     val liveSkyUnavailable = stringResource(R.string.live_sky_unavailable)
 
+    // Control Center feature flags. A flag the server does not send stays on.
+    val appConfig by com.orbitara.astrology.data.RemoteAppConfig.state.collectAsState()
+    val palmistryOn = appConfig.isEnabled("palmistry")
+    // Someone who already bought Your 2027 keeps their way in whatever the flag says.
+    val forecast2027On = appConfig.isEnabled("forecast2027") || SubscriptionManager.hasForecast2027Access
+    val soundOn = appConfig.isEnabled("sound")
+    val orbaOn = appConfig.isEnabled("orba")
+    val journalOn = appConfig.isEnabled("journal")
+    val tarotOn = appConfig.isEnabled("tarot")
+    val compatibilityOn = appConfig.isEnabled("compatibility")
+
     var showSoulMetrics by remember { mutableStateOf(false) }
     var showSoundSanctuary by remember { mutableStateOf(false) }
     var showPalmistry by remember { mutableStateOf(false) }
     var showCompatibility by remember { mutableStateOf(false) }
+    // A tool switched off while open closes, so its back handler does not linger.
+    LaunchedEffect(palmistryOn, soundOn, compatibilityOn) {
+        if (!palmistryOn) showPalmistry = false
+        if (!soundOn) showSoundSanctuary = false
+        if (!compatibilityOn) showCompatibility = false
+    }
     // "Open Compatibility" from the report paywall when no partner was entered yet.
     val openCompatRequested by com.orbitara.astrology.data.CompatibilityReportSubject.openToolRequested
     LaunchedEffect(openCompatRequested) {
@@ -245,28 +262,28 @@ fun ExploreScreen(
                 ExploreGroup(
                     title = "Your chart",
                     line = "What the sky looked like when you were born, and what the year ahead holds.",
-                    features = listOf(
+                    features = listOfNotNull(
                         ExploreFeature("Birth chart", "Your chart", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
-                        ExploreFeature(
+                        if (forecast2027On) ExploreFeature(
                             "Year ahead", "2027 forecast", FeaturePlates.yearAhead.first, FeaturePlates.yearAhead.second,
                             onClick = { SubscriptionManager.showForecast2027Paywall.value = true },
-                        ),
+                        ) else null,
                     ),
                 ),
                 ExploreGroup(
                     title = "Love and connection",
                     line = "How you fit with the people who matter to you.",
                     features = listOfNotNull(
-                        if (sign != null) ExploreFeature("Compatibility", "Love and friends", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, onClick = { showCompatibility = true }) else null,
+                        if (sign != null && compatibilityOn) ExploreFeature("Compatibility", "Love and friends", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, onClick = { showCompatibility = true }) else null,
                         intimacyTool,
                     ),
                 ),
                 ExploreGroup(
                     title = "Readings",
                     line = "Cards, palms and numbers, for when you want a different angle.",
-                    features = listOf(
-                        ExploreFeature("Tarot", "Draw a card", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot),
-                        ExploreFeature("Palm reading", "Scan your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }),
+                    features = listOfNotNull(
+                        if (tarotOn) ExploreFeature("Tarot", "Draw a card", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot) else null,
+                        if (palmistryOn) ExploreFeature("Palm reading", "Scan your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }) else null,
                         ExploreFeature(
                             "Numerology", "Life path", FeaturePlates.numerology.first, FeaturePlates.numerology.second, isPro = true,
                             onClick = {
@@ -280,14 +297,15 @@ fun ExploreScreen(
                     title = "Orbitara Wellness",
                     line = "Quiet places to rest your mind. No charts, no predictions.",
                     wellness = true,
-                    features = listOf(
-                        ExploreFeature("Orba", "A 60-second reset", FeaturePlates.orba.first, FeaturePlates.orba.second, onClick = onNavigateToOrba),
-                        ExploreFeature("Sound", "Calm frequencies", FeaturePlates.sound.first, FeaturePlates.sound.second, onClick = { showSoundSanctuary = true }),
-                        ExploreFeature("Journal", "Write it down", FeaturePlates.journal.first, FeaturePlates.journal.second, onClick = onNavigateToJournal),
+                    features = listOfNotNull(
+                        if (orbaOn) ExploreFeature("Orba", "A 60-second reset", FeaturePlates.orba.first, FeaturePlates.orba.second, onClick = onNavigateToOrba) else null,
+                        if (soundOn) ExploreFeature("Sound", "Calm frequencies", FeaturePlates.sound.first, FeaturePlates.sound.second, onClick = { showSoundSanctuary = true }) else null,
+                        if (journalOn) ExploreFeature("Journal", "Write it down", FeaturePlates.journal.first, FeaturePlates.journal.second, onClick = onNavigateToJournal) else null,
                     ),
                 ),
             )
-            groups.forEach { group ->
+            // A group whose every feature is switched off is left out rather than shown empty.
+            groups.filter { it.features.isNotEmpty() }.forEach { group ->
                 Spacer(Modifier.height(40.dp))
                 ExploreGroupSection(group)
             }
@@ -373,10 +391,10 @@ fun ExploreScreen(
                 onDismiss = { activeFeatureDetail = null },
                 onAction = when (detail.id) {
                     "natal_chart" -> { { onNavigateToNatalWheel() } }
-                    "tarot" -> { { onNavigateToTarot() } }
+                    "tarot" -> { { if (tarotOn) onNavigateToTarot() } }
                     "numerology" -> { { if (isPremium) showSoulMetrics = true else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology")) } }
-                    "orba" -> { { onNavigateToOrba() } }
-                    "sound_sanctuary" -> { { showSoundSanctuary = true } }
+                    "orba" -> { { if (orbaOn) onNavigateToOrba() } }
+                    "sound_sanctuary" -> { { if (soundOn) showSoundSanctuary = true } }
                     "intimacy" -> {
                         {
                             SubscriptionManager.autoSubmitQuestion.value = "What is my biggest vulnerability in intimacy?"
@@ -387,7 +405,7 @@ fun ExploreScreen(
                     "palmistry" -> {
                         {
                             activeFeatureDetail = null
-                            showPalmistry = true
+                            if (palmistryOn) showPalmistry = true
                         }
                     }
                     "vastu" -> {
@@ -491,7 +509,7 @@ fun ExploreScreen(
         }
 
         AnimatedVisibility(
-            visible = showPalmistry,
+            visible = showPalmistry && palmistryOn,
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
             exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
         ) {
@@ -507,7 +525,7 @@ fun ExploreScreen(
         }
 
         AnimatedVisibility(
-            visible = showCompatibility,
+            visible = showCompatibility && compatibilityOn,
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
             exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
         ) {
@@ -523,7 +541,7 @@ fun ExploreScreen(
         }
 
         AnimatedVisibility(
-            visible = showSoundSanctuary,
+            visible = showSoundSanctuary && soundOn,
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
             exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
         ) {

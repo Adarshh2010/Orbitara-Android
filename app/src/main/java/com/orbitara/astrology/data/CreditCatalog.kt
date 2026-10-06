@@ -16,8 +16,9 @@ package com.orbitara.astrology.data
  * mechanism, mentioned once in fine print or not at all.
  *
  * [amount] is the nominal credit figure and [bonus] the extra the store grants on top; the
- * user receives [total]. The `productId` values are live Play SKUs whose `credits_*` naming is
- * historical and must not be renamed.
+ * user receives [total]. The `productId` values are the live Play product IDs
+ * (`orbitara_questions_*`); the old `credits_*` SKUs never existed in Play, so a lookup by them
+ * found nothing and every pack stayed unbuyable.
  */
 data class CreditPack(
     val productId: String,
@@ -49,8 +50,8 @@ data class CreditPack(
  * Not subscribers — Pro questions are unmetered, so a pack buys a Pro member nothing. Packs
  * exist for the reader who wants more than the free tier allows but will not take a recurring
  * charge, and they are deliberately worse value per question than Pro at any realistic usage.
- * The largest pack is 40 questions for $16.99; a month of Pro is $12.99 and fair use allows 30
- * a day. That contrast is the point of the page, not an accident of it.
+ * The largest pack is 40 questions for $16.99; a month of Pro is $12.99 and Pro allows up to 15
+ * personal questions a day. That contrast is the point of the page, not an accident of it.
  *
  * ## Why the catalog is here rather than in the screen
  *
@@ -65,10 +66,10 @@ data class CreditPack(
 object CreditCatalog {
 
     val packs = listOf(
-        CreditPack(productId = "credits_100", amount = 100, bonus = 20),
-        CreditPack(productId = "credits_300", amount = 300, bonus = 60),
-        CreditPack(productId = "credits_500", amount = 500, bonus = 100, isPopular = true),
-        CreditPack(productId = "credits_1000", amount = 1000, bonus = 200)
+        CreditPack(productId = "orbitara_questions_4_", amount = 100, bonus = 20),
+        CreditPack(productId = "orbitara_questions_12", amount = 300, bonus = 60),
+        CreditPack(productId = "orbitara_questions_20", amount = 500, bonus = 100, isPopular = true),
+        CreditPack(productId = "orbitara_questions_40", amount = 1000, bonus = 200)
     )
 
     fun findByProductId(productId: String): CreditPack? =

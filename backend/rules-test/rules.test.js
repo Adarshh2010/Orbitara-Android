@@ -61,6 +61,10 @@ test('a user cannot grant themselves entitlements or balances', async () => {
     { manualPro: true },
     { premiumProductId: 'admin_override' },
     { forecast2027ReportIds: [] },
+    // Control Center fields: an account cannot unblock itself or mint a manual grant.
+    { status: 'active' },
+    { manualGrants: [{ grant: 'pro' }] },
+    { hardDeleteAfterMs: 0 },
   ]) {
     await assertFails(updateDoc(doc(alice(), 'users/alice'), field));
   }
@@ -116,4 +120,14 @@ test('users can register their own referral code but not someone else\'s', async
   await assertSucceeds(setDoc(doc(bob(), 'referralCodes/BOB12345'), { uid: 'bob', createdAt: serverTimestamp() }));
   await assertFails(setDoc(doc(bob(), 'referralCodes/FAKE1234'), { uid: 'alice', createdAt: serverTimestamp() }));
   await assertFails(deleteDoc(doc(bob(), 'referralCodes/ALICE123')));
+});
+
+test('Control Center collections are closed to clients', async () => {
+  for (const p of [
+    'payment_events/e1', 'revenue_daily/2026-10-01', 'subscriptions/alice', 'manual_grants/g1',
+    'report_jobs/j1', 'admin_users/alice@example.com', 'admin_sessions/s1', 'admin_audit/a1', 'admin_keys/k1',
+  ]) {
+    await assertFails(getDoc(doc(alice(), p)));
+    await assertFails(setDoc(doc(alice(), p), { any: 1 }));
+  }
 });

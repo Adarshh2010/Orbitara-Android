@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.AspectEngine
 import com.orbitara.astrology.data.PlanetPosition
+import com.orbitara.astrology.data.reports.NatalSigns
 import com.orbitara.astrology.data.PlanetHouseInterpretations
 import com.orbitara.astrology.data.getPlanetColor
 import com.orbitara.astrology.theme.*
@@ -43,7 +44,9 @@ fun PlanetPlacementSheet(
     planet: PlanetPosition,
     onAskOracle: (String) -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** True when [planet] is from the sidereal (kundali) chart: adds the Sanskrit rashi. */
+    vedic: Boolean = false,
 ) {
     val haptic = rememberHapticFeedback()
     val c = rememberTodayColors()
@@ -88,12 +91,19 @@ fun PlanetPlacementSheet(
         Spacer(modifier = Modifier.height(16.dp))
 
         val positionLine = listOfNotNull(
-            planet.rasiName.takeIf { it.isNotBlank() },
+            planet.rasiName.takeIf { it.isNotBlank() }?.let {
+                if (vedic) NatalSigns.withSanskrit(it) else NatalSigns.english(it)
+            },
             planet.withinSignDegreeLabel,
             if (planet.isRetrograde && !isNode(planet)) "retrograde" else null
         ).joinToString(" · ")
         if (positionLine.isNotEmpty()) {
             Text(text = positionLine, style = TodayBody, color = c.ink)
+            Text(
+                text = if (vedic) NatalSigns.SYSTEM_VEDIC else NatalSigns.SYSTEM_WESTERN,
+                style = TodayCaption,
+                color = c.inkMuted,
+            )
         }
         if (planet.nakshatraName.isNotBlank()) {
             Text(

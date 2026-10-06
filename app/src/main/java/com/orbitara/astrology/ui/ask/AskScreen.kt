@@ -629,6 +629,7 @@ fun AskScreen(
             val last = viewModel.messages.value.lastOrNull()
             if (last != null && last.sender != "user" && last.type == MessageType.TEXT) {
                 val n = AskSessionStats.recordReading(context)
+                com.orbitara.astrology.data.OpsTelemetry.firstInsight()
                 readingsToday = n
                 haptic.play(HapticFeedbackType.Success)
                 AskSessionStats.milestoneLine(n)?.let { rewardMessage = it }
@@ -763,8 +764,8 @@ fun AskScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 if (chatMessages.isEmpty() && askState == AskState.IDLE) {
                     item(key = "hero") {
@@ -1158,12 +1159,10 @@ private fun DeepReadingPill(isPremium: Boolean) {
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // No logo mark here: the pill is a plain switch. Only the lock says "Pro" to free readers.
         if (!isPremium) {
             Icon(OrbitaraIcons.Lock, contentDescription = null, tint = ink, modifier = Modifier.size(11.dp))
             Spacer(Modifier.width(5.dp))
-        } else {
-            OrbitMark(size = 13.dp, spinning = isDeepActive, color = ink)
-            Spacer(Modifier.width(6.dp))
         }
         Text(
             text = if (isDeepActive) "Deep Reading on" else "Deep Reading",
@@ -1177,8 +1176,8 @@ private fun DeepReadingPill(isPremium: Boolean) {
  * What the reader has left, stated once and correctly.
  *
  * Free readers see their wallet: welcome questions, bought packs and the daily free question
- * all live in one balance, so it is never "left today". Pro reads "Unlimited", and only near the
- * disclosed fair-use bound does it show the count against it.
+ * all live in one balance, so it is never "left today". Pro reads "Up to 15 a day", and only near the
+ * daily bound does it show the count against it.
  */
 @Composable
 private fun QuestionMeter(isPremium: Boolean, questionsRemaining: Int, readingsToday: Int) {
@@ -1186,7 +1185,7 @@ private fun QuestionMeter(isPremium: Boolean, questionsRemaining: Int, readingsT
     val cap = SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS
     val (number, label, warn) = when {
         isPremium && readingsToday >= cap - 5 -> Triple("$readingsToday", "of $cap today", readingsToday >= cap)
-        isPremium -> Triple("", "Unlimited", false)
+        isPremium -> Triple("", "Up to $cap a day", false)
         else -> Triple(
             "$questionsRemaining",
             if (questionsRemaining == 1) "question" else "questions",
@@ -1426,22 +1425,8 @@ private fun AskComposer(
 ) {
     val a = rememberAskPalette()
     val motion = LocalMotionPreferences.current
-    val placeholders = remember {
-        listOf(
-            "Ask about love, work or timing…",
-            "When will things move at work?",
-            "Help me word a text to them…",
-            "What is my Moon sign really saying?",
-            "Should I take the offer?",
-        )
-    }
-    var placeholderIndex by remember { mutableIntStateOf(0) }
-    LaunchedEffect(value.isEmpty()) {
-        while (value.isEmpty() && !motion.reduceMotion) {
-            delay(3400)
-            placeholderIndex = (placeholderIndex + 1) % placeholders.size
-        }
-    }
+    // One quiet placeholder. The old rotating examples moved under the cursor and read as noise.
+    val placeholder = "Ask about love, work, timing…"
     var focused by remember { mutableStateOf(false) }
     val borderColor by animateColorAsState(
         targetValue = if (focused) a.gold.copy(alpha = 0.7f) else a.hairline,
@@ -1453,27 +1438,26 @@ private fun AskComposer(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(30.dp))
                 .background(a.surfaceRaised)
-                .border(1.dp, borderColor, RoundedCornerShape(28.dp))
-                .padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
+                .border(0.8.dp, borderColor, RoundedCornerShape(30.dp))
+                .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(a.goldSoft)
                     .pressable(haptic = HapticFeedbackType.Light, onClick = onIdeas),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(OrbitaraIcons.Compass, contentDescription = "Question ideas", tint = a.gold, modifier = Modifier.size(19.dp))
+                Icon(OrbitaraIcons.Compass, contentDescription = "Question ideas", tint = a.inkSecondary, modifier = Modifier.size(19.dp))
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(4.dp))
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
-                textStyle = AskSans.copy(fontSize = 15.5.sp, lineHeight = 21.sp, color = a.ink),
+                textStyle = AskSans.copy(fontSize = 16.sp, lineHeight = 22.sp, color = a.ink),
                 cursorBrush = SolidColor(a.gold),
                 maxLines = 5,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
@@ -1484,22 +1468,13 @@ private fun AskComposer(
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty()) {
-                            AnimatedContent(
-                                targetState = placeholders[placeholderIndex],
-                                transitionSpec = {
-                                    (slideInVertically(tween(320)) { it / 2 } + fadeIn(tween(320))) togetherWith
-                                        (slideOutVertically(tween(240)) { -it / 2 } + fadeOut(tween(200)))
-                                },
-                                label = "composer_placeholder",
-                            ) { text ->
-                                Text(
-                                    text = text,
-                                    style = AskSans.copy(fontSize = 15.5.sp, lineHeight = 21.sp),
-                                    color = a.inkMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            Text(
+                                text = placeholder,
+                                style = AskSans.copy(fontSize = 16.sp, lineHeight = 22.sp),
+                                color = a.inkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         inner()
                     }
@@ -1517,11 +1492,10 @@ private fun AskComposer(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .border(0.8.dp, a.hairline, CircleShape)
                             .pressable(haptic = HapticFeedbackType.Light, onClick = onMic),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(OrbitaraIcons.Mic, contentDescription = "Ask with your voice", tint = a.gold, modifier = Modifier.size(19.dp))
+                        Icon(OrbitaraIcons.Mic, contentDescription = "Ask with your voice", tint = a.inkSecondary, modifier = Modifier.size(19.dp))
                     }
                 } else {
                     val sendFill by animateColorAsState(
@@ -1673,10 +1647,10 @@ private fun DailyQuestionDepletedSheet(
     val billing = SubscriptionManager.billingManager
     val annualPackage by billing?.yearlyProductDetails?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
-    val proPrice = annualPackage?.product?.price?.formatted
+    val proPrice = annualPackage?.price?.formatted
     val creditPackages by billing?.creditPackages?.collectAsState(initial = emptyMap())
         ?: remember { mutableStateOf(emptyMap()) }
-    val packPriceFormatted = creditPackages["credits_100"]?.product?.price?.formatted
+    val packPriceFormatted = creditPackages[com.orbitara.astrology.data.CreditCatalog.packs.first().productId]?.price?.formatted
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1775,7 +1749,7 @@ private fun DailyQuestionDepletedSheet(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Get ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day",
+                        text = "Get up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day",
                         style = AskSans.copy(
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,

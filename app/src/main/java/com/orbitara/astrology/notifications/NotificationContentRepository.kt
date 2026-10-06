@@ -489,12 +489,12 @@ object NotificationContentRepository {
             cooldownHours = 120
         ),
 
-        // ── 11. PRO (Deep Analysis & Unlimited Exploration) ────────────────────
+        // ── 11. PRO (Deep Analysis & Daily Questions) ────────────────────
         NotificationTemplate(
             id = "pro_getting_deeper",
             category = NotificationCategory.PRO,
             title = "You're getting deeper.",
-            body = "Pro opens unlimited readings and full chart synthesis for you.",
+            body = "Pro opens up to 15 personal questions a day and your full chart.",
             deepLink = "orbitara://pro",
             preferredWindow = TimeWindow.EVENING,
             requiredContext = setOf(ContextRequirement.NON_PRO),

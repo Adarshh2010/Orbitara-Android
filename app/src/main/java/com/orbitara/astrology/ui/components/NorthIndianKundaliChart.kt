@@ -746,14 +746,15 @@ private fun VedicHouseInspectorSheet(
                 ) {
                     Column {
                         Text(
-                            text = "RULING RASHI",
+                            text = "SIGN · VEDIC (SIDEREAL)",
                             style = MaterialTheme.typography.labelSmall,
                             color = LabelTertiary,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = rashiName,
+                            // English first, the Sanskrit rashi as secondary depth.
+                            text = com.orbitara.astrology.data.reports.NatalSigns.withSanskrit(rashiName),
                             style = MaterialTheme.typography.bodyLarge,
                             color = LabelPrimary,
                             fontWeight = FontWeight.Bold

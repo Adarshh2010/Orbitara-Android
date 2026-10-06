@@ -140,8 +140,7 @@ object CompatReportBuilder {
             eyebrow = "To close",
             title = "A letter to you both",
             plate = pSun.lowercase(),
-            blocks = letter.split("\n\n").filter { it.isNotBlank() }.map { Block.Paragraph(it.trim()) } +
-                Block.PullQuote("Two charts are a starting point. What you build between them is yours."),
+            blocks = letter.split("\n\n").filter { it.isNotBlank() }.map { Block.Paragraph(it.trim()) },
             importance = ReportDocument.Section.Importance.STANDARD,
         )
 

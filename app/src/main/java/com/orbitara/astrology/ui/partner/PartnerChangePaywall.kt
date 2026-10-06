@@ -85,13 +85,13 @@ fun PartnerChangePaywall(
     val result = purchaseState.result
     val mine = purchaseState.surface == surface
     val processing = mine && result is PurchaseResult.InProgress
-    val price = pkg?.product?.price?.formatted
+    val price = pkg?.price?.formatted
 
     var message by remember { mutableStateOf<String?>(null) }
-    var restoreTapped by remember { mutableStateOf(false) }
+    var purchased by remember { mutableStateOf(false) }
     var showTerms by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = true) { if (showTerms) showTerms = false else onDismiss() }
+    BackHandler(enabled = !purchased) { if (showTerms) showTerms = false else onDismiss() }
 
     LaunchedEffect(Unit) {
         AnalyticsManager.logPaywallViewed(surface, "partner_change_limit")
@@ -103,23 +103,13 @@ fun PartnerChangePaywall(
             when (result) {
                 is PurchaseResult.Success -> {
                     billing?.consumePurchaseResult()
-                    if (result.deliveryPending) message = result.message else onPurchased()
+                    if (result.deliveryPending) message = result.message else purchased = true
                 }
                 is PurchaseResult.Error -> {
                     message = result.message
                     billing?.consumePurchaseResult()
                 }
                 PurchaseResult.Cancelled -> billing?.consumePurchaseResult()
-                else -> Unit
-            }
-        } else if (restoreTapped && purchaseState.surface == null) {
-            when (result) {
-                is PurchaseResult.Success, is PurchaseResult.Error -> {
-                    restoreTapped = false
-                    YourPerson.refreshAsync(context)
-                    message = if (result is PurchaseResult.Success) result.message
-                        else (result as PurchaseResult.Error).message
-                }
                 else -> Unit
             }
         }
@@ -273,6 +263,15 @@ fun PartnerChangePaywall(
                 )
                 Spacer(Modifier.height(32.dp))
             }
+        }
+
+        // The purchase confirmation; its one action goes straight to changing the person.
+        if (purchased) {
+            com.orbitara.astrology.ui.premium.PremiumUnlockSuccess(
+                product = com.orbitara.astrology.ui.premium.UnlockedProduct.PartnerChange,
+                onPrimaryAction = onPurchased,
+                onDismiss = onPurchased,
+            )
         }
     }
 }

@@ -55,7 +55,15 @@ fun MainScreen(
     val destinations = remember { MainDestination.entries }
     val coroutineScope = rememberCoroutineScope()
 
-    var selectedDestinationName by rememberSaveable { mutableStateOf(MainDestination.Home.name) }
+    var selectedDestinationName by rememberSaveable {
+        mutableStateOf(
+            if (com.orbitara.astrology.data.UserManager.consumeLandInAsk(yourPersonContext)) {
+                MainDestination.Ask.name
+            } else {
+                MainDestination.Home.name
+            }
+        )
+    }
     val selectedDestination = MainDestination.fromSavedName(selectedDestinationName)
 
     var destinationHistory by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -95,6 +103,9 @@ fun MainScreen(
     }
 
     val liveProfile by com.orbitara.astrology.data.UserManager.profileFlow.collectAsState()
+    // Control Center flag for the Journal tab. The tab itself stays (see FeaturePausedState).
+    val appConfig by com.orbitara.astrology.data.RemoteAppConfig.state.collectAsState()
+    val journalEnabled = appConfig.isEnabled("journal")
     val effectiveProfile = liveProfile ?: userProfile
 
     LaunchedEffect(effectiveProfile) {
@@ -125,7 +136,8 @@ fun MainScreen(
         SubscriptionManager.showNatalChartUnlock.value ||
         SubscriptionManager.showCompatibilityPaywall.value ||
         SubscriptionManager.showForecast2027Paywall.value ||
-        SubscriptionManager.showProCelebrationScreen.value
+        SubscriptionManager.showProCelebrationScreen.value ||
+        com.orbitara.astrology.ui.premium.PurchaseSuccess.pending.value != null
 
     // Back retraces the tab route, then falls through to the system on the last one.
     BackHandler(enabled = !hasActiveOverlay && (destinationHistory.isNotEmpty() || pagerState.currentPage != 0)) {
@@ -165,6 +177,16 @@ fun MainScreen(
         val q = com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value
         if (q.isNotEmpty()) {
             goToDestination(MainDestination.Ask)
+        }
+    }
+
+    // "See my chart" on the natal chart purchase confirmation: open the chart wheel, which
+    // then opens the PDF studio.
+    LaunchedEffect(com.orbitara.astrology.ui.premium.PurchaseSuccess.openNatalChartRequested.value) {
+        if (com.orbitara.astrology.ui.premium.PurchaseSuccess.openNatalChartRequested.value) {
+            com.orbitara.astrology.ui.premium.PurchaseSuccess.openNatalChartRequested.value = false
+            com.orbitara.astrology.ui.premium.PurchaseSuccess.openPrintStudioRequested.value = true
+            onNavigateToNatalWheel()
         }
     }
 
@@ -217,10 +239,20 @@ fun MainScreen(
                             userProfile = effectiveProfile,
                             onNavigateToOrba = onNavigateToVoid,
                         )
-                        MainDestination.Journal -> JournalScreen(
-                            onNavigateBack = { goToDestination(MainDestination.Home) },
-                            onNavigateToAsk = { goToDestination(MainDestination.Ask) }
-                        )
+                        MainDestination.Journal -> if (journalEnabled) {
+                            JournalScreen(
+                                onNavigateBack = { goToDestination(MainDestination.Home) },
+                                onNavigateToAsk = { goToDestination(MainDestination.Ask) }
+                            )
+                        } else {
+                            com.orbitara.astrology.ui.gate.FeaturePausedState(
+                                featureName = "Journal",
+                                body = "We're making a few changes to the journal. Everything " +
+                                    "you've written is kept safe and will be here when it returns.",
+                                actionLabel = "Back to Today",
+                                onAction = { goToDestination(MainDestination.Home) },
+                            )
+                        }
                         MainDestination.Explore -> ExploreScreen(
                             userProfile = effectiveProfile,
                             onNavigateToAsk = { goToDestination(MainDestination.Ask) },

@@ -69,6 +69,20 @@ class CosmicApplication : Application() {
             android.util.Log.e("CosmicApplication", "AppCheckProvider initialize failed", e)
         }
 
+        // Control Center: public app config (flags, maintenance, forced update, paywall copy)
+        // and batched ops telemetry. Both are non-blocking: they read their small caches and
+        // network on a background dispatcher, and default to current behaviour when offline.
+        try {
+            com.orbitara.astrology.data.RemoteAppConfig.initialize(this)
+        } catch (e: Throwable) {
+            android.util.Log.e("CosmicApplication", "RemoteAppConfig initialize failed", e)
+        }
+        try {
+            com.orbitara.astrology.data.OpsTelemetry.initialize(this)
+        } catch (e: Throwable) {
+            android.util.Log.e("CosmicApplication", "OpsTelemetry initialize failed", e)
+        }
+
         // Report artwork (engraving plates, paper grain, typefaces) loads lazily from this.
         com.orbitara.astrology.utils.report.ReportArt.init(this)
 

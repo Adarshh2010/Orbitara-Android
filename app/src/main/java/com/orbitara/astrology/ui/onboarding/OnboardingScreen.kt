@@ -16,7 +16,6 @@ import androidx.compose.foundation.background
 import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.SystemDarkBackground
 
-import com.orbitara.astrology.ui.community.TestimonialsScreen
 import com.orbitara.astrology.ui.onboarding.cinematic.CelestialEnvironment
 import com.orbitara.astrology.ui.onboarding.cinematic.LocalCinematicOnboarding
 import com.orbitara.astrology.ui.onboarding.cinematic.OrbitalProgress
@@ -54,11 +53,11 @@ private fun onboardingStepName(page: Int): String = when (page) {
     2 -> "Onboarding_02_BirthTime"
     3 -> "Onboarding_03_BirthPlace"
     4 -> "Onboarding_04_CosmicFocus"
-    5 -> "Onboarding_05_SelfRating"
-    6 -> "Onboarding_06_CommunityTrust"
-    7 -> "Onboarding_07_ChartBuilding"
-    8 -> "Onboarding_08_Signup"
-    9 -> "Onboarding_09_DestinyBlueprintPaywall"
+    5 -> "Onboarding_05_ChartBuilding"
+    6 -> "Onboarding_06_Signup"
+    7 -> "Onboarding_07_DestinyBlueprintPaywall"
+    8 -> "Onboarding_08_LifeRating"
+    9 -> "Onboarding_09_DailyRitual"
     else -> "Onboarding_Unknown_$page"
 }
 
@@ -72,13 +71,34 @@ private const val PROFILE_INPUT_STEP_COUNT = 5
  * "I paid and nothing unlocked" tickets come from. The chart reveal on the step before
  * sign-up is the moment of value; sign-up saves that chart, and the offer follows it.
  */
-private const val PAGE_DESTINY_PAYWALL = 9
+private const val PAGE_DESTINY_PAYWALL = 7
 
 /** The signup page index, referenced by the auto-skip and the back handler. */
-private const val PAGE_SIGNUP = 8
+private const val PAGE_SIGNUP = 6
 
-/** The chart-building step: the moment the user's sky finishes assembling. */
-private const val PAGE_SKY_ASSEMBLY = 7
+/**
+ * The chart-building step: the moment the user's sky finishes assembling.
+ *
+ * Five light steps lead here (welcome, you, time, place, focus) and nothing else stands in
+ * front of it: no testimonials, no rating. This is the "aha" — the first thing of value — and
+ * everything that asks something of the user (account, payment) comes after it.
+ */
+private const val PAGE_SKY_ASSEMBLY = 5
+
+/**
+ * "Where is your life right now?" — asked after the offer, not before it.
+ *
+ * Before the chart it reads as a survey standing between the user and the thing they came for.
+ * After it, it is a personal question from an app that has just shown it understands them, and
+ * the answer tunes the tone of every reading that follows.
+ */
+private const val PAGE_LIFE_RATING = 8
+
+/** Last step: pick a daily reading time, then (and only then) ask for notifications. */
+private const val PAGE_DAILY_RITUAL = 9
+
+/** Pages that show the progress bar: the four questions between welcome and the chart. */
+private val PROGRESS_PAGES = 1..4
 
 @Composable
 fun OnboardingScreen(
@@ -94,7 +114,11 @@ fun OnboardingScreen(
 
     var currentPage by rememberSaveable {
         mutableIntStateOf(
-            (draft?.step ?: if (AuthManager.isLoggedIn()) UserManager.MIN_RESUMABLE_STEP else 0)
+            // A resumed draft never lands past the chart. Anyone who left after it (or a draft
+            // written by an older build with different page numbers) sees their chart again,
+            // which is the right place to pick the story back up.
+            (draft?.step?.coerceAtMost(PAGE_SKY_ASSEMBLY)
+                ?: if (AuthManager.isLoggedIn()) UserManager.MIN_RESUMABLE_STEP else 0)
                 .coerceIn(0, totalPages - 1)
         )
     }
@@ -153,8 +177,11 @@ fun OnboardingScreen(
 
     val finishOnboarding: () -> Unit = {
         val existing = UserManager.loadProfile(context)
+        // Always kept: the rating is now asked after sign-up, when a profile may already exist.
+        UserManager.saveLifeScore(context, selfRating)
+        // Set before navigating so the first MainScreen composition opens on Ask.
+        UserManager.markLandInAsk(context)
         if (existing == null) {
-            UserManager.saveLifeScore(context, selfRating)
             onOnboardingComplete(
                 userName, birthDay, birthMonth,
                 birthYear, birthTime, birthPlace,
@@ -231,8 +258,11 @@ fun OnboardingScreen(
         // System back moves one onboarding step instead of leaving the flow. Without
         // this, back on any step pops the whole Onboarding entry off the nav backstack
         // and the user loses every answer they have given so far.
+        //
+        // After the offer there is nothing to go back to: the rating step swallows back rather
+        // than reopening the paywall the user just closed.
         androidx.activity.compose.BackHandler(enabled = currentPage > 0) {
-            goToPrevious()
+            if (currentPage != PAGE_LIFE_RATING) goToPrevious()
         }
 
         CompositionLocalProvider(
@@ -285,22 +315,13 @@ fun OnboardingScreen(
                 )
                 4 -> CosmicFocusScreen(
                     onNext = goToNext,
-                    onFocusSelected = { coreFocus = it }
+                    onFocusSelected = { coreFocus = it },
+                    initialFocus = coreFocus,
                 )
-                5 -> SelfRatingScreen(
-                    // The commit event is logged inside the screen, where the chosen score is a
-                    // local value rather than a state update scheduled for the next frame.
-                    onNext = goToNext,
-                    onRatingSelected = { selfRating = it },
-                    initialScore = selfRating.takeIf { it in 0..10 } ?: 7,
-                )
-                6 -> TestimonialsScreen(
-                    onNavigateBack = goToPrevious,
-                    onContinue = goToNext,
-                )
-                7 -> CosmicProfileBuildingScreen(
+                PAGE_SKY_ASSEMBLY -> CosmicProfileBuildingScreen(
                     onNext = goToNext,
                     userName = userName,
+                    coreFocus = coreFocus,
                     birthDay = birthDay,
                     birthMonth = birthMonth,
                     birthYear = birthYear,
@@ -332,11 +353,30 @@ fun OnboardingScreen(
                         LaunchedEffect(Unit) { currentPage = PAGE_SIGNUP }
                     } else {
                         com.orbitara.astrology.ui.premium.PremiumScreen(
-                            onDismiss = finishOnboarding,
+                            // Direct assignment, not goToNext: a purchase can close the paywall
+                            // inside the tap debounce window and must never be swallowed.
+                            onDismiss = {
+                                AnalyticsManager.logOnboardingStepCompleted(
+                                    stepIndex = PAGE_DESTINY_PAYWALL,
+                                    stepName = onboardingStepName(PAGE_DESTINY_PAYWALL),
+                                )
+                                currentPage = PAGE_LIFE_RATING
+                            },
                             paywallContext = PaywallContext.DestinyBlueprint(),
                         )
                     }
                 }
+                PAGE_LIFE_RATING -> SelfRatingScreen(
+                    // The commit event is logged inside the screen, where the chosen score is a
+                    // local value rather than a state update scheduled for the next frame.
+                    onNext = goToNext,
+                    onRatingSelected = { selfRating = it },
+                    initialScore = selfRating.takeIf { it in 0..10 } ?: 7,
+                )
+                PAGE_DAILY_RITUAL -> DailyRitualScreen(
+                    firstName = userName,
+                    onDone = finishOnboarding,
+                )
                 else -> WelcomeScreen(onNext = goToNext, onLoginClick = onLoginClick)
             }
         }
@@ -344,7 +384,7 @@ fun OnboardingScreen(
 
         // Progress indicator and Back button.
         AnimatedVisibility(
-            visible = currentPage in 1..6,
+            visible = currentPage in PROGRESS_PAGES,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -367,8 +407,11 @@ fun OnboardingScreen(
                     )
                 }
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    // Endowed progress: the bar opens already a fifth full, because the welcome
+                    // step counts. A journey that has visibly begun is far more often finished
+                    // (Nunes & Drèze: 34% vs 19% completion for the same amount of work).
                     OrbitalProgress(
-                        step = (currentPage - 1).coerceIn(0, 5),
+                        step = currentPage.coerceIn(1, 5),
                         steps = 6,
                         modifier = Modifier.width(180.dp),
                     )

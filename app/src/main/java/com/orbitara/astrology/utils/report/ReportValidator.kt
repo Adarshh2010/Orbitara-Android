@@ -93,7 +93,9 @@ object ReportValidator {
         }
 
         // Placeholder text that escaped a builder. Cheap to check, embarrassing to ship.
-        val placeholderPattern = Regex("(?i)\\b(lorem ipsum|TODO|TBD|\\$\\{|null|undefined)\\b")
+        // TODO/TBD are matched in capitals only ("todo" is ordinary Spanish and Portuguese), and
+        // null/undefined only as a whole leftover token, not inside a sentence a writer chose.
+        val placeholderPattern = Regex("(?i:lorem ipsum)|\\bTODO\\b|\\bTBD\\b|\\$\\{|^\\s*(?i:null|undefined)\\s*$|\\b(?i:null|undefined)[,.]?\\s*$")
         for (s in doc.sections) {
             for (b in s.blocks) {
                 val text = when (b) {

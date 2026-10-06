@@ -40,42 +40,6 @@ import com.orbitara.astrology.ui.premium.design.TermsAndPrivacySheet
  * Presentation only: nothing here buys, unlocks or writes anything.
  */
 
-/**
- * "Restore purchases · Terms & Privacy", the quiet line every paywall carries under its
- * button. Terms opens the in-app policy sheet, the only policy text the app has.
- */
-@Composable
-internal fun ReportLegalRow(
-    onRestore: () -> Unit = {},
-    modifier: Modifier = Modifier,
-    restoreEnabled: Boolean = true,
-) {
-    // Restore purchases, Terms and Policies removed from paywalls per user requirements
-}
-
-@Composable
-private fun ReportTextLink(
-    label: String,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-) {
-    val tc = rememberTodayColors()
-    Box(
-        modifier = Modifier
-            .heightIn(min = 40.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-            color = if (enabled) tc.inkSecondary else tc.inkMuted,
-        )
-    }
-}
-
 /** The small tag on a preview page that anyone may read before buying. */
 @Composable
 internal fun ReportFreePageTag(modifier: Modifier = Modifier) {
@@ -92,38 +56,5 @@ internal fun ReportFreePageTag(modifier: Modifier = Modifier) {
             style = TodayCaption.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
             color = tc.gold,
         )
-    }
-}
-
-/**
- * Says how a restore went. A restore reports with no paywall surface, so the report paywalls,
- * which only listen to their own surface, would otherwise stay silent. Active only while
- * [restoreRequested] is true, so it never answers for another screen's purchase.
- */
-@Composable
-internal fun ReportRestoreFeedback(
-    restoreRequested: Boolean,
-    onFinished: () -> Unit,
-) {
-    val context = LocalContext.current
-    val billingManager = SubscriptionManager.billingManager
-    val state by billingManager?.purchaseState?.collectAsState(initial = BillingManager.PurchaseState())
-        ?: remember { mutableStateOf(BillingManager.PurchaseState()) }
-
-    LaunchedEffect(restoreRequested, state) {
-        if (!restoreRequested || state.surface != null) return@LaunchedEffect
-        when (val r = state.result) {
-            is PurchaseResult.Success -> {
-                Toast.makeText(context, r.message, Toast.LENGTH_LONG).show()
-                billingManager?.consumePurchaseResult()
-                onFinished()
-            }
-            is PurchaseResult.Error -> {
-                Toast.makeText(context, r.message, Toast.LENGTH_LONG).show()
-                billingManager?.consumePurchaseResult()
-                onFinished()
-            }
-            else -> Unit
-        }
     }
 }

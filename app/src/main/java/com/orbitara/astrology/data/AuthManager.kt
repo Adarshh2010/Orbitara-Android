@@ -61,7 +61,7 @@ object AuthManager {
                     .set(data, com.google.firebase.firestore.SetOptions.merge())
                     .await()
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to sync auth user profile to users/${user.uid}", e)
+                Log.w(TAG, "Failed to sync auth user profile", e)
             }
             BackendApiClient.refreshAccountState(reconcilePurchases = true)
         }
