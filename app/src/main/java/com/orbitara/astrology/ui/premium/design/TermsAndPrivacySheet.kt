@@ -66,7 +66,7 @@ private val PolicySections = listOf(
     PolicySection(
         heading = "Control your data",
         body = "You can permanently delete your account and associated cloud data from " +
-            "Profile. For privacy or deletion support, email support@orbitara.app.",
+            "Profile. For privacy or deletion support, email support@myorbitara.app.",
     ),
 )
 

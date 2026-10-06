@@ -332,6 +332,35 @@ object NatalReportBuilder {
         AspectType.OPPOSITION to "a push-pull you learn to balance",
     )
 
+    private val SIGN_RULER = mapOf(
+        "Aries" to "Mars", "Taurus" to "Venus", "Gemini" to "Mercury", "Cancer" to "Moon",
+        "Leo" to "Sun", "Virgo" to "Mercury", "Libra" to "Venus", "Scorpio" to "Mars",
+        "Sagittarius" to "Jupiter", "Capricorn" to "Saturn", "Aquarius" to "Saturn", "Pisces" to "Jupiter",
+    )
+
+    private val ELEMENT_SOLO = mapOf(
+        "Fire" to "You run on enthusiasm and momentum. You start fast, inspire others and feel most alive when something is moving. Rest and follow-through are where you grow.",
+        "Earth" to "You run on steadiness and results. You trust what you can see and build things that last. Leaving room for play and spontaneity is where you grow.",
+        "Air" to "You run on ideas and conversation. You see patterns, connect people and think things through. Staying with feelings, not only thoughts, is where you grow.",
+        "Water" to "You run on feeling and intuition. You read people and rooms quickly and care deeply. Protecting your energy and naming your needs is where you grow.",
+    )
+
+    /** First impression, everyday life, one move. Plain language, one set per rising sign. */
+    private val RISING = mapOf(
+        "Aries" to Triple("With Aries rising you come across as direct, quick and ready to act.", "You tend to jump in first and figure it out as you go. People see you as brave, sometimes as impatient. You do your best work when there is something to start.", "Before you react this week, take one breath and ask what you actually want from the moment."),
+        "Taurus" to Triple("With Taurus rising you come across as calm, grounded and easy to trust.", "You take your time, and people feel safe around you. Change can feel uncomfortable at first, but once you commit you stay. Comfort, good food and beauty matter to you.", "Pick one small change you have been putting off and make it in a slow, comfortable way."),
+        "Gemini" to Triple("With Gemini rising you come across as curious, chatty and quick-witted.", "You notice everything and can talk to anyone. You keep many threads going at once and get bored by routine. People remember you as lively and clever.", "Choose one idea you keep talking about and finish the first real step of it."),
+        "Cancer" to Triple("With Cancer rising you come across as warm, caring and a little protective.", "You sense how others feel before they say it, and you look after people. You open up slowly, so new people may find you reserved at first.", "Tell one person close to you what you need, instead of only asking what they need."),
+        "Leo" to Triple("With Leo rising you come across as confident, warm and hard to miss.", "You light up a room without trying, and people look to you to lead. You need to feel appreciated, and you give generously when you do.", "Share something you made or did this week, without waiting to be asked."),
+        "Virgo" to Triple("With Virgo rising you come across as thoughtful, capable and modest.", "You spot what needs fixing and quietly fix it. People rely on you for details. You can be hard on yourself when things are not quite right.", "Finish one task at good enough, not perfect, and notice that nothing breaks."),
+        "Libra" to Triple("With Libra rising you come across as charming, fair and easy to be around.", "You keep the peace and make people feel at ease. Choosing can be hard because you see every side. Beauty and balance matter to you.", "Make one decision today without asking anyone else what they think."),
+        "Scorpio" to Triple("With Scorpio rising you come across as intense, private and magnetic.", "People sense depth in you even when you say little. You trust slowly and notice what others hide. Once loyal, you are loyal for life.", "Let one trusted person see something you usually keep to yourself."),
+        "Sagittarius" to Triple("With Sagittarius rising you come across as open, upbeat and adventurous.", "You say what you think and are always looking for the next horizon: a trip, a course, a big idea. Feeling boxed in drains you fast.", "Plan one small adventure for this month and put a date on it."),
+        "Capricorn" to Triple("With Capricorn rising you come across as serious, capable and composed.", "People assume you have it together, and often you do. You take responsibility early and build slowly. You tend to relax and grow lighter with age.", "Schedule one hour this week with no goal at all, and keep it."),
+        "Aquarius" to Triple("With Aquarius rising you come across as original, friendly and a little detached.", "You think differently and are not afraid to show it. You care about people and causes, but need space to be yourself.", "Share one unusual idea with someone who can help you act on it."),
+        "Pisces" to Triple("With Pisces rising you come across as gentle, dreamy and kind.", "You soak up the mood around you and adapt easily. People open up to you. Clear boundaries help you keep your own shape.", "Notice one moment this week when you take on someone else's mood, and step back from it."),
+    )
+
     private fun ordinal(n: Int) = when {
         n % 100 in 11..13 -> "${n}th"
         n % 10 == 1 -> "${n}st"
@@ -419,9 +448,7 @@ object NatalReportBuilder {
             title = "Mostly $dominant",
             blocks = buildList {
                 val body = prose?.elements?.takeIf { it.isNotBlank() }
-                    ?: PlacementInterpretations.elementDynamic(dominant, facts.elements[dominant] ?: 0, total).let {
-                        "${it.essence} ${it.inDailyLife} ${it.whatHelps}"
-                    }
+                    ?: "${facts.elements[dominant] ?: 0} of your $total main placements are in $dominant signs. ${ELEMENT_SOLO[dominant].orEmpty()}"
                 add(Block.Paragraph(body))
                 add(Block.DataTable(
                     header = "Element" to "Planets and points",
@@ -491,6 +518,39 @@ object NatalReportBuilder {
                 } else ReportDocument.Section.Importance.STANDARD,
                 startsOnNewPage = true,
                 requiredData = if (p.house != null) listOf("placements", "houses") else listOf("placements"),
+            )
+        }
+
+        // ── 5b. The Ascendant: its own chapter, as the door the whole chart is entered by ──
+        facts.rising?.let { rising ->
+            val r = RISING[rising]
+            val ruler = SIGN_RULER[rising]
+            val rulerPlacement = ruler?.let { facts.placement(it) }
+            sections += ReportDocument.Section(
+                id = "ascendant",
+                eyebrow = "Your Ascendant · 1st house",
+                title = "$rising rising",
+                blocks = buildList {
+                    add(Block.Paragraph(
+                        "Your rising sign is the sign that was coming up over the eastern horizon at the moment you were born. " +
+                            "It sets the tone of your 1st house: your first impression, your instinctive style, and the way you begin anything new. " +
+                            (r?.first ?: "It colours how people first meet you."),
+                        lead = true,
+                    ))
+                    add(Block.SubHeading("In your real life"))
+                    add(Block.Paragraph(r?.second ?: "People often read you through this sign before they know your Sun or Moon."))
+                    rulerPlacement?.let { rp ->
+                        add(Block.Paragraph(
+                            "$rising is ruled by $ruler, so your $ruler steers the whole chart. Yours is in ${rp.sign}" +
+                                (rp.house?.let { ", in your ${ordinal(it)} house" } ?: "") +
+                                ", which is where your life tends to pull your attention first.",
+                        ))
+                    }
+                    r?.third?.let { add(Block.Callout(title = "Try this", body = it, eyebrow = "One move")) }
+                },
+                importance = ReportDocument.Section.Importance.CORE,
+                startsOnNewPage = true,
+                requiredData = listOf("rising"),
             )
         }
 

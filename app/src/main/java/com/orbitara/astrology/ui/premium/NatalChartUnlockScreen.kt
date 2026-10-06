@@ -292,8 +292,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Your Sun sign is the part people see. Your Moon, your rising sign, every planet " +
-                        "and all twelve houses are the parts that explain you. Read all of it, and keep it for good.",
+                    text = "A 20+ page personal birth chart report: every planet and house explained, yours to keep as a PDF.",
                     style = TodayBody,
                     color = tc.inkSecondary
                 )
@@ -546,9 +545,9 @@ private fun NatalBuyButton(
 
 /** What the birth chart unlock opens. Every line is true of the product today. */
 private val NATAL_FEATURES = listOf(
-    com.orbitara.astrology.ui.premium.PaywallFeature("\u2609\uFE0E", "Every planet, read in full", "Mars to Pluto and the Moon's nodes, not only the first four."),
-    com.orbitara.astrology.ui.premium.PaywallFeature("\u2643\uFE0E", "All twelve houses", "Work, partners, shared money, travel, career and friends, each read for you."),
-    com.orbitara.astrology.ui.premium.PaywallFeature("\u260A\uFE0E", "A written reading, many pages", "A PDF written from your exact chart: each placement, what it means and how it shows up in real life."),
-    com.orbitara.astrology.ui.premium.PaywallFeature("\u2644\uFE0E", "A print-ready poster", "Your chart as a vector poster, sharp at any size, on ivory or midnight paper."),
+    com.orbitara.astrology.ui.premium.PaywallFeature("\u260A\uFE0E", "A 20+ page report", "Usually 20 to 28 pages, written from your exact chart. Pro shows the wheel; this explains it."),
+    com.orbitara.astrology.ui.premium.PaywallFeature("\u2609\uFE0E", "A chapter for every planet", "Sun to Ketu and your Ascendant: sign, house, nakshatra and what it means in real life."),
+    com.orbitara.astrology.ui.premium.PaywallFeature("\u2643\uFE0E", "All twelve houses, plus aspects", "Each area of life with its sign and planets, and how your planets work together."),
+    com.orbitara.astrology.ui.premium.PaywallFeature("\u2644\uFE0E", "Strengths, growth and a closing summary", "Opens with your wheel and Big Three; a print-ready cover, sharp at any size."),
     com.orbitara.astrology.ui.premium.PaywallFeature("\u2640\uFE0E", "Pay once", "No subscription. It stays on your account for life."),
 )

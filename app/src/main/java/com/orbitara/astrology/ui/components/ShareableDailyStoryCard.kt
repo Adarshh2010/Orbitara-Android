@@ -283,7 +283,7 @@ object ShareableDailyStoryCard {
             textSize = 22f
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("Cast with verified ephemeris • orbitara.app", width / 2f, 1820f, footerPaint)
+        canvas.drawText("Cast with verified ephemeris • myorbitara.app", width / 2f, 1820f, footerPaint)
 
         return bitmap
     }
@@ -434,7 +434,7 @@ object ShareableDailyStoryCard {
             textSize = 22f
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("Drawn from the 78-key sacred deck • orbitara.app", width / 2f, 1820f, footerPaint)
+        canvas.drawText("Drawn from the 78-key sacred deck • myorbitara.app", width / 2f, 1820f, footerPaint)
 
         return bitmap
     }
@@ -740,7 +740,7 @@ object ShareableDailyStoryCard {
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.08f
         }
-        canvas.drawText("orbitara.app", width / 2f, 1830f, footerPaint)
+        canvas.drawText("myorbitara.app", width / 2f, 1830f, footerPaint)
 
         return bitmap
     }

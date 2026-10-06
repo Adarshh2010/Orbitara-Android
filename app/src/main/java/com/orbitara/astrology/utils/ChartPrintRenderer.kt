@@ -186,8 +186,28 @@ object ChartPrintRenderer {
      * This is the staging copy; [downloadPdf] is what puts it in Downloads.
      */
     fun exportPdf(context: Context, spec: PosterSpec, reading: NatalReading? = null): File? {
+        // Each attempt is a fresh PdfDocument, so a reading that throws half-way through a page
+        // can never leave the file in a broken state. Order: the reading as built, then the
+        // library-written reading, and only as a last resort the chart cover alone.
+        if (reading != null) {
+            exportOnce(context, spec, reading.document, reading.availableData)?.let { return it }
+            reading.libraryDocument?.let { lib ->
+                exportOnce(context, spec, lib, reading.availableData)?.let { return it }
+            }
+            android.util.Log.w("ChartPrintRenderer", "Natal reading could not be written; chart page only")
+        }
+        return exportOnce(context, spec, null, emptySet())
+    }
+
+    /** One render. Returns null when writing failed or when [doc] was supplied but refused. */
+    private fun exportOnce(
+        context: Context,
+        spec: PosterSpec,
+        doc: com.orbitara.astrology.utils.report.ReportDocument?,
+        availableData: Set<String>,
+    ): File? {
         val document = PdfDocument()
-        return (try {
+        return try {
             val info = PdfDocument.PageInfo
                 .Builder(spec.size.widthPt, spec.size.heightPt, 1)
                 .create()
@@ -200,21 +220,18 @@ object ChartPrintRenderer {
             )
             document.finishPage(page)
 
-            // The written reading follows the poster, on A4 pages in the same paper stock, so
-            // the file is one keepsake: the chart to frame, then what it means.
-            if (reading != null) {
-                val written = com.orbitara.astrology.utils.report.ReportPdfRenderer.appendTo(
+            // The written reading follows the chart cover, on A4 pages in the same paper stock,
+            // so the file is one keepsake: the chart, then what every part of it means.
+            if (doc != null) {
+                com.orbitara.astrology.utils.report.ReportPdfRenderer.appendTo(
                     pdf = document,
-                    doc = reading.document,
+                    doc = doc,
                     stock = spec.stock,
                     page = com.orbitara.astrology.utils.report.ReportPage.A4,
                     firstPageNumber = 2,
                     minSections = com.orbitara.astrology.data.reports.NatalReportBuilder.MIN_SECTIONS,
-                    availableData = reading.availableData,
-                )
-                if (written == null) {
-                    android.util.Log.w("ChartPrintRenderer", "Natal reading failed its checks; poster only")
-                }
+                    availableData = availableData,
+                ) ?: return null
             }
 
             val dir = File(context.cacheDir, "prints").apply { mkdirs() }
@@ -226,17 +243,19 @@ object ChartPrintRenderer {
             null
         } finally {
             document.close()
-        }).let { file ->
-            // A reading that throws while it is laid out or drawn must never cost the buyer the
-            // chart itself: retry with the poster alone rather than failing the whole download.
-            file ?: if (reading != null) exportPdf(context, spec, null) else null
         }
     }
 
-    /** The written reading that follows the poster in the downloaded PDF. */
+    /**
+     * The written reading that follows the chart cover in the downloaded PDF.
+     *
+     * [libraryDocument] is the same reading written from Orbitara's placement library, kept as
+     * a fallback when [document] (personal prose) is refused at render time.
+     */
     data class NatalReading(
         val document: com.orbitara.astrology.utils.report.ReportDocument,
         val availableData: Set<String>,
+        val libraryDocument: com.orbitara.astrology.utils.report.ReportDocument? = null,
     )
 
     /**

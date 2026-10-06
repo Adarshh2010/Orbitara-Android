@@ -468,6 +468,11 @@ html[data-theme="light"] .phone { background: #1A1A1E; }
 .invest-points li { padding: 22px 24px 22px 0; font-size: 15px; line-height: 1.55; color: rgba(245,239,230,.66); }
 .invest-points li + li { padding-left: 24px; border-left: 1px solid rgba(245,239,230,.14); }
 .invest-points span { display: block; margin-bottom: 6px; font-family: var(--serif); font-size: 24px; color: #F5EFE6; }
+.invest-contact { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 10px; }
+.invest-note { margin: 0; font-size: 15px; line-height: 1.6; color: rgba(245,239,230,.76); max-width: 44em; }
+.invest-email { color: #E7C98C; text-decoration: underline; text-underline-offset: 3px; font-weight: 500; }
+.invest-email:hover { color: #FFF; }
+.invest-subnote { display: inline-block; opacity: .75; font-size: 13.5px; }
 
 /* ---------- FAQ ---------- */
 .faq { padding-bottom: clamp(80px, 10vw, 140px); overflow: hidden; }

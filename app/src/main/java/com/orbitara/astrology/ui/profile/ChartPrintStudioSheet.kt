@@ -221,24 +221,7 @@ fun ChartPrintStudioSheet(
                 workingLabel = "Writing your reading…"
                 val reading = withContext(Dispatchers.IO) {
                     runCatching {
-                        val facts = com.orbitara.astrology.data.reports.NatalFactsBuilder.build(
-                            userProfile,
-                            chart.westernView(userProfile.birthDateOrNull()),
-                        )
-                            ?: return@runCatching null
-                        val written = com.orbitara.astrology.data.reports.ReportWriting.fetch(
-                            context,
-                            com.orbitara.astrology.data.reports.ReportWriting.Kind.NATAL,
-                            facts.toJson(userProfile),
-                        )
-                        val prose = (written as? com.orbitara.astrology.data.reports.ReportWriting.Result.Written)
-                            ?.let { com.orbitara.astrology.data.reports.NatalProseParser.parse(it.prose) }
-                        ChartPrintRenderer.NatalReading(
-                            document = com.orbitara.astrology.data.reports.NatalReportBuilder.build(
-                                facts, prose, birthDate.orEmpty(),
-                            ),
-                            availableData = com.orbitara.astrology.data.reports.NatalReportBuilder.availableData(facts),
-                        )
+                        com.orbitara.astrology.utils.NatalReportExport.buildReading(context, userProfile, chart, stock)
                     }.getOrNull()
                 }
                 workingLabel = "Preparing your PDF…"

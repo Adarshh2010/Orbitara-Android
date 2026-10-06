@@ -10,7 +10,7 @@
   const LINKS = {
     telegram: '',   // e.g. 'https://t.me/orbitara'
     whatsapp: '',   // e.g. 'https://whatsapp.com/channel/...'
-    invest: 'mailto:founders@orbitara.app?subject=Orbitara%20investor%20deck',
+    invest: 'mailto:support@myorbitara.app?subject=Orbitara%20Investor%20Deck%20%26%20Partnership',
   };
 
   const A = window.OrbAstro;

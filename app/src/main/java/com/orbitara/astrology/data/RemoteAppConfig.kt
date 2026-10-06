@@ -87,7 +87,7 @@ data class AppConfig(
         get() = supportEmail?.takeIf { it.contains('@') } ?: DEFAULT_SUPPORT_EMAIL
 
     companion object {
-        const val DEFAULT_SUPPORT_EMAIL = "support@orbitara.app"
+        const val DEFAULT_SUPPORT_EMAIL = "support@myorbitara.app"
         val DEFAULT = AppConfig()
 
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }

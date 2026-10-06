@@ -2,17 +2,26 @@ package com.orbitara.astrology.ui.premium
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,14 +38,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Insights
-import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.SelfImprovement
-import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,12 +59,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -75,17 +88,11 @@ import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.data.getZodiacByMonth
-import com.orbitara.astrology.theme.OrbitaraEyebrow
 import com.orbitara.astrology.theme.OrbitaraSansFamily
-import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.pressable
-import com.orbitara.astrology.ui.components.sky.EngravedSky
-import com.orbitara.astrology.ui.components.sky.SkyPlacement
-import com.orbitara.astrology.ui.components.sky.SkyPlate
 import com.orbitara.astrology.ui.home.today.TodayBody
 import com.orbitara.astrology.ui.home.today.TodayCaption
-import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.ui.premium.design.PaywallPalette
 import com.orbitara.astrology.ui.premium.design.TermsAndPrivacySheet
@@ -93,6 +100,11 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.revenuecat.purchases.models.StoreProduct
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 private enum class ProPlan(val productId: String, val title: String, val periodLabel: String) {
     Annual(SubscriptionManager.PRO_ANNUAL_PRODUCT_ID, "Yearly", "year"),
@@ -106,25 +118,21 @@ private data class ReaderIdentity(val firstName: String?, val sunSign: String?)
 /** The headline and the line under it, chosen for why the paywall opened. */
 private data class ProPitch(val headline: String, val sub: String)
 
-/** One Pro benefit: a small icon, a title and one plain line. */
-private data class ProBenefit(val icon: ImageVector, val title: String, val line: String)
+/** One Pro outcome: a small icon and one bold line. */
+private data class ProBenefit(val icon: ImageVector, val title: String)
 
 /**
  * The Orbitara Pro paywall.
  *
- * Laid out like an iOS purchase sheet: "Not now" pinned at the top, a personal serif
- * headline, the benefits as one grouped card with a small icon per row, three plan cards
- * with an unmistakable selected state, and a fixed footer with one gold button and one line
- * saying exactly what will be charged.
+ * An iOS purchase sheet: a close button, a hand-drawn orbit around the reader's Sun sign, a
+ * personal headline, five outcomes, three plan cards side by side with yearly preselected,
+ * and a fixed footer with one gold button and the exact charge.
  *
- * - The headline follows [PaywallContext]. When the caller passes none, the context set by
- *   [SubscriptionManager.showPaywall] is used, so the global overlay is personal too.
- * - Every price is the store's own string from the RevenueCat package. While offerings load
- *   no price is shown at all; nothing is guessed.
- * - The yearly saving is computed from the live prices (weekly x 52, else monthly x 12) and
- *   hidden when it cannot be computed honestly.
- * - Trial wording appears only when the option BillingManager actually buys has a free phase.
- * - Restore lives in Profile, not here.
+ * Honest persuasion only. Every number on the page comes from code or the store: the daily
+ * question allowance, the twelve houses, prices and per-week / per-day figures computed from
+ * the store's own micros, and the yearly saving against weekly (else monthly). No countdowns,
+ * no scarcity, no user counts or ratings. While offerings load no price is shown at all.
+ * Trial wording appears only when the option BillingManager actually buys has a free phase.
  */
 @Composable
 fun PremiumScreen(
@@ -135,7 +143,6 @@ fun PremiumScreen(
     val billing = SubscriptionManager.billingManager
     val haptic = rememberHapticFeedback()
     val c = rememberTodayColors()
-    val canvas = OrbitaraTheme.colors.canvas
     val motion = LocalMotionPreferences.current
     val context = LocalContext.current
 
@@ -234,7 +241,6 @@ fun PremiumScreen(
     val pitch = remember(activeContext, reader) { pitchFor(activeContext, reader) }
     // Control Center copy for the "pro" placement. Any field left blank keeps the built-in text.
     val remoteCopy = remember { com.orbitara.astrology.data.RemoteAppConfig.current.paywallFor("pro") }
-    val plate = remember(reader) { reader.sunSign?.let { SkyPlate.forSign(it) } ?: SkyPlate.ORION }
     val benefits = remember(remoteCopy) { remoteCopy?.benefits?.let(::remoteBenefits) ?: PRO_BENEFITS }
 
     // Prices, straight from the store.
@@ -244,54 +250,65 @@ fun PremiumScreen(
     }
     val selectedPriceLabel = PricingFormatter.priceLabel(selectedPackage, "/${selectedPlan.periodLabel}")
     val trial = trialLabel(selectedPackage)
+    val yearlyPerDay = remember(annualPackage) { PricingFormatter.perUnitPriceLabel(annualPackage, 365) }
 
-    // A calm rise on open. Collapses to instant when the reader has asked for less motion.
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
-    val enter by animateFloatAsState(
-        targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(motion.duration(600), easing = FastOutSlowInEasing),
-        label = "pro_enter",
-    )
+    // Staggered entrance: hero, headline, outcomes, plans. Springs, ~250ms each; instant when
+    // the reader has asked for less motion.
+    val enter = remember { List(4) { Animatable(if (motion.reduceMotion) 1f else 0f) } }
+    LaunchedEffect(Unit) {
+        if (motion.reduceMotion) return@LaunchedEffect
+        enter.forEachIndexed { i, a ->
+            launch {
+                delay(70L * i)
+                a.animateTo(1f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow))
+            }
+        }
+    }
+    fun Modifier.rise(i: Int): Modifier = this.graphicsLayer {
+        val f = enter[i].value
+        alpha = f
+        translationY = (1f - f) * 14.dp.toPx()
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(canvas)
+            .background(proBackground())
     ) {
-        EngravedSky(
-            plate = plate,
-            placement = SkyPlacement.HeaderEnd,
-            intensity = 0.25f,
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.statusBars)
         ) {
-            // "Not now" is always on screen, top right, the way an iOS sheet places Cancel.
+            // Close, top right, the way an iOS sheet places it.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp)
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Not now",
-                    style = TodayBody.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
-                    color = c.inkSecondary,
+                Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(c.ink.copy(alpha = if (c.isDark) 0.10f else 0.06f))
                         .pressable(
                             enabled = !isProcessing,
                             haptic = HapticFeedbackType.Light,
                             onClick = dismissWithTracking,
                         )
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                )
+                        .semantics { contentDescription = "Close" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = null,
+                        tint = c.inkSecondary,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
             }
 
             Column(
@@ -299,18 +316,19 @@ fun PremiumScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                ProOrbitHero(
+                    sunSign = reader.sunSign,
+                    animate = !motion.reduceMotion,
+                    modifier = Modifier.rise(0),
+                )
+                Spacer(modifier = Modifier.height(16.dp))
                 Column(
-                    modifier = Modifier.graphicsLayer {
-                        alpha = enter
-                        translationY = (1f - enter) * 16.dp.toPx()
-                    },
+                    modifier = Modifier.rise(1),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ProMark()
-                    Spacer(modifier = Modifier.height(18.dp))
                     Text(
                         text = remoteCopy?.headline?.takeIf { it.isNotBlank() } ?: pitch.headline,
                         style = ProHeadline,
@@ -321,49 +339,48 @@ fun PremiumScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = remoteCopy?.subtitle?.takeIf { it.isNotBlank() } ?: pitch.sub,
-                        style = TodayBody.copy(fontSize = 16.sp, lineHeight = 23.sp),
+                        style = TodayBody.copy(fontSize = 17.sp, lineHeight = 23.sp),
                         color = c.inkSecondary,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp),
                     )
                 }
 
-                Spacer(modifier = Modifier.height(26.dp))
-                ProBenefitsCard(benefits)
-
                 Spacer(modifier = Modifier.height(28.dp))
-                Text(
-                    text = "Choose your plan",
-                    style = TodayBody.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
-                    color = c.inkSecondary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 4.dp, bottom = 10.dp)
-                        .semantics { heading() },
-                )
+                ProBenefitList(benefits, modifier = Modifier.rise(2))
+
+                Spacer(modifier = Modifier.height(30.dp))
                 // All three plans are always on screen. While the store answers, the price shows
                 // a placeholder; if it cannot answer, a retry sits under them.
-                ProPlan.entries.forEach { plan ->
-                    val pkg = packages[plan]
-                    ProPlanCard(
-                        title = plan.title,
-                        price = PricingFormatter.priceLabel(pkg, "/${plan.periodLabel}"),
-                        perWeek = when (plan) {
-                            ProPlan.Annual -> PricingFormatter.perUnitPriceLabel(pkg, 52)
-                                ?.let { "$it a week, billed yearly" }
-                            ProPlan.Monthly -> monthlyPerWeekLabel(pkg)?.let { "$it a week, billed monthly" }
-                            ProPlan.Weekly -> if (pkg != null) "Billed every week" else null
-                        },
-                        badge = if (plan == ProPlan.Annual) "Best value" else null,
-                        saving = if (plan == ProPlan.Annual) savingPercent?.let { "Save $it%" } else null,
-                        isSelected = selectedPlan == plan,
-                        enabled = !isProcessing,
-                        onClick = {
-                            selectedPlan = plan
-                            localError = null
-                        },
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .rise(3),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ProPlan.entries.forEach { plan ->
+                        val pkg = packages[plan]
+                        ProPlanCard(
+                            title = plan.title,
+                            price = pkg?.price?.formatted,
+                            perWeek = when (plan) {
+                                ProPlan.Annual -> PricingFormatter.perUnitPriceLabel(pkg, 52)
+                                ProPlan.Monthly -> monthlyPerWeekLabel(pkg)
+                                ProPlan.Weekly -> pkg?.price?.formatted
+                            }?.let { "$it / week" },
+                            badge = if (plan == ProPlan.Annual) {
+                                savingPercent?.let { "Best value · Save $it%" } ?: "Best value"
+                            } else null,
+                            isSelected = selectedPlan == plan,
+                            enabled = !isProcessing,
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Selection)
+                                selectedPlan = plan
+                                localError = null
+                            },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
                 }
                 if (offeringsLoaded && packages.values.all { it == null }) {
                     Text(
@@ -373,6 +390,7 @@ fun PremiumScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(top = 10.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .pressable(haptic = HapticFeedbackType.Light) { billing?.refreshOfferings() }
                             .padding(vertical = 12.dp),
@@ -381,15 +399,13 @@ fun PremiumScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
-            TodayHairline()
-
             // Fixed footer: the button and the exact charge are always visible.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(canvas)
+                    .background(proFooterFill())
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 localError?.let { err ->
@@ -408,14 +424,6 @@ fun PremiumScreen(
                 LaunchedEffect(selectedPackage == null) {
                     if (selectedPackage == null) billing?.refreshOfferings()
                 }
-                // What Pro does not include, said where the decision is made, not in fine print.
-                Text(
-                    text = "Birth chart, compatibility and Your 2027 reports are sold separately.",
-                    style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp),
-                    color = c.inkSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(bottom = 10.dp),
-                )
                 GoldCtaButton(
                     text = when {
                         awaitingPrice -> "Loading price…"
@@ -447,15 +455,24 @@ fun PremiumScreen(
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
+                val perDayNote = if (selectedPlan == ProPlan.Annual && yearlyPerDay != null) " ($yearlyPerDay a day)" else ""
                 Text(
                     text = when {
                         selectedPriceLabel == null ->
                             if (offeringsLoaded) "Prices couldn't load from Google Play." else "Getting prices from Google Play…"
-                        trial != null -> "$trial, then $selectedPriceLabel. Renews until cancelled in Google Play."
-                        else -> "$selectedPriceLabel. Renews until cancelled in Google Play."
+                        trial != null -> "$trial, then $selectedPriceLabel$perDayNote. Renews until cancelled in Google Play."
+                        else -> "$selectedPriceLabel$perDayNote. Renews until cancelled in Google Play."
                     },
-                    style = TodayCaption.copy(fontSize = 12.5.sp, lineHeight = 17.sp),
+                    style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp),
                     color = c.inkSecondary,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                // What Pro does not include, said where the decision is made, not in fine print.
+                Text(
+                    text = "Birth chart, compatibility and Your 2027 reports are sold separately.",
+                    style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                    color = c.inkMuted,
                     textAlign = TextAlign.Center,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -489,139 +506,169 @@ fun PremiumScreen(
     }
 }
 
-/** What Pro opens, in the order people value it. Every line is true of the product today. */
+/** What Pro opens, as outcomes. Five at most; every line is true of the product today. */
 private val PRO_BENEFITS = listOf(
-    ProBenefit(
-        Icons.Rounded.ChatBubbleOutline,
-        "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} personal questions a day",
-        "Straight answers with real dates, for love, work and money.",
-    ),
-    ProBenefit(Icons.Rounded.Psychology, "Deep Reading", "Longer answers when a question really matters."),
-    ProBenefit(Icons.Rounded.Explore, "Your full birth chart", "All planets and all twelve houses, explained simply."),
-    ProBenefit(Icons.Rounded.Insights, "Every daily reading", "Today in full, plus your career and money guides."),
-    ProBenefit(Icons.Rounded.Favorite, "Love and intimacy", "The private questions, answered from your own chart."),
-    ProBenefit(Icons.Rounded.SelfImprovement, "Palm, numbers, tarot and sound", "Palm scans, numerology, three-card spreads and every tone."),
+    ProBenefit(Icons.Rounded.ChatBubbleOutline, "Ask up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day"),
+    ProBenefit(Icons.Rounded.CalendarMonth, "Get exact dates, not vague advice"),
+    ProBenefit(Icons.Rounded.GridView, "See all 12 houses of your chart"),
+    ProBenefit(Icons.Rounded.AutoStories, "Deep Readings on love, career, money"),
+    ProBenefit(Icons.Rounded.WbSunny, "Every daily reading, in full"),
 )
 
 /**
- * Control Center benefit lines as benefit rows, reusing the built-in icons in order. A line
- * written "Title: detail" (or "Title — detail") is split into title and detail. Null when the
- * list is empty, so the built-in list is kept.
+ * Control Center benefit lines as outcome rows, reusing the built-in icons in order. A line
+ * written "Title: detail" (or "Title — detail") keeps only the title. Null when the list is
+ * empty, so the built-in list is kept.
  */
 private fun remoteBenefits(lines: List<String>): List<ProBenefit>? {
-    val clean = lines.map { it.trim() }.filter { it.isNotEmpty() }.take(6)
+    val clean = lines.map { it.trim() }.filter { it.isNotEmpty() }.take(5)
     if (clean.isEmpty()) return null
     return clean.mapIndexed { i, line ->
-        val parts = line.split(" — ", ": ", limit = 2)
         ProBenefit(
             icon = PRO_BENEFITS[i % PRO_BENEFITS.size].icon,
-            title = parts[0].trim(),
-            line = parts.getOrNull(1)?.trim().orEmpty(),
+            title = line.split(" — ", ": ", limit = 2)[0].trim(),
         )
     }
 }
 
-private val ProHeadline = TextStyle(
-    fontFamily = OrbitaraSerifFamily,
-    fontWeight = FontWeight.Normal,
-    fontSize = 32.sp,
-    lineHeight = 38.sp,
-    letterSpacing = (-0.2).sp,
-)
+private val ProHeadline: TextStyle
+    get() = TodayBody.copy(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
 
 /** Dark ink on the bright dark-theme gold; white on the deeper light-theme bronze. */
 @Composable
 private fun onGold(): Color = if (rememberTodayColors().isDark) Color(0xFF15120C) else Color.White
 
-/** The small Pro emblem above the headline: a gold medallion and the product name. */
+/** Full-height page background, so the sheet never ends in a flat void. */
 @Composable
-private fun ProMark() {
+private fun proBackground(): Brush {
+    val dark = OrbitaraTheme.colors.isDark
+    return remember(dark) {
+        if (dark) Brush.verticalGradient(listOf(Color(0xFF1A1724), Color(0xFF100F17), Color(0xFF0C0B12)))
+        else Brush.verticalGradient(listOf(Color(0xFFFBF7EF), Color(0xFFF5F0E7), Color(0xFFF1ECE3)))
+    }
+}
+
+@Composable
+private fun proFooterFill(): Color =
+    if (OrbitaraTheme.colors.isDark) Color(0xFF0C0B12) else Color(0xFFF1ECE3)
+
+/** Western glyph for a sign name, text presentation (never emoji). */
+private fun signGlyph(sign: String?): String? = when (sign?.trim()?.lowercase()) {
+    "aries" -> "♈"
+    "taurus" -> "♉"
+    "gemini" -> "♊"
+    "cancer" -> "♋"
+    "leo" -> "♌"
+    "virgo" -> "♍"
+    "libra" -> "♎"
+    "scorpio" -> "♏"
+    "sagittarius" -> "♐"
+    "capricorn" -> "♑"
+    "aquarius" -> "♒"
+    "pisces" -> "♓"
+    else -> null
+}?.plus("︎")
+
+/**
+ * The hero: the reader's Sun-sign glyph inside three tilted gold orbits, each carrying one
+ * small body, turning slowly (one revolution in a minute or more). Drawn by hand on a Canvas;
+ * static when reduce-motion is on.
+ */
+@Composable
+private fun ProOrbitHero(sunSign: String?, animate: Boolean, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(c.gold.copy(alpha = 0.95f), c.gold.copy(alpha = 0.72f)),
-                    )
+    val gold = c.gold
+    val angle = if (animate) {
+        val t = rememberInfiniteTransition(label = "pro_orbit")
+        t.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(72_000, easing = LinearEasing), RepeatMode.Restart),
+            label = "pro_orbit_angle",
+        ).value
+    } else 24f
+    val glyph = signGlyph(sunSign) ?: "☉︎"
+    Box(
+        modifier = modifier
+            .size(168.dp)
+            .semantics { contentDescription = sunSign?.let { "$it, your Sun sign" } ?: "Orbitara Pro" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val r = size.minDimension / 2f
+            // Soft halo behind the glyph.
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(gold.copy(alpha = 0.20f), gold.copy(alpha = 0.0f)),
+                    center = center,
+                    radius = r * 0.62f,
                 ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.WorkspacePremium,
-                contentDescription = null,
-                tint = onGold(),
-                modifier = Modifier.size(34.dp),
+                radius = r * 0.62f,
+                center = center,
+            )
+            // Three orbits: an ellipse each, tilted, turning at slightly different speeds.
+            val orbits = listOf(
+                Triple(0.98f, 0.42f, 1.0f),
+                Triple(0.80f, 0.36f, -1.35f),
+                Triple(0.62f, 0.62f, 0.7f),
+            )
+            orbits.forEachIndexed { i, (rx, ry, speed) ->
+                val tilt = -22f + i * 38f + angle * speed * 0.15f
+                rotate(degrees = tilt, pivot = center) {
+                    val w = r * rx * 2f
+                    val h = r * ry * 2f
+                    drawOval(
+                        color = gold.copy(alpha = 0.55f - i * 0.1f),
+                        topLeft = Offset(center.x - w / 2f, center.y - h / 2f),
+                        size = Size(w, h),
+                        style = Stroke(width = 1.1.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                    // The orbiting body.
+                    val theta = ((angle * speed) + i * 120f) * (PI / 180f).toFloat()
+                    val body = Offset(center.x + cos(theta) * w / 2f, center.y + sin(theta) * h / 2f)
+                    drawCircle(color = gold, radius = (3.2f - i * 0.6f).dp.toPx(), center = body)
+                }
+            }
+            // Inner ring around the glyph.
+            drawCircle(
+                color = gold.copy(alpha = 0.9f),
+                radius = r * 0.30f,
+                center = center,
+                style = Stroke(width = 1.3.dp.toPx()),
             )
         }
-        Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "ORBITARA PRO",
-            style = OrbitaraEyebrow.copy(fontSize = 11.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.SemiBold),
-            color = c.gold,
+            text = glyph,
+            style = TextStyle(fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Normal),
+            color = gold,
         )
     }
 }
 
-/** The benefits as one grouped card: a small icon per row and inset hairlines between rows. */
+/** The outcomes: a small gold icon and one bold line each. No card, no filler sub-lines. */
 @Composable
-private fun ProBenefitsCard(benefits: List<ProBenefit>) {
+private fun ProBenefitList(benefits: List<ProBenefit>, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
-    val shape = RoundedCornerShape(20.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(OrbitaraTheme.colors.card.copy(alpha = if (c.isDark) 0.62f else 1f))
-            .border(0.6.dp, c.hairline, shape),
-    ) {
-        benefits.forEachIndexed { i, b ->
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        benefits.forEach { b ->
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 13.dp)
-                    .semantics(mergeDescendants = true) {},
+                modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(c.gold.copy(alpha = if (c.isDark) 0.16f else 0.12f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = b.icon,
-                        contentDescription = null,
-                        tint = c.gold,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                Icon(
+                    imageVector = b.icon,
+                    contentDescription = null,
+                    tint = c.gold,
+                    modifier = Modifier.size(22.dp),
+                )
                 Spacer(modifier = Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = b.title,
-                        style = TodayBody.copy(fontSize = 15.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-                        color = c.ink,
-                    )
-                    if (b.line.isNotEmpty()) {
-                        Text(
-                            text = b.line,
-                            style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp),
-                            color = c.inkSecondary,
-                        )
-                    }
-                }
-            }
-            if (i < benefits.lastIndex) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 62.dp)
-                        .height(0.6.dp)
-                        .background(c.hairline),
+                Text(
+                    text = b.title,
+                    style = TodayBody.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+                    color = c.ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -629,9 +676,8 @@ private fun ProBenefitsCard(benefits: List<ProBenefit>) {
 }
 
 /**
- * One plan. Selected: gold border, a light gold wash and a filled gold check. Unselected: a
- * hairline card with an empty ring. The price is the store's string; a hairline bar stands in
- * while it loads.
+ * One plan, as one of three side-by-side cards. Selected: gold border and a light gold wash.
+ * The price is the store's string; a hairline bar stands in while it loads.
  */
 @Composable
 private fun ProPlanCard(
@@ -639,113 +685,85 @@ private fun ProPlanCard(
     price: String?,
     perWeek: String?,
     badge: String?,
-    saving: String?,
     isSelected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val c = rememberTodayColors()
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(14.dp)
     val border by animateColorAsState(if (isSelected) c.gold else c.hairline, tween(220), label = "proPlanBorder")
     val fill by animateColorAsState(
-        if (isSelected) c.gold.copy(alpha = if (c.isDark) 0.10f else 0.07f)
-        else OrbitaraTheme.colors.card.copy(alpha = if (c.isDark) 0.45f else 1f),
+        if (isSelected) c.gold.copy(alpha = if (c.isDark) 0.12f else 0.08f)
+        else if (c.isDark) Color(0xFF1D1B26) else Color.White,
         tween(220),
         label = "proPlanFill",
     )
-    Box(modifier = Modifier.fillMaxWidth().padding(top = if (badge != null) 10.dp else 0.dp)) {
-        Row(
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .pressable(enabled = enabled, haptic = null, role = Role.RadioButton, onClick = onClick)
+            .background(fill)
+            .border(if (isSelected) 1.8.dp else 0.8.dp, border, shape)
+            .semantics(mergeDescendants = true) { selected = isSelected },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // The badge strip sits inside the card so all three cards keep one height.
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(shape)
-                .pressable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
-                .background(fill)
-                .border(if (isSelected) 1.6.dp else 0.8.dp, border, shape)
-                .padding(horizontal = 16.dp, vertical = if (badge != null) 18.dp else 15.dp)
-                .semantics(mergeDescendants = true) { selected = isSelected },
-            verticalAlignment = Alignment.CenterVertically,
+                .heightIn(min = 22.dp)
+                .background(if (badge != null) c.gold else Color.Transparent)
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(if (isSelected) c.gold else Color.Transparent)
-                    .border(1.4.dp, if (isSelected) c.gold else c.inkMuted.copy(alpha = 0.55f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (isSelected) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = onGold(),
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
+            if (badge != null) {
+                Text(
+                    text = badge,
+                    style = TodayCaption.copy(fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold),
+                    color = onGold(),
+                    maxLines = 2,
+                    textAlign = TextAlign.Center,
+                )
             }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = title,
-                        style = TodayBody.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
-                        color = c.ink,
-                        maxLines = 1,
-                    )
-                    if (saving != null) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = saving,
-                            style = TodayCaption.copy(fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold),
-                            color = c.gold,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(c.gold.copy(alpha = if (c.isDark) 0.18f else 0.12f))
-                                .padding(horizontal = 6.dp, vertical = 1.5.dp),
-                        )
-                    }
-                }
-                if (perWeek != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = perWeek,
-                        style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 17.sp),
-                        color = c.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(10.dp))
+        }
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = title,
+                style = TodayBody.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+                color = if (isSelected) c.ink else c.inkSecondary,
+                maxLines = 1,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             if (price != null) {
                 Text(
                     text = price,
-                    style = TodayBody.copy(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+                    style = TodayBody.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold),
                     color = c.ink,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
                 )
             } else {
                 Box(
                     modifier = Modifier
-                        .width(64.dp)
+                        .padding(vertical = 4.dp)
+                        .width(56.dp)
                         .height(14.dp)
                         .clip(RoundedCornerShape(4.dp))
                         .background(c.hairline),
                 )
             }
-        }
-        if (badge != null) {
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = badge.uppercase(),
-                style = OrbitaraEyebrow.copy(fontSize = 9.5.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold),
-                color = onGold(),
-                maxLines = 1,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .offset(x = 18.dp, y = (-9).dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(c.gold)
-                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                text = perWeek ?: " ",
+                style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                color = c.inkSecondary,
+                maxLines = 2,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -764,12 +782,12 @@ private fun GoldCtaButton(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .height(54.dp)
+            .clip(RoundedCornerShape(14.dp))
             .pressable(enabled = !loading && enabled, haptic = null, onClick = onClick)
             .graphicsLayer { alpha = if (enabled) 1f else 0.55f }
             .background(
-                Brush.verticalGradient(listOf(c.gold, c.gold.copy(alpha = 0.86f)))
+                Brush.verticalGradient(listOf(c.gold, c.gold.copy(alpha = 0.88f)))
             ),
         contentAlignment = Alignment.Center,
     ) {
