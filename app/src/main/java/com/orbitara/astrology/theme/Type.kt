@@ -5,6 +5,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.googlefonts.Font
@@ -52,20 +53,57 @@ import com.orbitara.astrology.R
 
 // ── Primary Font: DM Sans — all UI chrome, body copy, controls ──
 //
+// Both bundled files are *variable* fonts. Declaring every weight against the same file
+// without variation settings loads the file's default instance and makes Android fake the
+// rest: DM Sans' default is weight 400 at optical size 9 (its caption cut — wide, flat,
+// meant for 9pt), and Cormorant's default is Light 300. So every "SemiBold" price and
+// headline in the app was a smeared synthetic bold of a caption face. Pinning the axes
+// per weight gives real Medium/SemiBold/Bold outlines (API 26+; older devices fall back
+// to synthesis, which is what they had before).
+//
+// opsz 14 is DM Sans' text cut. [OrbitaraDisplaySansFamily] uses opsz 32 — tighter
+// spacing and finer joins — for numerals and headlines 24sp and up.
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun dmSans(weight: FontWeight, opsz: Float = 14f) = Font(
+    R.font.dmsans_regular,
+    weight = weight,
+    variationSettings = FontVariation.Settings(
+        FontVariation.weight(weight.weight),
+        FontVariation.Setting("opsz", opsz),
+    ),
+)
+
 val OrbitaraSansFamily = FontFamily(
-    Font(R.font.dmsans_regular, weight = FontWeight.Light),
-    Font(R.font.dmsans_regular, weight = FontWeight.Normal),
-    Font(R.font.dmsans_regular, weight = FontWeight.Medium),
-    Font(R.font.dmsans_regular, weight = FontWeight.SemiBold),
-    Font(R.font.dmsans_regular, weight = FontWeight.Bold)
+    dmSans(FontWeight.Light),
+    dmSans(FontWeight.Normal),
+    dmSans(FontWeight.Medium),
+    dmSans(FontWeight.SemiBold),
+    dmSans(FontWeight.Bold),
+)
+
+/** DM Sans at display optical size: prices, big numerals, sheet titles. */
+val OrbitaraDisplaySansFamily = FontFamily(
+    dmSans(FontWeight.Normal, 32f),
+    dmSans(FontWeight.Medium, 32f),
+    dmSans(FontWeight.SemiBold, 32f),
+    dmSans(FontWeight.Bold, 32f),
 )
 
 // ── Secondary Font: Cormorant Garamond — emotion, horoscopes, prose ──
 //
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun cormorant(weight: FontWeight) = Font(
+    R.font.cormorantgaramond_regular,
+    weight = weight,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+)
+
 val OrbitaraSerifFamily = FontFamily(
-    Font(R.font.cormorantgaramond_regular, weight = FontWeight.Normal),
-    Font(R.font.cormorantgaramond_regular, weight = FontWeight.Medium),
-    Font(R.font.cormorantgaramond_regular, weight = FontWeight.SemiBold)
+    cormorant(FontWeight.Light),
+    cormorant(FontWeight.Normal),
+    cormorant(FontWeight.Medium),
+    cormorant(FontWeight.SemiBold),
+    cormorant(FontWeight.Bold),
 )
 
 // ── Cinzel — the wordmark, and nothing else ──

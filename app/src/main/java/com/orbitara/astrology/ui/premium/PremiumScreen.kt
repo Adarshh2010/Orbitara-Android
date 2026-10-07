@@ -1,27 +1,30 @@
 package com.orbitara.astrology.ui.premium
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,16 +40,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,15 +53,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -88,11 +85,12 @@ import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.data.getZodiacByMonth
+import com.orbitara.astrology.theme.CinzelFamily
+import com.orbitara.astrology.theme.OrbitaraDisplaySansFamily
 import com.orbitara.astrology.theme.OrbitaraSansFamily
+import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.pressable
-import com.orbitara.astrology.ui.home.today.TodayBody
-import com.orbitara.astrology.ui.home.today.TodayCaption
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.ui.premium.design.PaywallPalette
 import com.orbitara.astrology.ui.premium.design.TermsAndPrivacySheet
@@ -106,10 +104,10 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private enum class ProPlan(val productId: String, val title: String, val periodLabel: String) {
-    Annual(SubscriptionManager.PRO_ANNUAL_PRODUCT_ID, "Yearly", "year"),
-    Monthly(SubscriptionManager.PRO_MONTHLY_PRODUCT_ID, "Monthly", "month"),
-    Weekly(SubscriptionManager.PRO_WEEKLY_PRODUCT_ID, "Weekly", "week"),
+private enum class ProPlan(val productId: String, val title: String, val periodLabel: String, val billed: String) {
+    Annual(SubscriptionManager.PRO_ANNUAL_PRODUCT_ID, "Yearly", "year", "Billed once a year"),
+    Monthly(SubscriptionManager.PRO_MONTHLY_PRODUCT_ID, "Monthly", "month", "Billed every month"),
+    Weekly(SubscriptionManager.PRO_WEEKLY_PRODUCT_ID, "Weekly", "week", "Billed every week"),
 }
 
 /** Who is reading, as far as the app honestly knows. Either field may be missing. */
@@ -118,21 +116,46 @@ private data class ReaderIdentity(val firstName: String?, val sunSign: String?)
 /** The headline and the line under it, chosen for why the paywall opened. */
 private data class ProPitch(val headline: String, val sub: String)
 
-/** One Pro outcome: a small icon and one bold line. */
-private data class ProBenefit(val icon: ImageVector, val title: String)
+/** The drawn glyph beside each outcome. */
+private enum class ProGlyph { Ask, Dates, Houses, Deep, Daily }
+
+/** One Pro outcome: a drawn glyph, a line, and the detail under it. */
+private data class ProBenefit(val glyph: ProGlyph, val title: String, val detail: String? = null)
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Type. DM Sans at the right optical size for every number; Cormorant for the voice.
+// ─────────────────────────────────────────────────────────────────────────────
+
+private val ProEyebrow = TextStyle(fontFamily = CinzelFamily, fontSize = 12.sp, letterSpacing = 3.2.sp, fontWeight = FontWeight.Normal)
+private val ProHeadline = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp)
+private val ProSub = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 16.sp, lineHeight = 23.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
+private val ProRowTitle = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp)
+private val ProRowDetail = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
+private val ProPrice = TextStyle(
+    fontFamily = OrbitaraDisplaySansFamily,
+    fontSize = 21.sp,
+    lineHeight = 24.sp,
+    fontWeight = FontWeight.SemiBold,
+    letterSpacing = (-0.4).sp,
+    fontFeatureSettings = "tnum",
+)
+private val ProFine = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
+private val ProCta = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
 
 /**
  * The Orbitara Pro paywall.
  *
- * An iOS purchase sheet: a close button, a hand-drawn orbit around the reader's Sun sign, a
- * personal headline, five outcomes, three plan cards side by side with yearly preselected,
- * and a fixed footer with one gold button and the exact charge.
+ * Built the way the paywalls that convert are built (Duolingo Super, Calm, Headspace,
+ * Blinkist): one personal headline, outcomes as a short list, the plans as full-width rows
+ * stacked vertically so all three prices are legible at a glance, yearly preselected, and a
+ * pinned footer with one button and the exact charge.
  *
  * Honest persuasion only. Every number on the page comes from code or the store: the daily
- * question allowance, the twelve houses, prices and per-week / per-day figures computed from
- * the store's own micros, and the yearly saving against weekly (else monthly). No countdowns,
+ * question allowance, the twelve houses, prices and per-week figures computed from the
+ * store's own micros, and the yearly saving against weekly (else monthly). No countdowns,
  * no scarcity, no user counts or ratings. While offerings load no price is shown at all.
- * Trial wording appears only when the option BillingManager actually buys has a free phase.
+ * Trial wording and the trial timeline appear only when the option BillingManager actually
+ * buys has a free phase.
  */
 @Composable
 fun PremiumScreen(
@@ -162,8 +185,10 @@ fun PremiumScreen(
 
     var selectedPlan by rememberSaveable { mutableStateOf(ProPlan.Annual) }
     var localError by remember { mutableStateOf<String?>(null) }
+    var localNote by remember { mutableStateOf<String?>(null) }
     var completed by remember { mutableStateOf(false) }
     var showTerms by remember { mutableStateOf(false) }
+    var restoring by remember { mutableStateOf(false) }
 
     val packages = remember(annualPackage, monthlyPackage, weeklyPackage) {
         mapOf(
@@ -185,7 +210,7 @@ fun PremiumScreen(
         billing?.refreshOfferings()
         AnalyticsManager.logPaywallViewed(
             surface = AnalyticsManager.PaywallSurface.Subscription,
-            trigger = "headspace_clean_paywall",
+            trigger = "pro_paywall_v3",
             isEntitled = SubscriptionManager.isPremiumUser.value,
         )
     }
@@ -210,7 +235,7 @@ fun PremiumScreen(
         }
     }
 
-    // A failed checkout, or a payment Google Play is still verifying.
+    // A failed checkout, a payment Google Play is still verifying, or a restore finishing.
     LaunchedEffect(purchaseResult) {
         val isSubscription = purchaseState.surface == AnalyticsManager.PaywallSurface.Subscription
         when {
@@ -218,6 +243,21 @@ fun PremiumScreen(
                 localError = purchaseResult.message
             isSubscription && purchaseResult is PurchaseResult.Success && purchaseResult.deliveryPending ->
                 localError = purchaseResult.message
+            restoring && purchaseState.surface == null && purchaseResult is PurchaseResult.Success -> {
+                restoring = false
+                billing?.consumePurchaseResult()
+                if (SubscriptionManager.isPremiumUser.value) {
+                    completed = true
+                    onDismiss()
+                } else {
+                    localNote = purchaseResult.message
+                }
+            }
+            restoring && purchaseState.surface == null && purchaseResult is PurchaseResult.Error -> {
+                restoring = false
+                billing?.consumePurchaseResult()
+                localError = purchaseResult.message
+            }
         }
     }
 
@@ -226,7 +266,7 @@ fun PremiumScreen(
         if (!completed) {
             AnalyticsManager.logPaywallDismissed(
                 surface = AnalyticsManager.PaywallSurface.Subscription,
-                trigger = "headspace_clean_paywall",
+                trigger = "pro_paywall_v3",
                 selectedPlan = selectedPlan.productId,
                 secondsOnScreen = (System.currentTimeMillis() - openedAtMs) / 1_000L,
             )
@@ -250,10 +290,9 @@ fun PremiumScreen(
     }
     val selectedPriceLabel = PricingFormatter.priceLabel(selectedPackage, "/${selectedPlan.periodLabel}")
     val trial = trialLabel(selectedPackage)
-    val yearlyPerDay = remember(annualPackage) { PricingFormatter.perUnitPriceLabel(annualPackage, 365) }
+    val trialDays = trialDays(selectedPackage)
 
-    // Staggered entrance: hero, headline, outcomes, plans. Springs, ~250ms each; instant when
-    // the reader has asked for less motion.
+    // Staggered entrance: hero, headline, outcomes, plans. Instant with reduce-motion.
     val enter = remember { List(4) { Animatable(if (motion.reduceMotion) 1f else 0f) } }
     LaunchedEffect(Unit) {
         if (motion.reduceMotion) return@LaunchedEffect
@@ -270,149 +309,145 @@ fun PremiumScreen(
         translationY = (1f - f) * 14.dp.toPx()
     }
 
+    val pageBg = proPageColor()
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(proBackground())
+            .background(pageBg)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.statusBars)
-        ) {
-            // Close, top right, the way an iOS sheet places it.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(c.ink.copy(alpha = if (c.isDark) 0.10f else 0.06f))
-                        .pressable(
-                            enabled = !isProcessing,
-                            haptic = HapticFeedbackType.Light,
-                            onClick = dismissWithTracking,
-                        )
-                        .semantics { contentDescription = "Close" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = null,
-                        tint = c.inkSecondary,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-            }
+        ProAtmosphere(gold = c.gold, dark = c.isDark)
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                ProOrbitHero(
-                    sunSign = reader.sunSign,
-                    animate = !motion.reduceMotion,
-                    modifier = Modifier.rise(0),
-                )
-                Spacer(modifier = Modifier.height(16.dp))
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.rise(1),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(horizontal = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
-                        text = remoteCopy?.headline?.takeIf { it.isNotBlank() } ?: pitch.headline,
-                        style = ProHeadline,
-                        color = c.ink,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.semantics { heading() },
+                    Spacer(modifier = Modifier.height(52.dp))
+                    ProOrbitHero(
+                        sunSign = reader.sunSign,
+                        animate = !motion.reduceMotion,
+                        modifier = Modifier.rise(0),
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = remoteCopy?.subtitle?.takeIf { it.isNotBlank() } ?: pitch.sub,
-                        style = TodayBody.copy(fontSize = 17.sp, lineHeight = 23.sp),
-                        color = c.inkSecondary,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(28.dp))
-                ProBenefitList(benefits, modifier = Modifier.rise(2))
-
-                Spacer(modifier = Modifier.height(30.dp))
-                // All three plans are always on screen. While the store answers, the price shows
-                // a placeholder; if it cannot answer, a retry sits under them.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min)
-                        .rise(3),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    ProPlan.entries.forEach { plan ->
-                        val pkg = packages[plan]
-                        ProPlanCard(
-                            title = plan.title,
-                            price = pkg?.price?.formatted,
-                            perWeek = when (plan) {
-                                ProPlan.Annual -> PricingFormatter.perUnitPriceLabel(pkg, 52)
-                                ProPlan.Monthly -> monthlyPerWeekLabel(pkg)
-                                ProPlan.Weekly -> pkg?.price?.formatted
-                            }?.let { "$it / week" },
-                            badge = if (plan == ProPlan.Annual) {
-                                savingPercent?.let { "Best value · Save $it%" } ?: "Best value"
-                            } else null,
-                            isSelected = selectedPlan == plan,
-                            enabled = !isProcessing,
-                            onClick = {
-                                haptic.play(HapticFeedbackType.Selection)
-                                selectedPlan = plan
-                                localError = null
-                            },
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Column(
+                        modifier = Modifier.rise(1).padding(horizontal = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        ProLockup()
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = remoteCopy?.headline?.takeIf { it.isNotBlank() } ?: pitch.headline,
+                            style = ProHeadline,
+                            color = c.ink,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = remoteCopy?.subtitle?.takeIf { it.isNotBlank() } ?: pitch.sub,
+                            style = ProSub,
+                            color = c.inkSecondary,
+                            textAlign = TextAlign.Center,
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(28.dp))
+                    ProBenefitList(benefits, modifier = Modifier.rise(2))
+
+                    Spacer(modifier = Modifier.height(28.dp))
+                    // All three plans, full width, stacked: every price readable without
+                    // squinting at a third of the screen.
+                    Column(
+                        modifier = Modifier.fillMaxWidth().rise(3),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ProPlan.entries.forEach { plan ->
+                            val pkg = packages[plan]
+                            ProPlanRow(
+                                title = plan.title,
+                                price = pkg?.price?.formatted,
+                                period = plan.periodLabel,
+                                detail = when (plan) {
+                                    ProPlan.Annual -> PricingFormatter.perUnitPriceLabel(pkg, 52)?.let { "$it a week" }
+                                    ProPlan.Monthly -> monthlyPerWeekLabel(pkg)?.let { "$it a week" }
+                                    ProPlan.Weekly -> null
+                                } ?: plan.billed,
+                                badge = if (plan == ProPlan.Annual) savingPercent?.let { "Save $it%" } ?: "Best value" else null,
+                                isSelected = selectedPlan == plan,
+                                enabled = !isProcessing,
+                                onClick = {
+                                    haptic.play(HapticFeedbackType.Selection)
+                                    selectedPlan = plan
+                                    localError = null
+                                    localNote = null
+                                },
+                            )
+                        }
+                    }
+                    if (offeringsLoaded && packages.values.all { it == null }) {
+                        Text(
+                            text = "Couldn't reach Google Play. Tap to try again.",
+                            style = ProRowDetail.copy(fontWeight = FontWeight.Medium),
+                            color = c.gold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .pressable(haptic = HapticFeedbackType.Light) { billing?.refreshOfferings() }
+                                .padding(vertical = 12.dp),
+                        )
+                    }
+
+                    if (trial != null && trialDays != null) {
+                        Spacer(modifier = Modifier.height(24.dp))
+                        TrialTimeline(days = trialDays, priceLabel = selectedPriceLabel)
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+                    ReassuranceLine()
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
-                if (offeringsLoaded && packages.values.all { it == null }) {
-                    Text(
-                        text = "Couldn't reach Google Play. Tap to try again.",
-                        style = TodayCaption.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                        color = c.gold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 10.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .pressable(haptic = HapticFeedbackType.Light) { billing?.refreshOfferings() }
-                            .padding(vertical = 12.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.height(24.dp))
+
+                // Close, top right, floating over the scroll like an iOS sheet's.
+                CloseButton(
+                    enabled = !isProcessing,
+                    onClick = dismissWithTracking,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(top = 8.dp, end = 16.dp),
+                )
+                // Content fades into the footer instead of being cut by a hard edge.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(28.dp)
+                        .background(Brush.verticalGradient(listOf(pageBg.copy(alpha = 0f), pageBg))),
+                )
             }
 
-            // Fixed footer: the button and the exact charge are always visible.
+            // Pinned footer: the button and the exact charge are always visible.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(proFooterFill())
+                    .background(pageBg)
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 2.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                localError?.let { err ->
+                val message = localError ?: localNote
+                AnimatedVisibility(visible = message != null, enter = fadeIn(), exit = fadeOut()) {
                     Text(
-                        text = err,
-                        style = TodayCaption,
-                        color = MaterialTheme.colorScheme.error,
+                        text = message.orEmpty(),
+                        style = ProFine.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                        color = if (localError != null) Color(0xFFE5675C) else c.inkSecondary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(bottom = 10.dp),
                     )
@@ -432,9 +467,10 @@ fun PremiumScreen(
                             ?: if (trial != null) "Start free trial" else "Continue"
                     },
                     enabled = !awaitingPrice,
-                    loading = isProcessing,
+                    loading = isProcessing && !restoring,
                     onClick = {
                         localError = null
+                        localNote = null
                         AnalyticsManager.logPaywallCtaTapped(
                             surface = AnalyticsManager.PaywallSurface.Subscription,
                             plan = selectedPlan.productId,
@@ -455,44 +491,36 @@ fun PremiumScreen(
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
-                val perDayNote = if (selectedPlan == ProPlan.Annual && yearlyPerDay != null) " ($yearlyPerDay a day)" else ""
                 Text(
                     text = when {
                         selectedPriceLabel == null ->
                             if (offeringsLoaded) "Prices couldn't load from Google Play." else "Getting prices from Google Play…"
-                        trial != null -> "$trial, then $selectedPriceLabel$perDayNote. Renews until cancelled in Google Play."
-                        else -> "$selectedPriceLabel$perDayNote. Renews until cancelled in Google Play."
+                        trial != null -> "$trial, then $selectedPriceLabel. Cancel anytime."
+                        else -> "$selectedPriceLabel, renews automatically. Cancel anytime."
                     },
-                    style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                    style = ProFine.copy(fontSize = 12.5.sp),
                     color = c.inkSecondary,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                // What Pro does not include, said where the decision is made, not in fine print.
-                Text(
-                    text = "Birth chart, compatibility and Your 2027 reports are sold separately.",
-                    style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                    color = c.inkMuted,
                     textAlign = TextAlign.Center,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FooterLink(
-                        text = "Terms",
+                        text = if (restoring) "Restoring…" else "Restore",
                         enabled = !isProcessing,
                         onClick = {
                             haptic.play(HapticFeedbackType.Light)
-                            showTerms = true
+                            localError = null
+                            localNote = null
+                            restoring = true
+                            billing?.restorePurchases() ?: run {
+                                restoring = false
+                                localError = "The store isn't available right now."
+                            }
                         },
                     )
-                    Text(text = "·", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
-                    FooterLink(
-                        text = "Privacy",
-                        enabled = !isProcessing,
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Light)
-                            showTerms = true
-                        },
-                    )
+                    FooterDot()
+                    FooterLink(text = "Terms", enabled = !isProcessing, onClick = { haptic.play(HapticFeedbackType.Light); showTerms = true })
+                    FooterDot()
+                    FooterLink(text = "Privacy", enabled = !isProcessing, onClick = { haptic.play(HapticFeedbackType.Light); showTerms = true })
                 }
             }
         }
@@ -508,49 +536,63 @@ fun PremiumScreen(
 
 /** What Pro opens, as outcomes. Five at most; every line is true of the product today. */
 private val PRO_BENEFITS = listOf(
-    ProBenefit(Icons.Rounded.ChatBubbleOutline, "Ask up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day"),
-    ProBenefit(Icons.Rounded.CalendarMonth, "Get exact dates, not vague advice"),
-    ProBenefit(Icons.Rounded.GridView, "See all 12 houses of your chart"),
-    ProBenefit(Icons.Rounded.AutoStories, "Deep Readings on love, career, money"),
-    ProBenefit(Icons.Rounded.WbSunny, "Every daily reading, in full"),
+    ProBenefit(ProGlyph.Ask, "${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day", "Ask about love, work, timing — answered from your chart"),
+    ProBenefit(ProGlyph.Dates, "Exact dates, not vague advice", "When a transit starts, peaks and ends"),
+    ProBenefit(ProGlyph.Houses, "All 12 houses of your chart", "Not just the first four"),
+    ProBenefit(ProGlyph.Deep, "Deep Readings", "Long-form answers on love, career and money"),
+    ProBenefit(ProGlyph.Daily, "Every daily reading, in full", "Nothing cut off at the good part"),
 )
 
 /**
- * Control Center benefit lines as outcome rows, reusing the built-in icons in order. A line
- * written "Title: detail" (or "Title — detail") keeps only the title. Null when the list is
- * empty, so the built-in list is kept.
+ * Control Center benefit lines as outcome rows, reusing the built-in glyphs in order. A line
+ * written "Title: detail" (or "Title — detail") is split into title and detail. Null when the
+ * list is empty, so the built-in list is kept.
  */
 private fun remoteBenefits(lines: List<String>): List<ProBenefit>? {
     val clean = lines.map { it.trim() }.filter { it.isNotEmpty() }.take(5)
     if (clean.isEmpty()) return null
     return clean.mapIndexed { i, line ->
+        val parts = line.split(" — ", ": ", limit = 2)
         ProBenefit(
-            icon = PRO_BENEFITS[i % PRO_BENEFITS.size].icon,
-            title = line.split(" — ", ": ", limit = 2)[0].trim(),
+            glyph = PRO_BENEFITS[i % PRO_BENEFITS.size].glyph,
+            title = parts[0].trim(),
+            detail = parts.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() },
         )
     }
 }
-
-private val ProHeadline: TextStyle
-    get() = TodayBody.copy(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
 
 /** Dark ink on the bright dark-theme gold; white on the deeper light-theme bronze. */
 @Composable
 private fun onGold(): Color = if (rememberTodayColors().isDark) Color(0xFF15120C) else Color.White
 
-/** Full-height page background, so the sheet never ends in a flat void. */
+/** The page: iOS grouped background, near-black in dark, warm off-white in light. */
 @Composable
-private fun proBackground(): Brush {
-    val dark = OrbitaraTheme.colors.isDark
-    return remember(dark) {
-        if (dark) Brush.verticalGradient(listOf(Color(0xFF1A1724), Color(0xFF100F17), Color(0xFF0C0B12)))
-        else Brush.verticalGradient(listOf(Color(0xFFFBF7EF), Color(0xFFF5F0E7), Color(0xFFF1ECE3)))
+private fun proPageColor(): Color =
+    if (OrbitaraTheme.colors.isDark) Color(0xFF0B0B10) else Color(0xFFF6F3EE)
+
+/** Raised surface for the plan rows and the benefit card. */
+@Composable
+private fun proSurface(): Color =
+    if (OrbitaraTheme.colors.isDark) Color(0xFF16161D) else Color.White
+
+/**
+ * One soft light behind the hero, falling off before the plans. A page lit from one place
+ * reads as a room; a full-height gradient reads as a template.
+ */
+@Composable
+private fun BoxScope.ProAtmosphere(gold: Color, dark: Boolean) {
+    Canvas(modifier = Modifier.fillMaxWidth().height(460.dp).align(Alignment.TopCenter)) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(gold.copy(alpha = if (dark) 0.16f else 0.12f), Color.Transparent),
+                center = Offset(size.width / 2f, size.height * 0.30f),
+                radius = size.width * 0.85f,
+            ),
+            radius = size.width * 0.85f,
+            center = Offset(size.width / 2f, size.height * 0.30f),
+        )
     }
 }
-
-@Composable
-private fun proFooterFill(): Color =
-    if (OrbitaraTheme.colors.isDark) Color(0xFF0C0B12) else Color(0xFFF1ECE3)
 
 /** Western glyph for a sign name, text presentation (never emoji). */
 private fun signGlyph(sign: String?): String? = when (sign?.trim()?.lowercase()) {
@@ -569,10 +611,31 @@ private fun signGlyph(sign: String?): String? = when (sign?.trim()?.lowercase())
     else -> null
 }?.plus("︎")
 
+/** "ORBITARA" in Cinzel and a gold PRO tag: the product name, said once, quietly. */
+@Composable
+private fun ProLockup() {
+    val c = rememberTodayColors()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text = "ORBITARA", style = ProEyebrow, color = c.inkSecondary)
+        Spacer(modifier = Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(5.dp))
+                .background(c.gold)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        ) {
+            Text(
+                text = "PRO",
+                style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp),
+                color = onGold(),
+            )
+        }
+    }
+}
+
 /**
  * The hero: the reader's Sun-sign glyph inside three tilted gold orbits, each carrying one
- * small body, turning slowly (one revolution in a minute or more). Drawn by hand on a Canvas;
- * static when reduce-motion is on.
+ * small body, turning slowly. Drawn by hand on a Canvas; static when reduce-motion is on.
  */
 @Composable
 private fun ProOrbitHero(sunSign: String?, animate: Boolean, modifier: Modifier = Modifier) {
@@ -590,28 +653,17 @@ private fun ProOrbitHero(sunSign: String?, animate: Boolean, modifier: Modifier 
     val glyph = signGlyph(sunSign) ?: "☉︎"
     Box(
         modifier = modifier
-            .size(168.dp)
+            .size(136.dp)
             .semantics { contentDescription = sunSign?.let { "$it, your Sun sign" } ?: "Orbitara Pro" },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val r = size.minDimension / 2f
-            // Soft halo behind the glyph.
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(gold.copy(alpha = 0.20f), gold.copy(alpha = 0.0f)),
-                    center = center,
-                    radius = r * 0.62f,
-                ),
-                radius = r * 0.62f,
-                center = center,
-            )
-            // Three orbits: an ellipse each, tilted, turning at slightly different speeds.
             val orbits = listOf(
-                Triple(0.98f, 0.42f, 1.0f),
-                Triple(0.80f, 0.36f, -1.35f),
-                Triple(0.62f, 0.62f, 0.7f),
+                Triple(0.98f, 0.40f, 1.0f),
+                Triple(0.82f, 0.34f, -1.35f),
+                Triple(0.64f, 0.64f, 0.7f),
             )
             orbits.forEachIndexed { i, (rx, ry, speed) ->
                 val tilt = -22f + i * 38f + angle * speed * 0.15f
@@ -619,56 +671,89 @@ private fun ProOrbitHero(sunSign: String?, animate: Boolean, modifier: Modifier 
                     val w = r * rx * 2f
                     val h = r * ry * 2f
                     drawOval(
-                        color = gold.copy(alpha = 0.55f - i * 0.1f),
+                        color = gold.copy(alpha = 0.50f - i * 0.1f),
                         topLeft = Offset(center.x - w / 2f, center.y - h / 2f),
                         size = Size(w, h),
-                        style = Stroke(width = 1.1.dp.toPx(), cap = StrokeCap.Round),
+                        style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round),
                     )
-                    // The orbiting body.
                     val theta = ((angle * speed) + i * 120f) * (PI / 180f).toFloat()
                     val body = Offset(center.x + cos(theta) * w / 2f, center.y + sin(theta) * h / 2f)
-                    drawCircle(color = gold, radius = (3.2f - i * 0.6f).dp.toPx(), center = body)
+                    drawCircle(color = gold, radius = (3f - i * 0.6f).dp.toPx(), center = body)
                 }
             }
-            // Inner ring around the glyph.
+            // A solid disc behind the glyph, so the orbits pass behind it.
+            drawCircle(color = gold.copy(alpha = 0.10f), radius = r * 0.33f, center = center)
             drawCircle(
-                color = gold.copy(alpha = 0.9f),
-                radius = r * 0.30f,
+                color = gold.copy(alpha = 0.85f),
+                radius = r * 0.33f,
                 center = center,
-                style = Stroke(width = 1.3.dp.toPx()),
+                style = Stroke(width = 1.2.dp.toPx()),
             )
         }
         Text(
             text = glyph,
-            style = TextStyle(fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Normal),
+            style = TextStyle(fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Normal),
             color = gold,
         )
     }
 }
 
-/** The outcomes: a small gold icon and one bold line each. No card, no filler sub-lines. */
+/** The outcomes, grouped in one inset card like an iOS settings section. */
 @Composable
 private fun ProBenefitList(benefits: List<ProBenefit>, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        benefits.forEach { b ->
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(proSurface())
+            .border(0.6.dp, c.hairline, RoundedCornerShape(20.dp))
+            .padding(vertical = 6.dp),
+    ) {
+        benefits.forEachIndexed { i, b ->
             Row(
-                modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .semantics(mergeDescendants = true) {},
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = b.icon,
-                    contentDescription = null,
-                    tint = c.gold,
-                    modifier = Modifier.size(22.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(c.gold.copy(alpha = if (c.isDark) 0.14f else 0.12f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ProGlyphIcon(b.glyph, c.gold, Modifier.size(20.dp))
+                }
                 Spacer(modifier = Modifier.width(14.dp))
-                Text(
-                    text = b.title,
-                    style = TodayBody.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
-                    color = c.ink,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = b.title,
+                        style = ProRowTitle.copy(fontSize = 15.5.sp),
+                        color = c.ink,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    b.detail?.let {
+                        Text(
+                            text = it,
+                            style = ProRowDetail,
+                            color = c.inkSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            if (i != benefits.lastIndex) {
+                Box(
+                    modifier = Modifier
+                        .padding(start = 66.dp)
+                        .fillMaxWidth()
+                        .height(0.6.dp)
+                        .background(c.hairline),
                 )
             }
         }
@@ -676,95 +761,310 @@ private fun ProBenefitList(benefits: List<ProBenefit>, modifier: Modifier = Modi
 }
 
 /**
- * One plan, as one of three side-by-side cards. Selected: gold border and a light gold wash.
- * The price is the store's string; a hairline bar stands in while it loads.
+ * Line glyphs drawn for this page, on a 24-unit grid with one stroke weight, so the five read
+ * as one set rather than five picks from an icon library.
  */
 @Composable
-private fun ProPlanCard(
+private fun ProGlyphIcon(glyph: ProGlyph, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val u = size.minDimension / 24f
+        val stroke = Stroke(width = 1.6f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun p(x: Float, y: Float) = Offset(x * u, y * u)
+        when (glyph) {
+            ProGlyph.Ask -> {
+                val bubble = Path().apply {
+                    moveTo(5f * u, 4.5f * u)
+                    lineTo(19f * u, 4.5f * u)
+                    quadraticTo(21f * u, 4.5f * u, 21f * u, 6.5f * u)
+                    lineTo(21f * u, 15f * u)
+                    quadraticTo(21f * u, 17f * u, 19f * u, 17f * u)
+                    lineTo(10f * u, 17f * u)
+                    lineTo(6f * u, 20.5f * u)
+                    lineTo(6f * u, 17f * u)
+                    lineTo(5f * u, 17f * u)
+                    quadraticTo(3f * u, 17f * u, 3f * u, 15f * u)
+                    lineTo(3f * u, 6.5f * u)
+                    quadraticTo(3f * u, 4.5f * u, 5f * u, 4.5f * u)
+                    close()
+                }
+                drawPath(bubble, color, style = stroke)
+                drawSparkle(this, p(12f, 10.75f), 3.4f * u, color)
+            }
+            ProGlyph.Dates -> {
+                drawRoundRect(color, topLeft = p(3.5f, 5.5f), size = Size(17f * u, 15f * u), cornerRadius = CornerRadius(2.5f * u), style = stroke)
+                drawLine(color, p(3.5f, 10f), p(20.5f, 10f), strokeWidth = 1.6f * u)
+                drawLine(color, p(8f, 3.5f), p(8f, 7f), strokeWidth = 1.6f * u, cap = StrokeCap.Round)
+                drawLine(color, p(16f, 3.5f), p(16f, 7f), strokeWidth = 1.6f * u, cap = StrokeCap.Round)
+                drawCircle(color, radius = 1.7f * u, center = p(15.5f, 15.5f))
+            }
+            ProGlyph.Houses -> {
+                val c = p(12f, 12f)
+                drawCircle(color, radius = 9f * u, center = c, style = stroke)
+                drawCircle(color, radius = 3.4f * u, center = c, style = stroke)
+                for (i in 0 until 12) {
+                    val a = Math.toRadians(i * 30.0)
+                    val inner = 3.4f * u
+                    val outer = 9f * u
+                    drawLine(
+                        color,
+                        Offset(c.x + inner * cos(a).toFloat(), c.y + inner * sin(a).toFloat()),
+                        Offset(c.x + outer * cos(a).toFloat(), c.y + outer * sin(a).toFloat()),
+                        strokeWidth = (if (i % 3 == 0) 1.4f else 0.9f) * u,
+                    )
+                }
+            }
+            ProGlyph.Deep -> {
+                val left = Path().apply {
+                    moveTo(12f * u, 7f * u)
+                    cubicTo(9.5f * u, 5f * u, 6f * u, 4.8f * u, 3f * u, 5.5f * u)
+                    lineTo(3f * u, 18.5f * u)
+                    cubicTo(6f * u, 17.8f * u, 9.5f * u, 18f * u, 12f * u, 20f * u)
+                }
+                val right = Path().apply {
+                    moveTo(12f * u, 7f * u)
+                    cubicTo(14.5f * u, 5f * u, 18f * u, 4.8f * u, 21f * u, 5.5f * u)
+                    lineTo(21f * u, 18.5f * u)
+                    cubicTo(18f * u, 17.8f * u, 14.5f * u, 18f * u, 12f * u, 20f * u)
+                }
+                drawPath(left, color, style = stroke)
+                drawPath(right, color, style = stroke)
+                drawLine(color, p(12f, 7f), p(12f, 20f), strokeWidth = 1.6f * u)
+            }
+            ProGlyph.Daily -> {
+                val c = p(12f, 12f)
+                drawCircle(color, radius = 4f * u, center = c, style = stroke)
+                for (i in 0 until 8) {
+                    val a = Math.toRadians(i * 45.0)
+                    drawLine(
+                        color,
+                        Offset(c.x + 6.6f * u * cos(a).toFloat(), c.y + 6.6f * u * sin(a).toFloat()),
+                        Offset(c.x + 9f * u * cos(a).toFloat(), c.y + 9f * u * sin(a).toFloat()),
+                        strokeWidth = 1.6f * u,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A four-point star: the brand's one ornament, used sparingly. */
+private fun drawSparkle(scope: DrawScope, center: Offset, r: Float, color: Color) {
+    val path = Path().apply {
+        moveTo(center.x, center.y - r)
+        quadraticTo(center.x + r * 0.14f, center.y - r * 0.14f, center.x + r, center.y)
+        quadraticTo(center.x + r * 0.14f, center.y + r * 0.14f, center.x, center.y + r)
+        quadraticTo(center.x - r * 0.14f, center.y + r * 0.14f, center.x - r, center.y)
+        quadraticTo(center.x - r * 0.14f, center.y - r * 0.14f, center.x, center.y - r)
+        close()
+    }
+    scope.drawPath(path, color)
+}
+
+/**
+ * One plan as a full-width row: radio, name and what it works out to, price on the right.
+ * Selected: a 2dp gold border, a faint gold wash, and the radio fills.
+ */
+@Composable
+private fun ProPlanRow(
     title: String,
     price: String?,
-    perWeek: String?,
+    period: String,
+    detail: String,
     badge: String?,
     isSelected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val c = rememberTodayColors()
-    val shape = RoundedCornerShape(14.dp)
-    val border by animateColorAsState(if (isSelected) c.gold else c.hairline, tween(220), label = "proPlanBorder")
-    val fill by animateColorAsState(
-        if (isSelected) c.gold.copy(alpha = if (c.isDark) 0.12f else 0.08f)
-        else if (c.isDark) Color(0xFF1D1B26) else Color.White,
-        tween(220),
-        label = "proPlanFill",
+    val shape = RoundedCornerShape(18.dp)
+    val border by animateColorAsState(if (isSelected) c.gold else c.hairline, tween(200), label = "planBorder")
+    val wash by animateColorAsState(
+        if (isSelected) c.gold.copy(alpha = if (c.isDark) 0.09f else 0.06f) else Color.Transparent,
+        tween(200),
+        label = "planWash",
     )
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .pressable(enabled = enabled, haptic = null, role = Role.RadioButton, onClick = onClick)
-            .background(fill)
-            .border(if (isSelected) 1.8.dp else 0.8.dp, border, shape)
-            .semantics(mergeDescendants = true) { selected = isSelected },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // The badge strip sits inside the card so all three cards keep one height.
-        Box(
+    Box(modifier = Modifier.fillMaxWidth().padding(top = if (badge != null) 10.dp else 0.dp)) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 22.dp)
-                .background(if (badge != null) c.gold else Color.Transparent)
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center,
+                .heightIn(min = 74.dp)
+                .clip(shape)
+                .background(proSurface())
+                .background(wash)
+                .border(if (isSelected) 2.dp else 0.8.dp, border, shape)
+                .pressable(enabled = enabled, haptic = null, role = Role.RadioButton, onClick = onClick)
+                .semantics(mergeDescendants = true) { selected = isSelected }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (badge != null) {
+            PlanRadio(selected = isSelected, color = c.gold, idle = c.inkMuted)
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, style = ProRowTitle, color = c.ink, maxLines = 1)
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = badge,
-                    style = TodayCaption.copy(fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold),
+                    text = detail,
+                    style = ProRowDetail,
+                    color = if (isSelected) c.inkSecondary else c.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                if (price != null) {
+                    Text(text = price, style = ProPrice, color = c.ink, maxLines = 1)
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .padding(vertical = 5.dp)
+                            .width(68.dp)
+                            .height(16.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(c.hairline),
+                    )
+                }
+                Text(text = "per $period", style = ProFine, color = c.inkMuted, maxLines = 1)
+            }
+        }
+        if (badge != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-16).dp, y = (-10).dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(c.gold)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = badge.uppercase(),
+                    style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp),
                     color = onGold(),
-                    maxLines = 2,
-                    textAlign = TextAlign.Center,
                 )
             }
         }
-        Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = title,
-                style = TodayBody.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-                color = if (isSelected) c.ink else c.inkSecondary,
-                maxLines = 1,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            if (price != null) {
-                Text(
-                    text = price,
-                    style = TodayBody.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold),
-                    color = c.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .padding(vertical = 4.dp)
-                        .width(56.dp)
-                        .height(14.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(c.hairline),
-                )
+    }
+}
+
+/** An iOS-style radio: a hairline ring, or a gold disc with a drawn check. */
+@Composable
+private fun PlanRadio(selected: Boolean, color: Color, idle: Color) {
+    val fill by animateFloatAsState(if (selected) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "radio")
+    val ink = onGold()
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val r = size.minDimension / 2f
+        drawCircle(idle.copy(alpha = 0.6f * (1f - fill)), radius = r - 0.75.dp.toPx(), style = Stroke(1.5.dp.toPx()))
+        if (fill > 0f) {
+            drawCircle(color, radius = r * fill)
+            val u = size.minDimension / 24f
+            val check = Path().apply {
+                moveTo(7.2f * u, 12.4f * u)
+                lineTo(10.4f * u, 15.6f * u)
+                lineTo(16.8f * u, 8.8f * u)
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = perWeek ?: " ",
-                style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                color = c.inkSecondary,
-                maxLines = 2,
-                textAlign = TextAlign.Center,
-            )
+            drawPath(check, ink.copy(alpha = fill), style = Stroke(width = 2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+}
+
+/**
+ * What happens when, for a free trial: today, and the day of the first charge. Shown only
+ * when the store says the trial exists, and it promises nothing the app does not do.
+ */
+@Composable
+private fun TrialTimeline(days: Int, priceLabel: String?) {
+    val c = rememberTodayColors()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(proSurface())
+            .border(0.6.dp, c.hairline, RoundedCornerShape(20.dp))
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+    ) {
+        TimelineStep(title = "Today", detail = "Everything in Pro opens", first = true, last = false)
+        TimelineStep(
+            title = "Day $days",
+            detail = priceLabel?.let { "Your first charge, $it. Cancel before to pay nothing." } ?: "Your first charge. Cancel before to pay nothing.",
+            first = false,
+            last = true,
+        )
+    }
+}
+
+@Composable
+private fun TimelineStep(title: String, detail: String, first: Boolean, last: Boolean) {
+    val c = rememberTodayColors()
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Canvas(modifier = Modifier.width(20.dp).height(if (last) 40.dp else 52.dp)) {
+            val x = size.width / 2f
+            val dotY = 9.dp.toPx()
+            if (!last) drawLine(c.gold.copy(alpha = 0.45f), Offset(x, dotY), Offset(x, size.height + 4.dp.toPx()), strokeWidth = 1.5.dp.toPx())
+            if (first) drawCircle(c.gold, radius = 5.dp.toPx(), center = Offset(x, dotY))
+            else drawCircle(c.gold, radius = 4.5.dp.toPx(), center = Offset(x, dotY), style = Stroke(1.5.dp.toPx()))
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column {
+            Text(text = title, style = ProRowTitle.copy(fontSize = 15.sp), color = c.ink)
+            Text(text = detail, style = ProRowDetail, color = c.inkSecondary)
+        }
+    }
+}
+
+/** The line that answers the question everyone has before tapping. */
+@Composable
+private fun ReassuranceLine() {
+    val c = rememberTodayColors()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+        Canvas(modifier = Modifier.size(14.dp)) {
+            val u = size.minDimension / 24f
+            val shield = Path().apply {
+                moveTo(12f * u, 2.5f * u)
+                lineTo(20f * u, 5.5f * u)
+                lineTo(20f * u, 11.5f * u)
+                cubicTo(20f * u, 16.5f * u, 16.5f * u, 20f * u, 12f * u, 21.5f * u)
+                cubicTo(7.5f * u, 20f * u, 4f * u, 16.5f * u, 4f * u, 11.5f * u)
+                lineTo(4f * u, 5.5f * u)
+                close()
+            }
+            drawPath(shield, c.inkSecondary, style = Stroke(1.8f * u, join = StrokeJoin.Round))
+            val check = Path().apply { moveTo(8.5f * u, 12f * u); lineTo(11f * u, 14.5f * u); lineTo(15.5f * u, 9.5f * u) }
+            drawPath(check, c.inkSecondary, style = Stroke(1.8f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = "Cancel anytime in Google Play · Reports sold separately",
+            style = ProFine,
+            color = c.inkSecondary,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** Close: a frosted 30dp disc with a drawn cross. */
+@Composable
+private fun CloseButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = rememberTodayColors()
+    Box(
+        modifier = modifier
+            .size(44.dp)
+            .pressable(enabled = enabled, haptic = HapticFeedbackType.Light, onClick = onClick)
+            .semantics { contentDescription = "Close" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(c.ink.copy(alpha = if (c.isDark) 0.12f else 0.07f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.size(11.dp)) {
+                val w = 1.8.dp.toPx()
+                drawLine(c.inkSecondary, Offset(0f, 0f), Offset(size.width, size.height), strokeWidth = w, cap = StrokeCap.Round)
+                drawLine(c.inkSecondary, Offset(size.width, 0f), Offset(0f, size.height), strokeWidth = w, cap = StrokeCap.Round)
+            }
         }
     }
 }
@@ -782,13 +1082,11 @@ private fun GoldCtaButton(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .height(56.dp)
+            .clip(RoundedCornerShape(16.dp))
             .pressable(enabled = !loading && enabled, haptic = null, onClick = onClick)
             .graphicsLayer { alpha = if (enabled) 1f else 0.55f }
-            .background(
-                Brush.verticalGradient(listOf(c.gold, c.gold.copy(alpha = 0.88f)))
-            ),
+            .background(Brush.verticalGradient(listOf(lighten(c.gold, 0.08f), c.gold))),
         contentAlignment = Alignment.Center,
     ) {
         if (loading) {
@@ -796,7 +1094,7 @@ private fun GoldCtaButton(
         } else {
             Text(
                 text = text,
-                style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = 0.2.sp),
+                style = ProCta,
                 color = ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -805,6 +1103,19 @@ private fun GoldCtaButton(
             )
         }
     }
+}
+
+private fun lighten(color: Color, amount: Float): Color = Color(
+    red = color.red + (1f - color.red) * amount,
+    green = color.green + (1f - color.green) * amount,
+    blue = color.blue + (1f - color.blue) * amount,
+    alpha = color.alpha,
+)
+
+@Composable
+private fun FooterDot() {
+    val c = rememberTodayColors()
+    Text(text = "·", style = ProFine, color = c.inkMuted)
 }
 
 @Composable
@@ -816,12 +1127,27 @@ private fun FooterLink(
     val c = rememberTodayColors()
     Text(
         text = text,
-        style = TodayCaption.copy(fontSize = 12.5.sp),
+        style = ProFine.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
         color = c.inkSecondary,
         modifier = Modifier
             .pressable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 12.dp),
     )
+}
+
+/** Length of the free phase in days, for the timeline. Null when there is no trial. */
+private fun trialDays(pkg: StoreProduct?): Int? {
+    val product = pkg ?: return null
+    val option = product.subscriptionOptions?.basePlan ?: product.defaultOption
+    val period = option?.freePhase?.billingPeriod ?: return null
+    val perUnit = when (period.unit.name) {
+        "DAY" -> 1
+        "WEEK" -> 7
+        "MONTH" -> 30
+        "YEAR" -> 365
+        else -> return null
+    }
+    return (period.value * perUnit).takeIf { it > 0 }
 }
 
 /** What the monthly plan works out to per week (12 months / 52 weeks), in the store's currency. */
