@@ -14,7 +14,8 @@ object NotificationScheduler {
     fun scheduleAll(context: Context) {
         NotificationChannels.createAllChannels(context)
         DailyNotificationManager.scheduleAllNotifications(context)
-        CosmicEventNotificationScheduler.scheduleAllEventNotifications(context)
+        // Sky events now arrive as the loop's Sky beat — once, on the day, inside the daily
+        // budget — instead of three separate alarms per event that ignored every cap.
     }
 
     /**

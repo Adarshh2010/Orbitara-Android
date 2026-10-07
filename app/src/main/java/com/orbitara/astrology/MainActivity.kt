@@ -243,6 +243,7 @@ class MainActivity : ComponentActivity() {
         if (slot.isNotBlank() || templateId != "unknown") {
             com.orbitara.astrology.notifications.NotificationFrequencyController.recordNotificationOpened(this)
             com.orbitara.astrology.notifications.NotificationAnalytics.logOpened(templateId, category, slot)
+            com.orbitara.astrology.notifications.DailyLoop.onOpened(this, templateId)
             if (slot.isNotBlank() || campaignId != null) {
                 com.orbitara.astrology.data.AnalyticsManager.logNotificationOpened(slot, campaignId)
             }
@@ -289,6 +290,18 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         com.orbitara.astrology.notifications.NotificationEligibilityEngine.isAppInForeground = true
+        // The daily loop learns when this person opens the app, keeps today planned, and
+        // clears reminders that this visit has answered.
+        com.orbitara.astrology.notifications.NotificationSignals.recordAppOpen(this)
+        com.orbitara.astrology.notifications.DailyLoop.clearAnswered(this)
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(this@MainActivity)
+                kotlinx.coroutines.withTimeoutOrNull(10_000) {
+                    com.orbitara.astrology.notifications.DailyLoop.enrich(this@MainActivity)
+                }
+            }
+        }
         // Re-evaluate streak and daily resets whenever app is brought to foreground (e.g. after midnight)
         com.orbitara.astrology.data.StreakManager.initialize(this)
         // Settle referrals again in case the user signed in since launch — the account

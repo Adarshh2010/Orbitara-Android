@@ -42,6 +42,25 @@ class DailyNotificationReceiver : BroadcastReceiver() {
             return
         }
 
+        if (intent.action == DailyLoop.ACTION_LOOP) {
+            val index = intent.getIntExtra(DailyLoop.EXTRA_INDEX, -1)
+            val date = intent.getStringExtra(DailyLoop.EXTRA_DATE)
+            if (index < 0) return
+            val pending = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    // Warm today's reading first so the glance can quote its real headline.
+                    runCatching { com.orbitara.astrology.data.DailyHoroscopeRepository.warmOwnReadingWindow(context) }
+                    DailyLoop.fire(context, index, date)
+                } catch (e: Exception) {
+                    android.util.Log.w("DailyNotificationReceiver", "Loop beat $index failed: ${e.message}")
+                } finally {
+                    pending.finish()
+                }
+            }
+            return
+        }
+
         if (intent.action != DailyNotificationManager.ACTION_SHOW_SLOT) return
 
         val type = intent.getStringExtra(DailyNotificationManager.EXTRA_NOTIFICATION_TYPE)
@@ -53,7 +72,10 @@ class DailyNotificationReceiver : BroadcastReceiver() {
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
+                    // A new day: plan it now with the hand-written lines, then try for written ones.
+                    DailyLoop.ensurePlanned(context, force = true)
                     com.orbitara.astrology.data.DailyHoroscopeRepository.warmOwnReadingWindow(context)
+                    kotlinx.coroutines.withTimeoutOrNull(8_000) { DailyLoop.enrich(context) }
                     com.orbitara.astrology.widget.CosmicGlanceWidgetProvider.updateAllWidgets(context)
                     com.orbitara.astrology.widget.DailyHoroscopeWidget.updateAllWidgets(context)
                 } catch (e: Throwable) {
@@ -65,37 +87,9 @@ class DailyNotificationReceiver : BroadcastReceiver() {
             return
         }
 
-        if (!DailyNotificationManager.isSlotEnabled(context, type)) return
-
-        // Reschedule exact alarms for the next day, since one-off exact alarms don't repeat automatically.
-        DailyNotificationManager.scheduleAllNotifications(context)
-
-        val userProfile = UserManager.loadProfile(context) ?: return   // no profile = skip
-
-        // goAsync keeps the receiver alive while background evaluation finishes
-        val pendingResult = goAsync()
-
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                // Pre-cache readings for all 12 signs in background so app/widget opens instantly
-                runCatching { com.orbitara.astrology.data.DailyHoroscopeRepository.warmOwnReadingWindow(context) }
-
-                // Evaluate through the central 12-step eligibility engine and dispatch
-                val dispatched = NotificationScheduler.evaluateAndDispatchOpportunity(
-                    context = context,
-                    slotType = type,
-                    userProfile = userProfile
-                )
-
-                if (!dispatched) {
-                    // Log that slot was gracefully evaluated and passed without cluttering user
-                    android.util.Log.d("DailyNotificationReceiver", "Slot $type skipped by eligibility engine")
-                }
-            } catch (e: Exception) {
-                android.util.Log.w("DailyNotificationReceiver", "Slot $type evaluation failed: ${e.message}")
-            } finally {
-                pendingResult.finish()
-            }
-        }
+        // Fixed slots were replaced by DailyLoop. An alarm left over from an older build is
+        // cancelled rather than shown, and today's plan is made sure of instead.
+        DailyLoop.cancelLegacy(context)
+        DailyLoop.ensurePlanned(context)
     }
 }

@@ -682,6 +682,8 @@ class AskViewModel : ViewModel() {
         )
 
         val currentCategory = _selectedCategory.value
+        // What is on this reader's mind feeds tomorrow's notifications (NotificationSignals).
+        context?.let { com.orbitara.astrology.notifications.NotificationSignals.recordQuestion(it, questionText, currentCategory) }
         val rawList = (messageHistories[currentCategory] ?: emptyList()) + userMessage
         val updatedList = if (rawList.size > MAX_VISIBLE_MESSAGES) rawList.takeLast(MAX_VISIBLE_MESSAGES) else rawList
         messageHistories[currentCategory] = updatedList
@@ -783,6 +785,11 @@ class AskViewModel : ViewModel() {
                 // than the one that just finished, because that is the quantity a real
                 // pause correlates with: someone about to say something long takes longer
                 // to begin. See composingPauseMs.
+                // The first follow-up is the question left open; if it is never tapped, it is
+                // the most natural reason to come back tomorrow.
+                parsedFollowUps.firstOrNull()?.let { loop ->
+                    context?.let { com.orbitara.astrology.notifications.NotificationSignals.recordOpenLoop(it, loop) }
+                }
                 beats.forEachIndexed { index, beat ->
                     val isLast = index == beats.lastIndex
                     appendMessage(

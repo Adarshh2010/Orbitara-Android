@@ -1,0 +1,612 @@
+package com.orbitara.astrology.notifications
+
+import android.annotation.SuppressLint
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import com.orbitara.astrology.MainActivity
+import com.orbitara.astrology.R
+import com.orbitara.astrology.data.CosmicEventsRepository
+import com.orbitara.astrology.data.DailyHoroscopeRepository
+import com.orbitara.astrology.data.PlanetaryTransitEngine
+import com.orbitara.astrology.data.StreakManager
+import com.orbitara.astrology.data.UserManager
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import kotlin.math.floor
+
+/**
+ * One kind of daily notification. Each beat has one job, one destination, and one
+ * category the reader can switch off.
+ */
+enum class LoopBeat(
+    val category: NotificationCategory,
+    val channel: String,
+    /** The button label: says what the tap does, in the reader's terms. */
+    val action: String,
+) {
+    GLANCE(NotificationCategory.HOROSCOPE, NotificationChannels.CHANNEL_DAILY, "Read it"),
+    CARD(NotificationCategory.TAROT, NotificationChannels.CHANNEL_REMINDERS, "Turn it over"),
+    SKY(NotificationCategory.CELESTIAL, NotificationChannels.CHANNEL_CELESTIAL, "See what shifts"),
+    PERSON(NotificationCategory.RELATIONSHIP, NotificationChannels.CHANNEL_RELATIONSHIPS, "Ask about you two"),
+    ASK_THREAD(NotificationCategory.ASK, NotificationChannels.CHANNEL_DAILY, "Pick it up"),
+    STREAK(NotificationCategory.STREAK, NotificationChannels.CHANNEL_REMINDERS, "Keep it alive"),
+    JOURNAL(NotificationCategory.DISCOVERY, NotificationChannels.CHANNEL_REMINDERS, "Write one line"),
+    WEEK_AHEAD(NotificationCategory.WEEKLY, NotificationChannels.CHANNEL_DAILY, "See the week"),
+    WIN_BACK(NotificationCategory.REENGAGEMENT, NotificationChannels.CHANNEL_DAILY, "Catch up"),
+}
+
+/**
+ * The daily notification loop.
+ *
+ * ## The shape of a day
+ *
+ * Every reader gets between one and five notifications a day, never more, built around a
+ * fixed spine with variable content:
+ *
+ * | When | Beat | Why it works |
+ * |---|---|---|
+ * | Just before they usually open the app | **Glance** — today's headline | Habit anchor. Same time, same place, every day: this is the cue half of cue → routine → reward. |
+ * | Midday | **Card**, **Sky** or **Ask thread** | Variable reward. Which one arrives changes, and that unpredictability is what keeps a daily notification from going invisible. |
+ * | Early evening | **Person**, **Ask thread**, tomorrow's **Sky** | Personal relevance: their person by name, their own unfinished question. |
+ * | 9pm, only if they haven't opened today | **Streak** | Loss aversion, and a true deadline. Skipped entirely on days they already came. |
+ * | Sunday evening | **Week ahead** | Planning ritual for the week. |
+ *
+ * A reader who has been away for days gets one honest **Win-back** a day instead of the
+ * full loop — and after two weeks, one every other day. Spamming a lapsed user is how an
+ * app gets its notifications disabled for good.
+ *
+ * ## What it learns
+ *
+ * From [NotificationSignals]: the hour each person actually opens the app (morning and
+ * evening beats move to just before it), how many days a week they come (the budget grows
+ * from 3 toward 5 for daily users, shrinks for drifting ones), and which beats each person
+ * opens — a Thompson-sampling bandit chooses the variable slots, so a reader who always taps
+ * the card sees more cards, while everything still gets an occasional turn.
+ *
+ * ## Copy
+ *
+ * Planned at midnight with hand-written lines from [LoopCopy] so the day is always covered,
+ * then upgraded by [enrich]: the backend writes that day's lines from the reader's own facts
+ * (sign, today's Moon, their person, the question they asked yesterday, language, country,
+ * gender for grammar only). Every written line passes [LoopCopy.acceptable] or is dropped.
+ *
+ * ## What never happens
+ *
+ * No notification while the app is open, inside an hour of the reader's last visit (except
+ * the morning glance), inside quiet hours, for a switched-off category, or within 90 minutes
+ * of the previous one. A morning glance for someone who already opened the app is cancelled.
+ * Every tap lands on the exact screen the notification talks about.
+ */
+object DailyLoop {
+
+    private const val TAG = "DailyLoop"
+    private const val PREFS = "orbitara_daily_loop"
+    private const val KEY_PLAN = "plan"
+    private const val KEY_LAST_SENT = "last_sent_ms"
+    private const val KEY_YESTERDAY_BEATS = "yesterday_beats"
+
+    const val ACTION_LOOP = "com.orbitara.astrology.action.LOOP_BEAT"
+    const val EXTRA_INDEX = "loop_index"
+    const val EXTRA_DATE = "loop_date"
+    const val TEMPLATE_PREFIX = "loop_"
+
+    private const val REQUEST_BASE = 8900
+    private const val NOTIFICATION_BASE = 3100
+    private const val MAX_ITEMS = 5
+    private const val MIN_SPACING_MS = 90 * 60 * 1000L
+
+    data class Item(
+        val beat: LoopBeat,
+        val hour: Int,
+        val minute: Int,
+        val title: String,
+        val body: String,
+        val link: String,
+        val source: String,
+        val fired: Boolean = false,
+    ) {
+        fun toJson(): JSONObject = JSONObject()
+            .put("beat", beat.name).put("h", hour).put("m", minute)
+            .put("title", title).put("body", body).put("link", link)
+            .put("src", source).put("fired", fired)
+
+        companion object {
+            fun from(o: JSONObject): Item? = runCatching {
+                Item(
+                    beat = LoopBeat.valueOf(o.getString("beat")),
+                    hour = o.getInt("h"),
+                    minute = o.getInt("m"),
+                    title = o.getString("title"),
+                    body = o.getString("body"),
+                    link = o.getString("link"),
+                    source = o.optString("src", "preset"),
+                    fired = o.optBoolean("fired", false),
+                )
+            }.getOrNull()
+        }
+    }
+
+    data class Plan(val date: LocalDate, val items: List<Item>)
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    // ── Planning ─────────────────────────────────────────────────────────────
+
+    /**
+     * Makes sure today has a plan and its alarms are set. Cheap and idempotent: called on
+     * launch, on every foreground, at midnight and after boot.
+     */
+    fun ensurePlanned(context: Context, force: Boolean = false) {
+        val today = LocalDate.now()
+        val existing = loadPlan(context)
+        val plan = if (!force && existing?.date == today) existing else buildPlan(context, today).also { savePlan(context, it) }
+        schedule(context, plan)
+    }
+
+    fun loadPlan(context: Context): Plan? = runCatching {
+        val o = JSONObject(prefs(context).getString(KEY_PLAN, null) ?: return null)
+        val arr = o.getJSONArray("items")
+        Plan(LocalDate.parse(o.getString("date")), List(arr.length()) { arr.getJSONObject(it) }.mapNotNull(Item::from))
+    }.getOrNull()
+
+    private fun savePlan(context: Context, plan: Plan) {
+        val arr = JSONArray().apply { plan.items.forEach { put(it.toJson()) } }
+        prefs(context).edit().putString(KEY_PLAN, JSONObject().put("date", plan.date.toString()).put("items", arr).toString()).apply()
+    }
+
+    /** How many notifications today may carry, from the reader's setting and their recent behaviour. */
+    fun budget(context: Context, date: LocalDate = LocalDate.now()): Int {
+        val cap = when (NotificationPreferenceManager.getFrequencyMode(context)) {
+            NotificationFrequencyMode.OFF -> 0
+            NotificationFrequencyMode.MINIMAL -> 1
+            NotificationFrequencyMode.PERSONALIZED_ONLY -> 3
+            NotificationFrequencyMode.ALL -> 5
+        }
+        if (cap == 0) return 0
+        val away = NotificationSignals.daysSinceLastOpen(context)
+        if (away >= 14) return if (date.dayOfYear % 2 == 0) 1 else 0
+        if (away >= 3) return 1
+        val active = NotificationSignals.activeDaysLast7(context)
+        val openRate = NotificationSignals.overallOpenRate(context)
+        val base = when {
+            active >= 6 && (openRate ?: 0.3) >= 0.25 -> 5
+            active >= 4 && (openRate ?: 0.2) >= 0.15 -> 4
+            openRate != null && openRate < 0.05 -> 2
+            else -> 3
+        }
+        return minOf(base, cap)
+    }
+
+    private fun buildPlan(context: Context, date: LocalDate): Plan {
+        val budget = budget(context, date)
+        if (budget == 0) return Plan(date, emptyList())
+        val facts = gatherFacts(context, date)
+        val rng = java.util.Random(date.toEpochDay() * 31 + (facts.firstName?.hashCode() ?: 7))
+        val yesterday = prefs(context).getString(KEY_YESTERDAY_BEATS, "").orEmpty().split(",").toSet()
+
+        fun available(beat: LoopBeat): Boolean = when (beat) {
+            LoopBeat.CARD -> com.orbitara.astrology.data.RemoteAppConfig.isEnabled("tarot")
+            else -> true
+        } && NotificationPreferenceManager.isCategoryEnabled(context, beat.category) && LoopCopy.lines(beat, facts).isNotEmpty()
+
+        // A real event or an unfinished question outranks the bandit; yesterday's beat loses a little.
+        fun bonus(beat: LoopBeat): Double = when {
+            beat == LoopBeat.SKY && facts.eventToday != null -> 1.0
+            beat == LoopBeat.ASK_THREAD && facts.openLoop != null -> 0.35
+            beat == LoopBeat.ASK_THREAD && facts.recentQuestion != null -> 0.15
+            else -> 0.0
+        } - if (beat.name in yesterday) 0.2 else 0.0
+
+        val used = mutableSetOf<LoopBeat>()
+        fun pick(pool: List<LoopBeat>): LoopBeat? = pool
+            .filter { it !in used && available(it) }
+            .maxByOrNull { NotificationSignals.sampleBeat(context, it, rng) + bonus(it) }
+            ?.also { used += it }
+
+        val morning = if (facts.daysAway >= 3) LoopBeat.WIN_BACK else LoopBeat.GLANCE
+        val streakBeat = if (facts.streak >= 2) LoopBeat.STREAK else null
+
+        val chosen = mutableListOf<Pair<LoopBeat, LocalTime>>()
+        fun add(beat: LoopBeat?, time: LocalTime) {
+            if (beat != null && chosen.size < budget && chosen.none { it.first == beat }) chosen += beat to time
+        }
+
+        val times = slotTimes(context, rng)
+        if (available(morning)) { add(morning, times.morning); used += morning }
+        if (budget >= 2) {
+            if (budget == 2 && streakBeat != null && available(streakBeat)) add(streakBeat, times.night)
+            else add(pick(listOf(LoopBeat.CARD, LoopBeat.SKY, LoopBeat.ASK_THREAD)), times.midday)
+        }
+        if (budget >= 5) add(pick(listOf(LoopBeat.SKY, LoopBeat.CARD, LoopBeat.ASK_THREAD, LoopBeat.PERSON)), times.afternoon)
+        if (budget >= 3) {
+            val evening = if (LoopCopy.isWeekAheadDay(date) && available(LoopBeat.WEEK_AHEAD)) LoopBeat.WEEK_AHEAD
+            else pick(listOf(LoopBeat.PERSON, LoopBeat.ASK_THREAD, LoopBeat.SKY, LoopBeat.CARD))
+            if (budget == 3 && streakBeat != null && available(streakBeat)) add(streakBeat, times.night) else add(evening, times.evening)
+        }
+        if (budget >= 4) {
+            val night = streakBeat?.takeIf(::available)
+                ?: LoopBeat.JOURNAL.takeIf { date.dayOfYear % 2 == 0 && available(it) }
+            add(night, times.night)
+        }
+
+        val items = chosen.sortedBy { it.second }.take(MAX_ITEMS).map { (beat, time) ->
+            val line = chooseLine(context, beat, facts)
+            Item(beat, time.hour, time.minute, line.title, line.body, linkFor(beat, facts), "preset")
+        }
+        prefs(context).edit().putString(KEY_YESTERDAY_BEATS, items.joinToString(",") { it.beat.name }).apply()
+        return Plan(date, items)
+    }
+
+    private data class SlotTimes(val morning: LocalTime, val midday: LocalTime, val afternoon: LocalTime, val evening: LocalTime, val night: LocalTime)
+
+    /**
+     * Times for today. The morning and evening beats land twenty minutes before the hour this
+     * reader usually opens the app — the notification becomes the reminder of a habit they
+     * already have. A few minutes of seeded jitter keeps them from arriving on the dot, which
+     * is what scheduled marketing does.
+     */
+    private fun slotTimes(context: Context, rng: java.util.Random): SlotTimes {
+        fun jitter(base: LocalTime, spread: Int) = base.plusMinutes((rng.nextInt(spread * 2 + 1) - spread).toLong())
+        val prefMorning = LocalTime.of(NotificationPreferenceManager.getMorningHour(context), NotificationPreferenceManager.getMorningMinute(context))
+        val learnedMorning = NotificationSignals.typicalOpenHour(context, 6..11)?.let { LocalTime.of(it, 0).minusMinutes(20) }
+        val morning = (if (prefMorning == LocalTime.of(8, 0)) learnedMorning ?: LocalTime.of(8, 5) else prefMorning)
+            .coerceIn(LocalTime.of(7, 0), LocalTime.of(10, 45))
+        val prefEvening = LocalTime.of(NotificationPreferenceManager.getEveningHour(context), NotificationPreferenceManager.getEveningMinute(context))
+        val learnedEvening = NotificationSignals.typicalOpenHour(context, 17..21)?.let { LocalTime.of(it, 0).minusMinutes(15) }
+        val evening = (learnedEvening ?: prefEvening.takeIf { it.hour in 17..21 } ?: LocalTime.of(19, 5))
+            .coerceIn(LocalTime.of(18, 0), LocalTime.of(20, 30))
+        return SlotTimes(
+            morning = jitter(morning, 6),
+            midday = jitter(LocalTime.of(12, 50), 12),
+            afternoon = jitter(LocalTime.of(16, 10), 10),
+            evening = jitter(evening, 8),
+            night = jitter(LocalTime.of(21, 10), 5),
+        )
+    }
+
+    private fun LocalTime.coerceIn(min: LocalTime, max: LocalTime) = if (isBefore(min)) min else if (isAfter(max)) max else this
+
+    /** Picks a line, never the same variant as last time for this beat. */
+    private fun chooseLine(context: Context, beat: LoopBeat, facts: LoopCopy.Facts): LoopCopy.Line {
+        val lines = LoopCopy.lines(beat, facts)
+        val p = prefs(context)
+        val last = p.getInt("variant_${beat.name}", -1)
+        // Best line first, then rotate through the rest so the same words don't repeat.
+        val index = if (last < 0) 0 else (last + 1) % lines.size
+        p.edit().putInt("variant_${beat.name}", index).apply()
+        return lines[index.coerceIn(0, lines.lastIndex)]
+    }
+
+    private fun linkFor(beat: LoopBeat, facts: LoopCopy.Facts): String {
+        fun ask(q: String?) = if (q.isNullOrBlank()) "orbitara://ask" else "orbitara://ask?prefill=" + Uri.encode(q)
+        return when (beat) {
+            LoopBeat.GLANCE, LoopBeat.STREAK, LoopBeat.WIN_BACK -> "orbitara://today"
+            LoopBeat.CARD -> "orbitara://tarot"
+            LoopBeat.SKY -> (facts.eventToday ?: facts.eventTomorrow)?.let { "orbitara://sky?event=" + Uri.encode(it.id) } ?: "orbitara://sky"
+            LoopBeat.JOURNAL -> "orbitara://journal"
+            LoopBeat.PERSON, LoopBeat.ASK_THREAD, LoopBeat.WEEK_AHEAD -> ask(LoopCopy.prefill(beat, facts))
+        }
+    }
+
+    // ── Facts ────────────────────────────────────────────────────────────────
+
+    internal fun gatherFacts(context: Context, date: LocalDate = LocalDate.now()): LoopCopy.Facts {
+        val profile = runCatching { UserManager.loadProfile(context) }.getOrNull()
+        val sign = profile?.zodiacSign?.name
+        val firstName = profile?.name?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() && it.length <= 20 }
+        runCatching { com.orbitara.astrology.data.partner.YourPerson.load(context) }
+        val person = com.orbitara.astrology.data.partner.YourPerson.current.value?.name
+            ?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
+        val reading = sign?.let {
+            runCatching { DailyHoroscopeRepository.cached(context, it, DailyHoroscopeRepository.dateKeyOf(date)) }.getOrNull()
+        }
+        val (moonNow, moonLater) = moonSigns(date)
+        val events = CosmicEventsRepository.allEvents
+        return LoopCopy.Facts(
+            date = date,
+            firstName = firstName,
+            sign = sign,
+            moonSign = moonNow,
+            moonChangesSignToday = moonLater != null && moonLater != moonNow,
+            person = person,
+            streak = StreakManager.peekStreak(context).currentStreak,
+            headline = reading?.headline?.takeIf { it.isNotBlank() },
+            hasTodo = !reading?.todo.isNullOrBlank(),
+            recentQuestion = NotificationSignals.recentQuestions(context).firstOrNull(),
+            openLoop = NotificationSignals.openLoop(context),
+            eventToday = events.firstOrNull { it.date == date },
+            eventTomorrow = events.firstOrNull { it.date == date.plusDays(1) },
+            daysAway = NotificationSignals.daysSinceLastOpen(context),
+            privateMode = NotificationPreferenceManager.getPrivacyMode(context) != NotificationPrivacyMode.FULL,
+        )
+    }
+
+    private val SIGNS = listOf("Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces")
+
+    /** The Moon's tropical sign at 9am and at 9pm today: the same computation LocalMoon uses. */
+    private fun moonSigns(date: LocalDate): Pair<String?, String?> = runCatching {
+        val zone = ZoneId.systemDefault()
+        fun at(time: LocalTime): String {
+            val ms = date.atTime(time).atZone(zone).toInstant().toEpochMilli()
+            val lon = PlanetaryTransitEngine.moonLongitude(PlanetaryTransitEngine.julianDay(ms))
+            return SIGNS[floor(lon / 30.0).toInt().coerceIn(0, 11)]
+        }
+        at(LocalTime.of(9, 0)) to at(LocalTime.of(21, 0))
+    }.getOrDefault(null to null)
+
+    // ── Alarms ───────────────────────────────────────────────────────────────
+
+    private fun schedule(context: Context, plan: Plan) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val now = LocalDateTime.now()
+        for (i in 0 until MAX_ITEMS) {
+            val item = plan.items.getOrNull(i)
+            val pi = alarmIntent(context, i, plan.date, if (item == null) PendingIntent.FLAG_NO_CREATE else PendingIntent.FLAG_UPDATE_CURRENT)
+            if (item == null || item.fired) {
+                pi?.let { runCatching { am.cancel(it); it.cancel() } }
+                continue
+            }
+            val at = plan.date.atTime(item.hour, item.minute)
+            if (!at.isAfter(now) || pi == null) continue
+            val ms = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            try {
+                val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+                if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
+                else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
+            } catch (e: Exception) {
+                runCatching { am.set(AlarmManager.RTC_WAKEUP, ms, pi) }
+            }
+        }
+    }
+
+    private fun alarmIntent(context: Context, index: Int, date: LocalDate, flag: Int): PendingIntent? {
+        val intent = Intent(context, DailyNotificationReceiver::class.java).apply {
+            action = ACTION_LOOP
+            putExtra(EXTRA_INDEX, index)
+            putExtra(EXTRA_DATE, date.toString())
+        }
+        return PendingIntent.getBroadcast(context, REQUEST_BASE + index, intent, flag or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    // ── Firing ───────────────────────────────────────────────────────────────
+
+    /** Called by the receiver when one planned beat's alarm fires. Every gate is re-checked now. */
+    fun fire(context: Context, index: Int, dateKey: String?) {
+        val plan = loadPlan(context) ?: return
+        if (dateKey != null && dateKey != plan.date.toString()) return
+        if (plan.date != LocalDate.now()) return
+        val item = plan.items.getOrNull(index) ?: return
+        if (item.fired) return
+
+        val skip = skipReason(context, item)
+        if (skip != null) {
+            NotificationAnalytics.logSkipped(TEMPLATE_PREFIX + item.beat.name.lowercase(), item.beat.category.name, skip)
+            markFired(context, plan, index)
+            return
+        }
+
+        // The morning glance was planned at midnight, before today's reading existed. If the
+        // reading has arrived since, rewrite the preset line around its real headline.
+        val final = if (item.source == "preset" && item.beat == LoopBeat.GLANCE) {
+            val line = LoopCopy.lines(LoopBeat.GLANCE, gatherFacts(context)).first()
+            item.copy(title = line.title, body = line.body)
+        } else item
+
+        if (post(context, final)) {
+            prefs(context).edit().putLong(KEY_LAST_SENT, System.currentTimeMillis()).apply()
+            NotificationSignals.recordBeatSent(context, item.beat)
+        }
+        markFired(context, plan, index)
+    }
+
+    private fun skipReason(context: Context, item: Item): String? {
+        if (!NotificationPermissionManager.hasNotificationPermission(context)) return "no permission"
+        if (NotificationPreferenceManager.getFrequencyMode(context) == NotificationFrequencyMode.OFF) return "off"
+        if (!NotificationPreferenceManager.isCategoryEnabled(context, item.beat.category)) return "category off"
+        if (NotificationPreferenceManager.isCurrentlyInQuietHours(context)) return "quiet hours"
+        if (NotificationEligibilityEngine.isAppInForeground) return "app open"
+        val lastSent = prefs(context).getLong(KEY_LAST_SENT, 0L)
+        if (System.currentTimeMillis() - lastSent < MIN_SPACING_MS) return "spacing"
+        return when (item.beat) {
+            LoopBeat.GLANCE, LoopBeat.WIN_BACK -> if (NotificationSignals.openedToday(context)) "already opened today" else null
+            LoopBeat.STREAK -> if (StreakManager.peekStreak(context).isAppOpenedToday || NotificationSignals.openedToday(context)) "streak safe" else null
+            else -> if (NotificationSignals.minutesSinceLastOpen(context) < 60) "opened recently" else null
+        }
+    }
+
+    private fun markFired(context: Context, plan: Plan, index: Int) {
+        val items = plan.items.mapIndexed { i, it -> if (i == index) it.copy(fired = true) else it }
+        savePlan(context, plan.copy(items = items))
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun post(context: Context, item: Item): Boolean {
+        NotificationChannels.createAllChannels(context)
+        val id = NOTIFICATION_BASE + item.beat.ordinal
+        val templateId = TEMPLATE_PREFIX + item.beat.name.lowercase() + "_" + item.source
+
+        val open = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            data = Uri.parse(item.link)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("notification_template_id", templateId)
+            putExtra("notification_category", item.beat.category.name)
+            putExtra("source_slot", TEMPLATE_PREFIX + item.beat.name.lowercase())
+        }
+        val openPi = PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val dismiss = Intent(context, NotificationDismissalReceiver::class.java).apply {
+            putExtra("notification_template_id", templateId)
+            putExtra("notification_category", item.beat.category.name)
+        }
+        val dismissPi = PendingIntent.getBroadcast(context, id + 500, dismiss, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+        val builder = NotificationCompat.Builder(context, item.beat.channel)
+            .setSmallIcon(R.drawable.ic_stat_orbitara)
+            .setColor(0xFFC8A96E.toInt())
+            .setContentTitle(item.title)
+            .setContentText(item.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(item.body))
+            .setContentIntent(openPi)
+            .setDeleteIntent(dismissPi)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setGroup("orbitara_daily_loop")
+            .setCategory(if (item.beat == LoopBeat.STREAK) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_RECOMMENDATION)
+            .setPriority(if (item.beat == LoopBeat.STREAK || item.beat == LoopBeat.SKY) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .addAction(0, item.beat.action, openPi)
+            // A notification about today is wrong tomorrow; it removes itself.
+            .setTimeoutAfter(msUntilEndOfDay())
+
+        when (NotificationPreferenceManager.getSoundMode(context)) {
+            NotificationSoundMode.ORBITARA_SOUND -> builder.setSound(NotificationChannels.getCelestialSoundUri(context))
+            NotificationSoundMode.SYSTEM_DEFAULT -> builder.setDefaults(NotificationCompat.DEFAULT_SOUND)
+            NotificationSoundMode.SILENT -> builder.setSilent(true)
+        }
+        if (NotificationPreferenceManager.getPrivacyMode(context) != NotificationPrivacyMode.FULL) {
+            // Lock screen shows the title only; the body waits for unlock.
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat.Builder(context, item.beat.channel)
+                        .setSmallIcon(R.drawable.ic_stat_orbitara)
+                        .setColor(0xFFC8A96E.toInt())
+                        .setContentTitle("Orbitara")
+                        .setContentText("Something new for you today")
+                        .build()
+                )
+        }
+
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
+        return runCatching {
+            nm.notify(id, builder.build())
+            NotificationFrequencyController.recordNotificationSent(
+                context,
+                NotificationTemplate(id = templateId, category = item.beat.category, title = item.title, body = item.body, deepLink = item.link),
+            )
+            NotificationAnalytics.logSent(templateId, item.beat.category.name, item.link, item.source)
+            true
+        }.getOrElse { Log.w(TAG, "post failed: ${it.message}"); false }
+    }
+
+    private fun msUntilEndOfDay(): Long {
+        val zone = ZoneId.systemDefault()
+        val end = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        return (end - System.currentTimeMillis()).coerceAtLeast(60_000L)
+    }
+
+    /** Opening the app answers the glance, the win-back and the streak reminder; clear them. */
+    fun clearAnswered(context: Context) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        listOf(LoopBeat.GLANCE, LoopBeat.WIN_BACK, LoopBeat.STREAK).forEach { runCatching { nm.cancel(NOTIFICATION_BASE + it.ordinal) } }
+    }
+
+    /** Attribution for a tapped loop notification (called from MainActivity). */
+    fun onOpened(context: Context, templateId: String?) {
+        val id = templateId ?: return
+        if (!id.startsWith(TEMPLATE_PREFIX)) return
+        val beatName = id.removePrefix(TEMPLATE_PREFIX).substringBeforeLast('_').uppercase()
+        runCatching { LoopBeat.valueOf(beatName) }.getOrNull()?.let { NotificationSignals.recordBeatOpened(context, it) }
+    }
+
+    // ── Copy from the backend ────────────────────────────────────────────────
+
+    /**
+     * Asks the backend to write today's lines from the reader's facts, and swaps them into
+     * the plan for beats that have not fired yet. Any failure leaves the hand-written lines
+     * in place; nothing waits on this.
+     */
+    suspend fun enrich(context: Context) {
+        val plan = loadPlan(context) ?: return
+        if (plan.date != LocalDate.now() || plan.items.none { !it.fired && it.source == "preset" }) return
+        val profile = runCatching { UserManager.loadProfile(context) }.getOrNull() ?: return
+        val facts = gatherFacts(context, plan.date)
+        val privateMode = facts.privateMode
+
+        val body = JSONObject().apply {
+            put("date", plan.date.toString())
+            put("timezone", ZoneId.systemDefault().id)
+            put("country", java.util.Locale.getDefault().country)
+            put("language", runCatching { UserManager.getSelectedLanguage(context) }.getOrDefault("English"))
+            facts.firstName?.let { put("name", it) }
+            profile.gender.takeIf { it.isNotBlank() }?.let { put("gender", it) }
+            facts.sign?.let { put("sign", it) }
+            facts.moonSign?.let { put("moonSign", it) }
+            put("moonChangesSignToday", facts.moonChangesSignToday)
+            put("streak", facts.streak)
+            put("daysAway", facts.daysAway)
+            facts.person?.let { put("person", it) }
+            facts.headline?.let { put("headline", it) }
+            // Only questions that are safe to echo on a lock screen ever leave the device here.
+            if (!privateMode) {
+                val qs = JSONArray()
+                NotificationSignals.recentQuestions(context)
+                    .filterNot { NotificationSignals.isSensitive(it.text, it.category) }
+                    .take(2)
+                    .forEach { qs.put(JSONObject().put("text", it.text.take(200)).put("category", it.category)) }
+                put("recentQuestions", qs)
+                facts.openLoop?.takeIf { !NotificationSignals.isSensitive(it, "") }?.let { put("openLoop", it) }
+            }
+            fun ev(e: CosmicEventsRepository.CelestialEvent) = JSONObject().put("title", e.title).put("subtitle", e.subtitle).put("impact", e.impact.take(240))
+            facts.eventToday?.let { put("eventToday", ev(it)) }
+            facts.eventTomorrow?.let { put("eventTomorrow", ev(it)) }
+            put("beats", JSONArray().apply {
+                plan.items.filter { !it.fired }.forEach { put(JSONObject().put("beat", it.beat.name).put("time", "%02d:%02d".format(it.hour, it.minute))) }
+            })
+        }
+
+        val response = runCatching { com.orbitara.astrology.data.BackendApiClient.notificationCopy(body) }.getOrNull() ?: return
+        val written = runCatching {
+            val arr = response.getJSONArray("items")
+            List(arr.length()) { arr.getJSONObject(it) }.associate { it.getString("beat") to (it.getString("title") to it.getString("body")) }
+        }.getOrNull() ?: return
+
+        val latest = loadPlan(context) ?: return
+        if (latest.date != plan.date) return
+        val updated = latest.items.map { item ->
+            val (title, text) = written[item.beat.name] ?: return@map item
+            if (item.fired || !LoopCopy.acceptable(title, text)) item
+            else item.copy(title = title.trim(), body = text.trim(), source = "llm")
+        }
+        savePlan(context, latest.copy(items = updated))
+    }
+
+    // ── Retiring the old schedulers ──────────────────────────────────────────
+
+    /** Cancels the fixed-slot alarms and the triple-fire cosmic event alarms this loop replaces. */
+    fun cancelLegacy(context: Context) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        DailyNotificationManager.SLOTS.forEach { slot ->
+            val intent = Intent(context, DailyNotificationReceiver::class.java).apply {
+                action = DailyNotificationManager.ACTION_SHOW_SLOT
+                putExtra(DailyNotificationManager.EXTRA_NOTIFICATION_TYPE, slot.type)
+            }
+            PendingIntent.getBroadcast(context, slot.requestCode, intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+                ?.let { runCatching { am.cancel(it); it.cancel() } }
+        }
+        CosmicEventsRepository.allEvents.forEach { event ->
+            listOf(
+                CosmicEventNotificationScheduler.TIMING_24H to 1000,
+                CosmicEventNotificationScheduler.TIMING_1H to 2000,
+                CosmicEventNotificationScheduler.TIMING_NOW to 3000,
+            ).forEach { (timing, offset) ->
+                val intent = Intent(context, CosmicEventReceiver::class.java).apply {
+                    action = CosmicEventNotificationScheduler.ACTION_CELESTIAL_EVENT
+                    putExtra(CosmicEventNotificationScheduler.EXTRA_EVENT_ID, event.id)
+                    putExtra(CosmicEventNotificationScheduler.EXTRA_TIMING, timing)
+                }
+                PendingIntent.getBroadcast(context, event.id.hashCode() + offset, intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+                    ?.let { runCatching { am.cancel(it); it.cancel() } }
+            }
+        }
+    }
+}

@@ -1125,6 +1125,27 @@ object BackendApiClient {
         }
     }
 
+    /**
+     * POST /notification-copy: today's notification lines, written from the facts the daily
+     * loop sends (see DailyLoop.enrich). Null on any failure; the loop keeps its own lines.
+     */
+    suspend fun notificationCopy(body: JSONObject): JSONObject? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext null
+        try {
+            val request = Request.Builder()
+                .url("$BACKEND_URL/notification-copy")
+                .withStandardHeaders()
+                .post(body.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                response.body?.let(::readBounded)?.let { runCatching { JSONObject(it) }.getOrNull() }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /** GET /partner: the saved person and the change window. */
     suspend fun fetchPartner(): PartnerCallResult = withContext(Dispatchers.IO) {
         if (!isBackendAvailable()) return@withContext PartnerCallResult.Unavailable

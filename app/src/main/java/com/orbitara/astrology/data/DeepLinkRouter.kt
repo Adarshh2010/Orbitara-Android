@@ -32,6 +32,13 @@ object DeepLinkRouter {
     /** Set by the Activity, consumed once by the screen that owns the tabs. */
     val pendingTab = mutableStateOf<DeepLinkTab?>(null)
 
+    /** "orbitara://sky": open Explore's sky sheet, or one event in it. Consumed by Explore. */
+    val openSky = mutableStateOf(false)
+    val pendingSkyEventId = mutableStateOf<String?>(null)
+
+    /** "orbitara://natal": the full birth-chart screen, which lives outside the tabs. */
+    val openNatalWheel = mutableStateOf(false)
+
     /**
      * @return true when the link was recognised. A false means the URI was not ours (or
      *   names something this version does not have) and the app simply opens normally,
@@ -47,7 +54,22 @@ object DeepLinkRouter {
             ?: return false
 
         return when (target) {
-            "home", "today", "horoscope", "daily-card", "celestial", "natal" -> goTo(DeepLinkTab.Home)
+            // Every notification names a screen; it lands on that screen, not near it.
+            "home", "today", "horoscope" -> goTo(DeepLinkTab.Home)
+            "daily-card" -> goTo(DeepLinkTab.Tarot)
+            "sky", "celestial" -> {
+                pendingSkyEventId.value = uri.getQueryParameter("event")?.takeIf { it.isNotBlank() }
+                openSky.value = true
+                goTo(DeepLinkTab.Explore)
+            }
+            "natal" -> {
+                if (uri.pathSegments.firstOrNull() == "pdf" && !SubscriptionManager.hasNatalChartAccess) {
+                    SubscriptionManager.showNatalChartUnlock.value = true
+                } else {
+                    openNatalWheel.value = true
+                }
+                true
+            }
 
             "ask" -> {
                 val question = (uri.getQueryParameter("q") ?: uri.getQueryParameter("prefill"))?.trim()
@@ -65,16 +87,24 @@ object DeepLinkRouter {
             "profile" -> goTo(DeepLinkTab.Profile)
             "tarot" -> goTo(DeepLinkTab.Tarot)
 
-            // The compatibility matcher lives inside Explore.
-            "match", "compatibility" -> goTo(DeepLinkTab.Explore)
+            // The compatibility matcher lives inside Explore; open it, not just the tab.
+            "match", "compatibility" -> {
+                CompatibilityReportSubject.openToolRequested.value = true
+                goTo(DeepLinkTab.Explore)
+            }
 
             "invite" -> {
                 ReferralManager.captureCode(context, uri.getQueryParameter("ref"))
                 goTo(DeepLinkTab.Profile)
             }
 
-            "pro", "premium", "upgrade", "year-2027" -> {
+            "pro", "premium", "upgrade" -> {
                 SubscriptionManager.showPaywall(PaywallContext.Generic)
+                true
+            }
+            // Your 2027 is its own product; it used to open the Pro paywall instead.
+            "year-2027" -> {
+                SubscriptionManager.showForecast2027Paywall.value = true
                 true
             }
 

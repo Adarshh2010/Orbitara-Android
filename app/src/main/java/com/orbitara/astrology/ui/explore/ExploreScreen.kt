@@ -111,6 +111,17 @@ fun ExploreScreen(
 
     var activeFeatureDetail by remember { mutableStateOf<ExploreFeatureDetail?>(null) }
 
+    // A notification about the sky lands on the sky: one event when it names one, else the list.
+    val openSky by com.orbitara.astrology.data.DeepLinkRouter.openSky
+    LaunchedEffect(openSky) {
+        if (!openSky) return@LaunchedEffect
+        val eventId = com.orbitara.astrology.data.DeepLinkRouter.pendingSkyEventId.value
+        val event = eventId?.let { CosmicEventsRepository.findById(it) }
+        if (event != null) selectedCelestialEvent = event else showEventsSheet = true
+        com.orbitara.astrology.data.DeepLinkRouter.openSky.value = false
+        com.orbitara.astrology.data.DeepLinkRouter.pendingSkyEventId.value = null
+    }
+
     val scope = rememberCoroutineScope()
 
     // Rolls over at midnight so the date label does not stay pinned

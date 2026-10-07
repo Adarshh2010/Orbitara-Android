@@ -190,6 +190,13 @@ fun MainScreen(
         }
     }
 
+    LaunchedEffect(DeepLinkRouter.openNatalWheel.value) {
+        if (DeepLinkRouter.openNatalWheel.value) {
+            DeepLinkRouter.openNatalWheel.value = false
+            onNavigateToNatalWheel()
+        }
+    }
+
     LaunchedEffect(DeepLinkRouter.pendingTab.value) {
         val target = DeepLinkRouter.pendingTab.value ?: return@LaunchedEffect
         goToDestination(

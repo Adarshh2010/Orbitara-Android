@@ -157,12 +157,8 @@ object DailyNotificationManager {
             .putBoolean(slotKey(type), enabled)
             .apply()
 
-        val slot = SLOTS.firstOrNull { it.type == type } ?: return
-        if (enabled) {
-            scheduleNotificationAtTime(context, slot.requestCode, slot.type, slot.hour, slot.minute)
-        } else {
-            cancelSlot(context, slot)
-        }
+        // Slots no longer schedule anything; replanning picks up category changes.
+        DailyLoop.ensurePlanned(context, force = true)
     }
 
     fun scheduleAllNotifications(context: Context) {
@@ -171,32 +167,10 @@ object DailyNotificationManager {
         // Always schedule exact midnight rollover at 12:00 AM in device local time
         scheduleMidnightRollover(context)
 
-        // User configurable local times for morning and evening windows
-        val morningHour = NotificationPreferenceManager.getMorningHour(context)
-        val morningMinute = NotificationPreferenceManager.getMorningMinute(context)
-        val eveningHour = NotificationPreferenceManager.getEveningHour(context)
-        val eveningMinute = NotificationPreferenceManager.getEveningMinute(context)
-
-        SLOTS.forEach { slot ->
-            if (isSlotEnabled(context, slot.type)) {
-                val hour = when (slot.type) {
-                    TYPE_MORNING -> morningHour
-                    TYPE_EVENING_MARS -> eveningHour
-                    else -> slot.hour
-                }
-                val minute = when (slot.type) {
-                    TYPE_MORNING -> morningMinute
-                    TYPE_EVENING_MARS -> eveningMinute
-                    else -> slot.minute
-                }
-                scheduleNotificationAtTime(context, slot.requestCode, slot.type, hour, minute)
-            } else {
-                // Explicitly cancelled on every scheduling pass, not merely skipped. This
-                // runs on launch and on BOOT_COMPLETED, so a slot the user disabled while an
-                // alarm was already registered would otherwise survive indefinitely.
-                cancelSlot(context, slot)
-            }
-        }
+        // The fixed slots are retired: DailyLoop plans each day instead. [SLOTS] stays as
+        // data because its request codes are how leftover alarms are found and cancelled.
+        DailyLoop.cancelLegacy(context)
+        DailyLoop.ensurePlanned(context)
     }
 
     /**
