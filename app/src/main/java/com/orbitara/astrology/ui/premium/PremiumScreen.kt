@@ -85,6 +85,7 @@ import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.data.getZodiacByMonth
+import com.orbitara.astrology.data.hasUnknownBirthTime
 import com.orbitara.astrology.theme.CinzelFamily
 import com.orbitara.astrology.theme.OrbitaraDisplaySansFamily
 import com.orbitara.astrology.theme.OrbitaraSansFamily
@@ -291,6 +292,13 @@ fun PremiumScreen(
     val selectedPriceLabel = PricingFormatter.priceLabel(selectedPackage, "/${selectedPlan.periodLabel}")
     val trial = trialLabel(selectedPackage)
     val trialDays = trialDays(selectedPackage)
+    // What paying would actually change for this reader: real placements from their own
+    // cached chart, in the houses Pro opens. Loss is felt about things already owned, and a
+    // reader's own chart is the most owned thing in the app — so it is shown, not described.
+    val lockedPlacements = remember { lockedPlacementsFor(context) }
+    // The anchor: what a year costs paying weekly, from the store's own weekly price. Shown
+    // only when it is real and actually higher, never as an invented "was" price.
+    val yearlyAnchor = remember(annualPackage, weeklyPackage) { yearlyAnchorLabel(annualPackage, weeklyPackage) }
 
     // Staggered entrance: hero, headline, outcomes, plans. Instant with reduce-motion.
     val enter = remember { List(4) { Animatable(if (motion.reduceMotion) 1f else 0f) } }
@@ -356,7 +364,12 @@ fun PremiumScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(28.dp))
+                    if (lockedPlacements.isNotEmpty() && !entitlementActive) {
+                        Spacer(modifier = Modifier.height(24.dp))
+                        LockedInYourChart(lockedPlacements, modifier = Modifier.rise(2))
+                    }
+
+                    Spacer(modifier = Modifier.height(if (lockedPlacements.isNotEmpty()) 14.dp else 28.dp))
                     ProBenefitList(benefits, modifier = Modifier.rise(2))
 
                     Spacer(modifier = Modifier.height(28.dp))
@@ -372,8 +385,10 @@ fun PremiumScreen(
                                 title = plan.title,
                                 price = pkg?.price?.formatted,
                                 period = plan.periodLabel,
+                                anchor = if (plan == ProPlan.Annual) yearlyAnchor else null,
                                 detail = when (plan) {
-                                    ProPlan.Annual -> PricingFormatter.perUnitPriceLabel(pkg, 52)?.let { "$it a week" }
+                                    // Reframed to the smallest honest unit: a day.
+                                    ProPlan.Annual -> PricingFormatter.perUnitPriceLabel(pkg, 365)?.let { "Just $it a day" }
                                     ProPlan.Monthly -> monthlyPerWeekLabel(pkg)?.let { "$it a week" }
                                     ProPlan.Weekly -> null
                                 } ?: plan.billed,
@@ -464,7 +479,7 @@ fun PremiumScreen(
                         awaitingPrice -> "Loading price…"
                         selectedPackage == null -> "Try again"
                         else -> remoteCopy?.cta?.takeIf { it.isNotBlank() }
-                            ?: if (trial != null) "Start free trial" else "Continue"
+                            ?: if (trial != null) "Start my free trial" else "Unlock Orbitara Pro"
                     },
                     enabled = !awaitingPrice,
                     loading = isProcessing && !restoring,
@@ -871,6 +886,7 @@ private fun ProPlanRow(
     price: String?,
     period: String,
     detail: String,
+    anchor: String? = null,
     badge: String?,
     isSelected: Boolean,
     enabled: Boolean,
@@ -913,6 +929,14 @@ private fun ProPlanRow(
             }
             Spacer(modifier = Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.End) {
+                if (anchor != null && price != null) {
+                    Text(
+                        text = anchor,
+                        style = ProFine.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, fontFeatureSettings = "tnum"),
+                        color = c.inkMuted,
+                        maxLines = 1,
+                    )
+                }
                 if (price != null) {
                     Text(text = price, style = ProPrice, color = c.ink, maxLines = 1)
                 } else {
@@ -1133,6 +1157,124 @@ private fun FooterLink(
             .pressable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 12.dp),
     )
+}
+
+/** One real placement Pro would open: planet, house, and what that house is about. */
+private data class LockedPlacement(val glyph: String, val planet: String, val house: Int, val about: String)
+
+private val HOUSE_ABOUT = mapOf(
+    5 to "romance, joy and creativity",
+    6 to "health, habits and daily work",
+    7 to "partners and commitment",
+    8 to "intimacy and shared money",
+    9 to "beliefs, study and travel",
+    10 to "career and reputation",
+    11 to "friends and future hopes",
+    12 to "the private, hidden self",
+)
+
+/**
+ * Up to three planets from the reader's own cached chart that sit in houses Pro opens.
+ * Empty when there is no chart yet; nothing is ever made up to fill the card.
+ */
+private fun lockedPlacementsFor(context: android.content.Context): List<LockedPlacement> = runCatching {
+    val profile = UserManager.loadProfile(context) ?: return emptyList()
+    // Houses move with the birth time; without one they would be a guess dressed as a fact.
+    if (profile.hasUnknownBirthTime()) return emptyList()
+    val chart = com.orbitara.astrology.data.ChartCacheManager.getChart(context, profile)
+        ?: com.orbitara.astrology.data.NatalChartCache.get(profile)
+        ?: return emptyList()
+    val priority = listOf("venus", "moon", "mars", "sun", "jupiter", "saturn", "mercury")
+    chart.planets
+        .filter { it.house in 5..12 && it.name.lowercase() in priority }
+        .sortedBy { priority.indexOf(it.name.lowercase()) }
+        .distinctBy { it.house }
+        .take(3)
+        .map { LockedPlacement(com.orbitara.astrology.data.getPlanetSymbol(it.name), it.name, it.house, HOUSE_ABOUT[it.house].orEmpty()) }
+}.getOrDefault(emptyList())
+
+/** "Weekly for a year" in the store's currency, when that is higher than the yearly price. */
+private fun yearlyAnchorLabel(yearly: StoreProduct?, weekly: StoreProduct?): String? {
+    val y = yearly?.price ?: return null
+    val w = weekly?.price ?: return null
+    if (y.currencyCode != w.currencyCode) return null
+    val year = w.amountMicros * 52
+    if (year <= y.amountMicros * 11 / 10) return null
+    return PricingFormatter.perUnitPriceLabel(year, w.currencyCode, 1)
+}
+
+private fun houseOrdinal(n: Int): String = when {
+    n % 100 in 11..13 -> "${n}th"
+    n % 10 == 1 -> "${n}st"
+    n % 10 == 2 -> "${n}nd"
+    n % 10 == 3 -> "${n}rd"
+    else -> "${n}th"
+}
+
+/**
+ * "Locked in your chart": the reader's own placements, with what they govern, behind a lock.
+ * This is the page's strongest argument and it is entirely true.
+ */
+@Composable
+private fun LockedInYourChart(items: List<LockedPlacement>, modifier: Modifier = Modifier) {
+    val c = rememberTodayColors()
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(c.gold.copy(alpha = if (c.isDark) 0.07f else 0.06f))
+            .border(0.8.dp, c.gold.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Text(
+            text = "STILL LOCKED IN YOUR CHART",
+            style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp),
+            color = c.gold,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        items.forEachIndexed { i, item ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = item.glyph + "︎",
+                    style = TextStyle(fontSize = 20.sp, lineHeight = 22.sp),
+                    color = c.gold,
+                    modifier = Modifier.width(28.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${item.planet} in your ${houseOrdinal(item.house)} house",
+                        style = ProRowTitle.copy(fontSize = 15.sp),
+                        color = c.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (item.about.isNotBlank()) {
+                        Text(text = item.about.replaceFirstChar { it.uppercase() }, style = ProRowDetail, color = c.inkSecondary, maxLines = 1)
+                    }
+                }
+                LockGlyph(color = c.gold, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LockGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val u = size.minDimension / 24f
+        drawRoundRect(color, topLeft = Offset(5f * u, 10.5f * u), size = Size(14f * u, 10.5f * u), cornerRadius = CornerRadius(2.5f * u), style = Stroke(1.8f * u))
+        val shackle = Path().apply {
+            moveTo(8f * u, 10.5f * u)
+            lineTo(8f * u, 7.5f * u)
+            cubicTo(8f * u, 3.5f * u, 16f * u, 3.5f * u, 16f * u, 7.5f * u)
+            lineTo(16f * u, 10.5f * u)
+        }
+        drawPath(shackle, color, style = Stroke(1.8f * u, cap = StrokeCap.Round))
+        drawCircle(color, radius = 1.4f * u, center = Offset(12f * u, 15.5f * u))
+    }
 }
 
 /** Length of the free phase in days, for the timeline. Null when there is no trial. */
