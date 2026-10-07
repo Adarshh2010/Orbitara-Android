@@ -165,10 +165,10 @@ android {
         targetSdk = 36
         versionCode = findProperty("versionCode")?.toString()?.toIntOrNull()
             ?: localProperties.getProperty("VERSION_CODE")?.toIntOrNull()
-            ?: 81
+            ?: 82
         versionName = findProperty("versionName")?.toString()
             ?: localProperties.getProperty("VERSION_NAME")
-            ?: "2.2.2"
+            ?: "2.2.3"
     }
 
     signingConfigs {
