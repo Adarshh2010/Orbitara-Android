@@ -1,10 +1,9 @@
-# Antigravity — V1 Final (shareables, paywall, profile, ask)
+# Antigravity — V1 Final (shareables, paywall, profile, ask, notifications)
 
 You are working on Orbitara (Android, Kotlin + Jetpack Compose). A large polish pass just
-landed in five commits (`74c12ca` … `681ed9e`). None of it has been seen on a device yet.
+landed in commits `74c12ca` … `13c5868` (the last two are the notification system). None of it has been seen on a device yet.
 Your job is to **verify it on real devices, fix what looks wrong, and finish the items
-below**. Read `BRAND.md` §2 and §8 first. **Do not touch notification code** — that is the
-next round.
+below**. Read `BRAND.md` §2 and §8 first. Section 6 covers the new notification loop.
 
 Build: `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :app:compileDebugKotlin`
 
@@ -129,6 +128,49 @@ Do **not** add timers, fake discounts, "X people joined today", or fabricated re
   "Tomorrow, or with Pro" caption instead of letting a tap hit the limit sheet cold.
 - Typing suggestions box (`autoSuggestions`): match the grouped-list style used by
   "Keep going" (same radius, hairlines, serif text).
+
+---
+
+## 6. Notifications — the daily loop
+
+### What was built
+| File | Role |
+|---|---|
+| `notifications/DailyLoop.kt` | Plans each day: 1–5 beats (Glance, Card, Sky, Person, Ask thread, Streak, Journal, Week ahead, Win-back), times them ~20 min before the hour this user usually opens the app, budget from frequency setting × engagement (daily users up to 5, drifting users 1, 14+ days away every other day), Thompson-sampling bandit for the variable slots, re-checks every gate at fire time, posts with the right channel, action label, deep link, auto-timeout at midnight. |
+| `notifications/NotificationSignals.kt` | On-device memory: open-hour histogram, active days, recent questions (sensitive topics never echoed), the follow-up left untapped (open loop), sends/opens per beat. |
+| `notifications/LoopCopy.kt` | Hand-written fallback lines + `acceptable()` guard (length, banned "AI" words, no emoji/!). |
+| `backend/functions/src/services/notificationCopyService.js` + route `POST /notification-copy` | Gemini Flash writes the day's lines from the facts the app sends (name, gender for grammar only, sign, Moon, person, recent question, language, country, events). Cached per user/day in `notification_copy/{uid}_{date}`. 6 tests pass. |
+| `data/DeepLinkRouter.kt` | Links land on the exact screen: `sky?event=` opens that event, `tarot`, `natal` (wheel), `natal/pdf` (unlock), `compatibility` (opens the tool), `year-2027` (its own paywall, not Pro). |
+| Retired | the 6 fixed slots and the 3-alarms-per-event cosmic scheduler (it ignored caps and quiet hours). Their alarms are cancelled on upgrade. |
+
+### QA on device (do all of these)
+1. Fresh install → onboarding ritual time → grant permission → `adb shell dumpsys alarm | grep orbitara` shows up to 5 `LOOP_BEAT` alarms for today and the midnight rollover; no `SHOW_NOTIFICATION_SLOT` or `CELESTIAL_EVENT` alarms.
+2. Force each beat: add a debug-only "Fire beat now" list in the Admin panel calling
+   `DailyLoop.fire(context, i, null)` for each planned item (bypass spacing in debug only).
+   Check every one: icon is the white orbit mark (not a square), title ≤ 1 line on a small
+   phone, body fully visible collapsed, action button label right, tap lands on the exact
+   screen (sky event sheet opens the named event; Ask has the question **prefilled, not sent**).
+3. Gates: app in foreground → nothing; opened within the last hour → nothing (except morning
+   glance); opened today → glance and streak cancelled; quiet hours → nothing; category off →
+   nothing; "1 a day" → only the glance; "Off" → nothing.
+4. Privacy mode PRIVATE/MINIMAL → lock screen shows "Orbitara · Something new for you today".
+5. Backend: deploy, then with a real account check `notification_copy/{uid}_{date}` is written
+   once per day and the plan's items switch to `src: llm`. Set a **Firestore TTL policy** on
+   `notification_copy.expireAt`.
+6. Time zone change and reboot → plan and alarms are rebuilt.
+
+### Still to build
+- **Admin "Notification lab"** (debug): today's plan, per-beat sends/opens, fire-now, reset signals.
+- **Second-chance permission ask** for users who skipped it: a quiet card on Today after their
+  3rd visit ("Get your Today glance at 8:05 — turn on"), opening the system setting if denied
+  twice. Never a modal.
+- **Control Center campaigns** (`MyFirebaseMessagingService`) should count against the same
+  daily budget and 90-minute spacing as the loop (write `DailyLoop`'s `last_sent_ms`).
+- **Weekly "best day"**: when a weekly score exists, let WEEK_AHEAD name the actual best day.
+- Analytics dashboard: open rate per beat and per source (`preset` vs `llm`), and opt-out rate
+  per budget level. If opt-outs rise for budget 5, cap at 4.
+- Rules that stay: no fake urgency, no "don't miss", no emoji, nothing private on the lock
+  screen, never more than 5 a day, nothing while the app is open.
 
 ---
 
