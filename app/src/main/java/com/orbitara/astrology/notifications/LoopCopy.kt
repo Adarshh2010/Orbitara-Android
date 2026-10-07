@@ -197,8 +197,13 @@ internal object LoopCopy {
     private val BANNED = listOf(
         "cosmic", "universe", "energy", "energies", "vibe", "journey", "unlock", "delve",
         "manifest", "embrace", "celestial", "divine", "destiny awaits", "the stars say",
-        "don't miss", "dont miss", "act now", "limited time", "!", "✨", "🔮", "🌙", "⭐", "{", "}",
+        "don't miss", "dont miss", "act now", "limited time", "!", "{", "}",
     )
+
+    /** Any pictographic character: emoji make a notification read as marketing. */
+    private fun hasEmoji(text: String): Boolean = text.codePoints().anyMatch { cp ->
+        cp in 0x1F000..0x1FAFF || cp in 0x2600..0x27BF || cp in 0x2B00..0x2BFF || cp == 0xFE0F
+    }
 
     /**
      * Whether a line written elsewhere (the backend, Control Center) is fit to show: right
@@ -209,6 +214,6 @@ internal object LoopCopy {
         val b = body.trim()
         if (t.length !in 4..48 || b.length !in 8..120) return false
         val joined = "$t $b".lowercase()
-        return BANNED.none { it in joined }
+        return BANNED.none { it in joined } && !hasEmoji(joined)
     }
 }

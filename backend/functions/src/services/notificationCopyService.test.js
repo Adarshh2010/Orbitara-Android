@@ -37,7 +37,7 @@ test('acceptable rejects generated-sounding and pushy copy', () => {
   assert.equal(acceptable('Your cosmic energy shifts', 'The universe has plans for you today.'), false);
   assert.equal(acceptable("Don't miss today", 'Act now before it is gone.'), false);
   assert.equal(acceptable('Moon in Scorpio', 'Feelings run deep and quiet. Don\'t force the talk!'), false);
-  assert.equal(acceptable('Moon in Scorpio ✨', 'Feelings run deep and quiet.'), false);
+  assert.equal(acceptable('Moon in Scorpio \u2728', 'Feelings run deep and quiet.'), false);
   assert.equal(acceptable('You and Mira, tonight', 'Moon in Scorpio. One thing to say, one to leave unsaid.'), true);
 });
 
@@ -79,7 +79,7 @@ test('handler caches per user and day, and never calls the model on a cache hit'
 
 test('handler returns 503 when the model output fails every rule', async () => {
   const db = { collection: () => ({ doc: () => ({ get: async () => ({ exists: false }), set: async () => {} }) }) };
-  const generate = async () => JSON.stringify({ items: [{ beat: 'GLANCE', title: 'Unlock your cosmic destiny!', body: 'The universe awaits ✨' }] });
+  const generate = async () => JSON.stringify({ items: [{ beat: 'GLANCE', title: 'Unlock your cosmic destiny!', body: 'The universe awaits \u2728' }] });
   const res = await handleNotificationCopy({ uid: 'u2', body: { date: '2026-10-08', beats: [{ beat: 'GLANCE' }] }, db, generate, nowMs: NOW });
   assert.equal(res.status, 503);
 });
