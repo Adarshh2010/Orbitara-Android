@@ -73,6 +73,7 @@ object ImageShareHelper {
                         Intent.EXTRA_TEXT,
                         "$shareText\n\n${InviteLink.forShare(cardType, ReferralManager.shareCode(context))}",
                     )
+                    clipData = android.content.ClipData.newRawUri(shareText, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 context.startActivity(Intent.createChooser(shareIntent, chooserTitle))

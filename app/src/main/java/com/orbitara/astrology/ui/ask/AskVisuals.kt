@@ -947,7 +947,6 @@ internal object AskSessionStats {
 
     /** A line for real milestones only. Null most of the time, which is what keeps it special. */
     fun milestoneLine(count: Int): String? = when (count) {
-        1 -> "First reading today. Your sky is open."
         3 -> "Three readings today. The picture is getting clearer."
         5 -> "Five readings. You know yourself better than this morning."
         10 -> "Ten today. That is a real conversation with your chart."

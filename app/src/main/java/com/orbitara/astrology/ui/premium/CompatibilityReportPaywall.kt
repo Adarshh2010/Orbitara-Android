@@ -1087,7 +1087,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                                 shape = RoundedCornerShape(24.dp),
                                 border = BorderStroke(0.8.dp, tc.hairline)
                             ) {
-                                Icon(imageVector = Icons.Rounded.Share, contentDescription = null, tint = tc.ink, modifier = Modifier.size(18.dp))
+                                Icon(imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Share, contentDescription = null, tint = tc.ink, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Share", color = tc.ink, fontWeight = FontWeight.Medium, fontSize = 14.sp)
                             }

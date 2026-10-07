@@ -16,6 +16,11 @@ import com.orbitara.astrology.data.plottableBodies
 import com.orbitara.astrology.data.birthDateOrNull
 import com.orbitara.astrology.data.westernView
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.FileOutputStream
 import kotlin.math.abs
 import kotlin.math.cos
@@ -101,6 +106,7 @@ object ShareUtils {
     private const val CARD_NATAL = "natal_chart"
     private const val CARD_READING = "reading"
     private const val CARD_STREAK = "streak"
+    private const val CARD_REFLECTION = "reflection"
 
     /**
      * The invitation printed on the card and repeated beside the link in the message.
@@ -114,119 +120,17 @@ object ShareUtils {
         CARD_NATAL -> "Get your free birth chart on Orbitara"
         CARD_READING -> "Read yours on Orbitara"
         CARD_STREAK -> "Start your streak on Orbitara"
+        CARD_REFLECTION -> "Get a daily reflection on Orbitara"
         else -> "Read yours on Orbitara"
     }
 
-    fun shareMatchCard(context: Context, userName: String, partnerName: String, score: Int) {
-        val bitmap = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        drawCardBackground(canvas)
-
-        val pct = score.coerceIn(0, 100)
-
-        val eyebrowPaint = Paint().apply {
-            color = Color.parseColor(GOLD)
-            textSize = 46f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-            letterSpacing = 0.3f
+    fun shareMatchCard(context: Context, userName: String, partnerName: String, score: Int) =
+        renderAndShare(context, CARD_MATCH, "Our compatibility, read from both charts.", "Share your match") {
+            ShareCards.match(context, userName, partnerName, score)
         }
-        canvas.drawText("COSMIC COMPATIBILITY", CARD_W / 2f, 300f, eyebrowPaint)
-
-        // Names, auto-shrunk so long pairings never clip the edges.
-        val namePaint = Paint().apply {
-            color = Color.WHITE
-            textSize = 76f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
-        val u = userName.ifBlank { "You" }
-        val namesText = if (partnerName.isNotBlank()) "$u  &  $partnerName" else u
-        while (namePaint.measureText(namesText) > CARD_W - 160f && namePaint.textSize > 42f) {
-            namePaint.textSize = namePaint.textSize - 4f
-        }
-        canvas.drawText(namesText, CARD_W / 2f, 440f, namePaint)
-
-        drawScoreRing(canvas, CARD_W / 2f, 960f, 300f, pct)
-
-        val (verdict, accent) = when {
-            pct >= 90 -> "A match written in the stars" to CYAN
-            pct >= 75 -> "Strong cosmic alignment" to CYAN
-            pct >= 60 -> "A promising connection" to GOLD
-            pct >= 45 -> "Worth the cosmic effort" to GOLD
-            else -> "Karmic lessons ahead" to MUTED
-        }
-        val verdictPaint = Paint().apply {
-            color = Color.parseColor(accent)
-            textSize = 62f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
-        canvas.drawText(verdict, CARD_W / 2f, 1440f, verdictPaint)
-
-        val subPaint = Paint().apply {
-            color = Color.parseColor(MUTED)
-            textSize = 44f
-            textAlign = Paint.Align.CENTER
-            isAntiAlias = true
-        }
-        canvas.drawText("Compatibility score from your birth charts", CARD_W / 2f, 1520f, subPaint)
-
-        drawCardFooter(canvas, cardInvitation(CARD_MATCH))
-        shareBitmap(context, bitmap, CARD_MATCH, "My Cosmic Match", "Share Cosmic Match")
-    }
 
     /**
-     * Draws a circular avatar badge with a celestial gold border directly onto the card canvas.
-     */
-    private fun drawUserAvatarCircle(
-        canvas: Canvas,
-        context: Context,
-        avatarId: String?,
-        cx: Float,
-        cy: Float,
-        radius: Float,
-        borderColor: Int = Color.parseColor(GOLD),
-        borderWidth: Float = 4f,
-    ) {
-        try {
-            val resId = com.orbitara.astrology.data.AvatarCatalog.getDrawableRes(avatarId)
-            val drawable = androidx.core.content.ContextCompat.getDrawable(context, resId) ?: return
-            val size = (radius * 2).toInt().coerceAtLeast(1)
-            val srcBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            val srcCanvas = Canvas(srcBitmap)
-            drawable.setBounds(0, 0, size, size)
-            drawable.draw(srcCanvas)
-
-            val avatarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                isFilterBitmap = true
-                shader = android.graphics.BitmapShader(
-                    srcBitmap,
-                    android.graphics.Shader.TileMode.CLAMP,
-                    android.graphics.Shader.TileMode.CLAMP
-                )
-            }
-            canvas.save()
-            canvas.translate(cx - radius, cy - radius)
-            canvas.drawCircle(radius, radius, radius, avatarPaint)
-            canvas.restore()
-
-            val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = borderColor
-                style = Paint.Style.STROKE
-                strokeWidth = borderWidth
-            }
-            canvas.drawCircle(cx, cy, radius + borderWidth / 2f, ringPaint)
-        } catch (_: Throwable) {
-            // Gracefully ignore if avatar asset cannot be decoded
-        }
-    }
-
-    /**
-     * Renders the user's natal chart as a 1080x1920 story card and opens the share sheet.
+     * Renders the user's natal chart as a story card and opens the share sheet.
      *
      * The wheel is drawn directly with [Canvas] rather than captured from the on-screen
      * Composable: capture would inherit the phone's aspect ratio and theme scaling, and a
@@ -234,90 +138,46 @@ object ShareUtils {
      *
      * @param style "cosmic" draws the circular zodiac wheel, "vedic" draws the North Indian square.
      */
+    @Suppress("UNUSED_PARAMETER")
     fun shareNatalChart(
         context: Context,
         userName: String,
         chart: com.orbitara.astrology.data.NatalChartData,
         style: String = "cosmic",
         avatarId: String? = null,
-    ) {
-        val bitmap = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        drawCardBackground(canvas)
-
-        val resolvedAvatarId = avatarId ?: com.orbitara.astrology.data.UserManager.loadProfile(context)?.avatarId
-        drawUserAvatarCircle(canvas, context, resolvedAvatarId, CARD_W / 2f, 150f, 52f)
-
-        val titlePaint = Paint().apply {
-            color = Color.parseColor(GOLD)
-            textSize = 64f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
-        canvas.drawText("MY NATAL CHART", CARD_W / 2f, 255f, titlePaint)
-
-        val namePaint = Paint().apply {
-            color = Color.WHITE
-            textSize = 48f
-            textAlign = Paint.Align.CENTER
-            isAntiAlias = true
-        }
-        val displayName = userName.ifBlank { "Explorer" }
-        canvas.drawText(displayName, CARD_W / 2f, 325f, namePaint)
-
-        val centerY = 900f
-        val radius = 400f
+    ) = renderAndShare(context, CARD_NATAL, "My birth chart, cast on Orbitara.", "Share your chart") {
         // The wheel and its big three read the same zodiac as the app's wheel.
         val shown = if (style == "vedic") chart else chart.westernView(
             runCatching { com.orbitara.astrology.data.UserManager.loadProfile(context)?.birthDateOrNull() }.getOrNull()
         )
-        if (style == "vedic") {
-            drawVedicSquare(canvas, chart, CARD_W / 2f, centerY, radius)
-        } else {
-            val layout = NatalWheelRenderer.layout(shown, CARD_W / 2f, centerY, radius / 1.12f)
-            NatalWheelRenderer.draw(canvas, layout, NatalWheelRenderer.Colors.dark())
-        }
-
-        // The big three — the part people actually screenshot.
-        val bigThree = listOf(
-            "☉ Sun" to shown.sunSign,
-            "☽ Moon" to shown.moonSign,
-            "↑ Rising" to shown.ascendant,
+        ShareCards.natal(
+            context = context,
+            name = userName,
+            drawChart = { canvas, cx, cy, r ->
+                if (style == "vedic") {
+                    drawVedicSquare(canvas, chart, cx, cy, r * 0.92f)
+                } else {
+                    val layout = NatalWheelRenderer.layout(shown, cx, cy, r / 1.08f)
+                    NatalWheelRenderer.draw(canvas, layout, NatalWheelRenderer.Colors.dark())
+                }
+            },
+            sun = shown.sunSign,
+            moon = shown.moonSign,
+            rising = shown.ascendant,
+            label = if (style == "vedic") "Vedic chart" else "Birth chart",
         )
-        val labelPaint = Paint().apply {
-            color = Color.parseColor(MUTED)
-            textSize = 40f
-            textAlign = Paint.Align.CENTER
-            isAntiAlias = true
-        }
-        val valuePaint = Paint().apply {
-            color = Color.parseColor(CYAN)
-            textSize = 54f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
-        bigThree.forEachIndexed { index, (label, value) ->
-            val x = CARD_W * (index + 0.5f) / 3f
-            canvas.drawText(label, x, 1500f, labelPaint)
-            canvas.drawText(value, x, 1570f, valuePaint)
-        }
-
-        drawCardFooter(canvas, cardInvitation(CARD_NATAL))
-        shareBitmap(context, bitmap, CARD_NATAL, "My Orbitara natal chart", "Share Natal Chart")
     }
 
     /**
      * Renders a reading (daily horoscope, oracle answer, insight) as a story card.
-     * Long bodies are word-wrapped and truncated so the card never overflows.
      *
      * @param provenance the placements the reading was drawn from, already flattened to
      *   short display strings. When non-empty the card prints them as a receipt beneath
-     *   the body — see the note on [drawProvenanceBlock] for why this matters more than
-     *   it looks. Passed as plain strings rather than a `ReadingBasis` so this file stays
-     *   free of a dependency on the viewmodel layer.
+     *   the body. This is the whole reason the reading card is worth sharing: every other
+     *   astrology app's share is an unverifiable quotation, and a card that names the
+     *   placement behind the words carries its own evidence (BRAND.md §8).
      */
+    @Suppress("UNUSED_PARAMETER")
     fun shareReading(
         context: Context,
         title: String,
@@ -325,128 +185,41 @@ object ShareUtils {
         userName: String = "",
         provenance: List<String> = emptyList(),
         avatarId: String? = null,
-    ) {
-        val bitmap = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        drawCardBackground(canvas)
-
-        val resolvedAvatarId = avatarId ?: com.orbitara.astrology.data.UserManager.loadProfile(context)?.avatarId
-        drawUserAvatarCircle(canvas, context, resolvedAvatarId, CARD_W / 2f, 150f, 50f)
-
-        val titlePaint = Paint().apply {
-            color = Color.parseColor(GOLD)
-            textSize = 62f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
-        var y = 250f
-        wrapText(title.uppercase(), titlePaint, CARD_W - 160f).take(3).forEach {
-            canvas.drawText(it, CARD_W / 2f, y, titlePaint)
-            y += 76f
-        }
-
-        if (userName.isNotBlank()) {
-            val namePaint = Paint().apply {
-                color = Color.parseColor(CYAN)
-                textSize = 42f
-                textAlign = Paint.Align.CENTER
-                isAntiAlias = true
-            }
-            y += 16f
-            canvas.drawText("for $userName", CARD_W / 2f, y, namePaint)
-            y += 72f
-        }
-
-        // Divider keeps the eye moving from headline to body.
-        val rulePaint = Paint().apply {
-            color = Color.parseColor(GOLD)
-            strokeWidth = 3f
-            isAntiAlias = true
-        }
-        y += 32f
-        canvas.drawLine(CARD_W / 2f - 90f, y, CARD_W / 2f + 90f, y, rulePaint)
-        y += 90f
-
-        val bodyPaint = Paint().apply {
-            color = Color.WHITE
-            textSize = 48f
-            textAlign = Paint.Align.CENTER
-            isAntiAlias = true
-        }
-        // The receipt claims the bottom band of the card when there is one, so the body
-        // has to yield the space rather than be overdrawn.
-        val receipt = provenance.filter { it.isNotBlank() }.take(PROVENANCE_MAX_LINES)
-        val bodyFloor = if (receipt.isEmpty()) 1620f else PROVENANCE_RULE_Y - 40f
-        val maxLines = ((bodyFloor - y) / 68f).toInt().coerceAtLeast(1)
-        val lines = wrapText(body.trim(), bodyPaint, CARD_W - 140f)
-        lines.take(maxLines).forEachIndexed { index, line ->
-            val text = if (index == maxLines - 1 && lines.size > maxLines) "$line…" else line
-            canvas.drawText(text, CARD_W / 2f, y, bodyPaint)
-            y += 68f
-        }
-
-        if (receipt.isNotEmpty()) drawProvenanceBlock(canvas, receipt)
-
-        drawCardFooter(canvas, cardInvitation(CARD_READING))
-        shareBitmap(context, bitmap, CARD_READING, title, "Share Reading")
+    ) = renderAndShare(context, CARD_READING, title.ifBlank { "My reading" }, "Share your reading") {
+        ShareCards.reading(
+            context = context,
+            eyebrow = title,
+            body = body,
+            forName = userName,
+            provenance = provenance,
+        )
     }
 
     /** Streak card — social proof that doubles as a retention nudge. */
+    @Suppress("UNUSED_PARAMETER")
     fun shareStreak(
         context: Context,
         userName: String,
         currentStreak: Int,
         longestStreak: Int,
         avatarId: String? = null,
+    ) = renderAndShare(
+        context, CARD_STREAK,
+        if (currentStreak == 1) "Day one with my chart." else "$currentStreak days in a row with my chart.",
+        "Share your streak",
     ) {
-        val bitmap = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        drawCardBackground(canvas)
+        ShareCards.streak(context, userName, currentStreak, longestStreak)
+    }
 
-        val resolvedAvatarId = avatarId ?: com.orbitara.astrology.data.UserManager.loadProfile(context)?.avatarId
-        drawUserAvatarCircle(canvas, context, resolvedAvatarId, CARD_W / 2f, 150f, 52f)
-
-        val titlePaint = Paint().apply {
-            color = Color.parseColor(GOLD)
-            textSize = 66f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
-        canvas.drawText("COSMIC STREAK", CARD_W / 2f, 255f, titlePaint)
-
-        drawEmber(canvas, CARD_W / 2f, 400f, 200f)
-
-        val bigPaint = Paint().apply {
-            color = Color.parseColor("#FF9F0A")
-            textSize = 300f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
-        canvas.drawText("$currentStreak", CARD_W / 2f, 950f, bigPaint)
-
-        val unitPaint = Paint().apply {
-            color = Color.WHITE
-            textSize = 60f
-            textAlign = Paint.Align.CENTER
-            isAntiAlias = true
-        }
-        canvas.drawText(if (currentStreak == 1) "DAY IN A ROW" else "DAYS IN A ROW", CARD_W / 2f, 1050f, unitPaint)
-
-        val subPaint = Paint().apply {
-            color = Color.parseColor(MUTED)
-            textSize = 44f
-            textAlign = Paint.Align.CENTER
-            isAntiAlias = true
-        }
-        val who = userName.ifBlank { "I" }
-        canvas.drawText("$who kept the cosmos close", CARD_W / 2f, 1200f, subPaint)
-        canvas.drawText("Personal best: $longestStreak days", CARD_W / 2f, 1280f, subPaint)
-
-        drawCardFooter(canvas, cardInvitation(CARD_STREAK))
-        shareBitmap(context, bitmap, CARD_STREAK, "$currentStreak day cosmic streak", "Share Streak")
+    /** The daily epigram as a card. It used to leave as plain text with a dead domain on it. */
+    fun shareReflection(
+        context: Context,
+        quote: String,
+        focus: String,
+        action: String,
+        dateLabel: String = "",
+    ) = renderAndShare(context, CARD_REFLECTION, "Today's reflection, from Orbitara.", "Share reflection") {
+        ShareCards.reflection(context, quote, focus, action, dateLabel)
     }
 
     /**
@@ -490,115 +263,6 @@ object ShareUtils {
     }
 
     // ── Drawing helpers ──────────────────────────────────────────────────────
-
-    /**
-     * Hero compatibility dial for the match card. A soft radial glow sits behind a
-     * muted full-circle track; a gradient arc sweeps [percent] of the ring from the
-     * top; the score reads in the centre. Fully vector, so it stays crisp at 1080px.
-     */
-    private fun drawScoreRing(canvas: Canvas, cx: Float, cy: Float, radius: Float, percent: Int) {
-        val glowPaint = Paint().apply {
-            isAntiAlias = true
-            shader = android.graphics.RadialGradient(
-                cx, cy, radius * 1.5f,
-                intArrayOf(Color.parseColor("#3366FCF1"), Color.TRANSPARENT),
-                floatArrayOf(0f, 1f),
-                android.graphics.Shader.TileMode.CLAMP,
-            )
-        }
-        canvas.drawCircle(cx, cy, radius * 1.5f, glowPaint)
-
-        val stroke = 26f
-        val box = android.graphics.RectF(cx - radius, cy - radius, cx + radius, cy + radius)
-
-        val trackPaint = Paint().apply {
-            style = Paint.Style.STROKE
-            strokeWidth = stroke
-            color = Color.parseColor(MUTED)
-            alpha = 55
-            isAntiAlias = true
-        }
-        canvas.drawCircle(cx, cy, radius, trackPaint)
-
-        val arcPaint = Paint().apply {
-            style = Paint.Style.STROKE
-            strokeWidth = stroke
-            strokeCap = Paint.Cap.ROUND
-            isAntiAlias = true
-            shader = android.graphics.SweepGradient(
-                cx, cy,
-                intArrayOf(Color.parseColor(GOLD), Color.parseColor(CYAN), Color.parseColor(GOLD)),
-                floatArrayOf(0f, 0.5f, 1f),
-            )
-        }
-        canvas.drawArc(box, -90f, 360f * (percent / 100f), false, arcPaint)
-
-        val scorePaint = Paint().apply {
-            color = Color.WHITE
-            textSize = if (percent >= 100) 150f else 185f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
-        canvas.drawText("$percent%", cx, cy + 50f, scorePaint)
-
-        val labelPaint = Paint().apply {
-            color = Color.parseColor(MUTED)
-            textSize = 42f
-            textAlign = Paint.Align.CENTER
-            isAntiAlias = true
-            letterSpacing = 0.3f
-        }
-        canvas.drawText("COSMIC MATCH", cx, cy + 145f, labelPaint)
-    }
-
-    /**
-     * Vector ember for the streak card, drawn instead of the flame emoji.
-     *
-     * The emoji renders in the platform's own colour glyph set: it cannot be tinted to
-     * the card's gold/amber palette, it changes shape across OEM font packs, and it
-     * reads as clip art beside the vector wheel on the natal card. This is the Canvas
-     * twin of the EmberMark composable used in-app.
-     *
-     * @param cx horizontal centre
-     * @param topY y of the flame tip
-     * @param height overall flame height
-     */
-    private fun drawEmber(canvas: Canvas, cx: Float, topY: Float, height: Float) {
-        val halfW = height * 0.34f
-        val bottomY = topY + height
-
-        val outer = android.graphics.Path().apply {
-            moveTo(cx, topY)
-            cubicTo(cx + halfW, topY + height * 0.34f, cx + halfW * 0.86f, topY + height * 0.72f, cx, bottomY)
-            cubicTo(cx - halfW * 0.86f, topY + height * 0.72f, cx - halfW, topY + height * 0.34f, cx, topY)
-            close()
-        }
-        val outerPaint = Paint().apply {
-            isAntiAlias = true
-            shader = android.graphics.LinearGradient(
-                cx, topY, cx, bottomY,
-                Color.parseColor("#FFD60A"), Color.parseColor("#FF6B2C"),
-                android.graphics.Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawPath(outer, outerPaint)
-
-        val coreTop = topY + height * 0.36f
-        val coreHalfW = halfW * 0.46f
-        val core = android.graphics.Path().apply {
-            moveTo(cx, coreTop)
-            cubicTo(cx + coreHalfW, coreTop + height * 0.24f, cx + coreHalfW * 0.8f, bottomY - height * 0.06f, cx, bottomY - height * 0.02f)
-            cubicTo(cx - coreHalfW * 0.8f, bottomY - height * 0.06f, cx - coreHalfW, coreTop + height * 0.24f, cx, coreTop)
-            close()
-        }
-        val corePaint = Paint().apply {
-            isAntiAlias = true
-            color = Color.parseColor("#FFF3C4")
-            alpha = 190
-        }
-        canvas.drawPath(core, corePaint)
-    }
 
     private val RASHI_SYMBOLS = listOf(
         "♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"
@@ -1004,138 +668,58 @@ object ShareUtils {
         }
     }
 
-    // Vertical budget for the receipt band, between the body text and the brand footer
-    // at y=1760. Fixed rather than computed so the body's line allowance can be derived
-    // from it without a two-pass layout.
-    private const val PROVENANCE_MAX_LINES = 3
-    private const val PROVENANCE_RULE_Y = 1450f
+    /**
+     * Renders off the main thread, then hands the card to the share sheet.
+     *
+     * A 1080x1920 card with grain and blur takes long enough to draw that doing it inside the
+     * tap handler visibly hitches the button press. Failure is swallowed into a toast rather
+     * than a crash: a share is never worth losing the screen over.
+     */
+    private fun renderAndShare(
+        context: Context,
+        cardType: String,
+        title: String,
+        chooserTitle: String,
+        render: () -> Bitmap,
+    ) {
+        shareScope.launch {
+            val file = runCatching {
+                withContext(Dispatchers.Default) {
+                    val bitmap = render()
+                    writeCard(context, bitmap, cardType).also { bitmap.recycle() }
+                }
+            }.getOrNull()
+            if (file == null) {
+                android.widget.Toast.makeText(context, "Couldn't prepare the card. Please try again.", android.widget.Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            runCatching { shareFile(context, file, cardType, title, chooserTitle) }
+        }
+    }
+
+    private val shareScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /**
-     * Prints the placements a reading was drawn from, beneath the reading.
-     *
-     * This is the whole reason the reading card is worth sharing. Every other astrology
-     * app's share is a quotation — pretty, and completely unverifiable, so a skeptical
-     * recipient has no reason to treat it as anything but a horoscope. A card that names
-     * the placement behind the words is the only share in this category that carries its
-     * own evidence, which makes it an argument for the product rather than a decoration.
-     * It is also the cheapest possible distribution of the position (see BRAND.md §8).
-     *
-     * Lines are truncated rather than wrapped: the band has a fixed height, and a wrapped
-     * receipt would either overflow into the footer or silently drop the last placement.
+     * A fresh file name per share. Reusing `match_card.png` let WhatsApp and some launchers
+     * serve their cached thumbnail of the previous card for the new one.
      */
-    private fun drawProvenanceBlock(canvas: Canvas, lines: List<String>) {
-        val rulePaint = Paint().apply {
-            color = Color.parseColor(GOLD)
-            strokeWidth = 2f
-            alpha = 120
-            isAntiAlias = true
+    private fun writeCard(context: Context, bitmap: Bitmap, cardType: String): File {
+        val dir = File(context.cacheDir, "images").apply { mkdirs() }
+        dir.listFiles()?.filter { it.name.startsWith("card_") }?.forEach { it.delete() }
+        val file = File(dir, "card_${cardType}_${System.currentTimeMillis()}.png")
+        FileOutputStream(file).use { stream ->
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream))
         }
-        canvas.drawLine(140f, PROVENANCE_RULE_Y, CARD_W - 140f, PROVENANCE_RULE_Y, rulePaint)
-
-        val eyebrowPaint = Paint().apply {
-            color = Color.parseColor(GOLD)
-            textSize = 34f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-            letterSpacing = 0.24f
-        }
-        canvas.drawText("WHY THIS READING", CARD_W / 2f, PROVENANCE_RULE_Y + 62f, eyebrowPaint)
-
-        val linePaint = Paint().apply {
-            color = Color.parseColor(MUTED)
-            textSize = 38f
-            textAlign = Paint.Align.CENTER
-            isAntiAlias = true
-        }
-        var y = PROVENANCE_RULE_Y + 130f
-        lines.take(PROVENANCE_MAX_LINES).forEach { line ->
-            canvas.drawText(ellipsize(line, linePaint, CARD_W - 160f), CARD_W / 2f, y, linePaint)
-            y += 52f
-        }
+        return file
     }
 
-    /** Trims to fit a measured width, appending an ellipsis only when text was dropped. */
-    private fun ellipsize(text: String, paint: Paint, maxWidth: Float): String {
-        if (paint.measureText(text) <= maxWidth) return text
-        var end = text.length
-        while (end > 1 && paint.measureText(text.substring(0, end) + "…") > maxWidth) end--
-        return text.substring(0, end).trimEnd() + "…"
-    }
-
-    private fun drawCardBackground(canvas: Canvas) {
-        val bgPaint = Paint().apply { color = Color.parseColor(BG_DARK) }
-        canvas.drawRect(0f, 0f, CARD_W.toFloat(), CARD_H.toFloat(), bgPaint)
-
-        // Deterministic starfield: a seeded generator keeps the card reproducible
-        // so the same chart always shares the same image.
-        val rng = java.util.Random(42L)
-        val starPaint = Paint().apply {
-            color = Color.WHITE
-            isAntiAlias = true
-        }
-        repeat(140) {
-            val x = rng.nextFloat() * CARD_W
-            val y = rng.nextFloat() * CARD_H
-            val r = 1.5f + rng.nextFloat() * 2.5f
-            starPaint.alpha = 40 + rng.nextInt(140)
-            canvas.drawCircle(x, y, r, starPaint)
-        }
-    }
-
-    private fun drawCardFooter(canvas: Canvas, tagline: String) {
-        val brandPaint = Paint().apply {
-            color = Color.parseColor(GOLD)
-            textSize = 52f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-            letterSpacing = 0.18f
-        }
-        canvas.drawText("ORBITARA", CARD_W / 2f, 1760f, brandPaint)
-
-        val taglinePaint = Paint().apply {
-            color = Color.parseColor(MUTED)
-            textSize = 40f
-            textAlign = Paint.Align.CENTER
-            isAntiAlias = true
-        }
-        canvas.drawText(tagline, CARD_W / 2f, 1830f, taglinePaint)
-    }
-
-    /** Greedy word wrap against a measured width. */
-    private fun wrapText(text: String, paint: Paint, maxWidth: Float): List<String> {
-        val lines = mutableListOf<String>()
-        text.split("\n").forEach { paragraph ->
-            var current = StringBuilder()
-            paragraph.split(" ").filter { it.isNotBlank() }.forEach { word ->
-                val candidate = if (current.isEmpty()) word else "$current $word"
-                if (paint.measureText(candidate) <= maxWidth) {
-                    current = StringBuilder(candidate)
-                } else {
-                    if (current.isNotEmpty()) lines.add(current.toString())
-                    current = StringBuilder(word)
-                }
-            }
-            if (current.isNotEmpty()) lines.add(current.toString())
-        }
-        return lines
-    }
-
-    private fun shareBitmap(
+    private fun shareFile(
         context: Context,
-        bitmap: Bitmap,
+        file: File,
         cardType: String,
         title: String,
         chooserTitle: String,
     ) {
-        val cachePath = File(context.cacheDir, "images")
-        cachePath.mkdirs()
-        val file = File(cachePath, "$cardType.png")
-        FileOutputStream(file).use { stream ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
-        }
-
         // The card is the reason someone stops scrolling; the link is the reason it earns
         // anything. Without it a recipient has to recognise the wordmark in the corner and
         // go searching, which almost nobody does — and the install that does happen arrives
@@ -1164,6 +748,9 @@ object ShareUtils {
             putExtra(Intent.EXTRA_TITLE, title)
             putExtra(Intent.EXTRA_SUBJECT, title)
             putExtra(Intent.EXTRA_TEXT, message)
+            // ClipData is what makes the Android 10+ sharesheet show the card itself as the
+            // preview instead of a generic file icon.
+            clipData = android.content.ClipData.newRawUri(title, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         // Logged on intent creation, not on delivery: Android gives no callback for what

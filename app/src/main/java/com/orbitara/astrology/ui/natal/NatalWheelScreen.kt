@@ -117,6 +117,7 @@ fun NatalWheelScreen(
     val c = rememberTodayColors()
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     // The rows below point at a body on the wheel. The North Indian chart has no planet
     // selection of its own, so switch to the wheel and bring it into view.
@@ -165,6 +166,26 @@ fun NatalWheelScreen(
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 if (chartData != null) {
+                    // The big three on a story card is the most reposted thing in this
+                    // category; it had a renderer and no button.
+                    IconButton(
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Medium)
+                            com.orbitara.astrology.utils.ShareUtils.shareNatalChart(
+                                context = context,
+                                userName = userProfile.name,
+                                chart = chartData,
+                            )
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = OrbitaraIcons.Share,
+                            contentDescription = "Share your chart",
+                            tint = c.inkSecondary,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
                     IconButton(
                         onClick = {
                             haptic.play(HapticFeedbackType.Selection)

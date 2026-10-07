@@ -1,6 +1,5 @@
 package com.orbitara.astrology.ui.components
 
-import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -214,13 +213,12 @@ fun DailyEpigramCard(
                     )
                     .clickable {
                         haptic.play(HapticFeedbackType.Selection)
-                        val shareBody = "“${epigram.quote}”\n\nFocus: ${epigram.focusArea}\nGrounding: ${epigram.groundingAction}\n\n— Daily Orbitara Reflection\nhttps://orbitara.com"
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "Daily Orbitara Reflection")
-                            putExtra(Intent.EXTRA_TEXT, shareBody)
-                        }
-                        context.startActivity(Intent.createChooser(intent, "Share Daily Reflection"))
+                        com.orbitara.astrology.utils.ShareUtils.shareReflection(
+                            context = context,
+                            quote = epigram.quote,
+                            focus = epigram.focusArea,
+                            action = epigram.groundingAction,
+                        )
                     }
                     .padding(vertical = 12.dp, horizontal = 16.dp),
                 horizontalArrangement = Arrangement.Center,
