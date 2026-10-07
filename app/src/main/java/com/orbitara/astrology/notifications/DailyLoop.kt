@@ -363,9 +363,10 @@ object DailyLoop {
             if (!at.isAfter(now) || pi == null) continue
             val ms = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             try {
-                val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
-                if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
-                else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
+                // Inexact on purpose: the app holds no exact-alarm permission (Play policy,
+                // v2.2.2). A few minutes' drift is fine for a daily nudge; the beat times
+                // are already jittered.
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
             } catch (e: Exception) {
                 runCatching { am.set(AlarmManager.RTC_WAKEUP, ms, pi) }
             }
