@@ -207,24 +207,18 @@ object DailyNotificationManager {
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(
+                alarmManager.setAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
                     triggerEpochMs,
                     pendingIntent
                 )
             } else {
-                alarmManager.setExact(
+                alarmManager.set(
                     AlarmManager.RTC_WAKEUP,
                     triggerEpochMs,
                     pendingIntent
                 )
             }
-        } catch (e: SecurityException) {
-            alarmManager.set(
-                AlarmManager.RTC_WAKEUP,
-                triggerEpochMs,
-                pendingIntent
-            )
         } catch (e: Exception) {
             // Best effort
         }
@@ -314,24 +308,18 @@ object DailyNotificationManager {
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(
+                alarmManager.setAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
                     triggerEpochMs,
                     pendingIntent
                 )
             } else {
-                alarmManager.setExact(
+                alarmManager.set(
                     AlarmManager.RTC_WAKEUP,
                     triggerEpochMs,
                     pendingIntent
                 )
             }
-        } catch (e: SecurityException) {
-            alarmManager.set(
-                AlarmManager.RTC_WAKEUP,
-                triggerEpochMs,
-                pendingIntent
-            )
         } catch (e: Exception) {
             Log.w("DailyNotificationManager", "Failed to schedule slot $type: ${e.message}")
         }
