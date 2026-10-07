@@ -44,6 +44,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -110,52 +111,58 @@ private fun lookOf(topic: Topic): TopicLook = when (topic) {
     Topic.FAMILY -> TopicLook(SkyPlate.CANCER, "Home, parents, the people you came from")
 }
 
-@OptIn(ExperimentalAnimationApi::class)
+/**
+ * "Where should we begin?" as an iOS sheet.
+ *
+ * It used to be a card floating above the composer at a fixed offset, without scrolling. With
+ * the header, the topic doors, four questions and the buttons it was taller than the space
+ * above the composer on most phones, so the last questions slid under the tab bar. A modal
+ * sheet is its own window: it covers the tab bar, scrolls, and drags down to dismiss.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun AskNotSurePopup(
     visible: Boolean,
     personName: String?,
     isPremium: Boolean,
     initialTopic: Topic?,
-    bottomPadding: Dp,
+    @Suppress("UNUSED_PARAMETER") bottomPadding: Dp,
     onDismiss: () -> Unit,
     onPick: (question: String, topic: Topic) -> Unit,
     onMore: (topic: Topic) -> Unit,
 ) {
-    val motion = LocalMotionPreferences.current
+    if (!visible) return
     val a = rememberAskPalette()
-    val scrimInteraction = remember { MutableInteractionSource() }
-
-    AnimatedVisibility(
-        visible = visible,
-        enter = if (motion.reduceMotion) EnterTransition.None else fadeIn(tween(220)),
-        exit = if (motion.reduceMotion) ExitTransition.None else fadeOut(tween(160)),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .blockTouchesBelow()
-                .background(a.canvas.copy(alpha = if (a.isDark) 0.72f else 0.6f))
-                .clickable(interactionSource = scrimInteraction, indication = null, onClick = onDismiss),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            BeginCard(
-                personName = personName,
-                isPremium = isPremium,
-                initialTopic = initialTopic,
-                onDismiss = onDismiss,
-                onPick = onPick,
-                onMore = onMore,
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = a.surfaceRaised,
+        scrimColor = Color.Black.copy(alpha = if (a.isDark) 0.55f else 0.32f),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = {
+            Box(
                 modifier = Modifier
-                    .animateEnterExit(
-                        enter = if (motion.reduceMotion) EnterTransition.None
-                        else slideInVertically(spring(dampingRatio = 0.86f, stiffness = 320f)) { it / 4 },
-                        exit = if (motion.reduceMotion) ExitTransition.None
-                        else slideOutVertically(tween(180)) { it / 6 },
-                    )
-                    .padding(start = 12.dp, end = 12.dp, bottom = bottomPadding),
+                    .padding(top = 10.dp, bottom = 4.dp)
+                    .width(36.dp)
+                    .height(5.dp)
+                    .clip(CircleShape)
+                    .background(a.inkMuted.copy(alpha = 0.4f)),
             )
-        }
+        },
+    ) {
+        BeginCard(
+            personName = personName,
+            isPremium = isPremium,
+            initialTopic = initialTopic,
+            onDismiss = onDismiss,
+            onPick = onPick,
+            onMore = onMore,
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 8.dp),
+        )
     }
 }
 
@@ -180,19 +187,10 @@ private fun BeginCard(
     val totalQuestions = remember(personName) {
         topics.sumOf { AskQuestionBank.questions(it, personName).size }
     }
-    val cardInteraction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(30.dp)
     val locked = selected.isPro && !isPremium
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .widthIn(max = 560.dp)
-            .clip(shape)
-            .background(a.surfaceRaised)
-            .border(0.8.dp, a.hairline, shape)
-            .clickable(interactionSource = cardInteraction, indication = null) { }
-            .padding(top = 20.dp, bottom = 14.dp),
+        modifier = modifier.padding(top = 6.dp, bottom = 14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 22.dp, end = 10.dp),
@@ -210,14 +208,27 @@ private fun BeginCard(
             CloseButton(onClick = onDismiss)
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(18.dp))
         TopicDoors(
             topics = topics,
             selected = selected,
             isPremium = isPremium,
             onSelect = { selected = it },
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(14.dp))
+        AnimatedContent(
+            targetState = selected,
+            transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) },
+            label = "topic_tagline",
+        ) { topic ->
+            Text(
+                text = lookOf(topic).tagline,
+                style = AskSans.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                color = a.inkSecondary,
+                modifier = Modifier.padding(horizontal = 22.dp),
+            )
+        }
+        Spacer(Modifier.height(4.dp))
 
         AnimatedContent(
             targetState = Triple(selected, questions, locked),
@@ -313,14 +324,14 @@ private fun TopicDoors(
             }
             Box(
                 modifier = Modifier
-                    .width(112.dp)
-                    .height(128.dp)
+                    .width(96.dp)
+                    .height(78.dp)
                     .graphicsLayer {
-                        translationY = -lift.value * 3.dp.toPx()
+                        translationY = -lift.value * 2.dp.toPx()
                     }
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(if (isSelected) a.goldSoft else a.surface)
-                    .border(if (isSelected) 1.2.dp else 0.8.dp, edge, RoundedCornerShape(20.dp))
+                    .border(if (isSelected) 1.4.dp else 0.8.dp, edge, RoundedCornerShape(18.dp))
                     .pressable(haptic = HapticFeedbackType.Selection) { onSelect(topic) },
             ) {
                 Image(
@@ -329,32 +340,23 @@ private fun TopicDoors(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = if (isSelected) 0.42f else 0.22f },
+                        .graphicsLayer { alpha = if (isSelected) 0.45f else 0.2f },
                 )
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(12.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = topic.label,
-                            style = AskSerif.copy(fontSize = 19.sp, fontWeight = FontWeight.Medium),
-                            color = a.ink,
-                        )
-                        if (topic.isPro && !isPremium) {
-                            Spacer(Modifier.width(4.dp))
-                            Text(text = "PRO", style = OrbitaraEyebrow.copy(fontSize = 8.sp), color = a.gold)
-                        }
-                    }
+                if (topic.isPro && !isPremium) {
                     Text(
-                        text = look.tagline,
-                        style = AskSans.copy(fontSize = 10.5.sp, lineHeight = 13.sp),
-                        color = a.inkSecondary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        text = "PRO",
+                        style = OrbitaraEyebrow.copy(fontSize = 8.sp),
+                        color = a.gold,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 10.dp),
                     )
                 }
+                Text(
+                    text = topic.label,
+                    style = AskSerif.copy(fontSize = 18.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+                    color = a.ink,
+                    maxLines = 1,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 10.dp),
+                )
             }
         }
     }

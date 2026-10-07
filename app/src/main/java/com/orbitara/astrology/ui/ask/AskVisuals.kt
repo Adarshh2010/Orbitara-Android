@@ -710,179 +710,83 @@ private fun ActionChip(label: String, icon: @Composable () -> Unit, onClick: () 
     }
 }
 
-// ───────────────────────────────────────────────────────────────────────────── receipt
-
-/**
- * "Why Orbitara said this": the placements and dates the reading actually used. Collapsed, it
- * is one line with the evidence titles as small tags, so the proof is visible without opening.
- */
-@Composable
-internal fun AskReadingReceipt(
-    basis: ReadingBasis,
-    onShareBasis: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val a = rememberAskPalette()
-    var expanded by remember { mutableStateOf(false) }
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(a.surface)
-            .border(0.8.dp, a.hairline, RoundedCornerShape(18.dp)),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .pressable(haptic = HapticFeedbackType.Selection) { expanded = !expanded }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (basis.personalised) "WHY ORBITARA SAID THIS" else "WHAT THIS IS BASED ON",
-                    style = OrbitaraEyebrow.copy(fontSize = 9.5.sp),
-                    color = a.gold,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = basis.label,
-                    style = AskSans.copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp),
-                    color = a.ink,
-                )
-            }
-            Icon(
-                imageVector = if (expanded) OrbitaraIcons.ChevronUp else OrbitaraIcons.ChevronDown,
-                contentDescription = if (expanded) "Hide the chart facts" else "Show the chart facts",
-                tint = a.inkMuted,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        if (!expanded && basis.evidence.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                basis.evidence.forEach { ev ->
-                    Text(
-                        text = ev.title,
-                        style = AskSans.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
-                        color = a.inkSecondary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(a.goldSoft)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
-                }
-            }
-        }
-        AnimatedVisibility(visible = expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Column(modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
-                basis.evidence.forEachIndexed { i, ev ->
-                    if (i > 0) Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.Top) {
-                        Text(
-                            text = (i + 1).toString().padStart(2, '0'),
-                            style = OrbitaraEyebrow.copy(fontSize = 10.sp),
-                            color = a.gold,
-                            modifier = Modifier.width(26.dp).padding(top = 3.dp),
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = ev.title, style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = a.ink)
-                            Text(text = ev.detail, style = AskSans.copy(fontSize = 13.sp, lineHeight = 18.sp), color = a.inkSecondary)
-                        }
-                    }
-                }
-                basis.limitation?.takeIf { it.isNotBlank() }?.let { lim ->
-                    Spacer(Modifier.height(12.dp))
-                    Text(text = lim, style = AskSans.copy(fontSize = 12.sp, lineHeight = 17.sp), color = if (basis.personalised) a.inkMuted else a.gold)
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = "Planet positions computed on your phone from published orbital elements.",
-                    style = AskSans.copy(fontSize = 11.sp, lineHeight = 15.sp),
-                    color = a.inkMuted,
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "Share these chart facts",
-                    style = AskSans.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
-                    color = a.gold,
-                    modifier = Modifier.pressable(haptic = HapticFeedbackType.Light) {
-                        val shareText = buildString {
-                            appendLine("Orbitara · the chart facts behind my reading")
-                            appendLine(basis.label)
-                            basis.evidence.forEach { appendLine("- ${it.title}: ${it.detail}") }
-                            basis.limitation?.takeIf { it.isNotBlank() }?.let { appendLine(it) }
-                            append("Computed from published orbital elements.")
-                        }
-                        onShareBasis(shareText)
-                    },
-                )
-            }
-        }
-    }
-}
-
 // ───────────────────────────────────────────────────────────────────────────── follow-ups
 
 /**
- * "Ask next": the doors out of a reading. Full-width cards, so a question can be as long as it
- * needs to be. They arrive one after another, which is what makes them feel offered, not listed.
+ * "Keep going": the doors out of a reading, as one grouped list.
+ *
+ * They were three separate bordered cards, each with its own arrow badge — heavier than the
+ * answer above them, so the eye landed on the suggestions instead of the reading. One quiet
+ * surface with inset hairlines reads as a continuation of the answer, the way iOS lists
+ * related actions under content. Rows arrive one after another, which is what makes them
+ * feel offered rather than listed.
  */
 @Composable
 internal fun AskFollowUpDeck(
     questions: List<String>,
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    eyebrow: String = "KEEP GOING",
+    indent: androidx.compose.ui.unit.Dp = 16.dp,
+    initialDelayMs: Long = 140L,
 ) {
     val a = rememberAskPalette()
     val motion = LocalMotionPreferences.current
-    Column(modifier = modifier.fillMaxWidth().padding(start = 16.dp)) {
-        Text(text = "ASK NEXT", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+    val shown = questions.filter { it.isNotBlank() }.take(3)
+    if (shown.isEmpty()) return
+    Column(modifier = modifier.fillMaxWidth().padding(start = indent)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OrbitMark(size = 12.dp, spinning = false, color = a.gold)
+            Spacer(Modifier.width(8.dp))
+            Text(text = eyebrow, style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+        }
         Spacer(Modifier.height(10.dp))
-        questions.forEachIndexed { index, q ->
-            val appear = remember(q) { Animatable(if (motion.reduceMotion) 1f else 0f) }
-            LaunchedEffect(q) {
-                delay(120L + index * 90L)
-                appear.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 300f))
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(a.surface)
+                .border(0.8.dp, a.hairline, RoundedCornerShape(20.dp)),
+        ) {
+            shown.forEachIndexed { index, q ->
+                val appear = remember(q) { Animatable(if (motion.reduceMotion) 1f else 0f) }
+                LaunchedEffect(q) {
+                    delay(initialDelayMs + index * 90L)
+                    appear.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 320f))
+                }
+                Column(
+                    modifier = Modifier.graphicsLayer {
                         alpha = appear.value.coerceIn(0f, 1f)
-                        translationX = (1f - appear.value) * 24.dp.toPx()
-                    }
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(a.surface)
-                    .border(0.8.dp, a.hairline, RoundedCornerShape(16.dp))
-                    .pressable(haptic = HapticFeedbackType.Light, scaleTo = 0.98f) { onPick(q) }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = q,
-                    style = AskSerif.copy(fontSize = 17.sp, lineHeight = 23.sp),
-                    color = a.ink,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(12.dp))
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(a.goldSoft),
-                    contentAlignment = Alignment.Center,
+                        translationY = (1f - appear.value) * 8.dp.toPx()
+                    },
                 ) {
-                    Icon(OrbitaraIcons.ArrowUpRight, contentDescription = null, tint = a.gold, modifier = Modifier.size(15.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pressable(haptic = HapticFeedbackType.Light, scaleTo = 0.985f) { onPick(q) }
+                            .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = q,
+                            style = AskSerif.copy(fontSize = 17.5.sp, lineHeight = 23.sp),
+                            color = a.ink,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Icon(OrbitaraIcons.ArrowUpRight, contentDescription = "Ask this", tint = a.gold, modifier = Modifier.size(16.dp))
+                    }
+                    if (index != shown.lastIndex) {
+                        Box(
+                            Modifier
+                                .padding(start = 16.dp)
+                                .fillMaxWidth()
+                                .height(0.8.dp)
+                                .background(a.hairline),
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 }

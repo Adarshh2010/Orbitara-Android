@@ -845,20 +845,6 @@ fun AskScreen(
                                             )
                                         },
                                     )
-                                    msg.readingBasis?.let { basis ->
-                                        Spacer(Modifier.height(12.dp))
-                                        AskReadingReceipt(
-                                            basis = basis,
-                                            onShareBasis = { shareText ->
-                                                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                                    type = "text/plain"
-                                                    putExtra(android.content.Intent.EXTRA_SUBJECT, "Orbitara reading")
-                                                    putExtra(android.content.Intent.EXTRA_TEXT, shareText)
-                                                }
-                                                context.startActivity(android.content.Intent.createChooser(intent, "Share chart facts"))
-                                            },
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -1308,53 +1294,20 @@ private fun AskEmptyHero(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Your chart is open. Ask about love, work, money or timing, or anything else on your mind: what to text back, what to decide, what to do next.",
+            text = "Ask about love, work, money or timing — or what to text back, what to decide, what to do next. Every answer is read from your own chart.",
             style = AskSans.copy(fontSize = 15.sp, lineHeight = 22.sp),
             color = a.inkSecondary,
         )
 
         if (openers.isNotEmpty()) {
             Spacer(Modifier.height(26.dp))
-            Text(text = "START HERE", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
-            Spacer(Modifier.height(10.dp))
-            openers.forEachIndexed { index, q ->
-                val itemAppear = remember(q) { Animatable(if (motion.reduceMotion) 1f else 0f) }
-                LaunchedEffect(q) {
-                    delay(260L + index * 110L)
-                    itemAppear.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 260f))
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer {
-                            alpha = itemAppear.value.coerceIn(0f, 1f)
-                            translationY = (1f - itemAppear.value) * 16.dp.toPx()
-                        }
-                        .pressable(haptic = HapticFeedbackType.Light, scaleTo = 0.98f) { onOpener(q) }
-                        .padding(vertical = 14.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Text(
-                        text = (index + 1).toString().padStart(2, '0'),
-                        style = OrbitaraEyebrow.copy(fontSize = 11.sp),
-                        color = a.gold,
-                        modifier = Modifier.width(34.dp).padding(top = 6.dp),
-                    )
-                    Text(
-                        text = q,
-                        style = AskSerif.copy(fontSize = 21.sp, lineHeight = 27.sp),
-                        color = a.ink,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(
-                        OrbitaraIcons.ArrowUpRight,
-                        contentDescription = null,
-                        tint = a.gold,
-                        modifier = Modifier.padding(start = 8.dp, top = 5.dp).size(16.dp),
-                    )
-                }
-                Box(Modifier.fillMaxWidth().height(0.8.dp).background(a.hairline))
-            }
+            AskFollowUpDeck(
+                questions = openers,
+                onPick = onOpener,
+                eyebrow = "START HERE",
+                indent = 0.dp,
+                initialDelayMs = 260L,
+            )
         }
 
         Spacer(Modifier.height(22.dp))
