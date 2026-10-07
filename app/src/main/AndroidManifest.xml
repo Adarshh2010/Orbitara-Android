@@ -34,7 +34,7 @@
 
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="***REMOVED_GOOGLE_API_KEY***" />
+            android:value="${MAPS_SDK_API_KEY}" />
 
         <!-- Let Android recreate the activity for configuration changes so locale, font scale,
              density, dark-mode and large-screen resources are applied correctly. Navigation and

@@ -47,6 +47,12 @@ val natalChartEntitlementIds =
     localProperties.getProperty("NATAL_CHART_ENTITLEMENT_ID") ?: "natal_chart"
 val backendUrl = localProperties.getProperty("BACKEND_URL") ?: "NO_BACKEND_URL"
 val backendApiKey = localProperties.getProperty("BACKEND_API_KEY") ?: "NO_API_KEY"
+// Client geocoding keys for birth-place search. Never committed: they used to be hardcoded in
+// GeoLocationProvider. Restrict each to this package + signing SHA-1 in its console.
+val googleMapsApiKey = localProperties.getProperty("GOOGLE_MAPS_API_KEY") ?: ""
+val geoapifyApiKey = localProperties.getProperty("GEOAPIFY_API_KEY") ?: ""
+// Maps SDK key for the birth-place map, injected into the manifest instead of committed in it.
+val mapsSdkApiKey = localProperties.getProperty("MAPS_SDK_API_KEY") ?: ""
 // Accounts that may open the hidden admin panel (5 taps on the Profile avatar) in release
 // builds. Comma-separated emails, kept in local.properties so it never enters git.
 val adminEmailsPlain = localProperties.getProperty("ADMIN_EMAILS") ?: ""
@@ -155,6 +161,7 @@ android {
         // blur to hide paid content is still readable on API 24-30 and must use an opaque
         // scrim instead. See the redaction work in the paywall surfaces.
         minSdk = 24
+        manifestPlaceholders["MAPS_SDK_API_KEY"] = mapsSdkApiKey
         targetSdk = 36
         versionCode = findProperty("versionCode")?.toString()?.toIntOrNull()
             ?: localProperties.getProperty("VERSION_CODE")?.toIntOrNull()
@@ -186,6 +193,8 @@ android {
             buildConfigField("String", "NATAL_CHART_ENTITLEMENT_ID", quoteBuildConfig(natalChartEntitlementIds))
             buildConfigField("String", "BACKEND_URL", quoteBuildConfig(backendUrl))
             buildConfigField("String", "BACKEND_API_KEY", quoteBuildConfig(backendApiKey))
+            buildConfigField("String", "GOOGLE_MAPS_API_KEY", quoteBuildConfig(googleMapsApiKey))
+            buildConfigField("String", "GEOAPIFY_API_KEY", quoteBuildConfig(geoapifyApiKey))
         }
         release {
             if (hasReleaseSigning) {
@@ -210,6 +219,8 @@ android {
             // transitional shared key is intentionally absent from the shipped APK.
             buildConfigField("String", "BACKEND_URL", quoteBuildConfig(backendUrl))
             buildConfigField("String", "BACKEND_API_KEY", quoteBuildConfig("NO_API_KEY"))
+            buildConfigField("String", "GOOGLE_MAPS_API_KEY", quoteBuildConfig(googleMapsApiKey))
+            buildConfigField("String", "GEOAPIFY_API_KEY", quoteBuildConfig(geoapifyApiKey))
             // Include native debug symbol table in the App Bundle so Play Console resolves native stacktraces
             ndk {
                 debugSymbolLevel = "SYMBOL_TABLE"

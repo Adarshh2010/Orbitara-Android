@@ -8,18 +8,9 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.util.Base64
 import android.util.Log
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
-import org.json.JSONObject
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 /**
  * Celestial Speech-to-Text Engine for Orbitara.
@@ -27,7 +18,8 @@ import java.util.concurrent.TimeUnit
  * Supports:
  * 1. Native on-device SpeechRecognizer with live RMS decibel streaming to power
  *    fluid celestial soundwave animations.
- * 2. Google Cloud Speech-to-Text v1 REST API (`speech.googleapis.com`) with fallback.
+ * (The Google Cloud Speech REST fallback was removed: it shipped a billable API key in the
+ * APK and had no callers. On-device recognition is the only path.)
  */
 class CosmicSpeechRecognizer(
     private val context: Context,
@@ -38,16 +30,6 @@ class CosmicSpeechRecognizer(
 ) {
     companion object {
         private const val TAG = "CosmicSpeechRecognizer"
-        const val GOOGLE_SPEECH_API_KEY = "***REMOVED_GOOGLE_API_KEY***"
-        private const val CLOUD_SPEECH_ENDPOINT =
-            "https://speech.googleapis.com/v1/speech:recognize?key=$GOOGLE_SPEECH_API_KEY"
-
-        private val httpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
-                .build()
-        }
     }
 
     private var speechRecognizer: SpeechRecognizer? = null
@@ -220,61 +202,6 @@ class CosmicSpeechRecognizer(
             } catch (e: Exception) {
                 Log.w(TAG, "Error cancelling speech recognizer", e)
             }
-        }
-    }
-
-    /**
-     * Direct call to Google Cloud Speech-to-Text v1 REST API.
-     * Can transcribe raw audio bytes (LINEAR16 or OGG_OPUS) directly with Google Cloud servers.
-     */
-    suspend fun transcribeWithGoogleCloud(
-        audioBytes: ByteArray,
-        encoding: String = "LINEAR16",
-        sampleRateHertz: Int = 16000,
-        languageCode: String = "en-US"
-    ): kotlin.Result<String> = withContext(Dispatchers.IO) {
-        try {
-            val base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP)
-
-            val jsonBody = JSONObject().apply {
-                put("config", JSONObject().apply {
-                    put("encoding", encoding)
-                    put("sampleRateHertz", sampleRateHertz)
-                    put("languageCode", languageCode)
-                    put("enableAutomaticPunctuation", true)
-                })
-                put("audio", JSONObject().apply {
-                    put("content", base64Audio)
-                })
-            }
-
-            val request = Request.Builder()
-                .url(CLOUD_SPEECH_ENDPOINT)
-                .post(jsonBody.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-                .build()
-
-            val response = httpClient.newCall(request).execute()
-            val responseBody = response.body?.string().orEmpty()
-
-            if (!response.isSuccessful) {
-                return@withContext kotlin.Result.failure<String>(Exception("Cloud Speech API error (${response.code}): $responseBody"))
-            }
-
-            val json = JSONObject(responseBody)
-            val results = json.optJSONArray("results")
-            if (results != null && results.length() > 0) {
-                val firstResult = results.getJSONObject(0)
-                val alternatives = firstResult.optJSONArray("alternatives")
-                if (alternatives != null && alternatives.length() > 0) {
-                    val transcript = alternatives.getJSONObject(0).optString("transcript")
-                    return@withContext kotlin.Result.success(transcript)
-                }
-            }
-
-            kotlin.Result.failure<String>(Exception("No transcription returned from Cloud Speech"))
-        } catch (e: Exception) {
-            Log.e(TAG, "Cloud Speech-to-Text API request failed", e)
-            kotlin.Result.failure<String>(e)
         }
     }
 }

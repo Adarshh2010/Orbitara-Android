@@ -36,8 +36,9 @@ object GeoLocationProvider {
         .build()
     private val jsonParser = Json { ignoreUnknownKeys = true }
 
-    private const val GOOGLE_MAPS_API_KEY = "***REMOVED_GOOGLE_API_KEY***"
-    private const val GEOAPIFY_API_KEY = "***REMOVED_GEOAPIFY_KEY***"
+    // From local.properties via BuildConfig; never committed. Blank disables that tier.
+    private val GOOGLE_MAPS_API_KEY = com.orbitara.astrology.BuildConfig.GOOGLE_MAPS_API_KEY
+    private val GEOAPIFY_API_KEY = com.orbitara.astrology.BuildConfig.GEOAPIFY_API_KEY
 
     /** Cache of query -> suggestions. Typing "mumbai" letter by letter must not fire six calls. */
     private val suggestionCache = LinkedHashMap<String, List<CitySuggestion>>()
@@ -48,13 +49,8 @@ object GeoLocationProvider {
     private const val COORDINATES_CACHE_LIMIT = 100
 
     /** In-memory LRU cache for rendered map bitmaps (prevents redundant network hits and saves API quota). */
-    private val mapBitmapCache = object : android.util.LruCache<String, android.graphics.Bitmap>(32) {
-        override fun sizeOf(key: String, value: android.graphics.Bitmap): Int = 1
-    }
 
     /** Flag set to true if Google Maps Static API returns 403 (inactive/restricted) to immediately fast-path to Tier 2 */
-    @Volatile
-    private var isGoogleMapsStaticBlocked = false
 
     /**
      * Tri-Tier Worldwide City Search:
@@ -79,7 +75,7 @@ object GeoLocationProvider {
                 .map { CitySuggestion(it.name, it.latitude, it.longitude) }
 
             // 2. Try Google Geocoding API
-            val googleResults: List<CitySuggestion> = try {
+            val googleResults: List<CitySuggestion> = if (GOOGLE_MAPS_API_KEY.isBlank()) emptyList() else try {
                 val url = "https://maps.googleapis.com/maps/api/geocode/json?address=$encodedQuery&key=$GOOGLE_MAPS_API_KEY"
                 val request = Request.Builder().url(url).get().build()
                 client.newCall(request).execute().use { response ->
@@ -99,7 +95,7 @@ object GeoLocationProvider {
             var liveResults: List<CitySuggestion> = googleResults
 
             // 3. Fallback to Geoapify Autocomplete if Google returned empty or failed
-            if (liveResults.isEmpty()) {
+            if (liveResults.isEmpty() && GEOAPIFY_API_KEY.isNotBlank()) {
                 liveResults = try {
                     val url = "https://api.geoapify.com/v1/geocode/autocomplete?text=$encodedQuery&type=city&format=json&limit=$limit&apiKey=$GEOAPIFY_API_KEY"
                     val request = Request.Builder().url(url).get().build()
@@ -289,173 +285,7 @@ object GeoLocationProvider {
         return@withContext null
     }
 
-    /**
-     * Loads a styled static map tile centered on latitude/longitude.
-     * Uses a resilient 4-tier pipeline:
-     * Tier 0: In-memory LRU cache (0ms, 0 network, 0 quota).
-     * Tier 1: Google Maps Static API (obsidian dark / elegant light styling).
-     * Tier 2: Geoapify Static Map (Dark-Matter, backup if Google has quota limits).
-     * Tier 3: CartoDB Dark Matter Open CDN (100% free open tiles, zero key, zero rate limit).
-     */
-    suspend fun fetchGoogleMapBitmap(
-        latitude: Double,
-        longitude: Double,
-        isDark: Boolean = true
-    ): android.graphics.Bitmap? = withContext(Dispatchers.IO) {
-        val cacheKey = String.format(java.util.Locale.US, "%.3f|%.3f|%b", latitude, longitude, isDark)
-        mapBitmapCache.get(cacheKey)?.let { return@withContext it }
 
-        // Tier 1: Try Google Maps Static API first (clean obsidian / warm gold styling) if active
-        var googleBitmap: android.graphics.Bitmap? = null
-        if (!isGoogleMapsStaticBlocked) {
-            googleBitmap = try {
-                val styleParam = if (isDark) {
-                    "&style=element:geometry%7Ccolor:0x121110" +
-                    "&style=feature:water%7Celement:geometry%7Ccolor:0x080706" +
-                    "&style=feature:road%7Celement:geometry%7Ccolor:0x23201d" +
-                    "&style=element:labels.text.fill%7Ccolor:0xc4beaf" +
-                    "&style=element:labels.text.stroke%7Ccolor:0x121110"
-                } else {
-                    "&style=element:geometry%7Ccolor:0xf6f3ed" +
-                    "&style=feature:water%7Celement:geometry%7Ccolor:0xdbe4eb" +
-                    "&style=feature:road%7Celement:geometry%7Ccolor:0xffffff"
-                }
-                val url = "https://maps.googleapis.com/maps/api/staticmap?center=$latitude,$longitude&zoom=11&size=600x280&scale=2&maptype=roadmap&key=$GOOGLE_MAPS_API_KEY$styleParam"
-                val request = Request.Builder().url(url).get().build()
-                client.newCall(request).execute().use { response ->
-                    if (response.code == 403 || response.code == 400) {
-                        isGoogleMapsStaticBlocked = true
-                        android.util.Log.w("GeoLocationProvider", "Google Static Map returned ${response.code} (API inactive on GCP project). Fast-pathing to Tier 2 Geoapify.")
-                        null
-                    } else if (response.isSuccessful) {
-                        val bytes = response.body?.bytes()
-                        if (bytes != null && bytes.isNotEmpty()) {
-                            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        } else null
-                    } else null
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("GeoLocationProvider", "Tier 1 Google Static Map failed: ${e.message}")
-                null
-            }
-        }
-
-        if (googleBitmap != null) {
-            mapBitmapCache.put(cacheKey, googleBitmap)
-            return@withContext googleBitmap
-        }
-
-
-
-        // Tier 3: CartoDB Dark Matter / Positron Open CDN Raster Tile (100% Free, Zero Key, Zero Quotas)
-        val cartoBitmap = try {
-            val zoom = 11
-            val n = 1 shl zoom
-            val tileX = ((longitude + 180.0) / 360.0 * n).toInt().coerceIn(0, n - 1)
-            val latRad = Math.toRadians(latitude.coerceIn(-85.0, 85.0))
-            val tileY = ((1.0 - Math.log(Math.tan(latRad) + 1.0 / Math.cos(latRad)) / Math.PI) / 2.0 * n).toInt().coerceIn(0, n - 1)
-            val cartoStyle = if (isDark) "dark_all" else "light_all"
-            val url = "https://basemaps.cartocdn.com/rastertiles/$cartoStyle/$zoom/$tileX/$tileY.png"
-            val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", "OrbitaraAstrology/1.0")
-                .get()
-                .build()
-            client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val bytes = response.body?.bytes()
-                    if (bytes != null && bytes.isNotEmpty()) {
-                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    } else null
-                } else null
-            }
-        } catch (e: Exception) {
-            android.util.Log.e("GeoLocationProvider", "Tier 3 CartoDB failed: ${e.message}")
-            null
-        }
-
-        if (cartoBitmap != null) {
-            mapBitmapCache.put(cacheKey, cartoBitmap)
-            return@withContext cartoBitmap
-        }
-
-        // Tier 4: Luxury Celestial Cartographic Fallback (100% offline & offline-resilient, NEVER returns null)
-        val proceduralBitmap = generateCelestialCartographicBitmap(latitude, longitude, isDark)
-        mapBitmapCache.put(cacheKey, proceduralBitmap)
-        return@withContext proceduralBitmap
-    }
-
-    /**
-     * Generates a luxury celestial cartographic projection plate with latitude/longitude meridians,
-     * astrolabe coordinate rings, and subtle stars. Ensures map container is never blank.
-     */
-    fun generateCelestialCartographicBitmap(
-        latitude: Double,
-        longitude: Double,
-        isDark: Boolean = true,
-        width: Int = 600,
-        height: Int = 280
-    ): android.graphics.Bitmap {
-        val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(bitmap)
-
-        // Obsidian / Warm Ivory Background
-        val bgColor = if (isDark) android.graphics.Color.rgb(17, 16, 15) else android.graphics.Color.rgb(245, 242, 235)
-        canvas.drawColor(bgColor)
-
-        val gridPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (isDark) android.graphics.Color.argb(35, 201, 169, 110) else android.graphics.Color.argb(45, 120, 110, 95)
-            strokeWidth = 1.2f
-            style = android.graphics.Paint.Style.STROKE
-        }
-
-        val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (isDark) android.graphics.Color.argb(40, 201, 169, 110) else android.graphics.Color.argb(50, 150, 135, 115)
-            strokeWidth = 1.5f
-            style = android.graphics.Paint.Style.STROKE
-        }
-
-        val dotPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (isDark) android.graphics.Color.argb(80, 218, 185, 120) else android.graphics.Color.argb(60, 140, 120, 90)
-            style = android.graphics.Paint.Style.FILL
-        }
-
-        // Cartographic Grid Lines (Meridians & Parallels)
-        val stepX = width / 8f
-        val stepY = height / 5f
-        for (i in 0..8) {
-            val x = i * stepX
-            canvas.drawLine(x, 0f, x, height.toFloat(), gridPaint)
-        }
-        for (j in 0..5) {
-            val y = j * stepY
-            canvas.drawLine(0f, y, width.toFloat(), y, gridPaint)
-        }
-
-        // Astrolabe concentric rings centered at midpoint
-        val cx = width / 2f
-        val cy = height / 2f
-        canvas.drawCircle(cx, cy, 38f, ringPaint)
-        canvas.drawCircle(cx, cy, 76f, ringPaint)
-        canvas.drawCircle(cx, cy, 114f, ringPaint)
-
-        // Celestial intersection stars
-        for (i in 1..7) {
-            for (j in 1..4) {
-                canvas.drawCircle(i * stepX, j * stepY, 2f, dotPaint)
-            }
-        }
-
-        // Center reticle
-        val reticlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (isDark) android.graphics.Color.argb(120, 201, 169, 110) else android.graphics.Color.argb(100, 140, 120, 90)
-            strokeWidth = 1.8f
-        }
-        canvas.drawLine(cx - 16f, cy, cx + 16f, cy, reticlePaint)
-        canvas.drawLine(cx, cy - 16f, cx, cy + 16f, reticlePaint)
-
-        return bitmap
-    }
 
     /**
      * "+05:30" for a named zone at [at], or now when [at] is null. Null when the JVM does
