@@ -25,8 +25,12 @@ object AdminAccess {
         val email = runCatching {
             com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email
         }.getOrNull()?.trim()?.lowercase() ?: return false
+        // ADMIN_EMAILS holds salted SHA-256 hashes (see build.gradle.kts), never addresses.
+        val hash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest("orbitara-admin:$email".toByteArray())
+            .joinToString("") { "%02x".format(it) }
         return BuildConfig.ADMIN_EMAILS.split(',')
             .map { it.trim().lowercase() }
-            .any { it.isNotEmpty() && it == email }
+            .any { it.isNotEmpty() && it == hash }
     }
 }

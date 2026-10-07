@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.util.Properties
 import java.io.FileInputStream
 
@@ -48,7 +49,17 @@ val backendUrl = localProperties.getProperty("BACKEND_URL") ?: "NO_BACKEND_URL"
 val backendApiKey = localProperties.getProperty("BACKEND_API_KEY") ?: "NO_API_KEY"
 // Accounts that may open the hidden admin panel (5 taps on the Profile avatar) in release
 // builds. Comma-separated emails, kept in local.properties so it never enters git.
-val adminEmails = localProperties.getProperty("ADMIN_EMAILS") ?: ""
+val adminEmailsPlain = localProperties.getProperty("ADMIN_EMAILS") ?: ""
+// Shipped as salted SHA-256 hashes, not addresses: a decompiled APK must not hand out the
+// list of accounts worth phishing. AdminAccess hashes the signed-in email the same way.
+val adminEmails = adminEmailsPlain.split(',')
+    .map { it.trim().lowercase() }
+    .filter { it.isNotEmpty() }
+    .joinToString(",") { email ->
+        MessageDigest.getInstance("SHA-256")
+            .digest("orbitara-admin:$email".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+    }
 fun quoteBuildConfig(value: String) = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 /**
