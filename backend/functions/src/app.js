@@ -1179,6 +1179,14 @@ function createApp() {
       }
 
       await getAuth().getUser(uid);
+      // A refunded one-time purchase is revoked before reconciling, so the reconcile below
+      // sees the refund and does not grant the purchase back.
+      try {
+        const refund = await subscriptionService.revokeRefundedPurchase(uid, event);
+        if (refund.revoked) console.log(`Refund revoked for ${event.product_id}`);
+      } catch (refundError) {
+        console.error('Refund revocation failed:', refundError.message);
+      }
       await subscriptionService.reconcileRevenueCatUser(uid);
       return res.status(200).json({ received: true });
     } catch (error) {

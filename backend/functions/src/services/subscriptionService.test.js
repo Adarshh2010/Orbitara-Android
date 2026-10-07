@@ -38,3 +38,74 @@ test('keeps legacy plan identifiers working during migration', () => {
   assert.equal(subscriptionPlanForProduct('legacy_year_subscription'), 'annual');
   assert.equal(subscriptionPlanForProduct('legacy_pro'), 'monthly');
 });
+
+// ── Refunds of one-time purchases ────────────────────────────────────────────
+
+const { installFirestoreFake, freshRequire } = require('./testFirestore');
+
+function refundEvent(productId, tx = 'GPA.1234') {
+  return { type: 'CANCELLATION', product_id: productId, transaction_id: tx, cancel_reason: 'CUSTOMER_SUPPORT' };
+}
+
+test('a refunded natal chart and Your 2027 are locked again, once', async () => {
+  const fake = installFirestoreFake({
+    'users/u1': { natalChartUnlocked: true, forecast2027Unlocked: true },
+  });
+  const svc = freshRequire('./subscriptionService');
+  assert.equal((await svc.revokeRefundedPurchase('u1', refundEvent('orbitara_natal_chart_lifetime'))).revoked, true);
+  assert.equal((await svc.revokeRefundedPurchase('u1', refundEvent('orbitara_natal_chart_lifetime'))).revoked, false, 'idempotent');
+  assert.equal(fake.read('users/u1').natalChartUnlocked, false);
+  assert.equal(fake.read('users/u1').forecast2027Unlocked, true, 'only the refunded product');
+  await svc.revokeRefundedPurchase('u1', refundEvent('orbitara_forecast_2027', 'GPA.9'));
+  assert.equal(fake.read('users/u1').forecast2027Unlocked, false);
+});
+
+test('a refunded question pack is deducted, never below zero', async () => {
+  const fake = installFirestoreFake({ 'users/u2': { questions: 5, credits: 5 } });
+  const svc = freshRequire('./subscriptionService');
+  await svc.revokeRefundedPurchase('u2', refundEvent('orbitara_questions_12'));
+  assert.equal(fake.read('users/u2').questions, 0);
+  assert.equal(fake.read('users/u2').credits, 0);
+});
+
+test('a refunded compatibility report is withdrawn only if unused', async () => {
+  const fake = installFirestoreFake({ 'users/u3': { compatibilityReportsRemaining: 2, compatibilityUsed: 2 } });
+  const svc = freshRequire('./subscriptionService');
+  await svc.revokeRefundedPurchase('u3', refundEvent('orbitara_compatibility_report'));
+  assert.equal(fake.read('users/u3').compatibilityReportsRemaining, 2, 'a read report is not taken back');
+  const fake2 = installFirestoreFake({ 'users/u4': { compatibilityReportsRemaining: 2, compatibilityUsed: 1 } });
+  const svc2 = freshRequire('./subscriptionService');
+  await svc2.revokeRefundedPurchase('u4', refundEvent('orbitara_compatibility_report'));
+  assert.equal(fake2.read('users/u4').compatibilityReportsRemaining, 1);
+});
+
+test('subscriptions and unrelated events are ignored', async () => {
+  installFirestoreFake({ 'users/u5': { isPremium: true } });
+  const svc = freshRequire('./subscriptionService');
+  assert.equal((await svc.revokeRefundedPurchase('u5', refundEvent('orbitara_pro_monthly'))).revoked, false);
+  assert.equal((await svc.revokeRefundedPurchase('u5', { type: 'RENEWAL', product_id: 'orbitara_natal_chart_lifetime' })).revoked, false);
+});
+
+test('reconcile does not re-grant a refunded natal chart still listed by RevenueCat', async () => {
+  const fake = installFirestoreFake({ 'users/u6': { natalChartUnlocked: true } });
+  const svc = freshRequire('./subscriptionService');
+  await svc.revokeRefundedPurchase('u6', refundEvent('orbitara_natal_chart_lifetime', 'GPA.77'));
+  process.env.REVENUECAT_SECRET_KEY = 'sk_test_x';
+  const realFetch = global.fetch;
+  global.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      subscriber: {
+        entitlements: { natal_chart: { expires_date: null, product_identifier: 'orbitara_natal_chart_lifetime' } },
+        non_subscriptions: { orbitara_natal_chart_lifetime: [{ id: 'rc_1', store_transaction_id: 'GPA.77' }] },
+      },
+    }),
+  });
+  try {
+    await svc.reconcileRevenueCatUser('u6');
+  } finally {
+    global.fetch = realFetch;
+    delete process.env.REVENUECAT_SECRET_KEY;
+  }
+  assert.equal(fake.read('users/u6').natalChartUnlocked, false);
+});

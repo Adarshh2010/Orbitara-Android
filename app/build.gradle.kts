@@ -227,6 +227,21 @@ android {
             }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // Release in every respect (R8, resource shrinking, baseline profile, not debuggable,
+        // release BuildConfig) but signed with the debug key, so it can be installed on test
+        // devices and measured. Not uploadable to Play; the release preflight does not apply.
+        create("qa") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+        }
+    }
+    // qa compiles the release-only sources (Play Integrity App Check) so it behaves as release.
+    sourceSets {
+        getByName("qa") {
+            java.srcDirs("src/release/java")
+        }
     }
 
     // Release preflight. See releaseBlockers() for what each check prevents and why.
@@ -345,7 +360,6 @@ dependencies {
   implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.foundation)
   implementation(libs.androidx.compose.animation)
-  implementation(libs.androidx.compose.ui.text.google.fonts)
   // Tooling
   debugImplementation(libs.androidx.compose.ui.tooling)
   // Instrumented tests

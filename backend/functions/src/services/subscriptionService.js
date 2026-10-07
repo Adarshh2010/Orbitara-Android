@@ -69,6 +69,99 @@ async function fetchRevenueCatSubscriber(uid) {
   return payload.subscriber || {};
 }
 
+/** One-time products, by kind. Subscriptions are revoked by RevenueCat's own entitlement expiry. */
+function oneTimeKind(productId) {
+  const { QUESTION_PRODUCTS } = require('../constants');
+  const pId = normalizeProductId(productId);
+  if (QUESTION_PRODUCTS.has(pId)) return { kind: 'questions', amount: QUESTION_PRODUCTS.get(pId), pId };
+  if (pId === COMPATIBILITY_PRODUCT) return { kind: 'compatibility', pId };
+  if (pId === NATAL_CHART_PRODUCT) return { kind: 'natal', pId };
+  if (pId === FORECAST_2027_PRODUCT) return { kind: 'forecast2027', pId };
+  if (pId === PARTNER_CHANGE_PRODUCT) return { kind: 'partnerChange', pId };
+  return null;
+}
+
+/** The store's transaction id, which webhook events and subscriber records both carry. */
+function refundKey(pId, transactionId) {
+  return `refund_${pId}_${String(transactionId).slice(0, 180).replace(/\//g, '_')}`;
+}
+
+/**
+ * Takes back what a refunded one-time purchase granted.
+ *
+ * Reconciliation only ever *grants* one-time products, so a refunded natal chart, Your
+ * 2027 or question pack stayed unlocked forever. RevenueCat reports a refund of a
+ * non-subscription as a CANCELLATION event; this revokes exactly what that transaction
+ * granted and records a `refund_` ledger entry, which also stops a later reconcile from
+ * granting it again if RevenueCat keeps the transaction listed.
+ *
+ * Never takes a balance below zero, never claws back a compatibility report already used,
+ * and leaves admin grants alone. Idempotent per transaction.
+ *
+ * @returns {Promise<{revoked: boolean, reason?: string}>}
+ */
+async function revokeRefundedPurchase(uid, event) {
+  if (!event || event.type !== 'CANCELLATION') return { revoked: false, reason: 'not a cancellation' };
+  const info = oneTimeKind(event.product_id);
+  if (!info) return { revoked: false, reason: 'not a one-time product' };
+  const transactionId = event.transaction_id || event.original_transaction_id || event.id;
+  if (!transactionId) return { revoked: false, reason: 'no transaction id' };
+
+  const db = getFirestore();
+  const userRef = db.collection('users').doc(uid);
+  const ledgerRef = userRef.collection('ledger').doc(refundKey(info.pId, transactionId));
+
+  return db.runTransaction(async (t) => {
+    const done = await t.get(ledgerRef);
+    if (done.exists) return { revoked: false, reason: 'already revoked' };
+    const userDoc = await t.get(userRef);
+    const u = userDoc.exists ? (userDoc.data() || {}) : {};
+    const patch = { updatedAt: FieldValue.serverTimestamp() };
+
+    if (info.kind === 'questions') {
+      const amount = Number(info.amount) || 0;
+      patch.questions = Math.max(0, (Number(u.questions) || 0) - amount);
+      patch.credits = Math.max(0, (Number(u.credits) || 0) - amount);
+    } else if (info.kind === 'compatibility') {
+      const remaining = Math.max(0, Number(u.compatibilityReportsRemaining) || 0);
+      const used = Math.max(0, Number(u.compatibilityUsed) || 0);
+      // A report already read cannot be taken back; only an unused one is withdrawn.
+      patch.compatibilityReportsRemaining = Math.max(used, remaining - 1);
+    } else if (info.kind === 'natal') {
+      if (u.manualNatalChart !== true) patch.natalChartUnlocked = false;
+    } else if (info.kind === 'forecast2027') {
+      if (u.manualForecast2027 !== true) patch.forecast2027Unlocked = false;
+    } else if (info.kind === 'partnerChange') {
+      patch.partnerChangeCredits = Math.max(0, (Number(u.partnerChangeCredits) || 0) - 1);
+    }
+
+    if (userDoc.exists) t.update(userRef, patch);
+    t.set(ledgerRef, {
+      type: 'refund',
+      productId: info.pId,
+      transactionId: String(transactionId),
+      reason: `REFUND_${info.kind.toUpperCase()}`,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return { revoked: true };
+  });
+}
+
+/** Store transaction ids this user has been refunded for, per product. */
+async function refundedTransactions(userRef) {
+  const out = new Set();
+  try {
+    const snap = await userRef.collection('ledger').where('type', '==', 'refund').get();
+    for (const d of snap.docs || []) {
+      const data = d.data() || {};
+      if (data.productId && data.transactionId) out.add(`${data.productId}|${data.transactionId}`);
+    }
+  } catch (_) {
+    // A failed read must not block reconciliation; it only means no exclusions this pass.
+  }
+  return out;
+}
+
 /**
  * Ensures entitlements match RevenueCat and grants subscription credits if needed.
  */
@@ -116,7 +209,14 @@ async function reconcileRevenueCatUser(uid) {
   // boundaries — along with a Firestore transaction that ran on every reconciliation
   // to grant exactly zero credits.
 
-  // Check one-time purchases from non-subscriptions
+  // Check one-time purchases from non-subscriptions. Refunded transactions are skipped, so
+  // a refund revoked by revokeRefundedPurchase is never granted back.
+  const refunded = await refundedTransactions(userRef);
+  const isRefunded = (pId, entry) =>
+    [entry.store_transaction_id, entry.id].some((tx) => tx && refunded.has(`${pId}|${tx}`));
+  // Products with at least one live (unrefunded) purchase, for the entitlement checks below.
+  const liveOneTime = new Set();
+  const refundedOneTime = new Set();
   const nonSubscriptions = subscriber.non_subscriptions || {};
   for (const [productId, entries] of Object.entries(nonSubscriptions)) {
     const arr = Array.isArray(entries) ? entries : [];
@@ -125,6 +225,11 @@ async function reconcileRevenueCatUser(uid) {
       if (!transactionId) continue;
       
       const pId = normalizeProductId(productId);
+      if (isRefunded(pId, entry)) {
+        refundedOneTime.add(pId);
+        continue;
+      }
+      liveOneTime.add(pId);
       const idempotencyKey = `purchase_${pId}_${transactionId}`;
       
       const { QUESTION_PRODUCTS, COMPATIBILITY_PRODUCT, NATAL_CHART_PRODUCT } = require('../constants');
@@ -191,7 +296,9 @@ async function reconcileRevenueCatUser(uid) {
     .filter(Boolean);
   
   const natalEntitlement = findEntitlement(subscriber.entitlements, NATAL_CHART_ENTITLEMENT_IDS);
-  const natalChartUnlocked = Boolean(natalEntitlement);
+  // An entitlement whose every purchase was refunded does not unlock again.
+  const natalChartUnlocked = Boolean(natalEntitlement)
+    && !(refundedOneTime.has(NATAL_CHART_PRODUCT) && !liveOneTime.has(NATAL_CHART_PRODUCT));
 
   if (natalChartUnlocked) {
     await db.runTransaction(async (t) => {
@@ -207,7 +314,8 @@ async function reconcileRevenueCatUser(uid) {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  if (findEntitlement(subscriber.entitlements, FORECAST_2027_ENTITLEMENT_IDS)) {
+  if (findEntitlement(subscriber.entitlements, FORECAST_2027_ENTITLEMENT_IDS)
+    && !(refundedOneTime.has(FORECAST_2027_PRODUCT) && !liveOneTime.has(FORECAST_2027_PRODUCT))) {
     await db.runTransaction(async (t) => {
       t.update(userRef, {
         forecast2027Unlocked: true,
@@ -222,6 +330,7 @@ async function reconcileRevenueCatUser(uid) {
 module.exports = {
   fetchRevenueCatSubscriber,
   reconcileRevenueCatUser,
+  revokeRefundedPurchase,
   normalizeProductId,
   subscriptionPlanForProduct,
   subscriptionQuestionGrantFor,
