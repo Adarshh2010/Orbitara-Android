@@ -309,7 +309,8 @@ private fun PlanRow(
     }
 
         // Savings badge, in the *outer* (unclipped) box so it can overhang the card's border.
-        val badgeLabel = plan.savingsLabel ?: "Most popular".takeIf { plan.recommended }
+        // Only a computed saving earns a badge; "Most popular" was a label nothing measured.
+        val badgeLabel = plan.savingsLabel
         if (badgeLabel != null) {
             SavingsBadge(
                 label = badgeLabel,

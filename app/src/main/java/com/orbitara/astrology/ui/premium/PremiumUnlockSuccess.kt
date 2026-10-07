@@ -108,10 +108,12 @@ sealed interface UnlockedProduct {
         override val palette = PaywallPalette.Pro
         override val eyebrow = "Welcome to ${planTitle.trim().ifBlank { "Orbitara Pro" }}"
         override val headline = "The whole sky\nis open"
+        // Every line is true of Pro today. It has a disclosed daily cap, and the free tier
+        // has no ads, so "ask as much as you like" and "no ads" were both claims it can't make.
         override val lines = listOf(
-            "Ask as much as you like, read against your own chart",
-            "Deeper daily readings and every premium reading",
-            "No ads, on every device you sign in to",
+            "Up to ${com.orbitara.astrology.data.SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} personal questions a day, read against your chart",
+            "All twelve houses, Deep Readings and every daily reading in full",
+            "On every device you sign in to",
         )
         override val primaryAction = "Start asking"
     }
@@ -232,7 +234,7 @@ fun PremiumUnlockSuccess(
         if (motion.reduceMotion) {
             timeline.snapTo(1f)
         } else {
-            timeline.animateTo(1f, tween(1700, easing = CubicBezierEasing(0.22f, 0.8f, 0.24f, 1f)))
+            timeline.animateTo(1f, tween(1250, easing = CubicBezierEasing(0.22f, 0.8f, 0.24f, 1f)))
         }
     }
     val t = timeline.value
@@ -315,7 +317,7 @@ fun PremiumUnlockSuccess(
         }
 
         // One action, straight to the thing that was bought. Live once the copy is readable.
-        val ctaAlpha = ((t - 0.7f) / 0.3f).coerceIn(0f, 1f)
+        val ctaAlpha = ((t - 0.55f) / 0.3f).coerceIn(0f, 1f)
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -332,7 +334,7 @@ fun PremiumUnlockSuccess(
                     .background(buttonFill)
                     .semantics { role = Role.Button }
                     .iosPressable(
-                        enabled = t > 0.85f,
+                        enabled = t > 0.6f,
                         hapticType = HapticFeedbackType.Medium,
                         onClick = onPrimaryAction,
                     ),
