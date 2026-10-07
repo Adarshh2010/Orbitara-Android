@@ -13,11 +13,16 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   });
   assert.match(system, /HOW YOU ANSWER/);
   assert.match(system, /ANSWER FIRST/);
-  assert.match(system, /"Yes", "No", "Likely" or "Not yet"/);
+  // A lean, not a verdict: the reader gets a clear answer without false certainty.
+  assert.match(system, /open with a clear lean/);
   assert.match(system, /ONE REASON/);
   assert.match(system, /unless the reader asked what to do or asked for advice/);
   assert.match(system, /Never refuse and never deflect/);
-  assert.match(system, /Never say you cannot know, cannot tell/);
+  // Never asserts what astrology cannot establish about another person.
+  assert.match(system, /Never state as fact what astrology cannot establish/);
+  assert.match(system, /cheating, lying, hiding something/);
+  assert.match(system, /Predictions are possibilities, not verdicts/);
+  assert.doesNotMatch(system, /always give a direct, confident read/);
   assert.match(system, /their Orbitara astrologer/);
   assert.match(system, /never write "How can I assist you"/);
   assert.match(system, /never introduce yourself or describe what Orbitara is/);
