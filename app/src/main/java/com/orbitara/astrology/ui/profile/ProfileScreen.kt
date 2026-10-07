@@ -194,9 +194,14 @@ fun ProfileScreen(
     var selectedLanguage by remember { mutableStateOf(UserManager.getSelectedLanguage(context)) }
 
     var isRefreshing by remember { mutableStateOf(false) }
+    // Pull to refresh does what the gesture promises: re-syncs the backup, re-reads the
+    // store, and retries a chart that failed to cast. It used to wait a second and stop.
     LaunchedEffect(isRefreshing) {
         if (isRefreshing) {
-            kotlinx.coroutines.delay(1000)
+            runCatching { CloudBackupManager.autoSync(context) }
+            SubscriptionManager.billingManager?.refreshOfferings()
+            if (chartFailure != null) chartAttempt++
+            kotlinx.coroutines.delay(700)
             isRefreshing = false
         }
     }
@@ -442,7 +447,7 @@ fun ProfileScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Edit,
+                                imageVector = OrbitaraIcons.Edit,
                                 contentDescription = "Change profile picture",
                                 tint = tc.inkSecondary,
                                 modifier = Modifier.size(12.dp),
@@ -517,7 +522,7 @@ fun ProfileScreen(
                                 val openChart = onOpenBirthChart
                                 if (openChart != null) {
                                     ProfileCornerIcon(
-                                        icon = Icons.Rounded.OpenInFull,
+                                        icon = OrbitaraIcons.Expand,
                                         description = "Open your full birth chart",
                                         modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
                                         onClick = {
@@ -527,7 +532,7 @@ fun ProfileScreen(
                                     )
                                 }
                                 ProfileCornerIcon(
-                                    icon = Icons.Rounded.Download,
+                                    icon = OrbitaraIcons.Download,
                                     description = if (SubscriptionManager.hasNatalChartAccess) {
                                         "Download your birth chart report"
                                     } else {
@@ -574,6 +579,7 @@ fun ProfileScreen(
                     ProfileGroup(title = "Account") {
                         ProfileRow(
                             title = if (isPremiumMember) "Orbitara Pro" else "Get Orbitara Pro",
+icon = OrbitaraIcons.Gem,
                             value = if (isPremiumMember) "Manage" else null,
                             accent = !isPremiumMember,
                             onClick = {
@@ -594,6 +600,7 @@ fun ProfileScreen(
                         if (isPremiumMember) {
                             ProfileRow(
                                 title = "Questions",
+                                icon = OrbitaraIcons.Message,
                                 subtitle = "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} personal questions a day",
                                 showChevron = false,
                                 enabled = false,
@@ -603,6 +610,7 @@ fun ProfileScreen(
                             val left = SubscriptionManager.questionsRemaining.intValue
                             ProfileRow(
                                 title = "Questions",
+                                icon = OrbitaraIcons.Message,
                                 value = if (left == 1) "1 left" else "$left left",
                                 onClick = { SubscriptionManager.showWalletDialog.value = true },
                             )
@@ -611,12 +619,14 @@ fun ProfileScreen(
                         if (unusedCompatibility > 0) {
                             ProfileRow(
                                 title = "Compatibility reports",
+                                icon = OrbitaraIcons.Heart,
                                 value = "$unusedCompatibility unused",
                                 onClick = { showCompatibilityOverlay = true },
                             )
                         }
                         ProfileRow(
                             title = "Invite a friend",
+                            icon = OrbitaraIcons.Gift,
                             value = "+${ReferralManager.rewardQuestions} each",
                             onClick = { com.orbitara.astrology.utils.ShareUtils.shareInvite(context) },
                             divider = false,
@@ -629,6 +639,7 @@ fun ProfileScreen(
                     ) {
                         ProfileRow(
                             title = "Date of birth",
+                            icon = OrbitaraIcons.Calendar,
                             value = birthDateText ?: "Add",
                             showChevron = birthDateText == null,
                             trailingLock = birthDateText != null,
@@ -637,6 +648,7 @@ fun ProfileScreen(
                         )
                         ProfileRow(
                             title = "Birth time",
+                            icon = OrbitaraIcons.Clock,
                             value = if (birthTimeKnown) {
                                 com.orbitara.astrology.utils.ChartPrintRenderer.formatBirthTime(effectiveUserProfile)
                                     .ifBlank { effectiveUserProfile.birthTime.trim() }
@@ -648,6 +660,7 @@ fun ProfileScreen(
                         )
                         ProfileRow(
                             title = "Birth place",
+                            icon = OrbitaraIcons.MapPin,
                             value = effectiveUserProfile.birthPlace.trim().ifEmpty { "Add" },
                             showChevron = effectiveUserProfile.birthPlace.isBlank(),
                             trailingLock = effectiveUserProfile.birthPlace.isNotBlank(),
@@ -658,6 +671,7 @@ fun ProfileScreen(
                         if (missingBirthDetails.isNotEmpty()) {
                             ProfileRow(
                                 title = "Add your ${joinWithAnd(missingBirthDetails)}",
+                                icon = OrbitaraIcons.Plus,
                                 accent = true,
                                 onClick = { showFixedBirthDetailsAlert = true },
                                 divider = false,
@@ -668,6 +682,7 @@ fun ProfileScreen(
                     ProfileGroup(title = "Days in tune") {
                         ProfileRow(
                             title = "Current streak",
+                            icon = OrbitaraIcons.Flame,
                             value = if (currentStreak == 1) "1 day" else "$currentStreak days",
                             onClick = {
                                 haptic.play(HapticFeedbackType.Light)
@@ -676,6 +691,7 @@ fun ProfileScreen(
                         )
                         ProfileRow(
                             title = "Longest streak",
+                            icon = OrbitaraIcons.Trophy,
                             value = if (longestStreak == 1) "1 day" else "$longestStreak days",
                             showChevron = false,
                             enabled = false,
@@ -684,9 +700,10 @@ fun ProfileScreen(
                         )
                     }
 
-                    ProfileGroup(title = "Notifications") {
+                    ProfileGroup(title = "Preferences") {
                         ProfileRow(
                             title = "Daily notifications",
+                            icon = OrbitaraIcons.Bell,
                             value = when (enabledSlotCount) {
                                 0 -> "Off"
                                 DailyNotificationManager.SLOTS.size -> "On"
@@ -695,13 +712,18 @@ fun ProfileScreen(
                             onClick = { showNotificationsDialog = true },
                         )
                         ProfileRow(
-                            title = "Appearance",
-                            value = if (tc.isDark) "Dark" else "Light",
+                            title = "Dark mode",
+                            icon = OrbitaraIcons.Moon,
                             showChevron = false,
-                            onClick = { ThemePreferences.toggleFromUser(context, !tc.isDark) },
+                            toggle = tc.isDark,
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Selection)
+                                ThemePreferences.toggleFromUser(context, !tc.isDark)
+                            },
                         )
                         ProfileRow(
                             title = "Language",
+                            icon = OrbitaraIcons.Globe,
                             value = selectedLanguage,
                             onClick = { showLanguageDialog = true },
                             divider = false,
@@ -711,11 +733,13 @@ fun ProfileScreen(
                     ProfileGroup(title = "Library") {
                         ProfileRow(
                             title = "Birth chart report",
+                            icon = OrbitaraIcons.Document,
                             value = if (SubscriptionManager.hasNatalChartAccess) "Download" else null,
                             onClick = onDownloadReport,
                         )
                         ProfileRow(
                             title = "Compatibility readings",
+                            icon = OrbitaraIcons.Heart,
                             value = if (savedReports.isEmpty()) null else savedReports.size.toString(),
                             onClick = {
                                 if (savedReports.isEmpty()) showCompatibilityOverlay = true
@@ -724,16 +748,19 @@ fun ProfileScreen(
                         )
                         ProfileRow(
                             title = "Your 2027",
+                            icon = OrbitaraIcons.CalendarDays,
                             value = if (hasForecast2027) "Unlocked" else null,
                             onClick = { SubscriptionManager.showForecast2027Paywall.value = true },
                         )
                         ProfileRow(
                             title = "Your person",
+                            icon = OrbitaraIcons.User,
                             value = yourPerson?.name?.takeIf { it.isNotBlank() } ?: "Add",
                             onClick = { com.orbitara.astrology.data.partner.YourPerson.openEditor("profile") },
                         )
                         ProfileRow(
                             title = "Journal",
+                            icon = OrbitaraIcons.Book,
                             value = if (journalEntryCount == 0) null else journalEntryCount.toString(),
                             onClick = {
                                 val openJournal = onNavigateToJournal
@@ -744,10 +771,10 @@ fun ProfileScreen(
                     }
 
                     ProfileGroup(title = "Support") {
-                        ProfileRow(title = "Help", onClick = { showSupportDialog = true })
-                        ProfileRow(title = "How it's calculated", onClick = { showMethodology = true })
-                        ProfileRow(title = "Terms & privacy", onClick = { showPrivacyDialog = true })
-                        ProfileRow(title = "Credits", onClick = { showImageCredits = true }, divider = false)
+                        ProfileRow(title = "Help", icon = OrbitaraIcons.Mail, onClick = { showSupportDialog = true })
+                        ProfileRow(title = "How it's calculated", icon = OrbitaraIcons.Compass, onClick = { showMethodology = true })
+                        ProfileRow(title = "Terms & privacy", icon = OrbitaraIcons.Shield, onClick = { showPrivacyDialog = true })
+                        ProfileRow(title = "Credits", icon = OrbitaraIcons.Info, onClick = { showImageCredits = true }, divider = false)
                     }
 
                     ProfileGroup(title = null) {
@@ -776,6 +803,24 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.navigationBarsPadding().height(112.dp))
             }
             }
+            // The floating tab bar sits over the list. Without a fade the last rows slide
+            // under it edge to edge; iOS dims what passes beneath a bar.
+            val page = profilePageColor()
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .height(96.dp)
+                    .background(Brush.verticalGradient(listOf(page.copy(alpha = 0f), page.copy(alpha = 0.92f)))),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .windowInsetsBottomHeight(WindowInsets.navigationBars)
+                    .background(page.copy(alpha = 0.92f)),
+            )
         }
     }
 
@@ -831,19 +876,19 @@ fun ProfileScreen(
     if (birthDetailsSavedNotice) {
         AlertDialog(
             onDismissRequest = { birthDetailsSavedNotice = false },
-            containerColor = SystemDarkElevated,
-            title = { Text("Birth details updated", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = pSheet,
+            title = { Text("Birth details updated", color = pInk, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     text = "Your birth details have been updated. Your chart and daily horoscope have been refreshed.",
-                    color = LabelSecondary,
+                    color = pInk2,
                     style = MaterialTheme.typography.bodyMedium,
                     lineHeight = 20.sp
                 )
             },
             confirmButton = {
                 TextButton(onClick = { birthDetailsSavedNotice = false }) {
-                    Text("Done", color = AccentGold, fontWeight = FontWeight.Bold)
+                    Text("Done", color = pGold, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -853,12 +898,12 @@ fun ProfileScreen(
         var editedName by remember(effectiveUserProfile.name) { mutableStateOf(effectiveUserProfile.name) }
         AlertDialog(
             onDismissRequest = { showEditNameDialog = false },
-            containerColor = SystemDarkElevated,
+            containerColor = pSheet,
             shape = RoundedCornerShape(16.dp),
             title = {
                 Text(
                     text = "Your name",
-                    color = LabelPrimary,
+                    color = pInk,
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -867,7 +912,7 @@ fun ProfileScreen(
                     Text(
                         text = "Your name is used for your charts, relationship readings, and daily horoscope.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = LabelSecondary,
+                        color = pInk2,
                         fontSize = 13.sp,
                         lineHeight = 18.sp
                     )
@@ -876,13 +921,13 @@ fun ProfileScreen(
                         value = editedName,
                         onValueChange = { editedName = it.take(30) },
                         singleLine = true,
-                        placeholder = { Text("Your name", color = LabelTertiary) },
+                        placeholder = { Text("Your name", color = pInk3) },
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = LabelPrimary,
-                            unfocusedTextColor = LabelPrimary,
-                            focusedBorderColor = AccentGold,
-                            unfocusedBorderColor = SeparatorColor,
-                            cursorColor = AccentGold,
+                            focusedTextColor = pInk,
+                            unfocusedTextColor = pInk,
+                            focusedBorderColor = pGold,
+                            unfocusedBorderColor = pHair,
+                            cursorColor = pGold,
                             focusedContainerColor = Color.Transparent,
                             unfocusedContainerColor = Color.Transparent
                         ),
@@ -903,12 +948,12 @@ fun ProfileScreen(
                         showEditNameDialog = false
                     }
                 ) {
-                    Text("Save", color = AccentGold, fontWeight = FontWeight.Bold)
+                    Text("Save", color = pGold, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEditNameDialog = false }) {
-                    Text("Cancel", color = LabelSecondary)
+                    Text("Cancel", color = pInk2)
                 }
             }
         )
@@ -918,7 +963,7 @@ fun ProfileScreen(
     if (showAvatarPickerSheet) {
         ModalBottomSheet(
             onDismissRequest = { showAvatarPickerSheet = false },
-            containerColor = SystemDarkElevated,
+            containerColor = pSheet,
             dragHandle = {
                 Box(
                     modifier = Modifier
@@ -926,7 +971,7 @@ fun ProfileScreen(
                         .width(40.dp)
                         .height(4.dp)
                         .clip(CircleShape)
-                        .background(SeparatorColor)
+                        .background(pHair)
                 )
             }
         ) {
@@ -946,13 +991,13 @@ fun ProfileScreen(
                             text = "Choose a portrait",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = LabelPrimary
+                            color = pInk
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "This picture appears on your profile.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = LabelSecondary,
+                            color = pInk2,
                             fontSize = 12.sp
                         )
                     }
@@ -960,7 +1005,7 @@ fun ProfileScreen(
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Close",
-                            tint = LabelSecondary
+                            tint = pInk2
                         )
                     }
                 }
@@ -996,7 +1041,7 @@ fun ProfileScreen(
                                     .clip(CircleShape)
                                     .border(
                                         width = if (isSelected) 2.5.dp else 0.8.dp,
-                                        color = if (isSelected) AccentGold else SeparatorColor,
+                                        color = if (isSelected) pGold else pHair,
                                         shape = CircleShape
                                     )
                             ) {
@@ -1012,7 +1057,7 @@ fun ProfileScreen(
                                             .align(Alignment.BottomEnd)
                                             .size(20.dp)
                                             .clip(CircleShape)
-                                            .background(AccentGold),
+                                            .background(pGold),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
@@ -1029,7 +1074,7 @@ fun ProfileScreen(
                                 text = avatar.title,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontSize = 11.sp,
-                                color = if (isSelected) AccentGold else LabelSecondary,
+                                color = if (isSelected) pGold else pInk2,
                                 maxLines = 1,
                                 textAlign = TextAlign.Center
                             )
@@ -1067,14 +1112,14 @@ fun ProfileScreen(
         val languages = listOf("English", "Hindi", "Spanish", "French", "German", "Portuguese")
         AlertDialog(
             onDismissRequest = { showLanguageDialog = false },
-            containerColor = SystemDarkElevated,
-            title = { Text("Select Language", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = pSheet,
+            title = { Text("Select Language", color = pInk, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text(
                         text = "Your readings and answers will be written in the language you pick. Menus stay in English.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = LabelSecondary,
+                        color = pInk2,
                         fontSize = 13.sp,
                         lineHeight = 16.sp
                     )
@@ -1094,9 +1139,9 @@ fun ProfileScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(lang, color = LabelPrimary)
+                            Text(lang, color = pInk)
                             if (selectedLanguage == lang) {
-                                Icon(Icons.Rounded.Check, contentDescription = null, tint = AccentBlue)
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = pGold)
                             }
                         }
                     }
@@ -1104,7 +1149,7 @@ fun ProfileScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showLanguageDialog = false }) {
-                    Text("Close", color = LabelSecondary)
+                    Text("Close", color = pInk2)
                 }
             }
         )
@@ -1113,12 +1158,12 @@ fun ProfileScreen(
     pendingLanguageToConfirm?.let { newLang ->
         AlertDialog(
             onDismissRequest = { pendingLanguageToConfirm = null },
-            containerColor = SystemDarkElevated,
-            title = { Text("Confirm Language Change", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = pSheet,
+            title = { Text("Confirm Language Change", color = pInk, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     text = "Your readings and answers will be written in $newLang. Menus stay in English.",
-                    color = LabelSecondary,
+                    color = pInk2,
                     style = MaterialTheme.typography.bodyMedium,
                     lineHeight = 20.sp
                 )
@@ -1131,14 +1176,14 @@ fun ProfileScreen(
                         UserManager.setSelectedLanguage(context, newLang)
                         pendingLanguageToConfirm = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentGold)
+                    colors = ButtonDefaults.buttonColors(containerColor = pGold)
                 ) {
                     Text("Confirm $newLang", color = Color(0xFF0F1014), fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingLanguageToConfirm = null }) {
-                    Text("Cancel", color = LabelSecondary)
+                    Text("Cancel", color = pInk2)
                 }
             }
         )
@@ -1148,13 +1193,13 @@ fun ProfileScreen(
     if (showSupportDialog) {
         AlertDialog(
             onDismissRequest = { showSupportDialog = false },
-            containerColor = SystemDarkElevated,
-            title = { Text("Help & Support", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = pSheet,
+            title = { Text("Help & Support", color = pInk, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    Text("Need help with your readings, questions, or account?", color = LabelSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text("Need help with your readings, questions, or account?", color = pInk2, style = MaterialTheme.typography.bodyMedium)
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text("Contact our support team directly:", color = LabelPrimary, fontWeight = FontWeight.Medium)
+                    Text("Contact our support team directly:", color = pInk, fontWeight = FontWeight.Medium)
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
                         onClick = {
@@ -1163,15 +1208,17 @@ fun ProfileScreen(
                                 data = Uri.parse("mailto:support@myorbitara.app")
                                 putExtra(Intent.EXTRA_SUBJECT, "Orbitara Support Request - ${userProfile.name}")
                             }
-                            try {
-                                context.startActivity(intent)
-                            } catch (e: Exception) {
+                            val opened = runCatching { context.startActivity(intent) }.isSuccess
+                            if (!opened) {
+                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Orbitara support", "support@myorbitara.app"))
+                                android.widget.Toast.makeText(context, "No email app found. Address copied.", android.widget.Toast.LENGTH_LONG).show()
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentGold)
+                        colors = ButtonDefaults.buttonColors(containerColor = pGold)
                     ) {
-                        Icon(Icons.Rounded.Email, contentDescription = null, tint = Color(0xFF0F1014))
+                        Icon(OrbitaraIcons.Mail, contentDescription = null, tint = Color(0xFF0F1014), modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Email support@myorbitara.app", color = Color(0xFF0F1014), fontWeight = FontWeight.SemiBold)
                     }
@@ -1179,7 +1226,7 @@ fun ProfileScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showSupportDialog = false }) {
-                    Text("Close", color = LabelSecondary)
+                    Text("Close", color = pInk2)
                 }
             }
         )
@@ -1213,10 +1260,10 @@ fun ProfileScreen(
     if (showLogoutConfirm) {
         AlertDialog(
             onDismissRequest = { showLogoutConfirm = false },
-            containerColor = SystemDarkElevated,
-            title = { Text("Log Out", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = pSheet,
+            title = { Text("Log Out", color = pInk, fontWeight = FontWeight.Bold) },
             text = {
-                Text("Are you sure you want to log out of your Orbitara account?", color = LabelSecondary)
+                Text("Are you sure you want to log out of your Orbitara account?", color = pInk2)
             },
             confirmButton = {
                 Button(
@@ -1235,7 +1282,7 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutConfirm = false }) {
-                    Text("Cancel", color = LabelSecondary)
+                    Text("Cancel", color = pInk2)
                 }
             }
         )
@@ -1247,15 +1294,15 @@ fun ProfileScreen(
     if (showDeleteAccountConfirm) {
         AlertDialog(
             onDismissRequest = { if (!isDeletingAccount) showDeleteAccountConfirm = false },
-            containerColor = SystemDarkElevated,
-            title = { Text("Delete Account", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = pSheet,
+            title = { Text("Delete Account", color = pInk, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text(
                         text = "This permanently deletes your Orbitara account, your birth " +
                             "details and natal chart, your saved readings and journal, and " +
                             "your cloud backup. It cannot be undone.",
-                        color = LabelSecondary,
+                        color = pInk2,
                         style = MaterialTheme.typography.bodyMedium,
                         lineHeight = 20.sp,
                     )
@@ -1263,7 +1310,7 @@ fun ProfileScreen(
                     Text(
                         text = "Any active subscription is billed by Google Play and is not " +
                             "cancelled by this. Cancel it in the Play Store to stop renewals.",
-                        color = LabelTertiary,
+                        color = pInk3,
                         style = MaterialTheme.typography.bodySmall,
                         lineHeight = 16.sp,
                     )
@@ -1325,7 +1372,7 @@ fun ProfileScreen(
                     onClick = { showDeleteAccountConfirm = false },
                     enabled = !isDeletingAccount,
                 ) {
-                    Text("Cancel", color = LabelSecondary)
+                    Text("Cancel", color = pInk2)
                 }
             }
         )
@@ -1414,7 +1461,7 @@ fun ProfileScreen(
             if (chart != null) {
                 ModalBottomSheet(
                     onDismissRequest = { selectedPlanet = null },
-                    containerColor = SystemDarkGrouped,
+                    containerColor = pSheet,
                     shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                     dragHandle = null
                 ) {
@@ -1450,7 +1497,7 @@ fun ProfileScreen(
                     }
                     ModalBottomSheet(
                         onDismissRequest = { selectedHouse = null },
-                        containerColor = SystemDarkGrouped,
+                        containerColor = pSheet,
                         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                         dragHandle = null
                     ) {
@@ -1536,18 +1583,19 @@ private fun ChartCastingPlaceholder(phase: NatalChartPhase) {
         // Deliberately empty — this app deleted a function that invented a whole kundali from the
         // sun sign, and a loading state that drew plausible planets would be the same mistake in
         // a smaller place.
+        val castGold = pGold
         Canvas(modifier = Modifier.size(104.dp)) {
             val centre = Offset(size.width / 2f, size.height / 2f)
             val outer = size.minDimension / 2f
 
             drawCircle(
-                color = AccentGold.copy(alpha = 0.22f),
+                color = castGold.copy(alpha = 0.22f),
                 radius = outer,
                 center = centre,
                 style = Stroke(width = 1.dp.toPx()),
             )
             drawCircle(
-                color = AccentGold.copy(alpha = 0.12f),
+                color = castGold.copy(alpha = 0.12f),
                 radius = outer * 0.68f,
                 center = centre,
                 style = Stroke(width = 1.dp.toPx()),
@@ -1555,7 +1603,7 @@ private fun ChartCastingPlaceholder(phase: NatalChartPhase) {
             for (i in 0 until 12) {
                 val angle = Math.toRadians(i * 30.0)
                 drawLine(
-                    color = AccentGold.copy(alpha = 0.10f),
+                    color = castGold.copy(alpha = 0.10f),
                     start = Offset(
                         centre.x + outer * 0.68f * cos(angle).toFloat(),
                         centre.y + outer * 0.68f * sin(angle).toFloat(),
@@ -1574,7 +1622,7 @@ private fun ChartCastingPlaceholder(phase: NatalChartPhase) {
                     listOf(
                         Color.Transparent,
                         Color.Transparent,
-                        AccentGold.copy(alpha = 0.85f),
+                        castGold.copy(alpha = 0.85f),
                     ),
                     center = centre,
                 ),
@@ -1602,8 +1650,8 @@ private fun ChartCastingPlaceholder(phase: NatalChartPhase) {
                         .clip(CircleShape)
                         .background(
                             when {
-                                done -> AccentGold.copy(alpha = 0.55f)
-                                active -> AccentGold
+                                done -> pGold.copy(alpha = 0.55f)
+                                active -> pGold
                                 else -> LabelQuaternary
                             }
                         )
@@ -1613,9 +1661,9 @@ private fun ChartCastingPlaceholder(phase: NatalChartPhase) {
                     text = label,
                     style = MaterialTheme.typography.bodySmall,
                     color = when {
-                        active -> LabelPrimary
-                        done -> LabelSecondary
-                        else -> LabelTertiary
+                        active -> pInk
+                        done -> pInk2
+                        else -> pInk3
                     },
                 )
             }
@@ -1674,28 +1722,28 @@ private fun ChartUnavailableCallout(
             .fillMaxWidth()
             .clip(shape)
             .background(CardBackground)
-            .border(1.dp, AccentGold.copy(alpha = 0.25f), shape)
+            .border(1.dp, pGold.copy(alpha = 0.25f), shape)
             .padding(CosmicSpacing.Medium.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = AccentGold,
+            tint = pGold,
             modifier = Modifier.size(CosmicIconSize.Large.dp),
         )
         Spacer(modifier = Modifier.height(CosmicSpacing.Small.dp))
         Text(
             text = headline,
             style = MaterialTheme.typography.titleSmall,
-            color = LabelPrimary,
+            color = pInk,
             fontWeight = FontWeight.SemiBold,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = detail,
             style = MaterialTheme.typography.bodySmall,
-            color = LabelSecondary,
+            color = pInk2,
             lineHeight = 18.sp,
             textAlign = TextAlign.Center,
         )
@@ -1708,7 +1756,7 @@ private fun ChartUnavailableCallout(
             Text(
                 text = "Contact support",
                 style = MaterialTheme.typography.labelMedium,
-                color = AccentGold,
+                color = pGold,
                 fontWeight = FontWeight.SemiBold,
             )
         }
@@ -1725,14 +1773,14 @@ private fun UnknownBirthTimeNotice() {
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(AccentGold.copy(alpha = 0.07f))
+            .background(pGold.copy(alpha = 0.07f))
             .padding(horizontal = CosmicSpacing.Small.dp, vertical = CosmicSpacing.XSmall.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = Icons.Rounded.Info,
             contentDescription = null,
-            tint = AccentGold,
+            tint = pGold,
             modifier = Modifier.size(CosmicIconSize.XSmall.dp),
         )
         Spacer(modifier = Modifier.width(CosmicSpacing.XSmall.dp))
@@ -1740,7 +1788,7 @@ private fun UnknownBirthTimeNotice() {
             text = "Cast for 12:00, as no birth time was recorded. Your sign placements " +
                 "are exact; your ascendant and houses are approximate.",
             style = MaterialTheme.typography.bodySmall,
-            color = LabelSecondary,
+            color = pInk2,
             lineHeight = 16.sp,
         )
     }
@@ -1808,14 +1856,14 @@ private fun BirthDetailsEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SystemDarkElevated,
-        title = { Text("Edit birth details", color = LabelPrimary, fontWeight = FontWeight.Bold) },
+        containerColor = pSheet,
+        title = { Text("Edit birth details", color = pInk, fontWeight = FontWeight.Bold) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     text = "These are the values your whole chart is calculated from. " +
                         "Correcting them recalculates your chart and clears cached readings.",
-                    color = LabelSecondary,
+                    color = pInk2,
                     style = MaterialTheme.typography.bodySmall,
                     lineHeight = 18.sp,
                 )
@@ -1825,7 +1873,7 @@ private fun BirthDetailsEditorDialog(
                 Text(
                     text = "DATE OF BIRTH",
                     style = MaterialTheme.typography.labelSmall,
-                    color = LabelSecondary,
+                    color = pInk2,
                     letterSpacing = 1.sp,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
@@ -1881,7 +1929,7 @@ private fun BirthDetailsEditorDialog(
                     text = "Leave empty if you do not know it. Noon is assumed, which keeps " +
                         "planets accurate but makes the ascendant approximate.",
                     style = MaterialTheme.typography.labelSmall,
-                    color = LabelTertiary,
+                    color = pInk3,
                     lineHeight = 15.sp,
                 )
 
@@ -1903,14 +1951,14 @@ private fun BirthDetailsEditorDialog(
             ) {
                 Text(
                     text = "Save",
-                    color = if (isDateValid) AccentGold else LabelQuaternary,
+                    color = if (isDateValid) pGold else LabelQuaternary,
                     fontWeight = FontWeight.Bold,
                 )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = LabelSecondary)
+                Text("Cancel", color = pInk2)
             }
         }
     )
@@ -2070,6 +2118,21 @@ private fun getPlanetSymbol(name: String): String = when (name.lowercase().trim(
  */
 // ── iOS-style building blocks ────────────────────────────────────────────────────────────
 
+// Theme-aware stand-ins for the fixed dark-palette constants the dialogs used to be painted
+// with. Those were dark in light mode too, so every alert on this screen was a black box on
+// a linen page.
+private val pInk: Color @Composable get() = rememberTodayColors().ink
+private val pInk2: Color @Composable get() = rememberTodayColors().inkSecondary
+private val pInk3: Color @Composable get() = rememberTodayColors().inkMuted
+private val pGold: Color @Composable get() = rememberTodayColors().gold
+private val pHair: Color @Composable get() = rememberTodayColors().hairline
+private val pSheet: Color @Composable get() = if (OrbitaraTheme.colors.isDark) Color(0xFF1C1C23) else Color(0xFFFFFFFF)
+
+/** The grouped-list page colour, also used for the fade behind the floating tab bar. */
+@Composable
+private fun profilePageColor(): Color =
+    if (OrbitaraTheme.colors.isDark) Color(0xFF0B0B10) else Color(0xFFF6F3EE)
+
 /** 34sp bold large title, the iOS navigation large-title size. */
 private val ProfileLargeTitle: androidx.compose.ui.text.TextStyle
     get() = TodayBody.copy(fontSize = 34.sp, lineHeight = 41.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp)
@@ -2081,19 +2144,17 @@ private val ProfileLargeTitle: androidx.compose.ui.text.TextStyle
 @Composable
 private fun profileBackgroundBrush(): Brush {
     val dark = OrbitaraTheme.colors.isDark
-    return remember(dark) {
-        if (dark) {
-            Brush.verticalGradient(listOf(Color(0xFF17151F), Color(0xFF0F0E16), Color(0xFF0C0B12)))
-        } else {
-            Brush.verticalGradient(listOf(Color(0xFFF6F2EA), Color(0xFFF1ECE3), Color(0xFFEEE8DE)))
-        }
+    val page = profilePageColor()
+    return remember(dark, page) {
+        if (dark) Brush.verticalGradient(0f to Color(0xFF14131B), 0.35f to page, 1f to page)
+        else Brush.verticalGradient(0f to Color(0xFFFBF8F3), 0.35f to page, 1f to page)
     }
 }
 
 /** Grouped-cell fill: opaque, one step above the background in both themes. */
 @Composable
 private fun profileCardColor(): Color =
-    if (OrbitaraTheme.colors.isDark) Color(0xFF1D1B26) else Color(0xFFFFFFFF)
+    if (OrbitaraTheme.colors.isDark) Color(0xFF17171E) else Color(0xFFFFFFFF)
 
 @Composable
 private fun ProfileSectionHeader(text: String, modifier: Modifier = Modifier) {
@@ -2206,6 +2267,8 @@ private fun ProfileRow(
     accent: Boolean = false,
     divider: Boolean = true,
     trailingLock: Boolean = false,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    toggle: Boolean? = null,
 ) {
     val c = rememberTodayColors()
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -2213,10 +2276,33 @@ private fun ProfileRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(enabled = enabled, onClick = onClick)
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 16.dp, vertical = 11.dp),
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (icon != null) {
+                // The iOS Settings tile, in the brand's one accent rather than a rainbow.
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            when {
+                                destructive -> DestructiveRed.copy(alpha = 0.14f)
+                                else -> c.gold.copy(alpha = if (c.isDark) 0.16f else 0.13f)
+                            }
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (destructive) DestructiveRed else c.gold,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -2256,10 +2342,13 @@ private fun ProfileRow(
                     modifier = Modifier.widthIn(max = 210.dp),
                 )
             }
-            if (trailingLock) {
+            if (toggle != null) {
+                Spacer(modifier = Modifier.width(12.dp))
+                ProfileSwitch(checked = toggle)
+            } else if (trailingLock) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Icon(
-                    imageVector = Icons.Rounded.Lock,
+                    imageVector = OrbitaraIcons.Lock,
                     contentDescription = "Locked",
                     tint = c.inkMuted,
                     modifier = Modifier.size(14.dp),
@@ -2267,10 +2356,10 @@ private fun ProfileRow(
             } else if (showChevron) {
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
+                    imageVector = OrbitaraIcons.ChevronRight,
                     contentDescription = null,
                     tint = c.inkMuted.copy(alpha = 0.7f),
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(17.dp),
                 )
             }
         }
@@ -2278,11 +2367,45 @@ private fun ProfileRow(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp)
+                    .padding(start = if (icon != null) 60.dp else 16.dp)
                     .height(0.6.dp)
                     .background(c.hairline),
             )
         }
+    }
+}
+
+/**
+ * An iOS switch: 51x31, a white knob on a gold track. Display only — the row owns the tap,
+ * so the whole row is the target the way it is in Settings.
+ */
+@Composable
+private fun ProfileSwitch(checked: Boolean) {
+    val c = rememberTodayColors()
+    val t by androidx.compose.animation.core.animateFloatAsState(
+        if (checked) 1f else 0f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 600f),
+        label = "profileSwitch",
+    )
+    val track = androidx.compose.ui.graphics.lerp(
+        if (c.isDark) Color(0xFF39393F) else Color(0xFFE3DED5),
+        c.gold,
+        t,
+    )
+    Box(
+        modifier = Modifier
+            .size(width = 51.dp, height = 31.dp)
+            .clip(CircleShape)
+            .background(track)
+            .padding(2.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = 20.dp * t)
+                .size(27.dp)
+                .clip(CircleShape)
+                .background(Color.White),
+        )
     }
 }
 
