@@ -241,6 +241,7 @@ android {
     sourceSets {
         getByName("qa") {
             java.srcDirs("src/release/java")
+            kotlin.srcDirs("src/release/java")
         }
     }
 
@@ -446,6 +447,7 @@ dependencies {
   // unused in production — it is absent from it.
   implementation("com.google.firebase:firebase-appcheck")
   releaseImplementation("com.google.firebase:firebase-appcheck-playintegrity")
+  "qaImplementation"("com.google.firebase:firebase-appcheck-playintegrity")
   debugImplementation("com.google.firebase:firebase-appcheck-debug")
 
   // Force 16KB page size compatible version of graphics-path (Android 15 requirement)

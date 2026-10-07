@@ -239,7 +239,11 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
 
     // Rendered pages, per (page, stock, document version). Bounded in bytes: a page is ~2.7 MB.
     val previewCache = remember {
-        object : android.util.LruCache<String, Bitmap>(40 * 1024 * 1024) {
+        // An eighth of this device's heap, capped at 40 MB: a fixed 40 MB was a third of the
+        // heap on a 2 GB phone and enough, with the rest of the screen, to run out of memory.
+        object : android.util.LruCache<String, Bitmap>(
+            (Runtime.getRuntime().maxMemory() / 8).coerceAtMost(40L * 1024 * 1024).toInt()
+        ) {
             override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
         }
     }

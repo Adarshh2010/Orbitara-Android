@@ -32,6 +32,15 @@ class CosmicApplication : Application() {
             // prevent taking down the entire UI process unless it's on the main thread.
             if (thread.name != "main" && !thread.name.contains("main", ignoreCase = true)) {
                 android.util.Log.w("CosmicApplication", "Recovered from background thread crash on ${thread.name}")
+                // Swallowed so a background failure does not take the app down, but never
+                // silently: without this, Crashlytics (whose handler sits behind this one)
+                // never saw a background crash, so they were invisible in production.
+                runCatching {
+                    com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().apply {
+                        setCustomKey("recovered_thread", thread.name)
+                        recordException(throwable)
+                    }
+                }
                 return@setDefaultUncaughtExceptionHandler
             }
             defaultHandler?.uncaughtException(thread, throwable)
