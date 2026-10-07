@@ -84,6 +84,9 @@ fun NotificationSettingsSheet(
     var tarotEnabled by remember {
         mutableStateOf(NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.TAROT))
     }
+    var askEnabled by remember {
+        mutableStateOf(NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.ASK))
+    }
     var promoEnabled by remember {
         mutableStateOf(NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.PRO))
     }
@@ -120,13 +123,13 @@ fun NotificationSettingsSheet(
                     ) {
                         Column {
                             Text(
-                                text = "Astrological Notifications",
+                                text = "Notifications",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = LabelPrimary,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Quiet, intentional rhythm aligned to the sky",
+                                text = "A few a day, timed to when you usually check in",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = LabelSecondary
                             )
@@ -261,7 +264,7 @@ fun NotificationSettingsSheet(
 
                                 // Morning delivery slot
                                 Text(
-                                    text = "Morning Guidance Time (Local)",
+                                    text = "Morning glance",
                                     color = LabelPrimary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium
@@ -287,6 +290,7 @@ fun NotificationSettingsSheet(
                                                     morningHour = time.first
                                                     morningMinute = time.second
                                                     NotificationPreferenceManager.setMorningTime(context, time.first, time.second)
+                                                    com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                                                     Toast.makeText(context, "Morning guidance set to $label local time", Toast.LENGTH_SHORT).show()
                                                 }
                                                 .padding(vertical = 8.dp),
@@ -306,7 +310,7 @@ fun NotificationSettingsSheet(
 
                                 // Evening delivery slot
                                 Text(
-                                    text = "Evening Reflection Time (Local)",
+                                    text = "Evening note",
                                     color = LabelPrimary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium
@@ -332,6 +336,7 @@ fun NotificationSettingsSheet(
                                                     eveningHour = time.first
                                                     eveningMinute = time.second
                                                     NotificationPreferenceManager.setEveningTime(context, time.first, time.second)
+                                                    com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                                                     Toast.makeText(context, "Evening reflection set to $label local time", Toast.LENGTH_SHORT).show()
                                                 }
                                                 .padding(vertical = 8.dp),
@@ -353,7 +358,7 @@ fun NotificationSettingsSheet(
 
                         // Section 1: Frequency Mode
                         Text(
-                            text = "DELIVERY FREQUENCY",
+                            text = "HOW MANY",
                             style = MaterialTheme.typography.labelSmall,
                             color = AccentGold,
                             fontWeight = FontWeight.Bold
@@ -370,9 +375,9 @@ fun NotificationSettingsSheet(
                             NotificationFrequencyMode.values().forEach { mode ->
                                 val selected = frequencyMode == mode
                                 val label = when (mode) {
-                                    NotificationFrequencyMode.ALL -> "All"
-                                    NotificationFrequencyMode.PERSONALIZED_ONLY -> "Optimal"
-                                    NotificationFrequencyMode.MINIMAL -> "Minimal"
+                                    NotificationFrequencyMode.ALL -> "Up to 5"
+                                    NotificationFrequencyMode.PERSONALIZED_ONLY -> "3 a day"
+                                    NotificationFrequencyMode.MINIMAL -> "1 a day"
                                     NotificationFrequencyMode.OFF -> "Off"
                                 }
                                 Box(
@@ -383,6 +388,7 @@ fun NotificationSettingsSheet(
                                         .clickable {
                                             frequencyMode = mode
                                             NotificationPreferenceManager.setFrequencyMode(context, mode)
+                                            com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                                         }
                                         .padding(vertical = 8.dp),
                                     contentAlignment = Alignment.Center
@@ -398,10 +404,10 @@ fun NotificationSettingsSheet(
                         }
                         Text(
                             text = when (frequencyMode) {
-                                NotificationFrequencyMode.ALL -> "Up to 3 timely insights daily, including rare celestial shifts."
-                                NotificationFrequencyMode.PERSONALIZED_ONLY -> "Recommended. High-resonance transit alerts and daily rhythm."
-                                NotificationFrequencyMode.MINIMAL -> "Strict 1-per-day cap for peaceful focus."
-                                NotificationFrequencyMode.OFF -> "Completely silent. No notifications will be delivered."
+                                NotificationFrequencyMode.ALL -> "Usually 3. Up to 5 on days you're using Orbitara a lot. Never more."
+                                NotificationFrequencyMode.PERSONALIZED_ONLY -> "Your morning glance, one midday pick, and the evening one."
+                                NotificationFrequencyMode.MINIMAL -> "Just the morning glance."
+                                NotificationFrequencyMode.OFF -> "Nothing at all."
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = LabelTertiary,
@@ -410,7 +416,7 @@ fun NotificationSettingsSheet(
 
                         // Section 2: Categories
                         Text(
-                            text = "CELESTIAL THEMES",
+                            text = "WHAT TO SEND",
                             style = MaterialTheme.typography.labelSmall,
                             color = AccentGold,
                             fontWeight = FontWeight.Bold
@@ -418,60 +424,76 @@ fun NotificationSettingsSheet(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         CategoryToggleRow(
-                            title = "Planetary Transits & Shifts",
-                            desc = "Aspects, retrograde stations, and planetary ingress",
+                            title = "The sky today",
+                            desc = "Eclipses, retrogrades and the Moon changing sign, on the day",
                             checked = celestialEnabled,
                             onCheckedChange = {
                                 celestialEnabled = it
                                 NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.CELESTIAL, it)
+                                com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                             }
                         )
 
                         CategoryToggleRow(
-                            title = "Daily Card & Solar Forecast",
-                            desc = "Morning cosmic climate and tarot card for the day",
+                            title = "Today glance",
+                            desc = "Your reading's headline, just before you usually check in",
                             checked = dailyCardEnabled,
                             onCheckedChange = {
                                 dailyCardEnabled = it
                                 NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.DAILY_CARD, it)
                                 NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.HOROSCOPE, it)
+                                com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                             }
                         )
 
                         CategoryToggleRow(
-                            title = "Habit Streak & Daily Rhythm",
-                            desc = "Gentle evening reminder to keep your cosmic chain intact",
+                            title = "Streak saver",
+                            desc = "At 9pm, only on days you haven't opened the app",
                             checked = streakEnabled,
                             onCheckedChange = {
                                 streakEnabled = it
                                 NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.STREAK, it)
+                                com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                             }
                         )
 
                         CategoryToggleRow(
-                            title = "Relationship & Synastry",
-                            desc = "Insights into planetary aspects affecting your bond",
+                            title = "You and your person",
+                            desc = "Evening notes about the two of you",
                             checked = relationshipEnabled,
                             onCheckedChange = {
                                 relationshipEnabled = it
                                 NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.RELATIONSHIP, it)
                                 NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.COMPATIBILITY, it)
+                                com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                             }
                         )
 
                         CategoryToggleRow(
-                            title = "Tarot & Introspection",
-                            desc = "Deeper spreads and contemplative evening questions",
+                            title = "Daily card",
+                            desc = "When today's tarot card is ready to turn over",
                             checked = tarotEnabled,
                             onCheckedChange = {
                                 tarotEnabled = it
                                 NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.TAROT, it)
+                                com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                             }
                         )
 
                         CategoryToggleRow(
-                            title = "Membership & Rare Celestial Perks",
-                            desc = "Occasional seasonal perks and feature reveals",
+                            title = "Your questions",
+                            desc = "A nudge back to something you asked, when today adds to it",
+                            checked = askEnabled,
+                            onCheckedChange = {
+                                askEnabled = it
+                                NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.ASK, it)
+                                com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
+                            }
+                        )
+
+                        CategoryToggleRow(
+                            title = "Offers",
+                            desc = "Rarely. Only when something new is worth knowing about",
                             checked = promoEnabled,
                             onCheckedChange = {
                                 promoEnabled = it

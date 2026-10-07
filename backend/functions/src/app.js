@@ -38,6 +38,7 @@ const telemetry = require('./telemetry');
 const accountService = require('./services/accountService');
 const paymentEventsService = require('./services/paymentEventsService');
 const reportJobService = require('./services/reportJobService');
+const notificationCopyService = require('./services/notificationCopyService');
 
 const REQUEST_ID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -582,6 +583,21 @@ function createApp() {
    * Paid report writing ("Your 2027" and Compatibility). Access, caching and the per-purchase
    * generation limits are decided in reportWritingService.
    */
+  /**
+   * Today's notification lines for one reader, written from the facts the app's daily loop
+   * sends. One cheap model call per reader per day, cached; the app keeps its own lines on
+   * any failure, so this never blocks a notification.
+   */
+  app.post('/notification-copy', ...userRoute, async (req, res) => {
+    try {
+      const result = await notificationCopyService.handleNotificationCopy({ uid: req.user.uid, body: req.body || {} });
+      return res.status(result.status).json(result.body);
+    } catch (error) {
+      console.error('Notification copy failed:', error.message);
+      return res.status(503).json({ error: 'copy unavailable' });
+    }
+  });
+
   app.post('/report-writing', ...userRoute, async (req, res) => {
     // A report job is recorded for writes that will really generate (not cached, valid
     // facts); outcomes that turn out not to be a generation (402, 409) put it back.

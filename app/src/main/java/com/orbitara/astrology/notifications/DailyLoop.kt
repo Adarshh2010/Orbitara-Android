@@ -261,10 +261,12 @@ object DailyLoop {
         val prefMorning = LocalTime.of(NotificationPreferenceManager.getMorningHour(context), NotificationPreferenceManager.getMorningMinute(context))
         val learnedMorning = NotificationSignals.typicalOpenHour(context, 6..11)?.let { LocalTime.of(it, 0).minusMinutes(20) }
         val morning = (if (prefMorning == LocalTime.of(8, 0)) learnedMorning ?: LocalTime.of(8, 5) else prefMorning)
-            .coerceIn(LocalTime.of(7, 0), LocalTime.of(10, 45))
+            // Never before quiet hours end (7:30 by default), jitter included.
+            .coerceIn(LocalTime.of(7, 40), LocalTime.of(10, 45))
         val prefEvening = LocalTime.of(NotificationPreferenceManager.getEveningHour(context), NotificationPreferenceManager.getEveningMinute(context))
         val learnedEvening = NotificationSignals.typicalOpenHour(context, 17..21)?.let { LocalTime.of(it, 0).minusMinutes(15) }
-        val evening = (learnedEvening ?: prefEvening.takeIf { it.hour in 17..21 } ?: LocalTime.of(19, 5))
+        // 18:00 is the stored default, so it means "not chosen": learn, else 19:05.
+        val evening = (if (prefEvening == LocalTime.of(18, 0)) learnedEvening ?: LocalTime.of(19, 5) else prefEvening)
             .coerceIn(LocalTime.of(18, 0), LocalTime.of(20, 30))
         return SlotTimes(
             morning = jitter(morning, 6),
