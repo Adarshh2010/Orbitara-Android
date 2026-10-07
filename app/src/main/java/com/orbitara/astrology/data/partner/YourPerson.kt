@@ -265,6 +265,18 @@ object YourPerson {
         withContext(Dispatchers.Main) { _current.value = person }
     }
 
+    /**
+     * Forget the signed-in person's person, in memory too. Files are deleted by
+     * AccountScopedData; this drops the loaded copy so the next account reloads its own.
+     */
+    fun signOut() {
+        loaded = false
+        _current.value = null
+        _changesLeft.intValue = MAX_FREE_CHANGES
+        _nextFreeChangeAt.value = null
+        _credits.intValue = 0
+    }
+
     private suspend fun clearLocal(app: Context) {
         prefs(app).edit()
             .remove(K_NAME).remove(K_DAY).remove(K_MONTH).remove(K_YEAR)

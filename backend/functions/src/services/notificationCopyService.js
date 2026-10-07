@@ -148,9 +148,21 @@ function parseJson(text) {
 /**
  * @returns {{status:number, body:object}}
  */
-async function handleNotificationCopy({ uid, body, db = null, generate = null }) {
+/**
+ * The client names the day, and the day is the cache key, so it must be today in some time
+ * zone: server UTC date ±1. Otherwise a scripted client could ask for a fresh generation per
+ * call by inventing dates.
+ */
+function isPlausibleDate(date, nowMs = Date.now()) {
+  const t = Date.parse(`${date}T12:00:00Z`);
+  if (!Number.isFinite(t)) return false;
+  return Math.abs(t - nowMs) <= 36 * 3_600_000;
+}
+
+async function handleNotificationCopy({ uid, body, db = null, generate = null, nowMs = Date.now(), takeQuota = null }) {
   const facts = sanitizeFacts(body);
   if (!facts.date || facts.beats.length === 0) return { status: 400, body: { error: 'date and beats are required' } };
+  if (!isPlausibleDate(facts.date, nowMs)) return { status: 400, body: { error: 'date must be today' } };
 
   const store = db || getFirestore();
   const ref = store.collection('notification_copy').doc(`${uid}_${facts.date}`);
@@ -160,6 +172,9 @@ async function handleNotificationCopy({ uid, body, db = null, generate = null })
     const items = Array.isArray(data.items) ? data.items.filter((i) => facts.beats.some((b) => b.beat === i.beat)) : [];
     if (items.length) return { status: 200, body: { items, cached: true } };
   }
+
+  // A cache miss costs a model call: bounded per user per UTC day, whatever the dates sent.
+  if (takeQuota && !(await takeQuota())) return { status: 429, body: { error: 'copy limit reached for today' } };
 
   const { system, user } = buildPrompt(facts);
   const run = generate || ((s, u) => aiService.callGemini({
@@ -192,5 +207,6 @@ module.exports = {
   buildPrompt,
   validateItems,
   acceptable,
+  isPlausibleDate,
   BEATS,
 };

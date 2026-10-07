@@ -86,22 +86,6 @@ object PricingFormatter {
         return if (alreadyPeriodic) formatted else formatted + suffix
     }
 
-    /**
-     * Standard product pricing fallbacks (offline or before store offerings resolve).
-     * Real Google Play / RevenueCat prices are always preferred when available.
-     */
-    const val FALLBACK_NATAL_CHART_PRICE = "$14.99"
-    const val FALLBACK_COMPATIBILITY_REPORT_PRICE = "$9.99"
-    const val FALLBACK_YEAR_FORECAST_PRICE = "$15.00"
-
-    fun natalChartPrice(pkg: StoreProduct?): String =
-        pkg?.price?.formatted ?: FALLBACK_NATAL_CHART_PRICE
-
-    fun compatibilityReportPrice(pkg: StoreProduct?): String =
-        pkg?.price?.formatted ?: FALLBACK_COMPATIBILITY_REPORT_PRICE
-
-    fun yearForecastPrice(pkg: StoreProduct?): String =
-        pkg?.price?.formatted ?: FALLBACK_YEAR_FORECAST_PRICE
 
     /**
      * The localised price of a one-time purchase, or [PRICE_PENDING] while offerings load.

@@ -229,9 +229,15 @@ class AskViewModel : ViewModel() {
     private var messageHistories = mutableMapOf<String, List<ChatMessage>>()
     private var isHistoryLoaded = false
 
+    /** The account epoch the in-memory history was loaded under; see AccountScopedData. */
+    private var loadedEpoch = -1
+
     fun loadHistories(context: android.content.Context) {
-        if (isHistoryLoaded) return
+        val epoch = com.orbitara.astrology.data.AccountScopedData.epoch.intValue
+        // This ViewModel outlives sign-out. A history loaded for another account is dropped.
+        if (isHistoryLoaded && loadedEpoch == epoch) return
         isHistoryLoaded = true
+        loadedEpoch = epoch
         messageHistories = com.orbitara.astrology.data.UserManager.getFullChatHistory(context).toMutableMap()
         _messages.value = messageHistories[_selectedCategory.value] ?: emptyList()
     }

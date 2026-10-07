@@ -2,7 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { sanitizeFacts, buildPrompt, validateItems, acceptable, handleNotificationCopy } = require('./notificationCopyService');
+const { sanitizeFacts, buildPrompt, validateItems, acceptable, handleNotificationCopy, isPlausibleDate } = require('./notificationCopyService');
+
+const NOW = Date.parse('2026-10-08T09:00:00Z');
 
 const FACTS = sanitizeFacts({
   date: '2026-10-08',
@@ -68,8 +70,8 @@ test('handler caches per user and day, and never calls the model on a cache hit'
     return JSON.stringify({ items: [{ beat: 'GLANCE', title: 'Today, in one line', body: 'Moon in Scorpio. Here is what it means for a Leo.' }] });
   };
   const body = { date: '2026-10-08', beats: [{ beat: 'GLANCE', time: '07:40' }] };
-  const first = await handleNotificationCopy({ uid: 'u1', body, db, generate });
-  const second = await handleNotificationCopy({ uid: 'u1', body, db, generate });
+  const first = await handleNotificationCopy({ uid: 'u1', body, db, generate, nowMs: NOW });
+  const second = await handleNotificationCopy({ uid: 'u1', body, db, generate, nowMs: NOW });
   assert.equal(first.status, 200);
   assert.equal(second.body.cached, true);
   assert.equal(calls, 1);
@@ -78,6 +80,30 @@ test('handler caches per user and day, and never calls the model on a cache hit'
 test('handler returns 503 when the model output fails every rule', async () => {
   const db = { collection: () => ({ doc: () => ({ get: async () => ({ exists: false }), set: async () => {} }) }) };
   const generate = async () => JSON.stringify({ items: [{ beat: 'GLANCE', title: 'Unlock your cosmic destiny!', body: 'The universe awaits ✨' }] });
-  const res = await handleNotificationCopy({ uid: 'u2', body: { date: '2026-10-08', beats: [{ beat: 'GLANCE' }] }, db, generate });
+  const res = await handleNotificationCopy({ uid: 'u2', body: { date: '2026-10-08', beats: [{ beat: 'GLANCE' }] }, db, generate, nowMs: NOW });
   assert.equal(res.status, 503);
+});
+
+test('only today (±1 day) is accepted, so dates cannot be used to bypass the cache', async () => {
+  assert.equal(isPlausibleDate('2026-10-08', NOW), true);
+  assert.equal(isPlausibleDate('2026-10-07', NOW), true);
+  assert.equal(isPlausibleDate('2026-10-11', NOW), false);
+  assert.equal(isPlausibleDate('1999-01-01', NOW), false);
+  const db = { collection: () => ({ doc: () => ({ get: async () => ({ exists: false }), set: async () => {} }) }) };
+  let calls = 0;
+  const res = await handleNotificationCopy({ uid: 'u3', body: { date: '2030-01-01', beats: [{ beat: 'GLANCE' }] }, db, generate: async () => { calls += 1; return '{}'; }, nowMs: NOW });
+  assert.equal(res.status, 400);
+  assert.equal(calls, 0);
+});
+
+test('a cache miss over the daily quota is refused without a model call', async () => {
+  const db = { collection: () => ({ doc: () => ({ get: async () => ({ exists: false }), set: async () => {} }) }) };
+  let calls = 0;
+  const res = await handleNotificationCopy({
+    uid: 'u4', body: { date: '2026-10-08', beats: [{ beat: 'GLANCE' }] }, db, nowMs: NOW,
+    generate: async () => { calls += 1; return '{}'; },
+    takeQuota: async () => false,
+  });
+  assert.equal(res.status, 429);
+  assert.equal(calls, 0);
 });

@@ -590,7 +590,11 @@ function createApp() {
    */
   app.post('/notification-copy', ...userRoute, async (req, res) => {
     try {
-      const result = await notificationCopyService.handleNotificationCopy({ uid: req.user.uid, body: req.body || {} });
+      const result = await notificationCopyService.handleNotificationCopy({
+        uid: req.user.uid,
+        body: req.body || {},
+        takeQuota: async () => (await consumeDailyQuota(req.user.uid, 'notificationCopy', 3)).allowed,
+      });
       return res.status(result.status).json(result.body);
     } catch (error) {
       console.error('Notification copy failed:', error.message);
@@ -643,13 +647,19 @@ function createApp() {
     const category = cleanText(req.body?.category, 40);
 
     if (!prompt || prompt.length > 6000) return res.status(400).json({ error: 'Invalid prompt' });
+    if (!metered && FREE_SYSTEM_CATEGORIES.has(category) && prompt.length > 1500) {
+      return res.status(400).json({ error: 'Invalid prompt' });
+    }
     if (metered && !REQUEST_ID_RE.test(requestId)) return res.status(400).json({ error: 'Invalid request id' });
 
     // The reader's chart context, built on the phone from their verified chart. Context, not
     // authority: the server's persona, safety floor and model choice sit around it. Clipped,
     // never refused (a full context is ~16,000 characters).
+    // Free app-initiated readings (FREE_SYSTEM_CATEGORIES) are short by design; clip them so
+    // the free path cannot be used as an unmetered long-form generator.
+    const isFreeSystemCall = !metered && FREE_SYSTEM_CATEGORIES.has(category);
     const clientContext = typeof req.body?.systemOverride === 'string'
-      ? req.body.systemOverride.slice(0, 24000)
+      ? req.body.systemOverride.slice(0, isFreeSystemCall ? 6000 : 24000)
       : '';
     // The last few turns, for follow-up questions.
     const history = Array.isArray(req.body?.history)

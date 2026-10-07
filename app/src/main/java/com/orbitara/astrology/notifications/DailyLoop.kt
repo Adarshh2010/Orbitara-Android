@@ -506,6 +506,17 @@ object DailyLoop {
         return (end - System.currentTimeMillis()).coerceAtLeast(60_000L)
     }
 
+    /** Sign-out: every loop alarm and every posted loop notification goes. */
+    fun cancelAll(context: Context) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        val today = LocalDate.now()
+        for (i in 0 until MAX_ITEMS) {
+            alarmIntent(context, i, today, PendingIntent.FLAG_NO_CREATE)?.let { pi -> runCatching { am?.cancel(pi); pi.cancel() } }
+        }
+        LoopBeat.entries.forEach { runCatching { nm?.cancel(NOTIFICATION_BASE + it.ordinal) } }
+    }
+
     /** Opening the app answers the glance, the win-back and the streak reminder; clear them. */
     fun clearAnswered(context: Context) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return

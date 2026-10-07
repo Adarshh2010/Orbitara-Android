@@ -218,6 +218,8 @@ object UserManager {
      */
     fun clear(context: Context) {
         getPrefs(context).edit().clear().apply()
+        // Partner, saved reports, remembered questions, planned notifications: see AccountScopedData.
+        AccountScopedData.wipe(context)
         SubscriptionManager.resetLocalState()
         StreakManager.clear(context)
         JournalManager.clear(context)

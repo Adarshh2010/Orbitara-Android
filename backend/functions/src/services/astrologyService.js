@@ -136,9 +136,12 @@ async function fetchProkeralaJsonWithCache(path, params, cacheKey, ttlHours = 6)
   if (cacheDoc.exists) {
      const data = cacheDoc.data();
      const fetchedAt = data.fetchedAt;
-     const fetchedMs = typeof fetchedAt?.toMillis === 'function'
-       ? fetchedAt.toMillis()
-       : (fetchedAt instanceof Date ? fetchedAt.getTime() : 0);
+     // fetchedAtMs is a plain number written alongside the server timestamp, so the age
+     // check never depends on how a sentinel was resolved.
+     const fetchedMs = Number.isFinite(data.fetchedAtMs) ? data.fetchedAtMs
+       : typeof fetchedAt?.toMillis === 'function'
+         ? fetchedAt.toMillis()
+         : (fetchedAt instanceof Date ? fetchedAt.getTime() : 0);
      const ageMs = Date.now() - fetchedMs;
      if (ageMs < ttlHours * 60 * 60 * 1000) {
         return data.payload;
@@ -149,7 +152,8 @@ async function fetchProkeralaJsonWithCache(path, params, cacheKey, ttlHours = 6)
   if (payload) {
     await cacheRef.set({
       payload,
-      fetchedAt: FieldValue.serverTimestamp()
+      fetchedAt: FieldValue.serverTimestamp(),
+      fetchedAtMs: Date.now(),
     });
   }
   return payload;

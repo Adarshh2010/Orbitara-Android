@@ -172,6 +172,8 @@ service cloud.firestore {
     match /notification_deliveries/{id} { allow read, write: if false; }
     match /engine_tests/{id} { allow read, write: if false; }
     match /paywall_experiment_stats/{id=**} { allow read, write: if false; }
+    // Per-user notification lines written by POST /notification-copy.
+    match /notification_copy/{id} { allow read, write: if false; }
 
     match /{document=**} {
       allow read, write: if false;
