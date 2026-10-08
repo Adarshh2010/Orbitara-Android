@@ -15,18 +15,8 @@ Use a local server rather than double-clicking `index.html`. Browsers block the 
 
 ## Before going live
 
-- **Beta channels.** Open `assets/site.js` and fill in `LINKS` at the top:
-
-  ```js
-  const LINKS = {
-    telegram: 'https://t.me/…',
-    whatsapp: 'https://whatsapp.com/channel/…',
-    invest: 'mailto:founders@orbitara.app?subject=Orbitara%20investor%20deck',
-  };
-  ```
-
-  Until they're filled in, the buttons show a "channel opens in a few days" note.
-- **Investor email.** Make sure the `founders@` and `support@orbitara.app` mailboxes exist, or change the addresses.
+- **Contact & Web3Forms.** Web3Forms API key is integrated for both investor inquiries and free beta access (`bead05c4-5355-4e96-a094-a5100b55fa29`).
+- **Support email.** All inquiries and notifications route to `support@myorbitara.app`.
 
 ## Deploy
 

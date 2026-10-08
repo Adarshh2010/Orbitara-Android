@@ -134,7 +134,7 @@ const flags = [
   ['palmistry', 'Palm reading', true, 100, 'Camera-based palm lines reading.'],
   ['forecast2027', 'Forecast 2027', true, 100, 'Paid yearly forecast report.'],
   ['sound', 'Ambient sound', true, 50, 'Soundscapes in meditation and journal.'],
-  ['orba', 'Orba companion', false, 0, 'Conversational companion (internal testing).'],
+  ['orba', 'Orba companion', false, 0, 'Conversational companion (private beta).'],
   ['journal', 'Journal', true, 100, 'Daily reflection journal.'],
   ['tarot', 'Tarot', true, 100, 'Daily card and spreads.'],
   ['compatibility', 'Compatibility', true, 100, 'Partner compatibility and reports.'],
