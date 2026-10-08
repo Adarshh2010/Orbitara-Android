@@ -24,9 +24,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.orbitara.astrology.data.getZodiacByMonth
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.onboarding.cinematic.CelestialDateTimeline
 import com.orbitara.astrology.ui.onboarding.cinematic.CinematicContinueButton
 import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.ui.components.StarfieldBackground
@@ -183,20 +183,40 @@ fun BirthDetailsScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    // Month, Day & Year selectors in 3 Apple dropdown boxes
+                    val yearsList = remember { (2013 downTo 1940).map { it.toString() } }
+                    val currentYearIndex = remember(selectedYear) {
+                        val idx = yearsList.indexOf(selectedYear)
+                        if (idx >= 0) idx + 1 else 0
+                    }
 
-                    // Celestial Date Timeline
-                    CelestialDateTimeline(
-                        day = selectedDay,
-                        month = selectedMonth,
-                        year = selectedYear,
-                        onDateChanged = { d, m, y ->
-                            selectedDay = d
-                            selectedMonth = m
-                            selectedYear = y
-                        },
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                    )
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        CosmicDropdown(
+                            selectedIndex = selectedMonth,
+                            items = listOf("Month") + months,
+                            onSelect = { selectedMonth = it },
+                            modifier = Modifier.weight(1.15f),
+                        )
+
+                        CosmicDropdown(
+                            selectedIndex = selectedDay,
+                            items = listOf("Day") + days.map { it.toString() },
+                            onSelect = { selectedDay = it },
+                            modifier = Modifier.weight(0.85f),
+                        )
+
+                        CosmicDropdown(
+                            selectedIndex = currentYearIndex,
+                            items = listOf("Year") + yearsList,
+                            onSelect = { index ->
+                                selectedYear = if (index > 0) yearsList[index - 1] else ""
+                            },
+                            modifier = Modifier.weight(1.0f),
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -450,10 +470,14 @@ private fun CosmicDropdown(
                     text = items[0],
                     style = MaterialTheme.typography.titleMedium,
                     color = LabelSecondary,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp)
+                )
+                val listState = rememberLazyListState(
+                    initialFirstVisibleItemIndex = if (selectedIndex > 3) (selectedIndex - 3).coerceAtMost(items.size - 2) else 0
                 )
                 androidx.compose.foundation.lazy.LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)
+                    state = listState,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)
                 ) {
                     items(
                         count = items.size - 1,
@@ -462,19 +486,28 @@ private fun CosmicDropdown(
                     ) { idx ->
                         val index = idx + 1
                         val item = items[index]
-                        Text(
-                            text = item,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (selectedIndex == index) AccentGold else LabelPrimary,
-                            textAlign = TextAlign.Center,
+                        val isSelected = selectedIndex == index
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 2.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isSelected) AccentGold.copy(alpha = 0.15f) else Color.Transparent)
                                 .clickable {
                                     onSelect(index)
                                     showSheet = false
                                 }
-                                .padding(vertical = 16.dp)
-                        )
+                                .padding(vertical = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = item,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isSelected) AccentGold else LabelPrimary,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
             }
