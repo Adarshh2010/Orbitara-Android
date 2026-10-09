@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const pricing = require('../pricing');
-const { resolveModel, mergeFollowUps } = require('./aiService');
+const { resolveModel, normalizeAskFollowUps, buildOracleSystemPrompt } = require('./aiService');
 const { resolveModelForUser } = require('./budgetService');
 
 test('daily horoscope is written by GPT-4o for everyone', () => {
@@ -23,32 +23,50 @@ test('Ask is quality first: every account is answered by the best model', async 
   assert.equal(freeDeep.tier, 'standard', 'Deep Reading depth stays Pro-only');
 });
 
-test('the main model keeps its own follow-ups when it wrote enough; evidence is kept', () => {
+test('normalization preserves answer-specific follow-ups and evidence', () => {
   const raw = 'Likely by spring.\n[[ORBITARA_META]]\n{"followUps":["Who will it be?","When exactly?","What should I do now?"],"basis":{"label":"Venus in 7th"}}';
-  const out = mergeFollowUps(raw, ['Gemini one?', 'Gemini two?']);
+  const out = normalizeAskFollowUps(raw);
   const meta = JSON.parse(out.split('[[ORBITARA_META]]')[1]);
   assert.deepEqual(meta.followUps, ['Who will it be?', 'When exactly?', 'What should I do now?']);
   assert.equal(meta.basis.label, 'Venus in 7th');
   assert.ok(out.startsWith('Likely by spring.'));
 });
 
-test('Gemini follow-ups stand in when the main model wrote fewer than three', () => {
-  const raw = 'Likely by spring.\n[[ORBITARA_META]]\n{"followUps":["old"],"basis":{"label":"Venus in 7th"}}';
-  const out = mergeFollowUps(raw, ['Who will it be?', 'Love or arranged?']);
+test('a short suggestion list is never padded by another model or generic filler', () => {
+  const raw = 'Likely by spring.\n[[ORBITARA_META]]\n{"followUps":["How could I prepare for spring?"],"basis":{"label":"Venus in 7th"}}';
+  const out = normalizeAskFollowUps(raw);
   const meta = JSON.parse(out.split('[[ORBITARA_META]]')[1]);
-  assert.deepEqual(meta.followUps, ['Who will it be?', 'Love or arranged?']);
+  assert.deepEqual(meta.followUps, ['How could I prepare for spring?']);
   assert.equal(meta.basis.label, 'Venus in 7th');
 });
 
-test('small talk keeps no follow-ups even when Gemini offers some', () => {
+test('small talk keeps no follow-ups', () => {
   const raw = 'Hello! Good to see you.\n[[ORBITARA_META]]\n{"followUps":[]}';
-  const out = mergeFollowUps(raw, ['What is my sign?', 'Tell me more']);
+  const out = normalizeAskFollowUps(raw);
   assert.deepEqual(JSON.parse(out.split('[[ORBITARA_META]]')[1]).followUps, []);
 });
 
-test('an answer without metadata gains the follow-ups line; no follow-ups leaves it alone', () => {
-  const out = mergeFollowUps('Yes, most likely.', ['When exactly?', 'What should I do?']);
-  assert.ok(out.includes('[[ORBITARA_META]]'));
-  assert.equal(mergeFollowUps('Yes.', null), 'Yes.');
-  assert.equal(mergeFollowUps('Yes.', ['one']), 'Yes.');
+test('missing or malformed metadata never exposes JSON or invents suggestions', () => {
+  assert.equal(normalizeAskFollowUps('Yes.'), 'Yes.');
+  assert.equal(normalizeAskFollowUps('Yes.\n[[ORBITARA_META]]\n{broken'), 'Yes.\n[[ORBITARA_META]]\n{"followUps":[]}');
+});
+
+test('fenced metadata survives, but duplicate, repeated, retired and runaway questions do not', () => {
+  const questions = ['How can I use my creativity?', ' How can I use my creativity? ', 'What is my life path?',
+    'How can I set boundaries?', 'How does my dasha influence this?', 'What is the best timing to act?',
+    'What hidden lesson is in my chart?', 42, 'x'.repeat(141), 'Where could I volunteer?'];
+  const raw = 'Life path 9 favours empathy.\n[[ORBITARA_META]]\n```json\n' + JSON.stringify({ followUps: questions }) + '\n```';
+  const out = normalizeAskFollowUps(raw, 'What is my life path?', [{ q: 'How can I set boundaries?', a: 'Start small.' }]);
+  assert.deepEqual(JSON.parse(out.split('[[ORBITARA_META]]')[1]).followUps,
+    ['How can I use my creativity?', 'Where could I volunteer?']);
+});
+
+test('chat owns an answer-aware follow-up contract; other output formats remain intact', () => {
+  const prompt = buildOracleSystemPrompt({ prompt: 'Life path 9?', followUpContract: true }).system;
+  assert.match(prompt, /answer and its follow-ups together in this one response/);
+  assert.match(prompt, /exactly 4 distinct/);
+  assert.match(prompt, /Do not force dasha/);
+  assert.match(prompt, /continuing is optional/);
+  assert.doesNotMatch(buildOracleSystemPrompt({ taskType: 'horoscope', followUpContract: true }).system, /FOLLOW-UP CONTRACT/);
+  assert.doesNotMatch(buildOracleSystemPrompt({ followUpContract: false }).system, /FOLLOW-UP CONTRACT/);
 });

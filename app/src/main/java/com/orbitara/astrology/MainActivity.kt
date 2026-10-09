@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
             }.getOrDefault(false)
         }
         super.onCreate(restorableState)
+        com.orbitara.astrology.data.askSession.onActivityCreated(restorableState != null)
 
         // Initialize Analytics and Crashlytics
         try {

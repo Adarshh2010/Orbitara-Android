@@ -718,8 +718,7 @@ function createApp() {
         dailyCount,
       });
       const { result: responseText, usage } = await aiService.withUsage(async () => {
-        // Stand-in follow-ups from a small model, used only when the main model writes fewer than three.
-        const followUpsPromise = aiService.generateFollowUps(prompt, history).catch(() => null);
+        // Answer and suggestions share one generation, with the complete answer in view.
         const rawResponse = await aiService.generateOracleResponse({
           prompt,
           category,
@@ -729,10 +728,11 @@ function createApp() {
           modelOverride: routing.modelId,
           depth: deepAllowed ? 'deep' : 'standard',
           taskType: 'chat',
+          followUpContract: !isFreeSystemCall,
           userProfile: account.profile || {},
           uid, // new_ai_model flag bucketing (aiService.applyModelFlag)
         });
-        return aiService.mergeFollowUps(rawResponse, await followUpsPromise);
+        return isFreeSystemCall ? rawResponse : aiService.normalizeAskFollowUps(rawResponse, prompt, history);
       });
 
       await recordModelSpend({

@@ -3,6 +3,7 @@ package com.orbitara.astrology.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -236,6 +237,15 @@ class AskViewModel : ViewModel() {
         val epoch = com.orbitara.astrology.data.AccountScopedData.epoch.intValue
         // This ViewModel outlives sign-out. A history loaded for another account is dropped.
         if (isHistoryLoaded && loadedEpoch == epoch) return
+        requestJob?.cancel()
+        cooldownJob?.cancel()
+        releaseJob?.cancel()
+        _askState.value = AskState.IDLE
+        _activeRitualQuestion.value = ""
+        _cooldownRemaining.value = 0
+        lastUserMessageText = ""
+        lastSubmitTimeMs = 0L
+        consecutiveDeepCount = 0
         isHistoryLoaded = true
         loadedEpoch = epoch
         messageHistories = com.orbitara.astrology.data.UserManager.getFullChatHistory(context).toMutableMap()
@@ -263,6 +273,7 @@ class AskViewModel : ViewModel() {
     private var lastSubmitTimeMs: Long = 0L
     private var cooldownJob: Job? = null
     private var releaseJob: Job? = null
+    private var requestJob: Job? = null
 
     /**
      * How many consecutive questions have been answered with deep mode ON in this session.
@@ -397,9 +408,6 @@ class AskViewModel : ViewModel() {
          * do I do", one adjacent angle (see OrbitaraPrompt.FOLLOW_UPS).
          */
         const val MAX_FOLLOW_UPS = 4
-
-        /** Below this many usable follow-ups, keep the long ones rather than showing none. */
-        private const val MIN_FOLLOW_UPS = 2
 
         /**
          * Longest a follow-up may be. They render as full-width cards now, so there is no
@@ -600,10 +608,11 @@ class AskViewModel : ViewModel() {
      * Clean the follow-ups: drop blanks, duplicates and runaway lines, keep the model's order.
      */
     internal fun trimFollowUps(raw: List<String>): List<String> {
-        val cleaned = raw.map { it.trim().trim('"') }.filter { it.length > 1 }.distinct()
-        val fitting = cleaned.filter { it.length <= MAX_FOLLOW_UP_CHARS }
-        val chosen = if (fitting.size >= MIN_FOLLOW_UPS) fitting else cleaned.sortedBy { it.length }
-        return chosen.take(MAX_FOLLOW_UPS)
+        return raw.map { it.trim().trim('"') }
+            .filter { it.length in 2..MAX_FOLLOW_UP_CHARS }
+            .filterNot { it.lowercase().trimEnd('?', ' ') in RETIRED_FOLLOW_UPS }
+            .distinctBy { it.lowercase().trimEnd('?', ' ') }
+            .take(MAX_FOLLOW_UPS)
     }
 
     /** Roughly how long the typewriter will take on [text], for pacing the next bubble. */
@@ -719,8 +728,9 @@ class AskViewModel : ViewModel() {
         if (deepAnalysis) consecutiveDeepCount++ else consecutiveDeepCount = 0
         if (!isPremium) startCooldownTimer()
 
-        viewModelScope.launch {
+        requestJob = viewModelScope.launch {
             val categorySnapshot = _selectedCategory.value
+            val accountEpoch = com.orbitara.astrology.data.AccountScopedData.epoch.intValue
 
             // Wall clock at the moment the question was sent, and the floor this particular
             // answer must not beat. Randomised per question so repeated asks never land on
@@ -756,12 +766,10 @@ class AskViewModel : ViewModel() {
 
                 val parsed = parseAskResponse(answer)
                 val cleanedAnswer = parsed.body
-                var parsedFollowUps = trimFollowUps(parsed.followUps)
-
-                // If model did not return custom follow-ups, synthesize deep-dive questions
-                if (parsedFollowUps.isEmpty()) {
-                    parsedFollowUps = generateSmartFollowUps(questionText, categorySnapshot, userProfile)
-                }
+                val parsedFollowUps = trimFollowUps(parsed.followUps)
+                // Empty means no suggestions, including small talk and malformed metadata.
+                // Never invent a generic list or regenerate on screen entry.
+                if (accountEpoch != com.orbitara.astrology.data.AccountScopedData.epoch.intValue) return@launch
 
                 val beats = splitIntoBeats(cleanedAnswer)
                 if (beats.isEmpty()) {
@@ -797,6 +805,7 @@ class AskViewModel : ViewModel() {
                     context?.let { com.orbitara.astrology.notifications.NotificationSignals.recordOpenLoop(it, loop) }
                 }
                 beats.forEachIndexed { index, beat ->
+                    if (accountEpoch != com.orbitara.astrology.data.AccountScopedData.epoch.intValue) return@launch
                     val isLast = index == beats.lastIndex
                     appendMessage(
                         categorySnapshot,
@@ -831,7 +840,10 @@ class AskViewModel : ViewModel() {
                         _askState.value = AskState.IDLE
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                if (accountEpoch != com.orbitara.astrology.data.AccountScopedData.epoch.intValue) return@launch
                 // A notice, not a chat bubble. These are statements about the account or the
                 // connection, and routing them through the astrologer's voice made billing look
                 // like part of the reading. See MessageType.SYSTEM_NOTICE.
@@ -885,37 +897,12 @@ class AskViewModel : ViewModel() {
         }
     }
 
-    private fun generateSmartFollowUps(question: String, category: String, userProfile: UserProfile): List<String> {
-        val qLower = question.lowercase()
-        val sign = userProfile.zodiacSign?.name ?: "Chart"
-        return when {
-            qLower.contains("marry") || qLower.contains("marriage") || qLower.contains("partner") || qLower.contains("love") || category.equals("Love", true) -> listOf(
-                "What is their zodiac personality?",
-                "Will it be love or arranged?",
-                "Which year is my marriage dasha?",
-                "What remedy strengthens my 7th house?"
-            )
-            qLower.contains("career") || qLower.contains("job") || qLower.contains("business") || qLower.contains("money") || qLower.contains("wealth") || category.equals("Career", true) -> listOf(
-                "When is my financial breakthrough?",
-                "Is business or job better for me?",
-                "Which planet drives my status?",
-                "What field brings highest wealth?"
-            )
-            qLower.contains("when") || qLower.contains("time") || qLower.contains("year") || qLower.contains("month") -> listOf(
-                "What transit activates this timing?",
-                "How should I prepare for this?",
-                "What is the biggest pitfall to avoid?",
-                "What does my $sign sign indicate?"
-            )
-            else -> listOf(
-                "How does my dasha influence this?",
-                "What is the best timing to act?",
-                "What hidden lesson is in my chart?",
-                "What astrological remedy helps most?"
-            )
-        }
-    }
 }
+
+private val RETIRED_FOLLOW_UPS = setOf(
+    "how does my dasha influence this", "what is the best timing to act",
+    "what hidden lesson is in my chart", "what astrological remedy helps most",
+)
 
 /**
  * The last few (question, answer) pairs before [currentId], oldest first.

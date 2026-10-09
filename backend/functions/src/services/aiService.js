@@ -395,12 +395,12 @@ async function applyModelFlag(modelId, uid) {
   }
 }
 
-async function generateOracleResponse({ prompt, category, systemOverride: internalSystemOverride, isPremium, modelOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, uid = null }) {
+async function generateOracleResponse({ prompt, category, systemOverride: internalSystemOverride, isPremium, modelOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, followUpContract = false, uid = null }) {
   const modelToUse = await applyModelFlag(modelOverride || resolveModel(taskType, isPremium), uid);
   const responseClass = resolveResponseClass({ isPremium, taskType, depth });
   const maxOutputTokens = pricing.MAX_OUTPUT_TOKENS[responseClass] || pricing.MAX_OUTPUT_TOKENS.standard;
   const { system: finalSystemOverride, query: queryText } = buildOracleSystemPrompt({
-    prompt, category, systemOverride: internalSystemOverride, taskType, depth, userProfile, history, answerContract,
+    prompt, category, systemOverride: internalSystemOverride, taskType, depth, userProfile, history, answerContract, followUpContract,
   });
   // Telemetry: the feature for calls that do not come from a recognisable route (the
   // horoscope cron, the compatibility report), and the category for /ask.
@@ -460,7 +460,7 @@ function isCannedAnswer(text) {
 /**
  * Pure prompt assembly for generateOracleResponse: returns { system, query }. No network.
  */
-function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSystemOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true }) {
+function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSystemOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, followUpContract = false }) {
   const profileContext = buildServerProfileContext(userProfile || {});
 
   /**
@@ -532,92 +532,58 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
   const isHoroscope = taskType === 'horoscope';
   const finalSystemOverride = isHoroscope
     ? `${internalSystemOverride}\n\n${safetyFloor}`
-    : `${profileContext}${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n` : ''}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}[Tone & Depth]:\n${lengthRule}\n\n${safetyFloor}`;
+    : `${profileContext}${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n` : ''}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${safetyFloor}`;
 
   const queryText = isHoroscope ? prompt : `<user_query>\n${prompt}\n</user_query>`;
   return { system: finalSystemOverride, query: queryText };
 }
 
-/**
- * Follow-up suggestions, written by Gemini Flash in parallel with the answer.
- *
- * They are four short chips under the answer. Generating them from the question alone
- * means they can run at the same time as the main call and add no waiting, and a fast,
- * inexpensive model is the right tool for four 3-word questions. The main model still
- * writes the answer and its evidence ("basis"); only the chips come from here.
- */
-async function generateFollowUps(question, history = []) {
-  const q = String(question || '').slice(0, 600);
-  if (!q.trim()) return null;
-  const last = Array.isArray(history) && history.length ? String(history[history.length - 1].q || '').slice(0, 200) : '';
-  const instruction = [
-    'You write the follow-up questions shown under an answer in a premium astrology app.',
-    'Given the reader\'s question, write exactly 4 follow-up questions they will want to tap next.',
-    'Each is a complete, natural question in the reader\'s own voice (first person), in the SAME language and script as their question.',
-    'Make them specific and tempting: one goes deeper into the same topic, one asks about timing, one asks what to do, one opens an adjacent angle they would not think of.',
-    'No emoji, no numbering, no generic questions, no repeats of the question asked.',
-    'If the message is a greeting, thanks or small talk, return an empty array.',
-    'Reply with a JSON array of strings only.',
-  ].join(' ');
-  try {
-    const raw = await callGemini({
-      contents: [{ role: 'user', parts: [{ text: (last ? `Previous question: ${last}\n` : '') + `Question: ${q}` }] }],
-      systemInstruction: { parts: [{ text: instruction }] },
-      generationConfig: { temperature: 0.7, maxOutputTokens: 300, responseMimeType: 'application/json' },
-    }, 'followUps');
-    const parsed = JSON.parse(String(raw).trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim());
-    if (!Array.isArray(parsed)) return null;
-    return parsed
-      .filter((x) => typeof x === 'string')
-      .map((x) => x.trim())
-      .filter((x) => x.length > 1 && x.length <= FOLLOW_UP_MAX_CHARS)
-      .slice(0, 4);
-  } catch (err) {
-    console.warn('[followUps] gemini unavailable:', err.message);
-    return null;
-  }
-}
+const ASK_FOLLOW_UP_RULES = [
+  'FOLLOW-UP CONTRACT: write the answer and its follow-ups together in this one response.',
+  'After the complete visible answer, put [[ORBITARA_META]] on its own line and one valid compact JSON object on the next line.',
+  'The object has followUps: exactly 4 distinct, complete questions, each 12 to 140 characters, in the reader\'s voice and the same language and script as the answer.',
+  'Each question must build on a specific detail of the answer you just wrote, not merely the topic or generic chart language. Do not repeat the current question, an earlier question, or something already fully answered.',
+  'Offer different useful directions: explore an implication, a real-life example, a choice or action, and a related personal pattern. Ask about timing only when the answer actually supports a timing question. Do not force dasha, transits or remedies into numerology or everyday topics.',
+  'For a life path 9 answer about empathy and creativity, examples include "How can I help others without neglecting myself?" and "Where could my creative side feel most useful?". Adapt to the actual answer; do not copy examples for unrelated readings.',
+  'Be inviting through relevance, never fear, urgency, dependency, hidden-truth claims or withheld answers. The current answer must stand on its own; continuing is optional.',
+  'Greetings, thanks, venting, crisis or safety boundaries return {"followUps":[]} rather than an engagement loop.',
+  'Preserve any requested basis evidence in the same metadata object. Do not invent evidence. No markdown fences or text after the JSON.',
+].join('\n');
 
 const META = '[[ORBITARA_META]]';
 
 /** Follow-ups render as full-width cards now; this only guards against runaway output. */
 const FOLLOW_UP_MAX_CHARS = 140;
 
-/**
- * Puts Gemini's follow-ups into the answer's metadata line, the format the app parses.
- * The main model's own choice to return no follow-ups (small talk) is respected; its
- * evidence block is never touched.
- */
-function mergeFollowUps(responseText, followUps) {
+/** Deterministic validation only: never makes another model call or invents suggestions. */
+function normalizeAskFollowUps(responseText, question = '', history = []) {
   if (typeof responseText !== 'string') return responseText;
-  const usable = Array.isArray(followUps) && followUps.length >= 2;
   const idx = responseText.lastIndexOf(META);
-  if (idx >= 0) {
-    const body = responseText.slice(0, idx).trimEnd();
-    let meta;
-    try { meta = JSON.parse(responseText.slice(idx + META.length).trim()); } catch (_) { meta = null; }
-    if (meta && typeof meta === 'object') {
-      const casual = Array.isArray(meta.followUps) && meta.followUps.length === 0 && !meta.basis;
-      // The main model wrote its follow-ups with the whole answer and chart in view, so they
-      // win. Gemini's are only a stand-in when the main model returned fewer than three.
-      const own = Array.isArray(meta.followUps)
-        ? meta.followUps.filter((x) => typeof x === 'string' && x.trim().length > 1 && x.length <= FOLLOW_UP_MAX_CHARS)
-        : [];
-      if (!casual) meta.followUps = own.length >= 3 ? own.slice(0, 4) : (usable ? followUps : own);
-      return `${body}\n${META}\n${JSON.stringify(meta)}`;
-    }
-    if (!usable) return responseText;
-    return `${body}\n${META}\n${JSON.stringify({ followUps })}`;
-  }
-  if (!usable) return responseText;
-  return `${responseText.trimEnd()}\n${META}\n${JSON.stringify({ followUps })}`;
+  if (idx < 0) return responseText;
+  const body = responseText.slice(0, idx).trimEnd();
+  let meta;
+  try {
+    meta = JSON.parse(responseText.slice(idx + META.length).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
+  } catch (_) { meta = null; }
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) meta = {};
+  const key = (s) => s.trim().toLowerCase().replace(/[\s?!।]+$/u, '');
+  const seen = new Set([question, ...history.map((t) => t.q || ''),
+    'How does my dasha influence this?', 'What is the best timing to act?',
+    'What hidden lesson is in my chart?', 'What astrological remedy helps most?',
+  ].map(key));
+  meta.followUps = (Array.isArray(meta.followUps) ? meta.followUps : []).filter((s) => {
+    if (typeof s !== 'string' || s.trim().length < 2 || s.trim().length > FOLLOW_UP_MAX_CHARS || seen.has(key(s))) return false;
+    seen.add(key(s));
+    return true;
+  }).map((s) => s.trim()).slice(0, 4);
+  return `${body}\n${META}\n${JSON.stringify(meta)}`;
 }
 
 module.exports = {
   withUsage,
   noteUsage,
-  generateFollowUps,
-  mergeFollowUps,
+  normalizeAskFollowUps,
+  ASK_FOLLOW_UP_RULES,
   callGemini,
   callOpenRouter,
   openRouterCandidates,

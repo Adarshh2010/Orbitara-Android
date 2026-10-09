@@ -55,8 +55,8 @@ function renderOracle(args) {
 
 /** feature -> function returning the constant prompt text that defines its version. */
 const SOURCES = {
-  ask: () => renderOracle({ taskType: 'chat', answerContract: true }),
-  'ask-followups': () => sourceSection('src/services/aiService.js', 'async function generateFollowUps', 'const META'),
+  ask: () => renderOracle({ taskType: 'chat', answerContract: true, followUpContract: true }),
+  'ask-followups': () => sourceSection('src/services/aiService.js', 'const ASK_FOLLOW_UP_RULES', 'const META'),
   palmistry: () => {
     const handler = sourceSection('src/app.js', "app.post('/palmistry'", "app.post('/streak/");
     const i = handler.indexOf('const systemOverride = [');

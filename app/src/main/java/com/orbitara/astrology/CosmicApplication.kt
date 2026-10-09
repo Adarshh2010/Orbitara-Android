@@ -107,6 +107,7 @@ class CosmicApplication : Application() {
         // this opens an encrypted prefs file and reads every key.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
+                UserManager.removePersistedAskHistory(this@CosmicApplication)
                 UserManager.pruneStaleDailyCache(this@CosmicApplication)
                 FirebaseAuthTokenProvider.uid()
                 BackendApiClient.refreshAccountState()

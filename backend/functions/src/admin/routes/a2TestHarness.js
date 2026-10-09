@@ -108,7 +108,6 @@ async function boot(seed = {}, options = {}) {
     aiService.noteUsage(1200, 150, 'openai/gpt-4o-mini');
     return `Reading #${aiCalls.length}`;
   };
-  aiService.generateFollowUps = async () => null;
   const reconciled = [];
   require('../../services/subscriptionService').reconcileRevenueCatUser = options.reconcile || (async (uid) => { reconciled.push(uid); return true; });
 

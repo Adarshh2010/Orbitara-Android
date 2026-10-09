@@ -45,6 +45,7 @@ object AccountScopedData {
     )
 
     fun wipe(context: Context) {
+        askSession.clear()
         val app = context.applicationContext
         // Alarms and visible notifications first: they reference data about to disappear.
         runCatching { com.orbitara.astrology.notifications.DailyLoop.cancelAll(app) }

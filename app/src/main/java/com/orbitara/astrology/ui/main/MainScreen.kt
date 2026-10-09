@@ -233,7 +233,12 @@ fun MainScreen(
                 modifier = Modifier.fillMaxSize()
             ) { page ->
                 val destination = destinations[page]
-                tabStateHolder.SaveableStateProvider(key = destination.name) {
+                // Ask drafts, sheets and scroll positions must not restore into a new chat
+                // after process death. Rotation and tab switches retain the same key.
+                val stateKey = if (destination == MainDestination.Ask) {
+                    "Ask:${com.orbitara.astrology.data.askSession.id}:${com.orbitara.astrology.data.AccountScopedData.epoch.intValue}"
+                } else destination.name
+                tabStateHolder.SaveableStateProvider(key = stateKey) {
                     when (destination) {
                         MainDestination.Home -> HomeScreen(
                             userProfile = effectiveProfile,
@@ -312,4 +317,3 @@ fun MainScreen(
         )
     }
 }
-

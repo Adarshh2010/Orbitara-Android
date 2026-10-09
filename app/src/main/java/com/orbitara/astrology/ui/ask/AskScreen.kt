@@ -136,7 +136,7 @@ fun AskScreen(
     }
 
     // Deep Reading toggle defaults to OFF on every screen entry.
-    LaunchedEffect(Unit) {
+    LaunchedEffect(com.orbitara.astrology.data.AccountScopedData.epoch.intValue) {
         SubscriptionManager.checkAndCreditDailyFreeQuestion(context)
         SubscriptionManager.setDeepAnalysisEnabled(false)
         viewModel.loadHistories(context)

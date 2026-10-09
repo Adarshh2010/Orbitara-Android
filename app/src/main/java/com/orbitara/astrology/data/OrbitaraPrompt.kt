@@ -127,16 +127,16 @@ Timing. Use only the dated windows and dasha periods in this prompt. Month and y
 """.trim()
 
     /**
-     * The follow-up questions contract. No length ceiling: they render as full-width cards now,
-     * so a question is as long as it needs to be to be irresistible and clear.
+     * Follow-ups are generated once with the answer, and remain part of that message.
      */
     const val FOLLOW_UPS = """
 # FOLLOW-UP QUESTIONS
 Write exactly 4. They are the doors to the next reading, shown as cards the reader taps.
 - In the reader's own voice, first person, in the same language and script as your answer.
-- Each is a complete, natural question, as long as it needs to be to be clear and tempting.
-- Specific to what you just said, never generic. Mix them: one goes deeper into the same topic, one asks about timing, one asks what to do, and one opens an adjacent angle from their chart they would not have thought to ask.
+- Each is a complete, natural question of 12 to 140 characters, grounded in a specific detail of the answer you just wrote.
+- Offer different useful directions: an implication, a real-life example, a choice or action, and a related personal pattern. Timing only when the answer supports it. Never force dasha or remedies into numerology or everyday questions.
 - Never repeat a question already asked in this conversation. No emoji, no numbering.
+- No generic filler, fear, urgency, dependency, hidden-truth claims or withheld answers. The current answer stands on its own; continuing is optional.
 Example, after a reading about marriage timing:
 ["What will my future partner actually be like?", "Which months in 2027 are strongest for a proposal?", "What should I do now to be ready for it?", "Why do I pull away just when things get serious?"]
 """

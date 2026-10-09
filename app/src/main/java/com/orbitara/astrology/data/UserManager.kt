@@ -335,37 +335,32 @@ object UserManager {
     }
 
     fun appendChatHistory(context: Context, newQuestion: String) {
-        val prefs = getPrefs(context)
-        val current = prefs.getString("recent_chat_history", "") ?: ""
-        // Keep the history string manageable
-        var updated = current + " | " + newQuestion
-        if (updated.length > 1000) {
-            updated = updated.takeLast(1000)
-        }
-        prefs.edit().putString("recent_chat_history", updated).apply()
+        askSession.appendQuestion(newQuestion)
     }
 
     fun getChatHistory(context: Context): String {
-        return getPrefs(context).getString("recent_chat_history", "") ?: ""
+        return askSession.recent()
     }
 
     fun saveFullChatHistory(context: Context, histories: Map<String, List<com.orbitara.astrology.viewmodel.ChatMessage>>) {
-        try {
-            val jsonStr = kotlinx.serialization.json.Json.encodeToString(histories)
-            getPrefs(context).edit().putString("full_chat_histories_v1", jsonStr).apply()
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        askSession.save(histories)
     }
 
     fun getFullChatHistory(context: Context): Map<String, List<com.orbitara.astrology.viewmodel.ChatMessage>> {
-        val jsonStr = getPrefs(context).getString("full_chat_histories_v1", null) ?: return emptyMap()
-        return try {
-            kotlinx.serialization.json.Json.decodeFromString(jsonStr)
-        } catch (e: Exception) {
-            e.printStackTrace()
-            emptyMap()
-        }
+        return askSession.history()
+    }
+
+    /** Migration: discard old conversations, never profile, journal, purchases or wallet data. */
+    fun removePersistedAskHistory(context: Context) {
+        getPrefs(context).edit()
+            .remove("recent_chat_history")
+            .remove("full_chat_histories_v1")
+            .commit()
+        // A previous Keystore fallback may still contain the same legacy chat keys.
+        context.getSharedPreferences("${PREFS_NAME}_fallback", Context.MODE_PRIVATE).edit()
+            .remove("recent_chat_history")
+            .remove("full_chat_histories_v1")
+            .commit()
     }
 
     fun getDashboardQuestions(context: Context): List<String>? {

@@ -99,13 +99,17 @@ async function boot(seed = {}, options = {}) {
 
   const aiService = require('./services/aiService');
   const aiCalls = [];
+  const followUpCalls = [];
   aiService.generateOracleResponse = async (args) => {
     aiCalls.push(args);
     if (options.generate) return options.generate(args, aiService);
     aiService.noteUsage(1200, 150, 'openai/gpt-4o-mini');
     return `Reading #${aiCalls.length}`;
   };
-  aiService.generateFollowUps = async () => null;
+  aiService.generateFollowUps = async (...args) => {
+    followUpCalls.push(args);
+    throw new Error('Follow-ups require no second model call');
+  };
   if (options.openRouter) aiService.callOpenRouter = options.openRouter;
   if (options.reconcile) {
     require('./services/subscriptionService').reconcileRevenueCatUser = options.reconcile;
@@ -146,6 +150,7 @@ async function boot(seed = {}, options = {}) {
     fake,
     call,
     aiCalls,
+    followUpCalls,
     deletedUsers,
     close: () => new Promise((resolve) => server.close(resolve)),
   };
@@ -274,6 +279,24 @@ test('replaying a paid request returns the stored answer and never generates aga
     assert.equal(replay.body.account.questions, 4);
   }
   assert.equal(api.aiCalls.length, 1, 'the model is called exactly once');
+});
+
+test('Ask generates and replays answer-specific suggestions together in one call', async (t) => {
+  const followUps = ['How can I help others without neglecting myself?', 'Where could my creativity feel most useful?',
+    'How can I put my empathy into practice?', 'What boundaries would help me at work?'];
+  const reading = 'Your life path 9 is associated with empathy and creativity.\n[[ORBITARA_META]]\n' + JSON.stringify({ followUps });
+  const api = await boot(account(UID), { generate: async () => reading });
+  t.after(api.close);
+  const body = { prompt: 'What does my life path 9 mean?', metered: true, requestId: REQUEST_1 };
+  const first = await api.call('POST', '/ask', { body });
+  const again = await api.call('POST', '/ask', { body });
+  assert.equal(first.status, 200);
+  assert.equal(again.body.responseText, first.body.responseText);
+  assert.deepEqual(JSON.parse(first.body.responseText.split('[[ORBITARA_META]]')[1]).followUps, followUps);
+  assert.equal(api.aiCalls.length, 1);
+  assert.equal(api.aiCalls[0].followUpContract, true);
+  assert.equal(api.followUpCalls.length, 0, 'no separate suggestion generation, even if its error is caught');
+  assert.equal(again.body.account.questions, 4);
 });
 
 test('a failed reading is refunded and its request id cannot be replayed into a free answer', async (t) => {

@@ -121,6 +121,7 @@ internal fun parseAskResponse(raw: String): ParsedAskResponse {
     val markerIndex = text.lastIndexOf(CosmicOracleManager.MESSAGE_BREAK_META)
     if (markerIndex >= 0) {
         val metaStr = text.substring(markerIndex + CosmicOracleManager.MESSAGE_BREAK_META.length).trim()
+            .removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         text = text.substring(0, markerIndex).trim()
         runCatching {
             val metadata = Json.parseToJsonElement(metaStr).jsonObject
