@@ -81,6 +81,7 @@ data class DailyEnergyMetric(
  * ones. If the sky could not be read, none of that trio is drawn.
  */
 fun dailyEnergyMetrics(result: DailyHoroscopeResult): List<DailyEnergyMetric> {
+    if (result.isGeneralGuidance) return emptyList()
     val metrics = mutableListOf(
         DailyEnergyMetric(
             label = "Love & Harmony",

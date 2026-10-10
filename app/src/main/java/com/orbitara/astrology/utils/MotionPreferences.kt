@@ -7,6 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
 
 /**
@@ -92,7 +96,19 @@ val LocalMotionPreferences: ProvidableCompositionLocal<MotionPreferences> =
 @Composable
 fun rememberMotionPreferences(): MotionPreferences {
     val context = LocalContext.current
-    return remember(context) { readMotionPreferences(context) }
+    var preferences by remember(context) { mutableStateOf(readMotionPreferences(context)) }
+    DisposableEffect(context) {
+        val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { preferences = readMotionPreferences(context) }
+        }
+        val registered = runCatching {
+            context.contentResolver.registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer
+            )
+        }.isSuccess
+        onDispose { if (registered) context.contentResolver.unregisterContentObserver(observer) }
+    }
+    return preferences
 }
 
 internal fun readMotionPreferences(context: Context): MotionPreferences {

@@ -93,9 +93,9 @@ async function claimWelcomeReading(uid) {
  */
 async function resolveModelForUser({ uid, isPremium, plan = 'monthly', deep = false, dailyCount = 0 }) {
   if (isPremium) {
-    return { modelId: pricing.DEEP_MODEL, tier: deep ? 'deep' : 'premium_standard', budgetRemainingUsd: 100 };
+    return { modelId: pricing.DEEP_MODEL, tier: deep ? 'deep' : 'premium_standard', budgetRemainingUsd: null };
   }
-  return { modelId: pricing.DEEP_MODEL, tier: 'standard', budgetRemainingUsd: 0 };
+  return { modelId: pricing.DEEP_MODEL, tier: 'standard', budgetRemainingUsd: null };
 }
 
 /** Records the estimated cost of a completed call. Never throws. */

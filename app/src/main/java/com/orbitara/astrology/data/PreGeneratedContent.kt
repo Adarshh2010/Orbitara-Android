@@ -101,61 +101,27 @@ object PreGeneratedContent {
         sign: String,
         date: java.time.LocalDate = java.time.LocalDate.now()
     ): CosmicOracleManager.DailyHoroscopeResult {
-        val dayOfWeekIndex = date.dayOfWeek.value % 7 // 0..6
-        val phaseIndex = (date.dayOfYear / 7) % 4      // 0..3 (lunar cycle variation)
-        val cycleIndex = (dayOfWeekIndex + phaseIndex * 7) % 28
-
-        val headline = defaultHeadlineForSign(sign, date)
-        val color = luckyColors[kotlin.math.abs((date.dayOfYear + sign.hashCode()) % luckyColors.size)]
-        val dailyNumber = (kotlin.math.abs(sign.hashCode() + date.dayOfYear) % 9) + 1
-
-        // Deterministic scores tailored per sign and calendar date
-        fun signScore(salt: Int): Float {
-            val raw = "${sign}|${date.year}|${date.dayOfYear}|${salt}"
-            val value = kotlin.math.abs(raw.hashCode() % 35)
-            return (0.62f + value / 100f).coerceIn(0.62f, 0.94f)
-        }
-
-        // Daily transit readings by sign and day of the week
-        val readingsForSign = dailyReadingsMatrix[sign] ?: emptyList()
-        val template = if (readingsForSign.isNotEmpty()) {
-            val dynamicIndex = kotlin.math.abs((dayOfWeekIndex + (date.dayOfYear / 7)) % readingsForSign.size)
-            readingsForSign[dynamicIndex]
-        } else {
-            val whisper = cosmicWhisperForSign(sign, date)
-            val baseGuidance = dailyGuidanceBySign[sign] ?: "Keep the day simple. Focus on what strengthens your purpose and choose one useful action you can complete today."
-            DailyTransitTemplate(
-                text = "$whisper\n\n$baseGuidance",
-                why = "The Moon harmonizes with your ruling planetary placements, creating favorable conditions for steady progress.",
-                todo = "Spend 10 minutes in intentional reflection before diving into major commitments.",
-                mood = "Focused Clarity",
-                embrace = listOf("Purposeful action", "Clean communication"),
-                release = listOf("Impatience", "Overthinking")
-            )
-        }
-
+        // An offline fallback is editorial reflection, never a fabricated transit forecast.
+        val prompts = listOf(
+            "Who would you like to make time for today?",
+            "What deserves your attention, and what can wait?",
+            "What is one thing you would like to understand better?",
+            "Where could you make a little more room for yourself?",
+            "What would make today feel well spent?",
+            "Which conversation have you been putting off?",
+            "What helped you feel grounded this week?",
+        )
+        val prompt = prompts[(date.dayOfYear - 1) % prompts.size]
         return CosmicOracleManager.DailyHoroscopeResult(
-            headline = headline,
-            text = template.text,
-            why = template.why,
-            todo = template.todo,
-            mood = template.mood,
-            loveScore = signScore(11),
-            mindScore = signScore(23),
-            careerScore = signScore(37),
-            categoryScores = mapOf(
-                "relationship" to signScore(11),
-                "mind" to signScore(23),
-                "career" to signScore(37),
-                "finances" to signScore(41),
-                "health" to signScore(53),
-                "family" to signScore(67)
-            ),
-            luckyColor = color,
-            luckyNumber = dailyNumber,
-            embrace = template.embrace,
-            release = template.release,
-            isGeneralGuidance = true, // Preset daily guidance before live transit reading is loaded
+            headline = "A moment to reflect",
+            text = "Your live reading is unavailable. In the meantime: $prompt",
+            why = "An editorial reflection, not a reading of today's planets.",
+            todo = "Take a moment to write down your answer.",
+            mood = "",
+            loveScore = 0f, mindScore = 0f, careerScore = 0f,
+            categoryScores = emptyMap(), luckyColor = "", luckyNumber = 0,
+            embrace = listOf("A little reflection"), release = listOf("The need to rush"),
+            isGeneralGuidance = true,
         )
     }
 

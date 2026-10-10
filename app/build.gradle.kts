@@ -200,10 +200,7 @@ android {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            // R8 shrinking is on for release. proguard-rules.pro keeps every app class and the
-            // reflection-heavy libraries whole (Firebase, RevenueCat, serialization, Media3,
-            // Lottie), so this removes unused library code and resources without renaming
-            // anything the app looks up at runtime.
+            // Enable full R8 optimization; keep only runtime reflection entry points.
             isMinifyEnabled = true
             isShrinkResources = true
             // Do not ship private AI/astrology credentials in the Play Store APK.
@@ -335,7 +332,7 @@ kotlin {
 }
 
 dependencies {
-  implementation("androidx.glance:glance-appwidget:1.1.0")
+  implementation("androidx.glance:glance-appwidget:1.2.0")
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
   androidTestImplementation(composeBom)
@@ -406,7 +403,7 @@ dependencies {
   implementation(libs.kotlinx.serialization.json)
   
   // CameraX for Cosmic Aura Scanner
-  val camerax_version = "1.3.3"
+  val camerax_version = "1.5.3"
   implementation("androidx.camera:camera-core:${camerax_version}")
   implementation("androidx.camera:camera-camera2:${camerax_version}")
   implementation("androidx.camera:camera-lifecycle:${camerax_version}")
@@ -482,15 +479,9 @@ dependencies {
 
 android {
     lint {
-        // Disabled for fast, reliable bundle creation without 10-minute hangs.
-        checkReleaseBuilds = false
-
-        // Reported, not fatal. abortOnError = true would be stricter, but a lint error
-        // anywhere in this codebase would then hard-block every release build, and a
-        // stylistic finding is not worth an unshippable app. The checks below are
-        // promoted to fatal individually because each one is a real defect in a
-        // shipped APK, not a matter of taste.
-        abortOnError = false
+        // Release correctness checks must gate publishing; style findings remain warnings.
+        checkReleaseBuilds = true
+        abortOnError = true
         fatal += listOf(
             // Calls that do not exist on minSdk 24 crash on the oldest supported device.
             "NewApi",

@@ -85,6 +85,7 @@ fun MainNavigation() {
     }
 
     val backStack = rememberNavBackStack(initialRoute)
+    val reduceMotion = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
 
     if (isCheckingBackup) {
         Box(
@@ -103,7 +104,8 @@ fun MainNavigation() {
         // screen into a crash. At the root we let the system handle back (exit).
         onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
         transitionSpec = {
-            (androidx.compose.animation.slideInHorizontally(
+            if (reduceMotion) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+            else (androidx.compose.animation.slideInHorizontally(
                 initialOffsetX = { it },
                 animationSpec = androidx.compose.animation.core.spring(
                     dampingRatio = 0.86f,
@@ -124,7 +126,8 @@ fun MainNavigation() {
             )
         },
         popTransitionSpec = {
-            (androidx.compose.animation.slideInHorizontally(
+            if (reduceMotion) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+            else (androidx.compose.animation.slideInHorizontally(
                 initialOffsetX = { -it / 4 },
                 animationSpec = androidx.compose.animation.core.spring(
                     dampingRatio = 0.86f,

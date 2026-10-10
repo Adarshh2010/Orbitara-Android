@@ -158,8 +158,8 @@
     <string name="accessibility_menu">Menú</string>
     <string name="accessibility_refresh">Actualizar</string>
     <string name="accessibility_notifications">Notificaciones</string>
-    <string name="accessibility_zodiac_sign">Signo del zodiaco</string>
-    <string name="accessibility_energy_ring">Anillo de energía</string>
+    <string name="accessibility_zodiac_sign">Signo del zodiaco: %1$s</string>
+    <string name="accessibility_energy_ring">Energía de %1$s: %2$d por ciento</string>
     <string name="ask_sign_in_title">Inicia sesión para preguntar</string>
     <string name="ask_auth_title">El chat necesita configuración</string>
     <string name="ask_auth_message">Falló la autenticación del chat. Inténtalo de nuevo; si continúa, contacta con soporte porque la autenticación de la app está mal configurada.</string>

@@ -1387,17 +1387,13 @@ internal fun LegacyHomeScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(text = "PEAK FOCUS", style = OrbitaraEyebrow, color = LabelTertiary, maxLines = 1)
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text(text = "10:30 AM – 1:00 PM", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(text = dailyHoroscopeResult?.bestTime?.takeIf { it.isNotBlank() } ?: "Not available", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Spacer(modifier = Modifier.width(16.dp))
                                 Column(horizontalAlignment = Alignment.End) {
                                     val dynamicLuckyNo = dailyHoroscopeResult?.luckyNumber?.takeIf { it > 0 }
-                                        ?: run {
-                                            val dayOfYear = java.time.LocalDate.now().dayOfYear
-                                            val seed = Math.abs(userProfile.birthDay.coerceAtLeast(1) * 31 + dayOfYear * 7 + userProfile.name.hashCode())
-                                            (seed % 9) + 1
-                                        }
-                                    Text(text = "$dynamicLuckyNo", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
+
+                                    Text(text = dynamicLuckyNo?.toString() ?: "—", style = MaterialTheme.typography.bodySmall, color = LabelPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 }
                             }
                         }
@@ -1415,7 +1411,7 @@ internal fun LegacyHomeScreen(
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     
-                    val moneyScore = dailyHoroscopeResult?.categoryScores?.get("finances") ?: 0.5f
+                    val moneyScore = dailyHoroscopeResult?.categoryScores?.get("finances")
 
                     IosGroupedCard {
                         // Love
@@ -1524,7 +1520,7 @@ internal fun LegacyHomeScreen(
                                     Text(text = "Resource allocation and growth", style = MaterialTheme.typography.bodySmall, color = LabelSecondary)
                                 }
                                 Text(
-                                    text = if (isProGuide) "${(moneyScore * 100).toInt()}%" else "••%",
+                                    text = if (!isProGuide) "••%" else moneyScore?.let { "${(it * 100).toInt()}%" } ?: "—",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = AccentGold

@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
@@ -21,6 +22,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
     private val notificationPermissionLauncher =
@@ -71,6 +79,7 @@ class MainActivity : ComponentActivity() {
             }.getOrDefault(false)
         }
         super.onCreate(restorableState)
+        enableEdgeToEdge()
         com.orbitara.astrology.data.askSession.onActivityCreated(restorableState != null)
 
         // Initialize Analytics and Crashlytics
@@ -172,7 +181,15 @@ class MainActivity : ComponentActivity() {
                 // Maintenance, forced update and suspended-account screens from the Control
                 // Center sit above the app; with no config they render nothing.
                 com.orbitara.astrology.ui.gate.AppGate {
-                    MainNavigation()
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier.fillMaxSize().background(com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas),
+                        contentAlignment = androidx.compose.ui.Alignment.TopCenter,
+                    ) {
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.widthIn(max = 600.dp).fillMaxSize()
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                        ) { MainNavigation() }
+                    }
                 }
             }
         }

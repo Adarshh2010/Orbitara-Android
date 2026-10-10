@@ -225,40 +225,9 @@ object DailyHoroscopeRepository {
             parsePayload(json.toString())?.let { withDailyExtras(it, signName, dateKey) }
         }
 
-    private val FALLBACK_MOODS = listOf(
-        "Calm", "Hopeful", "Focused", "Busy", "Playful", "Restless", "Steady", "Cheerful",
-        "Thoughtful", "Confident", "Curious", "Patient", "Lively", "Relaxed", "Brave", "Warm",
-    )
-    private val FALLBACK_COLOURS = listOf(
-        "Red", "Blue", "Green", "Yellow", "Orange", "Purple", "Pink", "White",
-        "Black", "Grey", "Brown", "Gold", "Silver", "Navy", "Cream", "Teal",
-    )
-    private val FALLBACK_TIMES = listOf(
-        "7–9 AM", "8–10 AM", "9–11 AM", "10 AM–12 PM", "11 AM–1 PM", "12–2 PM",
-        "1–3 PM", "2–4 PM", "3–5 PM", "4–6 PM", "5–7 PM", "6–8 PM", "7–9 PM",
-    )
-
-    /** FNV-1a over sign|date|salt: the same for every reader of a sign, different each day. */
-    private fun daySeed(signName: String, dateKey: String, salt: String): Int {
-        var h = 0x811c9dc5.toInt()
-        for (ch in "${signName.lowercase(Locale.US)}|$dateKey|$salt") {
-            h = (h xor ch.code) * 0x01000193
-        }
-        return h and Int.MAX_VALUE
-    }
-
-    /**
-     * Fill any lucky field the shared reading left blank (an older backend, or a model reply
-     * that dropped it) from sign + date, so mood, colour, number and time are never missing and
-     * never constant. The server's values win wherever it sent them.
-     */
-    internal fun withDailyExtras(result: DailyHoroscopeResult, signName: String, dateKey: String): DailyHoroscopeResult =
-        result.copy(
-            mood = result.mood.ifBlank { FALLBACK_MOODS[daySeed(signName, dateKey, "mood") % FALLBACK_MOODS.size] },
-            luckyColor = result.luckyColor.ifBlank { FALLBACK_COLOURS[daySeed(signName, dateKey, "colour") % FALLBACK_COLOURS.size] },
-            luckyNumber = result.luckyNumber.takeIf { it > 0 } ?: (daySeed(signName, dateKey, "number") % 99 + 1),
-            bestTime = result.bestTime.ifBlank { FALLBACK_TIMES[daySeed(signName, dateKey, "time") % FALLBACK_TIMES.size] },
-        )
+    /** Missing model fields stay absent. A sign/date hash is not evidence for a timing window. */
+    @Suppress("UNUSED_PARAMETER")
+    internal fun withDailyExtras(result: DailyHoroscopeResult, signName: String, dateKey: String): DailyHoroscopeResult = result
 
     fun sanitizeText(raw: String): String {
         var clean = raw.trim()

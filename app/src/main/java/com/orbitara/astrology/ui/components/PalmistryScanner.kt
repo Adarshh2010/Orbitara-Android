@@ -175,6 +175,7 @@ private val PalmReadingResultSaver: Saver<PalmReadingResult?, Any> = listSaver(
                 result.isValidPalm, result.healthScore, result.loveScore,
                 result.wealthScore, result.wisdomScore,
                 result.lifeLine, result.heartLine, result.headLine, result.mounts,
+                kotlinx.serialization.json.Json.encodeToString(kotlinx.serialization.builtins.ListSerializer(com.orbitara.astrology.data.PalmLineTrace.serializer()), result.traces),
             )
         }
     },
@@ -192,6 +193,9 @@ private val PalmReadingResultSaver: Saver<PalmReadingResult?, Any> = listSaver(
                 heartLine = saved[6] as String,
                 headLine = saved[7] as String,
                 mounts = saved[8] as String,
+                traces = (saved.getOrNull(9) as? String)?.let { raw ->
+                    runCatching { kotlinx.serialization.json.Json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(com.orbitara.astrology.data.PalmLineTrace.serializer()), raw) }.getOrDefault(emptyList())
+                } ?: emptyList(),
             )
         }
     },
@@ -223,8 +227,8 @@ fun PalmistryScanner(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val haptic = rememberHapticFeedback()
-    val isPremium = SubscriptionManager.isPremiumUser.value
     val capture = rememberCanvasCapture()
+    val reduceMotion = LocalMotionPreferences.current.reduceMotion
 
     fun reset() {
         state = PalmScannerState.IDLE
@@ -236,13 +240,8 @@ fun PalmistryScanner(
         CameraCapture.clearOldCaptures(context)
     }
 
-    /**
-     * Free, on-device gate that runs before any vision call. It only has to reject inputs
-     * that cannot possibly be a palm — documents, screenshots, landscapes, flat colour —
-     * so a photo of a table never costs a request or gets a scan animation it hasn't
-     * earned. The AI remains the authority on the genuinely ambiguous cases.
-     */
-    fun isStrictHumanPalmImage(bitmap: Bitmap): Boolean {
+    /** Reject unusable image dimensions; leave palm detection to the photo model. */
+    fun hasUsablePhotoDimensions(bitmap: Bitmap): Boolean {
         // 1. Minimum resolution — lines need real detail to be readable.
         if (bitmap.width < 200 || bitmap.height < 200) return false
 
@@ -250,41 +249,9 @@ fun PalmistryScanner(
         val aspectRatio = bitmap.width.toFloat() / bitmap.height.toFloat()
         if (aspectRatio < 0.4f || aspectRatio > 2.5f) return false
 
-        // 3. One sampling pass yields both colour variety and skin fraction.
-        val grid = 32
-        val stepX = (bitmap.width / grid).coerceAtLeast(1)
-        val stepY = (bitmap.height / grid).coerceAtLeast(1)
-        val colors = HashSet<Int>()
-        var skin = 0
-        var total = 0
-        for (i in 0 until grid) {
-            for (j in 0 until grid) {
-                val px = bitmap.getPixel(
-                    (i * stepX).coerceIn(0, bitmap.width - 1),
-                    (j * stepY).coerceIn(0, bitmap.height - 1),
-                )
-                colors.add(px)
-                total++
-                val r = (px shr 16) and 0xFF
-                val g = (px shr 8) and 0xFF
-                val b = px and 0xFF
-                // Standard RGB skin-tone rule (Kovac et al.). A palm held to the camera
-                // fills much of the frame with skin; documents and landscapes do not.
-                val max = maxOf(r, g, b)
-                val min = minOf(r, g, b)
-                val isSkin = r > 95 && g > 40 && b > 20 &&
-                    (max - min) > 15 &&
-                    abs(r - g) > 15 && r > g && r > b
-                if (isSkin) skin++
-            }
-        }
-
-        // 4. Solid colour / near-blank image.
-        if (colors.size < 12) return false
-
-        // 5. A real open palm covers well over a third of the frame. 22% is a deliberately
-        //    lenient floor so poor lighting still passes while a document (~0%) fails.
-        return skin.toFloat() / total.toFloat() >= 0.22f
+        // Do not classify skin by RGB thresholds: that rejects darker skin and warm/cool lighting.
+        // Only the photo model decides whether a human palm is visible.
+        return true
     }
 
     /**
@@ -316,7 +283,7 @@ fun PalmistryScanner(
         }
         capturedBitmap = bitmap
 
-        val plausible = withContext(Dispatchers.Default) { isStrictHumanPalmImage(bitmap) }
+        val plausible = withContext(Dispatchers.Default) { hasUsablePhotoDimensions(bitmap) }
         if (!plausible) {
             readingResult = PalmReadingResult(
                 isValidPalm = false,
@@ -422,7 +389,7 @@ fun PalmistryScanner(
         capturedBitmap = bitmap
         state = PalmScannerState.SCANNING
         coroutineScope.launch {
-            val plausible = withContext(Dispatchers.Default) { isStrictHumanPalmImage(bitmap) }
+            val plausible = withContext(Dispatchers.Default) { hasUsablePhotoDimensions(bitmap) }
             if (!plausible) {
                 readingResult = PalmReadingResult(
                     isValidPalm = false,
@@ -525,7 +492,7 @@ fun PalmistryScanner(
     Column(modifier = modifier.fillMaxWidth()) {
         AnimatedContent(
             targetState = state,
-            transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(350)) },
+            transitionSpec = { fadeIn(tween(if (reduceMotion) 0 else 300)) togetherWith fadeOut(tween(if (reduceMotion) 0 else 300)) },
             label = "palm_scanner",
         ) { targetState ->
             when (targetState) {
@@ -557,16 +524,9 @@ fun PalmistryScanner(
                         if (result == null || !result.isValidPalm) {
                             NoPalmDetected(onRetry = { reset() })
                         } else {
-                            PalmPhotoHeader(photo = capturedBitmap, displayName = userProfile.name)
-
-                            Spacer(modifier = Modifier.height(24.dp))
-
-                            // The four written lines are the reading. The backend also returns
-                            // four 0-99 "scores", but those are numbers a language model picks
-                            // for a photo, not measurements of anything, so they are not shown.
-                            PalmReportCanvas(
+                            PalmLineReport(
                                 result = result,
-                                isPremium = isPremium,
+                                photo = capturedBitmap,
                                 modifier = capture.modifier,
                             )
 
@@ -574,7 +534,7 @@ fun PalmistryScanner(
                             PalmistryDisclosure()
                             Spacer(modifier = Modifier.height(24.dp))
 
-                            if (isPremium) {
+                            run {
                                 TodayPrimaryPill(
                                     text = "Ask about your palm",
                                     onClick = {
@@ -627,24 +587,6 @@ fun PalmistryScanner(
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
-                            } else {
-                                PalmUnlock(
-                                    onUnlock = {
-                                        haptic.play(HapticFeedbackType.Medium)
-                                        SubscriptionManager.showPaywall(
-                                            PaywallContext.FeatureGate("Palmistry Scanner"),
-                                        )
-                                    },
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                TodaySecondaryPill(
-                                    text = "Scan again",
-                                    onClick = {
-                                        haptic.play(HapticFeedbackType.Selection)
-                                        reset()
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
                             }
 
                             errorMessage?.let { message ->
@@ -1245,223 +1187,6 @@ private fun NoPalmDetected(onRetry: () -> Unit) {
     }
 }
 
-/** The photo that was read, beside who it belongs to. Kept out of the shared image. */
-@Composable
-private fun PalmPhotoHeader(photo: Bitmap?, displayName: String) {
-    val c = rememberTodayColors()
-    val dateLabel = remember {
-        java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale.getDefault())
-            .format(java.util.Date())
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (photo != null) {
-            Box(
-                modifier = Modifier
-                    .size(width = 64.dp, height = 80.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .border(0.8.dp, c.hairline, RoundedCornerShape(14.dp)),
-            ) {
-                Image(
-                    bitmap = photo.asImageBitmap(),
-                    contentDescription = "The photo that was read",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            Spacer(modifier = Modifier.width(16.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            TodayEyebrow("Read from your photo")
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = if (displayName.isBlank()) "Your palm" else "${displayName.trim()}'s palm",
-                style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp),
-                color = c.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(text = dateLabel, style = TodayCaption, color = c.inkMuted)
-        }
-    }
-}
-
-/**
- * The reading itself, and the region that is captured for sharing.
- *
- * It paints its own canvas colour so the exported image is not transparent, and carries the
- * wordmark so it still makes sense once it leaves the app. Locked lines are redacted rather
- * than blurred: Modifier.blur does nothing below API 31, so blurred paid text would simply be
- * readable on older phones.
- */
-@Composable
-private fun PalmReportCanvas(
-    result: PalmReadingResult,
-    isPremium: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val c = rememberTodayColors()
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas)
-            .padding(vertical = 4.dp),
-    ) {
-        LineRow("Life line", "Energy and pace", result.lifeLine, isPremium)
-        TodayHairline()
-        LineRow("Heart line", "Love and feeling", result.heartLine, isPremium)
-        TodayHairline()
-        LineRow("Head line", "How you think", result.headLine, isPremium)
-        TodayHairline()
-        LineRow("Mounts", "Where your strengths sit", result.mounts, isPremium)
-
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OrbitaraLockup(iconSize = 14.dp, textColor = c.inkMuted, markColor = c.gold)
-            Spacer(modifier = Modifier.weight(1f))
-            Text(text = "Palm reading", style = TodayCaption, color = c.inkMuted)
-        }
-    }
-}
-
-private fun palmTraditionContext(title: String): Pair<String, String> = when (title.lowercase()) {
-    "life line" -> Pair(
-        "Traditionally read as vitality, physical rhythm, and major life transitions.",
-        "Notice your daily energy cycles and what genuinely restores your stamina."
-    )
-    "heart line" -> Pair(
-        "Traditionally read as emotional style, empathy, and how affection is shared.",
-        "Notice how you express feelings and whether your boundaries feel comfortable."
-    )
-    "head line" -> Pair(
-        "Traditionally read as mental focus, decision-making style, and intellectual drive.",
-        "Notice when your thinking feels clearest and how you navigate complex choices."
-    )
-    "mounts" -> Pair(
-        "Traditionally read as planetary focal points indicating natural predispositions.",
-        "Notice which activities feel energizing and natural rather than forced."
-    )
-    else -> Pair(
-        "Traditionally read as symbolic reflections of personal character and temperament.",
-        "Notice how this theme manifests in your everyday routines and choices."
-    )
-}
-
-@Composable
-private fun LineRow(
-    title: String,
-    subtitle: String,
-    text: String,
-    isPremium: Boolean,
-) {
-    val c = rememberTodayColors()
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            TodayEyebrow(title)
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = subtitle,
-                style = TodayCaption,
-                color = c.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (!isPremium) {
-                Spacer(modifier = Modifier.weight(1f))
-                Icon(
-                    OrbitaraIcons.Lock,
-                    contentDescription = "Locked",
-                    tint = c.inkMuted,
-                    modifier = Modifier.size(12.dp),
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        if (isPremium) {
-            Text(text = text, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 23.sp), color = c.ink)
-            val (tradition, notice) = palmTraditionContext(title)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "What people traditionally read here: $tradition",
-                style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                color = c.inkSecondary,
-            )
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = "What to notice in your own life: $notice",
-                style = TodayCaption.copy(
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                ),
-                color = c.gold.copy(alpha = 0.9f),
-            )
-        } else {
-            RedactedLines()
-        }
-    }
-}
-
-/** Static bars standing in for locked copy. No shimmer: nothing here is loading. */
-@Composable
-private fun RedactedLines() {
-    val c = rememberTodayColors()
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        listOf(1f, 0.92f, 0.6f).forEach { fraction ->
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction)
-                    .height(9.dp)
-                    .clip(RoundedCornerShape(100.dp))
-                    .background(c.inkMuted.copy(alpha = 0.18f)),
-            )
-        }
-    }
-}
-
-@Composable
-private fun PalmUnlock(onUnlock: () -> Unit) {
-    val c = rememberTodayColors()
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = "Your four lines are written",
-            style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
-            color = c.ink,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = "Pro opens the full reading for this photo and every one after it.",
-            style = TodayCaption,
-            color = c.inkSecondary,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(18.dp))
-        TodayPrimaryPill(
-            text = "Unlock the full reading",
-            onClick = onUnlock,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-/**
- * What a palm reading is, and what it is not.
- *
- * Palmistry is an interpretive tradition, not a measurement, and the text is written by a
- * model looking at the photo. Both are said plainly, along with the one thing the reading must
- * never be mistaken for: a statement about health. The backend prompt was changed alongside
- * this (see the comment above `visionPrompt` in backend/functions/index.js).
- */
 @Composable
 private fun PalmistryDisclosure(modifier: Modifier = Modifier) {
     val c = rememberTodayColors()

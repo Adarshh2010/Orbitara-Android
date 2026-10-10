@@ -6,10 +6,10 @@ const pricing = require('../pricing');
 const { resolveModel, normalizeAskFollowUps, buildOracleSystemPrompt } = require('./aiService');
 const { resolveModelForUser } = require('./budgetService');
 
-test('daily horoscope is written by GPT-4o for everyone', () => {
+test('daily horoscope uses the evaluated premium model for everyone', () => {
   assert.equal(resolveModel('horoscope', false), pricing.DEEP_MODEL);
   assert.equal(resolveModel('horoscope', true), pricing.DEEP_MODEL);
-  assert.equal(pricing.DEEP_MODEL, 'openai/gpt-4o');
+  assert.equal(pricing.DEEP_MODEL, 'openai/gpt-5.4');
 });
 
 test('Ask is quality first: every account is answered by the best model', async () => {

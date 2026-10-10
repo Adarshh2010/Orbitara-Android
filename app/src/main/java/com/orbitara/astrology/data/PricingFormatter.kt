@@ -145,19 +145,6 @@ object PricingFormatter {
      * no fallback on purpose.
      */
     fun annualPerMonthLabel(yearly: StoreProduct?): String? {
-        val price = yearly?.price ?: return null
-        if (price.amountMicros <= 0L) return null
-
-        val perMonthMicros = price.amountMicros / 12
-        val formatted = price.formatted
-        // Rebuild the label around the store's own formatted string so the currency symbol,
-        // separator and symbol placement stay correct for the locale — deriving those by
-        // hand is what breaks for currencies that lead with the code or use a comma decimal.
-        val symbol = formatted.takeWhile { !it.isDigit() && !it.isWhitespace() }
-        if (symbol.isEmpty()) return null
-
-        val whole = perMonthMicros / 1_000_000
-        val cents = (perMonthMicros % 1_000_000) / 10_000
-        return "$symbol$whole.${cents.toString().padStart(2, '0')}"
+        return perUnitPriceLabel(yearly, 12)
     }
 }

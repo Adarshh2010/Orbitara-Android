@@ -158,8 +158,8 @@
     <string name="accessibility_menu">मेनू</string>
     <string name="accessibility_refresh">रिफ्रेश</string>
     <string name="accessibility_notifications">सूचनाएं</string>
-    <string name="accessibility_zodiac_sign">राशि चक्र</string>
-    <string name="accessibility_energy_ring">ऊर्जा रिंग</string>
+    <string name="accessibility_zodiac_sign">%1$s राशि</string>
+    <string name="accessibility_energy_ring">%1$s ऊर्जा: %2$d प्रतिशत</string>
     <string name="ask_sign_in_title">पूछने के लिए साइन इन करें</string>
     <string name="ask_auth_title">चैट सेटअप आवश्यक है</string>
     <string name="ask_auth_message">चैट प्रमाणीकरण विफल हुआ। फिर से प्रयास करें; समस्या बनी रहे तो सहायता से संपर्क करें क्योंकि ऐप प्रमाणीकरण गलत कॉन्फ़िगर है।</string>

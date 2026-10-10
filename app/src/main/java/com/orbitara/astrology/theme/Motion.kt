@@ -162,7 +162,7 @@ fun StaggeredReveal(
         if (instant) {
             arrived = true
         } else {
-            delay((index.coerceAtLeast(0) * CosmicMotion.StaggerStep).toLong())
+            delay((index.coerceIn(0, 5) * CosmicMotion.StaggerStep).toLong())
             arrived = true
         }
     }

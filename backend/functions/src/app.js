@@ -24,6 +24,7 @@ const questionService = require('./services/questionService');
 const subscriptionService = require('./services/subscriptionService');
 const purchaseService = require('./services/purchaseService');
 const aiService = require('./services/aiService');
+const { normalizePalmReading } = require('./services/palmReading');
 const astrologyService = require('./services/astrologyService');
 const budgetService = require('./services/budgetService');
 const compatibilityReportService = require('./services/compatibilityReportService');
@@ -89,14 +90,17 @@ function cleanText(value, max) {
  *
  * @returns {Promise<{allowed: boolean, count: number, max: number, unavailable?: boolean}>}
  */
-async function consumeDailyQuota(uid, field, max) {
+async function consumeDailyQuota(uid, field, max, requestId = null) {
   const db = getFirestore();
   const ref = db.collection('users').doc(uid).collection('daily_limits').doc(utcDateId());
   try {
     return await db.runTransaction(async (t) => {
       const doc = await t.get(ref);
       const count = doc.exists ? (Number(doc.data()[field]) || 0) : 0;
+      const requestRef = requestId ? db.collection('users').doc(uid).collection('ledger').doc(requestId) : null;
+      if (requestRef && (await t.get(requestRef)).exists) return { allowed: true, count, max, replay: true };
       if (count >= max) return { allowed: false, count, max };
+      if (requestRef) t.set(requestRef, { claimed: true, reason: 'PRO_REQUEST', createdAt: FieldValue.serverTimestamp() });
       t.set(ref, { [field]: count + 1, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       return { allowed: true, count: count + 1, max };
     });
@@ -678,7 +682,13 @@ function createApp() {
       account = await questionService.getAccountState(uid, tzOffset);
 
       if (account.isPremium === true) {
-        const quota = await consumeDailyQuota(uid, 'aiCount', pricing.PRO_DAILY_QUESTION_CAP);
+        const quota = await consumeDailyQuota(uid, 'aiCount', pricing.PRO_DAILY_QUESTION_CAP,
+          REQUEST_ID_RE.test(requestId) ? requestId : null);
+        if (quota.replay) {
+          const stored = await questionService.readLedgerResponse(uid, requestId);
+          if (stored) return res.json({ ...stored, replayed: true, account });
+          return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
+        }
         if (!quota.allowed) return quotaRefusal(res, quota, 'questions', account);
         dailyCount = quota.count;
       } else if (metered) {
@@ -743,7 +753,7 @@ function createApp() {
         estimatedOutput: budgetService.estimateTokens(responseText),
       });
 
-      if (charged) {
+      if (charged || (account.isPremium && REQUEST_ID_RE.test(requestId))) {
         await questionService.saveLedgerResponse(uid, requestId, {
           responseText, modelTier: routing.tier, model: routing.modelId,
         });
@@ -781,6 +791,7 @@ function createApp() {
         return res.status(400).json({ error: 'Invalid image data encoding' });
       }
     }
+    if (base64Image.length <= 100) return res.status(400).json({ error: 'A palm photo is required' });
     const prompt = cleanText(req.body?.prompt, 1000);
     const userName = cleanText(req.body?.userName, 40).replace(/[^\p{L}\p{M}' .-]/gu, '');
     const requestId = typeof req.body?.requestId === 'string' ? req.body.requestId : '';
@@ -797,7 +808,13 @@ function createApp() {
     try {
       account = await questionService.getAccountState(uid, tzOffset);
       if (account.isPremium) {
-        const quota = await consumeDailyQuota(uid, 'aiCount', pricing.PRO_DAILY_QUESTION_CAP);
+        const quota = await consumeDailyQuota(uid, 'aiCount', pricing.PRO_DAILY_QUESTION_CAP,
+          REQUEST_ID_RE.test(requestId) ? requestId : null);
+        if (quota.replay) {
+          const stored = await questionService.readLedgerResponse(uid, requestId);
+          if (stored) return res.json({ ...stored, replayed: true, account });
+          return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
+        }
         if (!quota.allowed) return quotaRefusal(res, quota, 'readings', account);
         dailyCount = quota.count;
       } else {
@@ -826,8 +843,10 @@ function createApp() {
       '  "lifeLine": "2-3 sentences on the life line",',
       '  "heartLine": "2-3 sentences on the heart line",',
       '  "headLine": "2-3 sentences on the head line",',
-      '  "mounts": "2-3 sentences on the mounts"',
+      '  "mounts": "2-3 sentences on the mounts",',
+      '  "traces": [{"id":"life|heart|head","points":[[0.2,0.4],[0.3,0.5],[0.4,0.6]]}]',
       '}',
+      'Traces are approximate image annotations, not measurements. Use 3-12 points following ONLY a clearly visible crease in the submitted photo. Coordinates are normalized from the top-left of the entire photo: x left-to-right, y top-to-bottom, 0 to 1. Never mirror, crop, or rotate the coordinate system. Omit a trace if its position is uncertain. Never copy the example coordinates or draw a generic hand pattern.',
       'For each field, first describe what you can actually see in the photo (length, depth, curve, breaks, forks, how full the mounts look), then give the traditional palmistry meaning of that feature.',
       'Write in plain, grounded, friendly English. Short sentences. No mystical language, no hype, no predictions of specific events.',
       'Never make health, medical, lifespan or death claims. Do not give scores, percentages or ratings.',
@@ -876,8 +895,9 @@ function createApp() {
                 ],
               },
             ],
-            max_tokens: pricing.MAX_OUTPUT_TOKENS.standard,
-            temperature: 0.4,
+            response_format: { type: 'json_object' },
+            max_tokens: 1600, // Four short observations plus bounded image-coordinate traces.
+            ...aiService.openRouterSampling(routing.modelId, 0.4),
           }),
           signal: AbortSignal.timeout(45_000),
         }).catch((error) => { recordVision(false, error); throw error; });
@@ -896,26 +916,6 @@ function createApp() {
           inputTokens: measured ? visionData.usage.prompt_tokens : budgetService.estimateTokens(systemOverride) + 1100,
           outputTokens: measured ? visionData.usage.completion_tokens : budgetService.estimateTokens(responseText),
         });
-      } else {
-        const generated = await aiService.withUsage(() => aiService.generateOracleResponse({
-          prompt: prompt || 'Provide a general palm reading.',
-          systemOverride,
-          isPremium: account.isPremium,
-          modelOverride: routing.modelId,
-          taskType: 'chat',
-          userProfile: {},
-          // The palm reply is a JSON object, not a chat answer: the Ask answer contract
-          // (verdict first, one practical step) would fight that format.
-          answerContract: false,
-        }));
-        responseText = generated.result;
-        await recordModelSpend({
-          uid,
-          modelId: routing.modelId,
-          usage: generated.usage,
-          estimatedInput: budgetService.estimateTokens(prompt) + budgetService.estimateTokens(systemOverride),
-          estimatedOutput: budgetService.estimateTokens(responseText),
-        });
       }
 
       if (typeof responseText !== 'string' || !responseText.trim()) {
@@ -931,18 +931,11 @@ function createApp() {
         }
       } catch (_) { /* fall through to raw response */ }
 
-      const payload = parsed
-        ? {
-            isValidPalm: Boolean(parsed.isValidPalm),
-            lifeLine: String(parsed.lifeLine || ''),
-            heartLine: String(parsed.heartLine || ''),
-            headLine: String(parsed.headLine || ''),
-            mounts: String(parsed.mounts || ''),
-            modelTier,
-          }
-        : { responseText, modelTier };
+      const payload = { ...normalizePalmReading(parsed), modelTier };
 
-      if (charged) await questionService.saveLedgerResponse(uid, requestId, payload);
+      if (charged || (account.isPremium && REQUEST_ID_RE.test(requestId))) {
+        await questionService.saveLedgerResponse(uid, requestId, payload);
+      }
       account = await questionService.getAccountState(uid, tzOffset);
       return res.json({ ...payload, account });
     } catch (error) {

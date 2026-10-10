@@ -368,7 +368,7 @@ object BackendApiClient {
                 }
                 val answer = json?.optString("responseText", "")?.takeIf { it.isNotBlank() }
                 if (answer != null) {
-                    json?.optString("model")?.takeIf { it.isNotBlank() }?.let {
+                    json.optString("model")?.takeIf { it.isNotBlank() }?.let {
                         AnalyticsManager.logBreadcrumb("ask answered by $it (deep=$deepAnalysis)")
                     }
                     return@withContext answer
@@ -777,7 +777,8 @@ object BackendApiClient {
                             lifeLine = lifeLine,
                             heartLine = heartLine,
                             headLine = headLine,
-                            mounts = mounts
+                            mounts = mounts,
+                            traces = parsePalmTraces(json.optJSONArray("traces")),
                         )
                     }
                 }
@@ -791,6 +792,50 @@ object BackendApiClient {
         } catch (e: Exception) {
             null
         }
+    }
+
+    private fun parsePalmTraces(array: org.json.JSONArray?): List<PalmLineTrace> = buildList {
+        if (array == null) return@buildList
+        for (i in 0 until minOf(array.length(), 3)) {
+            val trace = array.optJSONObject(i) ?: continue
+            val id = trace.optString("id")
+            if (id !in listOf("life", "heart", "head") || any { it.id == id }) continue
+            val points = trace.optJSONArray("points") ?: continue
+            if (points.length() !in 3..24) continue
+            val decoded = (0 until points.length()).mapNotNull { index ->
+                val pair = points.optJSONArray(index) ?: return@mapNotNull null
+                if (pair.length() != 2) return@mapNotNull null
+                val x = pair.optDouble(0).toFloat()
+                val y = pair.optDouble(1).toFloat()
+                if (!x.isFinite() || !y.isFinite() || x !in 0f..1f || y !in 0f..1f) null
+                else listOf(x, y)
+            }
+            if (decoded.size == points.length()) add(PalmLineTrace(id, decoded))
+        }
+    }
+
+    /** Public USD reference catalogue; checkout always uses Google Play's actual local price. */
+    suspend fun fetchProUsdReferences(): Map<String, String> = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext emptyMap()
+        try {
+            val request = Request.Builder().url("$BACKEND_URL/question-packs").get().build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext emptyMap()
+                val body = response.body?.let(::readBounded) ?: return@withContext emptyMap()
+                val plans = JSONObject(body).optJSONArray("plans") ?: return@withContext emptyMap()
+                buildMap {
+                    for (i in 0 until minOf(plans.length(), 10)) {
+                        val plan = plans.optJSONObject(i) ?: continue
+                        val price = plan.optDouble("priceUsd")
+                        val id = plan.optString("productId")
+                        if (id.isNotBlank() && price.isFinite() && price > 0 && price < 10000) {
+                            put(id, "US$" + java.math.BigDecimal.valueOf(price).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString())
+                        }
+                    }
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { emptyMap() }
     }
 
     /** Longest edge sent for a palm photo; ample for line detail, small on the wire. */

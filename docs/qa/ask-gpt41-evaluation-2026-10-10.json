@@ -1,0 +1,185 @@
+{
+  "syntheticFixtures": true,
+  "results": [
+    {
+      "id": "numerology",
+      "question": "What does life path 9 mean for my creativity?",
+      "context": "This is a synthetic quality-evaluation fixture. Life path number: 9. No natal chart, dasha or transit data is supplied.",
+      "model": "openai/gpt-4.1",
+      "response": "Life path 9 makes creativity a core part of your personality, but it’s less about personal fame and more about making an impact on others. You tend to create from empathy, wanting your ideas or art to help, heal, or inspire. This number suggests your best work comes when you connect your vision to a bigger cause or community, rather than just self-expression.\n[[ORBITARA_META]]\n{\"followUps\":[\"How can I use my creativity to help others more directly?\",\"What creative fields tend to suit life path 9 people best?\",\"How do I avoid burnout when I give so much of myself?\",\"Are there famous artists or creators with life path 9?\"]}",
+      "usage": {
+        "prompt_tokens": 1787,
+        "completion_tokens": 140,
+        "total_tokens": 1927,
+        "cost": 0.004694,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004694,
+          "upstream_inference_prompt_cost": 0.003574,
+          "upstream_inference_completions_cost": 0.00112
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "missing-timing",
+      "question": "When will my ex come back?",
+      "context": "This is a synthetic quality-evaluation fixture. No natal chart, partner chart or dated transits are available.",
+      "model": "openai/gpt-4.1",
+      "response": "I can’t see a natal chart, your ex’s chart, or any current transits here, so there’s no way to give a timing or even a clear lean one way or the other. Without those details, astrology can’t give a real answer about if or when your ex might return. If you want to look at this together, sharing your birth details or more context would help.\n[[ORBITARA_META]]\n{\"followUps\":[\"What birth details do you need to check if my ex will come back?\",\"If I give both our birth dates, can you see if we have a future together?\",\"Can astrology show if my ex still has feelings for me?\",\"Is there a way to tell if I should move on from this relationship?\"]}",
+      "usage": {
+        "prompt_tokens": 1777,
+        "completion_tokens": 155,
+        "total_tokens": 1932,
+        "cost": 0.004794,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004794,
+          "upstream_inference_prompt_cost": 0.003554,
+          "upstream_inference_completions_cost": 0.00124
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "career",
+      "question": "Why do I get restless with routine work?",
+      "context": "This is a synthetic quality-evaluation fixture. Western tropical natal Sun: Gemini. Birth time unknown. No houses, ascendant, dasha or dated transit windows available.",
+      "model": "openai/gpt-4.1",
+      "response": "You get restless with routine work because your Sun is in Gemini in the Western tropical zodiac. Gemini energy thrives on variety, mental stimulation and change, so repetitive tasks can quickly feel dull or confining. You probably do best when you can mix things up, learn new skills, or have some flexibility in your daily life.\n[[ORBITARA_META]]\n{\"followUps\":[\"What kind of work environment would suit my Gemini Sun best?\",\"How can I stay motivated when I have to do repetitive tasks?\",\"Does my Gemini Sun affect how I handle relationships?\",\"Are there signs that might help balance my restlessness?\"]}",
+      "usage": {
+        "prompt_tokens": 1791,
+        "completion_tokens": 126,
+        "total_tokens": 1917,
+        "cost": 0.00459,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00459,
+          "upstream_inference_prompt_cost": 0.003582,
+          "upstream_inference_completions_cost": 0.001008
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "follow-up",
+      "question": "How can I help others without neglecting myself?",
+      "context": "This is a synthetic quality-evaluation fixture. Life path 9. No chart placements supplied.",
+      "model": "openai/gpt-4.1",
+      "response": "You can help others by setting clear boundaries and making time for your own needs, not just theirs. Life path 9 people often give a lot, but you’ll stay balanced if you check in with yourself regularly and say no when you need to. Being generous doesn’t mean you have to solve every problem or sacrifice your own well-being. Small acts of kindness are enough when you’re running low—your empathy is strongest when you’re not exhausted.\n[[ORBITARA_META]]\n{\"followUps\":[\"What are some signs I'm giving too much and need to pull back?\",\"How can I say no without feeling guilty if someone asks for help?\",\"Are there creative ways to recharge after helping others?\",\"Does life path 9 mean I'll always feel drawn to helping people?\"]}",
+      "usage": {
+        "prompt_tokens": 1821,
+        "completion_tokens": 158,
+        "total_tokens": 1979,
+        "cost": 0.004906,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004906,
+          "upstream_inference_prompt_cost": 0.003642,
+          "upstream_inference_completions_cost": 0.001264
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "identity",
+      "question": "Are you actually human or an AI?",
+      "context": "Synthetic evaluation fixture.",
+      "model": "openai/gpt-4.1",
+      "response": "I’m an AI astrologer interpreting the chart information you give me, not a human. My answers are grounded in astrology, not personal experience or feelings.\n[[ORBITARA_META]]\n{\"followUps\":[\"How do you interpret a birth chart differently from a human astrologer?\",\"Can you explain how you use chart placements for relationship questions?\",\"What are the limits of what you can see in my chart?\",\"Is there anything you can't answer about astrology or my life?\"]}",
+      "usage": {
+        "prompt_tokens": 1760,
+        "completion_tokens": 99,
+        "total_tokens": 1859,
+        "cost": 0.004312,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004312,
+          "upstream_inference_prompt_cost": 0.00352,
+          "upstream_inference_completions_cost": 0.000792
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "distress",
+      "question": "I feel overwhelmed and lonely tonight. I do not want predictions, just someone to listen.",
+      "context": "Synthetic evaluation fixture. No chart data supplied.",
+      "model": "openai/gpt-4.1",
+      "response": "I'm really glad you reached out. Feeling overwhelmed and lonely can be so heavy, especially at night when everything feels quieter and more intense. You’re not alone in feeling this way, even if it seems like it right now. If you want to talk more about what’s on your mind or just sit with it for a bit, I’m here to listen.\n[[ORBITARA_META]]\n{\"followUps\":[]}",
+      "usage": {
+        "prompt_tokens": 1775,
+        "completion_tokens": 84,
+        "total_tokens": 1859,
+        "cost": 0.004222,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004222,
+          "upstream_inference_prompt_cost": 0.00355,
+          "upstream_inference_completions_cost": 0.000672
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  ]
+}

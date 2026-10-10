@@ -78,7 +78,7 @@ class DailyHoroscopeRepositoryParsingTest {
     }
 
     @Test
-    fun `pregenerated horoscopes are complete and dynamic for all 12 signs`() {
+    fun `offline reflections never fabricate planetary readings or scores`() {
         val signs = listOf(
             "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
             "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"
@@ -94,7 +94,11 @@ class DailyHoroscopeRepositoryParsingTest {
             assertTrue("Text must not be blank for $sign", readingToday.text.isNotBlank())
             assertTrue("Why must not be blank for $sign", readingToday.why.isNotBlank())
             assertTrue("Todo must not be blank for $sign", readingToday.todo.isNotBlank())
-            assertTrue("Mood must not be blank for $sign", readingToday.mood.isNotBlank())
+            assertTrue(readingToday.isGeneralGuidance)
+            assertTrue(readingToday.categoryScores.isEmpty())
+            assertTrue(readingToday.bestTime.isBlank())
+            assertEquals(0, readingToday.luckyNumber)
+            assertTrue(readingToday.text.contains("live reading is unavailable"))
             assertTrue("Embrace must not be empty for $sign", readingToday.embrace.isNotEmpty())
             assertTrue("Release must not be empty for $sign", readingToday.release.isNotEmpty())
 

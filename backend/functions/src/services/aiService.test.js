@@ -105,3 +105,33 @@ test('every response class has a defined token ceiling', () => {
     );
   }
 });
+
+test('premium requests use supported GPT-5.4 parameters and record measured cost', async (t) => {
+  const recorder = require('../telemetry/aiRecorder');
+  t.mock.method(recorder, 'recordAiCall', () => {});
+  const oldKey = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'synthetic-test-key';
+  t.after(() => {
+    if (oldKey === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = oldKey;
+  });
+  const requests = [];
+  t.mock.method(global, 'fetch', async (_url, init) => {
+    requests.push(JSON.parse(init.body));
+    return { ok: true, status: 200, json: async () => ({
+      choices: [{ message: { content: 'A complete answer.' } }],
+      usage: { prompt_tokens: 1800, completion_tokens: 200 },
+    }) };
+  });
+  const { result, usage } = await aiService.withUsage(() =>
+    aiService.callOpenRouter(pricing.DEEP_MODEL, 'A synthetic question', 'Be specific.', 700));
+  assert.equal(result, 'A complete answer.');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].model, 'openai/gpt-5.4');
+  assert.deepEqual(requests[0].reasoning, { effort: 'none' });
+  assert.equal(requests[0].temperature, undefined);
+  assert.equal(requests[0].max_tokens, 700);
+  assert.equal(usage.calls[0].modelId, 'openai/gpt-5.4');
+  assert.equal(usage.inputTokens, 1800);
+  assert.ok(pricing.estimateCallCost(usage.modelId, usage.inputTokens, usage.outputTokens) > 0);
+});

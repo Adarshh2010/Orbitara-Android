@@ -103,6 +103,8 @@ function monthlyBudgetForPlan(plan) {
  * by ~17x. A test asserts every ladder rung stays within its canonical price family.
  */
 const MODEL_COSTS = {
+  // Verified with the provider catalog on 2026-10-10; includes a 10% cost reserve.
+  'openai/gpt-5.4': { inputPerM: 2.75, outputPerM: 16.50 },
   'openai/gpt-4o': { inputPerM: 2.75, outputPerM: 11.00 },
   'openai/gpt-4o-2024-11-20': { inputPerM: 2.75, outputPerM: 11.00 },
   'openai/gpt-4o-mini': { inputPerM: 0.165, outputPerM: 0.66 },
@@ -110,7 +112,7 @@ const MODEL_COSTS = {
   'google/gemini-2.5-flash': { inputPerM: 0.33, outputPerM: 2.75 },
 };
 
-const DEEP_MODEL = 'openai/gpt-4o';
+const DEEP_MODEL = 'openai/gpt-5.4';
 const STANDARD_MODEL = 'openai/gpt-4o-mini';
 const FAILOVER_MODEL = 'google/gemini-2.5-flash';
 

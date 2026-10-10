@@ -1031,7 +1031,7 @@ object CosmicOracleManager {
     suspend fun generateOnboardingHook(userProfile: UserProfile, context: android.content.Context? = null): String {
         val sign = userProfile.zodiacSign?.name ?: "your available chart placements"
         val focus = userProfile.coreFocus.ifBlank { "growth and purpose" }
-        return "With $sign in your chart and current planetary transits aligning toward $focus, your celestial pattern reveals a powerful interplay of intuition and momentum."
+        return "Start with your chart, then explore what $focus means to you."
     }
 }
 
@@ -1044,5 +1044,10 @@ data class PalmReadingResult(
     val lifeLine: String,
     val heartLine: String,
     val headLine: String,
-    val mounts: String
+    val mounts: String,
+    val traces: List<PalmLineTrace> = emptyList(),
 )
+
+/** Approximate, photo-specific annotations returned by the vision model. */
+@kotlinx.serialization.Serializable
+data class PalmLineTrace(val id: String, val points: List<List<Float>>)

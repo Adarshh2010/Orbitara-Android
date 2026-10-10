@@ -134,11 +134,11 @@ test('welcome allowance costs less per account than the cheapest thing we sell',
     exposure < cheapestPack * 0.15,
     `welcome allowance costs $${exposure.toFixed(3)} per account — too high vs $${cheapestPack} pack`
   );
-  // Raised from 10 cents when the allowance became the first ten questions (Sep 2026
-  // product decision). Worst case at the free output ceiling; real calls run shorter.
+  // GPT-5.4: ten calls at 2,000 input / 700 output tokens total $0.171
+  // including the cost reserve. The fixed allowance stays below twenty cents.
   assert.ok(
-    exposure < 0.15,
-    `welcome allowance costs $${exposure.toFixed(3)} per account — must stay under 15 cents`
+    exposure < 0.20,
+    `welcome allowance costs $${exposure.toFixed(3)} per account — must stay under 20 cents`
   );
 });
 

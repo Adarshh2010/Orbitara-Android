@@ -69,6 +69,7 @@ fun CosmicProfileBuildingScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val reduceMotion = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
     // What the engine is doing right now, in words. Every line reports real work with real
     // numbers — the place found, the degree the Sun was placed at — which is what makes a few
     // seconds of waiting feel like care rather than delay (Buell & Norton's labor illusion).
@@ -251,14 +252,15 @@ fun CosmicProfileBuildingScreen(
         haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.CelestialResonance)
 
         // A held beat on the completed sky before the Big Three arrive — a payoff, not a wait.
-        delay(1200)
+        if (!reduceMotion) delay(300)
         showBigThreeReveal = true
     }
 
     AnimatedContent(
         targetState = showBigThreeReveal,
         transitionSpec = {
-            (fadeIn(tween(450)) + slideInHorizontally(tween(450)) { it / 3 }) togetherWith
+            if (reduceMotion) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+            else (fadeIn(tween(450)) + slideInHorizontally(tween(450)) { it / 3 }) togetherWith
                 (fadeOut(tween(300)) + slideOutHorizontally(tween(300)) { -it / 3 })
         },
         label = "profileBuildingOrReveal"

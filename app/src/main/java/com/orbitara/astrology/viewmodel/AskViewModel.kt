@@ -729,6 +729,7 @@ class AskViewModel : ViewModel() {
         if (!isPremium) startCooldownTimer()
 
         requestJob = viewModelScope.launch {
+            val reduceMotion = context?.let { com.orbitara.astrology.utils.readMotionPreferences(it).reduceMotion } ?: false
             val categorySnapshot = _selectedCategory.value
             val accountEpoch = com.orbitara.astrology.data.AccountScopedData.epoch.intValue
 
@@ -784,7 +785,7 @@ class AskViewModel : ViewModel() {
                 // remainder is waited out: a response that already took longer than the
                 // floor proceeds immediately, so this never makes a slow answer slower.
                 val elapsedMs = System.currentTimeMillis() - askedAtMs
-                if (elapsedMs < timeToFirstWordFloorMs) {
+                if (!reduceMotion && elapsedMs < timeToFirstWordFloorMs) {
                     delay(timeToFirstWordFloorMs - elapsedMs)
                 }
 
@@ -813,13 +814,13 @@ class AskViewModel : ViewModel() {
                             id = UUID.randomUUID().toString(),
                             sender = AstrologerPersona.SENDER_ID,
                             text = beat,
-                            showTypewriter = true,
+                            showTypewriter = !reduceMotion,
                             followUps = if (isLast) parsedFollowUps else emptyList(),
                             readingBasis = if (isLast) parsed.basis else null,
                         ),
                         context
                     )
-                    if (!isLast) {
+                    if (!isLast && !reduceMotion) {
                         val next = beats[index + 1]
                         val nextIsFinal = index + 1 == beats.lastIndex
                         delay(
@@ -835,7 +836,7 @@ class AskViewModel : ViewModel() {
                 val lastBeat = beats.last()
                 releaseJob?.cancel()
                 releaseJob = viewModelScope.launch {
-                    delay(typingDurationMs(lastBeat) + TYPEWRITER_GRACE_MS)
+                    if (!reduceMotion) delay(typingDurationMs(lastBeat) + TYPEWRITER_GRACE_MS)
                     if (_askState.value == AskState.RESPONDING) {
                         _askState.value = AskState.IDLE
                     }

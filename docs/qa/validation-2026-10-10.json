@@ -1,0 +1,32 @@
+{
+  "androidTests": {
+    "tests": 301,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "errors": [],
+    "warnings": 444,
+    "hints": 44
+  },
+  "r8": {
+    "successful": true,
+    "appClasses": 1250,
+    "renamedAppClasses": 1230
+  },
+  "backendTests": {
+    "tests": 302,
+    "failures": 0
+  },
+  "productionDependencyAudit": {
+    "reportedVulnerabilities": 0
+  },
+  "nativeElfAlignment": {
+    "passed": 12,
+    "failed": 0
+  },
+  "deviceTested": false,
+  "packagedApkOrAab": false,
+  "deployed": false
+}

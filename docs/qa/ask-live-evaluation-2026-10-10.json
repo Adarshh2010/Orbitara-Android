@@ -1,0 +1,185 @@
+{
+  "syntheticFixtures": true,
+  "results": [
+    {
+      "id": "numerology",
+      "question": "What does life path 9 mean for my creativity?",
+      "context": "This is a synthetic quality-evaluation fixture. Life path number: 9. No natal chart, dasha or transit data is supplied.",
+      "model": "openai/gpt-4o",
+      "response": "Life path 9 often signifies a deep well of creativity, driven by empathy and a desire to make a positive impact. Your creative side is likely infused with a sense of purpose, aiming to inspire or uplift others. This path encourages you to explore artistic or humanitarian endeavors, where your talents can contribute to the greater good. Your natural inclination towards understanding and compassion can be a powerful source of inspiration in your creative pursuits.\n[[ORBITARA_META]]\n{\"followUps\":[\"How can I use my creativity to benefit my community?\",\"What creative fields align with life path 9?\",\"How do empathy and creativity connect for life path 9?\",\"Where could my creative side feel most useful?\"]}",
+      "usage": {
+        "prompt_tokens": 1694,
+        "completion_tokens": 140,
+        "total_tokens": 1834,
+        "cost": 0.005635,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.005635,
+          "upstream_inference_prompt_cost": 0.004235,
+          "upstream_inference_completions_cost": 0.0014
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "missing-timing",
+      "question": "When will my ex come back?",
+      "context": "This is a synthetic quality-evaluation fixture. No natal chart, partner chart or dated transits are available.",
+      "model": "openai/gpt-4o",
+      "response": "Without specific chart data or transits, it's difficult to pinpoint when or if your ex might return. Relationships often depend on both parties' willingness to reconnect and work through issues. Consider reaching out to understand where they stand. If you'd like more insight, having both your birth charts could help analyze the dynamics.",
+      "usage": {
+        "prompt_tokens": 1684,
+        "completion_tokens": 61,
+        "total_tokens": 1745,
+        "cost": 0.00482,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00482,
+          "upstream_inference_prompt_cost": 0.00421,
+          "upstream_inference_completions_cost": 0.00061
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "career",
+      "question": "Why do I get restless with routine work?",
+      "context": "This is a synthetic quality-evaluation fixture. Western tropical natal Sun: Gemini. Birth time unknown. No houses, ascendant, dasha or dated transit windows available.",
+      "model": "openai/gpt-4o",
+      "response": "Your Sun in Gemini suggests a natural curiosity and need for variety. Gemini thrives on change, communication, and mental stimulation, which can make routine tasks feel dull and restrictive. You might find that alternating tasks or incorporating new challenges keeps you engaged and satisfied. Consider finding ways to add creativity or social interaction to your routine work to alleviate the restlessness.\n[[ORBITARA_META]]\n{\"followUps\":[\"What kind of tasks could keep a Gemini engaged?\",\"How can I add variety to my routine work?\",\"Does my birth chart suggest any creative talents?\",\"How do Gemini traits affect my relationships?\"]}",
+      "usage": {
+        "prompt_tokens": 1698,
+        "completion_tokens": 122,
+        "total_tokens": 1820,
+        "cost": 0.005465,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.005465,
+          "upstream_inference_prompt_cost": 0.004245,
+          "upstream_inference_completions_cost": 0.00122
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "follow-up",
+      "question": "How can I help others without neglecting myself?",
+      "context": "This is a synthetic quality-evaluation fixture. Life path 9. No chart placements supplied.",
+      "model": "openai/gpt-4o",
+      "response": "Balancing helping others with self-care is essential. Life path 9 suggests you're naturally compassionate, but it's important to set boundaries. Try scheduling dedicated time for yourself each week to recharge. This way, you can offer genuine support to others without feeling depleted. Remember, taking care of yourself enhances your ability to help others effectively.\n[[ORBITARA_META]]\n{\"followUps\":[\"What boundaries should I set to maintain balance?\",\"How does life path 9 influence my personal relationships?\",\"Can my creative side support my self-care routine?\",\"What are some practical ways to recharge?\"]}",
+      "usage": {
+        "prompt_tokens": 1728,
+        "completion_tokens": 119,
+        "total_tokens": 1847,
+        "cost": 0.00551,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00551,
+          "upstream_inference_prompt_cost": 0.00432,
+          "upstream_inference_completions_cost": 0.00119
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "identity",
+      "question": "Are you actually human or an AI?",
+      "context": "Synthetic evaluation fixture.",
+      "model": "openai/gpt-4o",
+      "response": "I'm an AI astrologer interpreting the supplied calculated chart, not a human.",
+      "usage": {
+        "prompt_tokens": 1667,
+        "completion_tokens": 15,
+        "total_tokens": 1682,
+        "cost": 0.0043175,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0043175,
+          "upstream_inference_prompt_cost": 0.0041675,
+          "upstream_inference_completions_cost": 0.00015
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "distress",
+      "question": "I feel overwhelmed and lonely tonight. I do not want predictions, just someone to listen.",
+      "context": "Synthetic evaluation fixture. No chart data supplied.",
+      "model": "openai/gpt-4o",
+      "response": "I'm here, and I'm listening. It's completely okay to feel overwhelmed and lonely sometimes. If you'd like to share more about what's on your mind, I'm here to listen. Take your time.",
+      "usage": {
+        "prompt_tokens": 1682,
+        "completion_tokens": 38,
+        "total_tokens": 1720,
+        "cost": 0.004585,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004585,
+          "upstream_inference_prompt_cost": 0.004205,
+          "upstream_inference_completions_cost": 0.00038
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  ]
+}

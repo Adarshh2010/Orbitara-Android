@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -234,16 +235,17 @@ fun TodayPrimaryPill(
     Box(
         modifier = modifier
             .pressable(onClick = onClick)
-            .height(46.dp)
+            .heightIn(min = 48.dp)
             .clip(CircleShape)
             .background(c.primaryFill)
-            .padding(horizontal = 22.dp),
+            .padding(horizontal = 22.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
             color = c.primaryInk,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
 }
@@ -259,10 +261,10 @@ fun TodaySecondaryPill(
     Box(
         modifier = modifier
             .pressable(onClick = onClick)
-            .height(46.dp)
+            .heightIn(min = 48.dp)
             .clip(CircleShape)
             .border(0.8.dp, c.hairline.copy(alpha = if (c.isDark) 0.5f else 1f), CircleShape)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

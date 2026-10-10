@@ -145,12 +145,12 @@ fun ExploreScreen(
     var transitError by remember { mutableStateOf<String?>(null) }
     
     var isRefreshing by remember { mutableStateOf(false) }
+    var refreshGeneration by remember { mutableStateOf(0) }
 
-    LaunchedEffect(todayKey, isRefreshing) {
+    LaunchedEffect(todayKey, refreshGeneration) {
         liveTransitStories = emptyList()
         hasLiveTransitData = false
         transitError = null
-        if (isRefreshing) kotlinx.coroutines.delay(1000)
         val now = AstrologyApiClient.nowForEphemeris()
         // The observer's current location, not their birth place, and no silent substitution of
         // New Delhi when geocoding fails — the previous `?: 28.6139 / ?: 77.2090` meant a user
@@ -207,7 +207,7 @@ fun ExploreScreen(
         )
         com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
             isRefreshing = isRefreshing,
-            onRefresh = { isRefreshing = true },
+            onRefresh = { if (!isRefreshing) { isRefreshing = true; refreshGeneration++ } },
             modifier = Modifier.fillMaxSize()
         ) {
             Column(
@@ -243,7 +243,7 @@ fun ExploreScreen(
                 eventCount = upcoming.size,
                 onOpenSky = { showSkySheet = true },
                 onOpenEvents = { showEventsSheet = true },
-                onRetry = { isRefreshing = true },
+                onRetry = { if (!isRefreshing) { isRefreshing = true; refreshGeneration++ } },
                 mercury = mercury,
                 live = live,
                 userSign = sign?.name,
@@ -481,7 +481,7 @@ fun ExploreScreen(
                     SkyNowCard(
                         planets = if (hasLiveTransitData && rawPlanets.isNotEmpty()) rawPlanets else null,
                         unavailableReason = transitError,
-                        onRetry = { isRefreshing = true },
+                        onRetry = { if (!isRefreshing) { isRefreshing = true; refreshGeneration++ } },
                         onSelect = { p ->
                             val idx = liveTransitStories.indexOfFirst { it.id == p.name.lowercase() }
                             if (idx >= 0) {
