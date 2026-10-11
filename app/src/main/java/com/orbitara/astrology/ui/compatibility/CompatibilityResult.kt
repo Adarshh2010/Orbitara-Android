@@ -28,7 +28,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +56,6 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.CompatibilityEngine
 import com.orbitara.astrology.data.CompatibilityFacet
 import com.orbitara.astrology.data.CompatibilityReading
-import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.data.zodiacSigns
 import com.orbitara.astrology.theme.OrbitaraSansFamily
@@ -142,11 +140,6 @@ internal fun CompatibilityResultPane(
     val haptic = rememberHapticFeedback()
     val reduceMotion = LocalMotionPreferences.current.reduceMotion
 
-    val billingManager = SubscriptionManager.billingManager
-    val reportPackage by billingManager?.compatibilityReportPackage?.collectAsState(initial = null)
-        ?: remember { mutableStateOf(null) }
-    val compatPrice = reportPackage?.price?.formatted
-
     val friendlyLine = remember(userName, partnerName, userSign, partnerSign, reading.overall) {
         friendlyLineFor(reading.overall, userName, partnerName, userSign, partnerSign)
     }
@@ -209,11 +202,7 @@ internal fun CompatibilityResultPane(
         Spacer(Modifier.height(36.dp))
 
         val hasAllowance = reportsRemaining > 0
-        val ctaTitle = when {
-            hasAllowance -> "Read our full story"
-            !compatPrice.isNullOrBlank() -> "Unlock our full story · $compatPrice"
-            else -> "Unlock our full story"
-        }
+        val ctaTitle = if (hasAllowance) "Read our full story" else "Preview our full story"
         Box(
             modifier = Modifier
                 .fillMaxWidth()

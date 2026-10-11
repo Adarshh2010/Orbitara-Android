@@ -35,7 +35,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.AnalyticsManager
-import com.orbitara.astrology.data.PricingFormatter
 import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.theme.*
@@ -78,9 +77,8 @@ import kotlinx.coroutines.withContext
  * The natal chart unlock: one purchase, kept for life.
  *
  * Value before price: the reader's own name and big three, their real poster rendered by the
- * same function that writes the PDF, and a plain list of what the purchase opens. The price
- * comes only from the store; while offerings load, no price is shown. The buying dock sits
- * outside the scroll so the button and price are on screen from the first frame.
+ * same function that writes the PDF, and a plain list of what the purchase opens.
+ * Google Play confirms the local price. The buying dock stays outside the scroll.
  *
  * Purchase, restore and dismissal logic are unchanged: buy through
  * [com.orbitara.astrology.data.BillingManager.purchaseNatalChart], close once the receipt
@@ -100,9 +98,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
     val haptic = rememberHapticFeedback()
     val isProcessing = purchaseResult is PurchaseResult.InProgress
 
-    // The store's price, or nothing while offerings load. Never a guessed one.
-    val storePrice = chartPackage?.price?.formatted
-    val unlockCta = PricingFormatter.ctaWithPrice("Unlock my full chart", chartPackage, null)
+    val unlockCta = "Buy natal report"
 
     val tc = rememberTodayColors()
     val isDark = OrbitaraTheme.colors.isDark
@@ -413,7 +409,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                 Spacer(modifier = Modifier.height(20.dp))
             }
 
-            // ── Buying dock: always on screen, price from the store ──
+            // Buying dock opens Google Play, which confirms the local price.
             TodayHairline()
             Column(
                 modifier = Modifier
@@ -433,17 +429,9 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                             color = tc.ink
                         )
                         Text(
-                            text = "Yours for life. Never renews.",
+                            text = "Price confirmed in Google Play. Never renews.",
                             style = TodayCaption,
                             color = tc.inkSecondary
-                        )
-                    }
-                    if (!storePrice.isNullOrBlank()) {
-                        Text(
-                            text = storePrice,
-                            style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 26.sp, lineHeight = 30.sp),
-                            color = tc.ink,
-                            maxLines = 1
                         )
                     }
                 }

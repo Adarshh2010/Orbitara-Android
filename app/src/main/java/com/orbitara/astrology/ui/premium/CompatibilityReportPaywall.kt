@@ -132,7 +132,6 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
     val purchaseResult = purchaseState.result
     val isProcessing = purchaseResult is PurchaseResult.InProgress &&
         purchaseState.surface == AnalyticsManager.PaywallSurface.CompatibilityReport
-    val price = reportPackage?.price?.formatted
 
     var selectedStock by remember { mutableStateOf(if (isDarkTheme) PosterStock.Midnight else PosterStock.Ivory) }
     var isDownloading by remember { mutableStateOf(false) }
@@ -937,8 +936,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                         val unlockLabel = when {
                             writing == CompatWriting.Writing -> "Opening your report…"
                             canUseAllowance -> "Open report (included)"
-                            !price.isNullOrBlank() && price != PricingFormatter.PRICE_PENDING -> "Unlock the report • $price"
-                            else -> "Unlock the report"
+                            else -> "Buy report"
                         }
 
                         StorePurchaseButton(
@@ -968,7 +966,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                             text = if (canUseAllowance) {
                                 "You have $remaining report${if (remaining == 1) "" else "s"} included. Opening this one uses one."
                             } else {
-                                "Downloads as a PDF you can keep and print."
+                                "One-time purchase. Price confirmed in Google Play."
                             },
                             style = TodayCaption.copy(fontSize = 12.sp),
                             color = tc.inkMuted,

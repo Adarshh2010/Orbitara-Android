@@ -203,10 +203,9 @@ private fun ProPlanCard(option: ProPlanOption, selected: Boolean, loaded: Boolea
 @Composable
 private fun PlanPrice(option: ProPlanOption, loaded: Boolean, colors: TodayColors) {
     Column(horizontalAlignment = Alignment.End) {
-    Text(option.usdReference ?: option.price ?: if (loaded) "Unavailable" else "Loading…",
-        style = ProLabel.copy(fontSize = 15.sp, fontFeatureSettings = "tnum"), color = colors.ink,
-        modifier = Modifier.widthIn(max = 190.dp))
-    if (option.usdReference != null) Text("US reference price", style = ProSmall, color = colors.inkSecondary)
+        Text(option.usdReference ?: option.price ?: if (loaded) "Unavailable" else "Loading…",
+            style = ProLabel.copy(fontSize = 15.sp, fontFeatureSettings = "tnum"), color = colors.ink,
+            modifier = Modifier.widthIn(max = 190.dp))
     }
 }
 

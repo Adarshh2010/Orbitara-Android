@@ -37,7 +37,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.orbitara.astrology.data.NatalChartData
-import com.orbitara.astrology.data.PricingFormatter
+import com.orbitara.astrology.data.AnalyticsManager
+import com.orbitara.astrology.data.BillingManager
+import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.hasUnknownBirthTime
@@ -124,10 +126,36 @@ fun ChartPrintStudioSheet(
     var workingLabel by remember { mutableStateOf("Preparing your PDF…") }
 
     val hasAccess = SubscriptionManager.hasNatalChartAccess
-    val chartPackage by SubscriptionManager.billingManager?.natalChartPackage
-        ?.collectAsState(initial = null)
-        ?: remember { mutableStateOf(null) }
-    val unlockCta = PricingFormatter.ctaWithPrice("Unlock my chart PDF", chartPackage)
+    val billingManager = SubscriptionManager.billingManager
+    val purchaseState by billingManager?.purchaseState?.collectAsState(initial = BillingManager.PurchaseState())
+        ?: remember { mutableStateOf(BillingManager.PurchaseState()) }
+    val purchasing = purchaseState.result is PurchaseResult.InProgress
+    var awaitingDelivery by remember { mutableStateOf(false) }
+    var purchaseMessage by remember { mutableStateOf<String?>(null) }
+    val unlockCta = when {
+        purchasing -> "Opening Google Play…"
+        awaitingDelivery -> "Confirming your purchase…"
+        else -> "Buy natal report"
+    }
+
+    LaunchedEffect(purchaseState, hasAccess) {
+        if (purchaseState.surface != AnalyticsManager.PaywallSurface.NatalChart) return@LaunchedEffect
+        when (val result = purchaseState.result) {
+            is PurchaseResult.Error -> {
+                purchaseMessage = result.message
+                billingManager?.consumePurchaseResult()
+            }
+            is PurchaseResult.Success -> {
+                awaitingDelivery = !hasAccess
+                purchaseMessage = if (hasAccess) "Your report is unlocked. Download it below."
+                    else "Your purchase is being confirmed. Your report will unlock when confirmation arrives."
+                if (hasAccess) billingManager?.consumePurchaseResult()
+                else com.orbitara.astrology.data.BackendApiClient.refreshAccountState(reconcilePurchases = true)
+            }
+            else -> Unit
+        }
+    }
+    LaunchedEffect(hasAccess) { if (hasAccess) awaitingDelivery = false }
 
     // A missing or partial birth date blocks the download. Everywhere else in the app an
     // unresolved birth detail quietly falls back to a default; on a file someone pays for
@@ -167,29 +195,13 @@ fun ChartPrintStudioSheet(
     // Downloads" under a poster that no longer matches it would be a lie.
     LaunchedEffect(size, stock) { download = DownloadState.Idle }
 
-    /**
-     * Close the studio, then raise the unlock paywall.
-     *
-     * The order is the entire fix for two separate bugs that were the same bug.
-     *
-     * This sheet is a Compose [Dialog], which means its own platform window. The unlock paywall
-     * is composed inside `MainScreen` by `PremiumOverlayDialogs` at `zIndex(101f)` — and z-index
-     * only orders siblings *within one composition*. It cannot lift a composable above a
-     * different window. So setting the flag while this dialog was still up mounted the paywall
-     * behind an opaque full-screen window:
-     *
-     *  - "Unlock my chart PDF" looked completely dead. Nothing appeared, because the thing that
-     *    appeared was underneath.
-     *  - The flag stayed `true`, so the paywall was still mounted when the user later dismissed
-     *    the studio — surfacing the Pro page seemingly out of nowhere on a back press. That is
-     *    the "Pro page pops up every time I go back" complaint, and it was never a back handler
-     *    at all.
-     *
-     * Dismissing first puts the paywall in the only window that can show it.
-     */
+    // The store opens over this dialog, preserving the reader's paper and size choices.
     val openChartUnlock: () -> Unit = {
-        onDismissRequest()
-        SubscriptionManager.showNatalChartUnlock.value = true
+        if (!purchasing && !awaitingDelivery) {
+            purchaseMessage = null
+            if (billingManager == null) purchaseMessage = "Purchases are unavailable. Please try again shortly."
+            else billingManager.purchaseNatalChart()
+        }
     }
 
     // Shared by the download button and by the storage-permission callback, so a user who
@@ -362,7 +374,8 @@ fun ChartPrintStudioSheet(
                 hasAccess = hasAccess,
                 unlockCta = unlockCta,
                 workingLabel = workingLabel,
-                canOrder = canOrder,
+                canOrder = canOrder && !purchasing && !awaitingDelivery,
+                purchaseMessage = purchaseMessage,
                 download = download,
                 onDownload = {
                     if (!hasAccess) {
@@ -620,8 +633,8 @@ private fun StudioNotice(text: String) {
 /**
  * One button, and whatever the last tap produced.
  *
- * Locked and unlocked share the same primary action deliberately: the buyer should see
- * the price on the thing they already configured, not have to find a separate upsell.
+ * Locked and unlocked share the same primary action deliberately: readers can buy
+ * the thing they already configured without opening another upsell.
  */
 @Composable
 private fun StudioFooter(
@@ -629,6 +642,7 @@ private fun StudioFooter(
     unlockCta: String,
     workingLabel: String,
     canOrder: Boolean,
+    purchaseMessage: String?,
     download: DownloadState,
     onDownload: () -> Unit,
     onOpen: (Uri) -> Unit,
@@ -696,6 +710,11 @@ private fun StudioFooter(
             }
         }
 
+        if (purchaseMessage != null) {
+            Text(purchaseMessage, style = MaterialTheme.typography.bodySmall,
+                color = LabelSecondary, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(CosmicSpacing.Small.dp))
+        }
         val working = download is DownloadState.Working
         GoldenButton(
             text = when {
@@ -723,7 +742,7 @@ private fun StudioFooter(
                 text = if (hasAccess) {
                     "Unlocked for life. Download it as often as you like."
                 } else {
-                    "One-time payment. Yours for life, no subscription."
+                    "One-time purchase. Price confirmed in Google Play."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = LabelTertiary,
