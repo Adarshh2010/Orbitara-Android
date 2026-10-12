@@ -56,7 +56,7 @@ object RecommendedQuestions {
             "Why do I feel like I'm falling behind everyone?",
             "When will I finally feel settled in life?",
             "Am I wasting my best years?",
-            "Why is it so hard for me to ask for help?",
+            "When will people finally take me seriously?",
         ),
         InsightCategory.LOVE to listOf(
             "Will she come back, or should I move on?",

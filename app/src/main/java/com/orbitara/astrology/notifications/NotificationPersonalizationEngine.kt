@@ -65,7 +65,7 @@ object NotificationPersonalizationEngine {
         val userFirstName = sanitizeFirstName(context.userName, fallback = context.zodiacSign?.takeIf { it.isNotBlank() } ?: "You")
         val effectivePartnerName = resolvePartnerName(context.partnerName, context.privacyMode)
         val sign = context.zodiacSign?.takeIf { it.isNotBlank() } ?: "your sign"
-        val eventName = context.celestialEventName?.takeIf { it.isNotBlank() } ?: "Cosmic Shift"
+        val eventName = context.celestialEventName?.takeIf { it.isNotBlank() } ?: "A sky change"
 
         // Handle MINIMAL privacy mode by replacing with a discreet, privacy-first lock screen card
         if (context.privacyMode == NotificationPrivacyMode.MINIMAL) {

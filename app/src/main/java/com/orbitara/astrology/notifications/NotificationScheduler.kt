@@ -144,8 +144,8 @@ object NotificationScheduler {
                 id = "rel_partner_connected",
                 category = NotificationCategory.RELATIONSHIP,
                 title = "$cleanName + you.",
-                body = "Your synastry bond is mapped. Ask Orbitara how your two souls align.",
-                deepLink = "orbitara://ask?prefill=How%20do%20I%20and%20$cleanName%20align%20in%20our%20charts%3F",
+                body = "Your compatibility is ready. Ask where you two click, and where you clash.",
+                deepLink = "orbitara://ask?prefill=Will%20$cleanName%20and%20I%20last%2C%20and%20where%20do%20we%20clash%3F",
                 requiredContext = setOf(ContextRequirement.HAS_PARTNER)
             )
 

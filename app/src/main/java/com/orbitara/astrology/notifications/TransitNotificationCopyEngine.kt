@@ -62,38 +62,38 @@ object TransitNotificationCopyEngine {
         return when (event.type) {
 
             TransitEventType.MOON_NEW -> NotificationCopy(
-                title = "NEW MOON in $rashi: $name, reset time",
-                body  = "This moon wipes the slate. What you plant in the next 48 hours grows. Don't waste it.",
-                autoAskQuestion = "The New Moon is in $rashi right now. What should I start now, and when will I see it grow?"
+                title = "New Moon in $rashi, $name",
+                body  = "A good 48 hours to start the thing you keep postponing: the plan, the message, the application.",
+                autoAskQuestion = "The New Moon is in $rashi. What should I start this week, and when will it pay off?"
             )
 
             TransitEventType.MOON_FULL -> NotificationCopy(
-                title = "FULL MOON in $rashi is live",
-                body  = "Something you've been holding onto is ready to release. $name, the sky is pushing this.",
-                autoAskQuestion = "Full Moon in $rashi is happening now. What is it asking me to release as a $sign, and what's about to peak?"
+                title = "Full Moon in $rashi tonight",
+                body  = "$name, something you've been holding onto comes to a head. Expect news, a result or an honest talk.",
+                autoAskQuestion = "Full Moon in $rashi tonight. What result or news is coming to a head for me?"
             )
 
             TransitEventType.MOON_QUARTER -> NotificationCopy(
-                title = "QUARTER MOON: course-correct now",
-                body  = "Mid-cycle tension. A decision you've been stalling? The stars say it's time, $name.",
-                autoAskQuestion = "Quarter Moon tension is active. What decision have my stars been waiting for me to make?"
+                title = "Quarter Moon: decision day",
+                body  = "$name, the decision you've been putting off gets easier to make today than it will be next week.",
+                autoAskQuestion = "Quarter Moon today. Which decision should I make now, and which should wait?"
             )
 
             TransitEventType.RETROGRADE_STATION -> {
                 val planet = event.primaryPlanet
                 when (planet) {
                     "Mercury" -> NotificationCopy(
-                        title = "MERCURY RETROGRADE starts NOW",
+                        title = "Mercury turns retrograde today",
                         body  = "Back up everything. Do not sign contracts. $name, reread every message before sending.",
-                        autoAskQuestion = "Mercury just went retrograde. What specific areas of my life as a $sign will be most affected, and what should I avoid?"
+                        autoAskQuestion = "Mercury is retrograde. Should I sign anything, buy a phone or send that message in the next three weeks?"
                     )
                     "Venus" -> NotificationCopy(
-                        title = "VENUS Rx in $rashi: love gets complicated",
+                        title = "Venus retrograde in $rashi",
                         body  = "Exes resurface. Old feelings return. $name, don't make permanent decisions in temporary feelings.",
-                        autoAskQuestion = "Venus retrograde just started in $rashi. What does this mean for my relationships and finances as a $sign?"
+                        autoAskQuestion = "Venus is retrograde in $rashi. Is someone from my past coming back, and should I answer?"
                     )
                     "Mars" -> NotificationCopy(
-                        title = "MARS Rx: your drive stalls in $rashi",
+                        title = "Mars retrograde in $rashi",
                         body  = "Pushing hard right now backfires. $name, this is a strategy phase, not an action phase.",
                         autoAskQuestion = "Mars went retrograde in $rashi. What should I hold off on until Mars turns direct, and what can I still push?"
                     )
@@ -106,8 +106,8 @@ object TransitNotificationCopyEngine {
             }
 
             TransitEventType.DIRECT_STATION -> NotificationCopy(
-                title = "${event.primaryPlanet} goes Direct: unblocked",
-                body  = "The hold is lifted, $name. Move on whatever you paused during retrograde. Window is open.",
+                title = "${event.primaryPlanet} moves forward again",
+                body  = "$name, the things that stalled in the last few weeks can move again. Pick the one that matters most.",
                 autoAskQuestion = "${event.primaryPlanet} just turned direct in $rashi. What can I finally move forward with as a $sign?"
             )
 
@@ -117,38 +117,38 @@ object TransitNotificationCopyEngine {
                 val priority = event.priority
                 when {
                     p1 == "Jupiter" || p2 == "Jupiter" -> NotificationCopy(
-                        title = "JUPITER meets $p2: a growth window opens",
-                        body  = "$name, this conjunction opens a rare growth window in ${event.rashiName ?: sign}. Act before it passes.",
-                        autoAskQuestion = "Jupiter is conjunct $p2 right now in ${event.rashiName}. What opportunities does this create for me as a $sign, and how long does the window last?"
+                        title = "Jupiter meets $p2 in ${event.rashiName ?: sign}",
+                        body  = "$name, a good stretch for asking: the raise, the yes, the introduction. It lasts a few weeks.",
+                        autoAskQuestion = "Jupiter is with $p2 in ${event.rashiName}. What should I ask for in the next few weeks, money, a job or love?"
                     )
                     p1 == "Saturn" || p2 == "Saturn" -> NotificationCopy(
-                        title = "SATURN-$p2 conjunction: reality check",
-                        body  = "Hard truths surface, $name. But Saturn rewards those who face them. What structure needs fixing?",
-                        autoAskQuestion = "Saturn is conjunct $p2 in ${event.rashiName}. What hard lesson or structural change is this asking of me as a $sign?"
+                        title = "Saturn meets $p2: a reality check",
+                        body  = "$name, a slow, serious few weeks. Good for paying off, finishing and fixing what you've ignored.",
+                        autoAskQuestion = "Saturn is with $p2 in ${event.rashiName}. What should I fix now so it doesn't cost me later?"
                     )
                     p1 == "Mars" || p2 == "Mars" -> NotificationCopy(
-                        title = "MARS conjunct $p2: a day to push",
-                        body  = "This is a power window, $name. Attack your biggest challenge today. Momentum is on your side.",
+                        title = "Mars meets $p2: a day to push",
+                        body  = "$name, a good day to start the hard thing: the workout, the difficult call, the first draft.",
                         autoAskQuestion = "Mars is conjunct $p2 in ${event.rashiName}. What is the one thing I should push hardest on today?"
                     )
                     else -> NotificationCopy(
                         title = "$p1 meets $p2 in ${event.rashiName}",
-                        body  = "Two planetary energies fuse today, $name. This combination only happens a few times a year.",
-                        autoAskQuestion = "$p1 and $p2 are conjunct in ${event.rashiName}. What does this mean for a $sign, and what should I do with this energy?"
+                        body  = "$name, $p1 and $p2 meet in ${event.rashiName}. It happens a few times a year. See what it touches for you.",
+                        autoAskQuestion = "$p1 and $p2 meet in ${event.rashiName}. What does it change for my work, money or love this month?"
                     )
                 }
             }
 
             TransitEventType.OPPOSITION -> NotificationCopy(
                 title = "${event.primaryPlanet} opposes ${event.secondaryPlanet}",
-                body  = "Tension between two pulls, $name. The breakthrough lives on the other side of this friction.",
+                body  = "$name, two parts of life pull against each other this week. Usually work against home, or you against someone close.",
                 autoAskQuestion = "${event.primaryPlanet} is opposing ${event.secondaryPlanet} right now. How does this tension affect a $sign, and how do I navigate it?"
             )
 
             TransitEventType.PLANET_SIGN_INGRESS -> NotificationCopy(
                 title = "${event.primaryPlanet} enters $rashi",
-                body  = "A new chapter begins for ${event.primaryPlanet}'s themes, $name. This energy stays for weeks.",
-                autoAskQuestion = "${event.primaryPlanet} just moved into $rashi. How does this shift impact a $sign for the coming weeks?"
+                body  = "$name, ${event.primaryPlanet} changes sign and stays for weeks. See which part of your life it moves into.",
+                autoAskQuestion = "${event.primaryPlanet} moved into $rashi. What changes for my job, money or love in the next few weeks?"
             )
 
             TransitEventType.NATAL_ASPECT -> {
@@ -158,7 +158,7 @@ object TransitNotificationCopyEngine {
                 val houseStr = if (house != null) " (House $house)" else ""
                 NotificationCopy(
                     title = "$transit activates your natal $natal$houseStr",
-                    body  = "Personal activation, $name: this transit is hitting your chart directly. It's not background noise.",
+                    body  = "$name, this one is about your own chart, not everyone's. It touches your $natal directly.",
                     autoAskQuestion = "Transit $transit is conjunct my natal $natal in house $house right now as a $sign. What does this personal activation mean and what should I pay attention to?"
                 )
             }
@@ -185,7 +185,10 @@ notification read as automated and undoes the human voice the app depends on.
 Return EXACTLY this format (3 lines, nothing else):
 TITLE: [max 50 chars, name the planet and what it is doing, no emoji]
 BODY: [max 100 chars, blunt and direct — tell them what this means for them]
-ASK: [a natural question they'd ask about this event — used to auto-fill the chat]"""
+ASK: [the real-life question they'd type about it, under 70 chars, e.g. "Should I sign the offer this week?" or "Will they message me first?"]
+
+Say what it changes in real life (a job, money, a message, a relationship, a decision), never
+"energy", "universe", "cosmic", "journey", "manifest" or "the stars say"."""
 
         return withTimeoutOrNull(8_000L) {
             // Never throws out of a notification job: a failure falls back to the template copy.
@@ -214,6 +217,9 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
         val bodyLine  = lines.firstOrNull { it.startsWith("BODY:") }?.removePrefix("BODY:")?.trim()
         val askLine   = lines.firstOrNull { it.startsWith("ASK:") }?.removePrefix("ASK:")?.trim()
         if (titleLine.isNullOrBlank() || bodyLine.isNullOrBlank()) return null
+        // Model copy meets the same bar as everything else: no "energy", "universe", hype or
+        // emoji. Anything that misses it falls back to the hand-written template.
+        if (!LoopCopy.acceptable(titleLine.take(48), bodyLine.take(120))) return null
         return NotificationCopy(
             title = titleLine.take(60),
             body  = bodyLine.take(120),
@@ -265,19 +271,19 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
                 if (daysSinceInstall == 1) {
                     return NotificationCopy(
                         title = "Your first full day with Orbitara",
-                        body = "$name, the cosmos has a message for you. Check your personalized daily reading.",
-                        autoAskQuestion = "What is the most important cosmic advice for me today as a $sign?"
+                        body = "$name, your first daily reading is written from your own chart. It takes a minute to read.",
+                        autoAskQuestion = "What should I focus on today: work, money or love?"
                     )
                 } else if (daysSinceInstall == 3) {
                     return NotificationCopy(
-                        title = "3 Days of alignment",
-                        body = "You're getting in tune with the universe, $name. Ask the Cosmos a deep question today.",
-                        autoAskQuestion = "What unseen forces are shaping my path this week?"
+                        title = "Three days in",
+                        body = "$name, ask the question you actually think about: the job, the person, the move.",
+                        autoAskQuestion = "What is the biggest thing coming my way this week?"
                     )
                 } else if (daysSinceInstall == 7) {
                     return NotificationCopy(
-                        title = "One week in the stars",
-                        body = "A full week of cosmic guidance. Let's see what the planets hold for your weekend, $name.",
+                        title = "One week with Orbitara",
+                        body = "$name, a week of readings. See what your weekend looks like for love and plans.",
                         autoAskQuestion = "I've been tracking my transits for a week. What should be my focus for the upcoming days?"
                     )
                 }
@@ -303,7 +309,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
             DailyNotificationManager.TYPE_MORNING_TAROT -> {
                 NotificationCopy(
                     title = "Your Daily Tarot Draw is ready",
-                    body = "$name, your cards for today are waiting to be drawn. What does the universe want you to know?",
+                    body = "$name, one card for today. Think of a question before you draw it.",
                     autoAskQuestion = null // We route directly to Tarot
                 )
             }
@@ -337,7 +343,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
                     )
                 } else {
                     NotificationCopy(
-                        title  = "$name, how was the sky treating you today?",
+                        title  = "$name, how did today go?",
                         body   = "Moon is ${PlanetaryTransitEngine.moonPhaseName()}. Drop one line before you sleep, future you will thank you.",
                         autoAskQuestion = null  // opens journal, not ask screen
                     )
@@ -358,7 +364,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
                     val moon = PlanetaryTransitEngine.moonPhaseName()
                     NotificationCopy(
                         title = "The sky today: $moon",
-                        body  = "$name, $moon energy shapes your afternoon. The chart has something specific.",
+                        body  = "$name, the $moon Moon colours your afternoon. Your chart says where it shows up.",
                         autoAskQuestion = "The Moon is $moon right now. What does today's sky mean for me as a $sign?"
                     )
                 }
@@ -368,11 +374,11 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
     }
 
     private val MORNING_HOOKS = listOf(
-        Pair("Your chart shifted overnight", "Something moved while you slept. See what the planets rearranged."),
-        Pair("The sky has an opinion today", "A tension between action and patience is building. Your chart says which one wins."),
-        Pair("Today's reading is ready", "The planets aligned on a relationship decision. It is specific to your chart."),
-        Pair("The morning sky demands discipline", "Your impulses are louder than your judgement today. Read your chart before acting."),
-        Pair("Fresh momentum in your chart", "A window opened. It is small and it will close. See what to push on.")
+        Pair("Your reading for today is ready", "One thing to do, one to avoid, both from your own chart."),
+        Pair("Act today, or wait?", "Your chart is clear on which one today is. It takes a minute to read."),
+        Pair("Today, about love", "Today's reading has something on a relationship decision. Specific to your chart."),
+        Pair("Slow down before you reply", "Impulses run louder than judgement today. Read this before you act."),
+        Pair("A good day to push", "Today favours one move at work or in love. See which.")
     )
 
     private fun morningFallback(user: UserProfile): NotificationCopy {
@@ -384,7 +390,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
         return NotificationCopy(
             title = hook.first,
             body  = "$name, ${hook.second}",
-            autoAskQuestion = "What is the most important thing the planets are saying about my day as a $sign?"
+            autoAskQuestion = "What is the one thing I should do today, and the one I should avoid?"
         )
     }
 
@@ -441,7 +447,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
                 val p2 = event.secondaryPlanet ?: "another planet"
                 NotificationCopy(
                     title = "${event.primaryPlanet} meets $p2",
-                    body  = "Two forces merge in $rashi. $name, this combination is rare. Use it.",
+                    body  = "$name, ${event.primaryPlanet} and $p2 meet in $rashi. It happens rarely. See what it touches.",
                     autoAskQuestion = "${event.primaryPlanet} is conjunct $p2 in $rashi. What does this open up for me as a $sign?"
                 )
             }
@@ -452,7 +458,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
             )
             TransitEventType.PLANET_SIGN_INGRESS -> NotificationCopy(
                 title = "${event.primaryPlanet} enters $rashi",
-                body  = "The energy shifts. $name, how ${event.primaryPlanet} behaves changes for weeks.",
+                body  = "$name, ${event.primaryPlanet} changes sign and stays for weeks. See which part of your life it moves.",
                 autoAskQuestion = "${event.primaryPlanet} moved into $rashi. What changes for me as a $sign?"
             )
             TransitEventType.NATAL_ASPECT -> {
@@ -516,7 +522,7 @@ ASK: [a natural question they'd ask about this event — used to auto-fill the c
             "$name, an old connection is due a reply" to
                 "Venus hour favours repair over introduction.",
             "Your taste is information" to
-                "What you are drawn to this afternoon says where your energy wants to go.",
+                "What you keep thinking about this afternoon is the real priority.",
             "Ease is allowed" to
                 "$name, Venus does not reward strain. What could be simpler today?",
             "A price is being decided somewhere" to

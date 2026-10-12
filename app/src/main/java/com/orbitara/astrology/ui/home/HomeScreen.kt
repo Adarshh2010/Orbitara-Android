@@ -41,7 +41,6 @@ import com.orbitara.astrology.data.DailyHoroscopeRepository
 import com.orbitara.astrology.data.PreGeneratedContent
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.PaywallContext
-import com.orbitara.astrology.data.QuickQuestionsPool
 import com.orbitara.astrology.data.PartnerManager
 
 import com.orbitara.astrology.theme.*
@@ -65,7 +64,6 @@ import com.orbitara.astrology.data.withinSignDegreeLabel
 import com.orbitara.astrology.ui.components.LiveSkyLoadingRow
 import com.orbitara.astrology.ui.components.LiveSkyPlanetRow
 import com.orbitara.astrology.ui.components.LiveSkyUnavailableCard
-import com.orbitara.astrology.data.ProvocativeQuestions
 import androidx.compose.foundation.BorderStroke
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay

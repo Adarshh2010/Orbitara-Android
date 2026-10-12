@@ -41,7 +41,7 @@ object CosmicOracleManager {
      * characters and did exactly that.
      */
     val FIRST_TIME_DASHBOARD_QUESTIONS: List<String>
-        get() = QuickQuestionsPool.getShuffledQuickQuestions(6)
+        get() = AskQuestionBank.topics.filterNot { it.isPro }.flatMap { AskQuestionBank.shuffled(it, null, 1) }.shuffled().take(6)
 
     private var systemInstructionText: String = ""
     private var isInitialized = false
@@ -372,11 +372,15 @@ object CosmicOracleManager {
         )
     }
 
+    /** Hand-written, real-life starters from the Ask bank: one per free topic, shuffled. */
+    private fun starterQuestions(count: Int): List<String> =
+        AskQuestionBank.topics.filterNot { it.isPro }.flatMap { AskQuestionBank.shuffled(it, null, 1) }.shuffled().take(count)
+
     suspend fun generateDashboardQuestions(userProfile: UserProfile, chatContext: String, context: android.content.Context? = null): List<String>? {
         val sign = userProfile.zodiacSign?.name ?: "Unknown"
         val deepProfile = buildDeepProfileContext(userProfile, context, includeFollowUps = false)
         if (chatContext.isBlank()) {
-            return QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 4)
+            return starterQuestions(4)
         }
         val prompt = "Based on this user's profile and chat history: '$chatContext', generate exactly 4 highly personalized short questions they would want to ask right now. " +
                      "Each question must be 2 to 4 words and 30 characters maximum. They are displayed as small tappable chips, so anything longer wraps and breaks the layout. " +
@@ -388,7 +392,7 @@ object CosmicOracleManager {
             "reader would type them: first person, 4 to 9 words, everyday words, no chart jargon."
         
         val response = generateGeminiResponseRaw(prompt, "", systemOverride)
-        if (response.isEmpty()) return QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 4)
+        if (response.isEmpty()) return starterQuestions(4)
         
         return try {
             val jsonMatch = Regex("\\[.*?\\]", RegexOption.DOT_MATCHES_ALL).find(response)
@@ -398,9 +402,9 @@ object CosmicOracleManager {
             for (i in 0 until jsonArray.length()) {
                 list.add(jsonArray.getString(i))
             }
-            if (list.size >= 4) list.take(4) else QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 4)
+            if (list.size >= 4) list.take(4) else starterQuestions(4)
         } catch (e: Exception) {
-            QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 4)
+            starterQuestions(4)
         }
     }
 
