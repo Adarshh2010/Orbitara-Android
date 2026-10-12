@@ -177,4 +177,12 @@
     <string name="compatibility_text_unavailable">विस्तृत अनुकूलता पाठ अभी उपलब्ध नहीं है। राशि-स्तर का स्कोर और पहलू मान्य हैं। थोड़ी देर में फिर प्रयास करें।</string>
     <string name="reading_preview_title">रीडिंग पूर्वावलोकन</string>
     <string name="reading_preview_disclosure">यह पूर्वावलोकन केवल आपकी राशि का उपयोग करता है। कुंडली की गणना के बाद पूरी रीडिंग तैयार होती है।</string>
+    <string name="widget_label_today">Orbitara · आज</string>
+    <string name="widget_label_moon">Orbitara · चंद्रमा</string>
+    <string name="widget_label_question">Orbitara · आज का सवाल</string>
+    <string name="widget_label_number">Orbitara · आज का अंक</string>
+    <string name="widget_desc_today">आज की आपकी ज्योतिषीय रीडिंग</string>
+    <string name="widget_desc_moon">आज रात चंद्रमा की कला, रोशनी और राशि</string>
+    <string name="widget_desc_question">हर दिन पूछने के लिए ज़िंदगी से जुड़ा एक सवाल</string>
+    <string name="widget_desc_number">आपका व्यक्तिगत दिन अंक और उसका अर्थ</string>
 </resources>
