@@ -141,6 +141,9 @@ internal fun AskNotSurePopup(
         containerColor = a.surfaceRaised,
         scrimColor = Color.Black.copy(alpha = if (a.isDark) 0.55f else 0.32f),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        // The content pads for the navigation bar itself; the sheet adding it too doubled the
+        // gap at the bottom and left the sheet sitting above the screen edge.
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -198,10 +201,10 @@ private fun BeginCard(
             verticalAlignment = Alignment.Top,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = "QUESTIONS", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+                Text(text = "ASK", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Where should we begin?",
+                    text = "What's on your mind?",
                     style = AskSerif.copy(fontSize = 26.sp, lineHeight = 31.sp),
                     color = a.ink,
                 )
@@ -271,7 +274,7 @@ private fun BeginCard(
         ) {
             PillButton(
                 text = "Surprise me",
-                icon = OrbitaraIcons.Shuffle,
+                icon = null,
                 filled = true,
                 onClick = {
                     // A locked topic still routes through onPick, which opens the Pro gate.
@@ -281,10 +284,15 @@ private fun BeginCard(
                 },
             )
             Spacer(Modifier.width(8.dp))
-            PillButton(text = "Shuffle", icon = null, filled = false, onClick = { shuffleSeed++ })
+            Text(
+                text = "New questions",
+                style = AskSans.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
+                color = a.inkSecondary,
+                modifier = Modifier.pressable(haptic = HapticFeedbackType.Selection) { shuffleSeed++ }.padding(vertical = 8.dp, horizontal = 6.dp),
+            )
             Spacer(Modifier.weight(1f))
             Text(
-                text = "All $totalQuestions",
+                text = "See all $totalQuestions",
                 style = AskSans.copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
                 color = a.gold,
                 modifier = Modifier
@@ -304,62 +312,39 @@ private fun TopicDoors(
     onSelect: (Topic) -> Unit,
 ) {
     val a = rememberAskPalette()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        topics.forEach { topic ->
-            val look = lookOf(topic)
-            val isSelected = topic == selected
-            val edge by animateColorAsState(
-                targetValue = if (isSelected) a.gold else a.hairline,
-                animationSpec = tween(200),
-                label = "door_edge",
-            )
-            val lift = remember { Animatable(0f) }
-            LaunchedEffect(isSelected) {
-                lift.animateTo(if (isSelected) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 420f))
-            }
-            Box(
-                modifier = Modifier
-                    .width(96.dp)
-                    .height(78.dp)
-                    .graphicsLayer {
-                        translationY = -lift.value * 2.dp.toPx()
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp),
+            horizontalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            topics.forEach { topic ->
+                val isSelected = topic == selected
+                val ink by animateColorAsState(if (isSelected) a.ink else a.inkMuted, tween(180), label = "tab_ink")
+                val rule by animateColorAsState(if (isSelected) a.gold else Color.Transparent, tween(180), label = "tab_rule")
+                Column(
+                    modifier = Modifier.pressable(haptic = HapticFeedbackType.Selection, scaleTo = 0.97f) { onSelect(topic) },
+                    horizontalAlignment = Alignment.Start,
+                ) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(
+                            text = topic.label,
+                            style = AskSerif.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal),
+                            color = ink,
+                            maxLines = 1,
+                        )
+                        if (topic.isPro && !isPremium) {
+                            Text("PRO", style = OrbitaraEyebrow.copy(fontSize = 7.sp), color = a.gold, modifier = Modifier.padding(start = 3.dp, top = 2.dp))
+                        }
                     }
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(if (isSelected) a.goldSoft else a.surface)
-                    .border(if (isSelected) 1.4.dp else 0.8.dp, edge, RoundedCornerShape(18.dp))
-                    .pressable(haptic = HapticFeedbackType.Selection) { onSelect(topic) },
-            ) {
-                Image(
-                    painter = painterResource(if (a.isDark) look.plate.night else look.plate.day),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = if (isSelected) 0.45f else 0.2f },
-                )
-                if (topic.isPro && !isPremium) {
-                    Text(
-                        text = "PRO",
-                        style = OrbitaraEyebrow.copy(fontSize = 8.sp),
-                        color = a.gold,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 10.dp),
-                    )
+                    Spacer(Modifier.height(6.dp))
+                    Box(Modifier.width(24.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(rule))
                 }
-                Text(
-                    text = topic.label,
-                    style = AskSerif.copy(fontSize = 18.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
-                    color = a.ink,
-                    maxLines = 1,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 10.dp),
-                )
             }
         }
+        Box(Modifier.fillMaxWidth().height(0.8.dp).background(a.hairline))
     }
 }
 
@@ -389,12 +374,6 @@ private fun QuestionLine(index: Int, text: String, dim: Boolean, compact: Boolea
             verticalAlignment = Alignment.Top,
         ) {
             Text(
-                text = (index + 1).toString().padStart(2, '0'),
-                style = OrbitaraEyebrow.copy(fontSize = 10.sp),
-                color = a.gold,
-                modifier = Modifier.width(32.dp).padding(top = if (compact) 5.dp else 7.dp),
-            )
-            Text(
                 text = text,
                 style = AskSerif.copy(
                     fontSize = if (compact) 18.sp else 21.sp,
@@ -423,13 +402,14 @@ private fun PillButton(
 ) {
     val a = rememberAskPalette()
     val onGold = if (a.isDark) Color(0xFF14120F) else Color(0xFFFFFCF5)
+    val fill = a.ink
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (filled) a.gold else Color.Transparent)
-            .border(0.8.dp, if (filled) a.gold else a.hairline, RoundedCornerShape(50))
+            .background(if (filled) fill else Color.Transparent)
+            .border(0.8.dp, if (filled) fill else a.hairline, RoundedCornerShape(50))
             .pressable(haptic = HapticFeedbackType.Light, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(horizontal = 18.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {

@@ -88,7 +88,15 @@ fun MoonHistorySheet(
                         color = c.ink,
                     )
                 }
-                com.orbitara.astrology.ui.components.CelestialMoonIllustration(size = 80.dp)
+                // Tonight's real phase, still. The looping video that sat here redrew inside a
+                // sheet that was still animating in, which read as the sheet bouncing.
+                nights.firstOrNull()?.second?.let { tonight ->
+                    MoonPhaseDisc(
+                        illuminatedFraction = tonight.illuminatedFraction.toFloat(),
+                        isWaxing = tonight.isWaxing,
+                        size = 64.dp,
+                    )
+                }
             }
             Spacer(Modifier.height(20.dp))
 
