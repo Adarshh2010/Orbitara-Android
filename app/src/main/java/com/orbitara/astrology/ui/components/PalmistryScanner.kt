@@ -23,6 +23,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.graphics.Path
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -176,6 +178,11 @@ private val PalmReadingResultSaver: Saver<PalmReadingResult?, Any> = listSaver(
                 result.wealthScore, result.wisdomScore,
                 result.lifeLine, result.heartLine, result.headLine, result.mounts,
                 kotlinx.serialization.json.Json.encodeToString(kotlinx.serialization.builtins.ListSerializer(com.orbitara.astrology.data.PalmLineTrace.serializer()), result.traces),
+                org.json.JSONObject().apply {
+                    result.metrics.forEach { (id, m) ->
+                        put(id, org.json.JSONObject().put("clarity", m.clarity).put("strength", m.strength ?: org.json.JSONObject.NULL).put("length", m.length ?: ""))
+                    }
+                }.toString(),
             )
         }
     },
@@ -196,6 +203,9 @@ private val PalmReadingResultSaver: Saver<PalmReadingResult?, Any> = listSaver(
                 traces = (saved.getOrNull(9) as? String)?.let { raw ->
                     runCatching { kotlinx.serialization.json.Json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(com.orbitara.astrology.data.PalmLineTrace.serializer()), raw) }.getOrDefault(emptyList())
                 } ?: emptyList(),
+                metrics = (saved.getOrNull(10) as? String)?.let { raw ->
+                    runCatching { com.orbitara.astrology.data.BackendApiClient.parsePalmMetrics(org.json.JSONObject(raw)) }.getOrNull()
+                } ?: emptyMap(),
             )
         }
     },
@@ -1105,18 +1115,32 @@ private fun IdleContent(
 @Composable
 private fun ScanningContent(bitmap: Bitmap?) {
     val c = rememberTodayColors()
+    val reduceMotion = LocalMotionPreferences.current.reduceMotion
+    val transition = rememberInfiniteTransition(label = "palm_scan")
+    val sweep by transition.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "palm_scan_sweep",
+    )
+    val twinkle by transition.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "palm_scan_twinkle",
+    )
+    // Points scattered once per photo; they shimmer while the reader works but claim nothing.
+    val sparks = remember(bitmap) {
+        val random = java.util.Random(bitmap?.hashCode()?.toLong() ?: 7L)
+        List(26) { Triple(0.12f + random.nextFloat() * 0.76f, 0.15f + random.nextFloat() * 0.75f, random.nextFloat()) }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 24.dp),
+            .padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(width = 150.dp, height = 190.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .fillMaxWidth(0.82f)
+                .aspectRatio(bitmap?.let { it.width.toFloat() / it.height }?.coerceIn(0.5f, 1.4f) ?: 0.78f)
+                .clip(RoundedCornerShape(24.dp))
                 .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.card)
-                .border(0.8.dp, c.hairline, RoundedCornerShape(18.dp)),
+                .border(1.dp, c.gold.copy(alpha = 0.35f), RoundedCornerShape(24.dp)),
             contentAlignment = Alignment.Center,
         ) {
             bitmap?.let { bmp ->
@@ -1127,30 +1151,58 @@ private fun ScanningContent(bitmap: Bitmap?) {
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            Canvas(Modifier.matchParentSize()) {
+                drawRect(Color.Black.copy(alpha = 0.28f))
+                val gold = c.gold
+                // Corner brackets, like a viewfinder locked on.
+                val arm = size.minDimension * 0.12f
+                val inset = 14.dp.toPx()
+                val stroke = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)
+                listOf(Offset(inset, inset) to Offset(1f, 1f), Offset(size.width - inset, inset) to Offset(-1f, 1f),
+                    Offset(inset, size.height - inset) to Offset(1f, -1f), Offset(size.width - inset, size.height - inset) to Offset(-1f, -1f),
+                ).forEach { (corner, dir) ->
+                    val p = Path().apply {
+                        moveTo(corner.x, corner.y + dir.y * arm); lineTo(corner.x, corner.y); lineTo(corner.x + dir.x * arm, corner.y)
+                    }
+                    drawPath(p, gold, style = stroke)
+                }
+                sparks.forEach { (x, y, phase) ->
+                    val a = if (reduceMotion) 0.5f else (0.5f + 0.5f * kotlin.math.sin((twinkle + phase) * 2f * Math.PI.toFloat()))
+                    drawCircle(Color.White.copy(alpha = 0.18f + 0.55f * a), 1.6.dp.toPx() + 1.4.dp.toPx() * a, Offset(x * size.width, y * size.height))
+                }
+                if (!reduceMotion) {
+                    val y = size.height * (0.06f + 0.88f * sweep)
+                    drawRect(
+                        Brush.verticalGradient(listOf(Color.Transparent, gold.copy(alpha = 0.32f), Color.Transparent), startY = y - 60.dp.toPx(), endY = y + 6.dp.toPx()),
+                        topLeft = Offset(0f, y - 60.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 66.dp.toPx()),
+                    )
+                    drawLine(gold, Offset(inset, y), Offset(size.width - inset, y), 2.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(Color.White, 3.dp.toPx(), Offset(size.width * (0.2f + 0.6f * twinkle), y))
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        CircularProgressIndicator(
-            color = c.gold,
-            strokeWidth = 1.5.dp,
-            modifier = Modifier.size(20.dp),
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
         Text(
             text = "Reading your palm",
-            style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
+            style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp),
             color = c.ink,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "This can take up to a minute. Keep this page open.",
+            text = "Your heart, head and life lines and the mounts are being read from this photo. It can take up to a minute.",
             style = TodayCaption,
             color = c.inkMuted,
             textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        CircularProgressIndicator(
+            color = c.gold,
+            strokeWidth = 1.5.dp,
+            modifier = Modifier.size(20.dp),
         )
     }
 }

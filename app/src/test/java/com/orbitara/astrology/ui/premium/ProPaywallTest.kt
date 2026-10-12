@@ -18,8 +18,8 @@ class ProPaywallTest {
         for ((plan, price) in prices) {
             val text = proRenewalDisclosure(ProPlanOption(plan, price, ""))
             assertTrue(text.startsWith(price))
-            assertTrue(text.contains("Auto-renews"))
-            assertTrue(text.contains("Cancel anytime in Google Play"))
+            assertTrue(text.contains("Renews automatically"))
+            assertTrue(text.contains("Cancel anytime"))
             assertFalse(text.contains("free trial"))
         }
     }
@@ -27,12 +27,12 @@ class ProPaywallTest {
     @Test fun `a trial includes both its duration and the subsequent full price`() {
         val text = proRenewalDisclosure(ProPlanOption(ProPlan.Annual, "€49.99/year", "", trial = "7-day free trial"))
         assertTrue(text.startsWith("7-day free trial, then €49.99/year."))
-        assertTrue(text.contains("Auto-renews"))
+        assertTrue(text.contains("Renews automatically"))
     }
 
     @Test fun `missing store price never becomes a free trial or invented price`() {
         val text = proRenewalDisclosure(ProPlanOption(ProPlan.Annual, null, "", trial = "7-day free trial"))
-        assertEquals("Prices are provided by Google Play.", text)
+        assertEquals("Prices load from your store account.", text)
     }
 
     @Test fun `entry points match the attempted product and keep the real question cap`() {

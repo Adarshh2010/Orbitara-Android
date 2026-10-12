@@ -16,3 +16,14 @@ test('palm geometry rejects invalid, duplicate, collapsed, and out-of-frame path
   assert.deepEqual(r.traces, [trace]);
   assert.equal(r.healthScore, undefined);
 });
+test('palm metrics keep only bounded, observed numbers', () => {
+  const r = normalizePalmReading({ ...reading, metrics: {
+    life: { clarity: 82.4, strength: 71, length: 'long' },
+    heart: { clarity: 12, strength: 90 },
+    head: { clarity: 140, strength: 50 },
+    mounts: { strength: 60 },
+    bogus: { clarity: 50, strength: 50 },
+  } });
+  assert.deepEqual(r.metrics, { life: { clarity: 82, strength: 71, length: 'long' }, heart: { clarity: 12 } });
+  assert.deepEqual(normalizePalmReading(reading).metrics, {});
+});

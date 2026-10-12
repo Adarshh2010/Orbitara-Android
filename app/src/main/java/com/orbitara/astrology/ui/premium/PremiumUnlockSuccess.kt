@@ -72,7 +72,7 @@ sealed interface UnlockedProduct {
 
     data object NatalChart : UnlockedProduct {
         override val palette = PaywallPalette.Chart
-        override val eyebrow = "Birth chart · yours for life"
+        override val eyebrow = "Birth chart report · unlocked"
         override val headline = "Your whole chart\nis open"
         override val lines = listOf("Every planet and all twelve houses, read in full", "Your written reading and print-ready poster as a PDF", "On every device you sign in to")
         override val primaryAction = "See my chart"
@@ -84,7 +84,9 @@ sealed interface UnlockedProduct {
         override val headline = "The whole sky\nis open"
         override val lines = listOf(
             "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} personal questions a day, read against your chart",
-            "All twelve houses, Deep Readings and every daily reading in full",
+            "Your whole birth chart: every planet and all twelve houses",
+            "Deep Readings, palm reading, three-card tarot and numerology",
+            "Every daily reading, planet story and sound tone in full",
             "On every device you sign in to",
         )
         override val primaryAction = "Start asking"
@@ -139,6 +141,7 @@ fun PremiumUnlockSuccess(
     val motion = LocalMotionPreferences.current
     val haptic = rememberHapticFeedback()
     val progress = remember(product) { Animatable(if (motion.reduceMotion) 1f else 0f) }
+    val settle = remember(product) { Animatable(if (motion.reduceMotion) 1f else 0f) }
     val accent = product.palette.accent
     val page = OrbitaraTheme.colors.canvas
     val panel = if (colors.isDark) Color(0xFF161513) else Color(0xFFFCF8F0)
@@ -146,7 +149,10 @@ fun PremiumUnlockSuccess(
     LaunchedEffect(product) {
         haptic.play(HapticFeedbackType.Success)
         if (motion.reduceMotion) progress.snapTo(1f)
-        else progress.animateTo(1f, tween(850, easing = CubicBezierEasing(0.22f, 0.8f, 0.24f, 1f)))
+        else {
+            progress.animateTo(1f, tween(850, easing = CubicBezierEasing(0.22f, 0.8f, 0.24f, 1f)))
+            settle.animateTo(1f, tween(1100, easing = CubicBezierEasing(0.2f, 0.7f, 0.3f, 1f)))
+        }
     }
     BackHandler { onDismiss() }
 
@@ -161,14 +167,14 @@ fun PremiumUnlockSuccess(
             }
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    ConfirmationMark(accent, progress.value, Modifier.size(156.dp).semantics { contentDescription = "Purchase complete" })
+                    ConfirmationMark(accent, progress.value, settle.value, Modifier.size(156.dp).semantics { contentDescription = "Purchase complete" })
                     Spacer(Modifier.height(24.dp))
                     Column(modifier = Modifier.graphicsLayer { alpha = progress.value; translationY = (1f - progress.value) * 8.dp.toPx() }, horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(product.eyebrow.uppercase(), style = TextStyle(fontFamily = CinzelFamily, fontSize = 11.sp, letterSpacing = 2.2.sp), color = accent, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(12.dp))
                         Text(product.headline, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 35.sp, lineHeight = 39.sp, fontWeight = FontWeight.Medium), color = colors.ink, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
                         Spacer(Modifier.height(28.dp))
-                        ReadyCard(product.lines, panel, accent, colors.ink, colors.inkSecondary)
+                        ReadyCard(product.lines, panel, accent, colors.ink, colors.inkSecondary, settle.value)
                     }
                     Spacer(Modifier.height(24.dp))
                 }
@@ -183,11 +189,12 @@ fun PremiumUnlockSuccess(
 }
 
 @Composable
-private fun ReadyCard(lines: List<String>, panel: Color, accent: Color, ink: Color, secondary: Color) {
+private fun ReadyCard(lines: List<String>, panel: Color, accent: Color, ink: Color, secondary: Color, reveal: Float) {
     Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(panel).border(1.dp, accent.copy(alpha = 0.24f), RoundedCornerShape(22.dp)).padding(horizontal = 18.dp, vertical = 17.dp)) {
         Text("WHAT'S READY", style = TextStyle(fontFamily = CinzelFamily, fontSize = 10.sp, letterSpacing = 1.8.sp), color = accent)
         lines.forEachIndexed { index, line ->
-            Row(modifier = Modifier.fillMaxWidth().padding(top = 15.dp), verticalAlignment = Alignment.Top) {
+            val local = (reveal * (1f + lines.size * 0.15f) - index * 0.15f).coerceIn(0f, 1f)
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 15.dp).graphicsLayer { alpha = 0.35f + 0.65f * local }, verticalAlignment = Alignment.Top) {
                 Box(modifier = Modifier.size(22.dp).border(1.dp, accent.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
                     Text("${index + 1}", style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 10.sp, fontWeight = FontWeight.SemiBold), color = accent)
                 }
@@ -199,10 +206,19 @@ private fun ReadyCard(lines: List<String>, panel: Color, accent: Color, ink: Col
 }
 
 @Composable
-private fun ConfirmationMark(accent: Color, progress: Float, modifier: Modifier) {
+private fun ConfirmationMark(accent: Color, progress: Float, settle: Float, modifier: Modifier) {
     Canvas(modifier = modifier) {
         val centre = Offset(size.width / 2f, size.height / 2f)
         val radius = size.minDimension * 0.34f
+        // Twelve points, one per sign, drift out from the seal and fade as it settles.
+        if (settle in 0.001f..0.999f) {
+            for (i in 0 until 12) {
+                val angle = Math.toRadians(i * 30.0 - 90.0)
+                val reach = radius * (1.2f + 0.55f * settle)
+                drawCircle(accent.copy(alpha = 0.8f * (1f - settle)), 1.6.dp.toPx(),
+                    Offset(centre.x + (kotlin.math.cos(angle) * reach).toFloat(), centre.y + (kotlin.math.sin(angle) * reach).toFloat()))
+            }
+        }
         drawCircle(accent.copy(alpha = 0.10f * progress), radius * 1.48f, centre)
         drawCircle(accent.copy(alpha = 0.24f * progress), radius * 1.18f, centre, style = Stroke(1.dp.toPx()))
         drawCircle(accent, radius, centre, style = Stroke(1.8.dp.toPx()))

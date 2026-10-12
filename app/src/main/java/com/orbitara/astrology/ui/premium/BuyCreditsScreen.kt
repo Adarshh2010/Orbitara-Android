@@ -270,7 +270,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                 }
                 if (offeringsLoaded && creditPackages.isEmpty()) {
                     Text(
-                        text = "Couldn't reach Google Play. Tap to try again.",
+                        text = "Couldn't load prices. Tap to try again.",
                         style = RowDetail.copy(fontWeight = FontWeight.Medium),
                         color = c.gold,
                         textAlign = TextAlign.Center,
@@ -365,7 +365,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "Charged once by Google Play in your local currency. Added to your balance as soon as Play confirms.",
+                    text = "Charged once. Added to your balance as soon as the payment is confirmed.",
                     style = Fine,
                     color = c.inkSecondary,
                     textAlign = TextAlign.Center,

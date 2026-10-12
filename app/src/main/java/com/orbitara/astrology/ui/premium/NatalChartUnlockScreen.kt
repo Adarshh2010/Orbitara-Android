@@ -199,6 +199,39 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
             }.getOrNull()
         }
     }
+    // The buyer's own report, built from the library text on the device. It is what the PDF
+    // falls back to, so its page count and pages are what they will receive at minimum —
+    // the page count shown is measured, never a marketing figure.
+    val reportDoc by produceState<com.orbitara.astrology.utils.report.ReportDocument?>(initialValue = null, cachedSidereal, profile) {
+        val raw = cachedSidereal
+        val p = profile
+        if (raw == null || p == null) { value = null; return@produceState }
+        value = withContext(Dispatchers.Default) {
+            runCatching {
+                val facts = com.orbitara.astrology.data.reports.NatalFactsBuilder.build(p, raw.westernView(p.birthDateOrNull()))
+                    ?: return@runCatching null
+                com.orbitara.astrology.data.reports.NatalReportBuilder.build(facts, null, ChartPrintRenderer.formatBirthDate(p).orEmpty())
+            }.getOrNull()
+        }
+    }
+    val reportStock = PosterStock.Ivory
+    // The chart poster page, then the written report (its cover through its colophon).
+    val reportPages by produceState<Int?>(initialValue = null, reportDoc) {
+        val d = reportDoc ?: return@produceState
+        value = withContext(Dispatchers.Default) {
+            runCatching { com.orbitara.astrology.utils.report.ReportPdfRenderer.pageCount(d, reportStock, com.orbitara.astrology.utils.report.ReportPage.A4) + 1 }.getOrNull()
+        }
+    }
+    val pagePreviews by produceState<List<Bitmap>>(initialValue = emptyList(), reportDoc) {
+        val d = reportDoc ?: return@produceState
+        value = withContext(Dispatchers.Default) {
+            (1..3).mapNotNull { n ->
+                runCatching {
+                    com.orbitara.astrology.utils.report.ReportPdfRenderer.renderPreview(d, reportStock, com.orbitara.astrology.utils.report.ReportPage.A4, 420, n)
+                }.getOrNull()
+            }
+        }
+    }
     val posterAlpha by animateFloatAsState(
         targetValue = if (poster != null) 1f else 0f,
         animationSpec = tween(durationMillis = if (reduceMotion) 0 else 700),
@@ -288,7 +321,8 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "A 20+ page personal birth chart report: every planet and house explained, yours to keep as a PDF.",
+                    text = reportPages?.let { "A $it-page personal birth chart report, written from your chart: every planet and house explained, yours to keep as a PDF." }
+                        ?: "A multi-page personal birth chart report: every planet and house explained, yours to keep as a PDF.",
                     style = TodayBody,
                     color = tc.inkSecondary
                 )
@@ -390,6 +424,55 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                     }
                 }
 
+                if (pagePreviews.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    TodayEyebrow(text = reportPages?.let { "Your report · $it pages" } ?: "Your report")
+                    Spacer(modifier = Modifier.height(10.dp))
+                    androidx.compose.foundation.lazy.LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(pagePreviews.size) { index ->
+                            val bmp = pagePreviews[index]
+                            val last = index == pagePreviews.lastIndex
+                            Box(
+                                modifier = Modifier
+                                    .width(150.dp)
+                                    .aspectRatio(bmp.width.toFloat() / bmp.height)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .border(0.8.dp, tc.hairline, RoundedCornerShape(6.dp))
+                            ) {
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = "Page ${index + 2} of your report",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit
+                                )
+                                // The text below the first page is the paid part: veiled, not shown.
+                                if (index > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    0.25f to Color.Transparent,
+                                                    0.55f to Color(reportStock.paper).copy(alpha = 0.96f),
+                                                )
+                                            )
+                                    )
+                                }
+                                if (last && reportPages != null) {
+                                    Text(
+                                        text = "+${(reportPages!! - 1 - pagePreviews.size).coerceAtLeast(0)} more pages",
+                                        style = TodayCaption.copy(fontWeight = FontWeight.SemiBold),
+                                        color = Color(0xFF4A3828),
+                                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(26.dp))
                 TodayEyebrow(text = "What's inside", color = tc.inkMuted)
                 Spacer(modifier = Modifier.height(8.dp))
@@ -418,24 +501,6 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                     .padding(top = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "One-time purchase",
-                            style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
-                            color = tc.ink
-                        )
-                        Text(
-                            text = "Price confirmed in Google Play. Never renews.",
-                            style = TodayCaption,
-                            color = tc.inkSecondary
-                        )
-                    }
-                }
-
                 Spacer(modifier = Modifier.height(12.dp))
 
                 com.orbitara.astrology.ui.premium.StorePurchaseButton(
@@ -447,10 +512,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                         billingManager?.purchaseNatalChart()
                     }
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                com.orbitara.astrology.ui.premium.PaywallAssurances(
-                    listOf("One-time purchase", "Yours for life")
-                )
+                Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }
@@ -533,9 +595,9 @@ private fun NatalBuyButton(
 
 /** What the birth chart unlock opens. Every line is true of the product today. */
 private val NATAL_FEATURES = listOf(
-    com.orbitara.astrology.ui.premium.PaywallFeature("\u260A\uFE0E", "A 20+ page report", "Usually 20 to 28 pages, written from your exact chart. Pro shows the wheel; this explains it."),
+    com.orbitara.astrology.ui.premium.PaywallFeature("\u260A\uFE0E", "Your full written report", "Written from your exact chart. Pro shows the wheel; this explains it, page by page."),
     com.orbitara.astrology.ui.premium.PaywallFeature("\u2609\uFE0E", "A chapter for every planet", "Sun to Ketu and your Ascendant: sign, house, nakshatra and what it means in real life."),
     com.orbitara.astrology.ui.premium.PaywallFeature("\u2643\uFE0E", "All twelve houses, plus aspects", "Each area of life with its sign and planets, and how your planets work together."),
     com.orbitara.astrology.ui.premium.PaywallFeature("\u2644\uFE0E", "Strengths, growth and a closing summary", "Opens with your wheel and Big Three; a print-ready cover, sharp at any size."),
-    com.orbitara.astrology.ui.premium.PaywallFeature("\u2640\uFE0E", "Pay once", "No subscription. It stays on your account for life."),
+    com.orbitara.astrology.ui.premium.PaywallFeature("\u2640\uFE0E", "Download it again any time", "It stays on your Orbitara account, on every device you sign in to."),
 )

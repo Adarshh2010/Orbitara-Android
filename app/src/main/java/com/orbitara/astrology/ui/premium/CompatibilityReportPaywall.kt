@@ -962,12 +962,8 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                         Spacer(modifier = Modifier.height(10.dp))
 
                         val remaining = SubscriptionManager.compatibilityReportsRemaining
-                        Text(
-                            text = if (canUseAllowance) {
-                                "You have $remaining report${if (remaining == 1) "" else "s"} included. Opening this one uses one."
-                            } else {
-                                "One-time purchase. Price confirmed in Google Play."
-                            },
+                        if (canUseAllowance) Text(
+                            text = "You have $remaining report${if (remaining == 1) "" else "s"} included. Opening this one uses one.",
                             style = TodayCaption.copy(fontSize = 12.sp),
                             color = tc.inkMuted,
                             textAlign = TextAlign.Center,

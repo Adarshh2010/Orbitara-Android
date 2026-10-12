@@ -1046,8 +1046,17 @@ data class PalmReadingResult(
     val headLine: String,
     val mounts: String,
     val traces: List<PalmLineTrace> = emptyList(),
+    /** Keyed by "life", "heart", "head", "mounts". Missing when the reader returned none. */
+    val metrics: Map<String, PalmMetric> = emptyMap(),
 )
 
 /** Approximate, photo-specific annotations returned by the vision model. */
 @kotlinx.serialization.Serializable
 data class PalmLineTrace(val id: String, val points: List<List<Float>>)
+
+/**
+ * What the reader saw for one area. [clarity] is how plainly it shows in the photo;
+ * [strength] is how strongly its visible traits express the area's traditional theme, and
+ * is null when the area was too faint to judge. Neither is ever defaulted on the device.
+ */
+data class PalmMetric(val clarity: Int, val strength: Int?, val length: String?)

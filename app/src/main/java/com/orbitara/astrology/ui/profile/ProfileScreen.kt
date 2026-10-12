@@ -48,6 +48,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
+import com.orbitara.astrology.theme.CinzelFamily
+import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -360,12 +363,22 @@ fun ProfileScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize().background(profileBackgroundBrush())) {
+    // One root for the page and everything drawn over it. The overlays below used to be
+    // emitted as loose siblings of this page into the pager, where their stacking was not
+    // guaranteed: Compatibility opened *underneath* Profile, so only its constellation showed
+    // through and the tap looked dead.
+    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().background(profileBackgroundBrush())) {
+        // The person's own constellation, held in place behind the whole page while it scrolls.
+        val skyPlate = remember(sign) {
+            com.orbitara.astrology.ui.components.sky.SkyPlate.entries
+                .firstOrNull { it.key.equals(sign?.name, ignoreCase = true) }
+                ?: com.orbitara.astrology.ui.components.sky.SkyPlate.CASSIOPEIA
+        }
         com.orbitara.astrology.ui.components.sky.EngravedSky(
-            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.CASSIOPEIA,
-            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderEnd,
+            plate = skyPlate,
+            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.Center,
             intensity = 0.9f,
-            scrollPx = { profileScrollState.value },
         )
         if (showAdminPanel) {
             AdminPanelScreen(onBack = { showAdminPanel = false }, modifier = Modifier.fillMaxSize())
@@ -467,7 +480,8 @@ fun ProfileScreen(
                                 .clickable(onClickLabel = "Edit name") { showEditNameDialog = true },
                         )
                         Text(
-                            text = if (isPremiumMember) "Orbitara Pro" else "Free plan",
+                            text = (if (isPremiumMember) "Orbitara Pro" else "Free plan") +
+                                if (currentStreak > 0) " · ${currentStreak}-day streak" else "",
                             style = TodayBody.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
                             color = if (isPremiumMember) tc.gold else tc.inkSecondary,
                         )
@@ -490,6 +504,24 @@ fun ProfileScreen(
                         chips.forEach { (label, value) -> ProfilePlacementChip(label = label, value = value) }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(20.dp))
+                ProfileMembershipCard(
+                    isPro = isPremiumMember,
+                    modifier = Modifier.padding(horizontal = 16.dp).entrance(2, entrance),
+                    onClick = {
+                        haptic.play(HapticFeedbackType.Medium)
+                        if (isPremiumMember) {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                    data = Uri.parse("https://play.google.com/store/account/subscriptions?package=${context.packageName}")
+                                })
+                            }
+                        } else {
+                            SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Profile Insights"))
+                        }
+                    },
+                )
 
                 // ── Natal wheel card ──
                 if (sign != null) {
@@ -621,7 +653,7 @@ icon = OrbitaraIcons.Gem,
                                 title = "Compatibility reports",
                                 icon = OrbitaraIcons.Heart,
                                 value = "$unusedCompatibility unused",
-                                onClick = { showCompatibilityOverlay = true },
+                                onClick = { showSavedCompatibilityOverlay = true },
                             )
                         }
                         ProfileRow(
@@ -741,10 +773,8 @@ icon = OrbitaraIcons.Gem,
                             title = "Compatibility readings",
                             icon = OrbitaraIcons.Heart,
                             value = if (savedReports.isEmpty()) null else savedReports.size.toString(),
-                            onClick = {
-                                if (savedReports.isEmpty()) showCompatibilityOverlay = true
-                                else showSavedCompatibilityOverlay = true
-                            },
+                            // Always the readings hub: start a new reading or reopen an old one.
+                            onClick = { showSavedCompatibilityOverlay = true },
                         )
                         ProfileRow(
                             title = "Your 2027",
@@ -1519,6 +1549,7 @@ icon = OrbitaraIcons.Gem,
                 }
             }
         }
+    }
     }
 
 /**
@@ -2552,9 +2583,6 @@ private fun SavedCompatibilityScreen(
                             onDelete = {
                                 CompatibilityReportService.deleteReport(context, report)
                                 savedReports = CompatibilityReportService.loadReports(context)
-                                if (savedReports.isEmpty()) {
-                                    onAddNewReading()
-                                }
                             },
                         )
                         Spacer(modifier = Modifier.height(12.dp))
@@ -2650,5 +2678,51 @@ private fun SavedCompatibilityReportRow(
                 )
             }
         }
+    }
+}
+
+/**
+ * Membership, in the page's own grouped style. Free users read what Pro opens (each item an
+ * enforced gate, see PAYWALL_COMPARISON_FEATURES); members read that it is active.
+ */
+@Composable
+private fun ProfileMembershipCard(isPro: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = rememberTodayColors()
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(profileCardColor())
+            .border(0.6.dp, c.gold.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+    ) {
+        Text(
+            text = if (isPro) "ORBITARA PRO · ACTIVE" else "ORBITARA PRO",
+            style = TextStyle(fontFamily = CinzelFamily, fontSize = 10.sp, letterSpacing = 2.sp),
+            color = c.gold,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = if (isPro) "Your whole sky is open" else "Open your whole sky",
+            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 28.sp),
+            color = c.ink,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = if (isPro) {
+                "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day, your whole chart, palm reading, tarot and Deep Readings."
+            } else {
+                "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day, all twelve houses, palm reading and Deep Readings."
+            },
+            style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
+            color = c.inkSecondary,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = if (isPro) "Manage plan  ›" else "See what’s included  ›",
+            style = TodayBody.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+            color = c.gold,
+        )
     }
 }

@@ -779,6 +779,7 @@ object BackendApiClient {
                             headLine = headLine,
                             mounts = mounts,
                             traces = parsePalmTraces(json.optJSONArray("traces")),
+                            metrics = parsePalmMetrics(json.optJSONObject("metrics")),
                         )
                     }
                 }
@@ -791,6 +792,20 @@ object BackendApiClient {
             throw e
         } catch (e: Exception) {
             null
+        }
+    }
+
+    /** Mirrors the server's normaliser: out-of-range numbers are dropped, never clamped. */
+    internal fun parsePalmMetrics(json: JSONObject?): Map<String, PalmMetric> = buildMap {
+        if (json == null) return@buildMap
+        fun pct(value: Any?): Int? = (value as? Number)?.toDouble()
+            ?.takeIf { it.isFinite() && it in 0.0..100.0 }?.let { Math.round(it).toInt() }
+        for (id in listOf("life", "heart", "head", "mounts")) {
+            val metric = json.optJSONObject(id) ?: continue
+            val clarity = pct(metric.opt("clarity")) ?: continue
+            val strength = if (clarity >= 25) pct(metric.opt("strength")) else null
+            val length = metric.optString("length").takeIf { it in setOf("short", "medium", "long") }
+            put(id, PalmMetric(clarity, strength, length))
         }
     }
 

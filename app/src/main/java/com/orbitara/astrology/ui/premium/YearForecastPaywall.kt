@@ -127,9 +127,8 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
         ?: remember { mutableStateOf(BillingManager.PurchaseState()) }
     val isProcessing = purchaseState.result is PurchaseResult.InProgress &&
         purchaseState.surface == AnalyticsManager.PaywallSurface.YearForecast
-    val unlockCta = PricingFormatter.ctaWithPrice(
-        "Unlock Your 2027", forecastPackage, null, // no guessed currency before the store answers
-    )
+    // No price on the button: Google Play shows it on the confirmation sheet.
+    val unlockCta = "Unlock Your 2027"
 
     // Paper follows the app theme until the reader picks one.
     var selectedStock by remember { mutableStateOf(if (isDarkTheme) PosterStock.Midnight else PosterStock.Ivory) }
@@ -724,7 +723,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
-                        PaywallAssurances(listOf("One-time purchase", "Yours to keep", "PDF, light or dark"))
+                        PaywallAssurances(listOf("Yours to keep", "PDF, light or dark"))
                     } else {
                         when (writing) {
                             YearWriting.Writing -> {

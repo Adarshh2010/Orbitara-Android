@@ -28,6 +28,8 @@ internal data class ProPlanOption(
     val saving: Int? = null,
     val trial: String? = null,
     val usdReference: String? = null,
+    /** The live price spread over its days, so a yearly total reads at its daily scale. */
+    val perDay: String? = null,
 )
 
 internal data class ProBenefit(val title: String, val detail: String)
@@ -36,8 +38,6 @@ internal const val PRO_PAYWALL_PLACEMENT = "pro_paywall_v5_editorial"
 /** Billing stays in the existing store path; this screen presents its live products. */
 @Composable
 fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null, modifier: Modifier = Modifier) {
-    var usdReferences by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    LaunchedEffect(Unit) { usdReferences = com.orbitara.astrology.data.BackendApiClient.fetchProUsdReferences() }
     val billing = SubscriptionManager.billingManager
     val annual by billing?.yearlyProductDetails?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
     val monthly by billing?.premiumProductDetails?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
@@ -100,6 +100,7 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
         }
     }
     val activeContext = paywallContext ?: SubscriptionManager.paywallContext.value
+    val profile by com.orbitara.astrology.data.UserManager.profileFlow.collectAsState()
     val remoteCopy = remember { RemoteAppConfig.current.paywallFor("pro") }
     val copy = proPaywallCopy(activeContext)
     val options = products.map { (plan, product) ->
@@ -118,8 +119,7 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
             },
             saving = if (plan == ProPlan.Annual) PricingFormatter.savingPercent(annual, monthly) else null,
             trial = trialSummary(product),
-            usdReference = if (product != null && product.price.currencyCode != "USD")
-                usdReferences[plan.productId]?.let { "$it/${plan.period}" } else null,
+            perDay = PricingFormatter.perUnitPriceLabel(product, when (plan) { ProPlan.Annual -> 365; ProPlan.Monthly -> 30; ProPlan.Weekly -> 7 }),
         )
     }
     ProPaywallContent(
@@ -127,7 +127,7 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
         subtitle = remoteCopy?.subtitle?.takeIf(String::isNotBlank) ?: copy.second,
         benefits = proBenefits(activeContext), options = options, selected = selected,
         loaded = loaded || billing == null, busy = busy,
-        processingLabel = if (pendingDelivery) "Activating Pro…" else if (restoring) "Restoring…" else "Opening Google Play…",
+        processingLabel = if (pendingDelivery) "Activating Pro…" else if (restoring) "Restoring…" else "Opening checkout…",
         entitled = entitled, message = error ?: note, isError = error != null,
         onSelect = { plan ->
             selected = plan; error = null; note = null
@@ -151,6 +151,8 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
         onTerms = { showTerms = true },
         onClose = { if (result !is PurchaseResult.InProgress) dismiss() },
         closeEnabled = result !is PurchaseResult.InProgress, modifier = modifier,
+        firstName = profile?.name?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() && it.length <= 20 },
+        signName = profile?.zodiacSign?.name,
     )
     if (showTerms) TermsAndPrivacySheet(palette = PaywallPalette.Pro, onDismiss = { showTerms = false })
 }
@@ -162,7 +164,7 @@ internal fun proPaywallCopy(context: PaywallContext): Pair<String, String> = whe
     is PaywallContext.Tarot -> "One question.\nA wider perspective." to "Open the three-card spread, with more ways to explore what’s on your mind."
     PaywallContext.Relationship -> "Understand how\nyou connect." to "Explore your relationship questions with deeper, personal readings."
     is PaywallContext.DestinyBlueprint -> "Get to know\nyour whole chart." to "Explore every planet and house interpretation, and ask what it means for you."
-    else -> "More room for\nyour questions." to "Go deeper into love, work and the patterns in your life."
+    else -> "Your whole sky,\nfully open." to "Every reading, every tool and up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day, all read from your own chart."
 }
 
 internal fun proBenefits(context: PaywallContext): List<ProBenefit> {
@@ -185,7 +187,7 @@ private fun trialSummary(product: StoreProduct?): String? {
 }
 
 internal fun proRenewalDisclosure(option: ProPlanOption): String {
-    val price = option.price ?: return "Prices are provided by Google Play."
+    val price = option.price ?: return "Prices load from your store account."
     val start = option.trial?.let { "$it, then $price." } ?: "$price."
-    return "$start Auto-renews. Cancel anytime in Google Play."
+    return "$start Renews automatically. Cancel anytime."
 }

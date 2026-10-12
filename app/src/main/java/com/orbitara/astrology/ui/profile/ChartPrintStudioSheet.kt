@@ -133,7 +133,7 @@ fun ChartPrintStudioSheet(
     var awaitingDelivery by remember { mutableStateOf(false) }
     var purchaseMessage by remember { mutableStateOf<String?>(null) }
     val unlockCta = when {
-        purchasing -> "Opening Google Play…"
+        purchasing -> "Opening checkout…"
         awaitingDelivery -> "Confirming your purchase…"
         else -> "Buy natal report"
     }
@@ -580,7 +580,7 @@ private fun StudioIncludes() {
         "A written reading of every planet: what it means and how it shows up in your real life",
         "Your strengths, growing edges, love, work and money, read from your own chart",
         "Your houses and the conversations between your planets",
-        "Yours for life. Download it again any time",
+        "Download it again any time",
     )
     Column(
         modifier = Modifier
@@ -736,9 +736,9 @@ private fun StudioFooter(
             }
             Text(
                 text = if (hasAccess) {
-                    "Unlocked for life. Download it as often as you like."
+                    "Unlocked. Download it as often as you like."
                 } else {
-                    "One-time purchase. Price confirmed in Google Play."
+                    "Your written report and print-ready poster, as one PDF."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = LabelTertiary,
