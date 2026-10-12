@@ -17,6 +17,17 @@
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- Android 11+ package visibility: without these the speech service is invisible to the
+         app, isRecognitionAvailable() returns false and voice input silently never starts. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <application
         android:name=".CosmicApplication"
         android:allowBackup="false"

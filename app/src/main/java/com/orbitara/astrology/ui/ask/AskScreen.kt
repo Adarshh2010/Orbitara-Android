@@ -1133,6 +1133,10 @@ fun AskScreen(
                     }
                 },
                 onDismiss = { showVoiceRecordingSheet = false },
+                onEdit = { heard ->
+                    showVoiceRecordingSheet = false
+                    inputQuery = heard
+                },
             )
         }
     }
