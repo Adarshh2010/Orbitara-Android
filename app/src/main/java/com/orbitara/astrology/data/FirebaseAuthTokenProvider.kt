@@ -11,13 +11,32 @@ object FirebaseAuthTokenProvider {
 
     suspend fun uid(): String? = ensureUser()?.uid
 
-    suspend fun token(): String? = runCatching {
-        ensureUser()
-            ?.getIdToken(false)
-            ?.await()
-            ?.token
-            ?.takeIf { it.isNotBlank() }
-    }.getOrNull()
+    /**
+     * An ID token for the current user, or null.
+     *
+     * Null used to mean two different things — "nobody is signed in" and "the hourly token
+     * refresh failed" — and callers could not tell them apart, so a signed-in reader on a
+     * flaky connection was told to sign in. The refresh is retried once, forced, after a short
+     * pause; use [hasSignedInUser] to tell a missing account from a failed refresh.
+     */
+    suspend fun token(): String? {
+        val user = ensureUser() ?: return null
+        suspend fun fetch(force: Boolean): String? = runCatching {
+            user.getIdToken(force).await()?.token?.takeIf { it.isNotBlank() }
+        }.getOrNull()
+        return fetch(force = false) ?: run {
+            kotlinx.coroutines.delay(700)
+            fetch(force = true)
+        }
+    }
+
+    /** Forces a new ID token, for a request the server refused as expired. */
+    suspend fun forceRefresh(): Boolean = runCatching {
+        FirebaseAuth.getInstance().currentUser?.getIdToken(true)?.await()?.token != null
+    }.getOrDefault(false)
+
+    /** True when Firebase holds a user for this device, whether or not a token is fresh. */
+    fun hasSignedInUser(): Boolean = runCatching { FirebaseAuth.getInstance().currentUser != null }.getOrDefault(false)
 
     /**
      * The signed-in user, signing in anonymously if there is not one yet — or null.

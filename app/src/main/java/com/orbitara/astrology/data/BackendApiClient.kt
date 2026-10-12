@@ -301,6 +301,11 @@ object BackendApiClient {
         // it also spends the daily rate-limit budget and shows the user a network error for what
         // is really a missing account.
         if (surfaceErrors && FirebaseAuthTokenProvider.token() == null) {
+            // A user who is signed in but whose token could not be refreshed has a connection
+            // problem, not a missing account: show the retry card, never "Sign in".
+            if (FirebaseAuthTokenProvider.hasSignedInUser()) {
+                throw AskNetworkException(java.io.IOException("ID token refresh failed"))
+            }
             throw AskSignInRequiredException()
         }
 
@@ -339,6 +344,14 @@ object BackendApiClient {
                     jsonBody.put("depth", "brief")
                     call = client.newCall(buildRequest(jsonBody)).execute()
                 }
+            }
+            // An ID token can expire between the check above and the server reading it (or the
+            // device clock can be off). Refresh it once and resend the same requestId, which the
+            // server de-duplicates, before treating a signed-in reader as signed out.
+            if (call.code == 401 && FirebaseAuthTokenProvider.hasSignedInUser()) {
+                call.close()
+                if (FirebaseAuthTokenProvider.forceRefresh()) call = client.newCall(buildRequest(jsonBody)).execute()
+                else throw AskNetworkException(java.io.IOException("ID token refresh failed after 401"))
             }
             call.use { response ->
                 val responseBody = response.body?.let(::readBounded)
