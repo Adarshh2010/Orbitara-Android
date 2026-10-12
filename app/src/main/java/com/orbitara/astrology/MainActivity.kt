@@ -325,6 +325,12 @@ class MainActivity : ComponentActivity() {
         }
     }
     
+    override fun onStop() {
+        super.onStop()
+        // Leaving the app: the notification ask may show again on the next open.
+        if (!isChangingConfigurations) com.orbitara.astrology.ui.home.today.NotificationAsk.shownThisVisit = false
+    }
+
     override fun onResume() {
         super.onResume()
         com.orbitara.astrology.notifications.NotificationEligibilityEngine.isAppInForeground = true

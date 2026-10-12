@@ -127,14 +127,6 @@ fun HomeScreen(
             com.orbitara.astrology.notifications.CosmicEventNotificationScheduler.scheduleAllEventNotifications(context)
         }
     }
-    var showReminderInvite by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                !com.orbitara.astrology.notifications.NotificationPermissionManager.hasShownExplanation(context) &&
-                com.orbitara.astrology.notifications.NotificationPermissionManager.getPermissionState(context) ==
-                    com.orbitara.astrology.notifications.PermissionState.NOT_YET_REQUESTED
-        )
-    }
     LaunchedEffect(Unit) { StreakManager.initialize(context) }
 
     // ── Today's reading ──
@@ -380,36 +372,19 @@ fun HomeScreen(
                             goal = userProfile.coreFocus,
                         )
                     }
-                    if (showReminderInvite && reading != null) {
-                        SectionBreak()
-                        Text("Your reading, once a day.", style = TodayBody, color = colors.ink)
-                        Spacer(Modifier.height(8.dp))
-                        Text("A reminder for tomorrow. You can change this in Profile.",
-                            style = com.orbitara.astrology.ui.home.today.TodayCaption, color = colors.inkSecondary)
-                        Spacer(Modifier.height(16.dp))
-                        com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
-                            text = "Remind me",
-                            onClick = {
-                                showReminderInvite = false
-                                val manager = com.orbitara.astrology.notifications.NotificationPermissionManager
-                                manager.markExplanationShown(context)
-                                com.orbitara.astrology.notifications.NotificationPreferenceManager.setFrequencyMode(
-                                    context, com.orbitara.astrology.notifications.NotificationFrequencyMode.MINIMAL)
-                                manager.markPermissionRequested(context)
-                                permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                            },
-                        )
-                        androidx.compose.material3.TextButton(onClick = {
-                            showReminderInvite = false
-                            com.orbitara.astrology.notifications.NotificationPermissionManager.markExplanationShown(context)
-                        }) { Text("Not now", color = colors.inkSecondary) }
-                    }
                 }
                 // Clearance for the floating tab bar.
                 Spacer(Modifier.height(140.dp))
             }
         }
         TodayCompactBar(progress = compactProgress, modifier = Modifier.align(Alignment.TopCenter))
+
+        // Notifications: asked on each open until they are on, never again after.
+        com.orbitara.astrology.ui.home.today.NotificationAskHost(onGranted = {
+            com.orbitara.astrology.notifications.DailyNotificationManager.scheduleAllNotifications(context)
+            com.orbitara.astrology.notifications.CosmicEventNotificationScheduler.scheduleAllEventNotifications(context)
+            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { runCatching { com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true) } }
+        })
 
         // The streak roadmap, as the old Home opened it: a full-screen sheet from below.
         // It registers its own BackHandler.
