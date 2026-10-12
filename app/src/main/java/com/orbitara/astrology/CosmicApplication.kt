@@ -107,6 +107,8 @@ class CosmicApplication : Application() {
         // this opens an encrypted prefs file and reads every key.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
+                // Hinglish for a new install in India, English elsewhere; decided once, before onboarding.
+                UserManager.ensureDefaultLanguage(this@CosmicApplication)
                 UserManager.removePersistedAskHistory(this@CosmicApplication)
                 UserManager.pruneStaleDailyCache(this@CosmicApplication)
                 FirebaseAuthTokenProvider.uid()

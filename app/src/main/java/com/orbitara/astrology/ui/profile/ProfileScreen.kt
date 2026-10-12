@@ -1142,7 +1142,7 @@ icon = OrbitaraIcons.Gem,
 
     // ── 3. LANGUAGE DIALOG & CONFIRMATION ──
     if (showLanguageDialog) {
-        val languages = listOf("English", "Hindi", "Spanish", "French", "German", "Portuguese")
+        val languages = listOf("English", "Hinglish", "Hindi", "Spanish", "French", "German", "Portuguese")
         AlertDialog(
             onDismissRequest = { showLanguageDialog = false },
             containerColor = pSheet,

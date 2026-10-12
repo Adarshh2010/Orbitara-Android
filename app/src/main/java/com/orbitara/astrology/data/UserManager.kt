@@ -696,8 +696,40 @@ object UserManager {
         }
     }
 
+    /**
+     * The language readings and answers are written in. Until the reader picks one in Profile,
+     * a new install in India starts in Hinglish (Hindi in English letters, the way people text) and everywhere else in English; the choice is
+     * stored the first time it is read, so it never changes under them later. Someone who
+     * already had a profile before this default existed keeps English.
+     */
     fun getSelectedLanguage(context: Context): String {
-        return getPrefs(context).getString("app_language", "English") ?: "English"
+        val prefs = getPrefs(context)
+        prefs.getString("app_language", null)?.let { return it }
+        val existingReader = runCatching { prefs.contains(KEY_BIRTH_YEAR) }.getOrDefault(false)
+        val initial = if (!existingReader && isInIndia(context)) "Hinglish" else "English"
+        prefs.edit().putString("app_language", initial).apply()
+        return initial
+    }
+
+    /** Called at app start, before onboarding can save a profile, so a new install decides once. */
+    fun ensureDefaultLanguage(context: Context) {
+        runCatching { getSelectedLanguage(context) }
+    }
+
+    /**
+     * Country without asking for location: the SIM, then the mobile network, then the phone's
+     * region, then India's time zone. No permission and no prompt.
+     */
+    internal fun isInIndia(context: Context): Boolean {
+        val telephony = runCatching {
+            context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+        }.getOrNull()
+        val sim = runCatching { telephony?.simCountryIso }.getOrNull()?.lowercase()
+        val network = runCatching { telephony?.networkCountryIso }.getOrNull()?.lowercase()
+        val iso = sim?.takeIf { it.isNotBlank() } ?: network?.takeIf { it.isNotBlank() }
+        if (iso != null) return iso == "in"
+        if (java.util.Locale.getDefault().country.equals("IN", ignoreCase = true)) return true
+        return java.util.TimeZone.getDefault().id in setOf("Asia/Kolkata", "Asia/Calcutta")
     }
 
     fun setSelectedLanguage(context: Context, language: String) {

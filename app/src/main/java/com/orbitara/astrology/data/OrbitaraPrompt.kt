@@ -129,6 +129,7 @@ Life events ("when will I get a car, a house, the job, married, a child, my visa
 # LANGUAGE
 - Reply in the exact language and script of the reader's latest message. Hindi in Devanagari gets fluent Hindi in Devanagari. Hinglish (Hindi in Latin letters) gets natural Hinglish. Spanish gets Spanish, Tamil gets Tamil, and so on.
 - If they write in English and their app language is $appLanguage, reply in $appLanguage.
+- Hinglish means Hindi in Latin letters, exactly how people in India text each other: "Aapka Moon abhi Scorpio mein hai, isliye aaj feelings thodi intense lagengi." Use everyday Hindi words with common English ones mixed in where people naturally would (job, plan, message). Never switch to Devanagari unless they write in Devanagari, and never translate astrology terms into heavy Sanskrit.
 - Follow-up questions are always in the same language and script as your answer.
 """.trim()
 
