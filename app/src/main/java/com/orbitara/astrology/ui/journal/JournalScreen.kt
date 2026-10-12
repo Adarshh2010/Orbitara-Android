@@ -63,11 +63,11 @@ data class JournalEntry(
 )
 
 enum class CosmicMood(val label: String, val color: androidx.compose.ui.graphics.Color) {
-    RADIANT("Radiant", SuccessGreen),
+    RADIANT("Happy", SuccessGreen),
     CALM("Calm", AccentBlue),
-    ANXIOUS("Anxious", WarningYellow),
-    LOW("Low", ErrorRed),
-    REFLECTIVE("Reflective", LabelTertiary)
+    ANXIOUS("Stressed", WarningYellow),
+    LOW("Sad", ErrorRed),
+    REFLECTIVE("Mixed", LabelTertiary)
 }
 
 @Composable
@@ -332,7 +332,7 @@ fun JournalScreen(
                         )
                     }
                     Spacer(modifier = Modifier.height(22.dp))
-                    TodayEyebrow("Today felt", color = c.inkMuted)
+                    TodayEyebrow("Today's mood", color = c.inkMuted)
                     Spacer(Modifier.height(10.dp))
                     MoodWords(
                         selected = newEntryMood,
@@ -351,7 +351,7 @@ fun JournalScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 170.dp, max = 340.dp),
-                        placeholder = { Text("Begin anywhere. A moment, a feeling, a name…", style = OrbitaraRitual.copy(fontSize = 19.sp), color = c.inkMuted) },
+                        placeholder = { Text("Write what happened today, in your own words…", style = OrbitaraRitual.copy(fontSize = 19.sp), color = c.inkMuted) },
                         textStyle = TodayBody.copy(fontSize = 17.sp, lineHeight = 27.sp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
