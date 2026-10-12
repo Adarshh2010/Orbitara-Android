@@ -108,7 +108,7 @@ object DailyLoop {
 
     private const val REQUEST_BASE = 8900
     private const val NOTIFICATION_BASE = 3100
-    private const val MAX_ITEMS = 6
+    private const val MAX_ITEMS = 8
     private const val MIN_SPACING_MS = 90 * 60 * 1000L
 
     /** Beats whose words are tied to what the tap does; the server never rewrites them. */
@@ -177,7 +177,7 @@ object DailyLoop {
     }
 
     /**
-     * How many notifications today carries: three to six by weekday (Sunday most, Monday
+     * How many notifications today carries: three to eight by weekday (Sunday most, Monday
      * least), capped by the reader's own setting. Someone away for two weeks gets one every
      * other day instead, since a lapsed reader who is flooded turns notifications off for good.
      */
@@ -186,19 +186,21 @@ object DailyLoop {
             NotificationFrequencyMode.OFF -> 0
             NotificationFrequencyMode.MINIMAL -> 1
             NotificationFrequencyMode.PERSONALIZED_ONLY -> 3
-            NotificationFrequencyMode.ALL -> 6
+            NotificationFrequencyMode.ALL -> 8
         }
         if (cap == 0) return 0
         if (NotificationSignals.daysSinceLastOpen(context) >= 14) return if (date.dayOfYear % 2 == 0) 1 else 0
         return minOf(weekdayCount(date), cap)
     }
 
-    /** Sunday 6, Friday and Saturday 5, midweek 4, Monday 3. */
+    /** Monday 3 rising through the week to Sunday 8. */
     internal fun weekdayCount(date: LocalDate): Int = when (date.dayOfWeek) {
-        java.time.DayOfWeek.SUNDAY -> 6
-        java.time.DayOfWeek.FRIDAY, java.time.DayOfWeek.SATURDAY -> 5
         java.time.DayOfWeek.MONDAY -> 3
-        else -> 4
+        java.time.DayOfWeek.TUESDAY -> 4
+        java.time.DayOfWeek.WEDNESDAY, java.time.DayOfWeek.THURSDAY -> 5
+        java.time.DayOfWeek.FRIDAY -> 6
+        java.time.DayOfWeek.SATURDAY -> 7
+        java.time.DayOfWeek.SUNDAY -> 8
     }
 
     private fun buildPlan(context: Context, date: LocalDate): Plan {
@@ -254,8 +256,12 @@ object DailyLoop {
         add(evening, times.evening)
         // 5. afternoon: a real sky event, else whatever this reader opens most.
         add(if (facts.eventToday != null) LoopBeat.SKY else pick(listOf(LoopBeat.CARD, LoopBeat.SKY, LoopBeat.MATCH, LoopBeat.ASK_THREAD)), times.afternoon)
-        // 6. late morning, busiest days only: a second question.
+        // 6. mid-morning: a second question.
         add(LoopBeat.ASK_HOOK, times.lateMorning)
+        // 7. mid-afternoon: something different from the rest of the day.
+        add(pick(listOf(LoopBeat.CARD, LoopBeat.MATCH, LoopBeat.SKY, LoopBeat.PERSON)), times.midAfternoon)
+        // 8. late morning, Sundays: a third question.
+        add(LoopBeat.ASK_HOOK, times.noon)
 
         val items = chosen.sortedBy { it.second }.take(MAX_ITEMS).map { (beat, time) ->
             val line = chooseLine(context, beat, facts)
@@ -266,7 +272,10 @@ object DailyLoop {
         return Plan(date, items)
     }
 
-    private data class SlotTimes(val morning: LocalTime, val lateMorning: LocalTime, val midday: LocalTime, val afternoon: LocalTime, val evening: LocalTime, val night: LocalTime)
+    private data class SlotTimes(
+        val morning: LocalTime, val lateMorning: LocalTime, val noon: LocalTime, val midday: LocalTime,
+        val midAfternoon: LocalTime, val afternoon: LocalTime, val evening: LocalTime, val night: LocalTime,
+    )
 
     /**
      * Times for today. The morning and evening beats land twenty minutes before the hour this
@@ -285,15 +294,20 @@ object DailyLoop {
         val prefEvening = LocalTime.of(NotificationPreferenceManager.getEveningHour(context), NotificationPreferenceManager.getEveningMinute(context))
         val learnedEvening = NotificationSignals.typicalOpenHour(context, 17..21)?.let { LocalTime.of(it, 0).minusMinutes(15) }
         // 18:00 is the stored default, so it means "not chosen": learn, else 19:05.
-        val evening = (if (prefEvening == LocalTime.of(18, 0)) learnedEvening ?: LocalTime.of(19, 5) else prefEvening)
-            .coerceIn(LocalTime.of(18, 0), LocalTime.of(20, 30))
+        val evening = (if (prefEvening == LocalTime.of(18, 0)) learnedEvening ?: LocalTime.of(19, 0) else prefEvening)
+            .coerceIn(LocalTime.of(18, 45), LocalTime.of(20, 0))
         return SlotTimes(
+            // Eight slots, each at least 105 minutes from the next, so the 90-minute spacing
+            // rule never has to drop one: 7:00, 9:15, 11:05, 13:00, 15:00, 17:00, 19:00, 21:45.
             morning = jitter(morning, 4),
-            lateMorning = jitter(LocalTime.of(10, 40), 10),
-            midday = jitter(LocalTime.of(13, 0), 12),
-            afternoon = jitter(LocalTime.of(16, 10), 10),
+            lateMorning = jitter(LocalTime.of(9, 15), 6),
+            noon = jitter(LocalTime.of(11, 5), 6),
+            midday = jitter(LocalTime.of(13, 0), 6),
+            midAfternoon = jitter(LocalTime.of(15, 0), 6),
+            afternoon = jitter(LocalTime.of(17, 0), 6),
             evening = jitter(evening, 8),
-            night = jitter(LocalTime.of(21, 10), 5),
+            // The journal prompt (or a real streak warning) lands between 9:40 and 9:50 pm.
+            night = jitter(LocalTime.of(21, 45), 5),
         )
     }
 

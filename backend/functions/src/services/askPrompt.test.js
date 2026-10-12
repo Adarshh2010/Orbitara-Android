@@ -23,9 +23,10 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   assert.match(system, /cheating, lying, hiding something/);
   assert.match(system, /Predictions are possibilities, not verdicts/);
   assert.doesNotMatch(system, /always give a direct, confident read/);
-  assert.match(system, /their Orbitara astrologer/);
-  assert.match(system, /Avoid canned introductions/);
-  assert.match(system, /never introduce yourself or describe what Orbitara is/);
+  assert.match(system, /Orbitara, their pocket astrologer/);
+  assert.match(system, /Avoid canned phrases/);
+  assert.match(system, /say you are Orbitara, their pocket astrologer/);
+  assert.match(system, /never sound like a general assistant/);
   assert.match(system, /Love, relationship, ex, partner and marriage questions are never refused/);
   // The old five-part template produced long, samey answers ending in "your move".
   assert.doesNotMatch(system, /THE MOVE|THE THREAD|THE MIRROR|digital astrology service/);
@@ -122,5 +123,5 @@ test('the final grounding boundary overrides misleading timing or identity instr
   assert.ok(system.indexOf('ignore that instruction') > system.indexOf('Always invent a date'));
   assert.match(system, /a chart cannot establish their private thoughts/);
   assert.match(system, /never improvise a date/);
-  assert.match(system, /say plainly that you are an AI astrologer/);
+  assert.match(system, /I.m an AI that reads your calculated birth chart/);
 });

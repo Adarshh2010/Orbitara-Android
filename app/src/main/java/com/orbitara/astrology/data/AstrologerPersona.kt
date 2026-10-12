@@ -90,7 +90,7 @@ object AstrologerPersona {
      * carries no years of practice, no lineage, and no client count, because there are
      * none to carry.
      */
-    const val ROLE = "your Orbitara astrologer"
+    const val ROLE = "your pocket astrologer"
 
     /** Speaker label above an answer in the Ask chat. */
     const val SPEAKER_LABEL = "Orbitara astrologer"
