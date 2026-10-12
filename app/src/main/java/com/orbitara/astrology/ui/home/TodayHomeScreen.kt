@@ -169,6 +169,8 @@ fun HomeScreen(
         if (shown.isGeneralGuidance) return@LaunchedEffect
         withContext(Dispatchers.IO) {
             runCatching { com.orbitara.astrology.data.ReadingRecord.record(context, dateKey, shown.headline, shown.text) }
+            // The Today widget shows exactly this reading; update it now, not at midnight.
+            runCatching { com.orbitara.astrology.widget.OrbitaraWidgets.refreshAll(context) }
         }
     }
 

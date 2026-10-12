@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_preview_card">
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/engraving_pisces" android:scaleType="centerCrop" android:alpha="0.22"
+        android:tint="@color/widget_preview_gold" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:padding="16dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="YOUR DAY NUMBER" android:textSize="10sp" android:textColor="@color/widget_preview_gold" android:letterSpacing="0.12" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="8" android:textSize="44sp" android:textColor="@color/widget_preview_gold" android:fontFamily="serif" android:layout_marginTop="4dp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Money and work move. Ask for what you are owed." android:textSize="13sp" android:textColor="@color/widget_preview_ink" android:fontFamily="serif" android:textStyle="italic" android:maxLines="3" />
+    </LinearLayout>
+</FrameLayout>

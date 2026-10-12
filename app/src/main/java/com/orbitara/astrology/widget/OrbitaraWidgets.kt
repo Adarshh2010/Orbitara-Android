@@ -20,6 +20,9 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.ColorFilter
+import androidx.glance.layout.ContentScale
+import com.orbitara.astrology.ui.components.sky.SkyPlate
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -73,6 +76,8 @@ internal object WidgetTheme {
     val inkSoft: ColorProvider = DayNight(day = Color(0xFF6B5E4E), night = Color(0xFFB7AE9F))
     val gold: ColorProvider = DayNight(day = Color(0xFF8C6720), night = Color(0xFFD9B75E))
     val pill: ColorProvider = DayNight(day = Color(0xFFEDE3D0), night = Color(0xFF1D1B25))
+    val engraving: ColorProvider = DayNight(day = Color(0x2E4A3828), night = Color(0x3DD9B75E))
+    val onGold: ColorProvider = DayNight(day = Color(0xFFFFFCF5), night = Color(0xFF14120F))
 
     fun eyebrow() = TextStyle(color = gold, fontSize = 10.sp, fontWeight = FontWeight.Medium)
     fun serif(size: Int, italic: Boolean = false) = TextStyle(
@@ -82,13 +87,27 @@ internal object WidgetTheme {
     fun body(size: Int = 13) = TextStyle(color = inkSoft, fontSize = size.sp)
 }
 
-/** The card every widget sits on. */
+/**
+ * The card every widget sits on: paper, then the sign's engraved constellation faint behind the
+ * words (the same plates the app uses), then the content.
+ */
 @Composable
-internal fun WidgetCard(open: Intent, content: @Composable () -> Unit) {
+internal fun WidgetCard(open: Intent, plate: SkyPlate? = null, content: @Composable () -> Unit) {
     Box(
         modifier = GlanceModifier.fillMaxSize().cornerRadius(26.dp).background(WidgetTheme.paper)
-            .padding(16.dp).clickable(actionStartActivity(open)),
-    ) { content() }
+            .clickable(actionStartActivity(open)),
+    ) {
+        if (plate != null) {
+            Image(
+                provider = ImageProvider(plate.night),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                colorFilter = ColorFilter.tint(WidgetTheme.engraving),
+                modifier = GlanceModifier.fillMaxSize(),
+            )
+        }
+        Box(modifier = GlanceModifier.fillMaxSize().padding(16.dp)) { content() }
+    }
 }
 
 internal fun openApp(context: Context, link: String? = null): Intent =
@@ -146,22 +165,43 @@ class MoonWidget : GlanceAppWidget() {
         val sky = runCatching { LocalMoon.at(0.0, 0.0, zone) }.getOrNull()
         val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val disc = sky?.let { moonBitmap(it.illuminatedFraction.toFloat(), it.isWaxing, 220, night) }
+        val disc = sky?.let { moonBitmap(it.illuminatedFraction.toFloat(), it.isWaxing, 240, night) }
+        val next = sky?.let { nextPhaseLine(it.ageDays) }
         provideContent {
             WidgetCard(openApp(context, "orbitara://today")) {
-                Column(modifier = GlanceModifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("TONIGHT'S MOON", style = WidgetTheme.eyebrow())
-                    Spacer(GlanceModifier.height(8.dp))
-                    if (disc != null) Image(ImageProvider(disc), "Moon phase", GlanceModifier.size(64.dp))
-                    Spacer(GlanceModifier.height(8.dp))
-                    Text(sky?.phaseName ?: "Open Orbitara", style = WidgetTheme.serif(17), maxLines = 1)
-                    if (sky != null) {
-                        val sign = sky.moonSignWestern.takeIf { it.isNotBlank() }?.let { " · in $it" }.orEmpty()
-                        Text("${sky.illuminatedPercent}% lit$sign", style = WidgetTheme.body(12), maxLines = 1)
+                Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    if (disc != null) Image(ImageProvider(disc), "Tonight's Moon", GlanceModifier.size(78.dp))
+                    Spacer(GlanceModifier.width(12.dp))
+                    Column(modifier = GlanceModifier.defaultWeight()) {
+                        Text("TONIGHT", style = WidgetTheme.eyebrow())
+                        Spacer(GlanceModifier.height(2.dp))
+                        Text(sky?.phaseName ?: "Open Orbitara", style = WidgetTheme.serif(19), maxLines = 2)
+                        if (sky != null) {
+                            val sign = sky.moonSignWestern.takeIf { it.isNotBlank() }?.let { " · in $it" }.orEmpty()
+                            Text("${sky.illuminatedPercent}% lit$sign", style = WidgetTheme.body(12), maxLines = 1)
+                        }
+                        if (next != null) {
+                            Spacer(GlanceModifier.height(4.dp))
+                            Text(next, style = TextStyle(color = WidgetTheme.gold, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/** "Full Moon in 3 days" from the Moon's age in the 29.53-day cycle. */
+internal fun nextPhaseLine(ageDays: Double): String {
+    val synodic = 29.530588853
+    val toFull = (synodic / 2.0 - ageDays).let { if (it < 0) it + synodic else it }
+    val toNew = synodic - ageDays
+    val (name, days) = if (toFull <= toNew) "Full Moon" to toFull else "New Moon" to toNew
+    val n = Math.round(days).toInt()
+    return when {
+        n <= 0 -> "$name today"
+        n == 1 -> "$name tomorrow"
+        else -> "$name in $n days"
     }
 }
 
@@ -225,18 +265,24 @@ class QuestionWidget : GlanceAppWidget() {
         provideContent {
             WidgetCard(openApp(context, link)) {
                 Column(modifier = GlanceModifier.fillMaxSize()) {
+                    Text("ASK TODAY · ${topic.uppercase(Locale.getDefault())}", style = WidgetTheme.eyebrow(), maxLines = 1)
+                    Spacer(GlanceModifier.height(8.dp))
+                    Text("\u201C$question\u201D", style = WidgetTheme.serif(20, italic = true), maxLines = 3, modifier = GlanceModifier.defaultWeight())
                     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("ASK TODAY · ${topic.uppercase(Locale.getDefault())}", style = WidgetTheme.eyebrow(), modifier = GlanceModifier.defaultWeight())
+                        Text(
+                            "Ask now",
+                            style = TextStyle(color = WidgetTheme.onGold, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                            modifier = GlanceModifier.cornerRadius(14.dp).background(WidgetTheme.gold)
+                                .padding(horizontal = 14.dp, vertical = 6.dp).clickable(actionStartActivity(openApp(context, link))),
+                        )
+                        Spacer(GlanceModifier.width(8.dp))
                         Text(
                             "Another",
-                            style = TextStyle(color = WidgetTheme.gold, fontSize = 11.sp, fontWeight = FontWeight.Medium),
-                            modifier = GlanceModifier.cornerRadius(12.dp).background(WidgetTheme.pill)
-                                .padding(horizontal = 10.dp, vertical = 4.dp).clickable(actionRunCallback<NextQuestionAction>()),
+                            style = TextStyle(color = WidgetTheme.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                            modifier = GlanceModifier.cornerRadius(14.dp).background(WidgetTheme.pill)
+                                .padding(horizontal = 14.dp, vertical = 6.dp).clickable(actionRunCallback<NextQuestionAction>()),
                         )
                     }
-                    Spacer(GlanceModifier.height(10.dp))
-                    Text(question, style = WidgetTheme.serif(19), maxLines = 3, modifier = GlanceModifier.defaultWeight())
-                    Text("Tap to ask, answered from your chart", style = WidgetTheme.body(11), maxLines = 1)
                 }
             }
         }
@@ -264,18 +310,15 @@ class PersonalDayWidget : GlanceAppWidget() {
         val number = profile?.let { NumerologyEngine.personalDay(it.birthDay, it.birthMonth, today) }
         val meaning = number?.let(NumerologyEngine::personalDayMeaning)
         val dateLine = today.format(DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.getDefault()))
+        val plate = profile?.zodiacSign?.name?.let(SkyPlate::forSign)
         provideContent {
-            WidgetCard(openApp(context, "orbitara://explore")) {
+            WidgetCard(openApp(context, "orbitara://explore"), plate) {
                 Column(modifier = GlanceModifier.fillMaxSize()) {
-                    Text("YOUR NUMBER TODAY", style = WidgetTheme.eyebrow())
-                    Spacer(GlanceModifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(number?.toString() ?: "–", style = TextStyle(color = WidgetTheme.gold, fontSize = 40.sp, fontFamily = FontFamily.Serif))
-                        Spacer(GlanceModifier.width(10.dp))
-                        Text(dateLine, style = WidgetTheme.body(11), maxLines = 2)
-                    }
-                    Spacer(GlanceModifier.height(4.dp))
-                    Text(meaning ?: "Add your birth date in Orbitara to see your number.", style = WidgetTheme.serif(14, italic = true), maxLines = 3)
+                    Text("YOUR DAY NUMBER", style = WidgetTheme.eyebrow(), maxLines = 1)
+                    Text(dateLine, style = WidgetTheme.body(11), maxLines = 1)
+                    Spacer(GlanceModifier.defaultWeight())
+                    Text(number?.toString() ?: "\u2013", style = TextStyle(color = WidgetTheme.gold, fontSize = 44.sp, fontFamily = FontFamily.Serif))
+                    Text(meaning ?: "Add your birth date in Orbitara to see it.", style = WidgetTheme.serif(13, italic = true), maxLines = 3)
                 }
             }
         }

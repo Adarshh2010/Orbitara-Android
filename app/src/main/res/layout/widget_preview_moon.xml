@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_preview_card">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:padding="16dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="TONIGHT" android:textSize="10sp" android:textColor="@color/widget_preview_gold" android:letterSpacing="0.12" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Waxing Crescent" android:textSize="19sp" android:textColor="@color/widget_preview_ink" android:fontFamily="serif" android:layout_marginTop="6dp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="5% lit · in Scorpio" android:textSize="12sp" android:textColor="@color/widget_preview_soft"  />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Full Moon in 12 days" android:textSize="12sp" android:textColor="@color/widget_preview_gold" android:layout_marginTop="4dp" />
+    </LinearLayout>
+</FrameLayout>

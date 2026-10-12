@@ -326,6 +326,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching {
                 com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(this@MainActivity)
+                // Widgets are drawn from local data; bring them up to date with the app.
+                com.orbitara.astrology.widget.OrbitaraWidgets.refreshAll(this@MainActivity)
                 kotlinx.coroutines.withTimeoutOrNull(10_000) {
                     com.orbitara.astrology.notifications.DailyLoop.enrich(this@MainActivity)
                 }

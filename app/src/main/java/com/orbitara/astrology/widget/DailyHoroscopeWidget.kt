@@ -17,7 +17,11 @@ import androidx.glance.layout.height
 import androidx.glance.text.Text
 import com.orbitara.astrology.data.DailyHoroscopeRepository
 import com.orbitara.astrology.data.UserManager
-import kotlinx.coroutines.withTimeoutOrNull
+import com.orbitara.astrology.data.ReadingRecord
+import com.orbitara.astrology.ui.components.sky.SkyPlate
+import androidx.glance.text.FontWeight
+import androidx.glance.text.TextStyle
+import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -42,44 +46,55 @@ class DailyHoroscopeWidget : GlanceAppWidget() {
         val profile = runCatching { UserManager.loadProfile(context) }.getOrNull()
         val sign = profile?.zodiacSign?.name
         val today = LocalDate.now()
-        val reading = if (profile != null && sign != null) {
-            DailyHoroscopeRepository.cached(context, sign, DailyHoroscopeRepository.dateKeyOf(today))
-                ?: withTimeoutOrNull(8_000) { runCatching { DailyHoroscopeRepository.reading(context, profile) }.getOrNull() }
+        val dateKey = DailyHoroscopeRepository.dateKeyOf(today)
+        // No network here: a widget that waits on a request sits on "Loading" or times out.
+        // The words come from what the app already showed today, or from its cache; the app
+        // refreshes every widget the moment today's reading reaches the screen.
+        val recorded = runCatching { ReadingRecord.days(context).firstOrNull { it.dateKey == dateKey } }.getOrNull()
+        val cached = if (recorded == null && sign != null) {
+            runCatching { DailyHoroscopeRepository.cached(context, sign, dateKey) }.getOrNull()
+                ?.takeIf { !it.isGeneralGuidance }
         } else null
-        val text = reading?.text?.takeIf { it.isNotBlank() && !DailyHoroscopeRepository.isCorruptedOrPromptLeak(it) }
+        val text = (recorded?.text ?: cached?.text)
+            ?.takeIf { it.isNotBlank() && !DailyHoroscopeRepository.isCorruptedOrPromptLeak(it) }
             ?.let(DailyHoroscopeRepository::sanitizeText)
-        val headline = reading?.headline?.takeIf { it.isNotBlank() && !DailyHoroscopeRepository.isCorruptedOrPromptLeak(it) }
+        val headline = (recorded?.headline ?: cached?.headline)
+            ?.takeIf { it.isNotBlank() && !DailyHoroscopeRepository.isCorruptedOrPromptLeak(it) }
         val state = dailyWidgetState(sign, text)
-        val dateLine = today.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())).uppercase(Locale.getDefault())
+        val plate = sign?.let(SkyPlate::forSign)
+        val dateLine = today.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
 
         provideContent {
-            WidgetCard(openApp(context, "orbitara://today")) {
+            WidgetCard(openApp(context, "orbitara://today"), plate) {
                 Column(modifier = GlanceModifier.fillMaxSize()) {
                     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             when (state) {
                                 is DailyWidgetState.Setup -> "ORBITARA"
-                                is DailyWidgetState.Unavailable -> "${state.sign.uppercase(Locale.getDefault())} · TODAY"
-                                is DailyWidgetState.Cached -> "${state.sign.uppercase(Locale.getDefault())} · TODAY"
+                                is DailyWidgetState.Unavailable -> state.sign.uppercase(Locale.getDefault())
+                                is DailyWidgetState.Cached -> state.sign.uppercase(Locale.getDefault())
                             },
-                            style = WidgetTheme.eyebrow(), modifier = GlanceModifier.defaultWeight(),
+                            style = WidgetTheme.eyebrow(), modifier = GlanceModifier.defaultWeight(), maxLines = 1,
                         )
-                        Text(dateLine, style = WidgetTheme.body(10))
+                        Text(dateLine, style = WidgetTheme.body(11), maxLines = 1)
                     }
-                    Spacer(GlanceModifier.height(10.dp))
+                    Spacer(GlanceModifier.height(8.dp))
                     when (state) {
                         is DailyWidgetState.Setup -> {
-                            Text("Your day, read from your chart", style = WidgetTheme.serif(19), maxLines = 2)
-                            Text("Open Orbitara to add your birth details.", style = WidgetTheme.body(), maxLines = 2)
+                            Text("Your day, read from your chart", style = WidgetTheme.serif(20), maxLines = 2)
+                            Spacer(GlanceModifier.defaultWeight())
+                            Text("Open Orbitara to add your birth details", style = WidgetTheme.body(12), maxLines = 2)
                         }
                         is DailyWidgetState.Unavailable -> {
-                            Text("Today's reading is ready to write", style = WidgetTheme.serif(19), maxLines = 2)
-                            Text("Tap to open it. It's written from your own chart.", style = WidgetTheme.body(), maxLines = 2)
+                            Text("Today's reading is waiting", style = WidgetTheme.serif(20), maxLines = 2)
+                            Spacer(GlanceModifier.defaultWeight())
+                            Text("Tap to open it", style = TextStyle(color = WidgetTheme.gold, fontSize = 12.sp, fontWeight = FontWeight.Medium))
                         }
                         is DailyWidgetState.Cached -> {
-                            Text(headline ?: "Today, for ${state.sign}", style = WidgetTheme.serif(19), maxLines = 2)
+                            Text(headline ?: "Today, for ${state.sign}", style = WidgetTheme.serif(20), maxLines = 2)
                             Spacer(GlanceModifier.height(4.dp))
-                            Text(state.text, style = WidgetTheme.body(), maxLines = 4)
+                            Text(state.text, style = WidgetTheme.body(13), maxLines = 3, modifier = GlanceModifier.defaultWeight())
+                            Text("Read today \u2192", style = TextStyle(color = WidgetTheme.gold, fontSize = 12.sp, fontWeight = FontWeight.Medium))
                         }
                     }
                 }
