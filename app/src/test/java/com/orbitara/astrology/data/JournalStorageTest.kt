@@ -53,4 +53,40 @@ class JournalStorageTest {
         verifyNoInteractions(prefs)
         assertNull(cache.get(JournalManager))
     }
+
+    @Test fun recoveryMergesNewLocalWordsAndPreservesLocalEdits() {
+        val editor = mock(SharedPreferences.Editor::class.java)
+        val local = """[{"id":"same","dateIso":"2026-10-12T10:00:00","content":"My newer edit","moodName":"CALM","astrologicalContext":""}]"""
+        val remote = """[{"id":"same","dateIso":"2026-10-11T10:00:00","content":"Old text","moodName":"CALM","astrologicalContext":""},{"id":"cloud","dateIso":"2026-10-10T10:00:00","content":"Recovered words","moodName":"CALM","astrologicalContext":""}]"""
+        `when`(prefs.getString("journal_entries", null)).thenReturn(local)
+        `when`(prefs.edit()).thenReturn(editor)
+        `when`(editor.putString(anyString(), anyString())).thenReturn(editor)
+        `when`(editor.commit()).thenReturn(true)
+        JournalManager.mergeRestoredJson(context, remote)
+        val written = org.mockito.ArgumentCaptor.forClass(String::class.java)
+        verify(editor).putString(eq("journal_entries"), written.capture())
+        val entries = JournalManager.decodeEntries(written.value)
+        assertEquals(listOf("same", "cloud"), entries.map { it.id })
+        assertEquals("My newer edit", entries.first().content)
+        assertEquals("Recovered words", entries.last().content)
+    }
+
+    @Test fun malformedCloudRecoveryThrowsBeforeWritingAnything() {
+        assertTrue(runCatching { JournalManager.mergeRestoredJson(context, "{bad") }.isFailure)
+        verify(prefs, never()).edit()
+    }
+
+
+    @Test fun aRecoveryRetryCannotResurrectALocallyDeletedEntry() {
+        val editor = mock(SharedPreferences.Editor::class.java)
+        val remote = """[{"id":"deleted","dateIso":"2026-10-11T10:00:00","content":"Removed words","moodName":"CALM","astrologicalContext":""}]"""
+        `when`(prefs.getString("journal_entries", null)).thenReturn("[]")
+        `when`(prefs.getStringSet("deleted_entry_ids", emptySet())).thenReturn(setOf("deleted"))
+        `when`(prefs.edit()).thenReturn(editor)
+        `when`(editor.putString(anyString(), anyString())).thenReturn(editor)
+        `when`(editor.commit()).thenReturn(true)
+        JournalManager.mergeRestoredJson(context, remote)
+        verify(editor).putString("journal_entries", "[]")
+    }
+
 }

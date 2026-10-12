@@ -5,6 +5,9 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
+        <!-- Device-bound encryption keys cannot be restored. Use the account cloud restore. -->
+        <exclude domain="sharedpref" path="journal_prefs.xml"/>
+        <exclude domain="sharedpref" path="journal_prefs_fallback.xml"/>
         <exclude domain="sharedpref" path="cosmic_prefs.xml"/>
         <exclude domain="sharedpref" path="cosmic_prefs_fallback.xml"/>
         <exclude domain="sharedpref" path="cosmic_subscription_prefs.xml"/>
@@ -15,6 +18,9 @@
         <exclude domain="sharedpref" path="orbitara_referral_prefs.xml"/>
     </cloud-backup>
     <device-transfer>
+        <!-- Device-bound encryption keys cannot be restored. Use the account cloud restore. -->
+        <exclude domain="sharedpref" path="journal_prefs.xml"/>
+        <exclude domain="sharedpref" path="journal_prefs_fallback.xml"/>
         <exclude domain="sharedpref" path="cosmic_prefs.xml"/>
         <exclude domain="sharedpref" path="cosmic_prefs_fallback.xml"/>
         <exclude domain="sharedpref" path="cosmic_subscription_prefs.xml"/>

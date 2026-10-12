@@ -322,6 +322,7 @@ class MainActivity : ComponentActivity() {
         }
         // Re-evaluate streak and daily resets whenever app is brought to foreground (e.g. after midnight)
         com.orbitara.astrology.data.StreakManager.initialize(this)
+        com.orbitara.astrology.data.SubscriptionManager.checkAndCreditDailyFreeQuestion(this)
         // Settle referrals again in case the user signed in since launch — the account
         // usually arrives partway through onboarding, long after onCreate ran. The call is
         // a no-op once the current account has been settled for.

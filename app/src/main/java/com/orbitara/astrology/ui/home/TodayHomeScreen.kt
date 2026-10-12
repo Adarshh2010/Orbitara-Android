@@ -162,6 +162,16 @@ fun HomeScreen(
         }
     }
 
+    // Keep the words of the reading the reader actually saw, dated, for "On record".
+    // The general fallback is not today's reading, so it is never recorded as one.
+    LaunchedEffect(reading, dateKey) {
+        val shown = reading ?: return@LaunchedEffect
+        if (shown.isGeneralGuidance) return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            runCatching { com.orbitara.astrology.data.ReadingRecord.record(context, dateKey, shown.headline, shown.text) }
+        }
+    }
+
     // The daily reading reached the screen: the "daily_card" step (OpsTelemetry dedupes per day).
     LaunchedEffect(reading != null, dateKey) {
         if (reading != null) com.orbitara.astrology.data.AnalyticsManager.logHoroscopeViewed(sign.name)
@@ -334,6 +344,10 @@ fun HomeScreen(
                             },
                         )
                     }
+                    com.orbitara.astrology.ui.home.today.OnRecordStrip(
+                        today = today,
+                        modifier = Modifier.padding(top = 28.dp),
+                    )
                     SectionBreak()
                     StaggeredReveal(index = 2) {
                         MoonCard(

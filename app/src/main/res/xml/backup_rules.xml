@@ -6,7 +6,10 @@
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
-   <exclude domain="sharedpref" path="cosmic_prefs.xml"/>
+   <!-- Device-bound encryption keys cannot be restored. Use the account cloud restore. -->
+        <exclude domain="sharedpref" path="journal_prefs.xml"/>
+        <exclude domain="sharedpref" path="journal_prefs_fallback.xml"/>
+        <exclude domain="sharedpref" path="cosmic_prefs.xml"/>
    <exclude domain="sharedpref" path="cosmic_prefs_fallback.xml"/>
    <exclude domain="sharedpref" path="cosmic_subscription_prefs.xml"/>
    <exclude domain="sharedpref" path="cosmic_subscription_prefs_fallback.xml"/>

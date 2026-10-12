@@ -104,6 +104,30 @@ val OrbitaraSerifFamily = FontFamily(
     cormorant(FontWeight.Bold),
 )
 
+// ── Newsreader — the "how this is made" notes, and nothing else ──
+//
+// The info sheets are Orbitara's receipts. They are set in a newspaper text face rather
+// than the Cormorant used for readings, so a note about method never looks like more of the
+// reading. Variable on weight and optical size; opsz 16 is its text cut.
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun newsreader(weight: FontWeight, opsz: Float) = Font(
+    R.font.newsreader_variable,
+    weight = weight,
+    variationSettings = FontVariation.Settings(
+        FontVariation.weight(weight.weight),
+        FontVariation.Setting("opsz", opsz),
+    ),
+)
+
+val OrbitaraNoteFamily = FontFamily(
+    newsreader(FontWeight.Normal, 16f),
+    newsreader(FontWeight.Medium, 16f),
+)
+
+val OrbitaraNoteTitleFamily = FontFamily(
+    newsreader(FontWeight.Medium, 36f),
+)
+
 // ── Cinzel — the wordmark, and nothing else ──
 val CinzelFamily = FontFamily(
     Font(R.font.cinzel_regular, weight = FontWeight.Normal),

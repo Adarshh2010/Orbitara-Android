@@ -26,9 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.OrbitaraTheme
-import com.orbitara.astrology.theme.serifBodySmall
-import com.orbitara.astrology.theme.serifHeadline
 
 /**
  * What one section is built on, in a single short paragraph.
@@ -84,10 +83,17 @@ private fun DataInfoSheet(info: DataInfo, onDismiss: () -> Unit) {
                 .padding(bottom = 32.dp)
                 .navigationBarsPadding(),
         ) {
+            com.orbitara.astrology.ui.home.today.TodayEyebrow("How this is made")
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = info.title,
-                    style = MaterialTheme.typography.serifHeadline,
+                    style = androidx.compose.ui.text.TextStyle(
+                        fontFamily = com.orbitara.astrology.theme.OrbitaraNoteTitleFamily,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                        fontSize = 24.sp,
+                        lineHeight = 30.sp,
+                        letterSpacing = (-0.2).sp,
+                    ),
                     color = colors.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
@@ -103,7 +109,11 @@ private fun DataInfoSheet(info: DataInfo, onDismiss: () -> Unit) {
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = info.body,
-                style = MaterialTheme.typography.serifBodySmall,
+                style = androidx.compose.ui.text.TextStyle(
+                    fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily,
+                    fontSize = 16.sp,
+                    lineHeight = 25.sp,
+                ),
                 color = colors.textSecondary,
                 textAlign = TextAlign.Start,
             )
