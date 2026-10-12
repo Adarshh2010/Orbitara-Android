@@ -11,6 +11,7 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.net.Uri
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -113,16 +114,22 @@ object OrbitaraWidgets {
         runCatching { PersonalDayWidget().updateAll(context) }
     }
 
-    fun canPin(context: Context): Boolean = runCatching {
-        AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
-    }.getOrDefault(false)
+    fun canPin(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return runCatching {
+            AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
+        }.getOrDefault(false)
+    }
 
     /** Asks the launcher to place [kind]; false when the launcher can't pin widgets. */
-    fun requestPin(context: Context, kind: Kind): Boolean = runCatching {
-        val manager = AppWidgetManager.getInstance(context)
-        manager.isRequestPinAppWidgetSupported &&
-            manager.requestPinAppWidget(ComponentName(context, kind.receiver), null, null)
-    }.getOrDefault(false)
+    fun requestPin(context: Context, kind: Kind): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return runCatching {
+            val manager = AppWidgetManager.getInstance(context)
+            manager.isRequestPinAppWidgetSupported &&
+                manager.requestPinAppWidget(ComponentName(context, kind.receiver), null, null)
+        }.getOrDefault(false)
+    }
 
     fun placedCount(context: Context): Int = runCatching {
         val manager = AppWidgetManager.getInstance(context)

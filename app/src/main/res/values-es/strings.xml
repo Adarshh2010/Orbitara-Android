@@ -177,4 +177,12 @@
     <string name="compatibility_text_unavailable">El texto detallado de compatibilidad no está disponible. La puntuación por signos y sus aspectos siguen siendo válidos. Inténtalo de nuevo en un momento.</string>
     <string name="reading_preview_title">Vista previa de la lectura</string>
     <string name="reading_preview_disclosure">Esta vista previa solo usa tu signo. Las lecturas completas se generan después de calcular la carta.</string>
+    <string name="widget_label_today">Orbitara · Hoy</string>
+    <string name="widget_label_moon">Orbitara · La Luna</string>
+    <string name="widget_label_question">Orbitara · Pregunta del día</string>
+    <string name="widget_label_number">Orbitara · Número del día</string>
+    <string name="widget_desc_today">Tu lectura astrológica de hoy</string>
+    <string name="widget_desc_moon">La fase, iluminación y signo de la Luna de esta noche</string>
+    <string name="widget_desc_question">Una pregunta sobre la vida cotidiana para cada día</string>
+    <string name="widget_desc_number">Tu número personal del día y su significado</string>
 </resources>

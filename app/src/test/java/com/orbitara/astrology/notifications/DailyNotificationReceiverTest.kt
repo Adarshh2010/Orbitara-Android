@@ -63,7 +63,7 @@ class DailyNotificationReceiverTest {
         )
 
         assertFalse("Copy must NOT be marked urgent when app already opened today", copy.urgent)
-        assertTrue("Title should be journal nudge", copy.title.contains("how was the sky treating you today"))
+        assertEquals("Alex, how did today go?", copy.title)
         assertNull("Auto ask question should be null for journal notification", copy.autoAskQuestion)
     }
 
@@ -80,7 +80,7 @@ class DailyNotificationReceiverTest {
         )
 
         assertFalse("A 2-day streak is not worth interrupting the night for", copy.urgent)
-        assertTrue("Should fall back to journal copy", copy.title.contains("how was the sky treating you today"))
+        assertEquals("Alex, how did today go?", copy.title)
     }
 
     @Test
@@ -108,6 +108,6 @@ class DailyNotificationReceiverTest {
         )
 
         assertFalse(copy.urgent)
-        assertTrue(copy.title.contains("how was the sky treating you today"))
+        assertEquals("Alex, how did today go?", copy.title)
     }
 }
