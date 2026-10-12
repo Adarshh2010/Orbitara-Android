@@ -42,6 +42,7 @@ import com.orbitara.astrology.ui.home.today.TodayBody
 import com.orbitara.astrology.ui.home.today.TodayCaption
 import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.theme.pressable
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import androidx.compose.ui.text.TextStyle
@@ -109,7 +110,9 @@ fun JournalScreen(
     // Today's question, with "Another question" stepping through the rest of the set.
     val today = remember { java.time.LocalDate.now() }
     var promptOffset by remember { mutableIntStateOf(0) }
-    val todaysPrompt = JournalPrompts.forDate(today, promptOffset)
+    // A starter tapped on the empty page becomes the sheet's prompt until "Another question".
+    var chosenPrompt by remember { mutableStateOf<String?>(null) }
+    val todaysPrompt = chosenPrompt ?: JournalPrompts.forDate(today, promptOffset)
     val wroteToday = remember(entries) { entries.any { it.date.toLocalDate() == today } }
     val writtenDays = remember(entries) { entries.map { it.date.toLocalDate() }.toSet() }
     // Phase only: it is the same everywhere on Earth, so no location is needed or implied.
@@ -181,7 +184,7 @@ fun JournalScreen(
                             color = c.ink,
                         )
                     }
-                    if (entries.isNotEmpty()) {
+                    run {
                         IconButton(onClick = openComposer) {
                             Box(
                                 modifier = Modifier
@@ -220,38 +223,16 @@ fun JournalScreen(
                             .padding(horizontal = 24.dp)
                             .padding(top = 12.dp, bottom = 110.dp),
                     ) {
-                        JournalTonightCard(
-                            today = today,
-                            moon = moon,
-                            prompt = todaysPrompt,
-                            wroteToday = false,
-                            writtenDays = emptySet(),
-                            onWrite = openComposer,
-                        )
-                        Spacer(Modifier.height(28.dp))
-                        Text(
-                            "A few honest lines a day. Over weeks, your own words show the patterns the sky only hints at.",
-                            style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 26.sp),
-                            color = c.inkSecondary,
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                        )
+                        JournalStarters(onPick = { prompt ->
+                            chosenPrompt = prompt
+                            openComposer()
+                        })
                     }
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 100.dp, start = 24.dp, end = 24.dp, top = 8.dp),
                     ) {
-                        item(key = "daily_writing", contentType = "writing_invitation") {
-                            JournalTonightCard(
-                                today = today,
-                                moon = moon,
-                                prompt = todaysPrompt,
-                                wroteToday = wroteToday,
-                                writtenDays = writtenDays,
-                                onWrite = openComposer,
-                                modifier = Modifier.padding(top = 12.dp, bottom = 32.dp),
-                            )
-                        }
                         items(
                             items = sortedEntries,
                             key = { it.id },
@@ -326,6 +307,7 @@ fun JournalScreen(
                                 .padding(top = 6.dp)
                                 .pressable(onClick = {
                                     haptic.play(HapticFeedbackType.Selection)
+                                    chosenPrompt = null
                                     promptOffset += 1
                                 })
                                 .padding(vertical = 6.dp)
@@ -547,10 +529,6 @@ private fun JournalCard(
     }
 }
 
-/**
- * Today's page, opened under tonight's actual Moon: the engraved phase disc, the date, the
- * question, and the last seven days as a row of small stars. One card, one action.
- */
 @Composable
 private fun JournalTonightCard(
     today: java.time.LocalDate,
@@ -699,6 +677,34 @@ private fun MoodWords(
                         .background(c.gold)
                 )
             }
+        }
+    }
+}
+
+/** The empty page: a few plain ways to begin, each opening the sheet with that line. */
+@Composable
+private fun JournalStarters(onPick: (String) -> Unit) {
+    val c = rememberTodayColors()
+    val starters = listOf(
+        "Write about your day",
+        "Who made you smile today?",
+        "How are you feeling right now?",
+        "One good thing that happened",
+    )
+    Column(Modifier.fillMaxWidth()) {
+        TodayEyebrow("Start with", color = c.inkMuted)
+        Spacer(Modifier.height(6.dp))
+        starters.forEachIndexed { index, line ->
+            Text(
+                text = line,
+                style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp),
+                color = c.ink,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressable(haptic = HapticFeedbackType.Selection, scaleTo = 0.99f) { onPick(line) }
+                    .padding(vertical = 16.dp),
+            )
+            if (index < starters.lastIndex) TodayHairline()
         }
     }
 }
