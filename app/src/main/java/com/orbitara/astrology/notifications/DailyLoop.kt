@@ -1,5 +1,6 @@
 package com.orbitara.astrology.notifications
 
+import com.orbitara.astrology.data.AskQuestionBank.Topic as AskTopic
 import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.NotificationManager
@@ -331,8 +332,23 @@ object DailyLoop {
             eventTomorrow = events.firstOrNull { it.date == date.plusDays(1) },
             daysAway = NotificationSignals.daysSinceLastOpen(context),
             privateMode = NotificationPreferenceManager.getPrivacyMode(context) != NotificationPrivacyMode.FULL,
+            curiosity = curiosityFor(profile?.coreFocus.orEmpty(), date),
         )
     }
+
+    /**
+     * Today's real-life question for the reader's goal, stable for the day. Health and intimacy
+     * are never chosen: a lock screen is not the place for them.
+     */
+    private fun curiosityFor(goal: String, date: LocalDate): String? = runCatching {
+        val bank = com.orbitara.astrology.data.AskQuestionBank
+        val tab = com.orbitara.astrology.data.RecommendedQuestions.categoryForGoal(goal).askTab
+        val topic = bank.topicForTab(tab)
+            ?.takeIf { it != AskTopic.HEALTH && it != AskTopic.INTIMACY }
+            ?: listOf(AskTopic.MONEY, AskTopic.CAREER, AskTopic.FUTURE)[Math.floorMod(date.dayOfYear, 3)]
+        val pool = bank.questions(topic, personName = null)
+        pool.getOrNull(Math.floorMod(date.toEpochDay().toInt(), pool.size))
+    }.getOrNull()
 
     private val SIGNS = listOf("Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces")
 

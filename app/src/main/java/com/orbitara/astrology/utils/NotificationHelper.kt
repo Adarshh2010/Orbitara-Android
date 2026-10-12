@@ -59,12 +59,12 @@ object NotificationHelper {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        // A direct R reference, not resources.getIdentifier("ic_launcher", ...). A
-        // reflective lookup is invisible to the resource shrinker, and release builds set
-        // isShrinkResources = true — so the launcher icon could be stripped and every push
-        // would fall back to the generic Android icon, in release only.
+        // The flat white brand mark, by direct R reference (a reflective getIdentifier lookup is
+        // invisible to the resource shrinker). The launcher icon must not be used here: Android
+        // draws a small icon as a silhouette, so a full-colour launcher renders as a white blob.
         val builder = NotificationCompat.Builder(context, DailyNotificationManager.CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_orbitara)
+            .setColor(0xFFC8A96E.toInt())
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))

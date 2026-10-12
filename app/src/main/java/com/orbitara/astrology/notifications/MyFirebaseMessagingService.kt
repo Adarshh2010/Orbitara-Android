@@ -36,11 +36,11 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
         val title = remoteMessage.notification?.title
             ?: remoteMessage.data["title"]
-            ?: "Cosmic Guidance"
+            ?: "Orbitara"
 
         val body = remoteMessage.notification?.body
             ?: remoteMessage.data["body"]
-            ?: "New cosmic insight waiting for you!"
+            ?: "Something new in your chart today."
 
         val autoQuestion = remoteMessage.data["auto_ask_question"]
             ?: remoteMessage.data["extra_auto_ask_question"]

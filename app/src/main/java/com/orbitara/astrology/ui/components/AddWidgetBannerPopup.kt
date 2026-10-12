@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,32 +35,119 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.R
+import com.orbitara.astrology.data.AnalyticsManager
+import com.orbitara.astrology.data.CompatibilityReportSubject
+import com.orbitara.astrology.data.DeepLinkRouter
+import com.orbitara.astrology.data.DeepLinkTab
+import com.orbitara.astrology.data.PaywallContext
+import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.OrbitaraEyebrow
+import com.orbitara.astrology.theme.OrbitaraRitual
 import com.orbitara.astrology.theme.StardustGold
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.orbitara.astrology.widget.WidgetPromptManager
+import com.orbitara.astrology.widget.WidgetPromptManager.Offer
+
+/** The words and picture for one spotlight. */
+private data class Spotlight(
+    val eyebrow: String,
+    val title: String,
+    val body: String,
+    val cta: String,
+    val art: Int,
+)
 
 /**
- * High-converting, non-intrusive floating banner popup shown on every 4th app open.
- *
- * Informs the user that they can pin the Orbitara cosmic widget to their home screen
- * with a single tap, equipped with a clear cross ('X') button to dismiss cleanly.
+ * Written to be read in two seconds and to make the thing sound worth having, not to sell it.
+ * No prices (the store shows the real one), no countdowns, no "only today".
+ */
+private fun spotlightFor(offer: Offer): Spotlight = when (offer) {
+    Offer.NATAL_PDF -> Spotlight(
+        eyebrow = "YOUR BIRTH CHART, BOUND",
+        title = "Everything your chart says, in one place",
+        body = "Every planet and house explained in plain words. 20+ pages, yours to keep as a PDF.",
+        cta = "See what's inside",
+        art = R.drawable.planet_saturn,
+    )
+    Offer.COMPATIBILITY -> Spotlight(
+        eyebrow = "FOR THE TWO OF YOU",
+        title = "Two birthdays. One honest answer.",
+        body = "Where you click, where you clash, and what the next year holds. The first pages are free to read.",
+        cta = "Check someone",
+        art = R.drawable.planet_venus,
+    )
+    Offer.QUESTION_PACK -> Spotlight(
+        eyebrow = "DON'T STOP MID-THOUGHT",
+        title = "Your next answer is one tap away",
+        body = "Keep asking about the job, the move, the person. A small pack, no subscription.",
+        cta = "Get more questions",
+        art = R.drawable.planet_mercury,
+    )
+    Offer.PRO -> Spotlight(
+        eyebrow = "ORBITARA PRO",
+        title = "Ask what's on your mind, every day",
+        body = "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day, Deep Readings with your timing windows, and the Intimacy topic.",
+        cta = "See Pro",
+        art = R.drawable.planet_sun,
+    )
+    Offer.WIDGET -> Spotlight(
+        eyebrow = "ON YOUR HOME SCREEN",
+        title = "Your day, before you unlock your phone",
+        body = "Tonight's Moon and your daily line, right on your home screen.",
+        cta = "Add the widget",
+        art = R.drawable.planet_moon,
+    )
+}
+
+/**
+ * The spotlight above the tab bar, every fourth open, one offer at a time
+ * ([WidgetPromptManager.pickOffer] decides which). Dismissible with the cross; the card never
+ * blocks the screen beneath it.
  */
 @Composable
 fun AddWidgetBannerPopup(
     modifier: Modifier = Modifier,
 ) {
     val isVisible = WidgetPromptManager.showPrompt.value
+    val offer = WidgetPromptManager.offer.value
+    val spotlight = remember(offer) { spotlightFor(offer) }
     val context = LocalContext.current
     val haptic = rememberHapticFeedback()
+
+    LaunchedEffect(isVisible, offer) {
+        if (isVisible) {
+            AnalyticsManager.logCustomEvent("spotlight_shown", mapOf("offer" to offer.name.lowercase()))
+        }
+    }
+
+    fun act() {
+        haptic.play(HapticFeedbackType.Medium)
+        AnalyticsManager.logCustomEvent("spotlight_tapped", mapOf("offer" to offer.name.lowercase()))
+        when (offer) {
+            Offer.WIDGET -> {
+                WidgetPromptManager.pinWidget(context)
+                return
+            }
+            Offer.NATAL_PDF -> SubscriptionManager.showNatalChartUnlock.value = true
+            Offer.COMPATIBILITY -> {
+                // The matcher lives in Explore; open it there, as the "match" link does.
+                CompatibilityReportSubject.openToolRequested.value = true
+                DeepLinkRouter.pendingTab.value = DeepLinkTab.Explore
+            }
+            Offer.QUESTION_PACK -> SubscriptionManager.showWalletDialog.value = true
+            Offer.PRO -> SubscriptionManager.showPaywall(PaywallContext.Generic)
+        }
+        WidgetPromptManager.dismiss()
+    }
 
     AnimatedVisibility(
         visible = isVisible,
@@ -70,144 +158,121 @@ fun AddWidgetBannerPopup(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(elevation = 20.dp, shape = RoundedCornerShape(22.dp), spotColor = AccentGold.copy(alpha = 0.3f))
-                .clip(RoundedCornerShape(22.dp))
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFF151829),
-                            Color(0xFF0C0E1A),
-                        )
-                    )
-                )
+                .shadow(elevation = 20.dp, shape = RoundedCornerShape(24.dp), spotColor = AccentGold.copy(alpha = 0.3f))
+                .clip(RoundedCornerShape(24.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF15172A), Color(0xFF0B0D18))))
                 .border(
                     BorderStroke(
-                        width = 1.dp,
+                        width = 0.8.dp,
                         brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                StardustGold.copy(alpha = 0.55f),
-                                AccentGold.copy(alpha = 0.2f),
-                                StardustGold.copy(alpha = 0.55f),
+                            listOf(
+                                StardustGold.copy(alpha = 0.5f),
+                                AccentGold.copy(alpha = 0.15f),
+                                StardustGold.copy(alpha = 0.5f),
                             )
                         )
                     ),
-                    shape = RoundedCornerShape(22.dp)
+                    shape = RoundedCornerShape(24.dp)
                 )
-                .padding(16.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { act() }
+                .padding(start = 16.dp, end = 10.dp, top = 14.dp, bottom = 16.dp)
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                // ── Top Header Row: Eyebrow + Close 'X' Button ──
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "HOME SCREEN WIDGET",
-                            style = OrbitaraEyebrow,
-                            color = StardustGold,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp
-                        )
-                    }
-
-                    // Cross ('X') dismiss button
+                    Text(
+                        text = spotlight.eyebrow,
+                        style = OrbitaraEyebrow,
+                        color = StardustGold,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.4.sp,
+                    )
                     IconButton(
                         onClick = {
                             haptic.play(HapticFeedbackType.Light)
+                            AnalyticsManager.logCustomEvent("spotlight_dismissed", mapOf("offer" to offer.name.lowercase()))
                             WidgetPromptManager.dismiss()
                         },
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(Color(0x22FFFFFF))
+                        modifier = Modifier.size(32.dp),
                     ) {
-                        Icon(
-                            imageVector = OrbitaraIcons.Close,
-                            contentDescription = "Dismiss widget prompt",
-                            tint = Color(0xFFC5BFD4),
-                            modifier = Modifier.size(16.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(Color(0x1FFFFFFF)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = OrbitaraIcons.Close,
+                                contentDescription = "Dismiss",
+                                tint = Color(0xFFC5BFD4),
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // ── Body Row: High-Def Moon Visual + Info ──
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth().padding(end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
+                    Image(
+                        painter = painterResource(id = spotlight.art),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(46.dp)
+                            .size(52.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF1B1E30))
-                            .border(BorderStroke(1.dp, StardustGold.copy(alpha = 0.4f)), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.planet_moon),
-                            contentDescription = "Orbitara Widget Moon",
-                            modifier = Modifier.size(38.dp)
-                        )
-                    }
-
+                            .border(BorderStroke(0.8.dp, StardustGold.copy(alpha = 0.45f)), CircleShape),
+                    )
                     Spacer(modifier = Modifier.width(14.dp))
-
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Cosmic Glance on Your Phone",
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            text = spotlight.title,
+                            style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 23.sp),
+                            color = Color(0xFFF5EFE3),
                         )
-                        Spacer(modifier = Modifier.height(3.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Get live moon illumination, transits & your daily horoscope right on your home screen.",
+                            text = spotlight.body,
                             color = Color(0xFFA89EBA),
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp
+                            fontSize = 12.5.sp,
+                            lineHeight = 17.sp,
                         )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // ── Action Button: Add Widget ──
                 Box(
                     modifier = Modifier
+                        .padding(end = 6.dp)
                         .fillMaxWidth()
                         .height(44.dp)
                         .clip(RoundedCornerShape(22.dp))
                         .background(
                             Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color(0xFFE5C07B),
-                                    Color(0xFFC8A96E),
-                                    Color(0xFFD4AF37),
-                                )
+                                listOf(Color(0xFFE5C07B), Color(0xFFC8A96E), Color(0xFFD4AF37))
                             )
                         )
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
-                            haptic.play(HapticFeedbackType.Medium)
-                            WidgetPromptManager.pinWidget(context)
-                        },
-                    contentAlignment = Alignment.Center
+                            indication = null,
+                        ) { act() },
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "Add Widget to Home Screen",
+                        text = spotlight.cta,
                         color = Color(0xFF0D0F18),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.3.sp,
                     )
                 }
             }

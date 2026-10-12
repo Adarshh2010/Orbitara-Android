@@ -63,6 +63,30 @@ enum class CosmicMood(val label: String, val color: androidx.compose.ui.graphics
     REFLECTIVE("Reflective", LabelTertiary)
 }
 
+/**
+ * One prompt a day, about real life rather than feelings in the abstract. Each is something a
+ * reader can write two honest lines about and then ask the astrologer about, which is the point:
+ * a journal entry is the most personal question anyone brings to Ask.
+ */
+private val DAILY_PROMPTS = listOf(
+    "What are you waiting on right now? The job, the reply, the result.",
+    "Who was on your mind today, and why them?",
+    "What decision are you putting off?",
+    "What did money feel like today?",
+    "Did anything today feel like a sign? A coincidence, a dream, a hunch.",
+    "What went better than you expected today?",
+    "What would you do this month if you knew it works out?",
+    "What conversation is still replaying in your head?",
+    "What are you hoping happens before the year ends?",
+    "What drained you today, and what gave it back?",
+    "If today had a headline, what would it be?",
+    "What's one thing you want to remember about this week?",
+)
+
+/** Today's prompt, the same all day. */
+internal fun journalPromptFor(date: java.time.LocalDate = java.time.LocalDate.now()): String =
+    DAILY_PROMPTS[Math.floorMod(date.toEpochDay(), DAILY_PROMPTS.size.toLong()).toInt()]
+
 @Composable
 fun JournalScreen(
     onNavigateBack: () -> Unit,
@@ -205,7 +229,7 @@ fun JournalScreen(
                             Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 28.dp)) {
                                 Text("Write about your day", style = MaterialTheme.typography.serifHeadline, color = c.ink)
                                 Spacer(Modifier.height(8.dp))
-                                Text("What stayed with you today?", style = TodayBody, color = c.inkSecondary)
+                                Text(journalPromptFor(), style = TodayBody, color = c.inkSecondary)
                                 Spacer(Modifier.height(16.dp))
                                 TodayPrimaryPill(text = "Write a little", onClick = openComposer)
                             }
@@ -274,7 +298,7 @@ fun JournalScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 150.dp, max = 320.dp),
-                        placeholder = { Text("A moment, a feeling, something you want to remember…", style = TodayBody, color = c.inkMuted) },
+                        placeholder = { Text(if (editingEntryId == null) journalPromptFor() else "A moment, a feeling, something you want to remember…", style = TodayBody, color = c.inkMuted) },
                         textStyle = TodayBody,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = palette.canvas,

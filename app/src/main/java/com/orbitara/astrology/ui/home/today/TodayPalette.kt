@@ -24,13 +24,13 @@ object TodayPalette {
     private val wine = Pigment(Color(0xFF86334F), Color(0xFFDE95AD))
 
     fun category(category: InsightCategory, dark: Boolean): Color = when (category) {
-        InsightCategory.SELF -> sage
+        InsightCategory.SELF -> terracotta
         InsightCategory.LOVE -> rose
         InsightCategory.WORK -> ochre
-        InsightCategory.PRESSURE -> dustyBlue
-        InsightCategory.COMMUNICATION -> teal
-        InsightCategory.CREATIVITY -> terracotta
-        InsightCategory.SPIRITUALITY -> lavender
+        InsightCategory.MONEY -> sage
+        InsightCategory.FUTURE -> dustyBlue
+        InsightCategory.FAMILY -> teal
+        InsightCategory.MIND -> lavender
         InsightCategory.INTIMACY -> wine
     }.pick(dark)
 

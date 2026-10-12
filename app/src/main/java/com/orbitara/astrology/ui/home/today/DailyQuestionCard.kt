@@ -61,8 +61,8 @@ import com.orbitara.astrology.ui.components.OrbitaraIcons
  * Ask the astrologer: one featured question, then every area of life with its own set.
  *
  * - The featured question changes daily and on shuffle.
- * - Topics (Self, Love, Work, Pressure, Communication, Creativity, Spirituality, Intimacy)
- *   each carry 8 to 10 questions, written separately for men and women where it matters
+ * - Topics (Love, Career, Money, Future, You, Family, Mind, Intimacy) each carry real-life
+ *   questions from the shared Ask bank, plus lines written separately for men and women
  *   (RecommendedQuestions.questionsForCategory). Five show; the rest are one tap away.
  * - The order shuffles on every visit and again on the refresh button, so the list never
  *   reads as the same menu twice.
@@ -105,14 +105,8 @@ fun DailyQuestionCard(
 
     val sendNow: (String, InsightCategory) -> Unit = { question, category ->
         SubscriptionManager.autoSubmitQuestion.value = question
-        SubscriptionManager.autoCategory.value = when (category) {
-            // Tab names from AskQuestionBank.askTabs, so the question lands on a real tab.
-            // Intimacy has its own (Pro) tab and never asks for "your person".
-            InsightCategory.LOVE -> "Love"
-            InsightCategory.INTIMACY -> "Intimacy"
-            InsightCategory.WORK, InsightCategory.PRESSURE -> "Career"
-            else -> "Growth"
-        }
+        // A tab name from AskQuestionBank.askTabs, so the question lands on a real tab.
+        SubscriptionManager.autoCategory.value = category.askTab
         onAsk("")
     }
 

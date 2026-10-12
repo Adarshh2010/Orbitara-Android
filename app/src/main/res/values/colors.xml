@@ -47,4 +47,8 @@
     <!-- The mark's navy, also measured. Here for any surface that needs to draw the brand on a
          light background — the print product and the share cards. -->
     <color name="brand_navy">#FF1F273C</color>
+
+    <!-- The tint Android puts on the notification mark and app name. The same gold every
+         notification builder sets in code (0xFFC8A96E), here for Firebase-drawn pushes. -->
+    <color name="orbitara_notification_accent">#FFC8A96E</color>
 </resources>

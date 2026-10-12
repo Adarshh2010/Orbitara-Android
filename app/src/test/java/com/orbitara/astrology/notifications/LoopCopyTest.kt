@@ -70,6 +70,22 @@ class LoopCopyTest {
         }
     }
 
+    @Test fun `every everyday bank question makes an acceptable lock screen line`() {
+        val bank = com.orbitara.astrology.data.AskQuestionBank
+        val topics = bank.topics.filter { it != com.orbitara.astrology.data.AskQuestionBank.Topic.HEALTH && it != com.orbitara.astrology.data.AskQuestionBank.Topic.INTIMACY }
+        topics.flatMap { bank.questions(it, personName = null) }.forEach { q ->
+            val lines = LoopCopy.lines(LoopBeat.ASK_THREAD, facts().copy(curiosity = q))
+            assertTrue(q, lines.isNotEmpty())
+            lines.forEach { assertTrue("${it.title} / ${it.body}", LoopCopy.acceptable(it.title, it.body)) }
+            assertEquals(q, LoopCopy.prefill(LoopBeat.ASK_THREAD, facts().copy(curiosity = q)))
+        }
+    }
+
+    @Test fun `private mode never surfaces the curiosity question`() {
+        val f = facts(privateMode = true).copy(curiosity = "When will I buy my own house?")
+        LoopCopy.lines(LoopBeat.ASK_THREAD, f).forEach { assertFalse(it.body.contains("house")) }
+    }
+
     @Test fun `guard rejects generated and pushy copy`() {
         assertFalse(LoopCopy.acceptable("Your cosmic energy shifts", "The universe has a message for you today."))
         assertFalse(LoopCopy.acceptable("Don't miss today", "Act now before the window closes."))
