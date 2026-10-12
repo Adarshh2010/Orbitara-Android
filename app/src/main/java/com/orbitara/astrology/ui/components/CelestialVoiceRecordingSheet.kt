@@ -181,6 +181,11 @@ fun CelestialVoiceRecordingSheet(
         label = "voice_level",
     )
 
+    // Its own window: the floating tab bar used to sit on top of the sheet and hide its buttons.
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = { close() },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -211,15 +216,6 @@ fun CelestialVoiceRecordingSheet(
                 },
             )
             Spacer(Modifier.height(10.dp))
-
-            VoiceOrb(
-                level = level,
-                active = stage == VoiceStage.Listening,
-                heard = stage is VoiceStage.Heard,
-                progress = if (stage is VoiceStage.Heard) countdown.value else 0f,
-                reduceMotion = reduceMotion,
-                modifier = Modifier.size(176.dp),
-            )
 
             Spacer(Modifier.height(8.dp))
             // The words: live while speaking, settled once heard.
@@ -263,28 +259,20 @@ fun CelestialVoiceRecordingSheet(
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(18.dp))
+            VoiceLine(
+                level = level,
+                active = stage == VoiceStage.Listening,
+                progress = if (stage is VoiceStage.Heard) countdown.value else null,
+                reduceMotion = reduceMotion,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            )
+            Spacer(Modifier.height(18.dp))
             when (val s = stage) {
-                VoiceStage.Starting, VoiceStage.Listening -> Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    RoundAction(OrbitaraIcons.Close, "Cancel", filled = false) { close() }
-                    // Done: ask the engine for the final words. They arrive as Heard.
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            Modifier.size(72.dp).clip(CircleShape).background(c.primaryFill)
-                                .semantics { role = Role.Button; contentDescription = "Done speaking" }
-                                .pressable(haptic = HapticFeedbackType.Medium, scaleTo = 0.94f) { engine.finish() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)).background(c.primaryInk))
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Text("Tap when you’re done", style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted)
-                    }
-                    Spacer(Modifier.size(52.dp))
+                VoiceStage.Starting, VoiceStage.Listening -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TodaySecondaryPill(text = "Cancel", onClick = { close() }, modifier = Modifier.weight(1f))
+                    // Done asks the engine for the final words; they arrive as Heard.
+                    TodayPrimaryPill(text = "Done", onClick = { engine.finish() }, modifier = Modifier.weight(1f))
                 }
                 is VoiceStage.Heard -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TodaySecondaryPill(
@@ -318,67 +306,38 @@ fun CelestialVoiceRecordingSheet(
             Spacer(Modifier.height(6.dp))
         }
     }
-}
-
-@Composable
-private fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, filled: Boolean, onClick: () -> Unit) {
-    val c = rememberTodayColors()
-    Box(
-        Modifier.size(52.dp).clip(CircleShape)
-            .background(if (filled) c.primaryFill else c.ink.copy(alpha = 0.06f))
-            .semantics { role = Role.Button; contentDescription = label }
-            .pressable(haptic = HapticFeedbackType.Light, scaleTo = 0.92f, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = if (filled) c.primaryInk else c.inkSecondary, modifier = Modifier.size(20.dp))
     }
 }
 
 /**
- * Twelve points on a slow orbit (one per sign) around a gold disc. While listening, three rings
- * breathe out with the voice; once heard, a ring fills as the send countdown runs.
+ * A slim line of gold bars. While listening it rises and falls with the voice, rippling from the
+ * middle; idle it rests as a row of dots; once heard it fills left to right as the send countdown.
  */
 @Composable
-private fun VoiceOrb(level: Float, active: Boolean, heard: Boolean, progress: Float, reduceMotion: Boolean, modifier: Modifier) {
+private fun VoiceLine(level: Float, active: Boolean, progress: Float?, reduceMotion: Boolean, modifier: Modifier) {
     val c = rememberTodayColors()
-    val gold = c.gold
-    val spin = if (reduceMotion) null else rememberInfiniteTransition(label = "orb").animateFloat(
-        0f, 360f, infiniteRepeatable(tween(24_000, easing = LinearEasing), RepeatMode.Restart), label = "orb_spin",
-    )
-    val breathe = if (reduceMotion || !active) null else rememberInfiniteTransition(label = "orb_idle").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "orb_idle_phase",
+    val phase = if (reduceMotion || !active) null else rememberInfiniteTransition(label = "voice_line").animateFloat(
+        0f, (2 * PI).toFloat(), infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "voice_line_phase",
     )
     Canvas(modifier) {
-        val centre = Offset(size.width / 2f, size.height / 2f)
-        val base = size.minDimension * 0.22f
-        // The orbit and its twelve points.
-        val orbit = size.minDimension * 0.44f
-        drawCircle(gold.copy(alpha = 0.18f), orbit, centre, style = Stroke(0.8.dp.toPx()))
-        val turn = (spin?.value ?: 0f) * (PI / 180.0)
-        for (i in 0 until 12) {
-            val a = turn + i * PI / 6.0
-            val p = Offset(centre.x + (cos(a) * orbit).toFloat(), centre.y + (sin(a) * orbit).toFloat())
-            drawCircle(gold.copy(alpha = if (i % 3 == 0) 0.7f else 0.35f), if (i % 3 == 0) 2.4.dp.toPx() else 1.5.dp.toPx(), p)
-        }
-        if (active) {
-            // Voice rings: each one lags a little further behind the level.
-            for (r in 0 until 3) {
-                val idle = breathe?.value?.let { ((it + r / 3f) % 1f) } ?: 0f
-                val grow = base * (1.15f + 0.55f * level * (1f - r * 0.22f) + 0.25f * idle)
-                drawCircle(gold.copy(alpha = (0.30f - r * 0.08f) * (1f - idle * 0.6f)), grow, centre, style = Stroke(1.2.dp.toPx()))
-            }
-        }
-        if (heard) {
-            drawArc(
-                gold, -90f, 360f * progress, false,
-                topLeft = Offset(centre.x - base * 1.35f, centre.y - base * 1.35f),
-                size = androidx.compose.ui.geometry.Size(base * 2.7f, base * 2.7f),
-                style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round),
+        val bars = 31
+        val gap = size.width / bars
+        val barW = (gap * 0.42f).coerceAtMost(4.dp.toPx())
+        val mid = size.height / 2f
+        val minH = barW
+        for (i in 0 until bars) {
+            val x = gap * (i + 0.5f)
+            val fromCentre = kotlin.math.abs(i - bars / 2) / (bars / 2f)
+            val envelope = 1f - fromCentre * 0.75f
+            val wave = phase?.value?.let { 0.55f + 0.45f * sin(it + i * 0.55f) } ?: 0f
+            val h = if (progress != null) minH else (minH + (size.height - minH) * envelope * (level * 0.85f + 0.15f) * wave).coerceAtLeast(minH)
+            val lit = progress == null || i < (progress * bars)
+            drawLine(
+                color = if (lit) c.gold else c.gold.copy(alpha = 0.25f),
+                start = androidx.compose.ui.geometry.Offset(x, mid - h / 2f),
+                end = androidx.compose.ui.geometry.Offset(x, mid + h / 2f),
+                strokeWidth = barW, cap = StrokeCap.Round,
             )
         }
-        val disc = base * (1f + 0.16f * level)
-        drawCircle(Brush.radialGradient(listOf(gold.copy(alpha = 0.35f), Color.Transparent), centre, disc * 1.9f), disc * 1.9f, centre)
-        drawCircle(Brush.radialGradient(listOf(gold.copy(alpha = 0.95f), gold.copy(alpha = 0.65f)), centre, disc), disc, centre)
-        drawCircle(Color.White.copy(alpha = 0.22f), disc * 0.42f, Offset(centre.x - disc * 0.28f, centre.y - disc * 0.3f))
     }
 }
