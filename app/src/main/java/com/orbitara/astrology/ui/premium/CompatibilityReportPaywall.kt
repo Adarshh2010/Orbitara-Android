@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Alignment
@@ -118,6 +119,14 @@ private fun rememberCoupleUnlock(context: android.content.Context, key: String, 
  */
 @Composable
 fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
+    val partner by CompatibilityReportSubject.current
+    val profile by UserManager.profileFlow.collectAsState()
+    // A changed couple owns a fresh document and fresh async jobs, never the old prose.
+    key(profile, partner) { CompatibilityReportStudio(onDismiss) }
+}
+
+@Composable
+private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val haptic = rememberHapticFeedback()
@@ -136,6 +145,7 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
     var selectedStock by remember { mutableStateOf(if (isDarkTheme) PosterStock.Midnight else PosterStock.Ivory) }
     var isDownloading by remember { mutableStateOf(false) }
     var showCelebration by remember { mutableStateOf(false) }
+    var awaitingPurchaseDelivery by rememberSaveable { mutableStateOf(false) }
 
     // The user's profile, fresh on display. The partner comes ONLY from the compatibility
     // tool (CompatibilityReportSubject), never from "Your person": the founder keeps the
@@ -280,6 +290,8 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
             val result = fetchWriting(r, reconcile = afterPurchase)
             val unlocked = applyWriting(r, result)
             if (unlocked) {
+                awaitingPurchaseDelivery = false
+                if (afterPurchase) billingManager?.consumePurchaseResult()
                 haptic.play(HapticFeedbackType.Success)
                 showCelebration = true
             } else if (result is ReportWriting.Result.NotEntitled) {
@@ -308,11 +320,14 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
     // A purchase made from this paywall: sync the receipt, then open the report on the server,
     // which spends the allowance the purchase granted. The purchase state is shared across
     // surfaces, so only this surface's result counts.
-    LaunchedEffect(purchaseResult, purchaseState.surface) {
+    LaunchedEffect(purchaseResult, purchaseState.surface, ready) {
         if (purchaseState.surface != AnalyticsManager.PaywallSurface.CompatibilityReport) return@LaunchedEffect
         when (purchaseResult) {
             is PurchaseResult.Success -> {
-                billingManager?.consumePurchaseResult()
+                // A receipt can arrive before chart calculation finishes. Keep it until
+                // there is an actual couple to unlock, and until delivery succeeds.
+                if (ready == null) return@LaunchedEffect
+                awaitingPurchaseDelivery = true
                 unlockOnServer(afterPurchase = true)
             }
             is PurchaseResult.Error -> {
@@ -935,12 +950,13 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                         val busy = isProcessing || writing == CompatWriting.Writing
                         val unlockLabel = when {
                             writing == CompatWriting.Writing -> "Opening your report…"
+                            awaitingPurchaseDelivery -> "Check my purchase"
                             canUseAllowance -> "Open report (included)"
                             else -> "Buy report"
                         }
 
                         StorePurchaseButton(
-                            available = canUseAllowance || reportPackage != null,
+                            available = awaitingPurchaseDelivery || canUseAllowance || reportPackage != null,
                             text = unlockLabel,
                             loading = isProcessing,
                             onClick = {
@@ -950,7 +966,9 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                                     return@StorePurchaseButton
                                 }
                                 haptic.play(HapticFeedbackType.Medium)
-                                if (canUseAllowance) {
+                                if (awaitingPurchaseDelivery) {
+                                    unlockOnServer(afterPurchase = true)
+                                } else if (canUseAllowance) {
                                     // The server spends the allowance, once, for this couple.
                                     unlockOnServer(afterPurchase = false)
                                 } else {
@@ -962,8 +980,12 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
                         Spacer(modifier = Modifier.height(10.dp))
 
                         val remaining = SubscriptionManager.compatibilityReportsRemaining
-                        if (canUseAllowance) Text(
-                            text = "You have $remaining report${if (remaining == 1) "" else "s"} included. Opening this one uses one.",
+                        if (awaitingPurchaseDelivery || canUseAllowance) Text(
+                            text = if (awaitingPurchaseDelivery) {
+                                "Your purchase is being confirmed. Check again to open your report; this does not buy another one."
+                            } else {
+                                "You have $remaining report${if (remaining == 1) "" else "s"} included. Opening this one uses one."
+                            },
                             style = TodayCaption.copy(fontSize = 12.sp),
                             color = tc.inkMuted,
                             textAlign = TextAlign.Center,

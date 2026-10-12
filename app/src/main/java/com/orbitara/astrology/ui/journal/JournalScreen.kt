@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,6 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.*
+import com.orbitara.astrology.theme.OrbitaraRitual
+import com.orbitara.astrology.ui.home.today.TodayCard
+import com.orbitara.astrology.ui.home.today.EngravedMoonDisc
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import com.orbitara.astrology.ui.home.today.TodayBody
 import com.orbitara.astrology.ui.home.today.TodayCaption
 import com.orbitara.astrology.ui.home.today.TodayEyebrow
@@ -98,6 +105,19 @@ fun JournalScreen(
     // Keep edits in their original place in the journal, using the entry’s own date.
     val sortedEntries = remember(entries) { entries.sortedByDescending { it.date } }
     var newEntryText by remember { mutableStateOf("") }
+    var newEntryMood by remember { mutableStateOf(CosmicMood.REFLECTIVE) }
+    // Today's question, with "Another question" stepping through the rest of the set.
+    val today = remember { java.time.LocalDate.now() }
+    var promptOffset by remember { mutableIntStateOf(0) }
+    val todaysPrompt = JournalPrompts.forDate(today, promptOffset)
+    val wroteToday = remember(entries) { entries.any { it.date.toLocalDate() == today } }
+    val writtenDays = remember(entries) { entries.map { it.date.toLocalDate() }.toSet() }
+    // Phase only: it is the same everywhere on Earth, so no location is needed or implied.
+    val moon by produceState<com.orbitara.astrology.data.LocalMoonSky?>(null) {
+        value = withContext(Dispatchers.Default) {
+            runCatching { com.orbitara.astrology.data.LocalMoon.at(0.0, 0.0) }.getOrNull()
+        }
+    }
     var editingEntryId by remember { mutableStateOf<String?>(null) }
     var entryToDelete by remember { mutableStateOf<com.orbitara.astrology.ui.journal.JournalEntry?>(null) }
     var entryActionTarget by remember { mutableStateOf<com.orbitara.astrology.ui.journal.JournalEntry?>(null) }
@@ -119,6 +139,7 @@ fun JournalScreen(
         if (editingEntryId != null) {
             newEntryText = ""
             editingEntryId = null
+            newEntryMood = CosmicMood.REFLECTIVE
         }
         saveError = null
         showNewEntrySheet = true
@@ -192,23 +213,44 @@ fun JournalScreen(
                         TodayPrimaryPill(text = "Try again", onClick = { loading = true; reloadKey += 1 })
                     }
                 } else if (entries.isEmpty()) {
-                    JournalEmptySanctuary(
-                        onStartWriting = openComposer,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 24.dp)
+                            .padding(top = 12.dp, bottom = 110.dp),
+                    ) {
+                        JournalTonightCard(
+                            today = today,
+                            moon = moon,
+                            prompt = todaysPrompt,
+                            wroteToday = false,
+                            writtenDays = emptySet(),
+                            onWrite = openComposer,
+                        )
+                        Spacer(Modifier.height(28.dp))
+                        Text(
+                            "A few honest lines a day. Over weeks, your own words show the patterns the sky only hints at.",
+                            style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 26.sp),
+                            color = c.inkSecondary,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 100.dp, start = 24.dp, end = 24.dp, top = 8.dp),
                     ) {
                         item(key = "daily_writing", contentType = "writing_invitation") {
-                            Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 28.dp)) {
-                                Text("Write about your day", style = MaterialTheme.typography.serifHeadline, color = c.ink)
-                                Spacer(Modifier.height(8.dp))
-                                Text("What stayed with you today?", style = TodayBody, color = c.inkSecondary)
-                                Spacer(Modifier.height(16.dp))
-                                TodayPrimaryPill(text = "Write a little", onClick = openComposer)
-                            }
+                            JournalTonightCard(
+                                today = today,
+                                moon = moon,
+                                prompt = todaysPrompt,
+                                wroteToday = wroteToday,
+                                writtenDays = writtenDays,
+                                onWrite = openComposer,
+                                modifier = Modifier.padding(top = 12.dp, bottom = 32.dp),
+                            )
                         }
                         items(
                             items = sortedEntries,
@@ -256,31 +298,68 @@ fun JournalScreen(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 24.dp, vertical = 16.dp)
                 ) {
+                    TodayEyebrow(
+                        text = if (editingEntryId != null) "Your entry"
+                        else today.format(DateTimeFormatter.ofPattern("EEEE d MMMM")),
+                    )
+                    Spacer(Modifier.height(10.dp))
                     Text(
-                        text = if (editingEntryId != null) "Edit entry" else "Write about your day",
+                        text = when {
+                            editingEntryId != null -> entries.firstOrNull { it.id == editingEntryId }
+                                ?.astrologicalContext?.takeIf { it.isNotBlank() } ?: "Edit entry"
+                            else -> todaysPrompt
+                        },
                         style = TextStyle(
                             fontFamily = OrbitaraSerifFamily,
-                            fontWeight = FontWeight.Normal,
+                            fontWeight = FontWeight.Light,
                             fontSize = 28.sp,
                             lineHeight = 34.sp,
                         ),
                         color = c.ink,
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    if (editingEntryId == null) {
+                        Text(
+                            text = "Another question",
+                            style = TodayCaption.copy(fontWeight = FontWeight.Medium),
+                            color = c.gold,
+                            modifier = Modifier
+                                .padding(top = 6.dp)
+                                .pressable(onClick = {
+                                    haptic.play(HapticFeedbackType.Selection)
+                                    promptOffset += 1
+                                })
+                                .padding(vertical = 6.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(22.dp))
+                    TodayEyebrow("Today felt", color = c.inkMuted)
+                    Spacer(Modifier.height(10.dp))
+                    MoodWords(
+                        selected = newEntryMood,
+                        enabled = !saving,
+                        onSelect = {
+                            haptic.play(HapticFeedbackType.Selection)
+                            newEntryMood = it
+                        },
+                    )
+                    Spacer(modifier = Modifier.height(18.dp))
+                    TodayHairline()
                     OutlinedTextField(
                         value = newEntryText,
                         enabled = !saving,
                         onValueChange = { newEntryText = it },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 150.dp, max = 320.dp),
-                        placeholder = { Text("A moment, a feeling, something you want to remember…", style = TodayBody, color = c.inkMuted) },
-                        textStyle = TodayBody,
+                            .heightIn(min = 170.dp, max = 340.dp),
+                        placeholder = { Text("Begin anywhere. A moment, a feeling, a name…", style = OrbitaraRitual.copy(fontSize = 19.sp), color = c.inkMuted) },
+                        textStyle = TodayBody.copy(fontSize = 17.sp, lineHeight = 27.sp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = palette.canvas,
-                            unfocusedContainerColor = palette.canvas,
-                            focusedBorderColor = c.gold,
-                            unfocusedBorderColor = c.hairline,
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            disabledContainerColor = Color.Transparent,
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            disabledBorderColor = Color.Transparent,
                             cursorColor = c.gold,
                             focusedTextColor = c.ink,
                             unfocusedTextColor = c.ink
@@ -303,8 +382,9 @@ fun JournalScreen(
                                     id = original?.id ?: java.util.UUID.randomUUID().toString(),
                                     date = original?.date ?: LocalDateTime.now(),
                                     content = newEntryText.trim(),
-                                    mood = original?.mood ?: CosmicMood.REFLECTIVE,
-                                    astrologicalContext = original?.astrologicalContext.orEmpty(),
+                                    mood = newEntryMood,
+                                    // An entry written in answer to a question keeps that question.
+                                    astrologicalContext = original?.astrologicalContext ?: todaysPrompt,
                                 )
                                 scope.launch {
                                     try {
@@ -313,6 +393,7 @@ fun JournalScreen(
                                         if (original == null) com.orbitara.astrology.data.AnalyticsManager.logJournalEntry(entry.mood.name)
                                         newEntryText = ""
                                         editingEntryId = null
+                                        newEntryMood = CosmicMood.REFLECTIVE
                                         showNewEntrySheet = false
                                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                         throw cancelled
@@ -367,6 +448,7 @@ fun JournalScreen(
                         onClick = {
                             saveError = null
                             newEntryText = actionTarget.content
+                            newEntryMood = actionTarget.mood
                             editingEntryId = actionTarget.id
                             showNewEntrySheet = true
                             entryActionTarget = null
@@ -421,8 +503,13 @@ private fun JournalCard(
                 text = entry.date.format(dateFormatter),
                 style = TodayCaption,
                 color = c.inkMuted,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f, fill = false)
             )
+            if (!entry.id.startsWith("ask:")) {
+                Text("  ·  ", style = TodayCaption, color = c.inkMuted)
+                TodayEyebrow(entry.mood.label, color = c.gold.copy(alpha = 0.85f))
+            }
+            Spacer(Modifier.weight(1f))
             IconButton(
                 onClick = { onLongClick() },
                 modifier = Modifier.size(36.dp)
@@ -439,8 +526,8 @@ private fun JournalCard(
         Spacer(modifier = Modifier.height(4.dp))
 
         if (entry.astrologicalContext.isNotBlank()) {
-            Text(entry.astrologicalContext, style = TodayCaption, color = c.inkSecondary)
-            Spacer(Modifier.height(12.dp))
+            Text(entry.astrologicalContext, style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 25.sp), color = c.inkSecondary)
+            Spacer(Modifier.height(10.dp))
         }
         Text(
             text = entry.content,
@@ -461,65 +548,157 @@ private fun JournalCard(
 }
 
 /**
- * Empty journal: one plain line, one reason to start, one action.
+ * Today's page, opened under tonight's actual Moon: the engraved phase disc, the date, the
+ * question, and the last seven days as a row of small stars. One card, one action.
  */
 @Composable
-private fun JournalEmptySanctuary(
-    onStartWriting: () -> Unit,
+private fun JournalTonightCard(
+    today: java.time.LocalDate,
+    moon: com.orbitara.astrology.data.LocalMoonSky?,
+    prompt: String,
+    wroteToday: Boolean,
+    writtenDays: Set<java.time.LocalDate>,
+    onWrite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = rememberTodayColors()
+    TodayCard(modifier = modifier, ambientGlow = true, contentPadding = PaddingValues(24.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                TodayEyebrow(today.format(DateTimeFormatter.ofPattern("EEE d MMM")))
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = moon?.let { "${it.phaseName} · ${it.illuminatedPercent}% lit" } ?: " ",
+                    style = TodayCaption,
+                    color = c.inkMuted,
+                )
+            }
+            if (moon != null) {
+                EngravedMoonDisc(
+                    illuminatedFraction = moon.illuminatedFraction.toFloat(),
+                    isWaxing = moon.isWaxing,
+                    size = 52.dp,
+                )
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        Text(
+            text = if (wroteToday) "Anything else from today?" else prompt,
+            style = TextStyle(
+                fontFamily = OrbitaraSerifFamily,
+                fontWeight = FontWeight.Light,
+                fontSize = 30.sp,
+                lineHeight = 36.sp,
+            ),
+            color = c.ink,
+        )
+        if (wroteToday) {
+            Spacer(Modifier.height(8.dp))
+            Text(prompt, style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 25.sp), color = c.inkSecondary)
+        }
+        Spacer(Modifier.height(24.dp))
+        WeekOfStars(today = today, writtenDays = writtenDays)
+        Spacer(Modifier.height(24.dp))
+        TodayPrimaryPill(
+            text = if (wroteToday) "Add to today" else "Write about your day",
+            onClick = onWrite,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 32.dp)
-            .padding(bottom = 90.dp),
-        contentAlignment = Alignment.Center
+/** The last seven days, oldest first: a lit four-point star where something was written. */
+@Composable
+private fun WeekOfStars(today: java.time.LocalDate, writtenDays: Set<java.time.LocalDate>) {
+    val c = rememberTodayColors()
+    val days = remember(today) { (6 downTo 0).map { today.minusDays(it.toLong()) } }
+    val written = days.count { it in writtenDays }
+    Column(
+        Modifier.semantics(mergeDescendants = true) {
+            contentDescription = "Written on $written of the last 7 days"
+        }
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-        ) {
-            Text(
-                text = "Write about your day",
-                style = TextStyle(
-                    fontFamily = OrbitaraSerifFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 28.sp,
-                    lineHeight = 34.sp,
-                    textAlign = TextAlign.Center,
-                ),
-                color = c.ink,
-            )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            days.forEach { day ->
+                val lit = day in writtenDays
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Canvas(Modifier.size(16.dp)) {
+                        val r = size.minDimension / 2f
+                        if (lit) {
+                            val inner = r * 0.28f
+                            val path = Path().apply {
+                                moveTo(center.x, center.y - r)
+                                lineTo(center.x + inner, center.y - inner)
+                                lineTo(center.x + r, center.y)
+                                lineTo(center.x + inner, center.y + inner)
+                                lineTo(center.x, center.y + r)
+                                lineTo(center.x - inner, center.y + inner)
+                                lineTo(center.x - r, center.y)
+                                lineTo(center.x - inner, center.y - inner)
+                                close()
+                            }
+                            drawCircle(c.gold.copy(alpha = 0.18f), radius = r, center = center)
+                            drawPath(path, c.gold)
+                        } else {
+                            drawCircle(
+                                c.inkMuted.copy(alpha = 0.6f),
+                                radius = r * 0.22f,
+                                center = center,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = day.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()),
+                        style = TodayCaption.copy(fontSize = 11.sp),
+                        color = if (day == today) c.ink else c.inkMuted,
+                    )
+                }
+            }
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Text(
-                text = "What stayed with you today?",
-                style = TodayBody.copy(
-                    fontSize = 16.sp,
-                    lineHeight = 24.sp,
-                    textAlign = TextAlign.Center,
-                ),
-                color = c.inkSecondary,
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "A good moment. A hard one. A thought worth keeping.",
-                style = TodayCaption.copy(textAlign = TextAlign.Center),
-                color = c.inkSecondary,
-            )
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            TodayPrimaryPill(
-                text = "Write a little",
-                onClick = onStartWriting,
-            )
+/** Five moods as words, not coloured chips: the chosen one in ink over a short gold rule. */
+@Composable
+private fun MoodWords(
+    selected: CosmicMood,
+    enabled: Boolean,
+    onSelect: (CosmicMood) -> Unit,
+) {
+    val c = rememberTodayColors()
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(22.dp),
+    ) {
+        CosmicMood.entries.forEach { mood ->
+            val isSelected = mood == selected
+            val rule by animateFloatAsState(if (isSelected) 1f else 0f, tween(220), label = "mood_rule")
+            Column(
+                modifier = Modifier
+                    .pressable(enabled = enabled, onClick = { onSelect(mood) })
+                    .semantics { this.selected = isSelected }
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = mood.label,
+                    style = TextStyle(
+                        fontFamily = OrbitaraSerifFamily,
+                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Light,
+                        fontSize = 20.sp,
+                        lineHeight = 24.sp,
+                    ),
+                    color = if (isSelected) c.ink else c.inkMuted,
+                )
+                Spacer(Modifier.height(4.dp))
+                Box(
+                    Modifier
+                        .height(1.dp)
+                        .width(24.dp * rule)
+                        .background(c.gold)
+                )
+            }
         }
     }
 }

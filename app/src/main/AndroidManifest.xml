@@ -103,6 +103,16 @@
             android:exported="false" />
 
 
+        <!-- Pushes that arrive while the app is in the background are drawn by Firebase, not by
+             our code, so they need the brand mark and accent named here; without these they show
+             the launcher icon as a white square. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_orbitara" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/orbitara_notification_accent" />
+
         <!-- Firebase Cloud Messaging Service -->
         <service
             android:name=".notifications.MyFirebaseMessagingService"

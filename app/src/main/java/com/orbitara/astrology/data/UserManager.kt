@@ -217,14 +217,15 @@ object UserManager {
      * signs in on the same device.
      */
     fun clear(context: Context) {
+        CloudBackupManager.clearSyncState(context)
         getPrefs(context).edit().clear().apply()
+        _profileFlow.value = null
         // Partner, saved reports, remembered questions, planned notifications: see AccountScopedData.
         AccountScopedData.wipe(context)
         SubscriptionManager.resetLocalState()
         StreakManager.clear(context)
         JournalManager.clear(context)
         ChartCacheManager.clearCache(context)
-        CloudBackupManager.clearSyncState(context)
     }
 
 

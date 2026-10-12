@@ -53,7 +53,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.data.PartnerManager
 import com.orbitara.astrology.data.PartnerProfile
-import com.orbitara.astrology.data.PartnerQuestionsPool
 import com.orbitara.astrology.data.partner.YourPerson
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.R
@@ -291,25 +290,15 @@ fun AskScreen(
             if (selectedCategory.equals("Love", ignoreCase = true) || selectedCategory.equals("Partner", ignoreCase = true)) {
                 // Love's questions are about your person, by name. Without one, the empty state
                 // above already asks for them; chips that are not questions would only be sent.
-                if (yourPerson != null) {
-                    AskQuestionBank.shuffled(AskQuestionBank.Topic.LOVE, yourPerson.name, 6)
-                } else {
-                    emptyList()
-                }
+                AskQuestionBank.shuffled(AskQuestionBank.Topic.LOVE, yourPerson?.name, 6)
             } else if (bankTopic != null && !(bankTopic.isPro && !isPremium)) {
                 AskQuestionBank.shuffled(bankTopic, yourPerson?.name, 5)
             } else {
-                val catEnum = QuickQuestionsPool.QuestionCategory.fromString(selectedCategory)
-                if (catEnum != null) {
-                    QuickQuestionsPool.getShuffledQuickQuestions(
-                        userProfile = userProfile,
-                        count = 5,
-                        category = catEnum,
-                        partnerName = yourPerson?.name
-                    )
-                } else {
-                    QuickQuestionsPool.getShuffledQuickQuestions(userProfile = userProfile, count = 5, partnerName = yourPerson?.name)
-                }
+                // A category that is not a tab ("Astrology", "Vastu"): one strong question from
+                // each of the everyday topics, never the generic pool.
+                AskQuestionBank.topics.filter { !it.isPro && it != AskQuestionBank.Topic.LOVE }
+                    .shuffled().take(5)
+                    .mapNotNull { AskQuestionBank.shuffled(it, yourPerson?.name, 1).firstOrNull() }
             }
         } else {
             val lastMsg = chatMessages.lastOrNull()
@@ -360,11 +349,13 @@ fun AskScreen(
         // Read from the view model, not the composed value: a routed question switches the tab
         // and submits in the same frame, before this composition has seen the new category.
         val liveCategory = viewModel.selectedCategory.value
-        val isLoveQuery = liveCategory.equals("Love", ignoreCase = true) ||
-                          liveCategory.equals("Partner", ignoreCase = true) ||
+        // Only a question about one specific person needs that person's birthday. "When will I
+        // get married?" is about the reader and is answered from their own chart; blocking it
+        // behind "add your person" turned single readers away at their very first love question.
+        val needsPerson = liveCategory.equals("Partner", ignoreCase = true) ||
                           liveCategory.equals("Compatibility", ignoreCase = true) ||
-                          isLoveOrPartnerQuestion(questionText)
-        if (isLoveQuery && YourPerson.current.value == null) {
+                          AskQuestionBank.isAboutSpecificPerson(questionText)
+        if (needsPerson && YourPerson.current.value == null) {
             haptic.play(HapticFeedbackType.Medium)
             awaitingPersonForLove = true
             pendingLoveQuestion = questionText.trim()
@@ -402,6 +393,14 @@ fun AskScreen(
      * is sent in Love once the person is saved.
      */
     fun openLove(question: String?) {
+        // A question about the reader's own love life goes straight through.
+        if (YourPerson.current.value == null && !question.isNullOrBlank() &&
+            !AskQuestionBank.isAboutSpecificPerson(question)
+        ) {
+            viewModel.setCategory("Love")
+            submitQuestion(question)
+            return
+        }
         if (YourPerson.current.value == null) {
             haptic.play(HapticFeedbackType.Medium)
             awaitingPersonForLove = true
@@ -658,7 +657,9 @@ fun AskScreen(
     }
 
     fun selectCategory(category: String) {
-        if (category == "Love") {
+        // Love opens without a person: the empty state offers both "add someone" and the
+        // questions a single reader can ask about themselves.
+        if (category == "Love" && YourPerson.current.value != null) {
             openLove(null)
             return
         }
@@ -785,7 +786,11 @@ fun AskScreen(
                 if (chatMessages.isEmpty() && askState == AskState.IDLE) {
                     item(key = "hero") {
                         if (selectedCategory == "Love" && yourPerson == null) {
-                            AskPersonPrompt(onAdd = { openLove(null) })
+                            AskPersonPrompt(
+                                onAdd = { openLove(null) },
+                                soloQuestions = suggestedFollowUps.take(3),
+                                onSolo = { submitQuestion(it) },
+                            )
                         } else {
                             AskEmptyHero(
                                 firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty(),
@@ -1372,13 +1377,17 @@ private fun HeroChip(text: String, filled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AskPersonPrompt(onAdd: () -> Unit) {
+private fun AskPersonPrompt(
+    onAdd: () -> Unit,
+    soloQuestions: List<String> = emptyList(),
+    onSolo: (String) -> Unit = {},
+) {
     val a = rememberAskPalette()
     Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Text(text = "WHO'S ON YOUR MIND?", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Love reads two charts.",
+            text = "Someone specific?",
             style = AskSerif.copy(fontSize = 32.sp, lineHeight = 38.sp),
             color = a.ink,
         )
@@ -1389,7 +1398,24 @@ private fun AskPersonPrompt(onAdd: () -> Unit) {
             color = a.inkSecondary,
         )
         Spacer(Modifier.height(22.dp))
-        HeroChip(text = "Add your person", filled = true, onClick = onAdd)
+        HeroChip(text = "Add someone", filled = true, onClick = onAdd)
+
+        if (soloQuestions.isNotEmpty()) {
+            Spacer(Modifier.height(30.dp))
+            Text(text = "OR, JUST YOU", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.inkMuted)
+            Spacer(Modifier.height(4.dp))
+            soloQuestions.forEach { q ->
+                Text(
+                    text = q,
+                    style = AskSerif.copy(fontSize = 19.sp, lineHeight = 25.sp),
+                    color = a.ink,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pressable(haptic = HapticFeedbackType.Light) { onSolo(q) }
+                        .padding(vertical = 10.dp),
+                )
+            }
+        }
     }
 }
 
@@ -1595,18 +1621,6 @@ private suspend fun LazyListState.stickToBottom() {
     val last = info.visibleItemsInfo.lastOrNull { it.index == target } ?: return
     val overflow = last.offset + last.size - info.viewportEndOffset
     if (overflow > 0) scrollBy(overflow.toFloat())
-}
-
-private fun isLoveOrPartnerQuestion(text: String): Boolean {
-    val lower = text.lowercase()
-    return lower.contains("partner") || lower.contains("relationship") || 
-           lower.contains("compatibility") || lower.contains("synastry") || 
-           lower.contains("my ex") || lower.contains("soulmate") || 
-           lower.contains("marriage") || lower.contains("marry") || 
-           lower.contains("dating") || lower.contains("tied to") ||
-           lower.contains("crush") || lower.contains("boyfriend") ||
-           lower.contains("girlfriend") || lower.contains("husband") ||
-           lower.contains("wife")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

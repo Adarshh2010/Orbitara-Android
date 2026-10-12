@@ -166,9 +166,20 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Check 4th-open milestone for Add Widget banner prompt
+        // Every 4th open, the spotlight above the tab bar: one offer chosen for what this
+        // reader does not have yet (chart PDF, a compatibility report, packs, Pro, the widget).
         runCatching {
-            com.orbitara.astrology.widget.WidgetPromptManager.recordAppOpen(this)
+            val subs = com.orbitara.astrology.data.SubscriptionManager
+            val prompts = com.orbitara.astrology.widget.WidgetPromptManager
+            prompts.recordAppOpen(
+                this,
+                com.orbitara.astrology.widget.WidgetPromptManager.FunnelState(
+                    isPro = subs.isPremiumUser.value,
+                    hasNatalChart = subs.hasNatalChartAccess,
+                    questionsRemaining = subs.questionsRemaining.intValue,
+                    hasWidget = prompts.hasWidgetPlaced(this),
+                ),
+            )
         }
 
         // No screen_view is logged here. The Activity hosts every screen in the app, so a
@@ -322,6 +333,7 @@ class MainActivity : ComponentActivity() {
         }
         // Re-evaluate streak and daily resets whenever app is brought to foreground (e.g. after midnight)
         com.orbitara.astrology.data.StreakManager.initialize(this)
+        com.orbitara.astrology.data.SubscriptionManager.checkAndCreditDailyFreeQuestion(this)
         // Settle referrals again in case the user signed in since launch — the account
         // usually arrives partway through onboarding, long after onCreate ran. The call is
         // a no-op once the current account has been settled for.

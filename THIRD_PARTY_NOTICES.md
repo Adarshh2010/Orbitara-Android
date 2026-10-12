@@ -30,6 +30,10 @@ Orbitara embeds the following fonts under the **SIL Open Font License, Version 1
    - Copyright (c) 2010-2019, Google LLC.
    - Source: https://fonts.google.com/specimen/DM+Sans
 
+4. **Newsreader**
+   - Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader).
+   - Source: https://fonts.google.com/specimen/Newsreader
+
 ### SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
 
 PREAMBLE

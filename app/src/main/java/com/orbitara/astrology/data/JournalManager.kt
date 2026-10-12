@@ -18,6 +18,7 @@ object JournalManager {
 
     private const val PREF_NAME = "journal_prefs"
     private const val KEY_ENTRIES = "journal_entries"
+    private const val KEY_DELETED_IDS = "deleted_entry_ids"
 
     @Serializable
     private data class SerializableJournalEntry(
@@ -65,14 +66,16 @@ object JournalManager {
 
     @Synchronized
     fun saveEntry(context: Context, entry: JournalEntry) {
-        saveAll(context, upsertJournalEntry(getEntries(context), entry))
+        val deleted = getPrefs(context).getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty() - entry.id
+        saveAll(context, upsertJournalEntry(getEntries(context), entry), deleted)
         CloudBackupManager.autoSync(context)
     }
 
     @Synchronized
     fun deleteEntry(context: Context, entryId: String) {
         val entries = getEntries(context).filter { it.id != entryId }
-        saveAll(context, entries)
+        val deleted = getPrefs(context).getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty() + entryId
+        saveAll(context, entries, deleted)
         CloudBackupManager.autoSync(context)
     }
 
@@ -99,9 +102,11 @@ object JournalManager {
             e.content, e.mood.name, e.astrologicalContext)
     })
 
-    private fun saveAll(context: Context, entries: List<JournalEntry>) {
+    private fun saveAll(context: Context, entries: List<JournalEntry>, deletedIds: Set<String>? = null) {
         val jsonStr = encodeEntries(entries)
-        check(getPrefs(context).edit().putString(KEY_ENTRIES, jsonStr).commit()) { "Journal could not be saved" }
+        val edit = getPrefs(context).edit().putString(KEY_ENTRIES, jsonStr)
+        if (deletedIds != null) edit.putStringSet(KEY_DELETED_IDS, deletedIds)
+        check(edit.commit()) { "Journal could not be saved" }
         _revision.value += 1
     }
 
@@ -148,13 +153,22 @@ object JournalManager {
             return null
         }
 
-        var kept = entries
+        var kept = entries.sortedByDescending { it.dateIso }
         while (kept.isNotEmpty()) {
             val candidate = Json.encodeToString(kept)
             if (candidate.toByteArray(Charsets.UTF_8).size <= maxBytes) return candidate
             kept = kept.dropLast(1)
         }
         return null
+    }
+
+    /** A recovery retry preserves entries and edits created on this device in the meantime. */
+    @Synchronized
+    fun mergeRestoredJson(context: Context, json: String) {
+        val deleted = getPrefs(context).getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty()
+        val restored = decodeEntries(json).filterNot { it.id in deleted }
+        val local = getEntries(context)
+        saveAll(context, (local + restored).distinctBy { it.id }.sortedByDescending { it.date })
     }
 
     /**

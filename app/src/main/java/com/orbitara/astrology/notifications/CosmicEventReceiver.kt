@@ -29,15 +29,15 @@ class CosmicEventReceiver : BroadcastReceiver() {
         when (timing) {
             CosmicEventNotificationScheduler.TIMING_24H -> {
                 title = "Tomorrow: ${event.title}"
-                text = "The ${event.title} begins tomorrow. Tap to read its cosmic impact."
+                text = "The ${event.title} begins tomorrow. Here is what it changes for you."
             }
             CosmicEventNotificationScheduler.TIMING_1H -> {
-                title = "Starts in 1 Hour: ${event.title}"
-                text = "The ${event.title} is almost here. Get ready!"
+                title = "In an hour: ${event.title}"
+                text = "The ${event.title} is almost here. Worth five minutes outside."
             }
             CosmicEventNotificationScheduler.TIMING_NOW -> {
-                title = "Live Now: ${event.title}"
-                text = "${event.title} is happening right now. Don't miss this cosmic event!"
+                title = "Happening now: ${event.title}"
+                text = "${event.title} is happening right now. Look up, then read what it means for you."
             }
             else -> return
         }
@@ -60,7 +60,8 @@ class CosmicEventReceiver : BroadcastReceiver() {
         )
 
         val builder = NotificationCompat.Builder(context, DailyNotificationManager.CHANNEL_ID_TRANSIT)
-            .setSmallIcon(R.drawable.ic_splash_mark)
+            .setSmallIcon(R.drawable.ic_stat_orbitara)
+            .setColor(0xFFC8A96E.toInt())
             .setContentTitle(title)
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
