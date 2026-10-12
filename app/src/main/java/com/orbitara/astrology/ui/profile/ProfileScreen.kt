@@ -495,16 +495,17 @@ fun ProfileScreen(
                     listOfNotNull("Sun" to b.sun, "Moon" to b.moon, b.rising?.let { "Rising" to it })
                 } ?: sign?.let { listOf("Sun" to it.name) } ?: emptyList()
                 if (chips.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .entrance(1, entrance),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        chips.forEach { (label, value) -> ProfilePlacementChip(label = label, value = value) }
-                    }
+                    Spacer(modifier = Modifier.height(22.dp))
+                    ProfileBigThree(
+                        placements = chips,
+                        modifier = Modifier.padding(horizontal = 20.dp).entrance(1, entrance),
+                        onAsk = { question ->
+                            haptic.play(HapticFeedbackType.Light)
+                            // Filled in, not sent: the reader decides whether to spend a question.
+                            SubscriptionManager.prefillQuestion.value = question
+                            onNavigateToAsk()
+                        },
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -610,6 +611,65 @@ fun ProfileScreen(
                 val yourPerson by com.orbitara.astrology.data.partner.YourPerson.current
                 Spacer(modifier = Modifier.height(32.dp))
                 Column(modifier = Modifier.entrance(4, entrance)) {
+                    ProfileGroup(title = "Library") {
+                        ProfileRow(
+                            title = "Birth chart report",
+                            icon = OrbitaraIcons.Document,
+                            value = if (SubscriptionManager.hasNatalChartAccess) "Download" else null,
+                            onClick = onDownloadReport,
+                        )
+                        ProfileRow(
+                            title = "Compatibility readings",
+                            icon = OrbitaraIcons.Heart,
+                            value = if (savedReports.isEmpty()) null else savedReports.size.toString(),
+                            // Always the readings hub: start a new reading or reopen an old one.
+                            onClick = { showSavedCompatibilityOverlay = true },
+                        )
+                        ProfileRow(
+                            title = "Your 2027",
+                            icon = OrbitaraIcons.CalendarDays,
+                            value = if (hasForecast2027) "Unlocked" else null,
+                            onClick = { SubscriptionManager.showForecast2027Paywall.value = true },
+                        )
+                        ProfileRow(
+                            title = "Your person",
+                            icon = OrbitaraIcons.User,
+                            value = yourPerson?.name?.takeIf { it.isNotBlank() } ?: "Add",
+                            onClick = { com.orbitara.astrology.data.partner.YourPerson.openEditor("profile") },
+                        )
+                        ProfileRow(
+                            title = "Journal",
+                            icon = OrbitaraIcons.Book,
+                            value = if (journalEntryCount == 0) null else journalEntryCount.toString(),
+                            onClick = {
+                                val openJournal = onNavigateToJournal
+                                if (openJournal != null) openJournal() else showJournalOverlay = true
+                            },
+                            divider = false,
+                        )
+                    }
+
+                    ProfileGroup(title = "Days in tune") {
+                        ProfileRow(
+                            title = "Current streak",
+                            icon = OrbitaraIcons.Flame,
+                            value = if (currentStreak == 1) "1 day" else "$currentStreak days",
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Light)
+                                showStreakRoadmap = true
+                            },
+                        )
+                        ProfileRow(
+                            title = "Longest streak",
+                            icon = OrbitaraIcons.Trophy,
+                            value = if (longestStreak == 1) "1 day" else "$longestStreak days",
+                            showChevron = false,
+                            enabled = false,
+                            onClick = {},
+                            divider = false,
+                        )
+                    }
+
                     ProfileGroup(title = "Account") {
                         ProfileRow(
                             title = if (isPremiumMember) "Orbitara Pro" else "Get Orbitara Pro",
@@ -713,27 +773,6 @@ icon = OrbitaraIcons.Gem,
                         }
                     }
 
-                    ProfileGroup(title = "Days in tune") {
-                        ProfileRow(
-                            title = "Current streak",
-                            icon = OrbitaraIcons.Flame,
-                            value = if (currentStreak == 1) "1 day" else "$currentStreak days",
-                            onClick = {
-                                haptic.play(HapticFeedbackType.Light)
-                                showStreakRoadmap = true
-                            },
-                        )
-                        ProfileRow(
-                            title = "Longest streak",
-                            icon = OrbitaraIcons.Trophy,
-                            value = if (longestStreak == 1) "1 day" else "$longestStreak days",
-                            showChevron = false,
-                            enabled = false,
-                            onClick = {},
-                            divider = false,
-                        )
-                    }
-
                     ProfileGroup(title = "Preferences") {
                         ProfileRow(
                             title = "Daily notifications",
@@ -760,44 +799,6 @@ icon = OrbitaraIcons.Gem,
                             icon = OrbitaraIcons.Globe,
                             value = selectedLanguage,
                             onClick = { showLanguageDialog = true },
-                            divider = false,
-                        )
-                    }
-
-                    ProfileGroup(title = "Library") {
-                        ProfileRow(
-                            title = "Birth chart report",
-                            icon = OrbitaraIcons.Document,
-                            value = if (SubscriptionManager.hasNatalChartAccess) "Download" else null,
-                            onClick = onDownloadReport,
-                        )
-                        ProfileRow(
-                            title = "Compatibility readings",
-                            icon = OrbitaraIcons.Heart,
-                            value = if (savedReports.isEmpty()) null else savedReports.size.toString(),
-                            // Always the readings hub: start a new reading or reopen an old one.
-                            onClick = { showSavedCompatibilityOverlay = true },
-                        )
-                        ProfileRow(
-                            title = "Your 2027",
-                            icon = OrbitaraIcons.CalendarDays,
-                            value = if (hasForecast2027) "Unlocked" else null,
-                            onClick = { SubscriptionManager.showForecast2027Paywall.value = true },
-                        )
-                        ProfileRow(
-                            title = "Your person",
-                            icon = OrbitaraIcons.User,
-                            value = yourPerson?.name?.takeIf { it.isNotBlank() } ?: "Add",
-                            onClick = { com.orbitara.astrology.data.partner.YourPerson.openEditor("profile") },
-                        )
-                        ProfileRow(
-                            title = "Journal",
-                            icon = OrbitaraIcons.Book,
-                            value = if (journalEntryCount == 0) null else journalEntryCount.toString(),
-                            onClick = {
-                                val openJournal = onNavigateToJournal
-                                if (openJournal != null) openJournal() else showJournalOverlay = true
-                            },
                             divider = false,
                         )
                     }
@@ -2200,28 +2201,6 @@ private fun ProfileSectionHeader(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-@Composable
-private fun ProfilePlacementChip(label: String, value: String) {
-    val c = rememberTodayColors()
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(profileCardColor())
-            .border(0.6.dp, c.hairline, CircleShape)
-            .padding(horizontal = 12.dp, vertical = 7.dp)
-            .semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text = label, style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 16.sp), color = c.inkSecondary)
-        Spacer(modifier = Modifier.width(5.dp))
-        Text(
-            text = value,
-            style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-            color = c.ink,
-        )
-    }
-}
-
 /** A small circular icon button pinned to a corner of the wheel card. */
 @Composable
 private fun ProfileCornerIcon(
@@ -2717,5 +2696,42 @@ private fun ProfileMembershipCard(isPro: Boolean, modifier: Modifier = Modifier,
             style = TodayBody.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
             color = c.gold,
         )
+    }
+}
+
+/**
+ * The big three the way Today lists things: three columns split by hairlines, each with the
+ * placement, the sign in serif and what that placement covers. Tapping one fills a question
+ * about it into Ask without sending it.
+ */
+@Composable
+private fun ProfileBigThree(placements: List<Pair<String, String>>, modifier: Modifier = Modifier, onAsk: (String) -> Unit) {
+    val c = rememberTodayColors()
+    fun covers(label: String) = when (label) {
+        "Sun" -> "Who you are"
+        "Moon" -> "What you need"
+        else -> "How you come across"
+    }
+    fun question(label: String, sign: String) = when (label) {
+        "Sun" -> "What does my Sun in $sign say about the life I'm meant to build?"
+        "Moon" -> "What does my Moon in $sign need from the people close to me?"
+        else -> "How do people see me with $sign rising, and how can I use that?"
+    }
+    Row(modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        placements.forEachIndexed { index, (label, sign) ->
+            if (index > 0) Box(Modifier.padding(horizontal = 12.dp).width(0.8.dp).fillMaxHeight().background(c.hairline))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClickLabel = "Ask about your $label in $sign") { onAsk(question(label, sign)) }
+                    .padding(vertical = 2.dp),
+            ) {
+                TodayEyebrow(label, color = c.inkMuted)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(sign, style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 26.sp), color = c.ink, maxLines = 1)
+                Text(covers(label), style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp), color = c.inkSecondary)
+            }
+        }
     }
 }
