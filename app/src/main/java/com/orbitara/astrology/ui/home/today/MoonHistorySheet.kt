@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -14,9 +15,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,8 +29,6 @@ import com.orbitara.astrology.data.LocalMoon
 import com.orbitara.astrology.data.LocalMoonSky
 import com.orbitara.astrology.theme.OrbitaraHeroHeadline
 import com.orbitara.astrology.theme.OrbitaraTheme
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -52,17 +49,16 @@ fun MoonHistorySheet(
 ) {
     val c = rememberTodayColors()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var nights by remember { mutableStateOf<List<Pair<LocalDate, LocalMoonSky>>>(emptyList()) }
-
-    LaunchedEffect(latitude, longitude) {
-        nights = withContext(Dispatchers.Default) {
-            val zone = ZoneId.systemDefault()
-            val today = LocalDate.now(zone)
-            (0L until 7L).map { back ->
-                val date = today.minusDays(back)
-                val evening = date.atTime(21, 0).atZone(zone).toInstant()
-                date to LocalMoon.at(latitude, longitude, zone, evening)
-            }
+    // Computed before the sheet opens, not after: a placeholder that swapped for taller rows
+    // made the sheet re-animate to its new height, which read as a bounce. Seven local
+    // ephemeris calls take a few milliseconds.
+    val nights = remember(latitude, longitude) {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        (0L until 7L).map { back ->
+            val date = today.minusDays(back)
+            val evening = date.atTime(21, 0).atZone(zone).toInstant()
+            date to LocalMoon.at(latitude, longitude, zone, evening)
         }
     }
 
@@ -74,6 +70,7 @@ fun MoonHistorySheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(androidx.compose.foundation.rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .navigationBarsPadding(),
         ) {
@@ -95,9 +92,7 @@ fun MoonHistorySheet(
             }
             Spacer(Modifier.height(20.dp))
 
-            if (nights.isEmpty()) {
-                SkeletonLines(lines = 7, lineHeight = 44)
-            } else {
+            run {
                 nights.forEachIndexed { index, (date, sky) ->
                     NightRow(date = date, sky = sky, label = nightLabel(index, date))
                     if (index < nights.lastIndex) TodayHairline()

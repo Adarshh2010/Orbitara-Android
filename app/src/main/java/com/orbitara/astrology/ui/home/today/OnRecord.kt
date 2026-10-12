@@ -54,7 +54,7 @@ import java.util.Locale
  *
  * A row of dated stamps, newest on the left. Tapping one opens that morning's reading
  * exactly as it was shown: the date, the headline and the words. No scores, colours or
- * numbers. Renders nothing until there is at least one earlier day on record.
+ * numbers. Renders nothing until the first reading has been shown and recorded.
  */
 @Composable
 fun OnRecordStrip(today: LocalDate, modifier: Modifier = Modifier) {
@@ -65,7 +65,9 @@ fun OnRecordStrip(today: LocalDate, modifier: Modifier = Modifier) {
     LaunchedEffect(revision, today) {
         val todayKey = today.toString()
         days = withContext(Dispatchers.IO) {
-            ReadingRecord.days(context).filter { it.dateKey < todayKey }
+            // Today included, so the record is visible from the first morning rather than only
+            // from the second: it starts the moment a reading is shown.
+            ReadingRecord.days(context).filter { it.dateKey <= todayKey }
         }
     }
     if (days.isEmpty()) return
