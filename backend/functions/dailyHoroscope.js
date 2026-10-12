@@ -197,6 +197,25 @@ function isServableDate(dateId) {
   return dateId >= utcDateId(-1) && dateId <= utcDateId(2);
 }
 
+/**
+ * True for the six days before the servable window: the reading timeline's past week.
+ * These dates are read-only. A reading that was never generated stays missing; nothing is
+ * created after the fact, so this window cannot cause a single model call.
+ */
+function isArchiveDate(dateId) {
+  if (!DATE_RE.test(dateId)) return false;
+  const parsed = new Date(`${dateId}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== dateId) return false;
+  return dateId >= utcDateId(-8) && dateId < utcDateId(-1);
+}
+
+/** A stored, finished reading for a past date, or null. Never generates. */
+async function readArchivedHoroscope(sign, dateId, deps) {
+  const snap = await deps.db.collection('dailyHoroscopes').doc(docId(dateId, sign)).get();
+  const data = snap.exists ? snap.data() : null;
+  return data?.status === 'ready' && data.text ? publicShape(data) : null;
+}
+
 function docId(dateId, sign) {
   return `${dateId}_${sign}`;
 }
@@ -1039,6 +1058,16 @@ function registerDailyHoroscopeRoutes(app, deps) {
       if (!ZODIAC_SIGNS.includes(sign)) {
         return res.status(400).json({ error: 'Valid zodiac sign is required' });
       }
+      if (isArchiveDate(dateId)) {
+        try {
+          const archived = await readArchivedHoroscope(sign, dateId, deps);
+          if (!archived) return res.status(404).json({ error: 'No reading was published for that date' });
+          return res.json({ ...archived, archived: true });
+        } catch (error) {
+          console.error('Error reading archived horoscope:', error.message);
+          return res.status(503).json({ error: 'Reading service temporarily unavailable' });
+        }
+      }
       if (!isServableDate(dateId)) {
         return res.status(400).json({ error: 'Date is outside the servable window' });
       }
@@ -1077,6 +1106,7 @@ function registerDailyHoroscopeRoutes(app, deps) {
 }
 
 module.exports = {
+  isArchiveDate,
   ZODIAC_SIGNS,
   CATEGORY_HOUSES,
   registerDailyHoroscopeRoutes,

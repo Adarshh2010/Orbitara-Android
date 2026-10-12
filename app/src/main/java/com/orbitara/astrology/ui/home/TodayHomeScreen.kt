@@ -352,6 +352,7 @@ fun HomeScreen(
                     com.orbitara.astrology.ui.home.today.OnRecordStrip(
                         today = today,
                         modifier = Modifier.padding(top = 28.dp),
+                        signName = sign.name,
                     )
                     SectionBreak()
                     StaggeredReveal(index = 2) {
