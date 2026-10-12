@@ -344,6 +344,11 @@ fun HomeScreen(
                             },
                         )
                     }
+                    com.orbitara.astrology.ui.home.today.AddWidgetLink(
+                        kind = com.orbitara.astrology.widget.OrbitaraWidgets.Kind.TODAY,
+                        label = "Put today's reading on your home screen",
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
                     com.orbitara.astrology.ui.home.today.OnRecordStrip(
                         today = today,
                         modifier = Modifier.padding(top = 28.dp),
@@ -357,6 +362,11 @@ fun HomeScreen(
                             onAskImpact = ask,
                         )
                     }
+                    com.orbitara.astrology.ui.home.today.AddWidgetLink(
+                        kind = com.orbitara.astrology.widget.OrbitaraWidgets.Kind.MOON,
+                        label = "Add the Moon widget",
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
                     SectionBreak()
                     StaggeredReveal(index = 3) {
                         DailyQuestionCard(

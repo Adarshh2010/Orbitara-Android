@@ -1,19 +1,12 @@
 package com.orbitara.astrology.widget
 
 import android.content.Context
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.action.ActionParameters
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -21,85 +14,76 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
-import androidx.glance.layout.padding
-import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import androidx.glance.Image
-import androidx.glance.ImageProvider
-import androidx.glance.layout.size
-import androidx.glance.layout.width
-import androidx.glance.appwidget.updateAll
-import com.orbitara.astrology.data.DeepLinkRouter
-import com.orbitara.astrology.data.DeepLinkTab
 import com.orbitara.astrology.data.DailyHoroscopeRepository
 import com.orbitara.astrology.data.UserManager
-import com.orbitara.astrology.R
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
+/** Kept under its original name so widgets already on home screens update instead of breaking. */
 class DailyHoroscopeWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = DailyHoroscopeWidget()
 }
 
+/**
+ * Today: the same morning reading the app shows, headline and opening lines. It used to add
+ * love, mind and career percentages that fell back to fixed numbers (78, 82, 75) whenever no
+ * reading had loaded, which is decoration posing as data. Those are gone.
+ */
 class DailyHoroscopeWidget : GlanceAppWidget() {
     companion object {
-        suspend fun updateAllWidgets(context: Context) {
-            runCatching {
-                DailyHoroscopeWidget().updateAll(context)
-            }
-        }
+        /** Kept for existing callers; refreshes every Orbitara widget. */
+        suspend fun updateAllWidgets(context: Context) = OrbitaraWidgets.refreshAll(context)
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val profile = UserManager.loadProfile(context)
+        val profile = runCatching { UserManager.loadProfile(context) }.getOrNull()
         val sign = profile?.zodiacSign?.name
+        val today = LocalDate.now()
         val reading = if (profile != null && sign != null) {
-            DailyHoroscopeRepository.cached(
-                context = context,
-                signName = sign,
-                dateKey = DailyHoroscopeRepository.dateKeyOf(LocalDate.now()),
-            ) ?: runCatching {
-                DailyHoroscopeRepository.reading(context, profile)
-            }.getOrNull()
+            DailyHoroscopeRepository.cached(context, sign, DailyHoroscopeRepository.dateKeyOf(today))
+                ?: withTimeoutOrNull(8_000) { runCatching { DailyHoroscopeRepository.reading(context, profile) }.getOrNull() }
         } else null
-
+        val text = reading?.text?.takeIf { it.isNotBlank() && !DailyHoroscopeRepository.isCorruptedOrPromptLeak(it) }
+            ?.let(DailyHoroscopeRepository::sanitizeText)
         val headline = reading?.headline?.takeIf { it.isNotBlank() && !DailyHoroscopeRepository.isCorruptedOrPromptLeak(it) }
-            ?: (if (sign != null) "$sign Transit in Sky" else context.getString(R.string.widget_setup_title))
-
-        val cleanBody = if (reading != null && reading.text.isNotBlank() && !DailyHoroscopeRepository.isCorruptedOrPromptLeak(reading.text)) {
-            val sanitized = DailyHoroscopeRepository.sanitizeText(reading.text)
-            if (sanitized.length > 150) sanitized.take(150).trimEnd() + "..." else sanitized
-        } else if (sign != null) {
-            context.getString(R.string.widget_open_for_reading)
-        } else {
-            context.getString(R.string.widget_setup_body)
-        }
-
-        val lovePercent = ((reading?.loveScore ?: 0.78f) * 100).toInt().coerceIn(40, 99)
-        val mindPercent = ((reading?.mindScore ?: 0.82f) * 100).toInt().coerceIn(40, 99)
-        val careerPercent = ((reading?.careerScore ?: 0.75f) * 100).toInt().coerceIn(40, 99)
-
-        val questions = listOf(
-            context.getString(R.string.widget_question_day),
-            context.getString(R.string.widget_question_relationships),
-            context.getString(R.string.widget_question_focus),
-        )
-
-        val todayFormatted = LocalDate.now().format(DateTimeFormatter.ofPattern("MMM d"))
+        val state = dailyWidgetState(sign, text)
+        val dateLine = today.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())).uppercase(Locale.getDefault())
 
         provideContent {
-            WidgetContent(
-                signName = sign ?: "Orbitara",
-                todayDate = todayFormatted,
-                headline = headline,
-                body = cleanBody,
-                lovePercent = lovePercent,
-                mindPercent = mindPercent,
-                careerPercent = careerPercent,
-                questionLabel = context.getString(R.string.widget_ask_label),
-                questions = questions,
-            )
+            WidgetCard(openApp(context, "orbitara://today")) {
+                Column(modifier = GlanceModifier.fillMaxSize()) {
+                    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            when (state) {
+                                is DailyWidgetState.Setup -> "ORBITARA"
+                                is DailyWidgetState.Unavailable -> "${state.sign.uppercase(Locale.getDefault())} · TODAY"
+                                is DailyWidgetState.Cached -> "${state.sign.uppercase(Locale.getDefault())} · TODAY"
+                            },
+                            style = WidgetTheme.eyebrow(), modifier = GlanceModifier.defaultWeight(),
+                        )
+                        Text(dateLine, style = WidgetTheme.body(10))
+                    }
+                    Spacer(GlanceModifier.height(10.dp))
+                    when (state) {
+                        is DailyWidgetState.Setup -> {
+                            Text("Your day, read from your chart", style = WidgetTheme.serif(19), maxLines = 2)
+                            Text("Open Orbitara to add your birth details.", style = WidgetTheme.body(), maxLines = 2)
+                        }
+                        is DailyWidgetState.Unavailable -> {
+                            Text("Today's reading is ready to write", style = WidgetTheme.serif(19), maxLines = 2)
+                            Text("Tap to open it. It's written from your own chart.", style = WidgetTheme.body(), maxLines = 2)
+                        }
+                        is DailyWidgetState.Cached -> {
+                            Text(headline ?: "Today, for ${state.sign}", style = WidgetTheme.serif(19), maxLines = 2)
+                            Spacer(GlanceModifier.height(4.dp))
+                            Text(state.text, style = WidgetTheme.body(), maxLines = 4)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -115,172 +99,4 @@ internal fun dailyWidgetState(sign: String?, cachedText: String?): DailyWidgetSt
     if (sign.isNullOrBlank()) return DailyWidgetState.Setup
     if (cachedText.isNullOrBlank()) return DailyWidgetState.Unavailable(sign)
     return DailyWidgetState.Cached(sign, cachedText)
-}
-
-@Composable
-fun WidgetContent(
-    signName: String,
-    todayDate: String,
-    headline: String,
-    body: String,
-    lovePercent: Int,
-    mindPercent: Int,
-    careerPercent: Int,
-    questionLabel: String,
-    questions: List<String>
-) {
-    Column(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .background(Color(0xFF0A0C14))
-            .padding(14.dp)
-            .clickable(actionRunCallback<LaunchAppAction>()),
-        horizontalAlignment = Alignment.Start
-    ) {
-        // ── Top Bar: Moon Illustration + Eyebrow + Sign ──
-        Row(
-            modifier = GlanceModifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.real_moon_hd),
-                contentDescription = "Celestial Moon",
-                modifier = GlanceModifier.size(30.dp)
-            )
-            Spacer(modifier = GlanceModifier.width(10.dp))
-            Column(modifier = GlanceModifier.defaultWeight()) {
-                Text(
-                    text = "O R B I T A R A",
-                    style = TextStyle(
-                        color = androidx.glance.unit.ColorProvider(Color(0xFFD4AF37)),
-                        fontWeight = FontWeight.Bold,
-                    )
-                )
-                Text(
-                    text = "$signName • $todayDate",
-                    style = TextStyle(
-                        color = androidx.glance.unit.ColorProvider(Color(0xFFA89EBA)),
-                    )
-                )
-            }
-        }
-
-        Spacer(modifier = GlanceModifier.height(8.dp))
-
-        // ── Headline ──
-        Text(
-            text = headline,
-            style = TextStyle(
-                color = androidx.glance.unit.ColorProvider(Color(0xFFFFFFFF)),
-                fontWeight = FontWeight.Bold,
-            ),
-            maxLines = 1
-        )
-
-        Spacer(modifier = GlanceModifier.height(4.dp))
-
-        // ── Horoscope Body Narrative ──
-        Text(
-            text = body,
-            style = TextStyle(
-                color = androidx.glance.unit.ColorProvider(Color(0xFFC5BFD4)),
-            ),
-            maxLines = 3
-        )
-
-        Spacer(modifier = GlanceModifier.height(8.dp))
-
-        // ── Real Energy Alignment Scores Pill ──
-        Row(
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .background(Color(0xFF141724))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Love $lovePercent%",
-                style = TextStyle(
-                    color = androidx.glance.unit.ColorProvider(Color(0xFFE5C07B)),
-                    fontWeight = FontWeight.Medium,
-                )
-            )
-            Spacer(modifier = GlanceModifier.defaultWeight())
-            Text(
-                text = "Mind $mindPercent%",
-                style = TextStyle(
-                    color = androidx.glance.unit.ColorProvider(Color(0xFF70D6FF)),
-                    fontWeight = FontWeight.Medium,
-                )
-            )
-            Spacer(modifier = GlanceModifier.defaultWeight())
-            Text(
-                text = "Career $careerPercent%",
-                style = TextStyle(
-                    color = androidx.glance.unit.ColorProvider(Color(0xFF38B000)),
-                    fontWeight = FontWeight.Medium,
-                )
-            )
-        }
-
-        Spacer(modifier = GlanceModifier.height(8.dp))
-
-        // ── Quick Inquiry / Prompt ──
-        Text(
-            text = questionLabel,
-            style = TextStyle(
-                color = androidx.glance.unit.ColorProvider(Color(0xFFD4AF37)),
-                fontWeight = FontWeight.Medium,
-            )
-        )
-        Spacer(modifier = GlanceModifier.height(4.dp))
-
-        questions.take(2).forEach { q ->
-            Row(
-                modifier = GlanceModifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp)
-                    .background(Color(0xFF161926))
-                    .clickable(actionRunCallback<LaunchAskAction>()),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "$q",
-                    modifier = GlanceModifier.padding(6.dp),
-                    style = TextStyle(color = androidx.glance.unit.ColorProvider(Color(0xFFCCCCCC))),
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-class LaunchAppAction : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters
-    ) {
-        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        intent?.let {
-            it.flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
-            context.startActivity(it)
-        }
-    }
-}
-
-class LaunchAskAction : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters
-    ) {
-        // Deep link to Ask tab
-        DeepLinkRouter.pendingTab.value = DeepLinkTab.Ask
-        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        intent?.let {
-            it.flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
-            context.startActivity(it)
-        }
-    }
 }

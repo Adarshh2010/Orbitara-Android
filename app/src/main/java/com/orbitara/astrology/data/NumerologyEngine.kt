@@ -22,6 +22,30 @@ object NumerologyEngine {
         else -> null
     }
 
+    /**
+     * The traditional personal day: personal year plus the calendar month gives the personal
+     * month, plus the calendar day gives the personal day, each reduced to one digit.
+     */
+    fun personalDay(birthDay: Int, birthMonth: Int, date: java.time.LocalDate): Int? {
+        val year = personalYear(birthDay, birthMonth, date.year) ?: return null
+        val month = reduce(year + date.monthValue)
+        return reduce(month + date.dayOfMonth).takeIf { it in 1..9 }
+    }
+
+    /** What a personal day is traditionally good for, in plain everyday terms. */
+    fun personalDayMeaning(number: Int): String? = when (number) {
+        1 -> "Start something. Send the application, make the first move."
+        2 -> "Listen more than you push. A good day to patch things up."
+        3 -> "Say it out loud. Good for calls, posts and plans with friends."
+        4 -> "Do the unglamorous work: bills, plans, paperwork."
+        5 -> "Expect a change of plan. Say yes to the detour."
+        6 -> "Home and family come first. Fix one thing at home."
+        7 -> "Keep it quiet. Read, think, and don't decide in a rush."
+        8 -> "Money and work move. Ask for what you're owed."
+        9 -> "Finish and let go. Clear out one old thing."
+        else -> null
+    }
+
     private fun reduce(value: Int): Int {
         var result = kotlin.math.abs(value)
         while (result > 9) {

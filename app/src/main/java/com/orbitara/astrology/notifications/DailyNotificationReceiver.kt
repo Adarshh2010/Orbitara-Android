@@ -76,8 +76,7 @@ class DailyNotificationReceiver : BroadcastReceiver() {
                     DailyLoop.ensurePlanned(context, force = true)
                     com.orbitara.astrology.data.DailyHoroscopeRepository.warmOwnReadingWindow(context)
                     kotlinx.coroutines.withTimeoutOrNull(8_000) { DailyLoop.enrich(context) }
-                    com.orbitara.astrology.widget.CosmicGlanceWidgetProvider.updateAllWidgets(context)
-                    com.orbitara.astrology.widget.DailyHoroscopeWidget.updateAllWidgets(context)
+                    com.orbitara.astrology.widget.OrbitaraWidgets.refreshAll(context)
                 } catch (e: Throwable) {
                     // silent fallback
                 } finally {

@@ -99,12 +99,7 @@ object WidgetPromptManager {
     }
 
     /** Whether any Orbitara widget is already on a home screen. */
-    fun hasWidgetPlaced(context: Context): Boolean = runCatching {
-        val manager = AppWidgetManager.getInstance(context)
-        listOf(CosmicGlanceWidgetProvider::class.java, DailyHoroscopeWidgetReceiver::class.java).any { cls ->
-            manager.getAppWidgetIds(ComponentName(context, cls)).isNotEmpty()
-        }
-    }.getOrDefault(false)
+    fun hasWidgetPlaced(context: Context): Boolean = OrbitaraWidgets.placedCount(context) > 0
 
     /**
      * User tapped the cross ('X') button to dismiss the banner.
@@ -116,35 +111,14 @@ object WidgetPromptManager {
     /**
      * Requests the native Android OS to pin the Orbitara widget to the user's home screen.
      */
-    fun pinWidget(context: Context) {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val appWidgetManager = context.getSystemService(AppWidgetManager::class.java)
-                val provider = ComponentName(context, CosmicGlanceWidgetProvider::class.java)
-                if (appWidgetManager != null && appWidgetManager.isRequestPinAppWidgetSupported) {
-                    appWidgetManager.requestPinAppWidget(provider, null, null)
-                } else {
-                    Toast.makeText(
-                        context,
-                        "Touch and hold your home screen, tap Widgets, and choose Orbitara",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            } else {
-                Toast.makeText(
-                    context,
-                    "Touch and hold your home screen, tap Widgets, and choose Orbitara",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        } catch (e: Throwable) {
+    fun pinWidget(context: Context, kind: OrbitaraWidgets.Kind = OrbitaraWidgets.Kind.TODAY) {
+        if (!OrbitaraWidgets.requestPin(context, kind)) {
             Toast.makeText(
                 context,
                 "Touch and hold your home screen, tap Widgets, and choose Orbitara",
-                Toast.LENGTH_LONG
+                Toast.LENGTH_LONG,
             ).show()
-        } finally {
-            dismiss()
         }
+        dismiss()
     }
 }

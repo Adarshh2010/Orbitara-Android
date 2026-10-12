@@ -133,7 +133,7 @@
             </intent-filter>
         </service>
 
-        <receiver android:name=".widget.DailyHoroscopeWidgetReceiver" android:exported="true">
+        <receiver android:name=".widget.DailyHoroscopeWidgetReceiver" android:exported="true" android:label="@string/widget_label_today">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -142,7 +142,7 @@
                 android:resource="@xml/daily_horoscope_widget_info" />
         </receiver>
 
-        <receiver android:name=".widget.CosmicGlanceWidgetProvider" android:exported="true">
+        <receiver android:name=".widget.CosmicGlanceWidgetProvider" android:exported="true" android:label="@string/widget_label_moon">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -151,6 +151,24 @@
                 android:resource="@xml/widget_cosmic_glance_info" />
         </receiver>
         
+        <receiver android:name=".widget.QuestionWidgetReceiver" android:exported="true" android:label="@string/widget_label_question">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_question_info" />
+        </receiver>
+
+        <receiver android:name=".widget.PersonalDayWidgetReceiver" android:exported="true" android:label="@string/widget_label_number">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_personal_day_info" />
+        </receiver>
+
         <receiver android:name=".notifications.CosmicEventReceiver" android:exported="false" />
     </application>
 

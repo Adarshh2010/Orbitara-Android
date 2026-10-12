@@ -186,4 +186,12 @@
     <string name="compatibility_text_unavailable">Detailed compatibility text is unavailable right now. Your sign-level score and facets are still valid. Try again in a moment.</string>
     <string name="reading_preview_title">Reading Preview</string>
     <string name="reading_preview_disclosure">This preview uses your sign only. Full readings are generated after chart calculation.</string>
+    <string name="widget_label_today">Orbitara · Today</string>
+    <string name="widget_label_moon">Orbitara · Moon</string>
+    <string name="widget_label_question">Orbitara · Ask today</string>
+    <string name="widget_label_number">Orbitara · Your number</string>
+    <string name="widget_desc_today">Your daily reading, from your own chart</string>
+    <string name="widget_desc_moon">Tonight\'s Moon phase, light and sign</string>
+    <string name="widget_desc_question">A real-life question to ask, every day</string>
+    <string name="widget_desc_number">Your personal day number and what it\'s good for</string>
 </resources>
