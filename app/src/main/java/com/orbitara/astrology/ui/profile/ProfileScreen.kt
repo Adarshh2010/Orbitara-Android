@@ -45,8 +45,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -2692,16 +2690,8 @@ private fun SavedCompatibilityReportRow(
 @Composable
 private fun ProfileMembershipCard(isPro: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = rememberTodayColors()
-    var centre by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
     TodayCard(
-        modifier = modifier.fillMaxWidth()
-            .onGloballyPositioned { centre = it.boundsInWindow().center }
-            .clip(RoundedCornerShape(28.dp))
-            .clickable {
-                // The paywall opens out of this card.
-                if (!isPro) com.orbitara.astrology.ui.premium.PaywallReveal.origin.value = centre
-                onClick()
-            },
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).clickable(onClick = onClick),
         ambientGlow = true,
     ) {
         TodayEyebrow(if (isPro) "Orbitara Pro · active" else "Orbitara Pro")

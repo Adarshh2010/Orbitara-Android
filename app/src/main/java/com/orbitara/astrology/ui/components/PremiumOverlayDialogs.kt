@@ -59,29 +59,18 @@ fun PremiumOverlayDialogs() {
         }
     }
 
-    // Opened from the Profile Pro block: the page widens out of that point instead of sliding up.
-    val revealFrom = remember(showPaywall) { if (showPaywall) com.orbitara.astrology.ui.premium.PaywallReveal.origin.value else null }
-    LaunchedEffect(showPaywall) { if (!showPaywall) com.orbitara.astrology.ui.premium.PaywallReveal.origin.value = null }
     AnimatedVisibility(
         visible = showPaywall,
-        enter = if (revealFrom != null) EnterTransition.None
-            else slideInVertically(initialOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f)) + fadeIn(animationSpec = tween(200)),
+        enter = slideInVertically(initialOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f)) + fadeIn(animationSpec = tween(200)),
         exit = slideOutVertically(targetOffsetY = { it }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 400f)) + fadeOut(animationSpec = tween(200)),
         modifier = Modifier
             .fillMaxSize()
             .zIndex(100f) // ensure it renders on top of everything
             .blockTouchesBelow()
     ) {
-        if (revealFrom != null) {
-            com.orbitara.astrology.ui.premium.UniverseReveal(
-                origin = revealFrom,
-                onDone = { com.orbitara.astrology.ui.premium.PaywallReveal.origin.value = null },
-            ) {
-                PremiumScreen(onDismiss = { SubscriptionManager.showPaywallDialog.value = false })
-            }
-        } else {
-            PremiumScreen(onDismiss = { SubscriptionManager.showPaywallDialog.value = false })
-        }
+            PremiumScreen(
+                onDismiss = { SubscriptionManager.showPaywallDialog.value = false }
+            )
     }
 
     // Question Packs Screen (zIndex 104)
