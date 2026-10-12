@@ -95,10 +95,10 @@ object NotificationPreferenceManager {
         getPrefs(context).getInt(KEY_QUIET_START_MIN, 30)
 
     fun getQuietEndHour(context: Context): Int =
-        getPrefs(context).getInt(KEY_QUIET_END_HOUR, 7) // 7:30 AM default
+        getPrefs(context).getInt(KEY_QUIET_END_HOUR, 6) // 6:45 AM default: the 7am glance must not be held back
 
     fun getQuietEndMinute(context: Context): Int =
-        getPrefs(context).getInt(KEY_QUIET_END_MIN, 30)
+        getPrefs(context).getInt(KEY_QUIET_END_MIN, 45)
 
     fun setQuietHours(
         context: Context,

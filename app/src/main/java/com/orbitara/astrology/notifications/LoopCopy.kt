@@ -28,7 +28,8 @@ import java.time.LocalDate
  */
 internal object LoopCopy {
 
-    data class Line(val title: String, val body: String)
+    /** [ask] is the question a tap sends, for beats that open Ask with one ready. */
+    data class Line(val title: String, val body: String, val ask: String? = null)
 
     /** Everything the copy may use. Null means unknown, and a line that needs it is skipped. */
     data class Facts(
@@ -86,7 +87,11 @@ internal object LoopCopy {
                 if (f.moonSign != null && sign != null) {
                     add(Line(if (name != null) "Good morning, $name" else "Good morning", "The Moon is in ${f.moonSign} today. Here's what that means for a $sign."))
                 }
-                add(Line("Your Today glance is ready", "One line for today, read from your chart. Twenty seconds."))
+                add(Line(if (name != null) "Good morning, $name" else "Good morning", "Today has one good opening. Your chart shows where."))
+                add(Line("Today could surprise you", "See which part of your day your chart lights up."))
+                if (sign != null) add(Line("$sign, today is worth reading", "One thing to lean into, one to let go. Thirty seconds."))
+                add(Line("Before your day starts", "See what today holds for love, work and money."))
+                add(Line("Something lines up today", "Your reading says where to look first."))
                 add(Line("Before you check anything else", "Your chart has one thing to say about today."))
             }
 
@@ -154,6 +159,11 @@ internal object LoopCopy {
             }
 
             LoopBeat.JOURNAL -> buildList {
+                add(Line("What special happened today?", "Write it down before it fades. One line is enough."))
+                add(Line("What made you happy today?", "Even something small counts. Write one line."))
+                add(Line("One good thought before bed", "Write one positive thing about today."))
+                add(Line("What are you grateful for tonight?", "One line, just for you."))
+                add(Line("Who made your day better?", "Write their name, and why."))
                 add(Line("One line before bed?", "Write what today was really about. Tomorrow's reading lands better."))
                 if (f.moonSign != null) add(Line("How did today actually go?", "The Moon was in ${f.moonSign}. Did you feel it? One line is enough."))
             }
@@ -162,6 +172,18 @@ internal object LoopCopy {
                 Line(if (name != null) "Your week ahead, $name" else "Your week ahead", "Seven days, one screen. See which day to plan around."),
                 Line("Before Monday starts", "Your week, read from your chart. Two minutes now saves a bad Wednesday."),
             )
+
+            LoopBeat.ASK_HOOK -> askHooks(name, sign).shuffled(java.util.Random(f.date.toEpochDay()))
+
+            LoopBeat.MATCH -> buildList {
+                f.person?.let { p ->
+                    add(Line("You and $p, in numbers", "See your match: love, trust, talk and the long run.", null))
+                }
+                add(Line("Check your match with your soulmate", "Their birthday is all it takes. Checking is free."))
+                add(Line("Are you two actually compatible?", "Enter their birthday and see your match in seconds."))
+                add(Line("The one you keep thinking about", "See how your signs fit, and where you clash."))
+                add(Line("Love, trust, talk, the long run", "See where you and them match. It's free to check."))
+            }
 
             LoopBeat.WIN_BACK -> {
                 val d = f.daysAway.coerceAtLeast(2)
@@ -173,6 +195,31 @@ internal object LoopCopy {
                 }
             }
         }
+    }
+
+    /**
+     * The question hooks. Each one is a question, never a claim: "Is someone interested in
+     * you?" asks; it does not tell anyone that someone is. A tap sends [Line.ask].
+     */
+    private fun askHooks(name: String?, sign: String?): List<Line> {
+        val you = name ?: "You"
+        return listOf(
+            Line("Why did you have to go through so much?", "Ask what your chart says about the hard years, and when they ease.", "Why have I had to struggle so much, and when does it finally ease?"),
+            Line("Who is coming into your life soon?", "Ask about the next three months. Your chart answers.", "Who is coming into my life in the next 3 months?"),
+            Line(if (name != null) "$name, why is all this happening?" else "Why is all this happening to you?", "Ask your chart what this phase is really about.", "Why is all of this happening to me right now?"),
+            Line("Big changes in the next 6 months?", "Ask what's coming, and which month it starts.", "What major changes are coming in the next 6 months?"),
+            Line("Is someone quietly interested in you?", "Ask what your chart says about love right now.", "Is someone interested in me right now?"),
+            Line("When does your luck finally turn?", "Ask your chart for the month to watch.", "When does my luck finally turn?"),
+            Line("Will this year end better than it began?", "Ask what the rest of the year holds for you.", "Will this year end better than it started for me?"),
+            Line("Is your money about to change?", "Ask when your income finally moves.", "When will my income finally jump?"),
+            Line("Are you about to meet someone important?", "Ask what your chart says about the next few months.", "Am I going to meet someone important soon?"),
+            Line("What is really holding you back?", "Ask your chart. The answer is specific to you.", "What is really blocking me right now?"),
+            Line("Which month changes things for you?", "Ask your chart for this year's turning point.", "Which month this year will change things for me?"),
+            Line("Will the one on your mind come back?", "Ask what your chart says about them.", "Will the person on my mind come back?"),
+            Line("Is a new job coming your way?", "Ask when, and what kind of work.", "Is a new job coming my way this year?"),
+            Line(if (sign != null) "$sign, are you on the right path?" else "Are you on the right path?", "Ask your chart where you're headed.", "Am I on the right path right now?"),
+            Line("$you, a year from today", "Ask what your life looks like twelve months from now.", "What will my life look like a year from today?"),
+        )
     }
 
     /** Prefilled question for beats that open Ask. Never sent automatically. */

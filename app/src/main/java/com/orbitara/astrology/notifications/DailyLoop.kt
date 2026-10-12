@@ -45,6 +45,10 @@ enum class LoopBeat(
     JOURNAL(NotificationCategory.DISCOVERY, NotificationChannels.CHANNEL_REMINDERS, "Write one line"),
     WEEK_AHEAD(NotificationCategory.WEEKLY, NotificationChannels.CHANNEL_DAILY, "See the week"),
     WIN_BACK(NotificationCategory.REENGAGEMENT, NotificationChannels.CHANNEL_DAILY, "Catch up"),
+    /** A real-life question; the tap opens Ask and sends it. */
+    ASK_HOOK(NotificationCategory.ASK, NotificationChannels.CHANNEL_DAILY, "Ask it"),
+    /** Compatibility: opens the matcher, which is free to run. */
+    MATCH(NotificationCategory.RELATIONSHIP, NotificationChannels.CHANNEL_RELATIONSHIPS, "See your match"),
 }
 
 /**
@@ -104,8 +108,14 @@ object DailyLoop {
 
     private const val REQUEST_BASE = 8900
     private const val NOTIFICATION_BASE = 3100
-    private const val MAX_ITEMS = 5
+    private const val MAX_ITEMS = 6
     private const val MIN_SPACING_MS = 90 * 60 * 1000L
+
+    /** Beats whose words are tied to what the tap does; the server never rewrites them. */
+    private val HandWritten = setOf(LoopBeat.ASK_HOOK, LoopBeat.MATCH, LoopBeat.JOURNAL)
+
+    /** Beats whose tap opens Ask and sends the question straight away. */
+    private val SendsOnTap = setOf(LoopBeat.ASK_HOOK, LoopBeat.ASK_THREAD, LoopBeat.PERSON, LoopBeat.WEEK_AHEAD)
 
     data class Item(
         val beat: LoopBeat,
@@ -166,27 +176,29 @@ object DailyLoop {
         prefs(context).edit().putString(KEY_PLAN, JSONObject().put("date", plan.date.toString()).put("items", arr).toString()).apply()
     }
 
-    /** How many notifications today may carry, from the reader's setting and their recent behaviour. */
+    /**
+     * How many notifications today carries: three to six by weekday (Sunday most, Monday
+     * least), capped by the reader's own setting. Someone away for two weeks gets one every
+     * other day instead, since a lapsed reader who is flooded turns notifications off for good.
+     */
     fun budget(context: Context, date: LocalDate = LocalDate.now()): Int {
         val cap = when (NotificationPreferenceManager.getFrequencyMode(context)) {
             NotificationFrequencyMode.OFF -> 0
             NotificationFrequencyMode.MINIMAL -> 1
             NotificationFrequencyMode.PERSONALIZED_ONLY -> 3
-            NotificationFrequencyMode.ALL -> 5
+            NotificationFrequencyMode.ALL -> 6
         }
         if (cap == 0) return 0
-        val away = NotificationSignals.daysSinceLastOpen(context)
-        if (away >= 14) return if (date.dayOfYear % 2 == 0) 1 else 0
-        if (away >= 3) return 1
-        val active = NotificationSignals.activeDaysLast7(context)
-        val openRate = NotificationSignals.overallOpenRate(context)
-        val base = when {
-            active >= 6 && (openRate ?: 0.3) >= 0.25 -> 5
-            active >= 4 && (openRate ?: 0.2) >= 0.15 -> 4
-            openRate != null && openRate < 0.05 -> 2
-            else -> 3
-        }
-        return minOf(base, cap)
+        if (NotificationSignals.daysSinceLastOpen(context) >= 14) return if (date.dayOfYear % 2 == 0) 1 else 0
+        return minOf(weekdayCount(date), cap)
+    }
+
+    /** Sunday 6, Friday and Saturday 5, midweek 4, Monday 3. */
+    internal fun weekdayCount(date: LocalDate): Int = when (date.dayOfWeek) {
+        java.time.DayOfWeek.SUNDAY -> 6
+        java.time.DayOfWeek.FRIDAY, java.time.DayOfWeek.SATURDAY -> 5
+        java.time.DayOfWeek.MONDAY -> 3
+        else -> 4
     }
 
     private fun buildPlan(context: Context, date: LocalDate): Plan {
@@ -216,40 +228,45 @@ object DailyLoop {
             ?.also { used += it }
 
         val morning = if (facts.daysAway >= 3) LoopBeat.WIN_BACK else LoopBeat.GLANCE
-        val streakBeat = if (facts.streak >= 2) LoopBeat.STREAK else null
 
         val chosen = mutableListOf<Pair<LoopBeat, LocalTime>>()
         fun add(beat: LoopBeat?, time: LocalTime) {
-            if (beat != null && chosen.size < budget && chosen.none { it.first == beat }) chosen += beat to time
+            if (beat != null && chosen.size < budget && available(beat)) {
+                chosen += beat to time
+                used += beat
+            }
         }
 
         val times = slotTimes(context, rng)
-        if (available(morning)) { add(morning, times.morning); used += morning }
-        if (budget >= 2) {
-            if (budget == 2 && streakBeat != null && available(streakBeat)) add(streakBeat, times.night)
-            else add(pick(listOf(LoopBeat.CARD, LoopBeat.SKY, LoopBeat.ASK_THREAD)), times.midday)
+        // In order of value; the budget decides how far down the list today goes.
+        add(morning, times.morning)                                              // 1. 7am, before they're up
+        add(LoopBeat.ASK_HOOK, times.midday)                                     // 2. a question worth asking
+        // 3. night: the streak only when it is really about to end (re-checked when it fires),
+        //    otherwise a journal prompt.
+        add(if (facts.streak >= 2) LoopBeat.STREAK else LoopBeat.JOURNAL, times.night)
+        // 4. evening: their person or a compatibility check, or the open question, or the week.
+        val evening = when {
+            LoopCopy.isWeekAheadDay(date) && available(LoopBeat.WEEK_AHEAD) -> LoopBeat.WEEK_AHEAD
+            facts.openLoop != null && available(LoopBeat.ASK_THREAD) -> LoopBeat.ASK_THREAD
+            facts.person != null && date.dayOfYear % 2 == 0 && available(LoopBeat.PERSON) -> LoopBeat.PERSON
+            else -> LoopBeat.MATCH
         }
-        if (budget >= 5) add(pick(listOf(LoopBeat.SKY, LoopBeat.CARD, LoopBeat.ASK_THREAD, LoopBeat.PERSON)), times.afternoon)
-        if (budget >= 3) {
-            val evening = if (LoopCopy.isWeekAheadDay(date) && available(LoopBeat.WEEK_AHEAD)) LoopBeat.WEEK_AHEAD
-            else pick(listOf(LoopBeat.PERSON, LoopBeat.ASK_THREAD, LoopBeat.SKY, LoopBeat.CARD))
-            if (budget == 3 && streakBeat != null && available(streakBeat)) add(streakBeat, times.night) else add(evening, times.evening)
-        }
-        if (budget >= 4) {
-            val night = streakBeat?.takeIf(::available)
-                ?: LoopBeat.JOURNAL.takeIf { date.dayOfYear % 2 == 0 && available(it) }
-            add(night, times.night)
-        }
+        add(evening, times.evening)
+        // 5. afternoon: a real sky event, else whatever this reader opens most.
+        add(if (facts.eventToday != null) LoopBeat.SKY else pick(listOf(LoopBeat.CARD, LoopBeat.SKY, LoopBeat.MATCH, LoopBeat.ASK_THREAD)), times.afternoon)
+        // 6. late morning, busiest days only: a second question.
+        add(LoopBeat.ASK_HOOK, times.lateMorning)
 
         val items = chosen.sortedBy { it.second }.take(MAX_ITEMS).map { (beat, time) ->
             val line = chooseLine(context, beat, facts)
-            Item(beat, time.hour, time.minute, line.title, line.body, linkFor(beat, facts), "preset")
+            val link = line.ask?.let { "orbitara://ask?prefill=" + Uri.encode(it) } ?: linkFor(beat, facts)
+            Item(beat, time.hour, time.minute, line.title, line.body, link, "preset")
         }
         prefs(context).edit().putString(KEY_YESTERDAY_BEATS, items.joinToString(",") { it.beat.name }).apply()
         return Plan(date, items)
     }
 
-    private data class SlotTimes(val morning: LocalTime, val midday: LocalTime, val afternoon: LocalTime, val evening: LocalTime, val night: LocalTime)
+    private data class SlotTimes(val morning: LocalTime, val lateMorning: LocalTime, val midday: LocalTime, val afternoon: LocalTime, val evening: LocalTime, val night: LocalTime)
 
     /**
      * Times for today. The morning and evening beats land twenty minutes before the hour this
@@ -261,17 +278,19 @@ object DailyLoop {
         fun jitter(base: LocalTime, spread: Int) = base.plusMinutes((rng.nextInt(spread * 2 + 1) - spread).toLong())
         val prefMorning = LocalTime.of(NotificationPreferenceManager.getMorningHour(context), NotificationPreferenceManager.getMorningMinute(context))
         val learnedMorning = NotificationSignals.typicalOpenHour(context, 6..11)?.let { LocalTime.of(it, 0).minusMinutes(20) }
-        val morning = (if (prefMorning == LocalTime.of(8, 0)) learnedMorning ?: LocalTime.of(8, 5) else prefMorning)
-            // Never before quiet hours end (7:30 by default), jitter included.
-            .coerceIn(LocalTime.of(7, 40), LocalTime.of(10, 45))
+        // 7am by default, so it is waiting when they wake; earlier only for early risers, and
+        // never before quiet hours end (6:45 by default), jitter included.
+        val morning = (if (prefMorning == LocalTime.of(8, 0)) learnedMorning?.let { minOf(it, LocalTime.of(7, 0)) } ?: LocalTime.of(7, 0) else prefMorning)
+            .coerceIn(LocalTime.of(6, 55), LocalTime.of(10, 45))
         val prefEvening = LocalTime.of(NotificationPreferenceManager.getEveningHour(context), NotificationPreferenceManager.getEveningMinute(context))
         val learnedEvening = NotificationSignals.typicalOpenHour(context, 17..21)?.let { LocalTime.of(it, 0).minusMinutes(15) }
         // 18:00 is the stored default, so it means "not chosen": learn, else 19:05.
         val evening = (if (prefEvening == LocalTime.of(18, 0)) learnedEvening ?: LocalTime.of(19, 5) else prefEvening)
             .coerceIn(LocalTime.of(18, 0), LocalTime.of(20, 30))
         return SlotTimes(
-            morning = jitter(morning, 6),
-            midday = jitter(LocalTime.of(12, 50), 12),
+            morning = jitter(morning, 4),
+            lateMorning = jitter(LocalTime.of(10, 40), 10),
+            midday = jitter(LocalTime.of(13, 0), 12),
             afternoon = jitter(LocalTime.of(16, 10), 10),
             evening = jitter(evening, 8),
             night = jitter(LocalTime.of(21, 10), 5),
@@ -298,6 +317,8 @@ object DailyLoop {
             LoopBeat.CARD -> "orbitara://tarot"
             LoopBeat.SKY -> (facts.eventToday ?: facts.eventTomorrow)?.let { "orbitara://sky?event=" + Uri.encode(it.id) } ?: "orbitara://sky"
             LoopBeat.JOURNAL -> "orbitara://journal"
+            LoopBeat.MATCH -> "orbitara://compatibility"
+            LoopBeat.ASK_HOOK -> "orbitara://ask"
             LoopBeat.PERSON, LoopBeat.ASK_THREAD, LoopBeat.WEEK_AHEAD -> ask(LoopCopy.prefill(beat, facts))
         }
     }
@@ -405,10 +426,19 @@ object DailyLoop {
         val plan = loadPlan(context) ?: return
         if (dateKey != null && dateKey != plan.date.toString()) return
         if (plan.date != LocalDate.now()) return
-        val item = plan.items.getOrNull(index) ?: return
-        if (item.fired) return
+        val planned = plan.items.getOrNull(index) ?: return
+        if (planned.fired) return
 
-        val skip = skipReason(context, item)
+        var skip = skipReason(context, planned)
+        // The streak is only worth a notification when it is really about to end. If it is
+        // safe tonight, the night slot carries a journal prompt instead.
+        val nightJournal = skip == "streak safe" &&
+            NotificationPreferenceManager.isCategoryEnabled(context, LoopBeat.JOURNAL.category)
+        val item = if (nightJournal) {
+            val line = LoopCopy.lines(LoopBeat.JOURNAL, gatherFacts(context)).shuffled().first()
+            skip = null
+            planned.copy(beat = LoopBeat.JOURNAL, title = line.title, body = line.body, link = "orbitara://journal")
+        } else planned
         if (skip != null) {
             NotificationAnalytics.logSkipped(TEMPLATE_PREFIX + item.beat.name.lowercase(), item.beat.category.name, skip)
             markFired(context, plan, index)
@@ -462,6 +492,10 @@ object DailyLoop {
             putExtra("notification_template_id", templateId)
             putExtra("notification_category", item.beat.category.name)
             putExtra("source_slot", TEMPLATE_PREFIX + item.beat.name.lowercase())
+            // Ask notifications send their question on tap; see NotificationSendGate.
+            if (item.beat in SendsOnTap) {
+                Uri.parse(item.link).getQueryParameter("prefill")?.let { NotificationSendGate.attach(context, this, it) }
+            }
         }
         val openPi = PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val dismiss = Intent(context, NotificationDismissalReceiver::class.java).apply {
@@ -590,7 +624,7 @@ object DailyLoop {
             facts.eventToday?.let { put("eventToday", ev(it)) }
             facts.eventTomorrow?.let { put("eventTomorrow", ev(it)) }
             put("beats", JSONArray().apply {
-                plan.items.filter { !it.fired }.forEach { put(JSONObject().put("beat", it.beat.name).put("time", "%02d:%02d".format(it.hour, it.minute))) }
+                plan.items.filter { !it.fired && it.beat !in HandWritten }.forEach { put(JSONObject().put("beat", it.beat.name).put("time", "%02d:%02d".format(it.hour, it.minute))) }
             })
         }
 
@@ -603,6 +637,7 @@ object DailyLoop {
         val latest = loadPlan(context) ?: return
         if (latest.date != plan.date) return
         val updated = latest.items.map { item ->
+            if (item.beat in HandWritten) return@map item
             val (title, text) = written[item.beat.name] ?: return@map item
             if (item.fired || !LoopCopy.acceptable(title, text)) item
             else item.copy(title = title.trim(), body = text.trim(), source = "llm")

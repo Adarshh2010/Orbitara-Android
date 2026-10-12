@@ -112,7 +112,12 @@ that looks wrong:
    the words in the box instead. Test with Wi-Fi off too (it should say so plainly).
 6. **Palm reading as a free user:** heart, head and life lines with percentages; Mounts and the overall
    signature show as Pro.
-7. **Notifications:** one morning reading arrives; nothing reads like marketing.
+7. **Notifications** (Settings → notifications fully on): about 7:00 a morning line arrives; during the
+   day 3–6 in total (Monday 3, midweek 4, Friday/Saturday 5, Sunday 6) spaced at least 90 minutes
+   apart. Tapping an Ask notification opens Ask **and sends** that question (free users spend one
+   question, or see the paywall at 0). A compatibility notification opens the matcher. At night: the
+   streak warning only if you haven't opened the app that day, otherwise a journal prompt. To test
+   quickly, use the Admin Panel's notification tools rather than waiting a day.
 8. **Sign-in prompt:** with a signed-in account, toggle airplane mode briefly, then ask a question —
    it must show the connection message, never "Sign in to ask".
 

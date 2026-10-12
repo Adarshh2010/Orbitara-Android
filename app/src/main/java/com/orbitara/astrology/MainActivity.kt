@@ -224,6 +224,15 @@ class MainActivity : ComponentActivity() {
      * user back to a screen they had already left.
      */
     private fun handleDeepLink(intent: android.content.Intent?) {
+        // A tap on one of our own Ask notifications sends its question at once. Only a
+        // notification this app posted carries the matching token (NotificationSendGate).
+        com.orbitara.astrology.notifications.NotificationSendGate.questionFrom(this, intent)?.let { question ->
+            com.orbitara.astrology.notifications.NotificationSendGate.consume(intent)
+            intent?.data = null
+            com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value = question
+            com.orbitara.astrology.data.DeepLinkRouter.pendingTab.value = com.orbitara.astrology.data.DeepLinkTab.Ask
+            return
+        }
         val uri = intent?.data ?: return
         if (com.orbitara.astrology.data.DeepLinkRouter.handle(this, uri)) {
             intent.data = null
