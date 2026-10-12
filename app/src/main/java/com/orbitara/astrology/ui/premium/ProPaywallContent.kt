@@ -64,7 +64,7 @@ internal val proInventory: List<ProBenefit>
         ProBenefit("Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day", "Love, work, timing. Answered from your own chart, with no pause between them."),
         ProBenefit("Your whole birth chart", "Every planet and all twelve houses, read in full."),
         ProBenefit("Deep Readings", "Longer, more careful answers when a question deserves it."),
-        ProBenefit("Palm reading", "Photograph your hand; your lines are traced and read."),
+        ProBenefit("Full palm reading", "All four areas of your palm and your overall palm signature."),
         ProBenefit("Three-card tarot", "Past, present and future, each card read in its place."),
         ProBenefit("Numerology", "Your life path and the numbers in your birth date."),
         ProBenefit("Today, in full", "The whole daily reading, with the career and money guides."),

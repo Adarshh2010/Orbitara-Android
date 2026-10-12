@@ -66,7 +66,7 @@ data class ComparisonFeature(
  *  - Pause: AskViewModel.validateSubmit cooldown, free users only.
  *  - Intimacy: RecommendedQuestions.INTIMACY isPremiumOnly, Explore "Intimacy".
  *  - Chart: ui/natal/ChartAccess opens Sun, Moon, Mercury, Venus and houses 1-4 free.
- *  - Palm reading: /palmistry answers 403 without Pro.
+ *  - Palm reading: free readers see three lines; PalmLineReport locks the mounts and signature.
  *  - Numerology: Explore opens Soul Metrics only for Pro.
  *  - Tarot: TarotScreen's three-card spread.
  *  - Planet stories: PlanetStoryDialog `story.isPremium`.
@@ -112,10 +112,10 @@ val PAYWALL_COMPARISON_FEATURES = listOf(
     ),
     ComparisonFeature(
         title = "Palm reading",
-        description = "Scan your hand and read what each line means.",
-        freeTier = "Locked",
-        proTier = "Included",
-        isFreeSupported = false
+        description = "Scan your hand: heart, head and life lines free; the mounts and your overall palm signature with Pro.",
+        freeTier = "3 lines",
+        proTier = "Full reading",
+        isFreeSupported = true
     ),
     ComparisonFeature(
         title = "Numerology",

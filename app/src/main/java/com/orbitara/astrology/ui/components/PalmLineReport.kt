@@ -76,7 +76,14 @@ internal val PalmAreas = listOf(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PalmLineReport(result: PalmReadingResult, photo: Bitmap?, modifier: Modifier = Modifier) {
+internal fun PalmLineReport(
+    result: PalmReadingResult,
+    photo: Bitmap?,
+    modifier: Modifier = Modifier,
+    /** Free readers see the three lines; the mounts and the overall signature are Pro. */
+    isPro: Boolean = true,
+    onUnlock: () -> Unit = {},
+) {
     val c = rememberTodayColors()
     val reducedMotion = LocalMotionPreferences.current.reduceMotion
     // -1 shows every line together; otherwise the index into PalmAreas.
@@ -106,7 +113,7 @@ internal fun PalmLineReport(result: PalmReadingResult, photo: Bitmap?, modifier:
             }
         }
 
-        if (result.metrics.isNotEmpty()) PalmSignatureCard(result.metrics, reducedMotion, onSelect = { selected = it })
+        if (result.metrics.isNotEmpty()) PalmSignatureCard(result.metrics, reducedMotion, isPro = isPro, onUnlock = onUnlock, onSelect = { selected = it })
 
         FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             (listOf(-1) + PalmAreas.indices).forEach { index ->
@@ -116,20 +123,29 @@ internal fun PalmLineReport(result: PalmReadingResult, photo: Bitmap?, modifier:
                 Row(
                     Modifier.clip(RoundedCornerShape(50))
                         .background(if (active) c.ink else c.ink.copy(alpha = .06f))
-                        .selectable(active, role = Role.Tab, onClick = { selected = index })
+                        .selectable(active, role = Role.Tab, onClick = {
+                            if (!isPro && index >= 0 && PalmAreas[index].id == "mounts") onUnlock() else selected = index
+                        })
                         .heightIn(min = 44.dp).padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
                     Spacer(Modifier.width(7.dp))
                     Text(label, style = TodayCaption, color = if (active) OrbitaraTheme.colors.canvas else c.ink)
+                    if (!isPro && index >= 0 && PalmAreas[index].id == "mounts") {
+                        Spacer(Modifier.width(6.dp))
+                        Text("PRO", style = TodayCaption.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold), color = c.gold)
+                    }
                 }
             }
         }
 
         val texts = listOf(result.heartLine, result.headLine, result.lifeLine, result.mounts)
         if (selected < 0) {
-            PalmAreas.forEachIndexed { index, area -> PalmAreaText(area, texts[index], result.metrics[area.id]) }
+            PalmAreas.forEachIndexed { index, area ->
+                if (!isPro && area.id == "mounts") PalmLockedArea(area, onUnlock)
+                else PalmAreaText(area, texts[index], result.metrics[area.id])
+            }
         } else {
             PalmAreaText(PalmAreas[selected], texts[selected], result.metrics[PalmAreas[selected].id])
         }
@@ -247,7 +263,7 @@ private fun smoothPath(points: List<List<Float>>, size: Size): Path {
 
 /** The headline numbers: a four-arc ring, then one counting bar per area. */
 @Composable
-private fun PalmSignatureCard(metrics: Map<String, PalmMetric>, reducedMotion: Boolean, onSelect: (Int) -> Unit) {
+private fun PalmSignatureCard(metrics: Map<String, PalmMetric>, reducedMotion: Boolean, isPro: Boolean, onUnlock: () -> Unit, onSelect: (Int) -> Unit) {
     val c = rememberTodayColors()
     val scored = PalmAreas.mapNotNull { area -> metrics[area.id]?.strength?.let { area to it } }
     val average = if (scored.isEmpty()) null else scored.sumOf { it.second } / scored.size
@@ -258,7 +274,16 @@ private fun PalmSignatureCard(metrics: Map<String, PalmMetric>, reducedMotion: B
     TodayCard(modifier = Modifier.fillMaxWidth(), ambientGlow = true, contentPadding = PaddingValues(20.dp)) {
         TodayEyebrow("Palm signature", modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(14.dp))
-        if (average != null) {
+        if (average != null && !isPro) {
+            Text(
+                "Your overall palm signature is part of Orbitara Pro",
+                style = TodayCaption.copy(fontWeight = FontWeight.Medium), color = c.gold,
+                modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(50))
+                    .selectable(false, role = Role.Button, onClick = onUnlock).padding(horizontal = 10.dp, vertical = 8.dp),
+            )
+            Spacer(Modifier.height(14.dp))
+        }
+        if (average != null && isPro) {
             Box(Modifier.size(176.dp).align(Alignment.CenterHorizontally).semantics { contentDescription = "Palm signature $average percent" }, contentAlignment = Alignment.Center) {
                 val track = c.ink.copy(alpha = 0.08f)
                 Canvas(Modifier.fillMaxSize()) {
@@ -284,7 +309,8 @@ private fun PalmSignatureCard(metrics: Map<String, PalmMetric>, reducedMotion: B
         }
         PalmAreas.forEachIndexed { index, area ->
             val metric = metrics[area.id]
-            PalmMetricRow(area, metric, p, onClick = { onSelect(index) })
+            if (!isPro && area.id == "mounts") PalmLockedMetricRow(area, onUnlock)
+            else PalmMetricRow(area, metric, p, onClick = { onSelect(index) })
             if (index < PalmAreas.lastIndex) Spacer(Modifier.height(14.dp))
         }
     }
@@ -319,5 +345,42 @@ private fun PalmMetricRow(area: PalmArea, metric: PalmMetric?, progress: Float, 
             },
             style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted,
         )
+    }
+}
+
+/** The mounts, for a free reader: named, so it is clear what Pro adds, but not read out. */
+@Composable
+private fun PalmLockedArea(area: PalmArea, onUnlock: () -> Unit) {
+    val c = rememberTodayColors()
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).selectable(false, role = Role.Button, onClick = onUnlock)
+            .border(1.dp, c.gold.copy(alpha = 0.35f), RoundedCornerShape(16.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(area.color(c.isDark)))
+            Spacer(Modifier.width(10.dp))
+            Text(area.label, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink, modifier = Modifier.weight(1f))
+            Text("PRO", style = TodayCaption.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = c.gold)
+        }
+        Text("What the mounts of your palm say about your ambition and confidence is read in Orbitara Pro.",
+            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp), color = c.inkSecondary)
+        Text("Unlock with Pro", style = TodayCaption.copy(fontWeight = FontWeight.SemiBold), color = c.gold)
+    }
+}
+
+@Composable
+private fun PalmLockedMetricRow(area: PalmArea, onUnlock: () -> Unit) {
+    val c = rememberTodayColors()
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).selectable(false, role = Role.Button, onClick = onUnlock).padding(vertical = 2.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text(area.trait, style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = c.inkMuted)
+                Text(area.label, style = TodayCaption, color = c.inkSecondary)
+            }
+            Text("PRO", style = TodayCaption.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold), color = c.gold)
+        }
+        Spacer(Modifier.height(7.dp))
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(c.ink.copy(alpha = 0.06f)))
     }
 }

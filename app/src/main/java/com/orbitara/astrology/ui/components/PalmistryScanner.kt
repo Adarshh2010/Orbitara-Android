@@ -538,6 +538,11 @@ fun PalmistryScanner(
                                 result = result,
                                 photo = capturedBitmap,
                                 modifier = capture.modifier,
+                                isPro = SubscriptionManager.isPremiumUser.value,
+                                onUnlock = {
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Palm Reading"))
+                                },
                             )
 
                             Spacer(modifier = Modifier.height(20.dp))
@@ -557,7 +562,7 @@ fun PalmistryScanner(
                                                 "Life line: ${result.lifeLine} " +
                                                 "Heart line: ${result.heartLine} " +
                                                 "Head line: ${result.headLine} " +
-                                                "Mounts: ${result.mounts} " +
+                                                (if (SubscriptionManager.isPremiumUser.value) "Mounts: ${result.mounts} " else "") +
                                                 "What should I take from it right now?"
                                         onNavigateToAsk()
                                     },
