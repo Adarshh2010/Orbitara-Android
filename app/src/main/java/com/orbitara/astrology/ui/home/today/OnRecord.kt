@@ -1,6 +1,8 @@
 package com.orbitara.astrology.ui.home.today
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -94,39 +96,39 @@ fun OnRecordStrip(today: LocalDate, modifier: Modifier = Modifier, signName: Str
 
     val available = week.mapNotNull { days[it] }
     var openAt by remember { mutableStateOf<Int?>(null) }
+    // Earlier days only: today's reading is already on the page above.
+    val earlier = week.filter { it != today }
+    var expanded by remember { mutableStateOf(false) }
+    val shown = if (expanded) earlier else earlier.take(3)
     Column(modifier = modifier.fillMaxWidth()) {
         TodayEyebrow("Timeline")
-        Spacer(Modifier.height(4.dp))
-        Text("Each day's reading, word for word", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted, maxLines = 1)
-        Spacer(Modifier.height(16.dp))
-        TimelineLine(
-            week = week.reversed(),
-            today = today,
-            has = { it in days },
-            onOpen = { date -> days[date]?.let { openAt = available.indexOf(it) } },
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Your readings from the past week. Tap a day to read it again.",
+            style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp), color = c.inkSecondary,
         )
-        // The newest earlier reading, as a line of text to tap into.
-        available.firstOrNull { it.date != today }?.let { latest ->
-            Spacer(Modifier.height(14.dp))
-            Row(
+        Spacer(Modifier.height(14.dp))
+        shown.forEachIndexed { index, date ->
+            val day = days[date]
+            TimelineRow(
+                date = date,
+                today = today,
+                day = day,
+                isFirst = index == 0,
+                isLast = index == shown.lastIndex,
+                onOpen = { day?.let { openAt = available.indexOf(it) } },
+            )
+        }
+        if (earlier.size > 3) {
+            Text(
+                if (expanded) "Show less" else "Show the whole week",
+                style = TodayCaption.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                color = c.gold,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .pressable(scaleTo = 0.99f, haptic = HapticFeedbackType.Selection) { openAt = available.indexOf(latest) }
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (latest.date == today.minusDays(1)) "Yesterday" else latest.date.format(LongDate),
-                        style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted,
-                    )
-                    Text(
-                        latest.headline.ifBlank { latest.text },
-                        style = OrbitaraRitual.copy(fontSize = 20.sp, lineHeight = 26.sp), color = c.ink, maxLines = 2,
-                    )
-                }
-                Text("Read", style = TodayCaption.copy(fontWeight = FontWeight.Medium), color = c.gold, modifier = Modifier.padding(start = 12.dp))
-            }
+                    .padding(start = 26.dp, top = 4.dp)
+                    .pressable(haptic = HapticFeedbackType.Selection) { expanded = !expanded }
+                    .padding(vertical = 8.dp),
+            )
         }
     }
 
@@ -135,68 +137,63 @@ fun OnRecordStrip(today: LocalDate, modifier: Modifier = Modifier, signName: Str
     }
 }
 
-private val StampDay = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
 private val StampMonth = DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
 private val LongDate = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.getDefault())
 
+private val RowDate = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())
+
 /**
- * Seven days on one hairline, oldest on the left. A filled dot is a day with a reading to open;
- * a hollow one is a day with none; today is the gold ring at the end.
+ * One earlier day: its date in words, that day's headline, and where the words come from. A
+ * thin line with a dot on the left joins the days, newest at the top.
  */
 @Composable
-private fun TimelineLine(week: List<LocalDate>, today: LocalDate, has: (LocalDate) -> Boolean, onOpen: (LocalDate) -> Unit) {
+private fun TimelineRow(date: LocalDate, today: LocalDate, day: TimelineDay?, isFirst: Boolean, isLast: Boolean, onOpen: () -> Unit) {
     val c = rememberTodayColors()
-    Box(Modifier.fillMaxWidth()) {
-        // The line runs through the dots, from the first day to the last.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(top = 27.dp)
-                .height(0.8.dp)
-                .background(c.hairline),
-        )
-        Row(Modifier.fillMaxWidth()) {
-            week.forEach { date ->
-                val isToday = date == today
-                val available = has(date)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .pressable(enabled = available, scaleTo = 0.94f, haptic = HapticFeedbackType.Selection) { onOpen(date) }
-                        .semantics {
-                            contentDescription = if (available) "Reading from ${date.format(LongDate)}" else "No reading for ${date.format(LongDate)}"
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        if (isToday) "TODAY" else date.format(StampDay).uppercase(),
-                        style = com.orbitara.astrology.theme.OrbitaraEyebrow.copy(fontSize = 9.sp),
-                        color = if (isToday) c.gold else c.inkMuted,
-                        maxLines = 1, softWrap = false,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
-                        when {
-                            isToday -> {
-                                Box(Modifier.size(16.dp).border(1.2.dp, c.gold, CircleShape))
-                                Box(Modifier.size(8.dp).background(c.gold, CircleShape))
-                            }
-                            available -> Box(Modifier.size(9.dp).background(c.ink, CircleShape))
-                            else -> Box(Modifier.size(9.dp).background(OrbitaraTheme.colors.canvas, CircleShape).border(1.dp, c.hairline, CircleShape))
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        date.dayOfMonth.toString(),
-                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 20.sp, lineHeight = 24.sp),
-                        color = when {
-                            isToday -> c.ink
-                            available -> c.ink
-                            else -> c.inkMuted.copy(alpha = 0.55f)
-                        },
-                    )
-                }
+    val label = when (date) {
+        today.minusDays(1) -> "Yesterday · ${date.format(RowDate)}"
+        else -> date.format(RowDate)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .pressable(enabled = day != null, scaleTo = 0.99f, haptic = HapticFeedbackType.Selection, onClick = onOpen)
+            .semantics { contentDescription = if (day != null) "Reading from ${date.format(LongDate)}" else "No reading for ${date.format(LongDate)}" },
+    ) {
+        // The rail: a line through every day, a dot on this one.
+        Box(Modifier.width(26.dp).fillMaxHeight()) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = if (isFirst) 9.dp else 0.dp, bottom = if (isLast) 0.dp else 0.dp)
+                    .width(0.8.dp)
+                    .fillMaxHeight(if (isLast) 0.12f else 1f)
+                    .background(c.hairline),
+            )
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 4.dp)
+                    .size(10.dp)
+                    .background(if (day != null) c.gold else OrbitaraTheme.colors.canvas, CircleShape)
+                    .border(1.dp, if (day != null) c.gold else c.hairline, CircleShape),
+            )
+        }
+        Column(Modifier.weight(1f).padding(bottom = 18.dp)) {
+            Text(label, style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium), color = c.inkMuted)
+            Spacer(Modifier.height(3.dp))
+            if (day != null) {
+                Text(
+                    day.headline.ifBlank { day.text },
+                    style = OrbitaraRitual.copy(fontSize = 20.sp, lineHeight = 26.sp), color = c.ink, maxLines = 2,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    if (day.seenHere) "You read this · tap to read again" else "Your sign's reading that day · tap to read",
+                    style = TodayCaption.copy(fontSize = 12.sp), color = c.gold,
+                )
+            } else {
+                Text("No reading saved for this day", style = TodayBody.copy(fontSize = 15.sp), color = c.inkMuted)
             }
         }
     }
