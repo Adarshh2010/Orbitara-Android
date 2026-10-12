@@ -121,7 +121,7 @@ fun BigThreeRevealView(
 
             // Skip Button
             Text(
-                text = "Skip to Blueprint →",
+                text = "Skip",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelTertiary,
                 fontSize = 11.5.sp,
