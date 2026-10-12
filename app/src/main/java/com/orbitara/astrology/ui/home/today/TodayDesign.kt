@@ -230,11 +230,12 @@ fun TodayPrimaryPill(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val c = rememberTodayColors()
     Box(
         modifier = modifier
-            .pressable(onClick = onClick)
+            .pressable(enabled = enabled, onClick = onClick)
             .heightIn(min = 48.dp)
             .clip(CircleShape)
             .background(c.primaryFill)

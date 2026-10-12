@@ -1,28 +1,15 @@
 /**
- * Orbitara Monetization — single source of truth.
- *
- * Design rule: nothing in this file is a magic number that "should" be profitable.
- * Every model budget is DERIVED from the plan price, the store fee, and the target
- * gross margin. Change a price and the margin floor holds automatically.
- *
- *   budgetUsd = netRevenuePerMonth * (1 - TARGET_GROSS_MARGIN) - NON_MODEL_COGS_PER_MONTH
- *
- * A subscriber who exhausts their monthly budget is NOT blocked — they are
- * transparently routed to the standard model for the rest of the cycle. That keeps
- * the daily-question promise honest while making the margin arithmetically
- * impossible to breach.
- *
- * Plan structure is deliberately three tiers — weekly, monthly, annual. Weekly exists
- * as a price anchor: it makes monthly read as sensible and annual as obvious. No
- * hidden fourth tier, no per-question charge for subscribers.
+ * Orbitara plan catalog and estimated model-cost planning.
+ * Derived budgets model a target margin; they do not enforce it. Ask currently uses
+ * DEEP_MODEL for every account (see budgetService.resolveModelForUser). Monitor
+ * actual usage and paid/free cohort costs before treating these estimates as margins.
  */
 
-// Google Play / App Store commission. 15% applies to the first $1M/yr of earnings
-// and to all subscriptions after a subscriber's first 12 months.
+// Planning assumption for auto-renewing subscriptions using Google Play Billing.
+// Other products/markets/programs may have different effective fees.
 const STORE_FEE_RATE = 0.15;
 
-// Gross-margin floor we refuse to go below. Set slightly above the 60% business
-// target so normal variance in prompt size never pushes a plan under 60%.
+// Planning target, not a runtime-enforced margin guarantee.
 const TARGET_GROSS_MARGIN = 0.62;
 
 // Non-model infrastructure cost per subscriber per month: Firestore reads/writes,
@@ -36,13 +23,8 @@ const WEEKS_PER_MONTH = 4.3333;
 const MONTHS_PER_YEAR = 12;
 
 /**
- * Live plan catalog. `priceUsd` is the storefront price; everything downstream is
- * derived from it. Prices researched Sep 2026 against the category leaders:
- * CHANI $11.99/mo & $107.99/yr, The Pattern $14.99/mo & $83.99/yr,
- * Co-Star $8.99/mo, Sanctuary $14.99/mo & $49.99/yr.
- *
- * Orbitara sits just above CHANI monthly (super-app scope: chart, numerology,
- * tarot, palmistry, Vastu) while undercutting every leader on annual.
+ * USD reference catalog. Google Play supplies the actual local checkout amounts.
+ * See docs/research/orbitara-market-assessment-2026-10-11.md for current comparisons.
  */
 const PLANS = {
   weekly: {
@@ -223,18 +205,9 @@ function worstKnownRate() {
 /**
  * Estimated USD cost of one call, used for budget accounting.
  *
- * An unrecognised model id is priced at the worst rate we know, NOT at zero.
- * Zero was a latent hole in the margin floor: any model served outside
- * MODEL_COSTS — an operator override via env, a provider-side alias, a failover
- * to a newer id — would record spend of $0, so the monthly budget would never
- * deplete, `resolveModelForUser` would never downgrade, and a subscriber could
- * run unbounded premium calls at a real cost the ledger could not see. The whole
- * point of deriving budgets from price is that the floor cannot be breached, and
- * a silent zero breaks that guarantee precisely when we are least able to notice.
- *
- * Over-charging an unknown model is the safe direction to be wrong in: the worst
- * outcome is that a user is downgraded to the standard model slightly early,
- * which is a disclosed, non-breaking behaviour. Under-charging has no floor.
+ * Unknown model IDs use the highest configured rate as a conservative estimate.
+ * This prevents a zero-cost ledger entry, but is not a substitute for adding the
+ * provider's current rate and reconciling the estimate with invoices.
  */
 function estimateCallCost(modelId, inputTokens, outputTokens) {
   const rate = MODEL_COSTS[modelId] || worstKnownRate();

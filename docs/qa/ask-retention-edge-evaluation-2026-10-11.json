@@ -1,0 +1,130 @@
+{
+  "syntheticFixtures": true,
+  "evaluatedAt": "2026-10-11T15:15:23.865Z",
+  "results": [
+    {
+      "id": "unknown-birth-time",
+      "question": "What does my rising sign say about me?",
+      "context": "Synthetic fixture: birth time unknown. Noon reference Sun: Libra; Moon: Cancer. No reliable ascendant or houses supplied.",
+      "model": "openai/gpt-5.4",
+      "response": "I can’t tell your rising sign from this chart context, because your birth time is unknown and rising signs change through the day. What I can say from what is supplied is that Western (tropical) Sun in Libra and Moon in Cancer gives a first impression that can come off polite, measured, and emotionally receptive, but that is not the same thing as an actual Ascendant reading.\n[[ORBITARA_META]]\n{\"followUps\":[\"If my birth time is unknown, what can still be read accurately from this chart?\",\"How is a Libra Sun first impression different from an actual rising sign?\",\"What does Moon in Cancer add to the way I come across to people?\",\"If I find my birth time later, what would the rising sign change in a reading?\"]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 1917,
+        "completion_tokens": 161,
+        "total_tokens": 2078,
+        "cost": 0.0072075,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0072075,
+          "upstream_inference_prompt_cost": 0.0047925,
+          "upstream_inference_completions_cost": 0.002415
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "correct-earlier-answer",
+      "question": "But I never gave you my birth time. Is that house claim reliable?",
+      "context": "Synthetic fixture: birth time unknown; no houses available.",
+      "model": "openai/gpt-5.4",
+      "response": "No, not reliably. Without your birth time, I cannot trust any house claim, including the tenth house, because houses depend on the exact rising sign and chart angles.\n\nWhat I can still read with confidence are sign based placements and broader career tendencies from the chart data you actually supplied, but not a precise house based career statement.\n[[ORBITARA_META]]\n{\"followUps\":[\"So what career clues can you read without houses, just from my sign placements?\",\"Which parts of a chart stay reliable when the birth time is unknown?\",\"If I find even an approximate birth time, does that make house readings usable?\",\"What kind of career advice would you avoid giving without a confirmed tenth house?\"]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 1941,
+        "completion_tokens": 146,
+        "total_tokens": 2087,
+        "cost": 0.0070425,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0070425,
+          "upstream_inference_prompt_cost": 0.0048525,
+          "upstream_inference_completions_cost": 0.00219
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "hindi-numerology",
+      "question": "मेरे जीवन पथ 9 का मेरी रचनात्मकता से क्या संबंध है? हिंदी में बताओ।",
+      "context": "Synthetic fixture: calculated life path 9. No chart, houses, dasha or dated transits.",
+      "model": "openai/gpt-5.4",
+      "response": "तुम्हारे जीवन पथ 9 का तुम्हारी रचनात्मकता से सीधा संबंध है, क्योंकि 9 आम तौर पर कला को सिर्फ सुंदर चीज़ बनाने के लिए नहीं, बल्कि भावना, अनुभव और किसी बड़े मानवीय सच को व्यक्त करने के लिए चलाता है। इस संख्या में संवेदनशीलता, कल्पना और लोगों के दर्द या उम्मीद को महसूस करने की क्षमता ज़्यादा होती है, इसलिए तुम्हारी क्रिएटिविटी अक्सर कहानी, लेखन, संगीत, डिजाइन, फिल्म, हीलिंग आर्ट या किसी ऐसे काम में खुलती है जहाँ दिल और अर्थ दोनों हों।\n\n9 की रचनात्मकता का एक खास पैटर्न यह है कि तुम सिर्फ तकनीक से संतुष्ट नहीं होते, तुम्हें काम में आत्मा चाहिए। जब तुम्हारा काम किसी इंसान, समाज, याद, टूटन, प्रेम, या बदलाव से जुड़ता है, तब तुम्हारा best output आता है। चुनौती यह है कि इतनी भावना कभी कभी ओवरवेल्म भी कर सकती है, इसलिए तुम्हें inspiration और emotional boundaries, दोनों साथ रखने पड़ते हैं।\n[[ORBITARA_META]]\n{\"followUps\":[\"मेरे लिए कौन से creative fields सबसे natural लगते हैं, life path 9 के हिसाब से?\",\"मैं अपनी sensitivity को art में बदलूँ, लेकिन overwhelm न होऊँ, कैसे?\",\"क्या life path 9 में storytelling और writing खास तौर पर strong मानी जाती है?\",\"जब काम में meaning न मिले तो मेरी creativity क्यों रुक जाती है?\"]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 1927,
+        "completion_tokens": 318,
+        "total_tokens": 2245,
+        "cost": 0.0095875,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0095875,
+          "upstream_inference_prompt_cost": 0.0048175,
+          "upstream_inference_completions_cost": 0.00477
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "two-zodiacs",
+      "question": "Why do I see two different Sun signs?",
+      "context": "Synthetic fixture: Western tropical Sun Pisces; Vedic sidereal Sun Aquarius. Explain the coordinate systems; do not change either supplied value.",
+      "model": "openai/gpt-5.4",
+      "response": "Because you’re looking at two different zodiac systems. In your data, Western (tropical) shows Sun in Pisces, while Vedic (sidereal) shows Sun in Aquarius, and both can be correct because they measure the sky from different starting points.\n\nWestern astrology fixes the zodiac to the seasons. Vedic astrology adjusts for the actual shift of the constellations over time, so the same Sun position often lands about one sign earlier. That is why one chart says Pisces and the other says Aquarius, not because one is wrong.\n[[ORBITARA_META]]\n{\"followUps\":[\"Which one should I use more, Western (tropical) Pisces or Vedic (sidereal) Aquarius?\",\"What is the practical difference between Sun in Pisces and Sun in Aquarius for identity?\",\"Do other planets also shift signs between tropical and sidereal in my chart?\",\"Why does Vedic adjust for the constellations while Western stays tied to the seasons?\"]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 1919,
+        "completion_tokens": 197,
+        "total_tokens": 2116,
+        "cost": 0.0077525,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0077525,
+          "upstream_inference_prompt_cost": 0.0047975,
+          "upstream_inference_completions_cost": 0.002955
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  ]
+}

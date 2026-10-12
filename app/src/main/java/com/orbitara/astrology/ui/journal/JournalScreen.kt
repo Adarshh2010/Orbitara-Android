@@ -40,6 +40,10 @@ import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import androidx.compose.ui.text.TextStyle
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.orbitara.astrology.data.JournalManager
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -71,9 +75,27 @@ fun JournalScreen(
     var showNewEntrySheet by remember { mutableStateOf(false) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
-    var entries by remember { mutableStateOf(com.orbitara.astrology.data.JournalManager.getEntries(context)) }
-    // Newest first. An edit is stored as delete-then-save, which moves it to the top of the
-    // stored list; sorting by the entry's own date keeps it where the user left it.
+    val scope = rememberCoroutineScope()
+    val revision by JournalManager.revision.collectAsState()
+    var entries by remember { mutableStateOf<List<JournalEntry>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var saving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
+    var loadError by remember { mutableStateOf(false) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(revision, reloadKey) {
+        try {
+            entries = withContext(Dispatchers.IO) { JournalManager.getEntries(context) }
+            loadError = false
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            loadError = true
+        } finally {
+            loading = false
+        }
+    }
+    // Keep edits in their original place in the journal, using the entry’s own date.
     val sortedEntries = remember(entries) { entries.sortedByDescending { it.date } }
     var newEntryText by remember { mutableStateOf("") }
     var editingEntryId by remember { mutableStateOf<String?>(null) }
@@ -85,7 +107,7 @@ fun JournalScreen(
     var isRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(isRefreshing) {
         if (isRefreshing) {
-            entries = com.orbitara.astrology.data.JournalManager.getEntries(context)
+            reloadKey += 1
             kotlinx.coroutines.delay(300)
             isRefreshing = false
         }
@@ -98,6 +120,7 @@ fun JournalScreen(
             newEntryText = ""
             editingEntryId = null
         }
+        saveError = null
         showNewEntrySheet = true
     }
 
@@ -156,7 +179,19 @@ fun JournalScreen(
                     }
                 }
 
-                if (entries.isEmpty()) {
+                if (loading) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = c.gold, modifier = Modifier.size(24.dp))
+                    }
+                } else if (loadError) {
+                    Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Your journal couldn't open", style = MaterialTheme.typography.serifHeadline, color = c.ink)
+                        Spacer(Modifier.height(12.dp))
+                        Text("Your saved words haven't been removed. Try again after unlocking your device.", style = TodayBody, color = c.inkSecondary)
+                        Spacer(Modifier.height(20.dp))
+                        TodayPrimaryPill(text = "Try again", onClick = { loading = true; reloadKey += 1 })
+                    }
+                } else if (entries.isEmpty()) {
                     JournalEmptySanctuary(
                         onStartWriting = openComposer,
                         modifier = Modifier.fillMaxSize(),
@@ -166,6 +201,15 @@ fun JournalScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 100.dp, start = 24.dp, end = 24.dp, top = 8.dp),
                     ) {
+                        item(key = "daily_writing", contentType = "writing_invitation") {
+                            Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 28.dp)) {
+                                Text("Write about your day", style = MaterialTheme.typography.serifHeadline, color = c.ink)
+                                Spacer(Modifier.height(8.dp))
+                                Text("What stayed with you today?", style = TodayBody, color = c.inkSecondary)
+                                Spacer(Modifier.height(16.dp))
+                                TodayPrimaryPill(text = "Write a little", onClick = openComposer)
+                            }
+                        }
                         items(
                             items = sortedEntries,
                             key = { it.id },
@@ -179,7 +223,9 @@ fun JournalScreen(
                                 },
                                 onAskAboutEntry = {
                                     com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value =
-                                        "Here is something I wrote in my journal: \"${entry.content}\". Help me reflect on it."
+                                        if (entry.id.startsWith("ask:")) {
+                                            "I saved this reading: \"${entry.content}\". Help me reflect on it without treating the reading as verified facts."
+                                        } else "Here is something I wrote in my journal: \"${entry.content}\". Help me reflect on it."
                                     com.orbitara.astrology.data.SubscriptionManager.autoCategory.value = "Astrology"
                                     onNavigateToAsk()
                                 }
@@ -197,7 +243,7 @@ fun JournalScreen(
         if (showNewEntrySheet) {
             @OptIn(ExperimentalMaterial3Api::class)
             ModalBottomSheet(
-                onDismissRequest = { showNewEntrySheet = false },
+                onDismissRequest = { if (!saving) showNewEntrySheet = false },
                 containerColor = palette.card,
                 dragHandle = { BottomSheetDefaults.DragHandle(color = c.hairline) },
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
@@ -207,10 +253,11 @@ fun JournalScreen(
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .imePadding()
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = 24.dp, vertical = 16.dp)
                 ) {
                     Text(
-                        text = if (editingEntryId != null) "Edit entry" else "What is on your mind?",
+                        text = if (editingEntryId != null) "Edit entry" else "Write about your day",
                         style = TextStyle(
                             fontFamily = OrbitaraSerifFamily,
                             fontWeight = FontWeight.Normal,
@@ -222,11 +269,12 @@ fun JournalScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     OutlinedTextField(
                         value = newEntryText,
+                        enabled = !saving,
                         onValueChange = { newEntryText = it },
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 150.dp, max = 320.dp),
-                        placeholder = { Text("Start writing. Anything counts.", style = TodayBody, color = c.inkMuted) },
+                        placeholder = { Text("A moment, a feeling, something you want to remember…", style = TodayBody, color = c.inkMuted) },
                         textStyle = TodayBody,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = palette.canvas,
@@ -240,40 +288,44 @@ fun JournalScreen(
                         shape = RoundedCornerShape(16.dp)
                     )
                     Spacer(modifier = Modifier.height(24.dp))
+                    if (saveError != null) {
+                        Text(saveError.orEmpty(), style = TodayCaption, color = c.inkSecondary)
+                        Spacer(Modifier.height(12.dp))
+                    }
                     TodayPrimaryPill(
-                        text = if (editingEntryId != null) "Save changes" else "Save entry",
+                        text = if (saving) "Saving…" else if (editingEntryId != null) "Save changes" else "Save entry",
                         onClick = {
-                            if (newEntryText.isNotBlank()) {
-                                val idToEdit = editingEntryId
-                                if (idToEdit != null) {
-                                    // Keep the original date so an edit does not look like a new entry.
-                                    val original = entries.firstOrNull { it.id == idToEdit }
-                                    com.orbitara.astrology.data.JournalManager.deleteEntry(context, idToEdit)
-                                    val updatedEntry = JournalEntry(
-                                        id = idToEdit,
-                                        date = original?.date ?: java.time.LocalDateTime.now(),
-                                        content = newEntryText.trim(),
-                                        mood = original?.mood ?: CosmicMood.REFLECTIVE,
-                                        astrologicalContext = original?.astrologicalContext ?: ""
-                                    )
-                                    com.orbitara.astrology.data.JournalManager.saveEntry(context, updatedEntry)
-                                } else {
-                                    val newEntry = JournalEntry(
-                                        content = newEntryText.trim(),
-                                        mood = CosmicMood.REFLECTIVE,
-                                        astrologicalContext = ""
-                                    )
-                                    com.orbitara.astrology.data.JournalManager.saveEntry(context, newEntry)
-                                    com.orbitara.astrology.data.AnalyticsManager.logJournalEntry(newEntry.mood.name)
+                            if (newEntryText.isNotBlank() && !saving) {
+                                saving = true
+                                saveError = null
+                                val original = entries.firstOrNull { it.id == editingEntryId }
+                                val entry = JournalEntry(
+                                    id = original?.id ?: java.util.UUID.randomUUID().toString(),
+                                    date = original?.date ?: LocalDateTime.now(),
+                                    content = newEntryText.trim(),
+                                    mood = original?.mood ?: CosmicMood.REFLECTIVE,
+                                    astrologicalContext = original?.astrologicalContext.orEmpty(),
+                                )
+                                scope.launch {
+                                    try {
+                                        withContext(Dispatchers.IO) { JournalManager.saveEntry(context, entry) }
+                                        haptic.play(HapticFeedbackType.Success)
+                                        if (original == null) com.orbitara.astrology.data.AnalyticsManager.logJournalEntry(entry.mood.name)
+                                        newEntryText = ""
+                                        editingEntryId = null
+                                        showNewEntrySheet = false
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        saveError = "Couldn't save your entry. Your words are still here. Please try again."
+                                    } finally {
+                                        saving = false
+                                    }
                                 }
-                                haptic.play(HapticFeedbackType.Success)
-                                entries = com.orbitara.astrology.data.JournalManager.getEntries(context)
-                                newEntryText = ""
-                                editingEntryId = null
-                                showNewEntrySheet = false
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !saving && newEntryText.isNotBlank(),
                     )
                     Spacer(modifier = Modifier.height(24.dp))
                 }
@@ -289,9 +341,16 @@ fun JournalScreen(
                 isDestructive = true,
                 onConfirm = {
                     haptic.play(HapticFeedbackType.Medium)
-                    com.orbitara.astrology.data.JournalManager.deleteEntry(context, targetToDelete.id)
-                    entries = com.orbitara.astrology.data.JournalManager.getEntries(context)
                     entryToDelete = null
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { JournalManager.deleteEntry(context, targetToDelete.id) }
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            android.widget.Toast.makeText(context, "Couldn't delete the entry. Please try again.", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
                 },
                 onDismissRequest = { entryToDelete = null }
             )
@@ -306,6 +365,7 @@ fun JournalScreen(
                         title = "Edit",
                         icon = OrbitaraIcons.Edit,
                         onClick = {
+                            saveError = null
                             newEntryText = actionTarget.content
                             editingEntryId = actionTarget.id
                             showNewEntrySheet = true
@@ -378,6 +438,10 @@ private fun JournalCard(
 
         Spacer(modifier = Modifier.height(4.dp))
 
+        if (entry.astrologicalContext.isNotBlank()) {
+            Text(entry.astrologicalContext, style = TodayCaption, color = c.inkSecondary)
+            Spacer(Modifier.height(12.dp))
+        }
         Text(
             text = entry.content,
             style = TodayBody,
@@ -405,21 +469,6 @@ private fun JournalEmptySanctuary(
     modifier: Modifier = Modifier,
 ) {
     val c = rememberTodayColors()
-    val moonSky = remember { runCatching { com.orbitara.astrology.data.LocalMoon.at(0.0, 0.0) }.getOrNull() }
-    val moonPrompt = remember(moonSky) {
-        if (moonSky != null) {
-            val phase = moonSky.phaseName
-            val question = when {
-                moonSky.illuminatedPercent >= 94 -> "what are you ready to finish or let go of?"
-                moonSky.illuminatedPercent <= 6 -> "what intention are you setting for this month?"
-                moonSky.isWaxing -> "what are you ready to build, begin, or say yes to?"
-                else -> "what are you clearing out, resting from, or reviewing?"
-            }
-            "$phase: $question"
-        } else {
-            "Write a few lines about your day, what went well, or what is on your mind."
-        }
-    }
 
     Box(
         modifier = modifier
@@ -431,10 +480,10 @@ private fun JournalEmptySanctuary(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
         ) {
             Text(
-                text = "Nothing written yet",
+                text = "Write about your day",
                 style = TextStyle(
                     fontFamily = OrbitaraSerifFamily,
                     fontWeight = FontWeight.Normal,
@@ -448,20 +497,19 @@ private fun JournalEmptySanctuary(
             Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = moonPrompt,
+                text = "What stayed with you today?",
                 style = TodayBody.copy(
                     fontSize = 16.sp,
                     lineHeight = 24.sp,
                     textAlign = TextAlign.Center,
-                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                 ),
-                color = c.gold,
+                color = c.inkSecondary,
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "A sentence is enough to anchor your thoughts.",
+                text = "A good moment. A hard one. A thought worth keeping.",
                 style = TodayCaption.copy(textAlign = TextAlign.Center),
                 color = c.inkSecondary,
             )
@@ -469,7 +517,7 @@ private fun JournalEmptySanctuary(
             Spacer(modifier = Modifier.height(28.dp))
 
             TodayPrimaryPill(
-                text = "Start writing",
+                text = "Write a little",
                 onClick = onStartWriting,
             )
         }

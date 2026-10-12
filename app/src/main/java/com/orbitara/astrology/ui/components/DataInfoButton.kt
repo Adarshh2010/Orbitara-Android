@@ -131,9 +131,9 @@ object DataInfos {
         title = "Your birth chart",
         body = "Cast for the exact minute and place of your birth, with the time zone that " +
             "applied on that date, from astronomical ephemeris data in the Lahiri sidereal " +
-            "frame used by India's national calendar. Planetary signs are reliable for any " +
-            "birth time; your ascendant and houses need an accurate one, and a chart cast " +
-            "without it is clearly labelled. The wheel and your big three use Western " +
+            "frame used by India's national calendar. Without a birth time, positions use a noon " +
+            "reference: the Moon and placements near a sign boundary may differ. Your ascendant " +
+            "and houses require an accurate birth time. The wheel and your big three use Western " +
             "(tropical) signs, tied to the seasons. The Vedic (sidereal) kundali measures " +
             "against the stars, which have drifted about 24° from the seasons over the " +
             "centuries (the ayanamsa), so a Vedic sign is often one sign earlier: a Pisces " +
@@ -164,7 +164,8 @@ object DataInfos {
         body = "Built from the classical relationships between your two signs, their elements " +
             "and their modalities, scored across four separate dimensions. The same pair always " +
             "gets the same result, and names play no part. The full compatibility report goes " +
-            "planet by planet.",
+            "planet by planet. The score is an interpretation within astrology, not a measured " +
+            "probability that a relationship will succeed.",
     )
 
     /** data/reports/Year2027Facts, YearReportBuilder. */

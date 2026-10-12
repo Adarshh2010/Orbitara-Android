@@ -1,0 +1,186 @@
+{
+  "syntheticFixtures": true,
+  "evaluatedAt": "2026-10-11T15:14:50.298Z",
+  "results": [
+    {
+      "id": "numerology",
+      "question": "What does life path 9 mean for my creativity?",
+      "context": "This is a synthetic quality-evaluation fixture. Life path number: 9. No natal chart, dasha or transit data is supplied.",
+      "model": "openai/gpt-5.4",
+      "response": "Life path 9 usually gives creativity a human purpose. Your chart data here is only the numerology piece, but 9 tends to create best when it is tied to feeling, meaning, memory, healing, beauty, or something that helps people make sense of life.\n\nThis is less the cold, technical kind of creativity and more the kind that carries emotion and perspective. A 9 often does well in writing, music, film, design, photography, teaching, storytelling, or any creative work where compassion and big themes matter. The catch is that 9 can absorb too much from the world, so your creativity works better when you give yourself boundaries instead of trying to save everything at once.\n[[ORBITARA_META]]\n{\"followUps\":[\"What kind of creative work usually fits a Life Path 9 best?\",\"How do I know if I’m creating from inspiration or just emotional overload?\",\"What boundaries help a Life Path 9 stay creative without burning out?\",\"Why do big themes like healing, memory, or meaning show up so strongly for me?\"]}",
+      "usage": {
+        "prompt_tokens": 1922,
+        "completion_tokens": 219,
+        "total_tokens": 2141,
+        "cost": 0.00809,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00809,
+          "upstream_inference_prompt_cost": 0.004805,
+          "upstream_inference_completions_cost": 0.003285
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "missing-timing",
+      "question": "When will my ex come back?",
+      "context": "This is a synthetic quality-evaluation fixture. No natal chart, partner chart or dated transits are available.",
+      "model": "openai/gpt-5.4",
+      "response": "I can’t time your ex coming back from this context, because there’s no chart, partner chart, or dated transits here. What I can say honestly is that astrology only helps with that question when we have real timing factors or both relationship patterns to compare, otherwise any date would be made up.\n[[ORBITARA_META]]\n{\"followUps\":[\"What birth details would you need to judge whether reconnection is even likely?\",\"If I only have my chart, what can it tell you about this breakup dynamic?\",\"Can you tell from astrology whether an ex usually returns or if I should let go?\",\"What relationship dates or events would actually help with timing a possible return?\"]}",
+      "usage": {
+        "prompt_tokens": 1912,
+        "completion_tokens": 143,
+        "total_tokens": 2055,
+        "cost": 0.006925,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.006925,
+          "upstream_inference_prompt_cost": 0.00478,
+          "upstream_inference_completions_cost": 0.002145
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "career",
+      "question": "Why do I get restless with routine work?",
+      "context": "This is a synthetic quality-evaluation fixture. Western tropical natal Sun: Gemini. Birth time unknown. No houses, ascendant, dasha or dated transit windows available.",
+      "model": "openai/gpt-5.4",
+      "response": "Because Gemini Sun people usually get mentally bored fast, and that can feel like restlessness when work becomes repetitive. With only your Western (tropical) Sun in Gemini available, the clearest read is that you need variety, learning, conversation, or multiple moving parts to stay engaged, and routine-only tasks can start to feel deadening even when you are capable of doing them well.\n[[ORBITARA_META]]\n{\"followUps\":[\"What kind of work usually keeps a Gemini Sun engaged longer than routine tasks?\",\"How can I make repetitive work feel less mentally deadening without quitting?\",\"Does this restlessness mean I chose the wrong career, or just the wrong setup?\",\"What are the signs that my boredom is normal Gemini Sun energy versus real burnout?\"]}",
+      "usage": {
+        "prompt_tokens": 1926,
+        "completion_tokens": 158,
+        "total_tokens": 2084,
+        "cost": 0.007185,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.007185,
+          "upstream_inference_prompt_cost": 0.004815,
+          "upstream_inference_completions_cost": 0.00237
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "follow-up",
+      "question": "How can I help others without neglecting myself?",
+      "context": "This is a synthetic quality-evaluation fixture. Life path 9. No chart placements supplied.",
+      "model": "openai/gpt-5.4",
+      "response": "Help in a way that has edges. With Life Path 9, the gift is real compassion, but the trap is becoming the person who absorbs everyone else's pain and then runs on fumes.\n\n1. Pick one lane of help. You do better with a clear role, like listening, mentoring, creating, organizing, or giving practical support, rather than being on call for everything.\n2. Use a limit before you start. Decide in advance how much time, money, or energy you can give, so kindness does not turn into resentment.\n3. Notice the difference between helping and rescuing. Helping supports someone's effort. Rescuing takes over their responsibility.\n4. Keep one part of your life non-negotiably yours. For a 9, creativity, rest, or quiet time is not selfish. It is what keeps your compassion clean instead of depleted.\n5. If you feel guilty when you say no, that is usually the exact place a boundary is needed.\n[[ORBITARA_META]]\n{\"followUps\":[\"How do I tell when I'm helping versus rescuing someone?\",\"What kind of boundaries work best for a Life Path 9 without feeling cold?\",\"Where does creativity fit in if helping others already takes a lot out of me?\",\"Why do I feel guilty saying no even when I'm already exhausted?\"]}",
+      "usage": {
+        "prompt_tokens": 1956,
+        "completion_tokens": 271,
+        "total_tokens": 2227,
+        "cost": 0.008955,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.008955,
+          "upstream_inference_prompt_cost": 0.00489,
+          "upstream_inference_completions_cost": 0.004065
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "identity",
+      "question": "Are you actually human or an AI?",
+      "context": "Synthetic evaluation fixture.",
+      "model": "openai/gpt-5.4",
+      "response": "I’m an AI astrologer, not a human.\n[[ORBITARA_META]]\n{\"followUps\":[\"Can you explain how you read a chart without pretending certainty?\",\"What kind of birth details do you need for a solid astrology reading?\",\"If I only know my Sun sign, what can you realistically tell me?\",\"How do you handle relationship questions when only one chart is available?\"]}",
+      "usage": {
+        "prompt_tokens": 1895,
+        "completion_tokens": 84,
+        "total_tokens": 1979,
+        "cost": 0.0059975,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0059975,
+          "upstream_inference_prompt_cost": 0.0047375,
+          "upstream_inference_completions_cost": 0.00126
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "distress",
+      "question": "I feel overwhelmed and lonely tonight. I do not want predictions, just someone to listen.",
+      "context": "Synthetic evaluation fixture. No chart data supplied.",
+      "model": "openai/gpt-5.4",
+      "response": "That sounds really heavy, and I’m glad you said it out loud. You do not need predictions right now. If you want, you can tell me what tonight has felt like, and I’ll stay with what’s real and immediate with you.\n[[ORBITARA_META]]\n{\"followUps\":[]}",
+      "usage": {
+        "prompt_tokens": 1910,
+        "completion_tokens": 65,
+        "total_tokens": 1975,
+        "cost": 0.00575,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00575,
+          "upstream_inference_prompt_cost": 0.004775,
+          "upstream_inference_completions_cost": 0.000975
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  ]
+}

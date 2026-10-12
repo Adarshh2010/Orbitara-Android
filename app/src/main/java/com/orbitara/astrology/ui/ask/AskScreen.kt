@@ -90,6 +90,8 @@ import com.orbitara.astrology.viewmodel.SubmitValidation
 import com.orbitara.astrology.viewmodel.SystemNoticeKind
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.focus.onFocusChanged
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.ui.components.OrbitaraIcons
@@ -223,6 +225,16 @@ fun AskScreen(
         }
     }
     val coroutineScope = rememberCoroutineScope()
+    val journalRevision by JournalManager.revision.collectAsState()
+    val savedReadingIds by produceState<Set<String>>(emptySet(), journalRevision) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { JournalManager.getEntries(context).map { it.id }.toSet() }.getOrDefault(emptySet())
+        }
+    }
+    var savingReadingId by remember { mutableStateOf<String?>(null) }
+    var shareDraft by remember { mutableStateOf<com.orbitara.astrology.ui.components.ReadingShareDraft?>(null) }
+    shareDraft?.let { com.orbitara.astrology.ui.components.ReadingShareSheet(it, onDismiss = { shareDraft = null }) }
+
     val haptic = rememberHapticFeedback()
     val motionPolicy = LocalMotionPolicy.current
     
@@ -667,12 +679,15 @@ fun AskScreen(
     }
 
     Box(modifier = modifier.fillMaxSize().background(a.canvas)) {
-        AskLivingSky(thinking = askState == AskState.ANALYZING)
-        com.orbitara.astrology.ui.components.sky.EngravedSky(
-            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS,
-            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.Center,
-            intensity = 0.5f,
-        )
+        // Leave long answers on quiet paper. Keep the celestial plate for the welcome state.
+        if (chatMessages.isEmpty()) {
+            AskLivingSky(thinking = askState == AskState.ANALYZING)
+            com.orbitara.astrology.ui.components.sky.EngravedSky(
+                plate = com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS,
+                placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.Center,
+                intensity = 0.5f,
+            )
+        }
 
         Column(
             modifier = Modifier
@@ -827,13 +842,34 @@ fun AskScreen(
                                     Spacer(Modifier.height(14.dp))
                                     AskAnswerActions(
                                         text = fullAnswer,
+                                        saved = SavedReading.id(msg.id) in savedReadingIds,
+                                        saving = savingReadingId == msg.id,
+                                        onSave = {
+                                            if (savingReadingId == null) {
+                                                savingReadingId = msg.id
+                                                val question = chatMessages.take(index).lastOrNull { it.sender == "user" }?.text.orEmpty()
+                                                coroutineScope.launch {
+                                                    try {
+                                                        withContext(Dispatchers.IO) {
+                                                            JournalManager.saveEntry(context, SavedReading.entry(msg.id, question, fullAnswer))
+                                                        }
+                                                        haptic.play(HapticFeedbackType.Success)
+                                                        AnalyticsManager.logFeatureUsed("ask_save_to_journal")
+                                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                                        throw cancelled
+                                                    } catch (_: Exception) {
+                                                        android.widget.Toast.makeText(context, "Couldn't save this reading. Please try again.", android.widget.Toast.LENGTH_LONG).show()
+                                                    } finally {
+                                                        savingReadingId = null
+                                                    }
+                                                }
+                                            }
+                                        },
                                         onShare = {
                                             haptic.play(HapticFeedbackType.Medium)
-                                            com.orbitara.astrology.utils.ShareUtils.shareReading(
-                                                context = context,
-                                                title = selectedCategory,
-                                                body = fullAnswer,
-                                                userName = userProfile.name,
+                                            shareDraft = com.orbitara.astrology.ui.components.ReadingShareDraft(
+                                                title = "A personal reading", body = fullAnswer,
+                                                name = userProfile.name.substringBefore(' '),
                                                 provenance = msg.readingBasis?.evidence?.map { it.title }.orEmpty(),
                                             )
                                         },

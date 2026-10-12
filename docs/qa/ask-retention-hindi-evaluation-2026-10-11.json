@@ -1,0 +1,37 @@
+{
+  "syntheticFixtures": true,
+  "evaluatedAt": "2026-10-11T15:18:10.017Z",
+  "results": [
+    {
+      "id": "hindi-numerology",
+      "question": "मेरे जीवन पथ 9 का मेरी रचनात्मकता से क्या संबंध है? हिंदी में बताओ।",
+      "context": "Synthetic fixture: calculated life path 9. No chart, houses, dasha or dated transits.",
+      "model": "openai/gpt-5.4",
+      "response": "जीवन पथ 9 में आपकी रचनात्मकता अक्सर सिर्फ सुंदर चीज़ बनाने के लिए नहीं, बल्कि किसी भावना, सच या मानवीय अनुभव को छूने के लिए काम करती है। 9 का संबंध सहानुभूति, व्यापक नज़र और अर्थ से माना जाता है, इसलिए आप ऐसी अभिव्यक्ति की तरफ जा सकते हैं जिसमें कहानी, healing, सामाजिक संवेदना या गहरी भावना हो। मुश्किल हिस्सा यह है कि आप कभी-कभी सबका दर्द उठाकर अपनी आवाज़ धुंधली कर सकते हैं, इसलिए आपकी रचनात्मकता सबसे अच्छी तब चलती है जब सहानुभूति के साथ साफ सीमाएँ भी हों।\n[[ORBITARA_META]]\n{\"followUps\":[\"मेरी रचनात्मकता किस तरह की अभिव्यक्ति में सबसे स्वाभाविक लग सकती है?\",\"मैं सहानुभूति रखते हुए अपनी रचनात्मक सीमाएँ कैसे साफ रखूँ?\",\"क्या जीवन पथ 9 में कहानी कहना और healing वाला काम खास तौर पर मजबूत होता है?\",\"सबका दर्द उठाने की आदत मेरी अपनी रचनात्मक आवाज़ को कैसे धुंधला करती है?\"]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 2135,
+        "completion_tokens": 245,
+        "total_tokens": 2380,
+        "cost": 0.0049805,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1792,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0049805,
+          "upstream_inference_prompt_cost": 0.0013055,
+          "upstream_inference_completions_cost": 0.003675
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  ]
+}

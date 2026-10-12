@@ -33,6 +33,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -658,10 +661,14 @@ internal fun AskAnswerBeat(
 
 // ───────────────────────────────────────────────────────────────────────────── actions
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AskAnswerActions(
     text: String,
     onShare: () -> Unit,
+    saved: Boolean,
+    saving: Boolean,
+    onSave: () -> Unit,
     listen: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -674,11 +681,17 @@ internal fun AskAnswerActions(
             copied = false
         }
     }
-    Row(
+    FlowRow(
         modifier = modifier.padding(start = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        ActionChip(
+            label = if (saved) "Saved to Journal" else if (saving) "Saving…" else "Save",
+            icon = { Icon(OrbitaraIcons.Book, null, tint = a.gold, modifier = Modifier.size(15.dp)) },
+            onClick = onSave,
+            enabled = !saved && !saving,
+        )
         ActionChip(label = "Share card", icon = { Icon(OrbitaraIcons.Share, null, tint = a.gold, modifier = Modifier.size(15.dp)) }, onClick = onShare)
         ActionChip(
             label = if (copied) "Copied" else "Copy",
@@ -694,13 +707,14 @@ internal fun AskAnswerActions(
 }
 
 @Composable
-private fun ActionChip(label: String, icon: @Composable () -> Unit, onClick: () -> Unit) {
+private fun ActionChip(label: String, icon: @Composable () -> Unit, onClick: () -> Unit, enabled: Boolean = true) {
     val a = rememberAskPalette()
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .border(0.8.dp, a.hairline, RoundedCornerShape(50))
-            .pressable(haptic = HapticFeedbackType.Light, onClick = onClick)
+            .pressable(haptic = HapticFeedbackType.Light, enabled = enabled, onClick = onClick)
+            .heightIn(min = 48.dp)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

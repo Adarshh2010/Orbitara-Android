@@ -276,15 +276,16 @@ fun MainNavigation() {
                             com.orbitara.astrology.data.DeepLinkRouter.pendingTab.value = com.orbitara.astrology.data.DeepLinkTab.Ask
                         },
                         onSaveToJournal = { thoughtText ->
-                            com.orbitara.astrology.data.JournalManager.saveEntry(
+                            val saved = runCatching { com.orbitara.astrology.data.JournalManager.saveEntry(
                                 context = context,
                                 entry = com.orbitara.astrology.ui.journal.JournalEntry(
                                     content = "ORBA reflection: $thoughtText",
                                     mood = com.orbitara.astrology.ui.journal.CosmicMood.REFLECTIVE,
                                     astrologicalContext = "A moment of reflection in Orba."
                                 )
-                            )
-                            backStack.removeLastOrNull()
+                            ) }.isSuccess
+                            if (saved) backStack.removeLastOrNull()
+                            else android.widget.Toast.makeText(context, "Couldn't save your reflection. Please try again.", android.widget.Toast.LENGTH_LONG).show()
                         },
                     )
                 }

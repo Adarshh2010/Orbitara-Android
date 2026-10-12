@@ -177,6 +177,12 @@ object ShareUtils {
      *   astrology app's share is an unverifiable quotation, and a card that names the
      *   placement behind the words carries its own evidence (BRAND.md §8).
      */
+    /** Shares a copy so the preview bitmap remains valid until its sheet is disposed. */
+    fun sharePreparedReading(context: Context, bitmap: Bitmap, title: String) =
+        renderAndShare(context, CARD_READING, title, "Share your reading") {
+            checkNotNull(bitmap.copy(Bitmap.Config.ARGB_8888, false))
+        }
+
     @Suppress("UNUSED_PARAMETER")
     fun shareReading(
         context: Context,
@@ -693,7 +699,9 @@ object ShareUtils {
                 android.widget.Toast.makeText(context, "Couldn't prepare the card. Please try again.", android.widget.Toast.LENGTH_SHORT).show()
                 return@launch
             }
-            runCatching { shareFile(context, file, cardType, title, chooserTitle) }
+            runCatching { shareFile(context, file, cardType, title, chooserTitle) }.onFailure {
+                android.widget.Toast.makeText(context, "Couldn't open sharing. Please try again.", android.widget.Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -705,8 +713,10 @@ object ShareUtils {
      */
     private fun writeCard(context: Context, bitmap: Bitmap, cardType: String): File {
         val dir = File(context.cacheDir, "images").apply { mkdirs() }
-        dir.listFiles()?.filter { it.name.startsWith("card_") }?.forEach { it.delete() }
-        val file = File(dir, "card_${cardType}_${System.currentTimeMillis()}.png")
+        // A receiving app may read later. Never delete a previous share while it is in use.
+        val expiresBefore = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        dir.listFiles()?.filter { it.name.startsWith("card_") && it.lastModified() < expiresBefore }?.forEach { it.delete() }
+        val file = File(dir, "card_${cardType}_${java.util.UUID.randomUUID()}.png")
         FileOutputStream(file).use { stream ->
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream))
         }

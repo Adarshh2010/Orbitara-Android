@@ -2,17 +2,10 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const pricing = require('../pricing');
 
 /**
- * Monthly model-spend ledger.
- *
- * This is the mechanism that makes the Pro daily-question promise safe to advertise. Every model
- * call records its estimated cost against the subscriber's billing month. Once the
- * plan's derived budget is exhausted the caller is routed to the standard model for
- * the remainder of the cycle — the subscriber keeps asking questions, the margin
- * floor from `pricing.js` cannot be breached, and no one is ever told "no".
- *
- * Spend is advisory, not transactional: an accounting write that loses a race is
- * worth far less than a reading that fails. Reads fail open to the premium model
- * for the same reason.
+ * Estimated monthly model-spend ledger. Provider token counts are preferred by callers.
+ * Ask deliberately uses DEEP_MODEL for free and Pro; wallet/daily limits bound usage.
+ * The derived budgets in pricing.js are planning thresholds, not enforced margin floors.
+ * Accounting failures must not turn a delivered reading into an error.
  */
 
 function billingMonthId(now = new Date()) {
@@ -69,20 +62,6 @@ async function claimWelcomeReading(uid) {
   }
 }
 
-/**
- * Decides which model this call should use.
- *
- * Free users get the standard model, except for their first few readings when
- * `welcomeEligible` is set — see `claimWelcomeReading`. Subscribers get the premium
- * model until their plan's derived budget is spent, then the standard model. Returns
- * the model id plus the reason, so the route can surface an honest `modelTier` to the
- * client.
- *
- * `welcomeEligible` defaults to false so that only routes which explicitly opt in
- * (the interactive reading paths) can spend the allowance. Background work such as
- * the scheduled horoscope generator must never burn a user's first impression on a
- * reading they did not ask for and may never open.
- */
 /**
  * The Ask model. Quality first (product decision, Sep 2026): every question is answered by
  * DEEP_MODEL, for free and Pro alike. Free usage is still bounded by the question wallet and

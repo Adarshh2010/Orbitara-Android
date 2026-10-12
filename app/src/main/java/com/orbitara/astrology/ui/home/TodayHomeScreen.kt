@@ -113,6 +113,8 @@ fun HomeScreen(
     val motion = LocalMotionPreferences.current
     val streak by StreakManager.streakState.collectAsState()
     var showRoadmap by remember { mutableStateOf(false) }
+    var shareDraft by remember { mutableStateOf<com.orbitara.astrology.ui.components.ReadingShareDraft?>(null) }
+    shareDraft?.let { com.orbitara.astrology.ui.components.ReadingShareSheet(it, onDismiss = { shareDraft = null }) }
     val dateKey = rememberTodayKey()
     val today = remember(dateKey) { LocalDate.now() }
 
@@ -125,18 +127,15 @@ fun HomeScreen(
             com.orbitara.astrology.notifications.CosmicEventNotificationScheduler.scheduleAllEventNotifications(context)
         }
     }
-    LaunchedEffect(Unit) {
-        StreakManager.initialize(context)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val manager = com.orbitara.astrology.notifications.NotificationPermissionManager
-            if (manager.getPermissionState(context) ==
-                com.orbitara.astrology.notifications.PermissionState.NOT_YET_REQUESTED
-            ) {
-                manager.markPermissionRequested(context)
-                permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
+    var showReminderInvite by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !com.orbitara.astrology.notifications.NotificationPermissionManager.hasShownExplanation(context) &&
+                com.orbitara.astrology.notifications.NotificationPermissionManager.getPermissionState(context) ==
+                    com.orbitara.astrology.notifications.PermissionState.NOT_YET_REQUESTED
+        )
     }
+    LaunchedEffect(Unit) { StreakManager.initialize(context) }
 
     // ── Today's reading ──
     // Starts from the local cache, so a returning user sees today's reading on the first frame.
@@ -326,13 +325,10 @@ fun HomeScreen(
                             reading = reading,
                             onShare = {
                                 reading?.let { r ->
-                                    com.orbitara.astrology.utils.ShareUtils.shareReading(
-                                        context = context,
-                                        title = r.headline.ifBlank { "${sign.name} today" },
-                                        body = r.text,
-                                        userName = userProfile.name,
+                                    shareDraft = com.orbitara.astrology.ui.components.ReadingShareDraft(
+                                        title = r.headline.ifBlank { "${sign.name} today" }, body = r.text,
+                                        name = userProfile.name.substringBefore(' '),
                                         provenance = listOfNotNull(r.why.takeIf { it.isNotBlank() }),
-                                        avatarId = userProfile.avatarId,
                                     )
                                 }
                             },
@@ -356,6 +352,30 @@ fun HomeScreen(
                             dayOfYear = today.dayOfYear,
                             goal = userProfile.coreFocus,
                         )
+                    }
+                    if (showReminderInvite && reading != null) {
+                        SectionBreak()
+                        Text("Your reading, once a day.", style = TodayBody, color = colors.ink)
+                        Spacer(Modifier.height(8.dp))
+                        Text("A reminder for tomorrow. You can change this in Profile.",
+                            style = com.orbitara.astrology.ui.home.today.TodayCaption, color = colors.inkSecondary)
+                        Spacer(Modifier.height(16.dp))
+                        com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
+                            text = "Remind me",
+                            onClick = {
+                                showReminderInvite = false
+                                val manager = com.orbitara.astrology.notifications.NotificationPermissionManager
+                                manager.markExplanationShown(context)
+                                com.orbitara.astrology.notifications.NotificationPreferenceManager.setFrequencyMode(
+                                    context, com.orbitara.astrology.notifications.NotificationFrequencyMode.MINIMAL)
+                                manager.markPermissionRequested(context)
+                                permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            },
+                        )
+                        androidx.compose.material3.TextButton(onClick = {
+                            showReminderInvite = false
+                            com.orbitara.astrology.notifications.NotificationPermissionManager.markExplanationShown(context)
+                        }) { Text("Not now", color = colors.inkSecondary) }
                     }
                 }
                 // Clearance for the floating tab bar.

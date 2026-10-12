@@ -163,12 +163,8 @@ fun ChartPrintStudioSheet(
     val birthDate = remember(userProfile) { ChartPrintRenderer.formatBirthDate(userProfile) }
     val canOrder = birthDate != null
 
-    // An unknown birth time does not block the sale — the Sun, Moon and every other
-    // placement on the sheet are exact regardless, because the planets do not move far
-    // in twelve hours. The ascendant does: it crosses all twelve signs in a day, so a
-    // noon cast is right for roughly two hours out of twenty-four. The buyer is told
-    // before paying, and the poster itself carries the same note, so nobody frames an
-    // approximate rising sign believing it exact.
+    // A noon reference is useful, but neither the Moon nor a sign-boundary placement
+    // is certain without a birth time. Disclose this before purchase and on the PDF.
     val hasExactBirthTime = remember(userProfile) { !userProfile.hasUnknownBirthTime() }
 
     val spec = remember(
@@ -353,7 +349,7 @@ fun ChartPrintStudioSheet(
                     Spacer(modifier = Modifier.height(CosmicSpacing.Medium.dp))
                     StudioNotice(
                         "Add your full birth date in your profile to download your chart. " +
-                            "We only render charts we can calculate exactly."
+                            "Your date is needed to calculate the chart."
                     )
                 } else if (!hasExactBirthTime) {
                     // Shown before the unlock, not after: someone paying for a framed
@@ -362,8 +358,8 @@ fun ChartPrintStudioSheet(
                     Spacer(modifier = Modifier.height(CosmicSpacing.Medium.dp))
                     StudioNotice(
                         "No birth time is recorded, so your chart is cast for noon. " +
-                            "Your sun, moon and planetary placements are exact; the " +
-                            "rising sign is approximate, and the poster is marked as such."
+                            "The Moon and placements near a sign boundary may differ at your actual birth time. " +
+                            "Rising and houses are not known; the poster is labelled as a noon reference."
                     )
                 }
 

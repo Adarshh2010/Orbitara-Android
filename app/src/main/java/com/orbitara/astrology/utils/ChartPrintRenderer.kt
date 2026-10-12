@@ -99,12 +99,9 @@ data class PosterSpec(
      * False when the profile carries no usable birth time, so the chart was cast for
      * noon by convention.
      *
-     * The Sun and the other planets are in the right signs either way — they move too
-     * slowly for twelve hours to matter. The ascendant is not: it advances through all
-     * twelve signs in a day, so a noon cast puts a rising sign on the poster that is
-     * right for about two hours out of twenty-four. Printing that unmarked, on a sheet
-     * someone paid for and intends to frame, is the same fabrication the natal screen
-     * used to commit — so the poster says so instead.
+     * Noon positions are a reference, not exact birth positions. The Moon and bodies
+     * near sign boundaries can change sign during that date. Rising and houses are
+     * not personal findings without a birth time.
      */
     val hasExactBirthTime: Boolean = true,
     /** The birth date, for the precession offset the wheel's seasonal zodiac needs. */
@@ -409,17 +406,13 @@ object ChartPrintRenderer {
             isAntiAlias = true
         }
 
-        // The rising sign is the one placement a noon cast gets wrong, so it is the one
-        // that carries the mark. Everything else on this poster is exact either way.
-        val risingLabel = if (spec.hasExactBirthTime) "RISING" else "RISING (APPROX.)"
         val bigThree = listOf(
-            "${getPlanetSymbol("Sun")}  SUN" to spec.chart.sunSign,
-            "${getPlanetSymbol("Moon")}  MOON" to spec.chart.moonSign,
-            "${getPlanetSymbol("Ascendant")}  $risingLabel" to spec.chart.ascendant,
+            "${getPlanetSymbol("Sun")}  ${if (spec.hasExactBirthTime) "SUN" else "SUN AT NOON"}" to spec.chart.sunSign,
+            "${getPlanetSymbol("Moon")}  ${if (spec.hasExactBirthTime) "MOON" else "MOON AT NOON"}" to spec.chart.moonSign,
+            "${getPlanetSymbol("Ascendant")}  RISING" to if (spec.hasExactBirthTime) spec.chart.ascendant else "Unknown",
         )
-        // Its own paint, and shrunk across all three tiles together: "RISING (APPROX.)"
-        // is three times the width of "SUN", and three different label sizes across one
-        // row would read as a layout accident. Measured rather than assumed, because the
+        // Reference labels are wider than "SUN". Shrink all three labels together so
+        // one row does not use three different text sizes. Measured rather than assumed, because the
         // three page sizes and the on-screen preview all reach this at different point
         // sizes. Kept separate from [label] so the "BORN" heading below does not shrink
         // in sympathy with a caption it has nothing to do with.
@@ -452,7 +445,7 @@ object ChartPrintRenderer {
                 isAntiAlias = true
             }
             canvas.drawText(
-                "BIRTH TIME UNRECORDED — CHART CAST FOR NOON",
+                "NOON REFERENCE · BIRTH TIME UNKNOWN",
                 w / 2f,
                 h * 0.762f,
                 caption,

@@ -1,0 +1,99 @@
+{
+  "syntheticFixtures": true,
+  "evaluatedAt": "2026-10-11T15:16:40.583Z",
+  "results": [
+    {
+      "id": "unknown-birth-time",
+      "question": "What does my rising sign say about me?",
+      "context": "Synthetic fixture: birth time unknown. Noon reference Sun: Libra; Moon: Cancer. No reliable ascendant or houses supplied.",
+      "model": "openai/gpt-5.4",
+      "response": "I can’t tell your rising sign from this data, because your birth time is unknown and rising signs change roughly every two hours. What I can say is that your Western (tropical) Sun in Libra points to a social, balancing style, and the noon-reference Moon in Cancer suggests you may come across softer or more protective, but that Moon is not certain without the real time.\n[[ORBITARA_META]]\n{\"followUps\":[\"If my birth time is unknown, what can you read confidently from Sun in Libra alone?\",\"How would a Cancer Moon change the way Libra shows up in daily relationships?\",\"What exact birth details would you need to identify my rising sign accurately?\",\"If I give a time range instead of an exact time, can you narrow the rising sign down?\"]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 2063,
+        "completion_tokens": 163,
+        "total_tokens": 2226,
+        "cost": 0.0076025,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0076025,
+          "upstream_inference_prompt_cost": 0.0051575,
+          "upstream_inference_completions_cost": 0.002445
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "hindi-numerology",
+      "question": "मेरे जीवन पथ 9 का मेरी रचनात्मकता से क्या संबंध है? हिंदी में बताओ।",
+      "context": "Synthetic fixture: calculated life path 9. No chart, houses, dasha or dated transits.",
+      "model": "openai/gpt-5.4",
+      "response": "जी, Life Path 9 का आपकी रचनात्मकता से गहरा संबंध माना जाता है, क्योंकि 9 आमतौर पर भावनात्मक गहराई, इंसानी अनुभवों को समझने की क्षमता, और किसी बड़े अर्थ को अभिव्यक्त करने की चाह से जुड़ा होता है। आपकी क्रिएटिविटी सिर्फ सुंदर चीज़ बनाने वाली नहीं होती, उसमें कहानी, healing, empathy, या समाज से जुड़ा संदेश आ सकता है. अक्सर 9 वाले लोग लिखने, संगीत, visual art, teaching, या ऐसे कामों में अच्छे होते हैं जहाँ दिल और कल्पना साथ काम करें।\n[[ORBITARA_META]]\n{\"followUps\":[\"मेरी रचनात्मकता किस तरह के काम में सबसे स्वाभाविक लग सकती है?\",\"Life Path 9 में empathy इतनी मजबूत हो तो burnout से कैसे बचूं?\",\"क्या 9 होने से मेरी कला ज़्यादा personal होती है या social message वाली?\",\"मैं अपनी creativity को serious काम में बदलना चाहूं तो कहाँ से शुरू करूं?\"]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 2073,
+        "completion_tokens": 217,
+        "total_tokens": 2290,
+        "cost": 0.0084375,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0084375,
+          "upstream_inference_prompt_cost": 0.0051825,
+          "upstream_inference_completions_cost": 0.003255
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "numerology",
+      "question": "What does life path 9 mean for my creativity?",
+      "context": "This is a synthetic quality-evaluation fixture. Life path number: 9. No natal chart, dasha or transit data is supplied.",
+      "model": "openai/gpt-5.4",
+      "response": "Life Path 9 usually gives creativity that works best when it means something to people, not just when it looks clever. In numerology, 9 is tied to empathy, big feeling, and a wide human lens, so your best ideas often come from turning personal emotion into something others can recognize.\n\nThe watch-out is overgiving. You can pour energy into helping, fixing, or carrying the mood of everyone around you, and that can drain the exact fuel your creativity needs.\n[[ORBITARA_META]]\n{\"followUps\":[\"How can I help others without draining the energy I need to create?\",\"What kinds of creative work fit that 'wide human lens' best?\",\"How do I tell when I'm creating from real feeling versus people-pleasing?\",\"What does overgiving look like for a Life Path 9 in everyday life?\"]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 2068,
+        "completion_tokens": 175,
+        "total_tokens": 2243,
+        "cost": 0.007795,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.007795,
+          "upstream_inference_prompt_cost": 0.00517,
+          "upstream_inference_completions_cost": 0.002625
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  ]
+}

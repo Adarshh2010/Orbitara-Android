@@ -13,6 +13,9 @@ import com.orbitara.astrology.ui.journal.CosmicMood
 import com.orbitara.astrology.ui.journal.JournalEntry
 
 object JournalManager {
+    private val _revision = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    val revision: kotlinx.coroutines.flow.StateFlow<Long> = _revision
+
     private const val PREF_NAME = "journal_prefs"
     private const val KEY_ENTRIES = "journal_entries"
 
@@ -36,80 +39,70 @@ object JournalManager {
     }
 
     private fun createPrefs(context: Context): SharedPreferences {
-        return try {
-            val masterKey = MasterKey.Builder(context)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build()
-            EncryptedSharedPreferences.create(
-                context,
-                PREF_NAME,
-                masterKey,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-        } catch (e: Throwable) {
-            try {
-                context.deleteSharedPreferences(PREF_NAME)
-                val masterKey = MasterKey.Builder(context)
-                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                    .build()
-                EncryptedSharedPreferences.create(
-                    context,
-                    PREF_NAME,
-                    masterKey,
-                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                )
-            } catch (e2: Throwable) {
-                context.getSharedPreferences("${PREF_NAME}_fallback", Context.MODE_PRIVATE)
+        // A keystore failure must never delete the journal or downgrade its privacy.
+        val masterKey = MasterKey.Builder(context)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+        val encrypted = EncryptedSharedPreferences.create(
+            context, PREF_NAME, masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+        val legacy = context.getSharedPreferences("${PREF_NAME}_fallback", Context.MODE_PRIVATE)
+        val legacyJson = legacy.getString(KEY_ENTRIES, null)
+        if (legacyJson != null) {
+            val oldEntries = decodeEntries(legacyJson)
+            val current = encrypted.getString(KEY_ENTRIES, null)?.let(::decodeEntries).orEmpty()
+            val merged = (current + oldEntries).distinctBy { it.id }.sortedByDescending { it.date }
+            check(encrypted.edit().putString(KEY_ENTRIES, encodeEntries(merged)).commit()) {
+                "Journal migration could not be saved"
             }
+            // Remove the legacy copy only after the encrypted commit succeeds.
+            check(legacy.edit().clear().commit()) { "Journal migration could not be completed" }
         }
+        return encrypted
     }
 
+    @Synchronized
     fun saveEntry(context: Context, entry: JournalEntry) {
-        val entries = getEntries(context).toMutableList()
-        entries.add(0, entry) // Add to top
-        saveAll(context, entries)
+        saveAll(context, upsertJournalEntry(getEntries(context), entry))
         CloudBackupManager.autoSync(context)
     }
 
+    @Synchronized
     fun deleteEntry(context: Context, entryId: String) {
         val entries = getEntries(context).filter { it.id != entryId }
         saveAll(context, entries)
         CloudBackupManager.autoSync(context)
     }
 
+    @Synchronized
     fun getEntries(context: Context): List<JournalEntry> {
         val prefs = getPrefs(context)
         val jsonStr = prefs.getString(KEY_ENTRIES, null) ?: return emptyList()
-        return try {
-            val serializableList = Json.decodeFromString<List<SerializableJournalEntry>>(jsonStr)
-            serializableList.map { s ->
-                JournalEntry(
-                    id = s.id,
-                    date = LocalDateTime.parse(s.dateIso, DateTimeFormatter.ISO_DATE_TIME),
-                    content = s.content,
-                    mood = CosmicMood.entries.firstOrNull { it.name == s.moodName } ?: CosmicMood.CALM,
-                    astrologicalContext = s.astrologicalContext
-                )
-            }
-        } catch (e: Exception) {
-            emptyList()
-        }
+        return decodeEntries(jsonStr)
     }
 
-    private fun saveAll(context: Context, entries: List<JournalEntry>) {
-        val serializableList = entries.map { e ->
-            SerializableJournalEntry(
-                id = e.id,
-                dateIso = e.date.format(DateTimeFormatter.ISO_DATE_TIME),
-                content = e.content,
-                moodName = e.mood.name,
-                astrologicalContext = e.astrologicalContext
+    internal fun decodeEntries(json: String): List<JournalEntry> =
+        Json.decodeFromString<List<SerializableJournalEntry>>(json).map { s ->
+            JournalEntry(
+                id = s.id,
+                date = LocalDateTime.parse(s.dateIso, DateTimeFormatter.ISO_DATE_TIME),
+                content = s.content,
+                mood = CosmicMood.entries.firstOrNull { it.name == s.moodName } ?: CosmicMood.CALM,
+                astrologicalContext = s.astrologicalContext
             )
         }
-        val jsonStr = Json.encodeToString(serializableList)
-        getPrefs(context).edit().putString(KEY_ENTRIES, jsonStr).commit()
+
+    private fun encodeEntries(entries: List<JournalEntry>): String = Json.encodeToString(entries.map { e ->
+        SerializableJournalEntry(e.id, e.date.format(DateTimeFormatter.ISO_DATE_TIME),
+            e.content, e.mood.name, e.astrologicalContext)
+    })
+
+    private fun saveAll(context: Context, entries: List<JournalEntry>) {
+        val jsonStr = encodeEntries(entries)
+        check(getPrefs(context).edit().putString(KEY_ENTRIES, jsonStr).commit()) { "Journal could not be saved" }
+        _revision.value += 1
     }
 
     /**
@@ -118,8 +111,12 @@ object JournalManager {
      * file alone used to leave the previous account's private entries readable by
      * whoever signed in next.
      */
+    @Synchronized
     fun clear(context: Context) {
-        getPrefs(context).edit().clear().apply()
+        cachedPrefs = null
+        context.deleteSharedPreferences(PREF_NAME)
+        context.deleteSharedPreferences("${PREF_NAME}_fallback")
+        _revision.value += 1
     }
 
     /**
@@ -127,8 +124,9 @@ object JournalManager {
      * there is nothing to back up so callers can skip writing an empty field and
      * accidentally erasing a good cloud copy.
      */
+    @Synchronized
     fun exportJson(context: Context): String? =
-        getPrefs(context).getString(KEY_ENTRIES, null)?.takeIf { it.isNotBlank() }
+        getPrefs(context).getString(KEY_ENTRIES, null)?.takeIf { it.isNotBlank() }?.also { decodeEntries(it) }
 
     /**
      * Like [exportJson], but guaranteed to serialize to at most [maxBytes] of UTF-8.
@@ -163,13 +161,15 @@ object JournalManager {
      * Replaces local entries with a payload produced by [exportJson]. Malformed
      * input is ignored rather than wiping what is already on the device.
      */
+    @Synchronized
     fun importJson(context: Context, json: String) {
         if (json.isBlank()) return
         try {
-            Json.decodeFromString<List<SerializableJournalEntry>>(json)
+            decodeEntries(json)
         } catch (e: Exception) {
             return
         }
-        getPrefs(context).edit().putString(KEY_ENTRIES, json).apply()
+        check(getPrefs(context).edit().putString(KEY_ENTRIES, json).commit()) { "Journal restore could not be saved" }
+        _revision.value += 1
     }
 }

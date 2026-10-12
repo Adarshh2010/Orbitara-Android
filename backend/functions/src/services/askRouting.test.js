@@ -70,3 +70,26 @@ test('chat owns an answer-aware follow-up contract; other output formats remain 
   assert.doesNotMatch(buildOracleSystemPrompt({ taskType: 'horoscope', followUpContract: true }).system, /FOLLOW-UP CONTRACT/);
   assert.doesNotMatch(buildOracleSystemPrompt({ followUpContract: false }).system, /FOLLOW-UP CONTRACT/);
 });
+
+test('follow-ups deduplicate Unicode punctuation, spacing and previous questions without another call', () => {
+  const response = 'A complete answer.\n[[ORBITARA_META]]\n' + JSON.stringify({followUps:[
+    'How can I set boundaries？', 'How  can I set boundaries?', 'Where can I use my creativity?', 'Where can I use my creativity?!',
+  ]});
+  const result = normalizeAskFollowUps(response, 'How can I set boundaries?', [null]);
+  assert.deepEqual(JSON.parse(result.split('[[ORBITARA_META]]')[1]).followUps, ['Where can I use my creativity?']);
+});
+
+test('history metadata is never recycled into the model conversation', () => {
+  const {system} = buildOracleSystemPrompt({prompt:'What next?',history:[null,{q:'Earlier question',a:'Earlier answer.\n[[ORBITARA_META]]\n{"followUps":["STALE_QUESTION"]}'}]});
+  assert.match(system,/Earlier answer/);
+  assert.doesNotMatch(system,/STALE_QUESTION/);
+});
+
+
+test('Ask brevity does not truncate paid reports, horoscopes or structured outputs', () => {
+  assert.match(buildOracleSystemPrompt({prompt:'q'}).system, /at most 90 words/);
+  assert.match(buildOracleSystemPrompt({prompt:'q',depth:'deep'}).system, /at most 180 words/);
+  for (const args of [{taskType:'report'},{taskType:'horoscope'},{answerContract:false}]) {
+    assert.doesNotMatch(buildOracleSystemPrompt({prompt:'q',...args}).system, /Visible answer: at most/);
+  }
+});
