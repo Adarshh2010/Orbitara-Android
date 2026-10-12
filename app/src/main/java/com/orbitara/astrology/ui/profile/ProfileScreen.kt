@@ -2650,7 +2650,7 @@ private fun SavedCompatibilityReportRow(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Tap to view & export",
+                    text = "View and export",
                     style = TodayCaption.copy(fontSize = 12.sp),
                     color = c.inkSecondary,
                 )
@@ -2713,7 +2713,7 @@ private fun ProfileMembershipCard(isPro: Boolean, modifier: Modifier = Modifier,
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = if (isPro) "Manage plan  ›" else "See what’s included  ›",
+            text = if (isPro) "Manage plan" else "See what’s included",
             style = TodayBody.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
             color = c.gold,
         )

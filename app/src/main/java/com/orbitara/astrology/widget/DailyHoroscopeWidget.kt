@@ -83,18 +83,15 @@ class DailyHoroscopeWidget : GlanceAppWidget() {
                         is DailyWidgetState.Setup -> {
                             Text("Your day, read from your chart", style = WidgetTheme.serif(20), maxLines = 2)
                             Spacer(GlanceModifier.defaultWeight())
-                            Text("Open Orbitara to add your birth details", style = WidgetTheme.body(12), maxLines = 2)
+                            Text("Add your birth details in Orbitara", style = WidgetTheme.body(12), maxLines = 2)
                         }
                         is DailyWidgetState.Unavailable -> {
-                            Text("Today's reading is waiting", style = WidgetTheme.serif(20), maxLines = 2)
-                            Spacer(GlanceModifier.defaultWeight())
-                            Text("Tap to open it", style = TextStyle(color = WidgetTheme.gold, fontSize = 12.sp, fontWeight = FontWeight.Medium))
+                            Text("Today's reading is in Orbitara", style = WidgetTheme.serif(20), maxLines = 2)
                         }
                         is DailyWidgetState.Cached -> {
                             Text(headline ?: "Today, for ${state.sign}", style = WidgetTheme.serif(20), maxLines = 2)
                             Spacer(GlanceModifier.height(4.dp))
-                            Text(state.text, style = WidgetTheme.body(13), maxLines = 3, modifier = GlanceModifier.defaultWeight())
-                            Text("Read today \u2192", style = TextStyle(color = WidgetTheme.gold, fontSize = 12.sp, fontWeight = FontWeight.Medium))
+                            Text(state.text, style = WidgetTheme.body(13), maxLines = 4)
                         }
                     }
                 }
