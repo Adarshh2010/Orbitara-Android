@@ -73,12 +73,43 @@ internal val proInventory: List<ProBenefit>
         ProBenefit("Streak repair, free", "Bring a broken streak back at no cost."),
     )
 
-private val Numerals = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
+/** The inventory in three plain chapters, so a reader can take it in at a glance. */
+private val proChapters: List<Pair<String, List<ProBenefit>>>
+    get() {
+        val all = proInventory.associateBy { it.title }
+        fun pick(vararg titles: String) = titles.mapNotNull { t -> all.entries.firstOrNull { it.key.startsWith(t) }?.value }
+        return listOf(
+            "Ask without counting" to pick("Up to", "Deep Readings", "Intimacy questions"),
+            "Know your whole chart" to pick("Your whole birth chart", "Full palm reading", "Three-card tarot", "Numerology"),
+            "Every day, in full" to pick("Today, in full", "Every planet story", "Streak repair"),
+        )
+    }
+
+/** One included thing: a filled gold check, the name, and one line on what it means. */
+@Composable
+private fun ProIncludedRow(item: ProBenefit, colors: TodayColors) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.Top) {
+        Box(
+            Modifier.padding(top = 2.dp).size(20.dp).clip(CircleShape).background(colors.gold),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.material3.Icon(
+                com.orbitara.astrology.ui.components.OrbitaraIcons.Check, contentDescription = null,
+                tint = if (colors.isDark) Color(0xFF14120F) else Color(0xFFFFFCF5), modifier = Modifier.size(12.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(item.title, style = ProLabel.copy(fontSize = 16.sp, lineHeight = 21.sp), color = colors.ink)
+            Text(item.detail, style = ProSmall.copy(fontSize = 13.sp, lineHeight = 18.sp), color = colors.inkSecondary)
+        }
+    }
+}
 
 /**
  * Orbitara Pro, in the app's own editorial voice: a serif promise over the person's own
  * constellation, the plans straight after it so the price is never a scroll away, then the
- * full inventory as a numbered list. No icon tiles, countdowns, invented reviews or user
+ * full inventory in three short chapters. No icon tiles, countdowns, invented reviews or user
  * counts; every figure is a live store price or an enforced limit.
  */
 @Composable
@@ -112,14 +143,6 @@ internal fun ProPaywallContent(
     val entrance = remember { Animatable(if (reduceMotion) 1f else 0f) }
     LaunchedEffect(Unit) { if (!reduceMotion) entrance.animateTo(1f, tween(800, easing = FastOutSlowInEasing)) }
     val plate = remember(signName) { signName?.let { s -> SkyPlate.entries.firstOrNull { it.key.equals(s, ignoreCase = true) } } ?: SkyPlate.ORION }
-    // What brought them here leads the list; the rest follows without repeating it.
-    val inventory = remember(benefits) {
-        val lead = benefits.firstOrNull()
-        val rest = proInventory.filterNot { item ->
-            lead != null && (item.title == lead.title || (lead.title.contains("questions a day") && item.title.contains("questions a day")))
-        }
-        listOfNotNull(lead) + rest
-    }
 
     BoxWithConstraints(modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
         EngravedSky(plate = plate, placement = SkyPlacement.HeaderEnd, intensity = 0.9f)
@@ -175,19 +198,12 @@ internal fun ProPaywallContent(
                     Spacer(Modifier.height(24.dp))
 
                     Spacer(Modifier.height(30.dp))
-                    com.orbitara.astrology.ui.home.today.TodayEyebrow("What Pro opens", color = colors.inkSecondary)
-                    Spacer(Modifier.height(6.dp))
-                    inventory.forEachIndexed { index, item ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.Top) {
-                            Text(Numerals.getOrElse(index) { "${index + 1}" }, style = TextStyle(fontFamily = CinzelFamily, fontSize = 12.sp, letterSpacing = 0.5.sp),
-                                color = colors.gold, modifier = Modifier.width(40.dp).padding(top = 4.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(item.title, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 20.sp, lineHeight = 24.sp), color = colors.ink)
-                                Spacer(Modifier.height(2.dp))
-                                Text(item.detail, style = ProSmall.copy(fontSize = 13.sp, lineHeight = 18.sp), color = colors.inkSecondary)
-                            }
-                        }
-                        if (index < inventory.lastIndex) HorizontalDivider(color = colors.hairline, modifier = Modifier.padding(start = 40.dp))
+                    com.orbitara.astrology.ui.home.today.TodayEyebrow("What Pro opens")
+                    proChapters.forEachIndexed { chapterIndex, (chapter, items) ->
+                        Spacer(Modifier.height(if (chapterIndex == 0) 10.dp else 22.dp))
+                        Text(chapter, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 27.sp), color = colors.ink)
+                        Spacer(Modifier.height(4.dp))
+                        items.forEach { item -> ProIncludedRow(item, colors) }
                     }
                     Text("Downloadable birth chart, compatibility and 2027 reports are separate.",
                         style = ProSmall, color = colors.inkMuted, modifier = Modifier.padding(top = 18.dp, bottom = 24.dp))
