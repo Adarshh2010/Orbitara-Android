@@ -47,6 +47,11 @@ internal object LoopCopy {
         val eventTomorrow: CosmicEventsRepository.CelestialEvent?,
         val daysAway: Int,
         val privateMode: Boolean,
+        /**
+         * One real-life question from the Ask bank for the reader's goal area ("When will I buy
+         * my own house?"), for days with no thread to pick up. Never a private topic.
+         */
+        val curiosity: String? = null,
     )
 
     private val MOON_LINES = mapOf(
@@ -124,6 +129,11 @@ internal object LoopCopy {
                     add(Line("You left one question open", "“${clip(loop, 90)}”"))
                 }
                 val q = f.recentQuestion
+                val c = f.curiosity
+                if (q == null && loop == null && c != null && !f.privateMode) {
+                    add(Line("A question worth asking today", "“${clip(c, 80)}” Your chart can speak to it."))
+                    add(Line(if (name != null) "$name, one for today" else "One question for today", "“${clip(c, 80)}”"))
+                }
                 if (q != null) {
                     if (f.privateMode || NotificationSignals.isSensitive(q.text, q.category)) {
                         add(Line("About your last question", "Today's sky adds something to the answer."))
@@ -172,7 +182,7 @@ internal object LoopCopy {
             ?: f.recentQuestion?.let { q ->
                 if (NotificationSignals.isSensitive(q.text, q.category)) "What has changed since my last question?"
                 else "Has anything changed since I asked: “${clip(q.text, 160)}”?"
-            }
+            } ?: f.curiosity?.takeIf { !f.privateMode }
         LoopBeat.WEEK_AHEAD -> "What does my week ahead look like, day by day?"
         else -> null
     }

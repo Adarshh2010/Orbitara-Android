@@ -3,10 +3,21 @@ package com.orbitara.astrology.data
 import android.content.Context
 
 /**
- * The questions Ask offers when someone does not know where to start.
+ * The questions Ask offers when someone does not know where to start, and the questions the
+ * Home card offers every morning ([RecommendedQuestions] reads from here too).
  *
- * Written the way people actually wonder about their lives: plain, curious, a little tender.
- * No chart vocabulary in the question itself; the answer does the astrology.
+ * Written the way people actually lie awake wondering about their lives: concrete, a little
+ * impatient, about real things. When do I get the car, the house, the job, the ring. Will they
+ * come back. When does this phase end. Each one is a question a good astrologer can genuinely
+ * answer from a chart (a house, a period, a dated transit window), which is what makes the
+ * answer worth reading and the next question worth asking.
+ *
+ * House rules for adding a question:
+ *  - Real life, not therapy. "When will I buy my own house?" beats "What does home mean to me?"
+ *  - One question, under about 60 characters, no chart vocabulary in the question itself.
+ *  - Never fear-bait and never ask the answer to predict illness, death or a baby's sex.
+ *  - Love questions without a person never name one (no "partner", "my ex", "boyfriend"), so a
+ *    single reader can ask them without being sent to add someone first.
  *
  * Every question belongs to a [Topic], and every topic maps to exactly one Ask category tab
  * ([Topic.askCategory]). That mapping is what routes a tapped question to the right tab before
@@ -18,10 +29,11 @@ object AskQuestionBank {
         LOVE("Love", "Love"),
         CAREER("Career", "Career"),
         MONEY("Money", "Money"),
+        FUTURE("Future", "Future"),
+        FAMILY("Family", "Family"),
         HEALTH("Health", "Health"),
         GROWTH("Growth", "Growth"),
         INTIMACY("Intimacy", "Intimacy", isPro = true),
-        FAMILY("Family", "Family"),
     }
 
     /** Topics in the order the popup and the library show them. */
@@ -33,149 +45,193 @@ object AskQuestionBank {
     /** Placeholder replaced with the first name of "your person". */
     private const val NAME = "{name}"
 
-    /** Love questions for someone who has not added their person yet. */
+    /** Love questions about the reader's own love life. Safe to ask with nobody added. */
     private val loveGeneral = listOf(
-        "When will I meet someone who stays?",
-        "Why do I keep attracting the wrong people?",
-        "Am I ready for love right now?",
-        "What do I actually need in a partner?",
-        "Why do I fall for people who can't love me back?",
-        "Will I ever feel truly chosen?",
-        "What kind of love is meant for me?",
-        "Why do my relationships end the same way?",
-        "Am I the one pushing love away?",
-        "Will I find my person this year?",
-        "Should I give my ex another chance?",
-        "How will I know when someone is right for me?",
-        "Will I get married one day?",
-        "What does my heart want that I'm not admitting?",
+        "When will I meet the person I end up marrying?",
+        "Will I be married by the end of 2027?",
+        "Which months this year are best for meeting someone?",
+        "What will my future spouse actually be like?",
+        "Love marriage or arranged: which way does my chart lean?",
+        "Where will I meet them: work, friends, an app or travel?",
+        "Will my next love be the one that finally lasts?",
+        "Is the person I'm talking to right now worth my time?",
+        "Why do I keep falling for people who aren't ready?",
+        "Why does every love story of mine end the same way?",
+        "When will I stop feeling lonely?",
+        "Will I find love again after this heartbreak, and when?",
+        "Should I reach out to the one who got away?",
+        "Is someone from my past going to come back into my life?",
+        "Why do I lose interest the moment someone likes me back?",
+        "Will my family approve of the person I choose?",
+        "Will my married life be happy, or will it take work?",
+        "What type of person am I actually compatible with?",
+        "Am I going to meet someone this year, honestly?",
+        "What's quietly blocking my love life right now?",
     )
 
     /** Love questions about "your person". [NAME] becomes their first name. */
     private val loveWithPerson = listOf(
-        "Does $NAME actually love me?",
-        "Is $NAME thinking about me right now?",
-        "Will $NAME and I last?",
-        "What does $NAME need from me?",
-        "Is $NAME the one?",
-        "Why does $NAME pull away sometimes?",
+        "Does $NAME actually see a future with me?",
+        "Will $NAME and I end up married?",
+        "Is $NAME going to come back, and when?",
+        "Why did $NAME suddenly go quiet on me?",
         "What does $NAME really feel when we're together?",
-        "Will $NAME come back to me?",
-        "Is $NAME being honest with me?",
-        "Where are $NAME and I headed?",
+        "Is $NAME the one, or a lesson I needed?",
+        "When will $NAME and I finally get serious?",
+        "Is $NAME as invested in this as I am?",
         "Why do $NAME and I keep having the same fight?",
-        "Should I tell $NAME how I really feel?",
-        "Is $NAME ready for something serious?",
-        "Will $NAME and I get married?",
-        "What does $NAME love most about me?",
-        "What is $NAME afraid of in love?",
-        "How can I make $NAME feel closer to me?",
-        "Are $NAME and I better off as friends?",
-        "Does $NAME see a future with me?",
-        "What will this year bring for $NAME and me?",
-        "Why can't I stop thinking about $NAME?",
-        "Is it time to let $NAME go?",
-        "What makes $NAME and me work?",
+        "Should I tell $NAME how I feel, and when?",
+        "Will our families accept $NAME and me?",
+        "What does $NAME need from me that I'm missing?",
+        "Will $NAME and I make it through the next six months?",
+        "Is $NAME ready for commitment, or am I waiting for nothing?",
+        "What's the real reason $NAME pulls away sometimes?",
+        "Will $NAME and I live together, and when?",
+        "What will 2027 bring for $NAME and me?",
+        "Where do $NAME and I clash the most?",
         "Does $NAME miss me when we're apart?",
-        "Am I giving $NAME too much of myself?",
+        "Is it time to let $NAME go?",
+        "Are $NAME and I better off as friends?",
+        "What would make $NAME fall harder for me?",
+        "Is distance going to break $NAME and me?",
+        "Why can't I stop thinking about $NAME?",
     )
 
     private val career = listOf(
-        "What am I meant to do with my life?",
-        "Am I in the right job?",
-        "Will my hard work finally pay off?",
-        "Should I quit my job?",
-        "When will things start moving at work?",
-        "Is it time to start something of my own?",
-        "What am I really good at?",
-        "Will I get the promotion I want?",
-        "Why do I feel stuck at work?",
-        "Should I take the risk or play it safe?",
-        "What kind of work would make me happy?",
-        "Is this the year my career changes?",
-        "How do I stop doubting myself at work?",
-        "Will I ever love what I do?",
+        "When will I finally get a better job?",
+        "Will I get a promotion or a raise this year?",
+        "Should I quit now, or wait a few more months?",
+        "Which month is best for switching jobs?",
+        "Will I get the job I just interviewed for?",
+        "Should I take this offer, or is a better one coming?",
+        "Am I meant to run my own business?",
+        "Will my business actually take off, and when?",
+        "Will I get a government job?",
+        "Will I settle abroad for work, and when?",
+        "Will I clear the exam I'm preparing for?",
+        "Is 2027 my breakthrough year at work?",
+        "Which field will make me the most money?",
+        "When will I stop feeling stuck at work?",
+        "Is my job safe through the next year?",
+        "Will my boss finally recognise what I do?",
+        "Should I go back to study or keep working?",
+        "When should I launch my side project?",
+        "Is a career change a mistake for me right now?",
+        "What work am I genuinely built for?",
+        "Will I ever earn well from what I love?",
     )
 
     private val money = listOf(
-        "Will I be rich one day?",
-        "When will money stop being a worry?",
-        "Am I good with money, or just lucky?",
-        "Why does money slip through my fingers?",
-        "Is this a good time for a big purchase?",
-        "Is now the time to take a money risk?",
-        "Will I ever own my own home?",
-        "What's holding me back from earning more?",
-        "Will I earn more this year?",
-        "How can I feel safe about money?",
-        "Am I spending to fill a gap?",
-        "Will my side project ever make money?",
-        "What does my chart say about wealth?",
+        "When will I buy my own car?",
+        "When will I buy my own house?",
+        "Will I be rich one day, and roughly by when?",
+        "When will my money worries finally ease?",
+        "When will I be completely debt-free?",
+        "When will my income actually jump?",
+        "Which months this year are best for money?",
+        "Is this a good year for a big purchase?",
+        "Why does money leave as fast as it comes?",
+        "Will I make more than my parents did?",
+        "Will I get back the money someone owes me?",
+        "Will my side income ever become my main income?",
+        "Is there property or inheritance in my chart?",
+        "Is money from abroad written in my chart?",
+        "Is going into business with a friend a good idea?",
+        "Will I be able to look after my parents comfortably?",
+        "What one habit is blocking my wealth?",
+        "Will I ever stop stressing about rent and bills?",
+        "Is it a good time to invest, or should I wait?",
+    )
+
+    private val future = listOf(
+        "What will my life look like a year from today?",
+        "What's the biggest change coming in the next 6 months?",
+        "When does this hard phase finally end?",
+        "When will things finally start going my way?",
+        "Is 2027 going to be a good year for me?",
+        "Which year will be the best of my life?",
+        "Will I move to a new city or country?",
+        "Will I get my visa, and when?",
+        "Will I travel abroad soon?",
+        "Am I in Sade Sati, and when does it end?",
+        "What chapter of life am I in, and when does it change?",
+        "What's the next big good thing coming my way?",
+        "Will the plan I'm working on actually work out?",
+        "What should I not miss in the next three months?",
+        "Where will I be living five years from now?",
+        "Will I settle down this year or next?",
+        "When does my luck turn?",
+    )
+
+    private val family = listOf(
+        "Will things with my parents get better this year?",
+        "Will my parents agree to the person I want to marry?",
+        "When will we have children?",
+        "Will I move out of my parents' home soon?",
+        "Will my sibling and I ever make peace?",
+        "Will my in-laws accept me?",
+        "When will the tension at home finally ease?",
+        "Will I live close to my family or far away?",
+        "Will my family's money situation improve?",
+        "Why do I always end up carrying my family's problems?",
+        "How do I get my parents to understand my choices?",
+        "Will I buy a home for my parents one day?",
+        "Will my child do well in studies?",
+        "When will my son or daughter get married?",
+        "What kind of parent will I be?",
+        "Should I set boundaries with my family, and how?",
     )
 
     // Wellbeing, not medicine: nothing here asks the answer to diagnose or treat anything.
     private val health = listOf(
-        "Why am I so tired lately?",
-        "How can I take better care of myself?",
-        "What drains my energy the most?",
-        "When will I feel like myself again?",
-        "How do I quiet my mind at night?",
-        "Which one habit would change the most for me?",
-        "Am I giving myself enough rest?",
-        "Why do I carry so much stress?",
-        "What helps me feel grounded?",
-        "How can I be kinder to my body?",
-        "Where do I hold my stress?",
-        "Is this a good season to start a new routine?",
+        "Why do I feel drained all the time lately?",
+        "When will my energy finally come back?",
+        "When will this stressful phase ease?",
+        "Is this a good month to start a fitness routine?",
+        "Why can't I switch my mind off at night?",
+        "Am I burning out, and how do I stop it?",
+        "What drains me most, according to my chart?",
+        "Is my stress really coming from work, love or home?",
+        "When should I take a proper break?",
+        "Will I finally stick to a healthy habit this year?",
+        "What kind of exercise actually suits me?",
+        "Which routine would make me feel like myself again?",
+        "When will I feel calm again?",
     )
 
     private val growth = listOf(
-        "Who am I becoming?",
-        "What am I meant to learn right now?",
+        "What am I genuinely meant to do with my life?",
         "Why do I keep repeating the same mistakes?",
-        "What am I really afraid of?",
-        "How do I stop overthinking?",
-        "What makes me different from everyone else?",
-        "When will this hard chapter end?",
-        "How can I trust myself more?",
-        "What should I let go of this year?",
-        "Am I living the life I actually want?",
-        "What is my biggest strength?",
-        "Why do I care so much what people think?",
-        "How do I find my confidence again?",
-        "Is a big change coming for me?",
+        "What's my biggest strength I'm not using?",
+        "What is actually blocking me right now?",
+        "When will I finally feel confident?",
+        "Why do I feel behind everyone my age?",
+        "Why do I overthink everything?",
+        "Am I wasting my potential?",
+        "What do people secretly admire about me?",
+        "Why do people misread me?",
+        "Are the people around me helping or holding me back?",
+        "What should I let go of before 2027?",
+        "Who am I when I stop trying to please everyone?",
+        "What will make next year different from this one?",
     )
 
-    // Kept free of the words Ask treats as love questions ("partner", "relationship" and so on),
-    // so an intimacy question never asks for "your person" first.
+    // Kept free of the words Ask treats as about a specific person ("partner", "my ex" and so
+    // on), so an intimacy question never asks for "your person" first.
     private val intimacy = listOf(
-        "What makes me feel truly desired?",
-        "Why do I hold back when someone gets close?",
-        "What do I need to feel safe with someone?",
-        "Am I afraid of being really seen?",
-        "What draws me to someone physically?",
-        "Why is it hard for me to ask for what I want?",
-        "How can I feel more confident in my body?",
-        "What does passion look like for me?",
-        "Do I confuse attention with closeness?",
-        "How do I open up without losing myself?",
-        "What kind of touch makes me feel loved?",
-        "Why do I go cold after I get close to someone?",
-    )
-
-    private val family = listOf(
-        "Will my family ever understand me?",
-        "How can I make peace with my parents?",
-        "Why do I feel like the outsider in my family?",
-        "Will I have children one day?",
-        "How can I be closer to my brothers and sisters?",
-        "What did my family teach me without saying it?",
-        "Should I set boundaries with my family?",
-        "Will things get easier at home?",
-        "How do I stop feeling responsible for everyone?",
-        "What kind of parent will I be?",
-        "Why do family visits drain me so much?",
-        "How can I help someone I love who is struggling?",
+        "What really attracts me, emotionally and physically?",
+        "Why do I go cold right after I get close to someone?",
+        "What makes someone impossible for me to resist?",
+        "Why do I attract people who only want me physically?",
+        "What do I want in intimacy that I never ask for?",
+        "Am I more attractive than I think I am?",
+        "Why is it so hard for me to fully let go?",
+        "What kind of chemistry actually lasts for me?",
+        "Do I confuse attention with real desire?",
+        "How do people see me when I walk into a room?",
+        "When will I feel truly desired again?",
+        "What makes me feel safe enough to open up?",
+        "What does my chart say about my passion?",
     )
 
     /** First name only, so the question reads like something a person would say. */
@@ -193,17 +249,34 @@ object AskQuestionBank {
         }
         Topic.CAREER -> career
         Topic.MONEY -> money
+        Topic.FUTURE -> future
         Topic.HEALTH -> health
         Topic.GROWTH -> growth
         Topic.INTIMACY -> intimacy
         Topic.FAMILY -> family
     }
 
+    /** Love questions that never name a person, for a reader with nobody added. */
+    fun soloLove(count: Int = Int.MAX_VALUE): List<String> = loveGeneral.shuffled().take(count)
+
+    /**
+     * Whether [question] is about one specific other person, which is the only case where Ask
+     * needs "your person" before it can answer. "When will I get married?" is about the reader;
+     * "Is my boyfriend serious?" is about someone else.
+     */
+    fun isAboutSpecificPerson(question: String): Boolean {
+        val q = " ${question.lowercase()} "
+        return listOf(
+            "partner", "my relationship", "compatib", "synastry", "my ex", "crush",
+            "boyfriend", "girlfriend", "husband", "wife", "fiance", "tied to",
+        ).any { it in q }
+    }
+
     /** A fresh shuffle of [topic]'s questions, at most [count] of them. */
     fun shuffled(topic: Topic, personName: String?, count: Int = Int.MAX_VALUE): List<String> =
         questions(topic, personName).shuffled().take(count)
 
-    /** The bank topic behind an Ask tab, or null for tabs the bank does not cover (Future). */
+    /** The bank topic behind an Ask tab, or null for categories that are not tabs. */
     fun topicForTab(tab: String): Topic? =
         Topic.entries.firstOrNull { it.askCategory.equals(tab, ignoreCase = true) }
 
@@ -221,6 +294,7 @@ object AskQuestionBank {
             "wealth", "finance", "finances" -> "Money"
             "wellness", "wellbeing", "body" -> "Health"
             "spirituality", "self", "growth" -> "Growth"
+            "destiny", "timing", "travel" -> "Future"
             "home", "parents" -> "Family"
             else -> c
         }

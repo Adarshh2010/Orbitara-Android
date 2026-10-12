@@ -102,13 +102,14 @@ private const val POPUP_QUESTIONS = 4
 private data class TopicLook(val plate: SkyPlate, val tagline: String)
 
 private fun lookOf(topic: Topic): TopicLook = when (topic) {
-    Topic.LOVE -> TopicLook(SkyPlate.LIBRA, "Who, when, and why it feels this way")
-    Topic.CAREER -> TopicLook(SkyPlate.CAPRICORN, "Direction, timing, the next move")
-    Topic.MONEY -> TopicLook(SkyPlate.TAURUS, "Earning, spending, feeling safe")
-    Topic.HEALTH -> TopicLook(SkyPlate.VIRGO, "Energy, rest, looking after you")
-    Topic.GROWTH -> TopicLook(SkyPlate.SAGITTARIUS, "Who you are becoming")
+    Topic.LOVE -> TopicLook(SkyPlate.LIBRA, "Who it is, when it happens, whether it lasts")
+    Topic.CAREER -> TopicLook(SkyPlate.CAPRICORN, "The job, the raise, the right month to move")
+    Topic.MONEY -> TopicLook(SkyPlate.TAURUS, "The car, the house, when money finally eases")
+    Topic.FUTURE -> TopicLook(SkyPlate.AQUARIUS, "What the next six months are carrying")
+    Topic.FAMILY -> TopicLook(SkyPlate.CANCER, "Parents, children, peace at home")
+    Topic.HEALTH -> TopicLook(SkyPlate.VIRGO, "Energy, stress, when you feel like you again")
+    Topic.GROWTH -> TopicLook(SkyPlate.SAGITTARIUS, "Why you keep doing that, and what's next")
     Topic.INTIMACY -> TopicLook(SkyPlate.SCORPIO, "What you rarely say out loud")
-    Topic.FAMILY -> TopicLook(SkyPlate.CANCER, "Home, parents, the people you came from")
 }
 
 /**
@@ -245,7 +246,7 @@ private fun BeginCard(
                     )
                 } else if (topic == Topic.LOVE && personName == null) {
                     Text(
-                        text = "Add your person and these become about the two of you.",
+                        text = "Add someone and these become about the two of you.",
                         style = AskSans.copy(fontSize = 13.sp, lineHeight = 18.sp),
                         color = a.inkMuted,
                         modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
@@ -575,7 +576,7 @@ internal fun AskQuestionLibrary(
                             } else if (topic == Topic.LOVE && personName == null) {
                                 item(key = "no_person") {
                                     Text(
-                                        text = "Add your person and these become about the two of you.",
+                                        text = "Add someone and these become about the two of you.",
                                         style = AskSans.copy(fontSize = 13.sp, lineHeight = 18.sp),
                                         color = a.inkMuted,
                                         modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),

@@ -1074,13 +1074,7 @@ internal fun LegacyHomeScreen(
                                             .clickable {
                                                 haptic.play(HapticFeedbackType.Selection)
                                                 SubscriptionManager.autoSubmitQuestion.value = question
-                                                SubscriptionManager.autoCategory.value = when (selectedInsightCategory) {
-                                                    com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.LOVE -> "Love"
-                                                    com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.INTIMACY -> "Intimacy"
-                                                    com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.WORK -> "Career"
-                                                    com.orbitara.astrology.data.RecommendedQuestions.InsightCategory.PRESSURE -> "Career"
-                                                    else -> "Growth"
-                                                }
+                                                SubscriptionManager.autoCategory.value = selectedInsightCategory.askTab
                                                 onAskQuestion()
                                             }
                                             .padding(vertical = 16.dp)

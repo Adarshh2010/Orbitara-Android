@@ -64,7 +64,7 @@ object TransitNotificationCopyEngine {
             TransitEventType.MOON_NEW -> NotificationCopy(
                 title = "NEW MOON in $rashi: $name, reset time",
                 body  = "This moon wipes the slate. What you plant in the next 48 hours grows. Don't waste it.",
-                autoAskQuestion = "The New Moon is in $rashi right now. How can I use this energy to start something new as a $sign?"
+                autoAskQuestion = "The New Moon is in $rashi right now. What should I start now, and when will I see it grow?"
             )
 
             TransitEventType.MOON_FULL -> NotificationCopy(
@@ -95,12 +95,12 @@ object TransitNotificationCopyEngine {
                     "Mars" -> NotificationCopy(
                         title = "MARS Rx: your drive stalls in $rashi",
                         body  = "Pushing hard right now backfires. $name, this is a strategy phase, not an action phase.",
-                        autoAskQuestion = "Mars went retrograde in $rashi. How should I redirect my ambition and energy as a $sign during this period?"
+                        autoAskQuestion = "Mars went retrograde in $rashi. What should I hold off on until Mars turns direct, and what can I still push?"
                     )
                     else -> NotificationCopy(
                         title = "$planet Retrograde in $rashi",
-                        body  = "Old themes resurface. $name, the cosmos wants you to revisit something unfinished.",
-                        autoAskQuestion = "$planet retrograde just started in $rashi. What unresolved theme is the universe asking me to revisit as a $sign?"
+                        body  = "Old themes resurface. $name, something unfinished is back on the table.",
+                        autoAskQuestion = "$planet retrograde just started in $rashi. What unfinished thing is coming back for me, and how should I handle it?"
                     )
                 }
             }
@@ -117,7 +117,7 @@ object TransitNotificationCopyEngine {
                 val priority = event.priority
                 when {
                     p1 == "Jupiter" || p2 == "Jupiter" -> NotificationCopy(
-                        title = "JUPITER meets $p2: expansion unlocked",
+                        title = "JUPITER meets $p2: a growth window opens",
                         body  = "$name, this conjunction opens a rare growth window in ${event.rashiName ?: sign}. Act before it passes.",
                         autoAskQuestion = "Jupiter is conjunct $p2 right now in ${event.rashiName}. What opportunities does this create for me as a $sign, and how long does the window last?"
                     )
@@ -127,9 +127,9 @@ object TransitNotificationCopyEngine {
                         autoAskQuestion = "Saturn is conjunct $p2 in ${event.rashiName}. What hard lesson or structural change is this asking of me as a $sign?"
                     )
                     p1 == "Mars" || p2 == "Mars" -> NotificationCopy(
-                        title = "MARS conjunct $p2: peak energy day",
-                        body  = "This is a power window, $name. Attack your biggest challenge today. The stars are at your back.",
-                        autoAskQuestion = "Mars is conjunct $p2 in ${event.rashiName}. How can I use this intense energy most effectively as a $sign today?"
+                        title = "MARS conjunct $p2: a day to push",
+                        body  = "This is a power window, $name. Attack your biggest challenge today. Momentum is on your side.",
+                        autoAskQuestion = "Mars is conjunct $p2 in ${event.rashiName}. What is the one thing I should push hardest on today?"
                     )
                     else -> NotificationCopy(
                         title = "$p1 meets $p2 in ${event.rashiName}",
