@@ -61,39 +61,29 @@ private val ProLabel = ProBody.copy(fontWeight = FontWeight.SemiBold)
  */
 internal val proInventory: List<ProBenefit>
     get() = listOf(
-        ProBenefit("Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day", "Love, work, timing. Answered from your own chart, with no pause between them."),
-        ProBenefit("Your whole birth chart", "Every planet and all twelve houses, read in full."),
-        ProBenefit("Deep Readings", "Longer, more careful answers when a question deserves it."),
-        ProBenefit("Full palm reading", "All four areas of your palm and your overall palm signature."),
-        ProBenefit("Three-card tarot", "Past, present and future, each card read in its place."),
-        ProBenefit("Numerology", "Your life path and the numbers in your birth date."),
-        ProBenefit("Today, in full", "The whole daily reading, with the career and money guides."),
-        ProBenefit("Intimacy questions", "The private questions about how you love and what you want."),
-        ProBenefit("Every planet story, every sound tone", "All chapters of each planet, all Sound Sanctuary tones."),
-        ProBenefit("Streak repair, free", "Bring a broken streak back at no cost."),
+        ProBenefit("${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day", ""),
+        ProBenefit("Your full birth chart", ""),
+        ProBenefit("Deep Readings", ""),
+        ProBenefit("Full palm reading", ""),
+        ProBenefit("Three-card tarot", ""),
+        ProBenefit("Numerology", ""),
+        ProBenefit("Today's full reading", ""),
+        ProBenefit("Intimacy questions", ""),
+        ProBenefit("Every planet story", ""),
+        ProBenefit("Every sound tone", ""),
+        ProBenefit("Free streak repair", ""),
     )
 
-/** The inventory in three plain chapters, so a reader can take it in at a glance. */
-private val proChapters: List<Pair<String, List<ProBenefit>>>
-    get() {
-        val all = proInventory.associateBy { it.title }
-        fun pick(vararg titles: String) = titles.mapNotNull { t -> all.entries.firstOrNull { it.key.startsWith(t) }?.value }
-        return listOf(
-            "Asking" to pick("Up to", "Deep Readings", "Intimacy questions"),
-            "Your chart" to pick("Your whole birth chart", "Full palm reading", "Three-card tarot", "Numerology"),
-            "Every day" to pick("Today, in full", "Every planet story", "Streak repair"),
-        )
-    }
-
-/** One included thing, the way Today lists things: a serif name, one plain line, a hairline. */
 @Composable
-private fun ProIncludedRow(item: ProBenefit, colors: TodayColors, last: Boolean) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        Text(item.title, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 20.sp, lineHeight = 25.sp), color = colors.ink)
-        Spacer(Modifier.height(2.dp))
-        Text(item.detail, style = ProSmall.copy(fontSize = 13.sp, lineHeight = 18.sp), color = colors.inkSecondary)
+private fun ProIncludedRow(item: ProBenefit, colors: TodayColors) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(
+            com.orbitara.astrology.ui.components.OrbitaraIcons.Check, contentDescription = null,
+            tint = colors.gold, modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(14.dp))
+        Text(item.title, style = ProLabel.copy(fontSize = 17.sp, lineHeight = 22.sp), color = colors.ink)
     }
-    if (!last) HorizontalDivider(color = colors.hairline)
 }
 
 /**
@@ -105,7 +95,7 @@ private fun ProIncludedRow(item: ProBenefit, colors: TodayColors, last: Boolean)
 @Composable
 internal fun ProPaywallContent(
     headline: String,
-    subtitle: String,
+    @Suppress("UNUSED_PARAMETER") subtitle: String,
     benefits: List<ProBenefit>,
     options: List<ProPlanOption>,
     selected: ProPlan,
@@ -179,21 +169,14 @@ internal fun ProPaywallContent(
                                     withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.gold)) { append(lines[1]) }
                                 }
                             },
-                            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 38.sp, lineHeight = 41.sp, letterSpacing = (-0.6).sp),
+                            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 42.sp, lineHeight = 45.sp, letterSpacing = (-0.7).sp),
                             color = colors.ink, modifier = Modifier.semantics { heading() },
                         )
-                        Spacer(Modifier.height(10.dp))
-                        Text(subtitle, style = ProBody.copy(fontSize = 15.sp, lineHeight = 21.sp), color = colors.inkSecondary)
                     }
-                    Spacer(Modifier.height(24.dp))
-
                     Spacer(Modifier.height(30.dp))
                     Text("What Pro opens", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 26.sp, lineHeight = 31.sp), color = colors.ink)
-                    proChapters.forEachIndexed { chapterIndex, (chapter, items) ->
-                        Spacer(Modifier.height(if (chapterIndex == 0) 10.dp else 22.dp))
-                        com.orbitara.astrology.ui.home.today.TodayEyebrow(chapter, color = colors.inkMuted)
-                        items.forEachIndexed { i, item -> ProIncludedRow(item, colors, last = i == items.lastIndex) }
-                    }
+                    Spacer(Modifier.height(8.dp))
+                    proInventory.forEach { item -> ProIncludedRow(item, colors) }
                     Text("Downloadable birth chart, compatibility and 2027 reports are separate.",
                         style = ProSmall, color = colors.inkMuted, modifier = Modifier.padding(top = 18.dp, bottom = 24.dp))
                 }

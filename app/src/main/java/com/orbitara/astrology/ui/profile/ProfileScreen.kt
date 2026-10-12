@@ -2680,16 +2680,6 @@ private fun ProfileMembershipCard(isPro: Boolean, modifier: Modifier = Modifier,
             style = OrbitaraRitual.copy(fontSize = 26.sp, lineHeight = 30.sp),
             color = c.ink,
         )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = if (isPro) {
-                "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day, your whole chart, palm reading, tarot and Deep Readings."
-            } else {
-                "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day, all twelve houses, palm reading and Deep Readings."
-            },
-            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
-            color = c.inkSecondary,
-        )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = if (isPro) "Manage plan" else "See what’s included",
@@ -2730,7 +2720,6 @@ private fun ProfileBigThree(placements: List<Pair<String, String>>, modifier: Mo
                 TodayEyebrow(label, color = c.inkMuted)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(sign, style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 26.sp), color = c.ink, maxLines = 1)
-                Text(covers(label), style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp), color = c.inkSecondary)
             }
         }
     }
