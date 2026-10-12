@@ -119,7 +119,7 @@ fun LoginScreen(
     ) {
         PremiumAuthScaffold(
             title = "Welcome back",
-            subtitle = "Your saved charts, streaks, questions, and cosmic guidance are waiting.",
+            subtitle = "Your chart, readings, questions and streak are where you left them.",
             eyebrow = "ORBITARA",
             primaryActionText = "Log In",
             isLoading = isLoading,

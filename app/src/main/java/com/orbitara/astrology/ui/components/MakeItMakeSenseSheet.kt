@@ -173,17 +173,17 @@ fun MakeItMakeSenseSheet(
 private fun PlanetsDecodedList(chartData: NatalChartData?) {
     val items = remember {
         listOf(
-            DecodedItem("☉", "Sun", "Your core essence, conscious will, and sovereign vitality in the world.", "Sun", R.drawable.planet_sun),
-            DecodedItem("☽", "Moon", "Your emotional sanctuary, instinctive reactions, and private vulnerability.", "Moon", R.drawable.planet_moon),
-            DecodedItem("☿", "Mercury", "How and where you process logic, speak your truth, and share information.", "Mercury", R.drawable.planet_mercury),
-            DecodedItem("♀", "Venus", "How and where you connect, express affection, and experience aesthetic beauty.", "Venus", R.drawable.planet_venus),
-            DecodedItem("♂", "Mars", "How and where you take decisive action, assert ambition, and ignite drive.", "Mars", R.drawable.planet_mars),
-            DecodedItem("♃", "Jupiter", "Where you naturally create abundance, expand philosophy, and invite luck.", "Jupiter", R.drawable.planet_jupiter),
-            DecodedItem("♄", "Saturn", "Where you confront reality, cultivate patience, and build enduring boundaries.", "Saturn", R.drawable.planet_saturn),
-            DecodedItem("♅", "Uranus", "Where you innovate, break traditions, and express radical personal freedom.", "Uranus", R.drawable.planet_uranus),
-            DecodedItem("♆", "Neptune", "Where you dissolve boundaries, access spiritual dreams, and imagine the sacred.", "Neptune", R.drawable.planet_neptune),
-            DecodedItem("♇", "Pluto", "Where you experience deep psychological rebirth, empowerment, and metamorphosis.", "Pluto", R.drawable.planet_pluto),
-            DecodedItem("⚷", "Chiron", "Your sacred vulnerability, where your healing journey becomes wisdom for others.", "Chiron", null)
+            DecodedItem("☉", "Sun", "Who you are at your core, and what you want your life to be about.", "Sun", R.drawable.planet_sun),
+            DecodedItem("☽", "Moon", "How you feel, what calms you down, and how you react under stress.", "Moon", R.drawable.planet_moon),
+            DecodedItem("☿", "Mercury", "How you think, talk, text and learn.", "Mercury", R.drawable.planet_mercury),
+            DecodedItem("♀", "Venus", "What you find attractive, how you love, and how you spend on yourself.", "Venus", R.drawable.planet_venus),
+            DecodedItem("♂", "Mars", "How you go after what you want, and how you handle anger.", "Mars", R.drawable.planet_mars),
+            DecodedItem("♃", "Jupiter", "Where things grow easily for you, and where luck tends to show up.", "Jupiter", R.drawable.planet_jupiter),
+            DecodedItem("♄", "Saturn", "Where life asks for patience and hard work, and pays it back slowly.", "Saturn", R.drawable.planet_saturn),
+            DecodedItem("♅", "Uranus", "Where you need freedom and do things your own way.", "Uranus", R.drawable.planet_uranus),
+            DecodedItem("♆", "Neptune", "Where you daydream, idealise, and sometimes see what you want to see.", "Neptune", R.drawable.planet_neptune),
+            DecodedItem("♇", "Pluto", "Where big, slow changes happen in your life, the ones you can't undo.", "Pluto", R.drawable.planet_pluto),
+            DecodedItem("⚷", "Chiron", "An old sore spot, and the area where you end up helping others most.", "Chiron", null)
         )
     }
 
@@ -249,18 +249,18 @@ private fun AnglesDecodedList(chartData: NatalChartData?) {
 private fun HousesDecodedList() {
     val houses = remember {
         listOf(
-            Triple("I", "1st House", "Identity, physical vitality, outward presence, and fresh beginnings."),
-            Triple("II", "2nd House", "Personal resources, self-worth, financial foundations, and material values."),
-            Triple("III", "3rd House", "Communication, daily rituals, mental curiosity, siblings, and immediate neighborhood."),
-            Triple("IV", "4th House", "Home, emotional sanctuary, roots, family lineage, and inner peace."),
-            Triple("V", "5th House", "Creative energy, romance, joy, self-expression, play, and children."),
-            Triple("VI", "6th House", "Daily wellness, intentional routines, service, craft, and physical health."),
-            Triple("VII", "7th House", "Committed partnerships, sacred contracts, marriage, and one-on-one alliances."),
-            Triple("VIII", "8th House", "Shared resources, deep intimacy, psychological rebirth, and transformation."),
-            Triple("IX", "9th House", "Higher wisdom, philosophy, long-distance travel, astrology, and spiritual horizons."),
-            Triple("X", "10th House", "Vocation, public legacy, social standing, career calling, and authority."),
-            Triple("XI", "11th House", "Community, collective visions, soul friendships, and future aspirations."),
-            Triple("XII", "12th House", "The subconscious, dreams, solitude, ancestral memory, and spiritual release.")
+            Triple("I", "1st House", "You, your body, your looks and first impressions."),
+            Triple("II", "2nd House", "Your own money, savings, income and what you value."),
+            Triple("III", "3rd House", "Siblings, short trips, messages, everyday learning and your neighbourhood."),
+            Triple("IV", "4th House", "Home, mother, family, property and vehicles."),
+            Triple("V", "5th House", "Romance, dating, children, hobbies and fun."),
+            Triple("VI", "6th House", "Daily work, routines, health habits, and problems you have to solve."),
+            Triple("VII", "7th House", "Marriage, partners, business partnerships and contracts."),
+            Triple("VIII", "8th House", "Shared money, loans, inheritance, intimacy and big changes."),
+            Triple("IX", "9th House", "Higher studies, long journeys, travel abroad, beliefs and teachers."),
+            Triple("X", "10th House", "Career, reputation, your boss and how the world sees your work."),
+            Triple("XI", "11th House", "Income, gains, friends, networks and the goals you're working toward."),
+            Triple("XII", "12th House", "Sleep, expenses, time alone, foreign places and letting go.")
         )
     }
 
