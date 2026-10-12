@@ -54,7 +54,6 @@ import com.orbitara.astrology.utils.rememberHapticFeedback
 private val ProBody = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 14.sp, lineHeight = 20.sp)
 private val ProSmall = ProBody.copy(fontSize = 12.sp, lineHeight = 17.sp)
 private val ProLabel = ProBody.copy(fontWeight = FontWeight.SemiBold)
-private val ProEyebrow = TextStyle(fontFamily = CinzelFamily, fontSize = 10.sp, letterSpacing = 2.sp)
 
 /**
  * Everything Pro opens, as it is sold. Each line is enforced by a gate in the app — see
@@ -155,7 +154,7 @@ internal fun ProPaywallContent(
                     Column(Modifier.graphicsLayer { alpha = entrance.value; translationY = (1f - entrance.value) * 14.dp.toPx() }) {
                         Spacer(Modifier.height(26.dp))
                         if (!firstName.isNullOrBlank()) {
-                            Text("FOR ${firstName.uppercase()}", style = ProEyebrow, color = colors.gold)
+                            com.orbitara.astrology.ui.home.today.TodayEyebrow("For $firstName")
                             Spacer(Modifier.height(10.dp))
                         }
                         Text(
@@ -176,7 +175,7 @@ internal fun ProPaywallContent(
                     Spacer(Modifier.height(24.dp))
 
                     Spacer(Modifier.height(30.dp))
-                    Text("WHAT PRO OPENS", style = ProEyebrow, color = colors.inkSecondary)
+                    com.orbitara.astrology.ui.home.today.TodayEyebrow("What Pro opens", color = colors.inkSecondary)
                     Spacer(Modifier.height(6.dp))
                     inventory.forEachIndexed { index, item ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.Top) {

@@ -255,16 +255,11 @@ private fun PalmSignatureCard(metrics: Map<String, PalmMetric>, reducedMotion: B
     LaunchedEffect(metrics) { if (!reducedMotion) progress.animateTo(1f, tween(1500, easing = FastOutSlowInEasing)) }
     val p = progress.value
 
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-            .background(Brush.verticalGradient(listOf(c.cardTop, c.cardBottom)))
-            .border(1.dp, c.hairline, RoundedCornerShape(24.dp)).padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("PALM SIGNATURE", style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.SemiBold), color = c.gold)
+    TodayCard(modifier = Modifier.fillMaxWidth(), ambientGlow = true, contentPadding = PaddingValues(20.dp)) {
+        TodayEyebrow("Palm signature", modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(14.dp))
         if (average != null) {
-            Box(Modifier.size(176.dp).semantics { contentDescription = "Palm signature $average percent" }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(176.dp).align(Alignment.CenterHorizontally).semantics { contentDescription = "Palm signature $average percent" }, contentAlignment = Alignment.Center) {
                 val track = c.ink.copy(alpha = 0.08f)
                 Canvas(Modifier.fillMaxSize()) {
                     val stroke = 11.dp.toPx()

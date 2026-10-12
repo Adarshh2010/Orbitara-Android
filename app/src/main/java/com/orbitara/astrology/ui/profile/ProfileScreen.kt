@@ -69,6 +69,8 @@ import com.orbitara.astrology.ui.explore.BigThreeRow
 import com.orbitara.astrology.ui.explore.ExploreToolPage
 import com.orbitara.astrology.ui.explore.computeBigThree
 import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
+import com.orbitara.astrology.ui.home.today.TodayCard
 import com.orbitara.astrology.ui.home.today.TodayCaption
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
@@ -2688,37 +2690,28 @@ private fun SavedCompatibilityReportRow(
 @Composable
 private fun ProfileMembershipCard(isPro: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = rememberTodayColors()
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(profileCardColor())
-            .border(0.6.dp, c.gold.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+    TodayCard(
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).clickable(onClick = onClick),
+        ambientGlow = true,
     ) {
-        Text(
-            text = if (isPro) "ORBITARA PRO · ACTIVE" else "ORBITARA PRO",
-            style = TextStyle(fontFamily = CinzelFamily, fontSize = 10.sp, letterSpacing = 2.sp),
-            color = c.gold,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
+        TodayEyebrow(if (isPro) "Orbitara Pro · active" else "Orbitara Pro")
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = if (isPro) "Your whole sky is open" else "Open your whole sky",
-            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 28.sp),
+            style = OrbitaraRitual.copy(fontSize = 26.sp, lineHeight = 30.sp),
             color = c.ink,
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = if (isPro) {
                 "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day, your whole chart, palm reading, tarot and Deep Readings."
             } else {
                 "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day, all twelve houses, palm reading and Deep Readings."
             },
-            style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
+            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
             color = c.inkSecondary,
         )
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = if (isPro) "Manage plan  ›" else "See what’s included  ›",
             style = TodayBody.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
