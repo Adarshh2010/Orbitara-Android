@@ -35,6 +35,12 @@ class AskClientRequestException(statusCode: Int, detail: String?) : AskBackendEx
     message = "Request rejected by /ask (${detail ?: "http $statusCode"})",
     statusCode = statusCode,
 )
+/** A Pro reader has used today's questions and holds no purchased ones. */
+class ProDailyCapException(message: String?) : AskBackendException(
+    message = message ?: "You've used today's Pro questions. They come back at midnight, or you can keep going with a question pack.",
+    statusCode = 429,
+)
+
 class AskNetworkException(cause: Throwable) : AskBackendException(
     message = "Network failure while calling /ask",
     cause = cause,
@@ -370,6 +376,9 @@ object BackendApiClient {
                 if (!response.isSuccessful) {
                     AnalyticsManager.logBreadcrumb("ask /ask http=${response.code}")
                     if (surfaceErrors) {
+                        if (response.code == 429 && json?.optString("code") == "pro_daily_cap") {
+                            throw ProDailyCapException(backendError)
+                        }
                         if (response.code == 429 || response.code >= 500) {
                             throw AskUpstreamException(response.code, backendError)
                         }

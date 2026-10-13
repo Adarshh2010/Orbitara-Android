@@ -65,6 +65,9 @@ enum class SystemNoticeKind {
     /** The wallet cannot cover another question. Offers Pro and a top-up. */
     OUT_OF_CREDITS,
 
+    /** A Pro reader has used today's questions. Offers a question pack, never Pro. */
+    PRO_DAILY_CAP,
+
     /** The feature needs a subscription. Offers Pro. */
     PREMIUM_REQUIRED,
 
@@ -129,6 +132,11 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
     }
 
     return when (error) {
+        is com.orbitara.astrology.data.ProDailyCapException -> AskFailureNotice(
+            kind = SystemNoticeKind.PRO_DAILY_CAP,
+            text = error.message ?: "You've used today's Pro questions.",
+            balance = walletBalance,
+        )
         is PremiumRequiredException -> AskFailureNotice(
             kind = SystemNoticeKind.PREMIUM_REQUIRED,
             text = "This reading is part of Orbitara Pro.",
@@ -245,7 +253,6 @@ class AskViewModel : ViewModel() {
         _cooldownRemaining.value = 0
         lastUserMessageText = ""
         lastSubmitTimeMs = 0L
-        consecutiveDeepCount = 0
         isHistoryLoaded = true
         loadedEpoch = epoch
         messageHistories = com.orbitara.astrology.data.UserManager.getFullChatHistory(context).toMutableMap()
@@ -275,23 +282,8 @@ class AskViewModel : ViewModel() {
     private var releaseJob: Job? = null
     private var requestJob: Job? = null
 
-    /**
-     * How many consecutive questions have been answered with deep mode ON in this session.
-     *
-     * After [MAX_CONSECUTIVE_DEEP] the toggle is silently switched off. The server's monthly
-     * budget is the real safety net; this counter is a UX lever that keeps the premium model
-     * feeling special rather than routine, and saves cost on sessions where the user is just
-     * chatting casually with the toggle left on.
-     *
-     * Resets to 0 when deep mode is toggled off (manually or automatically), when the user
-     * switches categories, or when the ViewModel is cleared (screen exit).
-     */
-    private var consecutiveDeepCount = 0
 
     companion object {
-        /** Deep questions before silent auto-downgrade within a single session. */
-        const val MAX_CONSECUTIVE_DEEP = 4
-
         /** Max words allowed per message for free users. */
         const val FREE_WORD_LIMIT = 300
         /** Seconds between questions for free users. */
@@ -717,15 +709,10 @@ class AskViewModel : ViewModel() {
         // Entitlement decides whether the user is metered; the Deep Analysis switch
         // decides how much the answer costs to produce. Reading them separately is the
         // point of the feature — a subscriber with the switch off is cheap to serve.
-        // If deep mode is on but the session limit has been reached, silently switch it off
-        // before reading the flag. The user sees the toggle turn off; they never see a message
-        // about limits, budgets, or resets — Pro is sold on its daily question count, not on engine budgets.
-        if (SubscriptionManager.isDeepAnalysisActive && consecutiveDeepCount >= MAX_CONSECUTIVE_DEEP) {
-            SubscriptionManager.setDeepAnalysisEnabled(false)
-            consecutiveDeepCount = 0
-        }
+        // Deep Reading is one question at a time: the tap applies to this question, then the
+        // switch turns itself off. There is no cap; the reader taps it again for the next one.
         val deepAnalysis = SubscriptionManager.isDeepAnalysisActive
-        if (deepAnalysis) consecutiveDeepCount++ else consecutiveDeepCount = 0
+        if (deepAnalysis) SubscriptionManager.setDeepAnalysisEnabled(false)
         if (!isPremium) startCooldownTimer()
 
         requestJob = viewModelScope.launch {

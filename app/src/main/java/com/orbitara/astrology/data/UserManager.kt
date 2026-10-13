@@ -241,7 +241,7 @@ object UserManager {
      * written by an older build still loads instead of being discarded and re-fetched.
      */
     fun getDailyHoroscope(context: Context, signName: String, dateKey: String): CosmicOracleManager.DailyHoroscopeResult? {
-        val lang = getSelectedLanguage(context)
+        val lang = "English" // daily content is English for everyone; only Ask follows the reader's language
         val jsonStr = getPrefs(context).getString("horoscope_v2_${signName}_${dateKey}_$lang", null) ?: return null
         return try {
             val jsonObj = org.json.JSONObject(jsonStr)
@@ -316,22 +316,22 @@ object UserManager {
             if (result.release.isNotEmpty()) put("release", org.json.JSONArray(result.release))
             if (result.bestTime.isNotBlank()) put("bestTime", result.bestTime)
         }.toString()
-        val lang = getSelectedLanguage(context)
+        val lang = "English" // daily content is English for everyone; only Ask follows the reader's language
         getPrefs(context).edit().putString("horoscope_v2_${signName}_${dateKey}_$lang", jsonStr).apply()
     }
 
     fun clearDailyHoroscope(context: Context, signName: String, dateKey: String) {
-        val lang = getSelectedLanguage(context)
+        val lang = "English" // daily content is English for everyone; only Ask follows the reader's language
         getPrefs(context).edit().remove("horoscope_v2_${signName}_${dateKey}_$lang").apply()
     }
 
     fun getDailyWhisper(context: Context, signName: String, dateKey: String): String? {
-        val lang = getSelectedLanguage(context)
+        val lang = "English" // daily content is English for everyone; only Ask follows the reader's language
         return getPrefs(context).getString("whisper_${signName}_${dateKey}_$lang", null)
     }
 
     fun saveDailyWhisper(context: Context, signName: String, dateKey: String, whisper: String) {
-        val lang = getSelectedLanguage(context)
+        val lang = "English" // daily content is English for everyone; only Ask follows the reader's language
         getPrefs(context).edit().putString("whisper_${signName}_${dateKey}_$lang", whisper).apply()
     }
 

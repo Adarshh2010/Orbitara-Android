@@ -111,6 +111,7 @@ object CosmicOracleManager {
             category,
             shape = shape,
             structuredResponse = structuredResponse,
+            useReaderLanguage = true
         )
         // deepAnalysis reaches the transport: it selects the model tier and the answer
         // depth the backend generates. It is NOT the same thing as holding a subscription
@@ -562,8 +563,10 @@ object CosmicOracleManager {
         includeFollowUps: Boolean = true,
         shape: AnswerShape = AnswerShape.PROSE,
         structuredResponse: Boolean = false,
+        /** Only Ask answers and their follow-ups follow the reader's language; everything else is English. */
+        useReaderLanguage: Boolean = false,
     ): String {
-        val selectedLang = if (context != null) UserManager.getSelectedLanguage(context) else "English"
+        val selectedLang = if (useReaderLanguage && context != null) UserManager.getSelectedLanguage(context) else "English"
         val langInstruction = OrbitaraPrompt.language(selectedLang)
 
         // Exact age from the full birth date when it is known, so a reader born in December is

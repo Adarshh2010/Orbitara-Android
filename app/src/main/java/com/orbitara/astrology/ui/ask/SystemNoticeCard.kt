@@ -76,6 +76,7 @@ fun SystemNoticeCard(
     // Account notices carry the gold mark; connection notices sit quieter in muted ink.
     val (title, accent) = when (kind) {
         SystemNoticeKind.OUT_OF_CREDITS -> "You're out of questions" to a.gold
+        SystemNoticeKind.PRO_DAILY_CAP -> "Today's questions are used" to a.gold
         SystemNoticeKind.PREMIUM_REQUIRED -> "Part of Orbitara Pro" to a.gold
         SystemNoticeKind.SIGN_IN_REQUIRED -> stringResource(R.string.ask_sign_in_title) to a.gold
         SystemNoticeKind.AUTH_CONFIGURATION -> stringResource(R.string.ask_auth_title) to a.inkMuted
@@ -151,6 +152,13 @@ fun SystemNoticeCard(
                     modifier = Modifier.weight(1f),
                 )
             }
+
+            SystemNoticeKind.PRO_DAILY_CAP -> NoticeAction(
+                label = "Add questions",
+                filled = true,
+                onClick = onTopUp,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             SystemNoticeKind.PREMIUM_REQUIRED -> NoticeAction(
                 label = "See what's included",

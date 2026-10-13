@@ -614,7 +614,8 @@ object DailyLoop {
             put("date", plan.date.toString())
             put("timezone", ZoneId.systemDefault().id)
             put("country", java.util.Locale.getDefault().country)
-            put("language", runCatching { UserManager.getSelectedLanguage(context) }.getOrDefault("English"))
+            // Notifications are always English; only Ask answers follow the reader's language.
+            put("language", "English")
             facts.firstName?.let { put("name", it) }
             profile.gender.takeIf { it.isNotBlank() }?.let { put("gender", it) }
             facts.sign?.let { put("sign", it) }

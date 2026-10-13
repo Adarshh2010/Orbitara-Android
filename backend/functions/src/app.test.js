@@ -242,21 +242,37 @@ test('switching between valid offsets never moves the free-question day backward
   }
 });
 
-test('the Pro fair-use cap is keyed on the UTC day and ignores the timezone header', async (t) => {
+test('Pro gets 15 a day; past that, purchased questions carry on, and time zones cannot reopen a day', async (t) => {
+  // At today's cap with no purchased questions: refused, whatever the offset.
   const api = await boot({
-    ...account(UID, { isPremium: true, premiumPlan: 'monthly' }),
+    ...account(UID, { isPremium: true, premiumPlan: 'monthly', questions: 0, credits: 0 }),
     [`users/${UID}/daily_limits/${utcDateId()}`]: { aiCount: pricing.PRO_DAILY_QUESTION_CAP },
   });
   t.after(api.close);
-
   for (const offset of ['0', '840', '-720', '2880']) {
     const res = await api.call('POST', '/ask', {
-      body: { prompt: 'Career?' },
+      body: { prompt: 'Career?', requestId: crypto.randomUUID() },
       headers: { 'x-timezone-offset': offset },
     });
-    assert.equal(res.status, 429);
+    assert.equal(res.status, 429, `offset ${offset}`);
+    assert.equal(res.body.code, 'pro_daily_cap');
   }
   assert.equal(api.aiCalls.length, 0);
+});
+
+test('a Pro reader past today\'s 15 can keep asking with a question pack', async (t) => {
+  const api = await boot({
+    ...account(UID, { isPremium: true, premiumPlan: 'monthly', questions: 3, credits: 3 }),
+    [`users/${UID}/daily_limits/${utcDateId()}`]: { aiCount: pricing.PRO_DAILY_QUESTION_CAP },
+  });
+  t.after(api.close);
+  const res = await api.call('POST', '/ask', {
+    body: { prompt: 'Career?', requestId: crypto.randomUUID() },
+    headers: { 'x-timezone-offset': '0' },
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.account.questions, 2);
+  assert.equal(api.aiCalls.length, 1);
 });
 
 // ── Exploit 2: replayed request id produced unlimited answers ───────────────

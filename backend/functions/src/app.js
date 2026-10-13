@@ -90,9 +90,9 @@ function cleanText(value, max) {
  *
  * @returns {Promise<{allowed: boolean, count: number, max: number, unavailable?: boolean}>}
  */
-async function consumeDailyQuota(uid, field, max, requestId = null) {
+async function consumeDailyQuota(uid, field, max, requestId = null, dayId = utcDateId()) {
   const db = getFirestore();
-  const ref = db.collection('users').doc(uid).collection('daily_limits').doc(utcDateId());
+  const ref = db.collection('users').doc(uid).collection('daily_limits').doc(dayId);
   try {
     return await db.runTransaction(async (t) => {
       const doc = await t.get(ref);
@@ -111,9 +111,9 @@ async function consumeDailyQuota(uid, field, max, requestId = null) {
 }
 
 /** Gives back one unit of a daily quota after a failed generation. */
-async function releaseDailyQuota(uid, field) {
+async function releaseDailyQuota(uid, field, dayId = utcDateId()) {
   const db = getFirestore();
-  const ref = db.collection('users').doc(uid).collection('daily_limits').doc(utcDateId());
+  const ref = db.collection('users').doc(uid).collection('daily_limits').doc(dayId);
   await db.runTransaction(async (t) => {
     const doc = await t.get(ref);
     if (!doc.exists) return;
@@ -121,6 +121,34 @@ async function releaseDailyQuota(uid, field) {
     if (count > 0) t.update(ref, { [field]: count - 1 });
   }).catch(() => {});
 }
+
+/**
+ * The day a Pro reader's questions are counted against: their own date, so the 15 come back at
+ * their midnight rather than at midnight UTC. Never earlier than a day already used, so moving
+ * the phone's time zone backwards cannot reopen a spent day, and a new day opens at most once
+ * every 20 hours, so moving it forwards cannot either.
+ */
+async function proQuestionDay(uid, tzOffset) {
+  const local = questionService.resolveTodayDate(tzOffset);
+  const ref = getFirestore().collection('users').doc(uid).collection('daily_limits').doc('_pro_day');
+  try {
+    const snap = await ref.get();
+    const latest = snap.exists ? String(snap.data().latest || '') : '';
+    const startedAt = snap.exists ? Number(snap.data().startedAt) || 0 : 0;
+    if (latest && local <= latest) return latest;
+    // A new day opens only after 20 real hours, so jumping the time zone forward cannot
+    // open tomorrow's questions early; an honest reader still resets at their midnight.
+    if (latest && Date.now() - startedAt < 20 * 3600 * 1000) return latest;
+    await ref.set({ latest: local, startedAt: Date.now(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    return local;
+  } catch (error) {
+    console.error('Pro day lookup failed:', error.message);
+    return utcDateId();
+  }
+}
+
+/** Pro after today's 15: purchased questions carry on; with none, a clear refusal. */
+const PRO_CAP_MESSAGE = `You've used today's ${pricing.PRO_DAILY_QUESTION_CAP} Pro questions. They come back at midnight, or you can keep going with a question pack.`;
 
 function quotaRefusal(res, quota, what, account) {
   if (quota.unavailable) {
@@ -677,20 +705,39 @@ function createApp() {
     let charged = false;
     let systemQuotaTaken = false;
     let dailyCount = 0;
+    let proDay;
 
     try {
       account = await questionService.getAccountState(uid, tzOffset);
 
       if (account.isPremium === true) {
+        proDay = await proQuestionDay(uid, tzOffset);
         const quota = await consumeDailyQuota(uid, 'aiCount', pricing.PRO_DAILY_QUESTION_CAP,
-          REQUEST_ID_RE.test(requestId) ? requestId : null);
+          REQUEST_ID_RE.test(requestId) ? requestId : null, proDay);
         if (quota.replay) {
           const stored = await questionService.readLedgerResponse(uid, requestId);
           if (stored) return res.json({ ...stored, replayed: true, account });
           return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
         }
-        if (!quota.allowed) return quotaRefusal(res, quota, 'questions', account);
-        dailyCount = quota.count;
+        if (quota.allowed) {
+          dailyCount = quota.count;
+        } else if (quota.unavailable) {
+          return quotaRefusal(res, quota, 'questions', account);
+        } else {
+          // Past today's 15: a Pro reader's purchased questions carry on.
+          const outcome = await questionService.spendQuestionsOnce(uid, QUESTION_COST, 'ASK_PRO_EXTRA', requestId, tzOffset);
+          if (outcome === 'insufficient') {
+            return res.status(429).json({ error: PRO_CAP_MESSAGE, code: 'pro_daily_cap', account });
+          }
+          if (outcome === 'replay') {
+            const stored = await questionService.readLedgerResponse(uid, requestId);
+            account = await questionService.getAccountState(uid, tzOffset);
+            if (stored) return res.json({ ...stored, replayed: true, account });
+            return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
+          }
+          charged = true;
+          dailyCount = pricing.PRO_DAILY_QUESTION_CAP;
+        }
       } else if (metered) {
         const outcome = await questionService.spendQuestionsOnce(uid, QUESTION_COST, 'ASK', requestId, tzOffset);
         if (outcome === 'insufficient') return res.status(402).json({ error: 'Insufficient credits', account });
@@ -769,7 +816,7 @@ function createApp() {
       } else if (systemQuotaTaken) {
         await releaseDailyQuota(uid, 'systemCount');
       } else if (account?.isPremium) {
-        await releaseDailyQuota(uid, 'aiCount');
+        await releaseDailyQuota(uid, 'aiCount', proDay);
       }
       return res.status(503).json({ error: 'The reading service is temporarily unavailable' });
     }
@@ -804,19 +851,35 @@ function createApp() {
     let account;
     let charged = false;
     let dailyCount = 0;
+    let proDay;
 
     try {
       account = await questionService.getAccountState(uid, tzOffset);
       if (account.isPremium) {
+        proDay = await proQuestionDay(uid, tzOffset);
         const quota = await consumeDailyQuota(uid, 'aiCount', pricing.PRO_DAILY_QUESTION_CAP,
-          REQUEST_ID_RE.test(requestId) ? requestId : null);
+          REQUEST_ID_RE.test(requestId) ? requestId : null, proDay);
         if (quota.replay) {
           const stored = await questionService.readLedgerResponse(uid, requestId);
           if (stored) return res.json({ ...stored, replayed: true, account });
           return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
         }
-        if (!quota.allowed) return quotaRefusal(res, quota, 'readings', account);
-        dailyCount = quota.count;
+        if (quota.allowed) {
+          dailyCount = quota.count;
+        } else if (quota.unavailable) {
+          return quotaRefusal(res, quota, 'readings', account);
+        } else {
+          const outcome = await questionService.spendQuestionsOnce(uid, QUESTION_COST, 'PALMISTRY_PRO_EXTRA', requestId, tzOffset);
+          if (outcome === 'insufficient') return res.status(429).json({ error: PRO_CAP_MESSAGE, code: 'pro_daily_cap', account });
+          if (outcome === 'replay') {
+            const stored = await questionService.readLedgerResponse(uid, requestId);
+            account = await questionService.getAccountState(uid, tzOffset);
+            if (stored) return res.json({ ...stored, replayed: true, account });
+            return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
+          }
+          charged = true;
+          dailyCount = pricing.PRO_DAILY_QUESTION_CAP;
+        }
       } else {
         const outcome = await questionService.spendQuestionsOnce(uid, QUESTION_COST, 'PALMISTRY', requestId, tzOffset);
         if (outcome === 'insufficient') return res.status(402).json({ error: 'Insufficient credits', account });
@@ -945,7 +1008,7 @@ function createApp() {
       if (charged) {
         await questionService.grantQuestions(uid, QUESTION_COST, 'PALMISTRY_REFUND', `${requestId}_refund`).catch(() => {});
       } else if (account?.isPremium) {
-        await releaseDailyQuota(uid, 'aiCount');
+        await releaseDailyQuota(uid, 'aiCount', proDay);
       }
       return res.status(503).json({ error: 'The reading service is temporarily unavailable' });
     }

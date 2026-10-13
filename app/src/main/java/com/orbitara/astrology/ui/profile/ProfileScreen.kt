@@ -692,13 +692,14 @@ icon = OrbitaraIcons.Gem,
                             },
                         )
                         if (isPremiumMember) {
+                            // Pro: 15 a day, plus any purchased questions for after them.
+                            val extra = SubscriptionManager.questionsRemaining.intValue
                             ProfileRow(
                                 title = "Questions",
                                 icon = OrbitaraIcons.Message,
-                                subtitle = "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} personal questions a day",
-                                showChevron = false,
-                                enabled = false,
-                                onClick = {},
+                                subtitle = "${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day, back at midnight",
+                                value = if (extra > 0) "$extra extra" else "Add more",
+                                onClick = { SubscriptionManager.showWalletDialog.value = true },
                             )
                         } else {
                             val left = SubscriptionManager.questionsRemaining.intValue
@@ -795,7 +796,7 @@ icon = OrbitaraIcons.Gem,
                             },
                         )
                         ProfileRow(
-                            title = "Language",
+                            title = "Ask language",
                             icon = OrbitaraIcons.Globe,
                             value = selectedLanguage,
                             onClick = { showLanguageDialog = true },
@@ -1195,7 +1196,7 @@ icon = OrbitaraIcons.Gem,
             title = { Text("Confirm Language Change", color = pInk, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    text = "Your readings and answers will be written in $newLang. Menus stay in English.",
+                    text = "Ask answers and their follow-up questions will be in $newLang. Everything else in Orbitara stays in English.",
                     color = pInk2,
                     style = MaterialTheme.typography.bodyMedium,
                     lineHeight = 20.sp
