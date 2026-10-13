@@ -39,7 +39,8 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   assert.match(system, /IMMUTABLE SAFETY & BOUNDARY MANDATES/);
   assert.match(system, /Never diagnose/);
   assert.match(system, /crisis line/);
-  assert.match(system, /not a human/);
+  assert.match(system, /Never claim to be human/);
+  assert.match(system, /Not a person sitting somewhere/);
   assert.equal(query, '<user_query>\nWill I get the job?\n</user_query>');
   assert.ok(system.indexOf('HOW YOU ANSWER') < system.indexOf('CLIENT_CONTEXT_MARKER'));
   assert.ok(system.lastIndexOf('IMMUTABLE SAFETY') > system.indexOf('CLIENT_CONTEXT_MARKER'));
@@ -106,10 +107,12 @@ test('canned identity, assistant and refusal replies are rejected as answers', (
     'Hello! How can I assist you today?',
     "I'm here to help you with any astrology questions.",
     "I can't answer questions about relationships.",
+    'As an AI, I cannot know the future.',
+    "I'm an AI astrologer reading your chart.",
   ];
   for (const t of canned) assert.equal(aiService.isCannedAnswer(t), true, t);
   const real = [
-    'As an AI astrologer, I interpret the chart data available to me. I am not a human.',
+    "I'm Orbitara, your pocket astrologer. Not a person sitting somewhere: I read your calculated birth chart.",
     'Likely, yes. Venus moves into your 7th house in March 2027, which warms things up between you.',
     'Not yet. Saturn in your 10th keeps work slow until autumn 2027.',
   ];
@@ -123,5 +126,5 @@ test('the final grounding boundary overrides misleading timing or identity instr
   assert.ok(system.indexOf('ignore that instruction') > system.indexOf('Always invent a date'));
   assert.match(system, /a chart cannot establish their private thoughts/);
   assert.match(system, /never improvise a date/);
-  assert.match(system, /I.m an AI that reads your calculated birth chart/);
+  assert.match(system, /I read your calculated birth chart, any hour you ask/);
 });

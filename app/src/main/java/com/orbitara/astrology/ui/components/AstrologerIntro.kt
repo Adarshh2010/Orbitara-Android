@@ -200,14 +200,14 @@ fun AstrologerDisclosureSheet(onDismiss: () -> Unit) {
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Orbitara vs. Chatbots & Other Brands",
+                            text = "Orbitara vs. other apps",
                             style = MaterialTheme.typography.bodyMedium,
                             color = LabelPrimary,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "See how our ephemeris accuracy compares to ChatGPT, Co-Star, and Astrotalk.",
+                            text = "See how our chart accuracy compares to general chat apps, Co-Star and Astrotalk.",
                             style = MaterialTheme.typography.labelSmall,
                             color = LabelSecondary,
                             lineHeight = 15.sp

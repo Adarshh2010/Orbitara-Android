@@ -349,7 +349,7 @@ fun OrbitaraComparisonContent(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "CHATBOTS & COMMERCIAL APPS",
+                                text = "OTHER APPS",
                                 style = OrbitaraEyebrow,
                                 color = LabelTertiary,
                                 fontSize = 9.sp
