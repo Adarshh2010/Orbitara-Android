@@ -625,6 +625,13 @@ fun AskScreen(
                 placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.Center,
                 intensity = 0.5f,
             )
+        } else {
+            // In a conversation the words come first: only a faint, breathing swan near the foot.
+            com.orbitara.astrology.ui.components.sky.LowerSky(
+                plate = com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS,
+                placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.FooterEnd,
+                intensity = 0.28f,
+            )
         }
 
         Column(

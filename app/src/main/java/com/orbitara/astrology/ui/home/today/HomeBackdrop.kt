@@ -74,6 +74,13 @@ fun HomeBackdrop(
                 ),
             )
         }
+        // The lower half: Orion, the hunter anyone can find, quietly at the foot, over the same
+        // element colour rising from the bottom edge.
+        com.orbitara.astrology.ui.components.sky.LowerSky(
+            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.ORION,
+            wash = wash.copy(alpha = wash.alpha * 0.8f),
+            dark = c.isDark,
+        )
         EngravedSky(
             plate = plate,
             modifier = Modifier.fillMaxSize(),

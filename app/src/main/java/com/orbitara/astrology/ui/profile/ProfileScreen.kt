@@ -383,6 +383,11 @@ fun ProfileScreen(
             placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.Center,
             intensity = 0.9f,
         )
+        com.orbitara.astrology.ui.components.sky.LowerSky(
+            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.CASSIOPEIA,
+            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.FooterEnd,
+            intensity = 0.4f,
+        )
         if (showAdminPanel) {
             AdminPanelScreen(onBack = { showAdminPanel = false }, modifier = Modifier.fillMaxSize())
         } else if (showStreakRoadmap) {

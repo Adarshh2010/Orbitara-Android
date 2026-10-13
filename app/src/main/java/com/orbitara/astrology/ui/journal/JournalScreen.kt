@@ -156,6 +156,10 @@ fun JournalScreen(
             placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderEnd,
             intensity = 0.6f,
         )
+        com.orbitara.astrology.ui.components.sky.LowerSky(
+            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS,
+            intensity = 0.45f,
+        )
         com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { isRefreshing = true },
