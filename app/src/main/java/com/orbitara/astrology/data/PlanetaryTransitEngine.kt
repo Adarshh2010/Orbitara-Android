@@ -203,6 +203,72 @@ object PlanetaryTransitEngine {
         return result
     }
 
+    /** One sign change of a slow planet: the day it enters a sign, and its direction then. */
+    data class Ingress(
+        val planet: String,
+        val rashiIndex: Int,
+        val rashiName: String,
+        val on: java.time.LocalDate,
+        val retrograde: Boolean,
+    )
+
+    @Volatile private var cachedIngresses: List<Ingress>? = null
+    @Volatile private var cachedIngressesDate: java.time.LocalDate? = null
+
+    /**
+     * Every sign change of Jupiter and Saturn from today to [years] ahead, from the same
+     * longitude series as [signStays]: stepped every [stepDays] and each crossing bisected to
+     * under a day. This is what lets a reading name a real window years out ("Jupiter enters
+     * your 7th house in mid-2031") instead of stopping at the current stay. Cached per day.
+     */
+    fun ingressesAhead(years: Int = 10, atMs: Long = System.currentTimeMillis(), stepDays: Double = 5.0): List<Ingress> {
+        val today = java.time.LocalDate.now()
+        cachedIngresses?.let { if (cachedIngressesDate == today && years == 10) return it }
+        val startJd = julianDay(atMs)
+        val endJd = startJd + years * 365.25
+        fun signOf(name: String, jd: Double): Int {
+            val lon = toSidereal(tropicalLongitudeOf(name, jd) ?: 0.0, jd)
+            return floor(norm360(lon) / 30.0).toInt().coerceIn(0, 11)
+        }
+        fun toDate(jd: Double): java.time.LocalDate =
+            java.time.Instant.ofEpochMilli(((jd - 2_440_587.5) * 86_400_000.0).toLong())
+                .atZone(java.time.ZoneOffset.UTC)
+                .toLocalDate()
+        val out = mutableListOf<Ingress>()
+        for (name in listOf("Jupiter", "Saturn")) {
+            var prevJd = startJd
+            var prevSign = signOf(name, prevJd)
+            var jd = startJd + stepDays
+            while (jd <= endJd) {
+                val sign = signOf(name, jd)
+                if (sign != prevSign) {
+                    var lo = prevJd
+                    var hi = jd
+                    repeat(14) {
+                        val mid = (lo + hi) / 2.0
+                        if (signOf(name, mid) == prevSign) lo = mid else hi = mid
+                    }
+                    out += Ingress(
+                        planet = name,
+                        rashiIndex = sign,
+                        rashiName = RASHI_NAMES[sign],
+                        on = toDate(hi),
+                        retrograde = tropicalSpeed(name, hi) < 0.0,
+                    )
+                    prevSign = sign
+                }
+                prevJd = jd
+                jd += stepDays
+            }
+        }
+        val sorted = out.sortedBy { it.on }
+        if (years == 10) {
+            cachedIngresses = sorted
+            cachedIngressesDate = today
+        }
+        return sorted
+    }
+
     /**
      * Greenwich mean sidereal time at [jd], in degrees. Meeus, Astronomical Algorithms 12.4.
      *

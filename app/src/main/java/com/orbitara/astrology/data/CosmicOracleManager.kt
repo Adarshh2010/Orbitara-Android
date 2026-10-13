@@ -729,8 +729,8 @@ object CosmicOracleManager {
             # ANSWER SHAPE (how it is displayed)
             The answer arrives as chat messages. Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
-            - Everyday question: one or two messages, usually under 100 words.
-            - Astrology answer: one message of 40 to 90 words: the answer first, then the chart reason. A second message only if they asked what to do.
+            - Everyday question: one or two messages, as long as a good answer needs.
+            - Astrology answer: one message, length fitted to the question. A quick or yes/no question in two to four sentences; a which, why or how question as fully as it takes to satisfy (usually 80 to 200 words), with named specifics. The answer first, then the chart reason. A second message only if they asked what to do.
             Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
@@ -740,7 +740,7 @@ object CosmicOracleManager {
             The reader turned on Deep Reading: give the richest reading in the app.
             Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
-            - Astrology reading: two messages, 120 to 180 words in total.
+            - Astrology reading: two or three messages, usually 150 to 320 words in total.
               Message one: the answer and the two strongest chart facts behind it.
               Message two: how it plays out in their real life and the timing window. Advice only if they asked for it.
             Never label or number the messages. No headings, no bold.
@@ -749,7 +749,7 @@ object CosmicOracleManager {
             AnswerShape.PROSE -> """
 
             # ANSWER SHAPE
-            One continuous reading, 80 to 140 words, no message markers.
+            One continuous reading, usually 80 to 200 words, no message markers.
             The answer first, then the chart reason and the timing. Advice only if they asked for it.
             """.trimIndent()
         }
@@ -912,9 +912,9 @@ object CosmicOracleManager {
         } ?: return ""
         if (chart.planets.isEmpty()) return ""
 
-        val dashaLines = VimshottariDasha.promptLines(
-            VimshottariDasha.fromChart(chart, userProfile)
-        )
+        val timeline = VimshottariDasha.fromChart(chart, userProfile)
+        val dashaLines = VimshottariDasha.promptLines(timeline)
+        val dashaAhead = VimshottariDasha.periodsAhead(timeline)
 
         return buildString {
             appendLine()
@@ -929,7 +929,46 @@ object CosmicOracleManager {
                 appendLine()
                 append(windows)
             }
+            if (dashaAhead.isNotBlank()) {
+                appendLine()
+                append(dashaAhead)
+            }
+            val ahead = slowPlanetsAheadLines(chart)
+            if (ahead.isNotBlank()) {
+                appendLine()
+                append(ahead)
+            }
         }
+    }
+
+    /**
+     * Jupiter's and Saturn's sign changes for the next ten years, with the house each enters
+     * (whole-sign from the natal ascendant, as in [transitWindowLines]). Computed by
+     * [PlanetaryTransitEngine.ingressesAhead]. Without a birth time there are no houses, so the
+     * signs and dates are given alone.
+     */
+    private fun slowPlanetsAheadLines(chart: NatalChartData): String {
+        val ingresses = try {
+            PlanetaryTransitEngine.ingressesAhead()
+        } catch (e: Exception) {
+            return ""
+        }
+        if (ingresses.isEmpty()) return ""
+        val ascendantIndex = chart.getPlanet("Ascendant")
+            ?.longitude
+            ?.takeIf { it != 0.0 && it.isFinite() }
+            ?.let { kotlin.math.floor((((it % 360.0) + 360.0) % 360.0) / 30.0).toInt() }
+            ?.coerceIn(0, 11)
+        val month = java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.US)
+        return buildString {
+            appendLine("Jupiter and Saturn ahead (computed sign changes, next 10 years):")
+            ingresses.forEach { ing ->
+                append("${ing.on.format(month)}: ${ing.planet} enters ${ing.rashiName}")
+                ascendantIndex?.let { asc -> append(", your ${ordinal(((ing.rashiIndex - asc + 12) % 12) + 1)} house") }
+                if (ing.retrograde) append(" (moving backwards, a short return)")
+                appendLine()
+            }
+        }.trimEnd()
     }
 
     /**

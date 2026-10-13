@@ -47,27 +47,25 @@ object AskQuestionBank {
 
     /** Love questions about the reader's own love life. Safe to ask with nobody added. */
     private val loveGeneral = listOf(
-        "When will I meet the person I marry?",
-        "Will I be married by the end of 2027?",
-        "Which month this year is best for meeting someone?",
-        "Love marriage or arranged: which way does my chart lean?",
-        "Where will I meet them: work, friends, an app or a trip?",
+        "When will I meet the love of my life?",
+        "Will I ever have the love I dream about?",
+        "What kind of person am I meant to be with?",
+        "Why should someone fall for me?",
         "Am I going to marry someone I already know?",
-        "What will my future spouse do for a living?",
-        "Will my future spouse be from another city or culture?",
+        "Will I be married by 2028?",
+        "Where will I meet them: work, friends, an app or a trip?",
+        "What will my future partner be like?",
         "Will the person I'm talking to now turn serious?",
-        "Is someone secretly interested in me right now?",
+        "Is someone secretly into me right now?",
         "Will I meet someone new in the next three months?",
-        "Is the one who got away going to come back?",
-        "Should I text them first, or wait?",
         "Why do people lose interest after the first few weeks?",
         "Why do I keep falling for people who aren't ready?",
         "Why do I attract people who end up hurting me?",
         "Will I find love again after this, and when?",
         "Will my next relationship be the last one?",
-        "Will my family say yes to the person I choose?",
+        "Is the one who got away coming back?",
+        "Should I text them first, or wait?",
         "Will my marriage be happy, or hard work?",
-        "Big wedding or small one: what does my chart say?",
         "What's really keeping my love life stuck?",
     )
 
@@ -98,115 +96,105 @@ object AskQuestionBank {
     )
 
     private val career = listOf(
-        "Which month will I get a better job?",
+        "Which career paths suit me?",
+        "Is teaching a good profession for me?",
+        "When will my career finally take off?",
+        "What job would I be naturally brilliant at?",
+        "Am I meant to be my own boss?",
+        "Should I switch careers, and when?",
+        "Will I make it in a creative career?",
+        "Which month will I land a better job?",
         "Will I get the job I just interviewed for?",
         "Will I get a raise or promotion this year?",
-        "Should I quit now, or wait three more months?",
+        "Should I quit now, or wait a few months?",
         "Should I take this offer, or is a better one coming?",
         "Is my job safe for the next six months?",
-        "Is this the right time to ask for a raise?",
-        "When will I start earning what I'm worth?",
-        "Will my boss finally notice my work?",
-        "Should I start my own business this year?",
         "Will my business make real money, and when?",
         "Will my side hustle ever replace my salary?",
-        "Will I get a government job?",
-        "Will I clear my exam on this attempt?",
-        "Will I get into the college I applied to?",
-        "Will I get a job abroad, and when?",
         "Will I be leading a team in the next two years?",
-        "Which field will pay me the most?",
-        "Will freelancing work out for me?",
+        "Should I go back to school for this?",
         "When will I stop feeling stuck at work?",
     )
 
     private val money = listOf(
-        "When will I buy my own car?",
-        "When will I buy my own house?",
-        "When will I be completely debt-free?",
+        "Will I ever be rich?",
         "When will my income finally jump?",
-        "Will I be rich one day, and roughly by when?",
-        "Is any sudden money coming my way this year?",
+        "When will I buy my own home?",
+        "When will I be completely debt-free?",
         "Which months this year are best for money?",
-        "Is this a good year to buy property?",
+        "Is any unexpected money coming my way?",
         "Should I invest now, or wait a few months?",
-        "Will my loan get approved?",
-        "Will the money someone owes me come back?",
-        "Why does my money vanish every single month?",
-        "Will I make more than my parents did?",
-        "Will I get property or an inheritance?",
-        "Will I earn money from abroad?",
+        "Will my loan or mortgage get approved?",
+        "Why does my money disappear every month?",
+        "Will I earn more than my parents did?",
         "Will a business partnership make me money?",
-        "Will I be able to buy my parents a home?",
+        "Am I better at saving or at making money?",
         "When will I stop stressing about bills?",
+        "When will I buy the car I want?",
     )
 
     private val future = listOf(
-        "What will my life look like a year from today?",
+        "Will I ever have my dream life?",
+        "When does my life finally take off?",
+        "Which year will be the best of my life?",
+        "What will my life look like a year from now?",
         "What's the biggest change in my next six months?",
         "When does this hard phase finally end?",
         "When does my luck finally turn?",
         "Is 2027 going to be my year?",
-        "Which year will be the best of my life?",
         "What good news is coming my way next?",
         "Will I move to a new city or country?",
-        "Will my visa get approved, and when?",
-        "Will I travel abroad this year?",
-        "Will I settle abroad for good?",
-        "Will I get my own place this year?",
+        "Will I live abroad one day?",
         "Where will I be living five years from now?",
-        "Am I in Sade Sati, and when does it end?",
         "Will the plan I'm working on actually work?",
         "What should I not miss in the next three months?",
     )
 
     private val family = listOf(
         "Will things with my parents get better this year?",
-        "Will my parents agree to the person I want to marry?",
-        "Will my parents finally support my decision?",
+        "Will my family accept the person I choose?",
         "When will the tension at home finally end?",
-        "When will we have children?",
-        "Will I move out of my parents' home soon?",
-        "Will my sibling and I make peace this year?",
-        "Will my in-laws accept me?",
+        "Will I have children, and when?",
+        "What kind of parent am I meant to be?",
+        "Will my sibling and I make peace?",
         "Will I live near my family or far away?",
-        "Will my family's money problems get better?",
-        "Will I buy a home for my parents one day?",
         "Why do I always end up carrying my family's problems?",
-        "Will my child do well in their exams?",
-        "When will my son or daughter get married?",
+        "Will my partner's family accept me?",
+        "When will I move into my own place?",
+        "Why do I act differently around my family?",
     )
 
     // Wellbeing, not medicine: nothing here asks the answer to diagnose or treat anything.
     private val health = listOf(
         "Why am I so tired all the time lately?",
         "When will my energy finally come back?",
-        "When will this stressful phase finally end?",
-        "Is this the right month to start the gym?",
-        "Why can't I sleep properly these days?",
+        "When will this stressful phase end?",
         "Am I heading for burnout?",
-        "What's draining me more: work, love or home?",
+        "What's draining me most: work, love or home?",
+        "Is this the right month to start a new routine?",
+        "Why can't I switch off at night?",
         "Will I finally stick to a fitness routine this year?",
-        "When should I take a proper break or trip?",
+        "When should I take a proper break?",
         "Why do I get anxious before big decisions?",
-        "Which daily routine actually suits me?",
+        "What daily rhythm actually suits me?",
         "When will I feel calm again?",
     )
 
     private val growth = listOf(
+        "Why do I feel different from everyone else?",
+        "What makes me special?",
+        "Why should people love me?",
+        "Why do I feel things others don't seem to feel?",
         "What am I actually meant to do with my life?",
-        "What talent am I wasting right now?",
+        "What's my hidden talent?",
         "Why do I keep repeating the same mistakes?",
         "Why do I feel behind everyone my age?",
         "When will I finally feel confident?",
-        "Why do I overthink every decision?",
-        "Who in my life is quietly holding me back?",
-        "What should I stop doing before 2027?",
-        "What do people say about me when I'm not there?",
+        "Why do I overthink everything?",
+        "What do people notice about me first?",
         "Why do people take my kindness for granted?",
-        "Will I ever be well known for what I do?",
-        "How lucky is my chart, honestly?",
-        "What are my luckiest days and colours this year?",
+        "Will I ever be known for what I do?",
+        "What is my chart's biggest strength?",
     )
 
     // Kept free of the words Ask treats as about a specific person ("partner", "my ex" and so
@@ -225,6 +213,29 @@ object AskQuestionBank {
         "Do I confuse attention with real desire?",
         "What makes me feel safe enough to open up?",
     )
+
+    /**
+     * Every question in the bank, for the suggestions shown while typing. Intimacy only for Pro;
+     * person questions only when "your person" is set.
+     */
+    fun allForSuggest(personName: String?, includePro: Boolean): List<String> =
+        topics.filter { includePro || !it.isPro }.flatMap { questions(it, personName) }.distinct()
+
+    /**
+     * Questions matching what has been typed so far: every typed word (two letters or more) must
+     * start a word in the question. Best matches first.
+     */
+    fun suggest(typed: String, pool: List<String>, limit: Int = 4): List<String> {
+        val words = typed.lowercase().split(Regex("[^\\p{L}\\p{N}']+")).filter { it.length >= 2 }
+        if (words.isEmpty()) return emptyList()
+        return pool.mapNotNull { q ->
+            val qWords = q.lowercase().split(Regex("[^\\p{L}\\p{N}']+")).filter { it.isNotEmpty() }
+            if (words.all { w -> qWords.any { it.startsWith(w) } }) {
+                val exact = words.count { w -> qWords.contains(w) }
+                q to (exact * 10 - q.length / 20)
+            } else null
+        }.sortedByDescending { it.second }.map { it.first }.take(limit)
+    }
 
     /** First name only, so the question reads like something a person would say. */
     fun firstName(personName: String?): String? =

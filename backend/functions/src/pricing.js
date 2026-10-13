@@ -143,7 +143,7 @@ const REPORT_MODEL = 'anthropic/claude-opus-5.5';
 
 /** Output-token ceiling per response class. The dominant COGS lever. */
 const MAX_OUTPUT_TOKENS = {
-  free: 900,
+  free: 950,
   standard: 1100,
   // Deep Reading may think first; thinking and the answer share this ceiling.
   deep: 2400,

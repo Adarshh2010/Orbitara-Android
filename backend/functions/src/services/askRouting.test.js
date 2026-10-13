@@ -88,9 +88,9 @@ test('history metadata is never recycled into the model conversation', () => {
 
 
 test('Ask brevity does not truncate paid reports, horoscopes or structured outputs', () => {
-  assert.match(buildOracleSystemPrompt({prompt:'q'}).system, /at most 90 words/);
-  assert.match(buildOracleSystemPrompt({prompt:'q',depth:'deep'}).system, /at most 180 words/);
+  assert.match(buildOracleSystemPrompt({prompt:'q'}).system, /usually up to about 200 words/);
+  assert.match(buildOracleSystemPrompt({prompt:'q',depth:'deep'}).system, /usually up to about 320 words/);
   for (const args of [{taskType:'report'},{taskType:'horoscope'},{answerContract:false}]) {
-    assert.doesNotMatch(buildOracleSystemPrompt({prompt:'q',...args}).system, /Visible answer: at most/);
+    assert.doesNotMatch(buildOracleSystemPrompt({prompt:'q',...args}).system, /Visible answer:/);
   }
 });

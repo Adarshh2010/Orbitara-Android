@@ -327,6 +327,30 @@ object VimshottariDasha {
     }
 
     /**
+     * The sub-periods ahead, for long-range timing: every antardasha from today to [years]
+     * ahead, with its mahadasha. All computed from the birth Moon, none estimated. This is what
+     * lets "when will I marry?" be answered with a real window in 2030 rather than stopping at
+     * the end of the current sub-period.
+     */
+    fun periodsAhead(timeline: Timeline?, today: LocalDate = LocalDate.now(), years: Long = 10): String {
+        if (timeline == null) return ""
+        val until = today.plusYears(years)
+        val month = java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.US)
+        val lines = timeline.mahadashas
+            .filter { it.end.isAfter(today) && it.start.isBefore(until) }
+            .flatMap { maha ->
+                maha.subPeriods
+                    .filter { it.end.isAfter(today) && it.start.isBefore(until) }
+                    .map { antar -> "${maha.lord}-${antar.lord}: ${antar.start.format(month)} to ${antar.end.format(month)}" }
+            }
+        if (lines.isEmpty()) return ""
+        return buildString {
+            appendLine("Dasha sub-periods ahead (mahadasha-antardasha, computed):")
+            lines.forEach { appendLine(it) }
+        }.trimEnd()
+    }
+
+    /**
      * The dasha context handed to the language model, or null when no chart supports it.
      *
      * Short on purpose. It names the periods and their boundaries and stops, because the

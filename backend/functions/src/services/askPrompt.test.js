@@ -54,8 +54,8 @@ test('the user question never lands in the system prompt', () => {
 test('deep answers keep the longer depth rule; standard answers keep the short one', () => {
   const deep = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx', depth: 'deep' }).system;
   const std = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx' }).system;
-  assert.match(deep, /120 to 180 words/);
-  assert.match(std, /40 to 90 words/);
+  assert.match(deep, /150 to 320 words/);
+  assert.match(std, /Length fits the question/);
   assert.match(deep, /HOW YOU ANSWER/);
 });
 

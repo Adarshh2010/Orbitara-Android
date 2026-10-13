@@ -1,0 +1,33 @@
+package com.orbitara.astrology.ui.ask
+
+import com.orbitara.astrology.data.AskQuestionBank
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AskSuggestTest {
+
+    private val pool = AskQuestionBank.allForSuggest(personName = null, includePro = false)
+
+    @Test
+    fun `typing matches whole-word starts from the question bank`() {
+        val hits = AskQuestionBank.suggest("which car", pool)
+        assertTrue(hits.isNotEmpty())
+        assertTrue(hits.all { it.lowercase().contains("which") })
+        assertTrue(hits.contains("Which career paths suit me?"))
+    }
+
+    @Test
+    fun `free readers never see Pro questions while typing`() {
+        val pro = AskQuestionBank.questions(AskQuestionBank.Topic.INTIMACY, null).toSet()
+        assertTrue(pool.none { it in pro })
+    }
+
+    @Test
+    fun `thinking steps follow the question`() {
+        assertTrue(thinkingSteps("Which career paths suit me?", hasChart = true).any { it.contains("10th house") })
+        assertTrue(thinkingSteps("When will I meet the love of my life?", hasChart = true).any { it.contains("7th house") })
+        assertTrue(thinkingSteps("When will I meet the love of my life?", hasChart = true).any { it.contains("dasha") })
+        assertEquals(listOf("Looking at today's sky"), thinkingSteps("hi", hasChart = true))
+    }
+}

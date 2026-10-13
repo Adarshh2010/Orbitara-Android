@@ -297,6 +297,22 @@ test('one number of questions: Pro sees today\'s remaining plus the wallet; free
   assert.equal(asked.body.account.questionsAvailable, pricing.PRO_DAILY_QUESTION_CAP - 4 + 5);
 });
 
+test('Pro\'s 15 come back at the reader\'s midnight, not 20 hours after the first question', async (t) => {
+  const yesterday = utcDateId(new Date(Date.now() - 24 * 3600 * 1000));
+  const api = await boot({
+    ...account(UID, { isPremium: true, premiumPlan: 'monthly', questions: 0, credits: 0 }),
+    [`users/${UID}/daily_limits/${yesterday}`]: { aiCount: pricing.PRO_DAILY_QUESTION_CAP },
+    // Yesterday opened late in the evening (11 hours ago); its midnight has already passed.
+    [`users/${UID}/daily_limits/_pro_day`]: {
+      latest: yesterday, startedAt: Date.now() - 11 * 3600 * 1000, nextOpensAt: Date.now() - 60 * 1000,
+    },
+  });
+  t.after(api.close);
+  const res = await api.call('GET', '/account-state', { headers: { 'x-timezone-offset': '0' } });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.dailyQuestionsRemaining, pricing.PRO_DAILY_QUESTION_CAP);
+});
+
 test('a free reader\'s questionsAvailable is the wallet', async (t) => {
   const api = await boot(account(UID, { questions: 4, credits: 4 }));
   t.after(api.close);

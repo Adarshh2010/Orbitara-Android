@@ -19,7 +19,7 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 
 const { QUESTION_COST } = require('./constants');
 const pricing = require('./pricing');
-const { utcDateId } = require('./time');
+const { utcDateId, normalizeTzOffset, dateIdAt } = require('./time');
 const questionService = require('./services/questionService');
 const subscriptionService = require('./services/subscriptionService');
 const purchaseService = require('./services/purchaseService');
@@ -124,23 +124,35 @@ async function releaseDailyQuota(uid, field, dayId = utcDateId()) {
 
 /**
  * The day a Pro reader's questions are counted against: their own date, so the 15 come back at
- * their midnight rather than at midnight UTC. Never earlier than a day already used, so moving
- * the phone's time zone backwards cannot reopen a spent day, and a new day opens at most once
- * every 20 hours, so moving it forwards cannot either.
+ * their midnight rather than at midnight UTC.
+ *
+ * Never earlier than a day already used, so moving the phone's time zone backwards cannot reopen
+ * a spent day. A new day opens at the midnight that ended the previous one, in the offset that
+ * day was opened with, so moving the zone forwards cannot open tomorrow early either (at most
+ * one day per 24 hours, whatever offsets are sent). Older records without that midnight fall
+ * back to 20 hours after the day opened. Read and written in one transaction, so two
+ * simultaneous requests cannot both open a day.
  */
 async function proQuestionDay(uid, tzOffset) {
-  const local = questionService.resolveTodayDate(tzOffset);
-  const ref = getFirestore().collection('users').doc(uid).collection('daily_limits').doc('_pro_day');
+  const offset = normalizeTzOffset(tzOffset) ?? 0;
+  const now = Date.now();
+  const local = dateIdAt(new Date(now), offset);
+  const db = getFirestore();
+  const ref = db.collection('users').doc(uid).collection('daily_limits').doc('_pro_day');
   try {
-    const snap = await ref.get();
-    const latest = snap.exists ? String(snap.data().latest || '') : '';
-    const startedAt = snap.exists ? Number(snap.data().startedAt) || 0 : 0;
-    if (latest && local <= latest) return latest;
-    // A new day opens only after 20 real hours, so jumping the time zone forward cannot
-    // open tomorrow's questions early; an honest reader still resets at their midnight.
-    if (latest && Date.now() - startedAt < 20 * 3600 * 1000) return latest;
-    await ref.set({ latest: local, startedAt: Date.now(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    return local;
+    return await db.runTransaction(async (t) => {
+      const snap = await t.get(ref);
+      const data = snap.exists ? snap.data() : {};
+      const latest = String(data.latest || '');
+      if (latest && local <= latest) return latest;
+      if (latest) {
+        const opensAt = Number(data.nextOpensAt) || ((Number(data.startedAt) || 0) + 20 * 3600 * 1000);
+        if (now < opensAt) return latest;
+      }
+      const nextOpensAt = Date.parse(`${local}T00:00:00Z`) + 24 * 3600 * 1000 - offset * 60 * 1000;
+      t.set(ref, { latest: local, startedAt: now, nextOpensAt, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      return local;
+    });
   } catch (error) {
     console.error('Pro day lookup failed:', error.message);
     return utcDateId();
