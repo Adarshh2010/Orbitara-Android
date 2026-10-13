@@ -87,6 +87,7 @@ function monthlyBudgetForPlan(plan) {
  */
 const MODEL_COSTS = {
   // Verified with the provider catalog on 2026-10-10; includes a 10% cost reserve.
+  'anthropic/claude-opus-5.5': { inputPerM: 4.40, outputPerM: 22.00 },
   'openai/gpt-6.1-sol': { inputPerM: 2.20, outputPerM: 11.00 },
   'openai/gpt-6-sol': { inputPerM: 2.20, outputPerM: 11.00 },
   'openai/gpt-6-luna': { inputPerM: 0.11, outputPerM: 0.55 },
@@ -117,25 +118,28 @@ const DEEP_MODEL = 'openai/gpt-6.1-sol';
 const STANDARD_MODEL = 'openai/gpt-6-luna';
 const CROSS_PROVIDER_MODEL = 'google/gemini-3.5-flash-lite';
 const STRUCTURED_MODEL = 'openai/gpt-5.4';
+/**
+ * Free, high-volume jobs that must cost under a tenth of a cent a call: the day's notification
+ * lines (one call per reader per day) and the palm photo reading. A broken reply falls back to
+ * Gemini (notifications) or STRUCTURED_MODEL (palm), so cheap never means failed.
+ */
+const NOTIFICATION_MODEL = 'openai/gpt-6-luna';
+const PALM_MODEL = 'openai/gpt-6-luna';
 const FAILOVER_MODEL = 'google/gemini-2.5-flash';
 
 /**
- * The model that writes the paid compatibility report.
+ * The model that writes every paid report: the natal, compatibility and 2027 PDFs
+ * (/report-writing) and the written compatibility reading. The free pages are built on the
+ * phone from the chart and cost nothing; this runs only after a purchase.
  *
- * Declared separately from DEEP_MODEL on purpose. DEEP_MODEL serves subscription
- * chat and is a *budget* decision — it is allowed to be downgraded mid-cycle by
- * `budgetService`. This is a $9.99 one-time purchase with its own margin (see
- * `compatibilityReportMargin`), it is never downgraded, and it is never billed
- * against a subscriber's monthly ledger. Tying the two together would mean a
- * subscriber who had used up their chat budget received a visibly worse document
- * than someone who bought the same report on a free account, for the same money.
- *
- * Pinned to a dated snapshot so the prose voice cannot drift under a report the
- * user already paid for and may re-open a year from now. Swapping models is a
- * one-line change here — but the id MUST be an OpenAI one and MUST also be listed
- * in MODEL_COSTS, or `estimateCallCost` prices it at `worstKnownRate()`.
+ * The reader paid, so quality first, at a sane price: Claude Opus 5.5 ($4 / $20 per million
+ * tokens). On the public story-writing board (Lechmazur, Oct 2026) it scores 3.72 against
+ * Claude Fable 5.1's 3.76, at 40% of Fable's price, and it is faster. A report costs about
+ * $0.17 to $0.29 against a $9.99 to $14.99 price. Claude Sonnet 5.5 is the next rung and
+ * STRUCTURED_MODEL the last retry. Never downgraded by who is asking, never billed against a
+ * subscriber's ledger. Any replacement MUST be listed in MODEL_COSTS.
  */
-const REPORT_MODEL = 'openai/gpt-4o-2024-11-20';
+const REPORT_MODEL = 'anthropic/claude-opus-5.5';
 
 /** Output-token ceiling per response class. The dominant COGS lever. */
 const MAX_OUTPUT_TOKENS = {
@@ -457,6 +461,8 @@ module.exports = {
   STRUCTURED_MODEL,
   FAILOVER_MODEL,
   REPORT_MODEL,
+  NOTIFICATION_MODEL,
+  PALM_MODEL,
   MAX_OUTPUT_TOKENS,
   PRO_DAILY_QUESTION_CAP,
   FREE_DAILY_QUESTION_CAP,

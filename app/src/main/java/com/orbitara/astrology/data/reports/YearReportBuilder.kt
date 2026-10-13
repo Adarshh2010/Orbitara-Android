@@ -69,9 +69,9 @@ object YearReportBuilder {
             startsOnNewPage = true,
             blocks = buildList {
                 add(Block.Paragraph(
-                    "These are the days when the year's slow planets meet your own chart, plus " +
-                        "the eclipses and the retrograde spells worth planning around. Put them " +
-                        "in your calendar. The month pages explain each one.",
+                    "Circle these. They are the days 2027 gets personal: when the year's slow " +
+                        "planets meet your own chart, plus the eclipses and slow-down spells worth " +
+                        "planning around.",
                     lead = true,
                 ))
                 val rows = keyDateRows(facts)
@@ -183,8 +183,8 @@ object YearReportBuilder {
             fileTitle = ReportPdfRenderer.fileName(ReportDocument.Kind.YEAR_AHEAD, you),
             cover = ReportDocument.Cover(
                 title = "Your 2027",
-                subtitle = "Twelve months, read from your own chart: where the year opens up, " +
-                    "where it asks for patience, and the days that are yours.",
+                subtitle = "Your twelve months, read from your own chart: the months that open up, " +
+                    "the ones that test you, and the days that are yours.",
                 subjectLine = you,
                 dateLine = if (birthLabel.isNotBlank()) "Born $birthLabel" else "",
                 eyebrow = "Orbitara · Year ahead",

@@ -36,10 +36,10 @@ const SUBJECT = {
 
 // --- Routing ---------------------------------------------------------------
 
-test('a report resolves to the OpenAI report model for everyone', () => {
+test('a report resolves to the paid-report model for everyone', () => {
   assert.strictEqual(aiService.resolveModel('report', false), pricing.REPORT_MODEL);
   assert.strictEqual(aiService.resolveModel('report', true), pricing.REPORT_MODEL);
-  assert.ok(pricing.REPORT_MODEL.startsWith('openai/'), 'the brief pins OpenAI');
+  assert.equal(pricing.REPORT_MODEL, 'anthropic/claude-opus-5.5');
 });
 
 test('a paying free user is not capped at the free output ceiling', () => {

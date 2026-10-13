@@ -934,53 +934,75 @@ function createApp() {
         const openrouterKey = process.env.OPENROUTER_API_KEY;
         if (!openrouterKey) throw new Error('OpenRouter not configured');
 
-        const visionStarted = Date.now();
-        const recordVision = (ok, error, usage) => telemetry.recordAiCall({
-          provider: 'openrouter', label: 'palmistry-vision', feature: 'palmistry', model: pricing.STRUCTURED_MODEL,
-          ok, error, latencyMs: Date.now() - visionStarted,
-          inputTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens,
-        });
-        const visionResponse = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${openrouterKey}`,
-            'Content-Type': 'application/json',
-            'HTTP-Referer': 'https://orbitara.app',
-            'X-Title': 'Orbitara',
-          },
-          body: JSON.stringify({
-            model: pricing.STRUCTURED_MODEL,
-            messages: [
-              { role: 'system', content: systemOverride },
-              {
-                role: 'user',
-                content: [
-                  { type: 'text', text: prompt || 'Please analyze this palm.' },
-                  { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${base64Image}` } },
-                ],
-              },
-            ],
-            response_format: { type: 'json_object' },
-            max_tokens: 1600, // Four short observations plus bounded image-coordinate traces.
-            ...aiService.openRouterSampling(pricing.STRUCTURED_MODEL, 0.4),
-          }),
-          signal: AbortSignal.timeout(45_000),
-        }).catch((error) => { recordVision(false, error); throw error; });
-        if (!visionResponse.ok) {
-          recordVision(false, `Vision model ${visionResponse.status}`);
-          throw new Error(`Vision model ${visionResponse.status}`);
+        // PALM_MODEL reads the photo for about a tenth of a cent; a failed or unreadable reply
+        // is read again by STRUCTURED_MODEL, so the cheap path never costs the reader a reading.
+        const readPalm = async (modelId) => {
+          const visionStarted = Date.now();
+          const recordVision = (ok, error, usage) => telemetry.recordAiCall({
+            provider: 'openrouter', label: 'palmistry-vision', feature: 'palmistry', model: modelId,
+            ok, error, latencyMs: Date.now() - visionStarted,
+            inputTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens,
+          });
+          const visionResponse = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${openrouterKey}`,
+              'Content-Type': 'application/json',
+              'HTTP-Referer': 'https://orbitara.app',
+              'X-Title': 'Orbitara',
+            },
+            body: JSON.stringify({
+              model: modelId,
+              messages: [
+                { role: 'system', content: systemOverride },
+                {
+                  role: 'user',
+                  content: [
+                    { type: 'text', text: prompt || 'Please analyze this palm.' },
+                    { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${base64Image}` } },
+                  ],
+                },
+              ],
+              response_format: { type: 'json_object' },
+              max_tokens: 1600, // Four short observations plus bounded image-coordinate traces.
+              ...aiService.openRouterSampling(modelId, 0.4),
+            }),
+            signal: AbortSignal.timeout(45_000),
+          }).catch((error) => { recordVision(false, error); throw error; });
+          if (!visionResponse.ok) {
+            recordVision(false, `Vision model ${visionResponse.status}`);
+            throw new Error(`Vision model ${visionResponse.status}`);
+          }
+          const visionData = await visionResponse.json();
+          const text = visionData.choices?.[0]?.message?.content;
+          recordVision(typeof text === 'string' && text.trim() !== '', 'Empty response', visionData.usage);
+          const measured = Number.isFinite(visionData.usage?.prompt_tokens);
+          await budgetService.recordSpend({
+            uid,
+            modelId,
+            // An image is billed as input tokens; ~1,100 for the resolution the client uploads.
+            inputTokens: measured ? visionData.usage.prompt_tokens : budgetService.estimateTokens(systemOverride) + 1100,
+            outputTokens: measured ? visionData.usage.completion_tokens : budgetService.estimateTokens(text),
+          });
+          return text;
+        };
+        const readable = (text) => {
+          if (typeof text !== 'string') return false;
+          const start = text.indexOf('{');
+          const end = text.lastIndexOf('}');
+          if (start === -1 || end <= start) return false;
+          try { return typeof JSON.parse(text.slice(start, end + 1)).isValidPalm === 'boolean'; } catch (_) { return false; }
+        };
+        for (const modelId of [pricing.PALM_MODEL, pricing.STRUCTURED_MODEL]) {
+          try {
+            responseText = await readPalm(modelId);
+            if (readable(responseText)) break;
+            console.warn(`[palmistry] ${modelId} returned an unreadable reading`);
+          } catch (error) {
+            console.warn(`[palmistry] ${modelId} failed: ${error.message}`);
+            if (modelId === pricing.STRUCTURED_MODEL) throw error;
+          }
         }
-        const visionData = await visionResponse.json();
-        responseText = visionData.choices?.[0]?.message?.content;
-        recordVision(typeof responseText === 'string' && responseText.trim() !== '', 'Empty response', visionData.usage);
-        const measured = Number.isFinite(visionData.usage?.prompt_tokens);
-        await budgetService.recordSpend({
-          uid,
-          modelId: pricing.STRUCTURED_MODEL,
-          // An image is billed as input tokens; ~1,100 for the resolution the client uploads.
-          inputTokens: measured ? visionData.usage.prompt_tokens : budgetService.estimateTokens(systemOverride) + 1100,
-          outputTokens: measured ? visionData.usage.completion_tokens : budgetService.estimateTokens(responseText),
-        });
       }
 
       if (typeof responseText !== 'string' || !responseText.trim()) {

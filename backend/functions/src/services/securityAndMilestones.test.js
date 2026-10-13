@@ -110,13 +110,12 @@ test('one sale funds enough free previews for the sample to be ungated', () => {
     `only ${pricing.previewsFundedPerSale()} previews per sale — an ungated sample is no longer safe`);
 });
 
-test('the report model is an OpenAI model and is priced', () => {
+test('the paid-report model is the quality-first pick and is priced', () => {
   // Two failure modes in one assertion. An unpriced id falls through to
   // `worstKnownRate()` in estimateCallCost, which would silently misreport the
   // margin above; and the report voice is specified against OpenAI models, so a
   // swap to another provider is a product decision, not a config tweak.
-  assert.ok(pricing.REPORT_MODEL.startsWith('openai/'),
-    `REPORT_MODEL ${pricing.REPORT_MODEL} must be an OpenAI model`);
+  assert.equal(pricing.REPORT_MODEL, 'anthropic/claude-opus-5.5');
   assert.ok(Object.prototype.hasOwnProperty.call(pricing.MODEL_COSTS, pricing.REPORT_MODEL),
     `REPORT_MODEL ${pricing.REPORT_MODEL} is missing from MODEL_COSTS and would be priced at the worst known rate`);
 });

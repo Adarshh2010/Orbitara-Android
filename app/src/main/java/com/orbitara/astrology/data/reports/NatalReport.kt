@@ -643,7 +643,7 @@ object NatalReportBuilder {
             fileTitle = ReportPdfRenderer.fileName(ReportDocument.Kind.NATAL, facts.name),
             cover = ReportDocument.Cover(
                 title = "Your Birth Chart",
-                subtitle = "Every placement in your chart, read for your real life.",
+                subtitle = "Every planet in your chart, read for the life you actually live.",
                 subjectLine = facts.name.ifBlank { "Your chart" },
                 dateLine = if (birthLine.isNotBlank()) "Born $birthLine" else "",
                 eyebrow = "Orbitara · Birth chart",
@@ -673,7 +673,7 @@ object NatalReportBuilder {
         val moon = f.placement("Moon")
         val s = PlacementInterpretations.sun(sun.sign)
         return listOfNotNull(
-            "$first, this reading walks through every planet in your birth chart and what it means for your everyday life. " +
+            "$first, this is the map of you: every planet in your birth chart, read for your everyday life. " +
                 "It starts with your Sun in ${sun.sign}: ${s.essence.replaceFirstChar { it.lowercase() }}",
             moon?.let { "Your Moon in ${it.sign} is the other half of the picture. ${PlacementInterpretations.moon(it.sign).need}" },
             "Read it in order, or jump to the planet you are curious about. Each chapter ends with one thing to try this week.",

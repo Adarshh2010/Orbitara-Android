@@ -237,7 +237,6 @@ object ReportPdfRenderer {
         val cover = doc.cover
 
         ReportArt.drawPaper(canvas, theme)
-        drawFrame(canvas, theme)
 
         // ── Top: eyebrow, title, subtitle ──
         var y = h * 0.105f
@@ -396,16 +395,6 @@ object ReportPdfRenderer {
         return "${t.trimEnd()}…"
     }
 
-    /** A single hairline frame inset from the trim, as on a printed title page. */
-    private fun drawFrame(canvas: Canvas, theme: ReportTheme) {
-        val page = theme.page
-        val inset = page.margin * 0.42f
-        canvas.drawRect(
-            inset, inset, page.widthPt - inset, page.heightPt - inset,
-            theme.strokePaint(blend(theme.accentPrimary, theme.paper, 0.45f), 0.6f * page.scale),
-        )
-    }
-
     private fun drawRunningHeader(canvas: Canvas, theme: ReportTheme, doc: ReportDocument) {
         val page = theme.page
         val y = page.margin * 0.72f
@@ -457,7 +446,6 @@ object ReportPdfRenderer {
     private fun drawColophon(canvas: Canvas, doc: ReportDocument, theme: ReportTheme, number: Int, total: Int) {
         val page = theme.page
         ReportArt.drawPaper(canvas, theme)
-        drawFrame(canvas, theme)
         drawRunningHeader(canvas, theme, doc)
 
         val x = page.margin

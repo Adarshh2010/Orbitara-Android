@@ -188,6 +188,10 @@ const OPENROUTER_LADDERS = {
   [pricing.CROSS_PROVIDER_MODEL]: [
     pricing.CROSS_PROVIDER_MODEL,
   ],
+  [pricing.REPORT_MODEL]: [
+    pricing.REPORT_MODEL,
+    'anthropic/claude-sonnet-5.5',
+  ],
 };
 
 /** Memoised winner per logical tier, so we pay the 404 tax once, not once per call. */
@@ -206,6 +210,11 @@ function openRouterSampling(modelId, temperature = 0.7) {
   // cheap); Deep Reading keeps the model's own thinking and leaves it out of the reply.
   if (/^openai\/gpt-6(?:\.\d+)?-luna/.test(modelId) || /^anthropic\/claude-haiku-/.test(modelId)) {
     return { reasoning: { enabled: false } };
+  }
+  // Paid reports: the flagship writes with a little thinking, kept short so a chapter
+  // arrives well inside the request deadline. These models reject custom temperature.
+  if (/^anthropic\/claude-(?:fable|opus)-/.test(modelId)) {
+    return { reasoning: { effort: 'low', exclude: true } };
   }
   if (/^openai\/gpt-6(?:\.\d+)?-sol/.test(modelId) || /^anthropic\//.test(modelId)) {
     return { reasoning: { exclude: true } };

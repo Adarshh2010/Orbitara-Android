@@ -36,6 +36,23 @@ import android.graphics.RectF
  * these two documents need, which keeps it small enough to reason about without a test
  * harness that can run Android graphics.
  */
+/**
+ * A small four-point star, the mark Orbitara's pages use instead of boxes, bullets and
+ * checkboxes: it reads as an engraved star chart, not a form.
+ */
+internal fun drawStarMark(canvas: Canvas, theme: ReportTheme, cx: Float, cy: Float, r: Float, color: Int) {
+    val waist = r * 0.28f
+    val path = android.graphics.Path().apply {
+        moveTo(cx, cy - r)
+        quadTo(cx + waist * 0.35f, cy - waist * 0.35f, cx + r, cy)
+        quadTo(cx + waist * 0.35f, cy + waist * 0.35f, cx, cy + r)
+        quadTo(cx - waist * 0.35f, cy + waist * 0.35f, cx - r, cy)
+        quadTo(cx - waist * 0.35f, cy - waist * 0.35f, cx, cy - r)
+        close()
+    }
+    canvas.drawPath(path, theme.fillPaint(color))
+}
+
 sealed class Block {
 
     /**
@@ -332,12 +349,8 @@ sealed class Block {
             for (item in items) {
                 val baseY = y + theme.leadingBody
                 if (marker) {
-                    canvas.drawCircle(
-                        x + theme.spaceSm * 0.5f,
-                        baseY - theme.sizeBody * 0.32f,
-                        theme.spaceXs * 0.42f,
-                        theme.fillPaint(theme.accentPrimary),
-                    )
+                    drawStarMark(canvas, theme, x + theme.spaceSm * 0.5f, baseY - theme.sizeBody * 0.34f,
+                        theme.sizeBody * 0.3f, theme.accentPrimary)
                 }
                 val body = item.second.trim()
                 if (stacked(theme, w, item.first)) {
@@ -401,12 +414,10 @@ sealed class Block {
                 y += theme.spaceSm
             }
             val bodyPaint = theme.bodyPaint()
-            val boxSize = theme.sizeBody * 0.92f
+            val markR = theme.sizeBody * 0.36f
             for (item in items) {
                 val baseY = y + theme.leadingBody
-                val box = RectF(x, baseY - boxSize, x + boxSize, baseY)
-                canvas.drawRoundRect(box, 2f * theme.page.scale, 2f * theme.page.scale,
-                    theme.strokePaint(theme.accentPrimary, 1f * theme.page.scale))
+                drawStarMark(canvas, theme, x + markR, baseY - theme.sizeBody * 0.34f, markR, theme.accentPrimary)
                 y = drawLines(
                     canvas, wrapText(item, bodyPaint, width - theme.spaceLg),
                     x + theme.spaceLg, y, bodyPaint, theme.leadingBody,
@@ -458,15 +469,14 @@ sealed class Block {
 
         override fun draw(canvas: Canvas, theme: ReportTheme, x: Float, top: Float, width: Float) {
             val accent = if (warn) theme.accentSecondary else theme.accentPrimary
-            val h = measure(theme, width) - theme.spaceMd
-            // A barely-there wash and a hairline at the leading edge, not a box: it marks the
-            // passage as set apart the way a printed book would, and survives greyscale.
-            canvas.drawRect(RectF(x, top, x + width, top + h), theme.fillPaint(if (warn) theme.cardFillWarn else theme.cardFill))
-            canvas.drawRect(RectF(x, top, x + 0.9f * theme.page.scale, top + h), theme.fillPaint(accent))
-
+            // No box and no wash: a star in the margin sets the passage apart, the way a
+            // printed star atlas marks a note, and it survives greyscale.
             val w = innerWidth(theme, width)
             val ix = x + theme.spaceMd
             var y = top + theme.spaceMd
+            val markR = theme.sizeBody * 0.38f
+            val firstLine = y + (if (!eyebrow.isNullOrBlank()) theme.sizeMicro * 1.05f else theme.sizeSub)
+            drawStarMark(canvas, theme, x + markR, firstLine - theme.sizeMicro * 0.4f, markR, accent)
             if (!eyebrow.isNullOrBlank()) {
                 y += theme.sizeMicro * 1.05f
                 canvas.drawText(fitLine(eyebrow.uppercase(), theme.eyebrowPaint(accent), w), ix, y, theme.eyebrowPaint(accent))
@@ -522,8 +532,6 @@ sealed class Block {
             canvas: Canvas, theme: ReportTheme, x: Float, top: Float, w: Float,
             title: String, items: List<String>, accent: Int, fill: Int, height: Float,
         ) {
-            canvas.drawRect(RectF(x, top, x + w, top + height), theme.fillPaint(fill))
-            canvas.drawRect(RectF(x, top, x + 0.9f * theme.page.scale, top + height), theme.fillPaint(accent))
             val ix = x + theme.spaceMd
             val inner = w - theme.spaceMd * 2f
             var y = top + theme.spaceMd + theme.sizeMicro * 1.05f
@@ -532,8 +540,8 @@ sealed class Block {
             val bp = theme.bodyPaint()
             for (item in items) {
                 val baseY = y + theme.leadingBody
-                canvas.drawCircle(ix + theme.spaceXs * 0.5f, baseY - theme.sizeBody * 0.32f,
-                    theme.spaceXs * 0.38f, theme.fillPaint(accent))
+                drawStarMark(canvas, theme, ix + theme.spaceXs * 0.5f, baseY - theme.sizeBody * 0.34f,
+                    theme.sizeBody * 0.3f, accent)
                 y = drawLines(canvas, wrapText(item, bp, inner - theme.spaceMd), ix + theme.spaceMd, y, bp, theme.leadingBody)
                 y += theme.spaceSm
             }
@@ -555,6 +563,10 @@ sealed class Block {
                 theme.accentPrimary, theme.cardFill, h)
             drawColumn(canvas, theme, x + colW + theme.spaceMd, top, colW, rightTitle, rightItems,
                 theme.accentSecondary, theme.cardFillWarn, h)
+            // One hairline between the columns; no cards.
+            val mid = x + colW + theme.spaceMd / 2f
+            canvas.drawLine(mid, top + theme.spaceMd, mid, top + h - theme.spaceSm,
+                theme.strokePaint(blend(theme.rule, theme.paper, 0.4f)))
         }
     }
 

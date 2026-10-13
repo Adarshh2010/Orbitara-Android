@@ -20,12 +20,13 @@
  *
  * ## Cost
  *
- * One small Gemini Flash call per reader per day, cached in Firestore at
+ * One small GPT-6 Luna call per reader per day (Gemini Flash if it fails), cached in Firestore at
  * notification_copy/{uid}_{date}, so a retry or a second device costs nothing.
  */
 
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const aiService = require('./aiService');
+const pricing = require('../pricing');
 
 const BEATS = new Set(['GLANCE', 'CARD', 'SKY', 'PERSON', 'ASK_THREAD', 'STREAK', 'JOURNAL', 'WEEK_AHEAD', 'WIN_BACK']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -177,18 +178,25 @@ async function handleNotificationCopy({ uid, body, db = null, generate = null, n
   if (takeQuota && !(await takeQuota())) return { status: 429, body: { error: 'copy limit reached for today' } };
 
   const { system, user } = buildPrompt(facts);
-  const run = generate || ((s, u) => aiService.callGemini({
+  // GPT-6 Luna writes the lines for well under a tenth of a cent; Gemini Flash takes over only
+  // when Luna fails or returns nothing usable.
+  const viaGemini = (s, u) => aiService.callGemini({
     contents: [{ role: 'user', parts: [{ text: u }] }],
     systemInstruction: { parts: [{ text: s }] },
     generationConfig: { temperature: 0.85, maxOutputTokens: 600, responseMimeType: 'application/json' },
-  }, 'notificationCopy'));
+  }, 'notificationCopy');
+  const viaLuna = (s, u) => aiService.callOpenRouter(pricing.NOTIFICATION_MODEL, u, s, 600, { jsonMode: true, timeoutMs: 25_000 });
+  const runs = generate ? [generate] : [viaLuna, viaGemini];
 
   let items = [];
-  try {
-    items = validateItems(parseJson(await run(system, user)), facts);
-  } catch (err) {
-    console.warn('[notificationCopy] generation failed:', err.message);
-    return { status: 503, body: { error: 'copy unavailable' } };
+  for (const run of runs) {
+    try {
+      items = validateItems(parseJson(await run(system, user)), facts);
+    } catch (err) {
+      console.warn('[notificationCopy] generation failed:', err.message);
+      items = [];
+    }
+    if (items.length) break;
   }
   if (items.length === 0) return { status: 503, body: { error: 'copy unavailable' } };
 

@@ -55,7 +55,14 @@ async function claimWriteSlot(ref, field, id) {
   });
 }
 
-const MODEL = pricing.STRUCTURED_MODEL;
+// The reader paid for this writing: the best writer first, and the proven JSON model as the
+// retry, so a slow or failed chapter still arrives inside the request deadline.
+const MODEL = pricing.REPORT_MODEL;
+const RETRY_MODEL = pricing.STRUCTURED_MODEL;
+// The first attempt leaves room for the retry inside REQUEST_BUDGET_MS.
+const FIRST_ATTEMPT_MS = 85_000;
+// The flagship thinks briefly before writing; thinking shares the output ceiling.
+const THINKING_HEADROOM_TOKENS = 2000;
 const TEMPERATURE = 0.85;
 /** Per-call ceiling; OpenRouter aborts the call after this. */
 const PART_TIMEOUT_MS = 100_000;
@@ -1094,11 +1101,11 @@ function parseJsonObject(text) {
 // Generation
 // ─────────────────────────────────────────────────────────────────────────────
 
-async function recordCallSpend(uid, prompt, text, usage) {
+async function recordCallSpend(uid, prompt, text, usage, modelId = MODEL) {
   const inputTokens = usage ? usage.prompt_tokens : budgetService.estimateTokens(prompt.system) + budgetService.estimateTokens(prompt.user);
   const outputTokens = usage ? usage.completion_tokens : budgetService.estimateTokens(text || '');
   try {
-    await budgetService.recordSpend({ uid, modelId: MODEL, inputTokens, outputTokens });
+    await budgetService.recordSpend({ uid, modelId, inputTokens, outputTokens });
   } catch (err) {
     console.error('[report-writing] spend record failed:', err.message);
   }
@@ -1116,20 +1123,23 @@ async function runPart({ uid, kind, facts, part, deadline }) {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const remaining = deadline - Date.now();
     if (attempt > 0 && remaining < MIN_RETRY_MS) break;
-    const timeoutMs = Math.max(10_000, Math.min(PART_TIMEOUT_MS, remaining));
+    const model = attempt === 0 ? MODEL : RETRY_MODEL;
+    const cap = attempt === 0 ? FIRST_ATTEMPT_MS : PART_TIMEOUT_MS;
+    const timeoutMs = Math.max(10_000, Math.min(cap, remaining));
+    const maxTokens = attempt === 0 ? part.maxTokens + THINKING_HEADROOM_TOKENS : part.maxTokens;
     try {
-      const res = await aiService.callOpenRouter(MODEL, prompt.user, prompt.system, part.maxTokens, {
+      const res = await aiService.callOpenRouter(model, prompt.user, prompt.system, maxTokens, {
         temperature: TEMPERATURE, jsonMode: true, timeoutMs, returnUsage: true,
       });
       const text = typeof res === 'string' ? res : res && res.text;
       const usage = res && typeof res === 'object' ? res.usage : null;
-      await recordCallSpend(uid, prompt, text, usage);
+      await recordCallSpend(uid, prompt, text, usage, model);
       const parsed = parseJsonObject(text);
       if (!accepts(parsed)) throw new Error('The model returned none of the expected fields');
       return parsed;
     } catch (err) {
       lastError = err;
-      console.warn(`[report-writing] ${kind}/${part.key} attempt ${attempt + 1} failed: ${err.message}`);
+      console.warn(`[report-writing] ${kind}/${part.key} attempt ${attempt + 1} (${attempt === 0 ? MODEL : RETRY_MODEL}) failed: ${err.message}`);
     }
   }
   throw lastError || new Error('Generation failed');

@@ -44,9 +44,8 @@ object CompatReportBuilder {
                 add(Block.DataTable(header = "" to "$you · $them", rows = placementRows(f)))
                 add(Block.Paragraph(elementLine(f), italic = true))
                 add(Block.Paragraph(
-                    "The score compares your two Sun signs: the angle between them, their elements and " +
-                        "their rhythms. It is the same number the app shows. The chapters that follow go " +
-                        "further, into the contacts between all of your planets.",
+                    "That is only your Sun signs. Every other planet between you has its own say, " +
+                        "and the pages ahead give it one.",
                     italic = true,
                 ))
             },
@@ -63,8 +62,8 @@ object CompatReportBuilder {
             startsOnNewPage = true,
             blocks = buildList {
                 add(Block.Paragraph(
-                    "Every relationship has places where things come easily and places that take more " +
-                        "care. These are yours, taken from where your planets sit against each other.",
+                    "You will recognise yourselves here. These come straight from where your planets " +
+                        "meet: the places love comes easily, and the places it asks more of you.",
                     lead = true,
                 ))
                 if (good.isNotEmpty()) add(Block.Checklist(title = "WHERE IT FLOWS", items = good.map { aspectLine(it, you, them) }))
@@ -149,7 +148,7 @@ object CompatReportBuilder {
             fileTitle = ReportPdfRenderer.fileName(ReportDocument.Kind.COMPATIBILITY, f.user.name, f.partner.name),
             cover = ReportDocument.Cover(
                 title = pair,
-                subtitle = "How you two fit, where it comes easily, and how to make the rest easier.",
+                subtitle = "What pulls you two together, where you clash, and what keeps it going.",
                 subjectLine = pair,
                 dateLine = "${f.user.sun.sign} and ${f.partner.sun.sign}",
                 eyebrow = "Orbitara · Compatibility",
