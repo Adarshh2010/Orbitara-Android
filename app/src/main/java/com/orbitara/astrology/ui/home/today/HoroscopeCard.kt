@@ -50,6 +50,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -144,7 +146,7 @@ fun HoroscopeCard(
         Spacer(Modifier.height(18.dp))
         Text(
             text = reading.text,
-            style = TodayBody.copy(fontSize = 17.sp, lineHeight = 27.sp),
+            style = TodayReading,
             color = c.inkSecondary,
             maxLines = if (expanded) Int.MAX_VALUE else 4,
             overflow = TextOverflow.Ellipsis,
@@ -245,8 +247,6 @@ private fun ReceiptLine(text: String) {
 private data class StatRowData(
     val label: String,
     val value: String,
-    val useLine: String,
-    val isTradition: Boolean,
 )
 
 @Composable
@@ -272,8 +272,6 @@ private fun ReadingDetails(
                     StatRowData(
                         label = "Mood",
                         value = reading.mood,
-                        useLine = "Notice when you need a quiet minute before answering.",
-                        isTradition = false,
                     )
                 )
             }
@@ -282,8 +280,6 @@ private fun ReadingDetails(
                     StatRowData(
                         label = "Colour",
                         value = reading.luckyColor,
-                        useLine = "Wear it or keep something ${reading.luckyColor.lowercase()} near you; people use colour as a simple daily reminder of the day's focus.",
-                        isTradition = true,
                     )
                 )
             }
@@ -292,8 +288,6 @@ private fun ReadingDetails(
                     StatRowData(
                         label = "Number",
                         value = reading.luckyNumber.toString(),
-                        useLine = "Look for ${reading.luckyNumber} in small moments or decisions today to pause and check in.",
-                        isTradition = true,
                     )
                 )
             }
@@ -302,8 +296,6 @@ private fun ReadingDetails(
                     StatRowData(
                         label = "Best time",
                         value = reading.bestTime,
-                        useLine = "Put your most important call or message in ${reading.bestTime}.",
-                        isTradition = false,
                     )
                 )
             }
@@ -312,36 +304,31 @@ private fun ReadingDetails(
         if (statRows.isNotEmpty()) {
             Spacer(Modifier.height(22.dp))
             TodayHairline()
-            Spacer(Modifier.height(16.dp))
-
+            Spacer(Modifier.height(20.dp))
+            // Label and value, nothing else: a small tracked label over a serif value, two to
+            // a row, set like the facts block of a printed almanac.
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 statRows.chunked(2).forEach { pair ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         pair.forEach { stat ->
                             Column(Modifier.weight(1f)) {
-                                val labelText = if (stat.isTradition) "${stat.label} (tradition)".uppercase() else stat.label.uppercase()
-                                Text(
-                                    text = labelText,
-                                    style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
-                                    color = c.inkMuted,
-                                )
-                                Spacer(Modifier.height(4.dp))
+                                TodayEyebrow(stat.label, color = c.inkMuted)
+                                Spacer(Modifier.height(6.dp))
                                 Text(
                                     text = stat.value.replaceFirstChar { it.uppercase() },
-                                    style = TodayBody.copy(fontWeight = FontWeight.Medium, fontSize = 15.sp),
+                                    style = TextStyle(
+                                        fontFamily = OrbitaraSerifFamily,
+                                        fontWeight = FontWeight.Normal,
+                                        fontSize = 26.sp,
+                                        lineHeight = 30.sp,
+                                    ),
                                     color = c.ink,
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    text = stat.useLine,
-                                    style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                                    color = c.inkSecondary,
                                 )
                             }
                         }

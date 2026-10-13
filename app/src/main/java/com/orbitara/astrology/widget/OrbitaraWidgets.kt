@@ -20,7 +20,6 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
-import androidx.glance.ColorFilter
 import androidx.glance.layout.ContentScale
 import com.orbitara.astrology.ui.components.sky.SkyPlate
 import androidx.glance.action.ActionParameters
@@ -41,6 +40,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
@@ -88,25 +88,71 @@ internal object WidgetTheme {
 }
 
 /**
- * The card every widget sits on: paper, then the sign's engraved constellation faint behind the
- * words (the same plates the app uses), then the content.
+ * The card every widget sits on: paper, then the sign's engraved constellation faint at the
+ * right edge (the same plates the app uses), then the content.
+ *
+ * The engraving is pre-drawn into a bitmap at a fixed faint gold, faded out toward the words.
+ * Some launchers ignore a widget image's colour filter and drew the plate at full white, right
+ * over the text; a baked bitmap looks the same on every launcher and in both themes.
  */
 @Composable
 internal fun WidgetCard(open: Intent, plate: SkyPlate? = null, content: @Composable () -> Unit) {
+    val context = androidx.glance.LocalContext.current
+    val art = plate?.let { WidgetPlateArt.bitmap(context, it.night) }
     Box(
         modifier = GlanceModifier.fillMaxSize().cornerRadius(26.dp).background(WidgetTheme.paper)
             .clickable(actionStartActivity(open)),
     ) {
-        if (plate != null) {
-            Image(
-                provider = ImageProvider(plate.night),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                colorFilter = ColorFilter.tint(WidgetTheme.engraving),
-                modifier = GlanceModifier.fillMaxSize(),
-            )
+        if (art != null) {
+            Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+                Image(
+                    provider = ImageProvider(art),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = GlanceModifier.fillMaxHeight(),
+                )
+            }
         }
         Box(modifier = GlanceModifier.fillMaxSize().padding(16.dp)) { content() }
+    }
+}
+
+/** The faint, pre-tinted plate behind a widget. One small bitmap per plate, cached. */
+internal object WidgetPlateArt {
+    /** Warm gold that sits quietly on both the cream and the night paper. */
+    private const val TINT = 0xFFC2A15E.toInt()
+    /** About 17% opacity: present as texture, never competing with the words. */
+    private const val ALPHA = 44
+    private const val MAX_SIDE = 480
+    private val cache = android.util.LruCache<Int, Bitmap>(4)
+
+    fun bitmap(context: Context, res: Int): Bitmap? {
+        cache.get(res)?.let { return it }
+        return runCatching {
+            val opts = android.graphics.BitmapFactory.Options().apply { inScaled = false }
+            val src = android.graphics.BitmapFactory.decodeResource(context.resources, res, opts) ?: return null
+            val scale = minOf(1f, MAX_SIDE.toFloat() / maxOf(src.width, src.height))
+            val w = (src.width * scale).toInt().coerceAtLeast(1)
+            val h = (src.height * scale).toInt().coerceAtLeast(1)
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                colorFilter = android.graphics.PorterDuffColorFilter(TINT, android.graphics.PorterDuff.Mode.SRC_IN)
+                alpha = ALPHA
+            }
+            canvas.drawBitmap(src, null, android.graphics.Rect(0, 0, w, h), paint)
+            // Fade the left side away so the words always sit on clean paper.
+            val fade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.LinearGradient(
+                    0f, 0f, w * 0.6f, 0f,
+                    0x00FFFFFF, 0xFFFFFFFF.toInt(), Shader.TileMode.CLAMP,
+                )
+                xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+            }
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), fade)
+            if (src != out) src.recycle()
+            out
+        }.getOrNull()?.also { cache.put(res, it) }
     }
 }
 

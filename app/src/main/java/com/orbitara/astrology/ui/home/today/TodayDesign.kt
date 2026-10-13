@@ -125,6 +125,18 @@ val TodayBody: TextStyle = TextStyle(
     letterSpacing = 0.1.sp,
 )
 
+/**
+ * The reading itself: Newsreader, a text face drawn for long reading, a size up from body so
+ * the day's words read like a printed page rather than interface copy.
+ */
+val TodayReading: TextStyle = TextStyle(
+    fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily,
+    fontWeight = FontWeight.Normal,
+    fontSize = 18.sp,
+    lineHeight = 28.sp,
+    letterSpacing = 0.sp,
+)
+
 /** Secondary lines: metadata, captions, the reading's receipt. */
 val TodayCaption: TextStyle = TextStyle(
     fontFamily = OrbitaraSansFamily,

@@ -96,69 +96,45 @@ fun OnRecordStrip(today: LocalDate, modifier: Modifier = Modifier, signName: Str
 
     val available = week.mapNotNull { days[it] }
     var openAt by remember { mutableStateOf<Int?>(null) }
-    // Earlier days only: today's reading is already on the page above. One row of dates, one
-    // reading beneath it: the week fits in the space of a single entry.
+    // Earlier days only: today's reading is already on the page above. One quiet row of
+    // dates; a date with a reading opens it.
     val earlier = week.filter { it != today }.reversed()
-    var picked by remember(today) { mutableStateOf(today.minusDays(1)) }
     Column(modifier = modifier.fillMaxWidth()) {
         TodayEyebrow("Timeline")
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth()) {
             earlier.forEach { date ->
-                val selected = date == picked
-                val has = date in days
+                val day = days[date]
+                val has = day != null
+                val isYesterday = date == today.minusDays(1)
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .pressable(scaleTo = 0.95f, haptic = HapticFeedbackType.Selection) { picked = date }
-                        .semantics { contentDescription = date.format(LongDate) },
+                        .pressable(enabled = has, scaleTo = 0.94f, haptic = HapticFeedbackType.Selection) {
+                            day?.let { openAt = available.indexOf(it) }
+                        }
+                        .semantics { contentDescription = date.format(LongDate) + if (has) "" else ", nothing kept" }
+                        .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
                         date.format(DayInitial).uppercase(),
                         style = com.orbitara.astrology.theme.OrbitaraEyebrow.copy(fontSize = 9.sp),
-                        color = if (selected) c.gold else c.inkMuted, maxLines = 1, softWrap = false,
+                        color = if (isYesterday) c.gold else c.inkMuted, maxLines = 1, softWrap = false,
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         date.dayOfMonth.toString(),
-                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 20.sp, lineHeight = 24.sp),
-                        color = when {
-                            selected -> c.ink
-                            has -> c.inkSecondary
-                            else -> c.inkMuted.copy(alpha = 0.5f)
-                        },
+                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 28.sp),
+                        color = if (has) c.ink else c.inkMuted.copy(alpha = 0.45f),
                     )
-                    Spacer(Modifier.height(5.dp))
-                    Box(Modifier.width(18.dp).height(2.dp).background(if (selected) c.gold else androidx.compose.ui.graphics.Color.Transparent))
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        Modifier
+                            .size(4.dp)
+                            .background(if (has) c.gold else androidx.compose.ui.graphics.Color.Transparent, CircleShape),
+                    )
                 }
-            }
-        }
-        TodayHairline()
-        Spacer(Modifier.height(14.dp))
-        val day = days[picked]
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .pressable(enabled = day != null, scaleTo = 0.99f, haptic = HapticFeedbackType.Selection) {
-                    day?.let { openAt = available.indexOf(it) }
-                },
-        ) {
-            Text(
-                (if (picked == today.minusDays(1)) "Yesterday" else picked.format(RowDate)).uppercase(),
-                style = com.orbitara.astrology.theme.OrbitaraEyebrow.copy(fontSize = 10.sp), color = c.inkMuted,
-            )
-            Spacer(Modifier.height(5.dp))
-            if (day != null) {
-                Text(day.headline.ifBlank { day.text }, style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 27.sp), color = c.ink, maxLines = 2)
-                Spacer(Modifier.height(4.dp))
-                Text(day.text, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp), color = c.inkSecondary, maxLines = 2)
-                if (!day.seenHere) {
-                    Spacer(Modifier.height(4.dp))
-                    Text("The shared reading for your sign", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
-                }
-            } else {
-                Text("Nothing kept for this day", style = TodayBody.copy(fontSize = 15.sp), color = c.inkMuted)
             }
         }
     }
@@ -168,10 +144,8 @@ fun OnRecordStrip(today: LocalDate, modifier: Modifier = Modifier, signName: Str
     }
 }
 
-private val StampMonth = DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
 private val LongDate = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.getDefault())
 
-private val RowDate = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())
 private val DayInitial = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
 
 /** One page per recorded day; swipe for the day before. */
@@ -187,7 +161,13 @@ private fun OnRecordSheet(days: List<TimelineDay>, startIndex: Int, onDismiss: (
         containerColor = palette.card,
         scrimColor = palette.canvas.copy(alpha = if (palette.isDark) 0.72f else 0.48f),
     ) {
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) { page ->
+        // A fixed height: pages of different lengths used to resize the sheet on every swipe,
+        // which read as a bounce.
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.86f),
+            verticalAlignment = Alignment.Top,
+        ) { page ->
             val day = days[page]
             val date = day.date
             Column(
@@ -211,8 +191,8 @@ private fun OnRecordSheet(days: List<TimelineDay>, startIndex: Int, onDismiss: (
                 TodayHairline()
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    if (day.seenHere) "Exactly as it was shown to you that day. Kept on this device; nothing is rewritten afterwards."
-                    else "Your sign's reading as it was published that day. You didn't open Orbitara then, so this is the shared reading, unchanged.",
+                    if (day.seenHere) "Exactly as it was shown to you. Kept on this device, unchanged."
+                    else "Your sign's reading as published that day, unchanged.",
                     style = TodayCaption,
                     color = c.inkMuted,
                 )

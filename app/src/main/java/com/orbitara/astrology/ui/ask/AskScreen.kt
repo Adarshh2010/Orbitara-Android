@@ -108,7 +108,6 @@ fun AskScreen(
     val isPremium = SubscriptionManager.isPremiumUser.value
     val entrance = rememberEntranceProgress()
     var teaserCategory by rememberSaveable { mutableStateOf<String?>(null) }
-    var showConsultationWizard by rememberSaveable { mutableStateOf(false) }
 
     /**
      * Whether the "how your readings are made" sheet is open.
@@ -254,7 +253,6 @@ fun AskScreen(
     val personEditorOpen = YourPerson.editorOpen.value
 
     val hasActiveAskOverlay = showNotSurePopup ||
-        showConsultationWizard ||
         showSuggestedSheet ||
         showOutOfQuestionsSheet ||
         showAstrologerDisclosure ||
@@ -265,7 +263,6 @@ fun AskScreen(
         when {
             showVoiceRecordingSheet -> showVoiceRecordingSheet = false
             showNotSurePopup -> showNotSurePopup = false
-            showConsultationWizard -> showConsultationWizard = false
             showSuggestedSheet -> showSuggestedSheet = false
             showOutOfQuestionsSheet -> showOutOfQuestionsSheet = false
             showAstrologerDisclosure -> showAstrologerDisclosure = false
@@ -742,11 +739,7 @@ fun AskScreen(
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     DeepReadingPill(isPremium = isPremium)
-                    QuestionMeter(
-                        isPremium = isPremium,
-                        questionsRemaining = questionsRemaining,
-                        readingsToday = readingsToday,
-                    )
+                    QuestionMeter()
                 }
             }
             if (!inConversation) {
@@ -801,10 +794,6 @@ fun AskScreen(
                                     libraryTopicName = topic.name
                                 },
                                 onSurprise = { surpriseMe() },
-                                onGuided = {
-                                    haptic.play(HapticFeedbackType.Medium)
-                                    showConsultationWizard = true
-                                },
                             )
                         }
                     }
@@ -1083,13 +1072,6 @@ fun AskScreen(
                 },
             )
         }
-        if (showConsultationWizard) {
-            ConsultationWizardDialog(
-                userProfile = userProfile,
-                onDismissRequest = { showConsultationWizard = false },
-                onSendCompiledMessage = { compiledText -> submitQuestion(compiledText) },
-            )
-        }
 
         // ── "Where should we begin?" and the question library ──
         val popupBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 86.dp + 76.dp
@@ -1204,25 +1186,17 @@ private fun DeepReadingPill(isPremium: Boolean) {
 }
 
 /**
- * What the reader has left, stated once and correctly.
- *
- * Free readers see their wallet: welcome questions, bought packs and the daily free question
- * all live in one balance, so it is never "left today". Pro reads "Up to 15 a day", and only near the
- * daily bound does it show the count against it.
+ * What the reader has left, stated once: one number for everyone. Pro's daily questions and
+ * any bought or earned questions are added together (see SubscriptionManager.questionsAvailable).
  */
 @Composable
-private fun QuestionMeter(isPremium: Boolean, questionsRemaining: Int, readingsToday: Int) {
+private fun QuestionMeter() {
     val a = rememberAskPalette()
-    val cap = SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS
-    val (number, label, warn) = when {
-        isPremium && readingsToday >= cap - 5 -> Triple("$readingsToday", "of $cap today", readingsToday >= cap)
-        isPremium -> Triple("", "Up to $cap a day", false)
-        else -> Triple(
-            "$questionsRemaining",
-            if (questionsRemaining == 1) "question" else "questions",
-            questionsRemaining == 0,
-        )
-    }
+    // Reads the wallet, the plan and today's allowance, all snapshot state, so it follows them.
+    val available = SubscriptionManager.questionsAvailable()
+    val number = "$available"
+    val label = if (available == 1) "question" else "questions"
+    val warn = available == 0
     val bump = remember { Animatable(1f) }
     LaunchedEffect(number) {
         bump.snapTo(1.2f)
@@ -1313,7 +1287,6 @@ private fun AskEmptyHero(
     onOpener: (String) -> Unit,
     onLibrary: () -> Unit,
     onSurprise: () -> Unit,
-    onGuided: () -> Unit,
 ) {
     val a = rememberAskPalette()
     val motion = LocalMotionPreferences.current
@@ -1359,7 +1332,6 @@ private fun AskEmptyHero(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             HeroChip(text = "Surprise me", filled = true, onClick = onSurprise)
             HeroChip(text = "All questions", filled = false, onClick = onLibrary)
-            HeroChip(text = "Guided", filled = false, onClick = onGuided)
         }
     }
 }

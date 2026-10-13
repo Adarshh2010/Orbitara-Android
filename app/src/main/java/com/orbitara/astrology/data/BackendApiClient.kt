@@ -88,7 +88,11 @@ data class AccountState(
     val compatibilityReportsGranted: Int,
     /** Reports this account has already opened. Monotonic. */
     val compatibilityReportsUsed: Int,
-    val adsRemainingToday: Int = 0
+    val adsRemainingToday: Int = 0,
+    /** Pro: questions left in today's allowance; null when the server did not say. */
+    val dailyQuestionsRemaining: Int? = null,
+    /** The one number to show: today's Pro questions left plus the wallet. */
+    val questionsAvailable: Int = questions,
 ) {
     /** Reports the user may still open. The only figure a gate should read. */
     val compatibilityReportsRemaining: Int
@@ -629,8 +633,11 @@ object BackendApiClient {
             // in the local field name and in AccountState's doc comment.
             compatibilityReportsGranted = json.optInt("compatibilityReportsRemaining", 0).coerceAtLeast(0),
             compatibilityReportsUsed = json.optInt("compatibilityUsed", 0).coerceAtLeast(0),
-            adsRemainingToday = json.optInt("adsRemainingToday", 0).coerceAtLeast(0)
-        )
+            adsRemainingToday = json.optInt("adsRemainingToday", 0).coerceAtLeast(0),
+            dailyQuestionsRemaining = if (json.has("dailyQuestionsRemaining") && !json.isNull("dailyQuestionsRemaining")) {
+                json.optInt("dailyQuestionsRemaining", 0).coerceAtLeast(0)
+            } else null,
+        ).let { it.copy(questionsAvailable = if (json.has("questionsAvailable")) json.optInt("questionsAvailable", it.questions).coerceAtLeast(0) else it.questions) }
         SubscriptionManager.applyAuthoritativeState(state)
         return state
     }

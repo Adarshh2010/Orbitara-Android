@@ -275,6 +275,37 @@ test('a Pro reader past today\'s 15 can keep asking with a question pack', async
   assert.equal(api.aiCalls.length, 1);
 });
 
+test('one number of questions: Pro sees today\'s remaining plus the wallet; free sees the wallet', async (t) => {
+  const pro = await boot({
+    ...account(UID, { isPremium: true, premiumPlan: 'monthly', questions: 5, credits: 5 }),
+    [`users/${UID}/daily_limits/${utcDateId()}`]: { aiCount: 3 },
+  });
+  t.after(pro.close);
+  const res = await pro.call('GET', '/account-state', { headers: { 'x-timezone-offset': '0' } });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.dailyQuestionsCap, pricing.PRO_DAILY_QUESTION_CAP);
+  assert.equal(res.body.dailyQuestionsRemaining, pricing.PRO_DAILY_QUESTION_CAP - 3);
+  assert.equal(res.body.questionsAvailable, pricing.PRO_DAILY_QUESTION_CAP - 3 + 5);
+
+  // Asking spends today's first: the wallet is untouched and the total drops by one.
+  const asked = await pro.call('POST', '/ask', {
+    body: { prompt: 'Career?', requestId: crypto.randomUUID() },
+    headers: { 'x-timezone-offset': '0' },
+  });
+  assert.equal(asked.status, 200);
+  assert.equal(asked.body.account.questions, 5);
+  assert.equal(asked.body.account.questionsAvailable, pricing.PRO_DAILY_QUESTION_CAP - 4 + 5);
+});
+
+test('a free reader\'s questionsAvailable is the wallet', async (t) => {
+  const api = await boot(account(UID, { questions: 4, credits: 4 }));
+  t.after(api.close);
+  const res = await api.call('GET', '/account-state', { headers: { 'x-timezone-offset': '0' } });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.questionsAvailable, res.body.questions);
+  assert.equal(res.body.dailyQuestionsRemaining, 0);
+});
+
 // ── Exploit 2: replayed request id produced unlimited answers ───────────────
 
 test('replaying a paid request returns the stored answer and never generates again', async (t) => {

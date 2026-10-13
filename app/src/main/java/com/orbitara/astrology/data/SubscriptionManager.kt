@@ -811,6 +811,7 @@ object SubscriptionManager {
 
     internal fun applyAuthoritativeState(state: AccountState) {
         questionsRemaining.intValue = state.questions.coerceAtLeast(0)
+        proQuestionsLeftToday.value = if (state.isPremium) state.dailyQuestionsRemaining else null
 
         // Routed through setPremium rather than assigning the field.
         //
@@ -928,6 +929,24 @@ object SubscriptionManager {
             .putString(KEY_PREMIUM_USAGE_DATE, today)
             .putInt(KEY_PREMIUM_USAGE_COUNT, next)
             .apply()
+        // Shown at once; the server's figure replaces it when the answer arrives.
+        proQuestionsLeftToday.value?.let { left -> if (left > 0) proQuestionsLeftToday.value = left - 1 }
+    }
+
+    /** Pro: questions left in today's allowance, as the server last reported. Null until it has. */
+    val proQuestionsLeftToday = mutableStateOf<Int?>(null)
+
+    /**
+     * The one number of questions the app shows. Pro gets [PREMIUM_FAIR_USE_DAILY_QUESTIONS] a
+     * day, spent first, then the wallet (packs, welcome and reward questions, which never
+     * expire). Free readers have the wallet only.
+     */
+    fun questionsAvailable(): Int {
+        val wallet = questionsRemaining.intValue.coerceAtLeast(0)
+        if (!isPremiumUser.value) return wallet
+        val today = proQuestionsLeftToday.value
+            ?: (PREMIUM_FAIR_USE_DAILY_QUESTIONS - premiumQuestionsToday()).coerceAtLeast(0)
+        return today + wallet
     }
 
     /** Questions asked today by a premium user. Reporting only. */

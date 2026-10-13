@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -262,135 +263,175 @@ fun JournalScreen(
             }
         }
 
-        // New / edit entry sheet
+        // New / edit entry: a full page to write on. Cancel and Save sit at the top, the
+        // question above the words, and the page is all writing space below it.
         if (showNewEntrySheet) {
-            @OptIn(ExperimentalMaterial3Api::class)
-            ModalBottomSheet(
+            val canSave = !saving && newEntryText.isNotBlank()
+            val saveEntry: () -> Unit = save@{
+                if (!canSave) return@save
+                saving = true
+                saveError = null
+                val original = entries.firstOrNull { it.id == editingEntryId }
+                val entry = JournalEntry(
+                    id = original?.id ?: java.util.UUID.randomUUID().toString(),
+                    date = original?.date ?: LocalDateTime.now(),
+                    content = newEntryText.trim(),
+                    mood = newEntryMood,
+                    // An entry written in answer to a question keeps that question.
+                    astrologicalContext = original?.astrologicalContext ?: todaysPrompt,
+                )
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) { JournalManager.saveEntry(context, entry) }
+                        haptic.play(HapticFeedbackType.Success)
+                        if (original == null) com.orbitara.astrology.data.AnalyticsManager.logJournalEntry(entry.mood.name)
+                        newEntryText = ""
+                        editingEntryId = null
+                        newEntryMood = CosmicMood.REFLECTIVE
+                        showNewEntrySheet = false
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        saveError = "Couldn't save. Your words are still here. Try again."
+                    } finally {
+                        saving = false
+                    }
+                }
+            }
+            androidx.compose.ui.window.Dialog(
                 onDismissRequest = { if (!saving) showNewEntrySheet = false },
-                containerColor = palette.card,
-                dragHandle = { BottomSheetDefaults.DragHandle(color = c.hairline) },
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                properties = androidx.compose.ui.window.DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    decorFitsSystemWindows = false,
+                ),
             ) {
+                val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxSize()
+                        .background(palette.canvas)
+                        .statusBarsPadding()
                         .navigationBarsPadding()
-                        .imePadding()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 16.dp)
+                        .imePadding(),
                 ) {
-                    TodayEyebrow(
-                        text = if (editingEntryId != null) "Your entry"
-                        else today.format(DateTimeFormatter.ofPattern("EEEE d MMMM")),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = when {
-                            editingEntryId != null -> entries.firstOrNull { it.id == editingEntryId }
-                                ?.astrologicalContext?.takeIf { it.isNotBlank() } ?: "Edit entry"
-                            else -> todaysPrompt
-                        },
-                        style = TextStyle(
-                            fontFamily = OrbitaraSerifFamily,
-                            fontWeight = FontWeight.Light,
-                            fontSize = 28.sp,
-                            lineHeight = 34.sp,
-                        ),
-                        color = c.ink,
-                    )
-                    if (editingEntryId == null) {
+                    // ── Top bar: Cancel · date · Save ──
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            text = "Another question",
-                            style = TodayCaption.copy(fontWeight = FontWeight.Medium),
-                            color = c.gold,
+                            text = "Cancel",
+                            style = TodayBody.copy(fontSize = 16.sp),
+                            color = c.inkSecondary,
                             modifier = Modifier
-                                .padding(top = 6.dp)
-                                .pressable(onClick = {
+                                .pressable(enabled = !saving, onClick = { showNewEntrySheet = false })
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                        )
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            TodayEyebrow(
+                                text = if (editingEntryId != null) "Your entry"
+                                else today.format(DateTimeFormatter.ofPattern("EEE d MMMM")),
+                                color = c.inkMuted,
+                            )
+                        }
+                        Text(
+                            text = if (saving) "Saving" else "Save",
+                            style = TodayBody.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                            color = if (canSave) c.gold else c.inkMuted.copy(alpha = 0.5f),
+                            modifier = Modifier
+                                .pressable(enabled = canSave, onClick = saveEntry)
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                        )
+                    }
+                    TodayHairline()
+                    if (saveError != null) {
+                        Text(
+                            saveError.orEmpty(),
+                            style = TodayCaption,
+                            color = c.inkSecondary,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(horizontal = 24.dp),
+                    ) {
+                        Spacer(Modifier.height(22.dp))
+                        Text(
+                            text = when {
+                                editingEntryId != null -> entries.firstOrNull { it.id == editingEntryId }
+                                    ?.astrologicalContext?.takeIf { it.isNotBlank() } ?: "Your entry"
+                                else -> todaysPrompt
+                            },
+                            style = TextStyle(
+                                fontFamily = OrbitaraSerifFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 30.sp,
+                                lineHeight = 36.sp,
+                            ),
+                            color = c.ink,
+                            modifier = if (editingEntryId == null) {
+                                Modifier.pressable(onClick = {
                                     haptic.play(HapticFeedbackType.Selection)
                                     chosenPrompt = null
                                     promptOffset += 1
                                 })
-                                .padding(vertical = 6.dp)
+                            } else Modifier,
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        TodayEyebrow("Today's mood", color = c.inkMuted)
+                        Spacer(Modifier.height(10.dp))
+                        MoodWords(
+                            selected = newEntryMood,
+                            enabled = !saving,
+                            onSelect = {
+                                haptic.play(HapticFeedbackType.Selection)
+                                newEntryMood = it
+                            },
+                        )
+                        Spacer(Modifier.height(18.dp))
+                        TodayHairline()
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = newEntryText,
+                            enabled = !saving,
+                            onValueChange = { newEntryText = it },
+                            textStyle = TextStyle(
+                                fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily,
+                                fontSize = 19.sp,
+                                lineHeight = 31.sp,
+                                color = c.ink,
+                            ),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(c.gold),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .padding(top = 18.dp)
+                                .focusRequester(focus),
+                            decorationBox = { inner ->
+                                Box(Modifier.fillMaxSize()) {
+                                    if (newEntryText.isEmpty()) {
+                                        Text(
+                                            "Start writing",
+                                            style = TextStyle(
+                                                fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily,
+                                                fontSize = 19.sp,
+                                                lineHeight = 31.sp,
+                                            ),
+                                            color = c.inkMuted,
+                                        )
+                                    }
+                                    inner()
+                                }
+                            },
                         )
                     }
-                    Spacer(modifier = Modifier.height(22.dp))
-                    TodayEyebrow("Today's mood", color = c.inkMuted)
-                    Spacer(Modifier.height(10.dp))
-                    MoodWords(
-                        selected = newEntryMood,
-                        enabled = !saving,
-                        onSelect = {
-                            haptic.play(HapticFeedbackType.Selection)
-                            newEntryMood = it
-                        },
-                    )
-                    Spacer(modifier = Modifier.height(18.dp))
-                    TodayHairline()
-                    OutlinedTextField(
-                        value = newEntryText,
-                        enabled = !saving,
-                        onValueChange = { newEntryText = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 170.dp, max = 340.dp),
-                        placeholder = { Text("Write what happened today, in your own words…", style = OrbitaraRitual.copy(fontSize = 19.sp), color = c.inkMuted) },
-                        textStyle = TodayBody.copy(fontSize = 17.sp, lineHeight = 27.sp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            disabledContainerColor = Color.Transparent,
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            disabledBorderColor = Color.Transparent,
-                            cursorColor = c.gold,
-                            focusedTextColor = c.ink,
-                            unfocusedTextColor = c.ink
-                        ),
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
-                    if (saveError != null) {
-                        Text(saveError.orEmpty(), style = TodayCaption, color = c.inkSecondary)
-                        Spacer(Modifier.height(12.dp))
-                    }
-                    TodayPrimaryPill(
-                        text = if (saving) "Saving…" else if (editingEntryId != null) "Save changes" else "Save entry",
-                        onClick = {
-                            if (newEntryText.isNotBlank() && !saving) {
-                                saving = true
-                                saveError = null
-                                val original = entries.firstOrNull { it.id == editingEntryId }
-                                val entry = JournalEntry(
-                                    id = original?.id ?: java.util.UUID.randomUUID().toString(),
-                                    date = original?.date ?: LocalDateTime.now(),
-                                    content = newEntryText.trim(),
-                                    mood = newEntryMood,
-                                    // An entry written in answer to a question keeps that question.
-                                    astrologicalContext = original?.astrologicalContext ?: todaysPrompt,
-                                )
-                                scope.launch {
-                                    try {
-                                        withContext(Dispatchers.IO) { JournalManager.saveEntry(context, entry) }
-                                        haptic.play(HapticFeedbackType.Success)
-                                        if (original == null) com.orbitara.astrology.data.AnalyticsManager.logJournalEntry(entry.mood.name)
-                                        newEntryText = ""
-                                        editingEntryId = null
-                                        newEntryMood = CosmicMood.REFLECTIVE
-                                        showNewEntrySheet = false
-                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                        throw cancelled
-                                    } catch (_: Exception) {
-                                        saveError = "Couldn't save your entry. Your words are still here. Please try again."
-                                    } finally {
-                                        saving = false
-                                    }
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !saving && newEntryText.isNotBlank(),
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
                 }
             }
         }

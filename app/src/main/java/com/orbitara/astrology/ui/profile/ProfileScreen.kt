@@ -74,6 +74,7 @@ import com.orbitara.astrology.ui.home.today.TodayCard
 import com.orbitara.astrology.ui.home.today.TodayCaption
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
+import com.orbitara.astrology.theme.OrbitaraHeroHeadline
 import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.ui.journal.JournalScreen
@@ -611,6 +612,53 @@ fun ProfileScreen(
                 val yourPerson by com.orbitara.astrology.data.partner.YourPerson.current
                 Spacer(modifier = Modifier.height(32.dp))
                 Column(modifier = Modifier.entrance(4, entrance)) {
+                    ProfileGroup(title = "Account") {
+                        ProfileRow(
+                            title = if (isPremiumMember) "Orbitara Pro" else "Get Orbitara Pro",
+icon = OrbitaraIcons.Gem,
+                            value = if (isPremiumMember) "Manage" else null,
+                            accent = !isPremiumMember,
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Light)
+                                if (isPremiumMember) {
+                                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                                        data = Uri.parse(
+                                            "https://play.google.com/store/account/subscriptions" +
+                                                "?package=${context.packageName}"
+                                        )
+                                    }
+                                    runCatching { context.startActivity(intent) }
+                                } else {
+                                    SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Profile Insights"))
+                                }
+                            },
+                        )
+                        // One number: today's Pro questions plus any bought or earned ones.
+                        val left = SubscriptionManager.questionsAvailable()
+                        ProfileRow(
+                            title = "Questions",
+                            icon = OrbitaraIcons.Message,
+                            value = if (left == 1) "1 left" else "$left left",
+                            onClick = { SubscriptionManager.showWalletDialog.value = true },
+                        )
+                        val unusedCompatibility = SubscriptionManager.compatibilityExtraCredits.intValue
+                        if (unusedCompatibility > 0) {
+                            ProfileRow(
+                                title = "Compatibility reports",
+                                icon = OrbitaraIcons.Heart,
+                                value = "$unusedCompatibility unused",
+                                onClick = { showSavedCompatibilityOverlay = true },
+                            )
+                        }
+                        ProfileRow(
+                            title = "Invite a friend",
+                            icon = OrbitaraIcons.Gift,
+                            value = "+${ReferralManager.rewardQuestions} each",
+                            onClick = { com.orbitara.astrology.utils.ShareUtils.shareInvite(context) },
+                            divider = false,
+                        )
+                    }
+
                     ProfileGroup(title = "Library") {
                         ProfileRow(
                             title = "Birth chart report",
@@ -666,64 +714,6 @@ fun ProfileScreen(
                             showChevron = false,
                             enabled = false,
                             onClick = {},
-                            divider = false,
-                        )
-                    }
-
-                    ProfileGroup(title = "Account") {
-                        ProfileRow(
-                            title = if (isPremiumMember) "Orbitara Pro" else "Get Orbitara Pro",
-icon = OrbitaraIcons.Gem,
-                            value = if (isPremiumMember) "Manage" else null,
-                            accent = !isPremiumMember,
-                            onClick = {
-                                haptic.play(HapticFeedbackType.Light)
-                                if (isPremiumMember) {
-                                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                                        data = Uri.parse(
-                                            "https://play.google.com/store/account/subscriptions" +
-                                                "?package=${context.packageName}"
-                                        )
-                                    }
-                                    runCatching { context.startActivity(intent) }
-                                } else {
-                                    SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Profile Insights"))
-                                }
-                            },
-                        )
-                        if (isPremiumMember) {
-                            // Pro: 15 a day, plus any purchased questions for after them.
-                            val extra = SubscriptionManager.questionsRemaining.intValue
-                            ProfileRow(
-                                title = "Questions",
-                                icon = OrbitaraIcons.Message,
-                                subtitle = "${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day, back at midnight",
-                                value = if (extra > 0) "$extra extra" else "Add more",
-                                onClick = { SubscriptionManager.showWalletDialog.value = true },
-                            )
-                        } else {
-                            val left = SubscriptionManager.questionsRemaining.intValue
-                            ProfileRow(
-                                title = "Questions",
-                                icon = OrbitaraIcons.Message,
-                                value = if (left == 1) "1 left" else "$left left",
-                                onClick = { SubscriptionManager.showWalletDialog.value = true },
-                            )
-                        }
-                        val unusedCompatibility = SubscriptionManager.compatibilityExtraCredits.intValue
-                        if (unusedCompatibility > 0) {
-                            ProfileRow(
-                                title = "Compatibility reports",
-                                icon = OrbitaraIcons.Heart,
-                                value = "$unusedCompatibility unused",
-                                onClick = { showSavedCompatibilityOverlay = true },
-                            )
-                        }
-                        ProfileRow(
-                            title = "Invite a friend",
-                            icon = OrbitaraIcons.Gift,
-                            value = "+${ReferralManager.rewardQuestions} each",
-                            onClick = { com.orbitara.astrology.utils.ShareUtils.shareInvite(context) },
                             divider = false,
                         )
                     }
@@ -2675,18 +2665,22 @@ private fun ProfileMembershipCard(isPro: Boolean, modifier: Modifier = Modifier,
         ambientGlow = true,
     ) {
         TodayEyebrow(if (isPro) "Orbitara Pro · active" else "Orbitara Pro")
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = if (isPro) "Your whole sky is open" else "Open your whole sky",
-            style = OrbitaraRitual.copy(fontSize = 26.sp, lineHeight = 30.sp),
+            text = if (isPro) "Every truth, open to you" else "Unlock deeper truths",
+            style = OrbitaraHeroHeadline.copy(fontSize = 32.sp, lineHeight = 38.sp),
             color = c.ink,
         )
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = if (isPro) "Manage plan" else "See what’s included",
-            style = TodayBody.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-            color = c.gold,
-        )
+        Spacer(modifier = Modifier.height(18.dp))
+        if (isPro) {
+            Text(
+                text = "Manage plan",
+                style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                color = c.gold,
+            )
+        } else {
+            TodayPrimaryPill(text = "Get Orbitara Pro", onClick = onClick)
+        }
     }
 }
 

@@ -147,6 +147,39 @@ async function proQuestionDay(uid, tzOffset) {
   }
 }
 
+/**
+ * The account as the app shows it: one number of questions.
+ *
+ * Pro gets PRO_DAILY_QUESTION_CAP questions each local day, counted on the same counter /ask
+ * spends (daily_limits/{proDay}.aiCount). Bought packs, welcome and reward questions live in one
+ * wallet (`questions`) that never expires; Pro spends today's first, then the wallet. So:
+ *   questionsAvailable = today's remaining (Pro only) + wallet.
+ * A day's allowance never accumulates: tomorrow starts again at the cap.
+ */
+async function accountState(uid, tzOffset) {
+  const state = await questionService.getAccountState(uid, tzOffset);
+  const wallet = Math.max(0, Number(state.questions) || 0);
+  const cap = pricing.PRO_DAILY_QUESTION_CAP;
+  if (state.isPremium === true) {
+    let remaining = null;
+    try {
+      const dayId = await proQuestionDay(uid, tzOffset);
+      const snap = await getFirestore().collection('users').doc(uid).collection('daily_limits').doc(dayId).get();
+      const used = snap.exists ? Math.max(0, Number(snap.data().aiCount) || 0) : 0;
+      remaining = Math.max(0, cap - used);
+    } catch (error) {
+      console.error('Pro allowance lookup failed:', error.message);
+    }
+    return {
+      ...state,
+      dailyQuestionsCap: cap,
+      dailyQuestionsRemaining: remaining,
+      questionsAvailable: (remaining ?? 0) + wallet,
+    };
+  }
+  return { ...state, dailyQuestionsCap: 0, dailyQuestionsRemaining: 0, questionsAvailable: wallet };
+}
+
 /** Pro after today's 15: purchased questions carry on; with none, a clear refusal. */
 const PRO_CAP_MESSAGE = `You've used today's ${pricing.PRO_DAILY_QUESTION_CAP} Pro questions. They come back at midnight, or you can keep going with a question pack.`;
 
@@ -424,7 +457,7 @@ function createApp() {
   app.get('/account-state', verifyAuthenticatedRequest, requireUser, apiLimiter, async (req, res) => {
     try {
       const tzOffset = req.headers['x-timezone-offset'];
-      const state = await questionService.getAccountState(req.user.uid, tzOffset);
+      const state = await accountState(req.user.uid, tzOffset);
       if (state.isPremium) {
         const budgetInfo = await budgetService.resolveModelForUser({
           uid: req.user.uid,
@@ -444,7 +477,7 @@ function createApp() {
     try {
       await subscriptionService.reconcileRevenueCatUser(req.user.uid);
       const tzOffset = req.headers['x-timezone-offset'];
-      res.json(await questionService.getAccountState(req.user.uid, tzOffset));
+      res.json(await accountState(req.user.uid, tzOffset));
     } catch (error) {
       console.error('Purchase reconciliation failed:', error.message);
       res.status(503).json({ error: 'Purchase verification unavailable' });
@@ -515,7 +548,7 @@ function createApp() {
       if (mode === 'full') {
         const alreadyPaid = stored?.paid === true && typeof stored?.bodyText === 'string' && stored.bodyText.trim();
         if (!alreadyPaid) {
-          const account = await questionService.getAccountState(uid);
+          const account = await accountState(uid);
           const remaining = Math.max(0, Number(account.compatibilityReportsRemaining || 0))
             - Math.max(0, Number(account.compatibilityUsed || 0));
           if (remaining <= 0) {
@@ -543,7 +576,7 @@ function createApp() {
           await compatibilityReportService.markPaid(uid, reportId);
         }
 
-        const account = await questionService.getAccountState(uid);
+        const account = await accountState(uid);
         return res.json({ reportId, mode: 'full', text: result.text, cached: result.cached, account });
       }
 
@@ -708,7 +741,7 @@ function createApp() {
     let proDay;
 
     try {
-      account = await questionService.getAccountState(uid, tzOffset);
+      account = await accountState(uid, tzOffset);
 
       if (account.isPremium === true) {
         proDay = await proQuestionDay(uid, tzOffset);
@@ -731,7 +764,7 @@ function createApp() {
           }
           if (outcome === 'replay') {
             const stored = await questionService.readLedgerResponse(uid, requestId);
-            account = await questionService.getAccountState(uid, tzOffset);
+            account = await accountState(uid, tzOffset);
             if (stored) return res.json({ ...stored, replayed: true, account });
             return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
           }
@@ -743,7 +776,7 @@ function createApp() {
         if (outcome === 'insufficient') return res.status(402).json({ error: 'Insufficient credits', account });
         if (outcome === 'replay') {
           const stored = await questionService.readLedgerResponse(uid, requestId);
-          account = await questionService.getAccountState(uid, tzOffset);
+          account = await accountState(uid, tzOffset);
           if (stored) return res.json({ ...stored, replayed: true, account });
           return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
         }
@@ -807,7 +840,7 @@ function createApp() {
       }
       await settleReferrerPayout(uid, account).catch((e) => console.error('Referral payout failed:', e.message));
 
-      account = await questionService.getAccountState(uid, tzOffset);
+      account = await accountState(uid, tzOffset);
       return res.json({ responseText, modelTier: routing.tier, model: routing.modelId, account });
     } catch (error) {
       console.error('[ask] failed:', error && error.message, error && error.stack ? error.stack.split('\n')[1] : '');
@@ -854,7 +887,7 @@ function createApp() {
     let proDay;
 
     try {
-      account = await questionService.getAccountState(uid, tzOffset);
+      account = await accountState(uid, tzOffset);
       if (account.isPremium) {
         proDay = await proQuestionDay(uid, tzOffset);
         const quota = await consumeDailyQuota(uid, 'aiCount', pricing.PRO_DAILY_QUESTION_CAP,
@@ -873,7 +906,7 @@ function createApp() {
           if (outcome === 'insufficient') return res.status(429).json({ error: PRO_CAP_MESSAGE, code: 'pro_daily_cap', account });
           if (outcome === 'replay') {
             const stored = await questionService.readLedgerResponse(uid, requestId);
-            account = await questionService.getAccountState(uid, tzOffset);
+            account = await accountState(uid, tzOffset);
             if (stored) return res.json({ ...stored, replayed: true, account });
             return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
           }
@@ -885,7 +918,7 @@ function createApp() {
         if (outcome === 'insufficient') return res.status(402).json({ error: 'Insufficient credits', account });
         if (outcome === 'replay') {
           const stored = await questionService.readLedgerResponse(uid, requestId);
-          account = await questionService.getAccountState(uid, tzOffset);
+          account = await accountState(uid, tzOffset);
           if (stored) return res.json({ ...stored, replayed: true, account });
           return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
         }
@@ -1023,7 +1056,7 @@ function createApp() {
       if (charged || (account.isPremium && REQUEST_ID_RE.test(requestId))) {
         await questionService.saveLedgerResponse(uid, requestId, payload);
       }
-      account = await questionService.getAccountState(uid, tzOffset);
+      account = await accountState(uid, tzOffset);
       return res.json({ ...payload, account });
     } catch (error) {
       console.error('Palmistry error:', error.message);
@@ -1074,7 +1107,7 @@ function createApp() {
         Number.isInteger(clientStreak) ? clientStreak : day,
       );
       if (tally.activeDays < day) {
-        const account = await questionService.getAccountState(uid);
+        const account = await accountState(uid);
         return res.status(403).json({
           error: 'This milestone is not reached yet',
           code: 'milestone_not_reached',
@@ -1086,13 +1119,13 @@ function createApp() {
       const idempotencyKey = `streak_milestone_day_${day}`;
       if (reward.kind === 'report') {
         await purchaseService.grantCompatibilityReport(uid, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
-        const account = await questionService.getAccountState(uid);
+        const account = await accountState(uid);
         return res.json({ granted: true, day, questions: 0, credits: 0, reward: 'compatibility_report', account });
       }
 
       const count = reward.questions || reward.credits;
       await questionService.grantQuestions(uid, count, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
-      const account = await questionService.getAccountState(uid);
+      const account = await accountState(uid);
       return res.json({ granted: true, day, questions: count, credits: count, reward: 'questions', account });
     } catch (error) {
       console.error('Streak claim error:', error.message);
@@ -1114,7 +1147,7 @@ function createApp() {
 
     try {
       const tzOffset = req.headers['x-timezone-offset'];
-      let account = await questionService.getAccountState(uid, tzOffset);
+      let account = await accountState(uid, tzOffset);
       if (!account.isPremium) {
         const day = questionService.resolveTodayDate(tzOffset);
         const outcome = await questionService.spendQuestionsOnce(
@@ -1122,7 +1155,7 @@ function createApp() {
         );
         if (outcome === 'insufficient') return res.status(402).json({ error: 'Insufficient questions', account });
       }
-      account = await questionService.getAccountState(uid, tzOffset);
+      account = await accountState(uid, tzOffset);
       return res.json({ restored: true, streakDays, account });
     } catch (error) {
       console.error('Streak restore error:', error.message);
@@ -1176,14 +1209,14 @@ function createApp() {
       });
 
       if (result.alreadyRedeemed) {
-        const account = await questionService.getAccountState(uid);
+        const account = await accountState(uid);
         return res.status(409).json({ error: 'Referral code already redeemed', account });
       }
 
       await questionService.grantQuestions(
         uid, REFERRAL_REWARD_QUESTIONS, 'REFERRAL_REFEREE_REWARD', `referral_referee_${uid}`,
       );
-      const account = await questionService.getAccountState(uid);
+      const account = await accountState(uid);
       return res.json({
         success: true,
         rewardQuestions: REFERRAL_REWARD_QUESTIONS,
@@ -1212,7 +1245,7 @@ function createApp() {
     if (!validation.valid) return res.status(400).json({ error: validation.error });
 
     try {
-      const account = await questionService.getAccountState(uid);
+      const account = await accountState(uid);
       const cap = account.isPremium ? pricing.PRO_DAILY_EPHEMERIS_CAP : pricing.FREE_DAILY_EPHEMERIS_CAP;
       const quota = await consumeDailyQuota(uid, 'ephemerisCount', cap);
       if (!quota.allowed) return quotaRefusal(res, quota, 'chart calculations');
